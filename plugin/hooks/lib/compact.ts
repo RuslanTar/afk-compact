@@ -404,8 +404,10 @@ export type AfterArgs = {
   /**
    * The plugin's own compaction: tasks a notification reported ended while its block was owed
    * (resume.ts pendingNotified), as `PendingResume.notified` and its idle episode's would have them.
+   * The owed record's own set: the pending block takes it, not a copy, so a notification while this
+   * step still awaits (the record write) goes on the block too.
    */
-  notified?: ReadonlySet<string>
+  notified?: Set<string>
 }
 
 export const SUMMARY_PREFIX = 'This session is being continued'
@@ -583,7 +585,9 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     ...(built.remeasure !== undefined ? { remeasure: built.remeasure } : {}),
     measuredAt: built.measuredAt,
     ...(built.lane !== undefined ? { lane: built.lane } : {}),
-    ...(a.notified !== undefined && a.notified.size > 0 ? { notified: new Set(a.notified) } : {}),
+    // The same set as the owed record's (resume.ts pendingNotified adds to that one until this
+    // block is pending), so a task a notification ended during persistPending below is not lost.
+    ...(a.notified !== undefined ? { notified: a.notified } : {}),
   }
   // AT-RP-01: on disk too, for a `claude --resume` of this session before its next turn; written
   // before the block is pending, so a channel that settles it finds the record to settle.

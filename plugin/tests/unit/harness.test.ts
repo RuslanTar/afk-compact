@@ -205,6 +205,8 @@ export class World {
   exitGate: Promise<void> | undefined
   /** `$.fs.write` refuses a path this returns true for (a full disk, a folder gone). */
   writeDeny: ((path: string) => boolean) | undefined
+  /** Awaited before `$.fs.write` writes a path (a race beside one file write). */
+  atWrite: ((path: string) => Promise<void>) | undefined
 
   constructor(init: Partial<Pick<World, 'sid' | 'tokens' | 'window' | 'version'>> = {}) {
     Object.assign(this, init)
@@ -273,10 +275,14 @@ export class World {
       return { value: undefined }
     })
     on('fs.write', (_$, e) => {
-      if (this.writeDeny?.(e.path)) return { deny: 'not written' }
-      this.writes.push(e.path)
-      this.files.set(e.path, e.text)
-      return { value: undefined }
+      const write = (): { deny: string } | { value: undefined } => {
+        if (this.writeDeny?.(e.path)) return { deny: 'not written' }
+        this.writes.push(e.path)
+        this.files.set(e.path, e.text)
+        return { value: undefined }
+      }
+      // Synchronous unless a test holds the write, so no other test's timing moves.
+      return this.atWrite ? this.atWrite(e.path).then(write) : write()
     })
     on('fs.read', (_$, e) => {
       const t = this.files.get(e.path)

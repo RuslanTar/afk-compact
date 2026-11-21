@@ -259,3 +259,29 @@ test('RR-07: a /clear while a prompt.context call waits for the block: the call 
   expect(blockOf(w, await $.prompt.context({ blocks: [] }))).toBeUndefined()
   expect(w.claims.get(nonce)).toBeUndefined()
 })
+
+for (const before of [false, true]) {
+  test(`RR-08: own compaction, a notification while the after-step writes the block's record${before ? ', another one before it' : ''}: the block shows each task it ended ended (failed on 36e9893d0)`, OPTS, async ($, on) => {
+    const w = new World().install(on)
+    w.measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\nIn flight (sidecar 2026-10-21 14:00 +0300):\n' +
+      '  ta · shell · running\n  tb · shell · running\n  tc · shell · running\nEvidence: none'
+    await w.start($)
+    const { release, nonce } = await ownCompaction($, w)
+    // The after-step's record write (resume.ts persistPending), held until `go`.
+    let go: (() => void) | undefined
+    w.atWrite = async path => {
+      if (go === undefined && path.endsWith('/resume-pending.json')) await new Promise<void>(r => { go = r })
+    }
+    if (before) await $.prompt.submit({ text: notif('tb'), origin: { kind: 'task-notification' } } as never)
+    release()
+    await w.settle()
+    expect(go).toBeDefined()
+    await $.prompt.submit({ text: notif('ta'), origin: { kind: 'task-notification' } } as never)
+    go?.()
+    await w.settle()
+    const block = blockOf(w, await $.prompt.context({ blocks: [] })) ?? ''
+    expect(block).toContain(SID_A)
+    expect(block).toContain(`  ta · shell · ended\n  tb · shell · ${before ? 'ended' : 'running'}\n  tc · shell · running\n`)
+    expect(outcomes(w, nonce)).toEqual(['delivered:prompt.context'])
+  })
+}
