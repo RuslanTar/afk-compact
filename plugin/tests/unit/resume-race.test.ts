@@ -260,6 +260,84 @@ test('RR-07: a /clear while a prompt.context call waits for the block: the call 
   expect(w.claims.get(nonce)).toBeUndefined()
 })
 
+test('RR-09: an own compaction whose prompt.context ran out of time, then a second one before any other prompt: the first prompt after the second carries only the second block, the first is settled as replaced (failed on 22fb99a61)', OPTS, async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  const r1 = await ownCompaction($, w)
+  await w.userTurn($, notif('b1'), 'task-notification')
+  const c1 = askContext($)
+  await w.advance(WAIT_MS)
+  expect(blockOf(w, await c1.answer)).toBeUndefined()
+  r1.release()
+  await w.settle()
+  // That turn ends at 410K: the second own compaction, its after-step held.
+  await w.advance(31000)
+  const h2 = holdAfterStep(w)
+  w.tokens = 410000
+  await w.turnEnd($)
+  await w.advance(2000)
+  expect(w.compacts.length).toBe(2)
+  expect(h2.held()).toBe(true)
+  w.tokens = 60000
+  const n1 = r1.nonce
+  const n2 = w.flag(w.callsOf('dispatch')[1], '--nonce') ?? ''
+  expect(n2).not.toBe(n1)
+  /** Each block names its own save copy. */
+  const copy = (n: string): string => `_c1-${n.slice(0, 6)}.md`
+  await $.prompt.submit({ text: notif('b2'), origin: { kind: 'task-notification' } } as never)
+  const beside = ctxOf(w)
+  await w.turnStart($, notif('b2'))
+  const ctx = askContext($)
+  await w.settle()
+  h2.release()
+  await w.settle()
+  const block = blockOf(w, await ctx.answer) ?? ''
+  expect(beside).not.toContain(head(w))
+  expect(block).toContain(copy(n2))
+  expect(block).not.toContain(copy(n1))
+  expect(outcomes(w, n1)).toEqual(['undelivered'])
+  expect(outcomes(w, n2)).toEqual(['delivered:prompt.context'])
+  await w.turnEnd($)
+  await w.userTurn($, 'next step please')
+  expect(ctxOf(w)).not.toContain(head(w))
+  await w.turnEnd($)
+  expect(w.rowsOf('resume_undelivered')).toEqual([])
+})
+
+test('RR-09: an own compaction whose prompt.context ran out of time, then a second one Claude Code skipped: the prompt while that one settles still carries the first block, once', OPTS, async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  const r1 = await ownCompaction($, w)
+  await w.userTurn($, notif('b1'), 'task-notification')
+  const c1 = askContext($)
+  await w.advance(WAIT_MS)
+  expect(blockOf(w, await c1.answer)).toBeUndefined()
+  r1.release()
+  await w.settle()
+  await w.advance(31000)
+  // The second compaction is skipped; the row its outcome logs is held, so it is still owed.
+  w.compactMode = { skip: 'nothing to compact' }
+  let release: (() => void) | undefined
+  w.atHelper = async (sub, args) => {
+    if (release === undefined && sub === 'log' && /"ev":"compacted"/.test(args.join(' '))) await new Promise<void>(r => { release = r })
+  }
+  w.tokens = 410000
+  await w.turnEnd($)
+  await w.advance(2000)
+  expect(release).toBeDefined()
+  w.tokens = 60000
+  await w.userTurn($, notif('b2'), 'task-notification')
+  expect(ctxOf(w)).toContain(`_c1-${r1.nonce.slice(0, 6)}.md`)
+  release?.()
+  await w.settle()
+  expect(outcomes(w, r1.nonce)).toEqual(['delivered:prompt.submit'])
+  await w.turnEnd($)
+  await w.userTurn($, 'next step please')
+  expect(ctxOf(w)).toBe('')
+  await w.turnEnd($)
+  expect(w.rowsOf('resume_undelivered')).toEqual([])
+})
+
 for (const before of [false, true]) {
   test(`RR-08: own compaction, a notification while the after-step writes the block's record${before ? ', another one before it' : ''}: the block shows each task it ended ended (failed on 36e9893d0)`, OPTS, async ($, on) => {
     const w = new World().install(on)

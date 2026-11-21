@@ -727,6 +727,8 @@ export type OwedResume = {
   nonce: string
   /** `$.session.compact` resolved: a prompt.context call from now on is the compacted conversation's. */
   compacted: boolean
+  /** That call compacted (Claude Code did not skip it): its after-step replaces a block still pending. */
+  replaces: boolean
   /** Resolves when the owed block is settled (`settleOwed`) or dropped (`dropOwed`). */
   ready: Promise<void>
   /** Resolves `ready`. */

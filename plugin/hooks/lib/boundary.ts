@@ -432,6 +432,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
         return { ran: true, ok: false, failClass: await compactRejected(d, sid, nonce, err) }
       }
       owed.compacted = true
+      owed.replaces = r.skip === undefined
       let settled: boolean
       try {
         settled = await settleSelf(d, sid, run, r)

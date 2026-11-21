@@ -415,14 +415,19 @@ export type PassedSent = { text: string; pend: PendingResume; restored: boolean;
  * invalidate drops may drop only the turn after): the block another loop's call passed over goes
  * beside the next main prompt not of ours (`prompt.submit` context, as `againFor`), after
  * `laneRecheck` counted that prompt's results, delivered as `prompt.context` would deliver it to
- * that prompt's turn. One whose prompt does not enter goes back (`passedLost`).
+ * that prompt's turn. One whose prompt does not enter goes back (`passedLost`). While a newer own
+ * compaction of that session that compacted still builds its block (`armOwed`), the pending one is
+ * older than that conversation: it stays pending, the mark with it, for that after-step to settle
+ * as replaced, and the turn's prompt.context waits for the new block.
  */
 export async function passedBlockFor(d: Deps, kind: string, startsTurn: boolean): Promise<PassedSent | undefined> {
   const s = d.state
   const passed = s.ctxPassed
   if (!passed) return undefined
-  s.ctxPassed = undefined
   const pend = s.pending
+  const o = s.owed
+  if (pend && o !== undefined && o.replaces && o.sid === pend.sid && o.nonce !== pend.nonce) return undefined
+  s.ctxPassed = undefined
   if (!pend || pend.resumePref === 'none' || pend.sid !== (await d.sessionId())) return undefined
   const t = await takeBlock(d, pend.sid, pend, isHuman(kind), passed.restored, 'prompt.submit', startsTurn)
   return t && { text: t.block, pend, restored: passed.restored, sent: t.sent }
@@ -457,7 +462,7 @@ export function armOwed(s: LoadState, sid: string, nonce: string): OwedResume {
   const ready = new Promise<void>(r => {
     wake = r
   })
-  const o: OwedResume = { sid, nonce, compacted: false, ready, wake, passed: false, dropped: false, notified: new Set() }
+  const o: OwedResume = { sid, nonce, compacted: false, replaces: false, ready, wake, passed: false, dropped: false, notified: new Set() }
   s.owed = o
   return o
 }
