@@ -25,3 +25,10 @@ file	verdict	marker_line	sentinel_from_end	nonce	scope	normalized_sha256	dispatc
 24-sub-unclosed-scope-missing-text-alone.txt	truncated	1	-	5e6f7081	-	51a7d2c01f5b4b2070a5b2b6b15f657ec53a0cc1e8bd9c17e50831608b91721f		-
 25-main-cut-scope-missing.txt	truncated	1	-	1a2b3c4d	main	bf10b7484757b4655a1bc255e0dc252d27a5d12d677d8994097fd7bfaa4058f3	watch/dispatch-1a2b3c4d.json	-
 26-sub-cut-scope-missing.txt	truncated	1	-	5e6f7081	sub	fd2785371adfd39d31f26c374815610574418d5e4095b93242a613fdf348298b	watch/dispatch-5e6f7081.json	-
+27-main-scope-bom.txt	ok	1	1	1a2b3c4d	main	e3be20fb4bfb23980c635319fd8b31313447b3b75f505d28fc111bb55b17ba6c	watch/dispatch-1a2b3c4d.json	inside
+28-main-scope-nel.txt	ok	1	1	1a2b3c4d	main	098283d3973ccb5fb249d48021cd3aa9a603c3dd92b84fe1f0e9bf600de723ed	watch/dispatch-1a2b3c4d.json	inside
+29-main-scope-nbsp.txt	ok	1	1	1a2b3c4d	main	27b6e7e177d8beeb039f05f34fe9b8db64c5a0277b7f8c6966bb4544e339c5c4	watch/dispatch-1a2b3c4d.json	inside
+30-main-scope-line-separator.txt	ok	1	1	1a2b3c4d	main	581c5edbb4f815d88c788918088b997f7ccb3b685c240321556d8885c4363f46	watch/dispatch-1a2b3c4d.json	inside
+31-main-scope-astral.txt	ok	1	1	1a2b3c4d	main	da8a61a1ced26eb92d419d83cef72407ca97747ff2be15ae25ccbfb3d23a227f	watch/dispatch-1a2b3c4d.json	inside
+32-main-scope-file-separator.txt	unshaped	-	1	-	-	74ca0d3811391b9f85ffe5b91124901ac3b1e8cdd315b7eaccd802160e3318e0	watch/dispatch-1a2b3c4d.json	inside
+33-main-scope-delete.txt	unshaped	-	1	-	-	1b26ea6d88b26a8bf92538e063e97f15c10c685e436fbd12d71a96b3867530ff	watch/dispatch-1a2b3c4d.json	inside

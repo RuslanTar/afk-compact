@@ -124,7 +124,9 @@ EXPECTED = os.path.join(SUMMARIES, "expected.tsv")
 # counts (18-21), and one with the whole marker outside the window, where the line without s= counts
 # (22); then no closing line (11, 23-26): a body complete for the proven scope reads ok-unclosed (11
 # main, 23 sub), a complete sub body as text alone reads by the main sections and stays truncated
-# (24), and a body cut inside stays truncated (25 main, 26 sub).
+# (24), and a body cut inside stays truncated (25 main, 26 sub); then one character after s= (27-33):
+# the value is an ASCII class (no ASCII space or control character), so U+FEFF, U+0085, U+00A0,
+# U+2028 and U+1F600 count and U+001C and U+007F do not, the same in the TS, Perl and Python readers.
 SUB_TABLES = ("p5", "acuity", "idle", "cc311", "unclosed", "scopeless")
 PAYLOADS = os.path.join(FIX, "payloads")
 # 0.1.4 T-10: the junk-path table both path rules read (skills/begin.pm junk_path, nudge.ts junkPath)
@@ -335,7 +337,7 @@ def detect(text, name, dispatch=None, trailers=()):
     # MK-01: the marker the model wrote without a valid s= field, read only when no line
     # of the window holds a whole marker; its scope is the one the dispatch proves (P1 below), never
     # the text's; with none proved it stays unknown.
-    scopeless_re = re.compile(r"^⟪" + re.escape(name) + r" v1 n=([0-9a-f]{8})(?: s=\S*)?⟫$")
+    scopeless_re = re.compile(r"^⟪" + re.escape(name) + r" v1 n=([0-9a-f]{8})(?: s=[^\x00-\x20\x7f]*)?⟫$")
     sentinel_re = sentinel_grammar(name)
     marker_line = nonce = scope = None
     scope_missing = False

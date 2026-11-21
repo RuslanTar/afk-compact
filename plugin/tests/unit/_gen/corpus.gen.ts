@@ -1740,5 +1740,229 @@ export const CORPUS_SCOPELESS: readonly CorpusEntry[] = [
    "ts": "2026-10-21T14:05:00+03:00"
   },
   "sentinel_place": null
+ },
+ {
+  "file": "27-main-scope-bom.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\ufeff\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "ok",
+  "marker_line": 1,
+  "sentinel_from_end": 1,
+  "nonce": "1a2b3c4d",
+  "scope": "main",
+  "normalized_sha256": "e3be20fb4bfb23980c635319fd8b31313447b3b75f505d28fc111bb55b17ba6c",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "28-main-scope-nel.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\u0085\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "ok",
+  "marker_line": 1,
+  "sentinel_from_end": 1,
+  "nonce": "1a2b3c4d",
+  "scope": "main",
+  "normalized_sha256": "098283d3973ccb5fb249d48021cd3aa9a603c3dd92b84fe1f0e9bf600de723ed",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "29-main-scope-nbsp.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\u00a0\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "ok",
+  "marker_line": 1,
+  "sentinel_from_end": 1,
+  "nonce": "1a2b3c4d",
+  "scope": "main",
+  "normalized_sha256": "27b6e7e177d8beeb039f05f34fe9b8db64c5a0277b7f8c6966bb4544e339c5c4",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "30-main-scope-line-separator.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\u2028\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "ok",
+  "marker_line": 1,
+  "sentinel_from_end": 1,
+  "nonce": "1a2b3c4d",
+  "scope": "main",
+  "normalized_sha256": "581c5edbb4f815d88c788918088b997f7ccb3b685c240321556d8885c4363f46",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "31-main-scope-astral.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\ud83d\ude00\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "ok",
+  "marker_line": 1,
+  "sentinel_from_end": 1,
+  "nonce": "1a2b3c4d",
+  "scope": "main",
+  "normalized_sha256": "da8a61a1ced26eb92d419d83cef72407ca97747ff2be15ae25ccbfb3d23a227f",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "32-main-scope-file-separator.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\u001c\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "unshaped",
+  "marker_line": null,
+  "sentinel_from_end": 1,
+  "nonce": null,
+  "scope": null,
+  "normalized_sha256": "74ca0d3811391b9f85ffe5b91124901ac3b1e8cdd315b7eaccd802160e3318e0",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
+ },
+ {
+  "file": "33-main-scope-delete.txt",
+  "text": "<summary>\n\u27eaafk-compact v1 n=1a2b3c4d s=\u007f\u27eb\n# LAB-123 \u2014 retry worker drains, one flaky spec open\n## Resume here\nStatus: active \u00b7 State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 for \"make the retry worker drain the queue\"\nGate: none \u00b7 Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" \u2014 scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" \u2014 scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries \u2014 because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id \u2014 because duplicates were seen in staging (agent)\nX-1 rejected a global mutex \u2014 it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release \u00b7 blocks nothing \u00b7 options now, next \u00b7 recommendation next \u00b7 raised by agent \u00b7 unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented \u2014 lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding \u2014 spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` \u2014 done when it passes 5 runs in a row\n\u27ea/afk-compact n=1a2b3c4d\u27eb\n</summary>\n",
+  "verdict": "unshaped",
+  "marker_line": null,
+  "sentinel_from_end": 1,
+  "nonce": null,
+  "scope": null,
+  "normalized_sha256": "1b26ea6d88b26a8bf92538e063e97f15c10c685e436fbd12d71a96b3867530ff",
+  "dispatch": {
+   "v": 1,
+   "nonce": "1a2b3c4d",
+   "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "actor": "main",
+   "agent_id": null,
+   "trigger": "auto",
+   "channel": "mod-hook",
+   "resume_pref": "prompt.context",
+   "midturn": true,
+   "tags": [
+    "midturn"
+   ],
+   "instructions_sha8": "9f2c01ab",
+   "instructions_bytes": 3994,
+   "cc_version": "2.1.306",
+   "load_id": "l0ad0001",
+   "pid": 43210,
+   "pid_lstart": "Wed Oct 21 09:00:00 2026",
+   "ts": "2026-10-21T14:05:00+03:00"
+  },
+  "sentinel_place": "inside"
  }
 ]

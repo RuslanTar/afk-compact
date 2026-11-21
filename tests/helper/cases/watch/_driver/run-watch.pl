@@ -159,7 +159,7 @@ sub spec_for_tests {
         time_legacy_re => "([0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2}",
         marker_re => "^$o$b v1 n=([0-9a-f]{8}) s=(main|sub|manual)$c\$",
         # MK-01: a summary marker whose s= field is missing or no scope, as shipped
-        marker_scopeless_re => "^$o$b v1 n=([0-9a-f]{8})(?: s=\\S*)?$c\$",
+        marker_scopeless_re => "^$o$b v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?$c\$",
         sentinel_re => "^$o/$b n=([0-9a-f]{8})$c\$",
         instr_marker_re => "$o$b v1 n=([0-9a-f]{8}) s=(main|sub)$c",
         status_words => [qw(proposed queued implemented tested committed pushed merged deployed published installed blocked)],

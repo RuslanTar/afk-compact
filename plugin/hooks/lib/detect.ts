@@ -67,7 +67,7 @@ export function grammar(plugin: string): Grammar {
     return v !== undefined && (v.includes(plugin) || v.includes(p)) ? v : undefined
   }
   const marker = forName('marker_re') ?? '^' + OPEN + p + ' v1 n=([0-9a-f]{8}) s=(main|sub|manual)' + CLOSE + '$'
-  const scopeless = forName('marker_scopeless_re') ?? '^' + OPEN + p + ' v1 n=([0-9a-f]{8})(?: s=\\S*)?' + CLOSE + '$'
+  const scopeless = forName('marker_scopeless_re') ?? '^' + OPEN + p + ' v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?' + CLOSE + '$'
   const sentinel = forName('sentinel_re') ?? '^' + OPEN + '/' + p + ' n=([0-9a-f]{8})' + CLOSE + '$'
   const instr = forName('instr_marker_re') ?? OPEN + p + ' v1 n=([0-9a-f]{8}) s=(main|sub)' + CLOSE
   return { marker: new RegExp(marker), scopeless: new RegExp(scopeless), sentinel: new RegExp(sentinel), instr }

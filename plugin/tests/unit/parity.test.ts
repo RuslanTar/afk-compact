@@ -155,13 +155,15 @@ describe('AT-C-03 TS detector vs expected.tsv', () => {
 // scope the dispatch proves (`-` for text alone, a classic dispatch or none); the shapes around them
 // that are not ours stay unshaped. A whole marker anywhere in the window comes first (18-21); only
 // without one does a line without s= count (22). With no closing line, ok-unclosed reads the sections
-// of the proven scope, as for a whole marker of that scope (11, 23-26). The helper reads the same
-// table (core cases MK-01 and MK-01-scopeless-unclosed).
+// of the proven scope, as for a whole marker of that scope (11, 23-26). The s= value is an ASCII class
+// (no ASCII space or control character), not \S, whose set differs in TS, Perl and Python: a
+// non-ASCII character after s= counts and an ASCII control one does not, in every reader (27-33). The
+// helper reads the same table (core cases MK-01 and MK-01-scopeless-unclosed).
 describe('MK-01 TS detector vs summaries/scopeless', () => {
   test('every entry gives its tuple, the scope from the dispatch as in AT-C-03', () => {
     const g = CORPUS_GEN as unknown as Record<string, unknown>
     const sc = g['CORPUS_SCOPELESS'] as typeof CORPUS | undefined
-    expect(sc?.length).toBe(26)
+    expect(sc?.length).toBe(33)
     for (const c of sc ?? []) {
       const ctx: DetectContext = {}
       if (c.dispatch === 'none') ctx.noDispatch = true
@@ -182,6 +184,9 @@ describe('MK-01 TS detector vs summaries/scopeless', () => {
     // proven scope reads by the main sections (24); a body cut inside stays truncated (25, 26).
     const open = (sc ?? []).filter(c => /^(11|2[3-6])-/.test(c.file)).map(c => [c.file.slice(0, 2), c.verdict, c.scope])
     expect(open).toEqual([['11', 'ok-unclosed', 'main'], ['23', 'ok-unclosed', 'sub'], ['24', 'truncated', null], ['25', 'truncated', 'main'], ['26', 'truncated', 'sub']])
+    // One character after s=: U+FEFF, U+0085, U+00A0, U+2028 and U+1F600 count; U+001C and U+007F do not.
+    const value = (sc ?? []).filter(c => /^(2[7-9]|3[0-3])-/.test(c.file)).map(c => [c.file.slice(0, 2), c.verdict, c.scope])
+    expect(value).toEqual([['27', 'ok', 'main'], ['28', 'ok', 'main'], ['29', 'ok', 'main'], ['30', 'ok', 'main'], ['31', 'ok', 'main'], ['32', 'unshaped', null], ['33', 'unshaped', null]])
   })
 })
 
