@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """tools/check: run one phase's exit checks in order; stop at the first failure.
 
-Usage: tools/check PHASE [--names FILE] [--no-drill] | tools/check xgen [--no-c8]
+Usage: tools/check PHASE [--names FILE] [--no-drill] [--community-brand NAME] | tools/check xgen [--no-c8]
   PHASE    phase0       X-validate (Claude Code's `claude plugin validate plugin --strict`, which
                         compiles the hooks module under the installed Claude Code's module
                         rules, then the skeleton), X-test, X-types, X-gen, X-launcher,
@@ -15,6 +15,9 @@ Usage: tools/check PHASE [--names FILE] [--no-drill] | tools/check xgen [--no-c8
            xgen         X-gen alone (used by the X-tools probes of the canary baseline)
   --names  the competitor-name list; default $GATE_NAMES_FILE. Missing = X-gates fails.
   --no-drill  skip X-tools and BT-02 (used for the drill's own run inside its renamed copy)
+  --community-brand NAME  the drill's own run only (phase0 or integration with --no-drill):
+              the brand the community files' stale-name pass checks against (BT-02 below);
+              refused (exit 2) anywhere else
   --no-c8  xgen only, the caller's opt-in to the weaker canary check when the Claude Code
            binary the baseline records is not installed (see X-gen); its PASS line says the C8
            counts were not compared. Every other phase refuses it (exit 2): the release path,
@@ -118,7 +121,11 @@ BT-02 (a real rename): copy the work tree to tmp/rename, set brand.json there
 to the drill name, run the regenerate steps (tools/build, tools/assemble --goldens,
 tools/fixtures-gen) in the copy, then the copy's own `tools/check PHASE --no-drill`, so every
 check of the phase (X-test and X-H included) runs under the new name; brand.json repo becomes
-<owner>/<drill name> as well. Then the old name must be gone from the copy's plugin/, README.md,
+<owner>/<drill name> as well. The hand-written community files (COMMUNITY: CONTRIBUTING.md,
+SECURITY.md, CHANGELOG.md, .github/, bench/ ...) are not written by those steps, so the copy's run
+gets --community-brand <original brand> and their stale-name pass checks them against the brand
+they are written under (any other name still fails it); every generated target is checked against
+the drill name. Then the old name must be gone from the copy's plugin/, README.md,
 docs/ and marketplace file, the old launcher removed
 from scripts/ and from the old bin/ (which must be gone), the new one in scripts/, and the
 repo's own tree unchanged.
@@ -2061,6 +2068,14 @@ def old_name_left(root, old):
     return left
 
 
+def drill_inner_argv(phase, names, old):
+    """The copy's own tools/check run: no drill in it, and its hand-written community files (not
+    written by RENAME_STEPS) checked by their stale-name pass against the original brand `old`;
+    everything the regenerate steps write is checked against the drill name."""
+    return ([os.path.join(DRILL_DIR, "tools", "check"), phase, "--no-drill",
+             "--community-brand", old] + (["--names", names] if names else []))
+
+
 def bt02(phase, names):
     old = brand()["name"]
     if old in DRILL_NAME:
@@ -2076,7 +2091,7 @@ def bt02(phase, names):
     write_text(os.path.join(DRILL_DIR, "brand.json"), json.dumps(b, indent=2, ensure_ascii=False) + "\n")
     for step in RENAME_STEPS:
         run([os.path.join(DRILL_DIR, *step[:2])] + step[2:], "BT-02 " + " ".join(step), cwd=DRILL_DIR)
-    inner = [os.path.join(DRILL_DIR, "tools", "check"), phase, "--no-drill"] + (["--names", names] if names else [])
+    inner = drill_inner_argv(phase, names, old)
     run(inner, "BT-02 tools/check {} under {}".format(phase, DRILL_NAME), cwd=DRILL_DIR)
     left = old_name_left(DRILL_DIR, old)
     if left:
@@ -2205,6 +2220,17 @@ def main(argv):
     if no_c8 and phase != "xgen":
         print("tools/check: --no-c8 is for `tools/check xgen` only; {} always compares the C8 counts".format(phase))
         return 2
+    # BT-02's own run in its renamed copy only (phase0 or integration with --no-drill): the
+    # brand the hand-written community files are checked against by their stale-name pass.
+    community_brand = None
+    if "--community-brand" in argv:
+        i = argv.index("--community-brand")
+        community_brand = argv[i + 1] if i + 1 < len(argv) else ""
+        if phase not in ("phase0", "integration") or drill or not community_brand or community_brand.startswith("-"):
+            print("tools/check: --community-brand NAME is for BT-02's own run in its renamed copy only "
+                  "(phase0 or integration with --no-drill); the community files are otherwise checked "
+                  "against brand.json's name")
+            return 2
     steps = []
     if phase == "selftest":
         try:
@@ -2230,6 +2256,7 @@ def main(argv):
         return 0
     b = brand()
     name = b["name"]
+    community_brand = community_brand or name
     skills_required = ["handoff", "resume"] if phase == "phase0" else SKILLS_ALL
     plugin = os.path.join(REPO, "plugin")
     tools = os.path.join(REPO, "tools")
@@ -2252,9 +2279,13 @@ def main(argv):
         gates(["docs"], names, name)
         # The hand-written community files and bench/ are not rendered: names, user paths,
         # attribution and old names only (markers would flag `${{ }}` in a workflow file).
+        # In BT-02's renamed copy they still read the original brand (the regenerate steps do
+        # not write them): that copy's run passes --community-brand <original>, so their
+        # stale-name pass checks them against the brand they are written under, and any other
+        # name still fails it. Every generated target keeps the copy's own brand (X-name below).
         community = [f for f in COMMUNITY if os.path.exists(os.path.join(REPO, f))]
         for g in ("names", "user-path", "attribution", "stale-name", "changelog") if community else ():
-            gates(community, names, name, only=g)
+            gates(community, names, community_brand if g == "stale-name" else name, only=g)
         steps.append("X-name")
         gates(["plugin", "README.md", "docs"], names, name, only="stale-name")
         if phase == "integration":
