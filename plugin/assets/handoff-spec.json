@@ -52,6 +52,7 @@
     "## Next action": "sub:next-action"
   },
   "marker_re": "^⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$",
+  "marker_scopeless_re": "^⟪afk-compact v1 n=([0-9a-f]{8})(?: s=\\S*)?⟫$",
   "sentinel_re": "^⟪/afk-compact n=([0-9a-f]{8})⟫$",
   "instr_marker_re": "⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
   "marker_window_lines": 5,

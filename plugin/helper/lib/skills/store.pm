@@ -61,17 +61,27 @@ sub read_doc {
 # whose marker and sentinel under a former name (settings.pm @FORMER_NAMES) share one nonce reads
 # as that marker (`former` names it). Without the flag, or with any other mix, such a file stays
 # what the current grammar says (legacy). Files are only read this way, never written.
+# MK-01: a saved compaction summary (writer mod or postcompact; postcompact-fallback before 0.1.3)
+# may hold a marker without its s= field, as the model wrote it; its scope is then the one the save
+# recorded (`kind`), so a subagent copy still reads s=sub. Any other file (a handoff: code writes
+# its marker whole) is read with the full grammar only.
 sub integrity {
     my ($d, %o) = @_;
-    my $det = skills::core::detect_summary($d->{body});
     my $fm = $d->{fm};
     my $writer = $fm->{writer} // '';
+    my $copy = $writer =~ /\A(?:mod|postcompact|postcompact-fallback)\z/ ? 1 : 0;
+    my $det = skills::core::detect_summary($d->{body}, ($copy ? () : (scopeless => 0)));
     my ($marker, $sentinel, $scope, $nonce, $former) = (0, 0, undef, undef, undef);
     if ($det) {
         $marker = defined $det->{marker_line} && $det->{marker_line} ne '-' ? 1 : 0;
         $sentinel = defined $det->{sentinel_from_end} && $det->{sentinel_from_end} ne '-' ? 1 : 0;
         $scope = $det->{scope};
         $nonce = $det->{nonce};
+        if ($det->{scope_missing} && !defined $scope) {
+            my $kind = $fm->{kind} // '';
+            $scope = $kind eq 'subagent-summary' ? 'sub'
+                   : ($kind eq 'compact-summary' && ($fm->{actor} // '') eq 'main') ? 'main' : undef;
+        }
     }
     if ($o{alias} && !$marker && !$sentinel && ($fm->{kind} // '') eq 'handoff' && $writer !~ /\A(?:mod|postcompact|postcompact-fallback)\z/) {
         my $f = skills::core::detect_former($d->{body});

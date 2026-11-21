@@ -6,6 +6,7 @@ import { ASSET_NAMES, assetText } from '../../hooks/lib/assets.gen'
 import type { Tag } from '../../hooks/lib/assemble'
 import { assembleText, hasTag, leftovers } from '../../hooks/lib/assemble'
 import { CLAMP_DEFAULTS, DEFAULTS, IDLE_INVALID_READS_AS, NAME_TOKEN, SWITCH, clamp, clampConstants, minWindow, parseOptions, paths, softCap, stateRoot, targetOf } from '../../hooks/lib/config'
+import type { DetectContext } from '../../hooks/lib/detect'
 import { CLOSE, OPEN, detectSummary, grammar, lastInstrMarker, markerText, sentinelText, specValue } from '../../hooks/lib/detect'
 import { drawNonce, randomHex } from '../../hooks/lib/nonce'
 import { byteLength, sha256, strip } from '../../hooks/lib/normalize'
@@ -473,6 +474,107 @@ test('detector: an s=sub marker with the main Resume here heading in a subagent-
   expect(detectSummary(text, name, { dispatchNonce: '5e6f7081', scope: 'main' }).verdict).toBe('scope-leak')
   const noHeading = text.replace('## Resume here\nStatus: active\n', '')
   expect(detectSummary(noHeading, name, { dispatchNonce: '5e6f7081', scope: 'sub' }).verdict).toBe('ok')
+})
+
+// MK-01 (bench pilots): the model drops the summary marker's s= field in about 2.6 % of the
+// plugin's cuts; the copy was saved, but the verdict read unshaped. A marker whose other fields are
+// intact counts; its scope is the one the session proved (DetectContext.scope), never read from the
+// text. Every other check stays as strict (summaries/scopeless is the corpus half, parity.test.ts).
+describe('MK-01 a summary marker without its s= field', () => {
+  const P = 'zz-scope-probe'
+  const n = '1a2b3c4d'
+  const bare = (rest = '', nonce = n, name = P) => OPEN + name + ' v1 n=' + nonce + rest + CLOSE
+  const sentinel = sentinelText(P, n)
+  const main = (m: string) => `<summary>\n${m}\n# LAB-42 — retry in progress\n## Resume here\nStatus: active\n${sentinel}\n</summary>`
+  const sub = (m: string) => `<summary>\n${m}\n## Task as assigned\nfind callers\n## Report\n7 callers\n${sentinel}\n</summary>`
+  const asMain: DetectContext = { dispatchNonce: n, scope: 'main' }
+
+  test('s= missing: the marker counts and takes the session scope; ok', () => {
+    const d = detectSummary(main(bare()), P, asMain)
+    expect({ verdict: d.verdict, marker_line: d.marker_line, sentinel_from_end: d.sentinel_from_end, nonce: d.nonce, scope: d.scope, scope_missing: d.scope_missing })
+      .toEqual({ verdict: 'ok', marker_line: 1, sentinel_from_end: 1, nonce: n, scope: 'main', scope_missing: true })
+    const s = detectSummary(sub(bare()), P, { dispatchNonce: n, scope: 'sub' })
+    expect([s.verdict, s.nonce, s.scope]).toEqual(['ok', n, 'sub'])
+    // No proven scope (text alone): the marker still counts; its scope stays unknown, never invented.
+    const t = detectSummary(main(bare()), P)
+    expect([t.verdict, t.nonce, t.scope]).toEqual(['ok', n, null])
+    // The installed-message form reads the same.
+    const inst = 'This session is being continued from a previous conversation.\n\nSummary:\n' + main(bare())
+    expect(detectSummary(inst, P, asMain).sha256).toBe(d.sha256)
+  })
+
+  test('an s= value that is no scope reads the same', () => {
+    for (const rest of [' s=', ' s=<scope>', ' s=Main', ' s=main|sub', ' s=…', ' s=handoff']) {
+      const d = detectSummary(main(bare(rest)), P, asMain)
+      expect({ rest, verdict: d.verdict, nonce: d.nonce, scope: d.scope, scope_missing: d.scope_missing })
+        .toEqual({ rest, verdict: 'ok', nonce: n, scope: 'main', scope_missing: true })
+    }
+  })
+
+  test('a whole marker reads its own scope, as before', () => {
+    const d = detectSummary(main(markerText(P, n, 'main')), P, asMain)
+    expect([d.verdict, d.scope, d.scope_missing]).toEqual(['ok', 'main', false])
+    const leak = detectSummary(main(markerText(P, n, 'sub')), P, asMain)
+    expect([leak.verdict, leak.scope]).toEqual(['scope-leak', 'sub'])
+  })
+
+  test('every other check stays as strict', () => {
+    const v = (text: string, ctx: DetectContext = asMain) => detectSummary(text, P, ctx).verdict
+    // No nonce, a short or upper-case nonce: not a marker.
+    expect(v(main(OPEN + P + ' v1' + CLOSE))).toBe('unshaped')
+    expect(v(main(OPEN + P + ' v1 s=main' + CLOSE))).toBe('unshaped')
+    expect(v(main(bare('', '1a2b3c')))).toBe('unshaped')
+    expect(v(main(bare('', '1A2B3C4D')))).toBe('unshaped')
+    // Another dispatch's nonce, or no dispatch at all: stale.
+    expect(v(main(bare()), { dispatchNonce: '99999999', scope: 'main' })).toBe('stale')
+    expect(v(main(bare()), { noDispatch: true })).toBe('stale')
+    expect(v(main(bare()), { dispatchNonce: n, scope: 'main', precomputed: true })).toBe('stale')
+    // Another plugin's name, another version, an extra field, a space before the bracket.
+    expect(v(main(bare('', n, 'otherplug')))).toBe('unshaped')
+    expect(v(main(OPEN + P + ' v2 n=' + n + CLOSE))).toBe('unshaped')
+    expect(v(main(bare(' s=main x=1')))).toBe('unshaped')
+    expect(v(main(bare(' ')))).toBe('unshaped')
+    // Quoted, in inline code, mid-line, or after body line 5.
+    expect(v(main('> ' + bare()))).toBe('unshaped')
+    expect(v(main('`' + bare() + '`'))).toBe('unshaped')
+    expect(v(main('First line inside <summary>: ' + bare()))).toBe('unshaped')
+    expect(v(`<summary>\na\nb\nc\nd\ne\n${bare()}\n# t\n${sentinel}\n</summary>`)).toBe('unshaped')
+    // A subagent compaction given the main form still leaks; no sentinel is still truncated.
+    expect(v(main(bare()), { dispatchNonce: n, scope: 'sub' })).toBe('scope-leak')
+    expect(v(`<summary>\n${bare()}\n# t\n## Resume here\n</summary>`)).toBe('truncated')
+  })
+
+  test('instructions: a marker without s= is never ours (code writes the instruction marker whole)', () => {
+    expect(lastInstrMarker('First line inside <summary>: ' + bare(), P)).toBeUndefined()
+    expect(lastInstrMarker('First line inside <summary>: ' + bare(' s=<scope>'), P)).toBeUndefined()
+    expect(lastInstrMarker('First line inside <summary>: ' + markerText(P, n, 'main'), P)).toEqual({ nonce: n, scope: 'main' })
+  })
+
+  // 0.1.3 ok-unclosed: a body complete through the last section `unclosed_required` lists for the
+  // proven scope, with no closing line, reads ok-unclosed for a whole marker; a marker without s=
+  // reads the same by the proven scope's sections, never by a scope read from the text.
+  test('no closing line: complete for the proven scope reads ok-unclosed, as a whole marker of that scope would', () => {
+    const req = specValue('unclosed_required') as { main: string[]; sub: string[] }
+    const body = (heads: readonly string[]) => heads.map(h => `${h}\ntext under ${h.slice(3)}`).join('\n')
+    const open = (m: string, heads: readonly string[]) => `<summary>\n${m}\n${body(heads)}\n</summary>`
+    const asSub: DetectContext = { dispatchNonce: n, scope: 'sub' }
+    const r = (text: string, ctx?: DetectContext) => { const d = detectSummary(text, P, ctx); return [d.verdict, d.scope, d.scope_missing] }
+    // Whole markers, the 0.1.3 reading.
+    expect(r(open(markerText(P, n, 'main'), req.main), asMain)).toEqual(['ok-unclosed', 'main', false])
+    expect(r(open(markerText(P, n, 'sub'), req.sub), asSub)).toEqual(['ok-unclosed', 'sub', false])
+    // Without s=: the proven scope's sections decide.
+    expect(r(open(bare(), req.main), asMain)).toEqual(['ok-unclosed', 'main', true])
+    expect(r(open(bare(), req.sub), asSub)).toEqual(['ok-unclosed', 'sub', true])
+    expect(r(open(bare(' s=<scope>'), req.sub), asSub)).toEqual(['ok-unclosed', 'sub', true])
+    // No proven scope: the main sections, so a sub body stays truncated (the text names no scope).
+    expect(r(open(bare(), req.main))).toEqual(['ok-unclosed', null, true])
+    expect(r(open(bare(), req.sub))).toEqual(['truncated', null, true])
+    // A body cut inside, or the other scope's sections, stays truncated.
+    expect(r(open(bare(), req.sub.slice(0, -1)), asSub)).toEqual(['truncated', 'sub', true])
+    expect(r(open(bare(), req.main.slice(0, -1)), asMain)).toEqual(['truncated', 'main', true])
+    expect(r(open(bare(), req.main), asSub)[0]).toBe('scope-leak')
+    expect(r(open(bare(), req.sub), asMain)).toEqual(['truncated', 'main', true])
+  })
 })
 
 // Effective thresholds: small-window diagnostics.

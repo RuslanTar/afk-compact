@@ -1,0 +1,27 @@
+file	verdict	marker_line	sentinel_from_end	nonce	scope	normalized_sha256	dispatch	sentinel_place
+01-main-scope-missing.txt	ok	1	1	1a2b3c4d	main	c7cb9b2f21a8d809c57cd5abcf6594f88e80958b12186c99eb166721b826e780	watch/dispatch-1a2b3c4d.json	inside
+02-installed-scope-missing.txt	ok	1	1	1a2b3c4d	-	c7cb9b2f21a8d809c57cd5abcf6594f88e80958b12186c99eb166721b826e780		inside
+03-main-scope-placeholder.txt	ok	1	1	1a2b3c4d	main	37d1a02469ccb579fdcbcbb32a6cf4daa838873b9759e7d6c14985eec28b9db0	watch/dispatch-1a2b3c4d.json	inside
+04-main-scope-empty.txt	ok	1	1	1a2b3c4d	main	8fd63f7823580d3a8ae5b13d288263e8b5063b57168e7a396cf5a6a688d82336	watch/dispatch-1a2b3c4d.json	inside
+05-main-scope-ellipsis.txt	ok	1	1	1a2b3c4d	main	31267e57b67a74deec749d36a36fc88d1ee5e9d34781333c09e2d1f49e05ec79	watch/dispatch-1a2b3c4d.json	inside
+06-sub-scope-missing.txt	ok	1	1	5e6f7081	sub	800fa14d69b754de001bef40648bf1f2cabd542151f3ec596f0a3905f6fa05ed	watch/dispatch-5e6f7081.json	inside
+07-sub-scope-missing-main-heading.txt	scope-leak	1	1	5e6f7081	sub	469a1ac7a9185712f723ea373c8da939cf97300bf1a075d540e5ae17179b452a	watch/dispatch-5e6f7081.json	inside
+08-classic-scope-missing.txt	ok	1	1	3c4d5e6f	-	4cc6c3cf8cdd45f64c184fa92b95591085881f877bf3b31d897fde30402e2bf3	watch/dispatch-3c4d5e6f.json	inside
+09-stale-scope-missing.txt	stale	1	1	5ca1ab1e	main	d5516ebe0f5fce04916ff9379a0d376daecc7785782eeb7b0906aa01e8d65fc2	watch/dispatch-1a2b3c4d.json	inside
+10-no-dispatch-scope-missing.txt	stale	1	1	1a2b3c4d	-	c7cb9b2f21a8d809c57cd5abcf6594f88e80958b12186c99eb166721b826e780	none	inside
+11-sentinel-missing-scope-missing.txt	ok-unclosed	1	-	1a2b3c4d	main	69024c52674bd15c2647c00e767e0bfe25894c5900723571aa43760f19aa22ea	watch/dispatch-1a2b3c4d.json	-
+12-no-nonce.txt	unshaped	-	1	-	-	45972a09ec4132705e29e38be7674d8ae2dd6f1e6d8f17a4fa17d3961a36d709	watch/dispatch-1a2b3c4d.json	inside
+13-quoted.txt	unshaped	-	1	-	-	a4dc86914622114bb6ec8b87ef34e2237f51590432495eee1ea278d15b3f47fe	watch/dispatch-1a2b3c4d.json	inside
+14-inline-code.txt	unshaped	-	1	-	-	45f39389b7508874fdaf75ad9e9538c7f158e85a5f4f4ec4000530e7a0c36a4e	watch/dispatch-1a2b3c4d.json	inside
+15-mid-line.txt	unshaped	-	1	-	-	607d7e2ec21ba957976f6967adcfa9d6292126982802a9a3f121c23bf1068e6a	watch/dispatch-1a2b3c4d.json	inside
+16-other-plugin.txt	unshaped	-	1	-	-	1866606de2a6a121c72c31674f207581153919e37f2ed65ba51dd44f91c5a5f7	watch/dispatch-1a2b3c4d.json	inside
+17-extra-field.txt	unshaped	-	1	-	-	0ea04789639efd912d9d8bada90cc7a741b9a0af4f80d36a4a9b315215ae7172	watch/dispatch-1a2b3c4d.json	inside
+18-scopeless-before-whole.txt	ok	2	1	1a2b3c4d	main	2fc1731af4d13df3f9d49b78adb29ca4868eb7b76c554161fc34772f3a6afa28	watch/dispatch-1a2b3c4d.json	inside
+19-scopeless-before-whole-no-dispatch.txt	ok	2	1	1a2b3c4d	main	2fc1731af4d13df3f9d49b78adb29ca4868eb7b76c554161fc34772f3a6afa28		inside
+20-sub-scopeless-before-whole-main.txt	scope-leak	2	1	5e6f7081	main	f018d5f4863864b9708942ed73d33474e3f2ac30e183e8cc431eb20dc460f2eb	watch/dispatch-5e6f7081.json	inside
+21-scopeless-other-nonce-before-whole.txt	ok	2	1	3c4d5e6f	main	0fdbb68c248a6cfd8182db522e0ca342272eccbec08566b35b0d0acbb2605a7c	watch/dispatch-3c4d5e6f.json	inside
+22-scopeless-whole-outside-window.txt	ok	1	1	1a2b3c4d	main	260239a2c90ec1370e070c49999c17bcd76436ac46dbc26aac1d43d4d95083d7	watch/dispatch-1a2b3c4d.json	inside
+23-sub-unclosed-scope-missing.txt	ok-unclosed	1	-	5e6f7081	sub	51a7d2c01f5b4b2070a5b2b6b15f657ec53a0cc1e8bd9c17e50831608b91721f	watch/dispatch-5e6f7081.json	-
+24-sub-unclosed-scope-missing-text-alone.txt	truncated	1	-	5e6f7081	-	51a7d2c01f5b4b2070a5b2b6b15f657ec53a0cc1e8bd9c17e50831608b91721f		-
+25-main-cut-scope-missing.txt	truncated	1	-	1a2b3c4d	main	bf10b7484757b4655a1bc255e0dc252d27a5d12d677d8994097fd7bfaa4058f3	watch/dispatch-1a2b3c4d.json	-
+26-sub-cut-scope-missing.txt	truncated	1	-	5e6f7081	sub	fd2785371adfd39d31f26c374815610574418d5e4095b93242a613fdf348298b	watch/dispatch-5e6f7081.json	-

@@ -577,9 +577,11 @@ sub protected_user {
     return defined &settings::protected_user ? settings::protected_user($name, $p) : undef;
 }
 
+# detect_summary(text [, scopeless => 0]): detect::summary; scopeless => 0 for a handoff file, whose
+# marker code writes whole (MK-01: only a compaction summary's marker may lack its s= field).
 sub detect_summary {
-    my ($text) = @_;
-    my $r = eval { detect::summary($text) };
+    my ($text, %o) = @_;
+    my $r = eval { detect::summary($text, { %o }) };
     return undef unless ref $r eq 'HASH';
     return skills::util::text_deep($r);
 }
