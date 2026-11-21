@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-11-22
+
+afk-compact 0.1.19 makes sure the resume block reaches the turn a background job's result starts right after the plugin's own compaction, and counts a handoff summary whose first line leaves out the `s=` field. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.
+
 ### Fixed
 
 - When the plugin compacted the session itself and a background job's result came in right then, the resume block could miss the turn that result started and never arrive. That turn now waits for the block, up to 7 seconds; after that, the next prompt carries it.
@@ -457,7 +461,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.18...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...HEAD
+[0.1.19]: https://github.com/RuslanTar/afk-compact/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/RuslanTar/afk-compact/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/RuslanTar/afk-compact/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/RuslanTar/afk-compact/compare/v0.1.15...v0.1.16
