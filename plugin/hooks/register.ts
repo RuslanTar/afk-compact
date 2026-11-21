@@ -358,6 +358,8 @@ export const register: Register = (on, options) => {
   // The resume block (the same idle block again for a person back after a background result's turn
   // took it goes beside their prompt, in prompt.submit: this is asked once per conversation).
   // Nothing here may wait for the context breakdown: that read waits for this hook (alive.ts prepare).
+  // It may wait for the block of the plugin's own compaction (resume.ts contextBlock): that
+  // after-step reads no breakdown either (the boundary read the thresholds before its call).
   on('prompt.context', async ($, e, next) => {
     const r = await next(e)
     const d = realDeps($, options, state)
