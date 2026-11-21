@@ -445,6 +445,14 @@ export type LoadState = {
   selfNonces: Set<string>
   /** The pending main resume block for prompt.context or the continue text. */
   pending: PendingResume | undefined
+  /**
+   * The plugin's own compaction (boundary.ts, `$.session.compact`) from the call until its
+   * after-step built the block (resume.ts `armOwed`): Claude Code skips our own session.compact
+   * hook for that call, and its next turn may start as soon as the call resolves.
+   */
+  owed: OwedResume | undefined
+  /** The nonce of the block a main prompt.context call waits for or is taking (`contextBlock`): no continue carries it. */
+  ctxTaking: string | undefined
   /** The session id whose armed resume record this load has looked for (AT-RP-02); reset at session.end. */
   restoreChecked: string | undefined
   /** The session id whose resume records this load's first main turn end has closed (AT-RP-05); reset at session.end. */
@@ -710,6 +718,29 @@ export type PendingResume = {
   notified?: Set<string>
 }
 
+/**
+ * A resume block the plugin's own compaction owes (`LoadState.owed`): armed before
+ * `$.session.compact` is called, settled once the after-step ended (or nothing was compacted).
+ */
+export type OwedResume = {
+  sid: string
+  nonce: string
+  /** `$.session.compact` resolved: a prompt.context call from now on is the compacted conversation's. */
+  compacted: boolean
+  /** That call compacted (Claude Code did not skip it): its after-step replaces a block still pending. */
+  replaces: boolean
+  /** Resolves when the owed block is settled (`settleOwed`) or dropped (`dropOwed`). */
+  ready: Promise<void>
+  /** Resolves `ready`. */
+  wake: () => void
+  /** A prompt.context call answered without the block: once it is pending, the next main prompt carries it (`ctxPassed`). */
+  passed: boolean
+  /** The session ended (`/clear` and every other end): a call still waiting answers with no block. */
+  dropped: boolean
+  /** Tasks a notification reported ended before the block was pending (`pendingNotified`): the block shows them ended. */
+  notified: Set<string>
+}
+
 /** The open idle episode of away digest phase 1 (`LoadState.idleLane`). */
 export type IdleLane = {
   sid: string
@@ -799,6 +830,8 @@ export function newState(loadId: string): LoadState {
     ctxPassed: undefined,
     selfNonces: new Set(),
     pending: undefined,
+    owed: undefined,
+    ctxTaking: undefined,
     restoreChecked: undefined,
     restoreClosed: undefined,
     mainCompactions: 0,

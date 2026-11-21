@@ -16,7 +16,8 @@ package detect;
 # keeps everything after the tag outside the body. Then trim trailing blank
 # lines; line ends `\n`; the body lines joined by `\n` plus one final `\n`
 # (empty body: empty string), the reading of tests/fixtures/summaries/expected.tsv
-# and hooks/lib/normalize.ts. Marker: anchored grammar in the first 5 body lines.
+# and hooks/lib/normalize.ts. Marker: anchored grammar in the first 5 body lines (marker_re on any
+# of them first, else marker_scopeless_re: the marker without a valid s= field, MK-01).
 # Sentinel: the last 3 non-blank lines.
 use strict;
 use warnings;
@@ -130,20 +131,36 @@ sub _cut_trailers {
 
 sub _rstrip { my $s = $_[0]; $s =~ s/\s+$//; return $s }
 
-# scan(text) -> {lines, normalized, sha256, marker_line, nonce, scope,
-#   sentinel_from_end, sentinel_nonce, sentinel_place (inside | after-close | undef),
+# scan(text [, scopeless => 0]) -> {lines, normalized, sha256, marker_line, nonce, scope,
+#   scope_missing, sentinel_from_end, sentinel_nonce, sentinel_place (inside | after-close | undef),
 #   has_main_heading, chars, unclosed (see unclosed)}
+# MK-01: when no line of the window matches marker_re, the first line that matches
+# marker_scopeless_re is the marker the model wrote without a valid s= field: nonce set, scope
+# undef, scope_missing 1. A whole marker anywhere in the window comes first. The scope is
+# the caller's proof (summary() fills it from its context), never the text's. scopeless => 0 reads
+# the full grammar only (a handoff file, whose marker code writes whole). For such a marker,
+# unclosed is the main sections' reading; verdict() reads the body again for the proven scope.
 sub scan {
     my ($text, %o) = @_;
     my ($b, $norm, $moved) = normalize($text);
     my $mre = $o{mre} // spec::re('marker_re');
     my $sre = $o{sre} // spec::re('sentinel_re');
+    my $lre = exists $o{lre} ? $o{lre}
+            : (($o{scopeless} // 1) && spec::has('marker_scopeless_re')) ? spec::re('marker_scopeless_re') : undef;
     my %r = (lines => $b, normalized => $norm, chars => length($norm));
     my $n = @$b < 5 ? scalar @$b : 5;
-    for my $j (0 .. $n - 1) {
-        my $x = _rstrip($b->[$j]);
-        if ($x =~ $mre) {
-            @r{qw(marker_line nonce scope)} = ($j + 1, $1, $2);
+    my @win = map { _rstrip($b->[$_]) } 0 .. $n - 1;
+    for my $j (0 .. $#win) {
+        next unless $win[$j] =~ $mre;
+        @r{qw(marker_line nonce scope)} = ($j + 1, $1, $2);
+        last;
+    }
+    # Only when no line of the window holds a whole marker: a stray line without s= above the
+    # whole one never wins.
+    if ($lre && !defined $r{marker_line}) {
+        for my $j (0 .. $#win) {
+            next unless $win[$j] =~ $lre;
+            @r{qw(marker_line nonce scope_missing)} = ($j + 1, $1, 1);
             last;
         }
     }
@@ -192,7 +209,8 @@ sub unclosed {
 # alias_scan(text, name) -> scan() with the marker and sentinel grammar written under a former
 # plugin name (a read-only alias): the spec's marker_re and
 # sentinel_re with the plugin name replaced by `name`. undef when the name is not a plain lower-case
-# word or the grammar does not hold the plugin name. Read-only: nothing writes this grammar.
+# word or the grammar does not hold the plugin name. Read-only: nothing writes this grammar. The full
+# grammar only (no marker_scopeless_re): the alias reads handoff files, whose marker code writes whole.
 sub alias_scan {
     my ($text, $name) = @_;
     return undef unless defined $name && !ref $name && $name =~ /\A[a-z0-9][a-z0-9-]{0,63}\z/;
@@ -207,7 +225,7 @@ sub alias_scan {
         substr($src, $i, length $brand) = quotemeta $name;
         $re{$k} = eval { qr/$src/ } or return undef;
     }
-    return scan($text, mre => $re{marker_re}, sre => $re{sentinel_re});
+    return scan($text, mre => $re{marker_re}, sre => $re{sentinel_re}, lre => undef);
 }
 
 # acuity(scan) -> the Acuity word of a shaped summary (spec acuity_re), or -
@@ -233,20 +251,32 @@ sub verdict {
         return 'stale' if defined $c{dispatch_nonce} && $c{dispatch_nonce} ne $s->{nonce};
     }
     my $scope = $c{scope} // 'unknown';
-    if ($scope eq 'sub' && (($m && $s->{scope} eq 'main') || $s->{has_main_heading})) { return 'scope-leak' }
-    if ($scope eq 'main' && $m && $s->{scope} eq 'sub') { return 'scope-leak' }
+    # A marker without its s= field (MK-01) has no scope of its own to leak; the heading still can.
+    my $ms = $s->{scope} // '';
+    if ($scope eq 'sub' && (($m && $ms eq 'main') || $s->{has_main_heading})) { return 'scope-leak' }
+    if ($scope eq 'main' && $m && $ms eq 'sub') { return 'scope-leak' }
     return 'unshaped' unless $m;
-    return ($s->{unclosed} ? 'ok-unclosed' : 'truncated') unless defined $s->{sentinel_nonce} && $s->{sentinel_nonce} eq $s->{nonce};
+    unless (defined $s->{sentinel_nonce} && $s->{sentinel_nonce} eq $s->{nonce}) {
+        # A marker without its s= field (MK-01) reads ok-unclosed by the sections of the scope
+        # the caller proved, as a whole marker of that scope would; scan() had none to read by.
+        my $unc = $s->{scope_missing}
+                ? unclosed($s->{lines} || [], $s->{scope} // $scope, spec::re('sentinel_re'))
+                : $s->{unclosed};
+        return $unc ? 'ok-unclosed' : 'truncated';
+    }
     return 'ok-trailer' if $s->{sentinel_from_end} > 1;
     return 'ok';
 }
 
 # summary(text, \%ctx) -> {verdict, marker_line, sentinel_from_end, nonce, scope, normalized, sha256, ...}
+#   ctx: verdict()'s keys, plus scopeless => 0 (scan()'s option). A marker without its s= field
+#   takes ctx scope when that is a proven main or sub (MK-01), else its scope stays undef.
 sub summary {
     my ($text, $dispatch) = @_;
     my %c = ref $dispatch eq 'HASH' ? %$dispatch : ();
     $c{dispatch_nonce} = $c{nonce} if exists $c{nonce} && !exists $c{dispatch_nonce};
-    my $s = scan($text);
+    my $s = scan($text, scopeless => $c{scopeless} // 1);
+    $s->{scope} = $c{scope} if $s->{scope_missing} && defined $c{scope} && $c{scope} =~ /\A(?:main|sub)\z/;
     $s->{verdict} = verdict($s, %c);
     $s->{sha256} = sha::hex256($s->{normalized});
     return $s;

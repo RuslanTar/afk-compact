@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- When the plugin compacted the session itself and a background job's result came in right then, the resume block could miss the turn that result started and never arrive. That turn now waits for the block, up to 7 seconds; after that, the next prompt carries it.
+- When the model left the `s=` field out of a compaction summary's first line (about 1 in 40 of the plugin's compactions in our benchmark), the plugin called the saved summary not in handoff format, with a toast and a fallback note in the resume block. Such a summary now counts.
+
 ## [0.1.18] - 2026-11-17
 
 afk-compact 0.1.18 fixes the smoke check's C8 step, which failed on Claude Code 2.1.321 to 2.1.323 and 2.1.325, so `/afk-compact:status` kept asking you to run smoke. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.

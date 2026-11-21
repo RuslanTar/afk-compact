@@ -48,6 +48,11 @@ export function sentinelText(plugin: string, nonce: string): string {
 export type Grammar = {
   /** Anchored summary marker; group 1 nonce, group 2 scope. */
   marker: RegExp
+  /**
+   * Anchored summary marker whose `s=` field is missing or not a scope (MK-01); group
+   * 1 nonce. Read only when `marker` matches no line of the window; the scope then comes from the caller.
+   */
+  scopeless: RegExp
   /** Anchored sentinel; group 1 nonce. */
   sentinel: RegExp
   /** Unanchored instruction marker source; group 1 nonce, group 2 scope. */
@@ -62,9 +67,10 @@ export function grammar(plugin: string): Grammar {
     return v !== undefined && (v.includes(plugin) || v.includes(p)) ? v : undefined
   }
   const marker = forName('marker_re') ?? '^' + OPEN + p + ' v1 n=([0-9a-f]{8}) s=(main|sub|manual)' + CLOSE + '$'
+  const scopeless = forName('marker_scopeless_re') ?? '^' + OPEN + p + ' v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?' + CLOSE + '$'
   const sentinel = forName('sentinel_re') ?? '^' + OPEN + '/' + p + ' n=([0-9a-f]{8})' + CLOSE + '$'
   const instr = forName('instr_marker_re') ?? OPEN + p + ' v1 n=([0-9a-f]{8}) s=(main|sub)' + CLOSE
-  return { marker: new RegExp(marker), sentinel: new RegExp(sentinel), instr }
+  return { marker: new RegExp(marker), scopeless: new RegExp(scopeless), sentinel: new RegExp(sentinel), instr }
 }
 
 /**
@@ -95,7 +101,10 @@ export type Detection = {
   /** Where the sentinel the scan found sat: inside the summary, or moved in from after `</summary>`. */
   sentinel_place: 'inside' | 'after-close' | null
   nonce: string | null
+  /** The marker's scope; for a marker without a valid `s=` field, the context's proven scope or null. */
   scope: Scope | null
+  /** The marker found had no valid `s=` field (MK-01): `scope` is the context's, never the text's. */
+  scope_missing: boolean
   normalized: string
   sha256: string
 }
@@ -108,13 +117,27 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
   let markerLine: number | null = null
   let nonce: string | null = null
   let scope: Scope | null = null
-  for (let i = 0; i < Math.min(5, lines.length); i++) {
-    const m = g.marker.exec(lines[i] ?? '')
+  let scopeMissing = false
+  const win = lines.slice(0, 5)
+  for (let i = 0; i < win.length; i++) {
+    const m = g.marker.exec(win[i] ?? '')
     if (m) {
       markerLine = i + 1
       nonce = m[1] ?? null
       scope = (m[2] as Scope | undefined) ?? null
       break
+    }
+  }
+  // MK-01: the model left out or garbled the s= field. Read only when no line of the window holds a
+  // whole marker, so a stray line without s= above the whole one never wins; the scope is the
+  // proven one, if any.
+  for (let i = 0; markerLine === null && i < win.length; i++) {
+    const s = g.scopeless.exec(win[i] ?? '')
+    if (s) {
+      markerLine = i + 1
+      nonce = s[1] ?? null
+      scope = ctx.scope ?? null
+      scopeMissing = true
     }
   }
   let sentinelFromEnd: number | null = null
@@ -142,6 +165,7 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
     sentinel_place: place,
     nonce,
     scope,
+    scope_missing: scopeMissing,
     normalized: body,
     sha256: sha256(body),
   }

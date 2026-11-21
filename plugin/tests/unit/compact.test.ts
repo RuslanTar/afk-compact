@@ -428,6 +428,24 @@ test('after-step toast: a summary over 12,000 chars gives the same toast once, o
   expect(w.toasts.some(t => t.includes('not in handoff format'))).toBe(false)
 })
 
+test('MK-01: a summary whose marker lost its s= field is in handoff format: verdict ok, no fallback note, no non-ok toast', async ($, on) => {
+  const w = new World().install(on)
+  const base = w.summaryMessages.bind(w)
+  // The model writes the marker without ` s=main` (bench pilots: about 2.6 % of the plugin's cuts).
+  w.summaryMessages = instr => base(instr).map(m => (m.role === 'user' ? { ...m, text: m.text.replace(' s=main' + CLOSE_MARK, CLOSE_MARK) } : m))
+  await raiseCompact($, { trigger: 'auto' })
+  const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
+  const installed = w.summaryMessages(w.compacts[0]?.instructions)[0]?.text ?? ''
+  expect(installed).toContain(markerText(w.name, nonce, 'main').replace(' s=main', '') + '\n')
+  const det = detectSummary(installed, w.name, { dispatchNonce: nonce, scope: 'main' })
+  expect({ verdict: det.verdict, marker_line: det.marker_line, scope: det.scope }).toEqual({ verdict: 'ok', marker_line: 1, scope: 'main' })
+  expect(w.callsOf('save-copy').map(c => [w.flag(c, '--nonce'), w.flag(c, '--scope')])).toEqual([[nonce, 'main']])
+  const ctx = await $.prompt.context({ blocks: [] })
+  const block = ctx.blocks.find(b => b.name === `${w.name}-resume`)
+  expect(block?.text).not.toContain('Summary not in handoff format')
+  expect(w.toasts.some(t => t.includes('not in handoff format'))).toBe(false)
+})
+
 test('AT-M2-02 (across loads): a version already seen in $.store logs no second self_call_hook_ran', async ($, on) => {
   const w = new World()
   w.install(on, { 'selfcall:2.1.306': true })

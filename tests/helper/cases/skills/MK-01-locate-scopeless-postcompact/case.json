@@ -1,0 +1,99 @@
+{
+ "id": "MK-01-locate-scopeless-postcompact",
+ "note": "MK-01, the copies PostCompact saves: since 0.1.3 their writer is postcompact (postcompact-fallback before). A copy holding a marker without its s= field reads as the save recorded it, whichever label wrote it: a subagent copy (kind subagent-summary) is s=sub with its parent, the main copy ok.",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "now": "2026-11-21T10:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "repo": {
+    "branch": "feature/LAB-7-retry",
+    "commits": [
+     {
+      "files": {
+       "app/retry.rb": "x = 1\n"
+      },
+      "msg": "seed"
+     }
+    ]
+   },
+   "at": "$TMP/repo"
+  },
+  {
+   "write": "$ROOT/repo/LAB-7/2026-11-21_08-00-00_11111111_a.md",
+   "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0b0c0d\ndate: 2026-11-21T08:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0b0c0d s=manual⟫\n# LAB-7 — work\n⟪/$BRAND n=0a0b0c0d⟫\n"
+  },
+  {
+   "write": "$ROOT/repo/LAB-7/compact/2026-11-21_08-30-00_11111111_c1-0c0c0c.md",
+   "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 0c0c0c0c\ndate: 2026-11-21T08:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=0c0c0c0c⟫\n# LAB-7 — work\n⟪/$BRAND n=0c0c0c0c⟫\n"
+  },
+  {
+   "write": "$ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-40-00_11111111-aa9a00b3f_c1-0e0e0e.md",
+   "content": "---\nkind: subagent-summary\nwriter: postcompact\nnonce: 0e0e0e0e\ndate: 2026-11-21T08:40:00+03:00\nsession_id: $SID\nactor: a9a00b3f363327444\nverdict: ok\n---\n⟪$BRAND v1 n=0e0e0e0e⟫\n# LAB-7 — work\n⟪/$BRAND n=0e0e0e0e⟫\n"
+  },
+  {
+   "write": "$ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-35-00_11111111-aa9a00b3f_c1-0f0f0f.md",
+   "content": "---\nkind: subagent-summary\nwriter: postcompact-fallback\nnonce: 0f0f0f0f\ndate: 2026-11-21T08:35:00+03:00\nsession_id: $SID\nactor: a9a00b3f363327444\nverdict: ok\n---\n⟪$BRAND v1 n=0f0f0f0f⟫\n# LAB-7 — work\n⟪/$BRAND n=0f0f0f0f⟫\n"
+  }
+ ],
+ "cwd": "$TMP/repo",
+ "argv": [
+  "locate",
+  "--sid",
+  "$SID",
+  "--cwd",
+  "$TMP/repo",
+  "--arg",
+  "$ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-40-00_11111111-aa9a00b3f_c1-0e0e0e.md"
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_has": [
+   "\\Atier: 2\\npick: $ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-40-00_11111111-aa9a00b3f_c1-0e0e0e\\.md\\n",
+   "^integrity: s=sub$",
+   "^parent: $ROOT/repo/LAB-7/compact/2026-11-21_08-30-00_11111111_c1-0c0c0c\\.md$"
+  ]
+ },
+ "then": [
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/repo",
+    "--arg",
+    "$ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-35-00_11111111-aa9a00b3f_c1-0f0f0f.md"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Atier: 2\\npick: $ROOT/repo/LAB-7/compact/subagents/2026-11-21_08-35-00_11111111-aa9a00b3f_c1-0f0f0f\\.md\\n",
+     "^integrity: s=sub$"
+    ]
+   }
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/repo",
+    "--arg",
+    "$ROOT/repo/LAB-7/compact/2026-11-21_08-30-00_11111111_c1-0c0c0c.md"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Atier: 2\\npick: $ROOT/repo/LAB-7/compact/2026-11-21_08-30-00_11111111_c1-0c0c0c\\.md\\n",
+     "^integrity: ok$"
+    ]
+   }
+  }
+ ]
+}

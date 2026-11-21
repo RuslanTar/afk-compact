@@ -401,6 +401,13 @@ export type AfterArgs = {
   idle?: boolean
   /** Takes the compaction line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
   uiLine?: (text: string) => void
+  /**
+   * The plugin's own compaction: tasks a notification reported ended while its block was owed
+   * (resume.ts pendingNotified), as `PendingResume.notified` and its idle episode's would have them.
+   * The owed record's own set: the pending block takes it, not a copy, so a notification while this
+   * step still awaits (the record write) goes on the block too.
+   */
+  notified?: Set<string>
 }
 
 export const SUMMARY_PREFIX = 'This session is being continued'
@@ -550,8 +557,15 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
-  if (a.idle === true && !a.midturn) openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
-  else s.idleLane = undefined
+  if (a.idle === true && !a.midturn) {
+    openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
+    // A job's result that came while the block was owed is this episode's (laneRecheck's marks).
+    const ep = s.idleLane
+    if (ep && a.notified !== undefined && a.notified.size > 0) {
+      for (const id of a.notified) ep.ended.add(id)
+      ep.result = true
+    }
+  } else s.idleLane = undefined
   if (built.lane !== undefined) await logLane(d, a.sid, a.nonce, facts, built.lane, 'build', built.running ?? 0)
   // A block still pending is replaced by this one: its outcome is settled now (no channel
   // will try it again). So is a block held for a person's return.
@@ -571,6 +585,9 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     ...(built.remeasure !== undefined ? { remeasure: built.remeasure } : {}),
     measuredAt: built.measuredAt,
     ...(built.lane !== undefined ? { lane: built.lane } : {}),
+    // The same set as the owed record's (resume.ts pendingNotified adds to that one until this
+    // block is pending), so a task a notification ended during persistPending below is not lost.
+    ...(a.notified !== undefined ? { notified: a.notified } : {}),
   }
   // AT-RP-01: on disk too, for a `claude --resume` of this session before its next turn; written
   // before the block is pending, so a channel that settles it finds the record to settle.

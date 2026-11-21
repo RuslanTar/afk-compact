@@ -22,7 +22,7 @@ import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
 import { drawNonce } from './nonce'
 import { turnQuestion } from './question'
-import { undeliveredCheck } from './resume'
+import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
 import { shadowPrepM3, startShadow } from './shadow'
 
@@ -420,22 +420,31 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       const result = await commandCompact(d, sid, run, text)
       return result === 'compacted' ? { ran: true, ok: true } : { ran: true, ok: false, failClass: result }
     }
-    let r
     startShadow(d, shadow)
+    // Our own session.compact hook does not run for this call, so the block is built only after it
+    // resolved, while the next turn may already start: a prompt.context call then waits for it.
+    const owed = armOwed(s, sid, nonce)
     try {
-      r = await d.compact(text)
-    } catch (err) {
-      return { ran: true, ok: false, failClass: await compactRejected(d, sid, nonce, err) }
+      let r
+      try {
+        r = await d.compact(text)
+      } catch (err) {
+        return { ran: true, ok: false, failClass: await compactRejected(d, sid, nonce, err) }
+      }
+      owed.compacted = true
+      owed.replaces = r.skip === undefined
+      let settled: boolean
+      try {
+        settled = await settleSelf(d, sid, run, r)
+      } catch {
+        // Only the bookkeeping after the call failed: it compacted unless Claude Code skipped it,
+        // which is what the idle failure count goes by. Nothing follows either way.
+        return r.skip === undefined ? { ran: true, ok: true } : { ran: true, ok: false, failClass: 'skipped' }
+      }
+      if (!settled) return { ran: true, ok: false, failClass: 'skipped' }
+    } finally {
+      settleOwed(s, owed)
     }
-    let settled: boolean
-    try {
-      settled = await settleSelf(d, sid, run, r)
-    } catch {
-      // Only the bookkeeping after the call failed: it compacted unless Claude Code skipped it,
-      // which is what the idle failure count goes by. Nothing follows either way.
-      return r.skip === undefined ? { ran: true, ok: true } : { ran: true, ok: false, failClass: 'skipped' }
-    }
-    if (!settled) return { ran: true, ok: false, failClass: 'skipped' }
     // The restart moment, before the continue; an armed restart owns the
     // continue (it runs it once if the restart fails before the process ends).
     let restarting = false
@@ -515,12 +524,15 @@ async function settleSelf(d: Deps, sid: string, run: SelfRun, r: SessionCompactR
   const msgs = r.messages
   const before = r.tokensBefore
   const after = r.tokensAfter
+  // The tasks a notification reported ended while this block was owed (resume.ts pendingNotified).
+  const owed = s.owed?.nonce === nonce && s.owed.sid === sid ? s.owed : undefined
   const failed = await guarded(d, sid, 'after-step', () => afterStep(d, {
     sid, nonce, agentId: null, midturn: false, resumePref: run.pref, messages: msgs, tokensBefore: before, tokensAfter: after,
     ...(ah?.path !== undefined ? { handoff: { published: ah.path, ...(ah.reported ? {} : { ack: true }) } } : {}),
     ...(ah ? { stats: ah.stats } : {}),
     ...(run.prodConsent !== undefined ? { prodConsent: run.prodConsent } : {}),
     ...(run.idle ? { idle: true } : {}),
+    ...(owed ? { notified: owed.notified } : {}),
   }))
   if (failed !== undefined) stepFailedLine(d, failed)
   // The plugin's own idle compaction arms the away digest as Claude Code's does

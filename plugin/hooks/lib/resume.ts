@@ -4,7 +4,7 @@
 // full block again on return): when a background result's turn took an idle
 // compaction's block, the first human-origin prompt gets the full block again, re-measured, with
 // `[idle-again]` noting the earlier use, beside that prompt (`prompt.submit` context: `againFor`).
-import type { Deps, IdleLane, LoadState, Outcome, PendingResume } from './deps'
+import type { Deps, IdleLane, LoadState, Outcome, OwedResume, PendingResume } from './deps'
 import { isHuman, storeWord } from './deps'
 import type { Runtime, Tag } from './assemble'
 import { assemble } from './assemble'
@@ -415,14 +415,19 @@ export type PassedSent = { text: string; pend: PendingResume; restored: boolean;
  * invalidate drops may drop only the turn after): the block another loop's call passed over goes
  * beside the next main prompt not of ours (`prompt.submit` context, as `againFor`), after
  * `laneRecheck` counted that prompt's results, delivered as `prompt.context` would deliver it to
- * that prompt's turn. One whose prompt does not enter goes back (`passedLost`).
+ * that prompt's turn. One whose prompt does not enter goes back (`passedLost`). While a newer own
+ * compaction of that session that compacted still builds its block (`armOwed`), the pending one is
+ * older than that conversation: it stays pending, the mark with it, for that after-step to settle
+ * as replaced, and the turn's prompt.context waits for the new block.
  */
 export async function passedBlockFor(d: Deps, kind: string, startsTurn: boolean): Promise<PassedSent | undefined> {
   const s = d.state
   const passed = s.ctxPassed
   if (!passed) return undefined
-  s.ctxPassed = undefined
   const pend = s.pending
+  const o = s.owed
+  if (pend && o !== undefined && o.replaces && o.sid === pend.sid && o.nonce !== pend.nonce) return undefined
+  s.ctxPassed = undefined
   if (!pend || pend.resumePref === 'none' || pend.sid !== (await d.sessionId())) return undefined
   const t = await takeBlock(d, pend.sid, pend, isHuman(kind), passed.restored, 'prompt.submit', startsTurn)
   return t && { text: t.block, pend, restored: passed.restored, sent: t.sent }
@@ -436,14 +441,108 @@ export function passedLost(s: LoadState, p: PassedSent): void {
 }
 
 /**
+ * How long a main `prompt.context` call waits for the block the plugin's own compaction owes. The
+ * wait is the hook's own time, and its budget is 10 s (HookBudget `ms`); the claim and a
+ * re-measure after it are helper calls, which that budget does not count.
+ */
+export const OWED_WAIT_MS = 7000
+
+/**
+ * The plugin's own compaction (boundary.ts) is about to call `$.session.compact`. Claude Code skips
+ * our own session.compact hook for that call, so the after-step builds the block only once the
+ * call resolved, a few helper calls later (save-copy, sweep, measure); meanwhile the next turn can
+ * start (a queued background job's notification about 0.2 s after the boundary in a bench pilot)
+ * and ask prompt.context, which is asked once per conversation. Armed with no await before the
+ * call; settled once the after-step ended or nothing was compacted (`settleOwed`). Claude Code's
+ * own compactions, and a headless session's `/compact`, run the after-step inside our hook, before
+ * Claude Code installs the result, so nothing is owed there.
+ */
+export function armOwed(s: LoadState, sid: string, nonce: string): OwedResume {
+  let wake = (): void => undefined
+  const ready = new Promise<void>(r => {
+    wake = r
+  })
+  const o: OwedResume = { sid, nonce, compacted: false, replaces: false, ready, wake, passed: false, dropped: false, notified: new Set() }
+  s.owed = o
+  return o
+}
+
+/**
+ * The owed block's after-step ended (or nothing was compacted): a waiting call wakes and takes what
+ * is pending. A call that answered without it (another loop's, one asked during the compaction, or
+ * one that ran out of time) passed it over, so the next main prompt carries it (`passedBlockFor`),
+ * unless a call that waits for it takes it now.
+ */
+export function settleOwed(s: LoadState, o: OwedResume): void {
+  if (s.owed === o) s.owed = undefined
+  if (o.passed && !o.dropped && s.ctxTaking !== o.nonce && s.pending !== undefined && s.pending.sid === o.sid) {
+    s.ctxPassed = { restored: s.ctxPassed?.restored === true }
+  }
+  o.wake()
+}
+
+/** The session ended (`/clear` too): a call still waiting answers with no block, and none waits for this one again. */
+export function dropOwed(s: LoadState): void {
+  const o = s.owed
+  if (!o) return
+  s.owed = undefined
+  o.dropped = true
+  o.wake()
+}
+
+/** Waits for the owed block, at most OWED_WAIT_MS: true when it settled in time. */
+async function waitOwed(d: Deps, o: OwedResume): Promise<boolean> {
+  let late = (_: boolean): void => undefined
+  const timeout = new Promise<boolean>(r => {
+    late = r
+  })
+  const timer = d.after(OWED_WAIT_MS, () => late(false))
+  try {
+    return await Promise.race([o.ready.then(() => true), timeout])
+  } finally {
+    timer.cancel()
+  }
+}
+
+/**
  * `prompt.context`: sets ctxSeen; when a block is pending for this session, claims the channel
  * and adds the block, else leaves the blocks as they are (nothing pending, nothing added). A call
  * of another loop (`otherLoopContext`) leaves the block pending and the idle episode as it is.
+ * While the plugin's own compaction of this session still builds its block (`armOwed`), a main
+ * call once that compaction resolved waits for it (OWED_WAIT_MS at most), so the first turn after
+ * the compaction gets it; that turn's origin is read once it is built. A call of another loop, one
+ * during the compaction, and one that ran out of time answer without it and pass it over.
  */
 export async function contextBlock(d: Deps, sid: string): Promise<string | undefined> {
   const s = d.state
   s.ctxSeen = true
-  const human = isHuman(servedOrigin(s))
+  const o = s.owed
+  if (o === undefined || o.sid !== sid || otherLoopContext(s)) {
+    if (o !== undefined && o.sid === sid && s.pending?.nonce !== o.nonce) o.passed = true
+    return pendingBlock(d, sid, isHuman(servedOrigin(s)))
+  }
+  const built = s.pending?.nonce === o.nonce
+  if (!built && !o.compacted) {
+    o.passed = true
+    return undefined
+  }
+  // The block goes to the turn this call serves; until it is taken, no continue carries it (cont.ts).
+  s.ctxTaking = o.nonce
+  try {
+    if (!built && !(await waitOwed(d, o))) {
+      o.passed = true
+      return undefined
+    }
+    if (o.dropped) return undefined
+    return await pendingBlock(d, sid, isHuman(servedOrigin(s)))
+  } finally {
+    if (s.ctxTaking === o.nonce) s.ctxTaking = undefined
+  }
+}
+
+/** `contextBlock` for what is pending now; `human`: the turn this call serves is a person's. */
+async function pendingBlock(d: Deps, sid: string, human: boolean): Promise<string | undefined> {
+  const s = d.state
   // AT-RP-02: once per session id in this load, a block the classic SessionStart(resume) armed.
   let restored = false
   if (!s.pending && s.restoreChecked !== sid) {
@@ -652,17 +751,25 @@ export function laneWorkStarted(s: LoadState): void {
 export function laneAgentStarted(s: LoadState, agentId: string): void {
   s.idleLane?.ended.delete(agentId)
   s.pending?.notified?.delete(agentId)
+  s.owed?.notified.delete(agentId)
 }
 
 /**
  * 0.1.6, from `prompt.submit` of a prompt not of ours, before it enters: the tasks its
  * notification reports ended (`notifiedTasks`) while a block waits, the prompt that delivers it
- * (or one before it that did not enter), so the block shows their in-flight rows ended.
+ * (or one before it that did not enter), so the block shows their in-flight rows ended. While the
+ * plugin's own compaction still builds its block (`armOwed`), they are that block's: its
+ * after-step puts them on it and on its idle episode.
  */
 export function pendingNotified(s: LoadState, kind: string, text: string): void {
+  if (kind !== 'task-notification') return
+  const o = s.owed !== undefined && s.pending?.nonce !== s.owed.nonce ? s.owed : undefined
   const p = s.pending
-  if (!p || kind !== 'task-notification') return
-  for (const id of notifiedTasks(text)) (p.notified ??= new Set()).add(id)
+  if (!o && !p) return
+  for (const id of notifiedTasks(text)) {
+    if (o) o.notified.add(id)
+    else if (p) (p.notified ??= new Set()).add(id)
+  }
 }
 
 /** Stop in halt: an idle block's halt variant follows halt mode at delivery. */

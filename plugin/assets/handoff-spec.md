@@ -9,6 +9,7 @@ One source for the literals that the handoff skill, the resume skill, the compac
 - In a summary or handoff the marker sits in the first 5 body lines after the wrapper lines are stripped, and the sentinel in the last 3 non-blank lines. Non-blank text after the sentinel is a trailer.
 - Wrapper lines stripped before the search: the `This session is being continued…` line, a `<tools-used-before-summary>…</tools-used-before-summary>` block, a closed `<analysis>…</analysis>` block (the summarizer's scratch text, kept before `<summary>` in a PostCompact summary), a closed `<system-reminder>…</system-reminder>` block (the installed summary wraps the tools-used block in it), a `Summary:` line, and the `<summary>` / `</summary>` tags. An unclosed `<analysis>` or `<system-reminder>` block is body. Claude Code's own closing lines after an installed summary (`copy_trailers`) are cut from its end.
 - In instructions (the mod's instructions, a classic `custom_instructions`) the marker sits mid-line, so that search is unanchored and the last match counts. It counts as ours only when a dispatch record holds its nonce.
+- A compaction summary's marker whose `s=` field the model left out, or filled with something that is not a scope, still counts (`marker_scopeless_re`), with the same window, nonce and sentinel rules, but only when no line of the window holds a whole marker: a whole marker anywhere in the window comes first. Its scope is the one the plugin proved for that compaction (the dispatch record, the boundary rows), never one read from the text; with none proved it stays unknown. `ok-unclosed` then reads the sections of that scope, the main ones when it is unknown. Code writes the instruction marker and the handoff skill's marker whole, so those keep the full grammar.
 - Any other bracketed or prefixed header line is someone else's: never ours, left untouched.
 
 ## 2. Sections
@@ -327,6 +328,7 @@ Patterns use the subset that both Perl and JavaScript read the same way: no flag
     "## Next action": "sub:next-action"
   },
   "marker_re": "^⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$",
+  "marker_scopeless_re": "^⟪afk-compact v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?⟫$",
   "sentinel_re": "^⟪/afk-compact n=([0-9a-f]{8})⟫$",
   "instr_marker_re": "⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
   "marker_window_lines": 5,
