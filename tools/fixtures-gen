@@ -117,10 +117,14 @@ EXPECTED = os.path.join(SUMMARIES, "expected.tsv")
 # optional main sections left out, or the last section on its heading line) or cut inside the body,
 # with an empty last section or out of order.
 # scopeless: MK-01, summary markers the model wrote without their s= field (missing, or a value that
-# is no scope), which count with the scope the dispatch proves, and the marker shapes around them that
-# still do not count (no nonce, quoted, inline code, mid-line, another plugin, an extra field); then a
-# line without s= above a whole marker in the window, where the whole marker counts (18-21), and one
-# with the whole marker outside the window, where the line without s= counts (22).
+# is no scope), which count with the scope the dispatch proves (01-10: main, sub, the installed form
+# and a classic dispatch with no scope, a stale nonce and no dispatch), and the marker shapes around
+# them that still do not count (12-17: no nonce, quoted, inline code, mid-line, another plugin, an
+# extra field); then a line without s= above a whole marker in the window, where the whole marker
+# counts (18-21), and one with the whole marker outside the window, where the line without s= counts
+# (22); then no closing line (11, 23-26): a body complete for the proven scope reads ok-unclosed (11
+# main, 23 sub), a complete sub body as text alone reads by the main sections and stays truncated
+# (24), and a body cut inside stays truncated (25 main, 26 sub).
 SUB_TABLES = ("p5", "acuity", "idle", "cc311", "unclosed", "scopeless")
 PAYLOADS = os.path.join(FIX, "payloads")
 # 0.1.4 T-10: the junk-path table both path rules read (skills/begin.pm junk_path, nudge.ts junkPath)
