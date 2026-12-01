@@ -22,7 +22,7 @@ sequenceDiagram
   participant P as afk-compact
   Note over C,P: The context passes the target,<br/>400K tokens by default
   C->>P: a turn ends cleanly
-  P->>C: one handoff turn first<br/>(precompact_turn: on by default, not yet run live)
+  P->>C: one handoff turn first<br/>(precompact_turn: on by default)
   P->>C: when it ends: compact now,<br/>with the handoff instructions
   C->>P: the summary, from Claude Code's own summarizer
   P->>P: save a read-only copy,<br/>check the summary
@@ -93,9 +93,9 @@ flowchart LR
 - **A verdict for every compaction** (`ok`, `truncated`, `unshaped`, …); two bad ones in a row pause the plugin's own automation. [How it works](docs/how-it-works.md)
 - **A ledger that carries by id:** `U-` constraints in your words, `D-` decisions and `X-` rejected options, which every summary is told to copy unchanged; a dropped line is carried back into the saved copy. [Usage](docs/usage.md)
 - **A resume block** with the copy's path, fresh git and background-job facts, and a question you had not answered. [Handoffs and resume](docs/handoffs-and-resume.md)
-- **Handoff turns** before a planned compaction and before the last one of a run that stops (cap reached or auto-continue off; not yet run live). [Handoffs and resume](docs/handoffs-and-resume.md)
+- **Handoff turns** before a planned compaction and before the last one of a run that stops (cap reached or auto-continue off; that last one not yet run live). [Handoffs and resume](docs/handoffs-and-resume.md)
 - **Six skills:** `/afk-compact:handoff`, `:resume`, `:status`, `:settings`, `:report` and `:prune`. [Usage](docs/usage.md)
-- **Plugin idle compaction and the idle handoff turn** where native idle compaction did not run, and an optional away digest, a short what-happened turn for your return (not yet run live). [Idle compaction](docs/idle-compaction.md)
+- **Plugin idle compaction and the idle handoff turn** where native idle compaction did not run, and an optional away digest, a short what-happened turn for your return (the idle handoff turn and the digest not yet run live). [Idle compaction](docs/idle-compaction.md)
 - **Keep-warm:** hidden one-word requests keep the one-hour prompt cache warm while your background jobs run, so the turn a job's result opens does not re-read the whole conversation at full price. [Keep-warm](docs/keep-warm.md)
 - **Usage-limit rules:** plugin idle compaction and keep-warm stop near a reported usage limit. [Near a usage limit](docs/usage-limits.md)
 - **Cache state in your status line:** `cache 1h warm 42m left ↻3/7` (keep-warm request 3 of at most 7). [Status line](docs/status-line.md)
@@ -127,7 +127,7 @@ Answer `y` to add the marketplace and pick a scope; every setting has a working 
 
 - **Window size.** Turn-end compaction, the nudge, the handoff turns, plugin idle compaction, the idle handoff turn and keep-warm need a window of about 329K tokens or more with the defaults (1M-context models): on 1M windows it compacts at 400K, on smaller ones the target is lowered to fit, and under about 329K they are off ([details](docs/configuration.md#how-the-thresholds-are-clamped)). Every compaction Claude Code runs is still shaped, checked, saved and resumed.
 - **Platforms.** macOS 13 or newer. Linux is beta: the helper's checks pass, but there is no full test run or live session yet. Windows: WSL 2 only, not yet tested. Without perl 5.28 or newer, no copies are saved.
-- **Not yet run live:** end-to-end runs in a real session, the handoff turns, the idle paths and the report skill ([full list](docs/limitations.md#limits)).
+- **Run live** in the author's daily use since 2026-10-31 (0.1.2 to 0.1.14): compactions with their resume, the handoff turn before a planned compaction, and plugin idle compaction, also while agents ran. Not yet: a machine with managed settings, the idle handoff turn, the away digest and the report skill ([counts and full list](docs/limitations.md#limits)).
 - **Costs.** Extra requests count toward your usage limits: the handoff turn before each planned compaction (`precompact_turn`), more compactions on 1M windows (it compacts at 400K), keep-warm requests (`keep_warm_hours`), plugin idle compaction (`idle_compact`) and the idle handoff turn (`idle_handoff_turn`), which by default also runs near a usage limit (`idle_handoff_near_limit`). Each can be turned off: [Configuration](docs/configuration.md).
 
 ## Documentation

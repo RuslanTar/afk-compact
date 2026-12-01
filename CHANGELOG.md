@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The README and Limits page now say what has run live in the author's daily use (0.1.2 to 0.1.14): compactions with their resume, the handoff turn and plugin idle compaction, with counts. The idle handoff turn, the away digest and the report skill stay listed as not yet run live.
+
 ## [0.1.19] - 2026-11-22
 
 afk-compact 0.1.19 makes sure the resume block reaches the turn a background job's result starts right after the plugin's own compaction, and counts a handoff summary whose first line leaves out the `s=` field. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.
