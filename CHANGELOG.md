@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-02
+
+afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by default: turned on, it shows the model your rulings after each compaction, a resume or a fork, and it can still lose a ruling in the forms listed below. Only your own typing now gives an approval. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.
+
 ### Added
 
 - After each compaction, and on a resume or in a fork within the limits below, the model gets your rulings in force in this session, rendered by code: up to 3 pages of at most 9,500 characters, a further page with your next prompt. Setting `rulings_pages`, default false.
@@ -634,7 +638,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/RuslanTar/afk-compact/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/RuslanTar/afk-compact/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/RuslanTar/afk-compact/compare/v0.1.16...v0.1.17
