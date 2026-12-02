@@ -6,9 +6,176 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- After each compaction, and on a resume or in a fork within the limits below, the model gets your rulings in force in this session, rendered by code: up to 3 pages of at most 9,500 characters, a further page with your next prompt. Setting `rulings_pages`, default true.
+- With `rulings_pages` on, a ruling can still be lost when a `yes` answers an ask naming its own act after a plan stated earlier in the turn, or when your words share a row with, or only open with the lead of, another session's message: neither is shown nor counted.
+- With it on, your words in a row that also holds a tool result are on no page and not counted, so should Claude Code write such a row, a ruling in it can be lost.
+- With it on, a ruling typed after the last check can still meet the pages' words at the next compaction; if that summary drops it, no page names or counts it: only `status` and the next compaction's words do.
+- With it on, a ruling of yours whose words a later row of yours repeats with a question, a dialog pick or the take-back note shows only by id beside that row, so it reads with that row's question and notes, and its model note.
+- With it on, after a linked `/clear` the count line and `rulings show` rest on the earlier session's last check: a replaced ruling an input after that check keeps in force is not counted and shows as replaced. In a session, `show` prints the last check's outcome.
+- With it on, a setting turned off at a compaction's SessionStart only leaves that compaction with no pages delivered and none owed, though its PreCompact gave the compaction the pages' words.
+- With it on, a row of yours written after the last reply and before the prompt a hook carries (a courtesy, then a second prompt with no reply between) is taken as that prompt, so its page rests on a check that did not read it (not yet checked on a real transcript).
+- With it on, another session's rows that no other session's rows stand both before and after among a fork's copied rows read as copied history, like a fork of a fork's: their words can show as your ruling or checked answer, re-time one or replace one through a pair.
+- With it on, a row of another session that a fork's copy writes under your session's id, as a copy that rewrites every row's id would, reads as yours: no session id tells it apart.
+- With it on, a row with no session id at all reads as yours, so its words can show as your ruling and replace one; Claude Code is expected to write the id on every row (not yet checked on a real transcript).
+- With it on, a reason you give when you reject a subagent's tool call is not counted, so a ruling you type only there is on no page and not counted unless a summary files it.
+- With it on, your line inside nested fences (a ```` fence around a ``` line) or after a fence opener with no closing fence reads as pasted: a summary that files it covers your message, so it is not counted, and it shows `may be pasted or taken back`.
+- With it on, in a successor's window an input that answers something keeps both rulings in force, with the conflict line, whatever its words, `thanks` too, until a later message of yours settles it.
+- With it on, such an input is a dialog answer, your rejection of a tool call (a subagent's too, with a reason or without), or one after another session's reply or message since your previous message, or after this session's reply there that asks, states anything or acts.
+- With it on, most replies state something, so most replacements keep the ruling they replaced in force beside them, with the conflict line; while both stay in force the old value is no replaced value, so a reply stating it goes unflagged.
+- With it on, when SessionStart runs before PostCompact, the page your first prompt after a compaction carries reads that prompt as your next input in a replacement's window, so a reply stating the replaced value there can go unflagged; PostCompact first, it is flagged.
+- With it on, a replacement ends the ruling it replaced only when your next input that is no courtesy or assent alone is its words again, or none follows; any other, a new order, a command, an interrupt, a dialog answer or a rejection, keeps both in force, with the conflict line.
+- With it on, an input whose turn, back to your previous message, holds another session's reply that shows anything stays counted whatever a summary files, whatever replies of this session follow that reply.
+- With it on, a session or fork with such replies therefore keeps the earlier words, and your answer in such a turn shows `question not checked` and replaces nothing, even one to this session's ask after that reply.
+- With it on, a row read as another session's, after your rows or among a fork's copied rows (a row of yours copied with another session's rows before and after it too), stays counted whatever a summary files, so that session keeps the earlier words.
+- With it on, when another session's rows come last among a fork's copied rows, that session is read as the fork's parent: its saved handoffs and summary copies are imported as the parent's, the real parent's are not.
+- With it on, an input after a reply that asks or states anything is an answer to that reply's whole text: a summary that files your rulings bare, or an answer with the ask alone, keeps the earlier words.
+- With it on, an input after a turn that acted (a tool call of any kind, with or without words beside it, a plan, a question dialog and its answers, an agent's result), a one-time `yes` or `ok` too, stays counted whatever a summary files.
+- With it on, a session that uses tools between your messages therefore keeps the earlier words.
+- With it on, an answer right after an earlier answer of yours (`yes` to `Should I merge it?`, then `yes` to `Should I do that for every branch from now on?`) stays counted whatever a summary files, so such exchanges keep the earlier words.
+- A fork whose copied rows name the session it came from (that session's id, or a `forkedFrom`; for a fork of a fork, the nearest one) gets that session's rulings too and keeps them after its own compactions and on its resume.
+- A fork of a fork shows those rulings only when the forks behind it reach, within four sessions back, a session whose rows are its own. A copy of a session's history started as a resume or a new session is read like a fork.
+- A fork whose parent the plugin cannot find keeps the earlier compaction instructions and resume block words, so its summary holds every `U-` row in full, and its pages say in one line that the parent's rulings are only in the summary.
+- So does a fork whose chain does not reach a session whose rows are its own (a fork further back with no known parent, or more than four back), and a session whose own rows predate its first start the plugin recorded: a copy with no marker, or rows from before the plugin ran.
+- After a `/clear` the plugin links, one line counts the rulings the session before it had in force at its last check, with the command that prints them; an input of yours after that check is not read there.
+- `rulings_pages` reads `false`, `0`, `no` and `off`, in any case, as off, and any other value as the default, alike in the mod, the helper and the launcher.
+- The pages after a compaction include the summary it just made, on both hook paths and at a session's first compaction too. Pages shown before that summary reached the plugin say so, and your next prompt carries fresh ones.
+- A fresh page holding the same rulings as a page shown since that compaction goes as one line; a resume in the same window shows the pages again in full.
+- A subagent's compaction gets no pages and leaves the main session's alone, also when Claude Code does not name the subagent but its transcript shows one.
+- The end of the next turn checks that the rulings pages arrived; a page it does not find goes with your next prompt, at most twice, then is logged as not delivered. An over-long transcript row is stepped over. Approvals are named by id only.
+- A ruling whose quoted words the transcript shows you typed, under any id prefix, shows only the id, your words, the question they answer if it was the last one asked before them, and when you typed them. The plugin's notes and one `model says …; unverified` note follow.
+- Only a later ruling you typed, filed whole as its successor, ends one of yours: your whole message is that order in its plain form (an opener, the change verb, the names and one value), naming the same things as the old one, both ways.
+- A second number, a time, a date, words after the value, another mark, a narrower or wider order, a dialog answer with notes or two picks, or a limit word used as a verb on either side (`free up 8 GB`) leaves both in force.
+- Your next input keeps both in force too, the replacement marked as one it may take back, unless it follows a reply that neither asks, states nor acts and is courtesy or assent words alone (`ok`, `thanks.`, not `ok .`) or the replacement's words again.
+- There every row of yours that records an input or an action is an input, whatever it holds: a message typed or queued (with no part too), a slash command or shell input with or without arguments, a blank part, your interrupt, a dialog answer and a rejection.
+- An ask you typed shows in the pages as a ruling, other asks are counted, and this session's other rows are named by id on one line; when the pages run short, rulings a summary line calls done are the first named by id only.
+- Rows another session filed say they are not checked as yours, and its rows out of force are named by id.
+- Rows the plugin reads as approvals are named by id only: an assent alone (`yes`, `+1`), a listed outward phrase alone (`roll it out`), or a listed outward verb alone, with `it` or one listed object (`tag the release`). Any other word keeps a ruling (`push the fix`).
+- A bare `yes` or pick is an approval only when the order it answers is such a form too.
+- Your words inside a pasted chat log (a time before each speaker label too), a pasted mail, after a model or agent label, in an indented code block or on the old side of a `Before:`/`After:` pair are not checked as yours.
+- A message is checked as your typing only when every other line of it is a sentence of yours: a name line, a header, a signature or sign-off, a time or date stamp, a line of one word or a colon lead that states no condition makes it pasted, its rulings in force and marked.
+- Rulings another session filed in the same bucket are named in the pages by one count line, never for a `general` bucket; `rulings show --bucket` prints them as filed there.
+- After each compaction your next prompt carries a short check of the summary: the rulings it holds only as an id, a range or a pointer, those it words otherwise than the record, and lines that state a value you replaced.
+- The end of a turn looks for a value you replaced stated in the reply or in an agent prompt, a message, a question dialog, a plan or an MCP call. It is logged and shown once in the chat; nothing is held. A value you state again yourself, not just mention, is not flagged.
+- A limit ruling at risk that reached the model after a compaction only as an id is shown once in the chat. Such a notice shown while you typed nothing for five minutes shows once more with your next prompt. A session a script reads gets neither.
+- `/afk-compact:status` prints a `health:` line: your rulings in force, how many the last summary held in full, the pages delivered, the replaced values stated, and your messages no ruling quotes yet, as a count. The plugin stores no message text for it.
+- `rulings show`, `rulings index` and `rulings check` print a session's rulings index: ids, states and where each line comes from, `show` the lines themselves; `ledger` is the same command. The index keeps no ruling text, only ids, file names, line numbers and hashes.
+- `handoff read <path> [--part N]` returns a long handoff in parts of at most 40,000 characters, cut at section boundaries; `locate` names how many parts a pick has, and the resume skill reads a pick with it.
+- With `rulings_pages` on, the note that ends a cut measured block in the resume block names what was left out and `measure --compact --all`, which prints every line.
+- The logs count, per turn, calls made while a rulings page was owed, whole reads over Claude Code's read limit and ruling ids cited without their words; per handoff, short answers with no question and replaced rulings with no old row; per resume block, the lines cut.
+
 ### Changed
 
 - The README and Limits page now say what has run live in the author's daily use (0.1.2 to 0.1.14): compactions with their resume, the handoff turn and plugin idle compaction, with counts. The idle handoff turn, the away digest and the report skill stay listed as not yet run live.
+- With `rulings_pages` on, the compaction instructions ask the summary to keep in full limit rulings and every ruling no earlier summary or plugin handoff holds, and leave the others to the pages, never as an id range or pointer. Off: the earlier words.
+- Those words come only when the plugin's last finished check of a saved summary or handoff found every input of yours filed. The first compaction with no saved handoff, one after an input no ruling quotes, and a fork or copy with an untraced parent keep the earlier words.
+- The words say the plugin shows or counts the rulings a summary leaves out.
+- With `rulings_pages` on, the resume block reads any part a summary leaves to a saved handoff. Off: the earlier words.
+- The first line of `/afk-compact:status` names a lost ledger line or a rulings notice first: `attention: rulings at risk (…)`.
+- The handoff template no longer suggests copying your messages into a handoff's evidence folder.
+- With `rulings_pages` on, a subagent's compaction gets the subagent form of the instructions alone, with no ruling lines, when Claude Code names the subagent.
+- Ledger lines written as numbered, `+` or `•` list items, task boxes, blockquotes, table rows, with a bold or bracketed id or a `[from …]` tag before the id are read, under a section heading in any casing, emphasis, numbering or level.
+- A `U-` line that names you as its source in other words (`Owner's call`), or that has no quote and no state word and is its id's only line, is filed for you, not dropped.
+- Any other summary or handoff line that claims you, names you or holds words the check finds you typed, and that no tier reads, is counted in the pages by document and line, in every section, each of its quotes; only the template's fixed lines are left out.
+- A struck id with quoted words is read as the row.
+- The `unfiled` count reads your messages sentence by sentence, so a message with one sentence no ruling row quotes still counts.
+- The `unfiled` count reads every input of yours: dialog answers, messages that open with `/`, a fork's copied rows, and inputs from before a handoff that left them out. Only a ruling quote that checks as yours covers a sentence, and only whole.
+- A handoff is read up to 4 MiB, was 1 MiB; a longer one reads as possibly truncated, and `locate` says it was cut and how to read it whole.
+- With `rulings_pages` off, the hook output, the compaction instructions and the resume block are those of 0.1.19, byte for byte, but for the approval line, which now names its action. Turned off through the plugin's option, the new hook commands end before the helper starts.
+- Only your own typing gives an approval: a prompt sent through `claude -p`, an SDK program or an app such as the desktop app, a message relayed from another session or agent, a notification and a command's output hold none, so such an approval is asked again after a compaction.
+- A message reads as your own typing only when at most one of its lines is something other than a courtesy, a take-back, a hedge, your own label or a condition lead; any other message, two sentences of yours too, reads as pasted, which now costs a mark only.
+
+### Fixed
+
+- A message you typed while Claude was still working now counts as your go-ahead for an outward call after a compaction or a manual resume, as it already did for an approval; another session's message, a notification or an SDK prompt does not.
+- The compaction instructions now ask for the approval line in the handoff spec's form, naming its action (`— action <what> · targets …`). A saved line naming no action is not read and is asked again; one without targets is read by its action, with the same checks.
+- A summary line that names rulings by an id range written with `to`, `through` or an en dash, or points to the handoff (`unchanged`, `see handoff`), no longer counts as holding them, so the saved copy carries their lines over.
+- A saved copy now carries dropped ledger lines from the session's newest published handoff when it is newer than the last good copy, so a ruling the copy chain lost once comes back.
+- A compaction whose check never finished no longer reuses the last count: PreCompact marks it stale, the next compaction keeps the earlier words, and `status` says `unfiled not checked`.
+- After `/clear`, the count line of the earlier session's rulings stays through a later `/clear`, fork or handoff resume, up to four links back; a link the plugin cannot follow is named on the page.
+- Your words in a pasted, quoted or taken-back part of your message keep a ruling's protection: a summary line no longer ends, re-times or replaces them. The pages show them in full, marked `may be pasted or taken back; unverified`, and they never replace another ruling.
+- A message of yours with a reminder, notification, caveat or interrupt part beside your words is read as yours, and the `unfiled` count reads every line of an input, the pasted, quoted and fenced ones too.
+- Typing a replaced ruling's words again, as they are, behind an opener, before a tail or in a paste, keeps it in force beside its successor, also after a check already ran. A ruling a successor replaced no longer covers a later input in the count.
+- An answer to a question that asks for more than a listed one-time act (`from now on`, `every`, a named object, a parenthesis) reads as a ruling, whatever its words. The question is read in the transcript too, so a summary that drops or rewrites it changes nothing.
+- A message with an image, a document or a part Claude Code added no longer replaces a ruling, and as your next input it marks the ruling before it.
+- A reminder that opens a part of your message is dropped only up to its closing tag: your words after it are read and counted.
+- An approval's question is read with its fenced and quoted lines, the headings above it, a dialog's header and the picked option's description; an ask that names no act (`Go ahead?`, `Do that?`) reads the paragraph before it.
+- A bare `yes`, `ok`, `thanks` or other assent alone is counted as unfiled unless the question it answers asks for a listed one-time act, on typed, queued and dialog answers: to a standing question or a reply that asks nothing it counts.
+- The reason you give when you reject a tool call (the words after Claude Code's `the user said:`) is counted as unfiled.
+- An assent opener before a filed ruling's words (`yes, never …`) to a standing question, or to a question dialog you dismissed and answered by typing, is counted as unfiled.
+- A ruling in another script behind a courtesy word (`ok, никогда не удаляй …`), or courtesy words beside a digit of any script or an unlisted emoji, is no longer read as chatter: it is counted.
+- An open question's `Q-n` line, a `Superseded:` pair or a `ledger.md` line that claims you or holds your words, and that no row reads, is counted on `Not read as rows`.
+- When SessionStart runs before PostCompact, a compaction that changed no row no longer makes your next prompt repeat pages an earlier compaction owed.
+- Words filed as an approval are read with the whole message they came from: another part or a sentence that is no listed one-time form beside them makes them a ruling.
+- Words a summary files from part of a message of yours (a sentence, a line, a list item or a piece of one), pasted or quoted too, pin your whole message: the pages show it as the ruling's words, read from the transcript, the filed words only in its `model says` note.
+- So a cut that drops a `never`, a condition, a lead, an opener, a label or a take-back (`Wrong:`, `Bad idea.`), in any words or language, no longer shows as your ruling, and such a row never replaces another ruling.
+- A one-line message in a speaker, source, stamp or signature form (`Mira: …`, `[09:12] …`, `per Ines: …`, `Mira said …`, `… — Mira`, a whole line in quote marks, behind a list marker too, or one that opens with a tag) is marked as possibly pasted, as a longer one is.
+- So is a one-line message with text before a separator (`Mira → …`, `Runbook | …`, `Mira » …`) that is none of your own labels, conditions, openers, take-backs or hedges, or with a tail in parentheses that is no own form (`… (Mira, yesterday)`).
+- A message with no origin mark that opens with a tag, and a part whose reminder, notification, caveat, command output or interrupt block is never closed, are counted and pinned with the paste mark, no longer dropped.
+- Such a block runs from its opener to its own closer, matched as nested pairs: words between two openers of one tag, or after an opener with no closer, are counted and marked too.
+- A later `yes`, pick or value to another question, even one with the same words, no longer moves a filed answer's time or counts as filed when the turns' text differs, and an approval row or a row that is no ruling no longer covers an input in the `unfiled` count.
+- A filed answer covers an input only when its question checks and the input answers the same whole order: every reply of the turn back to your previous message. An answer filed with an unchecked question covers nothing.
+- An answer to a turn that acted (a tool call, a plan, a question dialog, an agent's result) is covered by no filing.
+- That whole order includes your previous message and is read character for character, spacing aside, so the same ask after another message of yours, or with another sign or bound (`≥`, `≤`, `+2`, `-2`), is a new input, counted.
+- The `unfiled` count is read only when its check is newer than the session's newest compaction, at PreCompact, in the mod and in `status`, so a count from before an off period with a compaction in it reads as not checked and the compaction keeps the earlier words.
+- The count is also read only when no handoff or summary copy of the session was saved after its check, so a handoff saved while the setting was off leaves it not checked until the next check.
+- The classic copy a turn end saves of the summary the check already read leaves the count fresh.
+- A filed answer covers only the input its check matched: a later answer, after the same words, tool calls, replies or images too, is a new input, counted, and never moves the row's time.
+- An input right after a reply that asks or states anything is an answer to that reply's whole text, in any words or language (`natürlich`, `はい`): a row filed without a question covers it nothing.
+- After a turn that acted, back to your previous message that adds words (a tool call of any kind, with or without words beside it: a command, a file write, a to-do list, a message tool, a plan, a question dialog, an agent and its result), no filing covers your input.
+- Whether a reply states anything is read on its text parts, never on a tool input's keys.
+- A filed question counts as checked only when it stands in the reply character for character, spacing, case and inline marks aside, so one whose sign or bound differs (`≤` for `≥`) is not checked.
+- A filed answer covers only when its question holds the reply's whole stated text, which the page prints beside it; an ask alone after a report, or one that points back (`Should I do that?`), covers nothing.
+- Only a message of yours with no text (an image alone, a blank part, a command with no arguments) keeps the turn before it, so an ask that points back after it covers nothing either.
+- Any message of yours with text, an assent, a courtesy or an emoji alone too, ends the turn, so your assent to a standing ask after an assent to a one-time ask is checked at its own typing, in force, never by id only.
+- A later answer filed with a question that also holds an ask you answered otherwise now shows `question not checked` and stays counted, never as checked against both.
+- An answer filed with a question no reply holds, typed again by you (not quoted, fenced or another session's) to a standing ask, is no longer read as an approval or as words that state nothing (`yes please`, an emoji): it shows in full with `question not checked`.
+- A prompt clears the page it owes only after the page and its state were written within the deadline, so a render that runs past it is owed to the next prompt again.
+- A later message of yours, or a reason you give when you reject a tool call, that holds a ruling's words inside a longer message keeps the ruling in force against an older successor but no longer moves the `said` time.
+- Nor does a retype in a quote or fence, behind a list marker too; it stays counted.
+- A quoted or `>` line behind a list marker of any kind or depth (`- "…"`, `* > …`, `2. «…»`) reads as pasted: it no longer moves a ruling's `said` time, a new ruling typed that way shows with the paste mark, and it replaces none.
+- A row of another session placed after this session's own rows is no longer read as your typing, whatever its words: it shows whole with the paste mark, replaces no ruling, moves no `said` time and stays counted.
+- So is a row of another session among a fork's copied rows with a copied session's rows both before and after it, also in every fork copied from that one: it no longer shows as your ruling or checked answer, replaces no ruling and moves no `said` time.
+- Another session's reply, after your rows or among a fork's copied rows, is no longer read as the question of your answer: once one that shows anything (not one of thinking alone) stands in the turn, your `yes`, `no`, pick or emoji shows `question not checked` and stays counted.
+- Another session's reply between two replies of this session's turn no longer cuts the turn: the order or act before it stays in what your answer answers, so an answer filed with the last reply alone covers nothing.
+- Another session's typed or queued message no longer ends your turn: it is read as that session's reply is, so your input after it stays counted and shows `question not checked`, also after another session's reply.
+- In a successor's window, an assent or emoji alone that answers another session's reply, this session's stated restore, its ask about another thing, an act or a dialog no longer passes as a courtesy: both rulings stay in force.
+- In a successor's window, another session's typed or queued message no longer closes the window, so your next input after it keeps both rulings in force.
+- In a successor's window, your rejection of a tool call, a subagent's too, with a reason or without, is now an input that answers the call, so the replacement no longer ends the ruling it replaced: both stay in force, with the conflict line.
+- In a successor's window, a take-back of yours that a summary files as its own ruling no longer passes as a filed ruling's words: only a courtesy or assent alone, or your replacement's words whole again, pass, so the replacement no longer ends the old ruling.
+- In a successor's window, an assent beside an emoticon or another mark (`ok :(`, `thanks…`), marks alone (`...`), or a word such as `so` or `really`, alone or beside an assent (`ok so`), no longer passes as a courtesy: both rulings stay in force.
+- In a successor's window, a slash command or shell input with or without arguments, a blank part, your interrupt of a reply or a tool call, and your answer to a subagent's dialog or to a plan are now inputs: after one the replacement no longer ends the old ruling.
+- In a successor's window, a message of yours with no part (its content empty, `null` or missing), typed or queued, is now an input too: after one the replacement no longer ends the old ruling.
+- In a fork made after its parent's last check, your input since that check (the fork's own prompt too) now keeps a ruling the parent's replacement ended in force: every check of the fork, at its start too, reads the parent's rows again in the fork's own transcript.
+- In a successor's window, an assent with a closing run (`ok!!`, `thanks...`, `Ok.!`), a comma run, markup (`**ok**`) or a word outside the ruled forms (`ok then`, `yes please`, `go`) no longer passes as a courtesy alone: both rulings stay in force.
+- The rulings pages give their room to your words first: a summary's note on your ruling is cut at 500 characters, or to its mark when one of yours would be only counted; your rulings come before rows filed as yours unchecked, and overflow rulings are quoted before any is counted.
+- A summary's rows that repeat a ruling of yours, its words or, checked as yours, a cut of them from the same message, now show by id beside that ruling and take no room of their own, however many there are, so they no longer leave another ruling of yours only counted.
+- When SessionStart runs before PostCompact, the start pages no longer call a ruling not in force that your input since the last check put back: PreCompact reads your inputs first; if it misses its 1.5 s, or an input comes after it, the header says such a row may be back.
+- A resume's start pages and every page your next prompt carries now rest on a check of your inputs run there (for up to 1 s of the page's 2 s); at a prompt it reads that prompt too, or the page says it could not.
+- A compaction's pages after PostCompact now rest on the last check that finished while no row after it can be an input of yours, also when both of its checks miss or the setting was turned on during it.
+- Where that check did not finish, page 1's header says a ruling it names not in force may be back in force, and your next prompt carries fresh pages: no page names one so under the normal header.
+- The note that your next message may take a replacement back now stands only on a row a `Superseded:` line names as the replacement, so it no longer takes page room on every ruling an input follows, or sends page 1 again with your next prompt.
+- A pick in this session's own question dialog stays checked against that dialog when another session's reply stands before it, and counted.
+- A row whose session id is no string (a number of any size, `null`, `true`) is no session's row, never your typing; a copied row holding your session's id only nested, or in a first key a later one replaces, no longer makes your parent's later rows another session's.
+- The rows a fork copied from its lineage, which come first, still read as yours, apart from one with another session's rows before and after it: it replaces nothing and stays counted, as every row read as another session's does.
+- A reply of yours copied there is another session's reply too: your answer to it shows `question not checked` and stays counted.
+- A reason you give when you reject a tool call that restates a replaced ruling whole keeps it in force beside its successor.
+- Only words filed as your whole message (a list marker, quote marks or `>` aside) show as a ruling alone; words filed without another sentence, an opener, label or take-back (`Yes.`, `ok,`, `Note:`, `Wrong:`) show the whole message and replace nothing.
+- A row whose message a row above on the same page already printed names that row instead of printing the message again.
+- A code fence pairs as Markdown pairs it: it closes only with its opener's character, at least as long, with nothing but spaces after it; a message whose fence is left open or holds another fence line reads as possibly pasted, whole.
+- The words after a fence's backticks or tildes on its own line are counted.
+- In the assistant's reply too a fence pairs as Markdown pairs it: a question inside a fence nested in another is no longer read as the turn's question, and one after a fence closed by a longer run is read.
+- A dialog answer shows all its picks and its note, and a filed answer shows the assent before it (`yes, but only on Mondays`).
+- A one-line paste with a source before a name and no comma (`according to Mira …`), a colon lead whose reporting verb has another subject, or a bracket label or a name with a time in parentheses at its end is marked as possibly pasted; `Like I said before:` stays yours.
+- Words filed as the answer to a question (`the first one`, `both`) now count when you type them again to another question.
+- An answer to a reply that asks nothing (an order stated with no question mark, a report, no reply at all) reads as a ruling: `ok` to `From now on I will rebase before each push.` counts until filed with the turn's whole stated text as its question, then prints in full with it.
+- So does a listed one-time form typed after such a reply (`push it` after `The fix is ready.`): an approval needs a question that asks for a one-time act.
+- An ask that names no act (`OK?`, `Go ahead?`) reads every reply of the turn with text back to your previous message, however many tool calls come between, and a dialog with such an ask reads the turn's text too.
+- With nothing before such an ask in the turn, or after more than 32 replies with text, its answer reads as a ruling.
+- A courtesy, assent or opener beside other words of yours after a reply that asks nothing (`Thanks. Never …`, `ok, never …`) is counted as unfiled, though the ruling beside it is filed.
+- A rulings check that runs past its deadline writes no count, also when an inner step swallowed the deadline, and PostCompact and a handoff save mark the count stale before their check, so the next compaction keeps the earlier words.
+- A main-session hook payload with an empty `agent_id` has its count marked and checked like any other: every rulings path reads a subagent payload by the same test.
 
 ## [0.1.19] - 2026-11-22
 

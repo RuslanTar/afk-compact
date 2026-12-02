@@ -29,7 +29,7 @@ The raw summary text handed between hooks (under `pending/`) is removed once a c
 
 ## The hooks it registers
 
-It registers one mod module and eight classic command hooks: `PreCompact`, `PostCompact`, `SessionStart`, `SessionEnd`, `Stop`, `SubagentStop`, `StopFailure` and `PermissionDenied`.
+It registers one mod module and classic command hooks on nine events: `PreCompact`, `PostCompact`, `SessionStart`, `SessionEnd`, `Stop`, `SubagentStop`, `StopFailure`, `PermissionDenied` and `UserPromptSubmit`. `SessionStart` has a second group of three commands that print the rulings pages, and `UserPromptSubmit` carries a rulings page, the summary check or a notice owed to that prompt (see [Privacy and logs](privacy-and-logs.md#watcher)).
 
 ## File modes and where it never writes
 
