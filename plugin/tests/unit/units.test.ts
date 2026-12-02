@@ -17,7 +17,7 @@ import { QUESTION_MAX } from '../../hooks/lib/question'
 import type { Deps } from '../../hooks/lib/deps'
 import { cacheSOf, compactMinOf, envTruthy } from '../../hooks/lib/deps'
 import { checkpoint } from '../../hooks/lib/helper'
-import { BLOCK_MAX, BLOCK_SOFT, SEE_HANDOFF_ON, STEP1_MAX, fitBlock, keepGsdLines, prodAllowed, storeRuntime } from '../../hooks/lib/resume'
+import { BLOCK_MAX, BLOCK_SOFT, SEE_HANDOFF_OFF, SEE_HANDOFF_ON, STEP1_MAX, fitBlock, keepGsdLines, prodAllowed, rulingsTokens, storeRuntime } from '../../hooks/lib/resume'
 import { rulingsMainTokens } from '../../hooks/lib/compact'
 import { isoLocal, makeRow, stamp, zoneOfPath } from '../../hooks/lib/log'
 
@@ -119,8 +119,9 @@ const WORST = {
   measured_facts: '', remeasure: '', halt_reason: 'compactions keep repeating without progress', max_calls: '34', handoff_path: PREV,
   draft_state: 'present', handoff_finish: '`' + NAME + "-store publish --stage '" + PREV + "' --slug lab-123-retry --status in-progress`",
   idle_used_at: '2026-10-21T04:40:00+03:00',
-  // 0.1.20 rulings pages: the setting on (the longer forms of the summary's U- words and the [handoff] read rule)
-  ...rulingsMainTokens(true), see_handoff: SEE_HANDOFF_ON,
+  // 0.1.20 rulings pages: the setting on (the longer forms of the summary's U- words and the [handoff] read rule;
+  // the resume block's rulings words, its saved-copy clause and read rule as resume.ts rulingsTokens fills them)
+  ...rulingsMainTokens(true), ...rulingsTokens(true), see_handoff: SEE_HANDOFF_ON,
   // Away digest phase 1 [idle-done]: the lane word, the longest reason and the longest Basis line
   // lane.ts gives (LANE_WHY_MAX, LANE_BASIS_MAX; tools/assemble budgets with the same values).
   lane: 'hard-blocked', lane_why: 'no Status code could read, but every listed step is marked done',
@@ -201,18 +202,19 @@ describe('AT-P-07 assembler (14-character name)', () => {
   // away digest's lane Status and step marks, 8,850 B since a saved handoff's
   // report in full is its one ack line with the path, 8,995 B since 0.1.20's first-stage U- wording
   // (the rulings design §7.2: limit rows in full, the others left to the plugin's pages; +142 B with
-  // the setting on, as WORST fills it). Classic keeps 8,192.
-  test('mod main [midturn]+[chain]+[handoff]+[measured] with a full 3,000 B block ≤8,995 B (the hard channel total)', () => {
+  // the setting on, as WORST fills it), 9,180 B since the words name which rows may be left out
+  // (tools/assemble BUDGETS, the mod channel total). Classic keeps 8,192.
+  test('mod main [midturn]+[chain]+[handoff]+[measured] with a full 3,000 B block ≤9,180 B (the hard channel total)', () => {
     const s = assembleText(text('handoff-instructions'), ['midturn', 'chain', 'handoff', 'measured'], { ...WORST, measured_facts: 'x'.repeat(3000) })
-    expect(byteLength(s) <= 8995).toBe(true)
+    expect(byteLength(s) <= 9180).toBe(true)
   })
   test('classic fallback (main [auto]+[chain] + subagent [fallback]) ≤8,192 B', () => {
     const s = assembleText(text('handoff-instructions'), ['auto', 'chain'], WORST, ['measured']) + assembleText(text('subagent-instructions'), ['fallback'], WORST)
     expect(byteLength(s) <= 8192).toBe(true)
   })
-  test('mod main [midturn]+[chain]+[measured] with a full 3,000 B block ≤8,995 B', () => {
+  test('mod main [midturn]+[chain]+[measured] with a full 3,000 B block ≤9,180 B', () => {
     const s = assembleText(text('handoff-instructions'), ['midturn', 'chain', 'measured'], { ...WORST, measured_facts: 'x'.repeat(3000) })
-    expect(byteLength(s) <= 8995).toBe(true)
+    expect(byteLength(s) <= 9180).toBe(true)
   })
   // 3,000 is a soft target, not a hard limit; the protocol
   // may exceed it only up to the size its logged reason names (tools/budget-reasons.json, 4,130
@@ -303,7 +305,10 @@ describe('AT-P-07 assembler (14-character name)', () => {
     const path = '~/.claude/handoffs/x/2026-10-30_07-35-23_ab12cd34_x.md'
     const r = { ...WORST, handoff_path: path }
     const plain = assembleText(text('resume-context'), ['handoff', 'prod-forbid'], r)
-    expect(plain).toContain('A handoff was saved just before this compaction: ' + path + '. Where the summary says `see handoff`, read that part there before you act on it.\n')
+    expect(plain).toContain('A handoff was saved just before this compaction: ' + path + '. ' + SEE_HANDOFF_ON + '\n')
+    // With the setting off (rulings_pages false, the default) the read rule is 0.1.18's.
+    expect(assembleText(text('resume-context'), ['handoff', 'prod-forbid'], { ...r, ...rulingsTokens(false) }))
+      .toContain('A handoff was saved just before this compaction: ' + path + '. ' + SEE_HANDOFF_OFF + '\n')
     // [handoff] alone (the report was sent): no ack rule.
     expect(plain).not.toContain('Handoff saved')
     const s = assembleText(text('resume-context'), ['handoff', 'handoff-ack', 'prod-forbid'], r)

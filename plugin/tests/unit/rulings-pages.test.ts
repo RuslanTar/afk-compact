@@ -104,6 +104,10 @@ describe('rulings pages: the compaction words (verdict 5 rule 5)', () => {
   for (const [count, pages] of [[0, true], [1, false]] as const) {
     test(`the last check counted ${count} unfiled owner messages: the ${pages ? 'pages' : '0.1.18'} words`, async ($, on) => {
       const w = new World().install(on)
+      // The mod asks the helper's `rulings filed` (the count's freshness, which only the helper reads)
+      // after unfiled.json; the fake helper answers as the helper prints it.
+      w.replies['rulings'] = (args) => args[0] === 'filed'
+        ? { exitCode: 0, stdout: (count === 0 ? 'filed' : `unfiled ${count}`) + '\n' } : { exitCode: 64, stdout: '' }
       await w.start($)
       const pending = count === 0 ? [] : [{ uuid: 'u-9', at: '2026-10-21T09:01:00+03:00' }]
       w.files.set(`${WATCH}/${w.sid}/rulings/unfiled.json`, JSON.stringify({ v: 1, sid: w.sid, since: null, count, read: true, pending }) + '\n')
