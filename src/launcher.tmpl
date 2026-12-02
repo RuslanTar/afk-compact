@@ -14,7 +14,8 @@
 # case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
 # read too), the rulings commands `hook UserPromptSubmit`
 # and `hook SessionStart --page N` end here, their payload read, before perl starts: the setting off
-# costs one shell per prompt, no helper. Off in settings.json alone, the helper ends them itself.
+# costs one shell per prompt, no helper. Off in settings.json alone, or at its default (false since
+# verdict 8 §9: experimental) with no option given, the helper ends them itself.
 if [ "${1-}" = hook ]; then
   case ${2-}:${3-} in
     UserPromptSubmit:* | SessionStart:--page)

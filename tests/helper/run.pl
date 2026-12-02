@@ -51,6 +51,10 @@
 #   step "capture"           {VAR: "json:<dotted path>" | "re:<regex, one group>"} from stdout
 #   case / step "options"  {key: value}: plugin options in $HOME/.claude/settings.json
 #                            (pluginConfigs["<brand>@m"].options, merged), for file-only keys
+#   rulings suites           a case whose id starts CH-, RH-, RL- or RP- runs its helper calls with
+#                            CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=true (the setting is off by default,
+#                            verdict 8 §9) unless its text names a "rulings_pages" key; the case's
+#                            and the step's env override it (rulings_suite_on)
 #   case "stage_overlay"   {"<path under plugin/>": "<file>"}: a staged copy with those files replaced
 #   case "plugin_at"       "<folder>": the staged copy moved there ($PLUGIN its real path, $PLUGIN_PARENT
 #                            the folder above it); setup sha_tag <text> + var: 8 hex of its sha256
@@ -826,6 +830,8 @@ sub run_case {
     # "tmp_norm": false (a JSON false; any other value keeps the count)
     $V{TMP_NORM} = $tb eq 'repo' || (jsonc::is_bool($case->{tmp_norm}) && !$case->{tmp_norm}) ? 0 : 1;
     $V{HOME} = "$V{TMP}/home";
+    # verdict 8 §9: a rulings suite case runs with the setting turned on (child_env, rulings_suite_on)
+    $V{' rulings_on'} = rulings_suite_on($case);
     # HOME-GUARD: the case's temp HOME for everything the case runs, in-process (builtins) or as
     # a child (a helper call gets it through child_env; git, ps and child runs inherit it)
     local $ENV{HOME} = $V{HOME};
@@ -1589,6 +1595,12 @@ sub child_env {
     # ephemeral path to the publish lint, so a checkout under /tmp runs these cases as any other;
     # every other temp path in such a case stays ephemeral (lib/skills/lint.pm _test_exempt)
     $e{STORE_TEST_EPHEMERAL_EXEMPT} = $V->{TMP} if ($case->{tmp_base} // '') eq 'repo';
+    # Verdict 8 §9: rulings_pages is experimental and off by default, so the rulings suites (case ids
+    # CH-, RH-, RL- and RP-) run with it turned on through the plugin option, below the case's and
+    # the step's own env; a case that sets it in the settings file ("rulings_pages" as a key anywhere
+    # in its text) gets nothing, since the option would win over that file. Every other case runs at
+    # the shipped default. (run_case reads it once per case into $V{' rulings_on'}.)
+    $e{CLAUDE_PLUGIN_OPTION_RULINGS_PAGES} = 'true' if $V->{' rulings_on'};
     my %ce = (%{ $case->{env} || {} }, %{ $st->{env} || {} });
     for my $k (keys %ce) {
         # a name may be a placeholder too ($LAUNCH_ENV)
@@ -1599,6 +1611,16 @@ sub child_env {
     # a fixed-offset zone the host has no tz database file for: its exact POSIX form
     $e{TZ} = host_zone($e{TZ}) if defined $e{TZ};
     return \%e;
+}
+
+# rulings_suite_on(case) -> 1 for a rulings suite case (id CH-, RH-, RL- or RP-) whose text names no
+# "rulings_pages" key (a settings-file value of its own), else 0. run_case calls it once per case and
+# keeps the answer in that case's own variables (never a cache keyed by the case's address, which a
+# later case can reuse).
+sub rulings_suite_on {
+    my ($case) = @_;
+    my $id = $case->{id} // '';
+    return $id =~ /\A(?:CH|RH|RL|RP)-/ && jsonc::encode_bytes($case) !~ /"rulings_pages"\s*:/ ? 1 : 0;
 }
 
 sub stdin_of {

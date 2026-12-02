@@ -230,7 +230,7 @@ sub on_PreCompact {
     # on): a payload that names its subagent gets the subagent form alone, as the mod path gives it,
     # so a subagent's summary is never asked for U- rows; else the main form and the subagent form.
     my $rv = rc::val('rulings_pages');
-    my $sub = _sub_payload($p) && (!defined $rv || $rv) ? 1 : 0;
+    my $sub = _sub_payload($p) && $rv ? 1 : 0;    # off (the default) or not read: the 0.1.18 forms
     my $text = $sub ? assemble::asset('sub', [], { nonce => $nonce })
              : assemble::classic_fallback(nonce => $nonce, auto => ($trigger eq 'auto'), previous_copy => $prev_abbrev, queue => $queue,
                                           fork_unknown => (eval { sessions::fork_unknown($sid) } ? 1 : 0),
@@ -425,7 +425,7 @@ sub _rulings_mark {
     my ($p) = @_;
     return if _sub_payload($p);
     my $v = rc::val('rulings_pages');
-    return if defined $v && !$v;
+    return unless $v;    # off (the default) or not read
     return if _subagent_skip($p, 'PreCompact');
     # no handoff root to read documents from: no index, nothing to mark (D-12)
     return unless rc::root_ok('handoff_root');

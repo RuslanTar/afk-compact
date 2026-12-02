@@ -39,8 +39,9 @@ our @KEYS = (
     [auto_evidence               => 'bool', 1,                         'bool'],
     # 0.1.20: the rulings pages after each compaction, a resume or a fork (lib/rulingspages.pm),
     # their delivery check and the resume block's words that name them; false gives the 0.1.18
-    # hook output byte for byte
-    [rulings_pages               => 'bool', 1,                         'bool'],
+    # hook output byte for byte. Experimental, default false (verdict 8 §9: turning it on can lose a
+    # ruling); the config-defaults gate holds this fallback to the manifest default
+    [rulings_pages               => 'bool', 0,                         'bool'],
     [warn_ui                     => 'bool', 1,                         'bool'],
     [watcher                     => 'str',  'true',                    'enum'],
     [stall_min                   => 'num',  60,                        'num'],

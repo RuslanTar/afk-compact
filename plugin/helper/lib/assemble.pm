@@ -97,7 +97,7 @@ our $U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds,
 sub rulings_main_tokens {
     my (%a) = @_;
     my $v = eval { rc::val('rulings_pages') };
-    my $on = (!defined $v || $v) && !$a{fork_unknown} && defined $a{unfiled} && $a{unfiled} == 0 ? 1 : 0;
+    my $on = $v && !$a{fork_unknown} && defined $a{unfiled} && $a{unfiled} == 0 ? 1 : 0;    # off by default
     return (u_rows => ($on ? $U_ROWS : 'U-'), u_rule => ($on ? $U_RULE : ''));
 }
 

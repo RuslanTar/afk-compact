@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 
-- After each compaction, and on a resume or in a fork within the limits below, the model gets your rulings in force in this session, rendered by code: up to 3 pages of at most 9,500 characters, a further page with your next prompt. Setting `rulings_pages`, default true.
+- After each compaction, and on a resume or in a fork within the limits below, the model gets your rulings in force in this session, rendered by code: up to 3 pages of at most 9,500 characters, a further page with your next prompt. Setting `rulings_pages`, default false.
+- `rulings_pages` is experimental: turning it on can lose a ruling, as the compaction instructions then leave your rulings to the pages whenever the plugin counts none of your inputs unfiled, and that count can miss one (see the limitations).
 - With `rulings_pages` on, a ruling can still be lost when a `yes` answers an ask naming its own act after a plan stated earlier in the turn, or when your words share a row with, or only open with the lead of, another session's message: neither is shown nor counted.
 - With it on, your words in a row that also holds a tool result are on no page and not counted, so should Claude Code write such a row, a ruling in it can be lost.
 - With it on, a ruling typed after the last check can still meet the pages' words at the next compaction; if that summary drops it, no page names or counts it: only `status` and the next compaction's words do.
@@ -39,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A fork whose parent the plugin cannot find keeps the earlier compaction instructions and resume block words, so its summary holds every `U-` row in full, and its pages say in one line that the parent's rulings are only in the summary.
 - So does a fork whose chain does not reach a session whose rows are its own (a fork further back with no known parent, or more than four back), and a session whose own rows predate its first start the plugin recorded: a copy with no marker, or rows from before the plugin ran.
 - After a `/clear` the plugin links, one line counts the rulings the session before it had in force at its last check, with the command that prints them; an input of yours after that check is not read there.
-- `rulings_pages` reads `false`, `0`, `no` and `off`, in any case, as off, and any other value as the default, alike in the mod, the helper and the launcher.
+- `rulings_pages` reads `true`, `1`, `yes` and `on` as on and `false`, `0`, `no` and `off` as off, in any case, and any other value as the default (off), alike in the mod, the helper and the launcher.
 - The pages after a compaction include the summary it just made, on both hook paths and at a session's first compaction too. Pages shown before that summary reached the plugin say so, and your next prompt carries fresh ones.
 - A fresh page holding the same rulings as a page shown since that compaction goes as one line; a resume in the same window shows the pages again in full.
 - A subagent's compaction gets no pages and leaves the main session's alone, also when Claude Code does not name the subagent but its transcript shows one.
@@ -82,7 +83,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The `unfiled` count reads your messages sentence by sentence, so a message with one sentence no ruling row quotes still counts.
 - The `unfiled` count reads every input of yours: dialog answers, messages that open with `/`, a fork's copied rows, and inputs from before a handoff that left them out. Only a ruling quote that checks as yours covers a sentence, and only whole.
 - A handoff is read up to 4 MiB, was 1 MiB; a longer one reads as possibly truncated, and `locate` says it was cut and how to read it whole.
-- With `rulings_pages` off, the hook output, the compaction instructions and the resume block are those of 0.1.19, byte for byte, but for the approval line, which now names its action. Turned off through the plugin's option, the new hook commands end before the helper starts.
+- With `rulings_pages` off, the hook output, the compaction instructions and the resume block are those of 0.1.19, byte for byte, but for the approval line, which now names its action.
+- Turned off through the plugin's option, the new hook commands end before the helper starts; left at the default, which Claude Code does not pass to the hooks, they start the helper to read the setting, about 43 ms per prompt.
 - Only your own typing gives an approval: a prompt sent through `claude -p`, an SDK program or an app such as the desktop app, a message relayed from another session or agent, a notification and a command's output hold none, so such an approval is asked again after a compaction.
 - A message reads as your own typing only when at most one of its lines is something other than a courtesy, a take-back, a hedge, your own label or a condition lead; any other message, two sentences of yours too, reads as pasted, which now costs a mark only.
 
