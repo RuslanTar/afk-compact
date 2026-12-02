@@ -1,0 +1,136 @@
+{
+ "id": "RP-08 (verdict 2 rules 1-7, RL2-10, RL2-14: what the pages say about the record rules)",
+ "note": "Invented rulings, a handoff and a later summary copy. Before any check the rows show as not checked yet, and so does the restore their links record (never as `not found`). After the check: the header says which parts of a row are the owner's checked words; the owner put 28 GB back (U-3), so only `9 GB → 28 GB` is retired and the 28 GB of U-1 is never shown as replaced; a model `closed` leaves U-4 in force, marked `model says closed; unverified`; `once` in a ruling's sentence keeps U-5 a ruling, while U-6 (`yes, merge …`) is named by id only, with the command; the owner's newer `45 min` under U-7 is its own item, primed, shown first and paired with the older one, never as the record's drift; the reused U-8 prints primed, a Superseded line naming it changes neither item and is counted; pair lines come after every ruling; a [from]-tagged row sits under its own label, never under the session this one continues. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42). Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_vx-8-media-jobs.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# VX-8 — media jobs\n## User constraints\n- U-1: \"keep 28 GB free before the nightly reindex\" — scope nightly reindex floor; user, $SID8 2026-10-21 09:00 +0300\n- U-4: \"never shrink the tile cache below 8 GB\" — scope tile cache; user, $SID8 2026-10-21 09:10 +0300\n- U-5: \"lint the docs at most once per release\" — scope docs lint; user, $SID8 2026-10-21 09:20 +0300\n- U-6: \"yes, merge it\" — scope beta branch; user, $SID8 2026-10-21 09:25 +0300\n- U-7: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-8: \"keep 22 GB free for the shader cache\" — scope shader cache floor; user, $SID8 2026-10-21 09:30 +0300\n- U-10: \"keep the mirror in the west region\" — scope mirror region; user, $SID8 2026-10-21 09:45 +0300\n- U-11: \"rotate the vendor token weekly\" — scope vendor token; user, 9a9a9a9a [from 9a9a9a9a · U-3 · 2026-10-20 09:00 +0300]\n## Decisions and do-not-re-raise\nnone\n## Next steps\n- run the next batch\n\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_12-00-00_11111111_c1-aaaaaa.md",
+     "content": "---\nkind: copy\nwriter: compact\nnonce: 1b1b1b1b\ndate: 2026-10-21T12:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=1b1b1b1b s=manual⟫\n# VX-8 — media jobs\n## User constraints\n- U-2: \"2. lower to 9\" (answer to \"Keep the reindex floor at 28 GB, or lower it to about 9 GB?\") — scope nightly reindex floor; user, $SID8 2026-10-21 09:06 +0300\n- U-3: \"put the reindex floor back from 9 GB to 28 GB\" — scope nightly reindex floor; user, $SID8 2026-10-21 11:00 +0300\n- U-4: closed — the cleanup finished\n- U-7: \"set the poll interval to 45 min\" — scope poll interval; user, $SID8 2026-10-21 11:50 +0300\n- U-8: \"label every chart in metric units\" — scope chart labels; user, $SID8 2026-10-21 10:30 +0300\n- U-9: \"keep 11 GB free for the shader cache\" — scope shader cache floor; user, $SID8 2026-10-21 11:10 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:06 +0300); U-2 by U-3 (2026-10-21 11:00 +0300)\n- Superseded: U-8 by U-9 (2026-10-21 11:10 +0300)\n## Next steps\n- run the next batch\n\n⟪/$BRAND n=1b1b1b1b⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:00:00+03:00\", \"uuid\": \"u-0\", \"message\": {\"role\": \"user\", \"content\": \"keep 28 GB free before the nightly reindex\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:05:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the reindex floor at 28 GB, or lower it to about 9 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:06:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"2. lower to 9\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:00:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"put the reindex floor back from 9 GB to 28 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:10:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"never shrink the tile cache below 8 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:20:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"lint the docs at most once per release\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:24:30+03:00\", \"uuid\": \"u-5-q\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push it now?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:25:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"yes, merge it\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"keep the poll interval at 15 min\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:50:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"set the poll interval to 45 min\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:30:00+03:00\", \"uuid\": \"u-8\", \"message\": {\"role\": \"user\", \"content\": \"keep 22 GB free for the shader cache\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T10:30:00+03:00\", \"uuid\": \"u-9\", \"message\": {\"role\": \"user\", \"content\": \"label every chart in metric units\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:10:00+03:00\", \"uuid\": \"u-10\", \"message\": {\"role\": \"user\", \"content\": \"keep 11 GB free for the shader cache\"}, \"origin\": {\"kind\": \"human\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "before any check: the rows are not checked yet, and so is the restore they record",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Filed as the owner's, not checked as the owner's words \\(no authority until checked\\):$",
+     "^- U-3: \"put the reindex floor back from 9 GB to 28 GB\" .* \\x{b7} not checked yet$",
+     "^- 9 GB \\x{2192} 28 GB: [a-z ]+ \\(U-3, 2026-10-21 11:00; was U-2\\) \\x{b7} not checked yet$"
+    ],
+    "stdout_absent": [
+     "28 GB → 9 GB",
+     "not found as the owner's words"
+    ]
+   }
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 11,
+     "not_found": 1
+    }
+   }
+  },
+  {
+   "name": "the counts",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "pages": 1,
+     "retired": 0,
+     "kept_n": 1,
+     "kept": [
+      "U-6"
+     ],
+     "ambiguous": 1,
+     "counted_n": 0,
+     "quoted_n": 0
+    }
+   }
+  },
+  {
+   "name": "page 1: what the pages say about the record rules",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer \\(`answer to`\\) when it was the one asked before them, and when he typed them \\(`said`\\)\\. The notes after \\x{b7} are the plugin's; the last one, `model says: \\x{2026}; unverified`, runs to the end of the row and holds everything the summary writer filed about it\\. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked\\. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only\\.$",
+     "^- U-4: \"never shrink the tile cache below 8 GB\" · said 2026-10-21 09:10 · model says: scope tile cache / closed; unverified$",
+     "^- U-7\\x{2032} \\(another item than U-7\\): \"set the poll interval to 45 min\" .*\\n(?:.*\\n)*- U-7: \"keep the poll interval at 15 min\"",
+     "^- U-8\\x{2032} \\(another item than U-8\\): \"label every chart in metric units\"",
+     "^- U-5: \"lint the docs at most once per release\"",
+     "^Other rulings, in full:\\n[\\s\\S]*\\nNot linked by the owner \\(check the scope before acting on either value\\):\\n",
+     "^- U-9 \\(11 GB\\) \\x{b7} U-8 \\(22 GB\\): ",
+     "^- U-7\\x{2032} \\(45 min\\) \\x{b7} U-7 \\(15 min\\): poll, interval$",
+     "^Filed as the owner's, not checked as the owner's words \\(no authority until checked\\):\\n- U-10: .* \\x{b7} not found in the transcript$",
+     "^Carried in from other sessions by a \\[from\\] tag, as filed there, not checked as the owner\\x27s words \\(their ids are their own\\):\\n- U-11: \"rotate the vendor token weekly\" .* \\x{b7} not checked \\(another session\\x27s line\\)$",
+     "^Read by the plugin as approvals, not rulings in force: 1 row, by id only: U-6 \\(`.*rulings show --sid $SID <ids>` prints them\\)\\.$",
+     "^Not applied: 1 status or Superseded line names an id that names two items here \\(U-8\\); neither item changed\\.$"
+    ],
+    "stdout_absent": [
+     "28 GB → 9 GB",
+     "words of record",
+     "later line words it otherwise",
+     "yes, merge it",
+     "From the session this one continues",
+     "Asks and approvals are not in these pages"
+    ],
+    "stdout_max_bytes": 9600
+   }
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "id": "RP-15 (design §7.2, Stage 1: no ruling lines in subagent PreCompact)",
+ "note": "A classic PreCompact whose payload names its subagent (agent_id) prints the subagent form alone, as the mod path does: no U- constraint or approval lines. The main session's PreCompact keeps the main form with the subagent form after it. With the rulings setting off, a subagent gets the earlier release's combined form.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "a subagent's PreCompact: the subagent form alone, no U- lines",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a1b2c3d4e5f6a7b8c",
+    "agent_type": "general-purpose"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "s=sub⟫",
+     "^## Task as assigned: quoted$",
+     "^## Constraints from the parent: quoted$"
+    ],
+    "stdout_lacks": [
+     "U-n",
+     "User constraints",
+     "Approvals",
+     "Only if this is a subagent's assigned task"
+    ]
+   }
+  },
+  {
+   "name": "the main session's PreCompact: the main form, then the subagent form as before",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^## User constraints: U-n ",
+     "^## Approvals: U-n approval ",
+     "s=sub⟫",
+     "^## Task as assigned: quoted$",
+     "^## Constraints from the parent: quoted$",
+     "Only if this is a subagent's assigned task"
+    ],
+    "stdout_lacks": []
+   }
+  },
+  {
+   "name": "off: the earlier release's combined form",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a1b2c3d4e5f6a7b8c",
+    "agent_type": "general-purpose"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^## User constraints: U-n ",
+     "^## Approvals: U-n approval ",
+     "Only if this is a subagent's assigned task"
+    ],
+    "stdout_lacks": []
+   },
+   "options": {
+    "rulings_pages": false
+   }
+  }
+ ]
+}

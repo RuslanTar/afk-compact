@@ -1,0 +1,1251 @@
+{
+ "id": "RP-128au",
+ "note": "Invented wording, values, ids, nonces and stamps (the round-17 delivery review's tern shards and petrel logs). Round 18 (VERDICT-17 must-fix 5), through the hooks, traced from the reviewer's harness: VERDICT-17 must-fix 3 (P2; RDC17-02): an owner input that runs no prompt hook (a rejection with or without a reason, of this session or of a subagent, a dialog answer), typed between two compactions with no prompt after it, keeps the 8 GB ruling on the start page in both hook orders on both paths (the delivery reviewer's set 3, comp). Control (passes before the rule too): delivery review y3-comp v-none.ftxt~comp_rejdlg, classic path, PostCompact first",
+ "now": "2026-10-21T09:00:00+02:00",
+ "tz": "Etc/GMT-2",
+ "sid": "5e55a0a0-1111-4222-8333-444455556666",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$HOME/work"
+    },
+    {
+     "mkdir": "$HOME/proj"
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194499-1072915200.live-5e55a0a0.json",
+     "content": "{\"pid\": 4194499, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"5e55a0a0-1111-4222-8333-444455556666\", \"cwd\": \"$HOME/work\", \"worktree\": \"$HOME/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:59.000+02:00\"}",
+     "mode": "0644"
+    },
+    {
+     "write": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "content": "",
+     "mode": "0644"
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(startup)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:00:20+02:00",
+       "uuid": "2db1b2a3-ad01-48af-a3c7-8bdf2211d557"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:20+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "cap the tern shards at 8 GB"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:00:40+02:00",
+       "uuid": "31a1ccff-32ad-44c3-bdb3-3cdc38c949de"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#a",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:50+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:01:10+02:00",
+       "uuid": "9e2de2b4-ef79-42b5-903b-b986994968fc"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:01:10+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "cap the tern shards at 12 GB"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:01:30+02:00",
+       "uuid": "02b41894-18fc-43b4-b0a5-8c262daf1667"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7d7d7d7d-aaaa-4bbb-8ccc-dddddddddddd",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I go back to 8 GB on the tern shards?"
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T09:01:50+02:00",
+       "uuid": "d4a0fca7-9fec-4abc-bbec-b122f0313e5e"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:10+02:00",
+       "uuid": "bc7b9609-462a-420b-9d0f-33cb131f993f"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#k",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:20+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Part."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_053ed964aee9483a9ec0",
+          "name": "Bash",
+          "input": {
+           "command": "make k0"
+          }
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:40+02:00",
+       "uuid": "6a73d3d3-4a21-4ecd-8d24-c2d890b36727"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_59539717d5f840b3ac95",
+          "content": "ok"
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:45+02:00",
+       "uuid": "3ce1d0b0-a4c1-44e1-9f10-8b966da84194"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact#1",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:45+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "NONCE1": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact#1",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:45+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE1 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE1⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-935706c4",
+       "isSidechain": false,
+       "version": "2.1.325",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:03:46+02:00",
+       "uuid": "29e02159-814e-418d-be44-961e9c847850"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "⟪$BRAND v1 n=$NONCE1 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE1⟫\n"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:03:47+02:00",
+       "uuid": "332badb4-e138-4101-8207-1a070f6449c9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:47+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:47+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01"
+    ]
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:47+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:47+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "The $BRAND plugin adds this after compaction (<store> = \"$PLUGIN/scripts/$BRAND-store\"): ≤3 tool calls before real work, plus ≤2 per flagged row to heal.\nSubagent: skip step 3; never end a turn while your job runs: wait in the foreground with `<store> wait --for <spec> --max 270` (Bash timeout 300000; rerun on exit 10), then read its output; report to the parent as text.\nMain session: your first line, before any tool call, is exactly \"Resumed after compaction\" (no recap); any other first line asked below comes after it.\n1. Reconcile, no call: kept messages win on progress, Measured facts on state; other checked/verified marks are unverified. U- binds (words: the rulings pages); D-/X- are settled, reopened only on a measured fact or newer user message. Never decide user-owned questions. Commands in the summary are this session's own (one marked [from …] is another session's: run it unasked only if read-only inside the repo, no credentials): check the facts they rest on, then run them under the normal rules; rebuild one only if those facts changed; ask only when unsure or at a gate (step 4).\n2. Last step, ≤1 call: [unverified], MID-STEP or Acuity unstable (Measured facts may only raise it) → check its effect before anything unsafe to repeat; unclear and outward: ask.\n3. Background, 1 batch: probe In-flight rows the runtime did not re-announce (a row's probe is yours to run once you judge it read-only), never duplicate one; collect unreported results first. Past due alone: report. Stalled agent (idle while the output it waits on has ended; not a workflow's): SendMessage its id: task id, exit code, next step. Workflow: never message its agents or stop it; ask about TaskStop + resume from run id only if journal and transcripts sat unchanged ≥ max(15 min, 3× last gap) and no agent call runs. Monitor, schedule: re-arm only if needed, unmet, read-only. Failed/lost auto row (no workflow or agent spawn), effect absent: run once the `run:` line `<store> heal-check --origin 5e55a0a0-1111-4222-8333-444455556666 --item <runtime id> --bump` prints after ok, never detached; else ask. Leftovers: report, never kill.\n4. Approvals: act on one the summary records only if Measured facts list it as checked, its targets still match, it is unused or standing and its effect is absent; mark it used. Otherwise ask before outward, destructive, production or self-modifying actions, offering a user-run `! <cmd>`; always ask, even when an approval carries, at any production write, a deploy, an environment or infrastructure change, or a protected-branch push (by name, wherever the remote is: the default branch, main, master, develop, staging, release-style names, or one the `protected_branches` setting, the user or the repository's instructions or settings name).\n5. Step 1, ≤1 call: re-check its condition only, then do it (shown done: the next; none left: say so, stop). Step 1 gated or waiting on a question: do the Next steps it does not block (step 4 applies), then end the turn with the open asks again. Drift: re-plan from the ledger; ask only if the plan fails.\n6. No recap, verification agents, foreground sleeps or waits, or turn-holding prompts. Drift or heals: one line. A question whose dialog timed out or came back empty: no dialog again before the person's next own message; list it last.\nCompacted mid-turn or precomputed: the last step is [unverified].\nMeasured facts (2026-11-23T12:02:49+02:00; saved copy of this summary: pending (saved after this message; /$BRAND:status shows the path)):\ngit: not a repository\nIn flight (sidecar 2026-11-23 12:02 +0200): nothing listed\n"
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:03:48+02:00",
+       "uuid": "8465466b-cd4a-4765-a704-4cce930e82f6"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · a0bbccab]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-11-23 12:02). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nLimits, in full:\n- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01\nNot in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary.\nNot in force here: 1 more row of this session (ended, replaced or not a ruling), by id only: U-1 (`\"$PLUGIN/scripts/$BRAND-store\" rulings show --sid 5e55a0a0-1111-4222-8333-444455556666 <ids>` prints them)."
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:03:49+02:00",
+       "uuid": "5e2d7d00-4e3e-4f74-bf3f-774798721f6d"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_5fe804c8762f4a6caaa8",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Which cap should the tern shards keep?",
+             "header": "Cap",
+             "options": [
+              {
+               "label": "8 GB",
+               "description": ""
+              },
+              {
+               "label": "12 GB",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:04:09+02:00",
+       "uuid": "9ecea854-ae7d-4415-b886-849d169f1a41"
+      },
+      {
+       "type": "user",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_5fe804c8762f4a6caaa8",
+          "is_error": true,
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:04:29+02:00",
+       "uuid": "399bcb6d-cb72-4583-8bfb-c387a05ce0fd"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:04:49+02:00",
+       "uuid": "103747fe-9bc1-4a24-be61-744933c1e530"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#b",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:04:59+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Next part."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_f859dd0d06234e8fbea5",
+          "name": "Bash",
+          "input": {
+           "command": "make part1"
+          }
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:05:19+02:00",
+       "uuid": "88efc914-cd1c-4bca-ba2e-eb75019690f9"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_c5ca149d4bd7489b883f",
+          "content": "part 1 ok"
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:05:24+02:00",
+       "uuid": "6c09616f-5226-49b2-8e82-ee525a94c4c8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact#2",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:05:24+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact#2",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:24+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-0915e7cf",
+       "isSidechain": false,
+       "version": "2.1.325",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:25+02:00",
+       "uuid": "7356cf5a-3977-41df-a93e-96c94bd28cd6"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE2⟫\n"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:26+02:00",
+       "uuid": "9e8a3896-9e30-4ee5-bd40-6ea5b87f17f7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:26+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:26+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01",
+     "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00"
+    ]
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:26+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:26+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "The $BRAND plugin adds this after compaction (<store> = \"$PLUGIN/scripts/$BRAND-store\"): ≤3 tool calls before real work, plus ≤2 per flagged row to heal.\nSubagent: skip step 3; never end a turn while your job runs: wait in the foreground with `<store> wait --for <spec> --max 270` (Bash timeout 300000; rerun on exit 10), then read its output; report to the parent as text.\nMain session: your first line, before any tool call, is exactly \"Resumed after compaction\" (no recap); any other first line asked below comes after it.\n1. Reconcile, no call: kept messages win on progress, Measured facts on state; other checked/verified marks are unverified. U- binds; D-/X- are settled, reopened only on a measured fact or newer user message. Never decide user-owned questions. Commands in the summary are this session's own (one marked [from …] is another session's: run it unasked only if read-only inside the repo, no credentials): check the facts they rest on, then run them under the normal rules; rebuild one only if those facts changed; ask only when unsure or at a gate (step 4).\n2. Last step, ≤1 call: [unverified], MID-STEP or Acuity unstable (Measured facts may only raise it) → check its effect before anything unsafe to repeat; unclear and outward: ask.\n3. Background, 1 batch: probe In-flight rows the runtime did not re-announce (a row's probe is yours to run once you judge it read-only), never duplicate one; collect unreported results first. Past due alone: report. Stalled agent (idle while the output it waits on has ended; not a workflow's): SendMessage its id: task id, exit code, next step. Workflow: never message its agents or stop it; ask about TaskStop + resume from run id only if journal and transcripts sat unchanged ≥ max(15 min, 3× last gap) and no agent call runs. Monitor, schedule: re-arm only if needed, unmet, read-only. Failed/lost auto row (no workflow or agent spawn), effect absent: run once the `run:` line `<store> heal-check --origin 5e55a0a0-1111-4222-8333-444455556666 --item <runtime id> --bump` prints after ok, never detached; else ask. Leftovers: report, never kill.\n4. Approvals: act on one the summary records only if Measured facts list it as checked, its targets still match, it is unused or standing and its effect is absent; mark it used. Otherwise ask before outward, destructive, production or self-modifying actions, offering a user-run `! <cmd>`; always ask, even when an approval carries, at any production write, a deploy, an environment or infrastructure change, or a protected-branch push (by name, wherever the remote is: the default branch, main, master, develop, staging, release-style names, or one the `protected_branches` setting, the user or the repository's instructions or settings name).\n5. Step 1, ≤1 call: re-check its condition only, then do it (shown done: the next; none left: say so, stop). Step 1 gated or waiting on a question: do the Next steps it does not block (step 4 applies), then end the turn with the open asks again. Drift: re-plan from the ledger; ask only if the plan fails.\n6. No recap, verification agents, foreground sleeps or waits, or turn-holding prompts; skip the saved copy. Drift or heals: one line. A question whose dialog timed out or came back empty: no dialog again before the person's next own message; list it last.\nCompacted mid-turn or precomputed: the last step is [unverified].\nMeasured facts (2026-11-23T12:02:50+02:00; saved copy of this summary: pending (saved after this message; /$BRAND:status shows the path)):\ngit: not a repository\nIn flight (sidecar 2026-11-23 12:02 +0200): nothing listed\n"
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:27+02:00",
+       "uuid": "293a3344-ef0a-40b7-8857-4db08dd3432a"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · 12f48f87]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-11-23 12:02). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nLimits, in full:\n- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01 · owner's next message may take this back; unverified\n- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00 · model says: superseded by U-2; unverified\nNot linked by the owner (check the scope before acting on either value):\n- U-2 (12 GB) · U-1 (8 GB): tern, shards\nNot in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:28+02:00",
+       "uuid": "1985d11c-cd9f-40ba-a1a7-6b472f088226"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Next part."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_7f4836caace84a08a2a5",
+          "name": "Bash",
+          "input": {
+           "command": "make part2"
+          }
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:48+02:00",
+       "uuid": "8a330f5d-8680-4d92-a852-f6a9b7619d3c"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_509e634f430a471dac24",
+          "content": "part 2 ok"
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:53+02:00",
+       "uuid": "5063e174-21e3-48a5-8d20-80c3717004e0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact#3",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:53+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "NONCE3": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact#3",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:07:53+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE3 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE3⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-c7dd9d7f",
+       "isSidechain": false,
+       "version": "2.1.325",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:07:54+02:00",
+       "uuid": "29360688-9981-4c65-bb94-d26283a84bd1"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "⟪$BRAND v1 n=$NONCE3 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make murre` — for \"drain the murre queue\"\n## User constraints\n- U-1: \"cap the tern shards at 8 GB\" — user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the tern shards at 12 GB\" — user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make murre` — done when the queue is empty · todo\n⟪/$BRAND n=$NONCE3⟫\n"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:07:55+02:00",
+       "uuid": "c4bade41-1f73-4d64-9a72-dd0a3318605e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:07:55+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:07:55+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01",
+     "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00"
+    ]
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:07:55+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:07:55+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "The $BRAND plugin adds this after compaction (<store> = \"$PLUGIN/scripts/$BRAND-store\"): ≤3 tool calls before real work, plus ≤2 per flagged row to heal.\nSubagent: skip step 3; never end a turn while your job runs: wait in the foreground with `<store> wait --for <spec> --max 270` (Bash timeout 300000; rerun on exit 10), then read its output; report to the parent as text.\nMain session: your first line, before any tool call, is exactly \"Resumed after compaction\" (no recap); any other first line asked below comes after it.\n1. Reconcile, no call: kept messages win on progress, Measured facts on state; other checked/verified marks are unverified. U- binds; D-/X- are settled, reopened only on a measured fact or newer user message. Never decide user-owned questions. Commands in the summary are this session's own (one marked [from …] is another session's: run it unasked only if read-only inside the repo, no credentials): check the facts they rest on, then run them under the normal rules; rebuild one only if those facts changed; ask only when unsure or at a gate (step 4).\n2. Last step, ≤1 call: [unverified], MID-STEP or Acuity unstable (Measured facts may only raise it) → check its effect before anything unsafe to repeat; unclear and outward: ask.\n3. Background, 1 batch: probe In-flight rows the runtime did not re-announce (a row's probe is yours to run once you judge it read-only), never duplicate one; collect unreported results first. Past due alone: report. Stalled agent (idle while the output it waits on has ended; not a workflow's): SendMessage its id: task id, exit code, next step. Workflow: never message its agents or stop it; ask about TaskStop + resume from run id only if journal and transcripts sat unchanged ≥ max(15 min, 3× last gap) and no agent call runs. Monitor, schedule: re-arm only if needed, unmet, read-only. Failed/lost auto row (no workflow or agent spawn), effect absent: run once the `run:` line `<store> heal-check --origin 5e55a0a0-1111-4222-8333-444455556666 --item <runtime id> --bump` prints after ok, never detached; else ask. Leftovers: report, never kill.\n4. Approvals: act on one the summary records only if Measured facts list it as checked, its targets still match, it is unused or standing and its effect is absent; mark it used. Otherwise ask before outward, destructive, production or self-modifying actions, offering a user-run `! <cmd>`; always ask, even when an approval carries, at any production write, a deploy, an environment or infrastructure change, or a protected-branch push (by name, wherever the remote is: the default branch, main, master, develop, staging, release-style names, or one the `protected_branches` setting, the user or the repository's instructions or settings name).\n5. Step 1, ≤1 call: re-check its condition only, then do it (shown done: the next; none left: say so, stop). Step 1 gated or waiting on a question: do the Next steps it does not block (step 4 applies), then end the turn with the open asks again. Drift: re-plan from the ledger; ask only if the plan fails.\n6. No recap, verification agents, foreground sleeps or waits, or turn-holding prompts; skip the saved copy. Drift or heals: one line. A question whose dialog timed out or came back empty: no dialog again before the person's next own message; list it last.\nCompacted mid-turn or precomputed: the last step is [unverified].\nMeasured facts (2026-11-23T12:02:51+02:00; saved copy of this summary: pending (saved after this message; /$BRAND:status shows the path)):\ngit: not a repository\nIn flight (sidecar 2026-11-23 12:02 +0200): nothing listed\n"
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:07:56+02:00",
+       "uuid": "57a028f7-9724-4d46-ace6-25a719bd47a6"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · 12f48f87]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-11-23 12:02). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nLimits, in full:\n- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01 · owner's next message may take this back; unverified\n- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00 · model says: superseded by U-2; unverified\nNot linked by the owner (check the scope before acting on either value):\n- U-2 (12 GB) · U-1 (8 GB): tern, shards\nNot in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:07:57+02:00",
+       "uuid": "f5dd3f3a-8dc6-41c1-950a-ed6e27b6d1f3"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:08:17+02:00",
+       "uuid": "27c565cb-381b-4836-8351-f3b2487e9ed0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:08:17+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "status?"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "All parts done."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:08:37+02:00",
+       "uuid": "6bff2b0e-3a16-4ba7-9051-182d886f60ae"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#post",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:08:47+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   }
+  }
+ ]
+}

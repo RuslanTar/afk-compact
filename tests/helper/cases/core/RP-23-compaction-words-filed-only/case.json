@@ -1,0 +1,429 @@
+{
+ "id": "RP-23 (verdict 5 rule 5: the compaction words let a summary leave out only rows a saved summary or handoff already holds)",
+ "note": "A session files three owner rulings (one limit, two others). Its first compaction has no checked summary or handoff, so the classic PreCompact keeps the 0.1.18 words byte for byte (RP-05's golden). After its PostCompact check found every owner message filed, the second compaction gets the pages' words, which keep in full every row no earlier summary or plugin handoff holds (here the new ruling about the heron charts) and leave only the others to the pages. That summary leaves the new ruling out, its check counts one unfiled message, and the third compaction is back to the 0.1.18 words. A check file of another session reads as none. The mod path reads the same file (rulings-pages.test.ts).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "first compaction, no summary or handoff checked yet: the 0.1.18 words byte for byte",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "first PostCompact: the summary files the three",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# OPAL — export\n## Resume here (≤5 lines)\nStep 1: `make opal` — for \"run the opal export\"\n## User constraints\n- U-1: \"keep the opal cache cap at 7 GB\" — scope opal cache cap; user, 11111111\n- U-2: \"write the heron notes in plain English\" — scope heron notes; user, 11111111\n- U-3: \"answer the slate testers in Dutch\" — scope slate testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "first boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:10:00+03:00",
+        "uuid": "p-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "its check found every owner message filed",
+   "exec": [
+    "/bin/cat",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"count\":0"
+    ]
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "the owner adds a ruling the saved summary does not hold",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "p-u4",
+       "message": {
+        "role": "user",
+        "content": "always label the heron charts in metric"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "p-a4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "second compaction: the pages' words, which keep in full every row no earlier summary or plugin handoff holds",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "nor your caveats\\. Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\. None: none stated",
+     "Copy an earlier summary's U- limit rows, D-, X-"
+    ],
+    "stdout_lacks": [
+     "Limit rows always in full",
+     "@u_rule@"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "second PostCompact: the summary leaves the new ruling out",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# OPAL — export\n## Resume here (≤5 lines)\nStep 1: `make opal` — for \"run the opal export\"\n## User constraints\n- U-1: \"keep the opal cache cap at 7 GB\" — scope opal cache cap; user, 11111111\n- U-2: \"write the heron notes in plain English\" — scope heron notes; user, 11111111\n- U-3: \"answer the slate testers in Dutch\" — scope slate testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "second boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "p-b2",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "its check counts the unfiled message",
+   "exec": [
+    "/bin/cat",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"count\":1"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "DS": "re:\"ds\":\"([0-9]+:[0-9]+)\""
+   }
+  },
+  {
+   "name": "third compaction, an unfiled owner message: the 0.1.18 words byte for byte",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T09:50:00+03:00"
+  },
+  {
+   "name": "a check with no unfiled message but of another session's file is not read",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/unfiled.json",
+     "content": "{\"ts\":0,\"ds\":\"0:0\",\"tp\":\"$TMP/t.jsonl\",\"v\":1,\"sid\":\"99999999-1111-4222-8333-444444444444\",\"since\":null,\"count\":0,\"read\":true,\"pending\":[]}\n"
+    }
+   ],
+   "now": "2026-10-21T09:55:00+03:00"
+  },
+  {
+   "name": "a damaged or foreign check reads as none: the 0.1.18 words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T09:55:00+03:00"
+  },
+  {
+   "name": "the transcript's size so far (verdict 9 rule 5: a count names the bytes its check read)",
+   "exec": [
+    "/usr/bin/wc",
+    "-c",
+    "$TMP/t.jsonl"
+   ],
+   "capture": {
+    "TSIZE": "re:^\\s*([0-9]+)"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a check of this session that found every owner message filed (with the documents its check ran with: the real check's `ds`)",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/unfiled.json",
+     "content": "{\"ts\":$TSIZE,\"ds\":\"$DS\",\"tp\":\"$TMP/t.jsonl\",\"v\":1,\"sid\":\"$SID\",\"since\":null,\"count\":0,\"read\":true,\"pending\":[]}\n"
+    }
+   ],
+   "now": "2026-10-21T09:58:00+03:00"
+  },
+  {
+   "name": "with that check: the pages' words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\."
+    ]
+   },
+   "now": "2026-10-21T09:58:00+03:00"
+  }
+ ]
+}

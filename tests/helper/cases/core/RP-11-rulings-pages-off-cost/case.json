@@ -1,0 +1,364 @@
+{
+ "id": "RP-11 (SC2-06: the off switch's cost: with the plugin option off, the rulings commands end in the launcher)",
+ "note": "A page is owed to the next prompt. With CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to a value the helper reads as false (false, 0, no), `hook UserPromptSubmit` and `hook SessionStart --page N` print nothing and perl never starts (no helper library line), and nothing is carried. An option the helper reads as true (On) or an unfilled ${user_config.…} placeholder takes the helper's path: the owed page is carried.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the nightly mirror cap at 38 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "dispatch": {
+      "nonce": "1f1f1f1f",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=1f1f1f1f s=main⟫\n# MIR-3 — nightly mirror\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly mirror cap at 38 GB\" — scope nightly mirror cap; user, $SID8 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=1f1f1f1f⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "page 1 through SessionStart",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the nightly mirror cap at 38 GB\""
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "a-0",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Mirror started."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "Stop: page 1 not found, owed to the next prompt",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "option false: the prompt ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-0.txt",
+      "exists": false
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 0
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "false",
+    "STORE_TEST_INC_OUT": "$TMP/inc-0.txt"
+   }
+  },
+  {
+   "name": "option 0: the prompt ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-1.txt",
+      "exists": false
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 0
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "0",
+    "STORE_TEST_INC_OUT": "$TMP/inc-1.txt"
+   }
+  },
+  {
+   "name": "option no: the prompt ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-2.txt",
+      "exists": false
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 0
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "no",
+    "STORE_TEST_INC_OUT": "$TMP/inc-2.txt"
+   }
+  },
+  {
+   "name": "option false: --page 1 ends in the launcher",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-ss.txt",
+      "exists": false
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "false",
+    "STORE_TEST_INC_OUT": "$TMP/inc-ss.txt"
+   }
+  },
+  {
+   "name": "option On: the helper carries the owed page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "page 1 of 1"
+    ],
+    "files": [
+     {
+      "path": "$TMP/inc-on.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 1
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "On",
+    "STORE_TEST_INC_OUT": "$TMP/inc-on.txt"
+   }
+  },
+  {
+   "name": "an unfilled placeholder: the helper runs (nothing owed now)",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-ph.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "${user_config.rulings_pages}",
+    "STORE_TEST_INC_OUT": "$TMP/inc-ph.txt"
+   }
+  }
+ ]
+}

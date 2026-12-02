@@ -21,6 +21,21 @@
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store\" hook SessionStart", "timeout": 5 }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store\" hook SessionStart --page 1", "timeout": 5 },
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store\" hook SessionStart --page 2", "timeout": 5 },
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store\" hook SessionStart --page 3", "timeout": 5 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store\" hook UserPromptSubmit", "timeout": 5 }
+        ]
       }
     ],
     "SessionEnd": [

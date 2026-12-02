@@ -17,7 +17,7 @@ use warnings;
 use utf8;
 require "userre.pm";    # U-06: the time bound for the user's own patterns
 
-# The keys (46 with idle_digest, restart_on_update, idle_handoff_near_limit, keep_warm_hours and prune_protected_roots): type; fallback (used only when the manifest lacks the key:
+# The keys (47 with idle_digest, restart_on_update, idle_handoff_near_limit, keep_warm_hours, prune_protected_roots and rulings_pages): type; fallback (used only when the manifest lacks the key:
 # defaults and min/max come from plugin.json userConfig, one source; the config-defaults gate
 # holds the fallback equal to the manifest default); export class (AT-WB-08: num,
 # bool, enum, path, list or drop; export_view()).
@@ -37,6 +37,10 @@ our @KEYS = (
     [max_auto_continues_per_hour => 'num',  6,                         'num'],
     [measured_block              => 'bool', 0,                         'bool'],
     [auto_evidence               => 'bool', 1,                         'bool'],
+    # 0.1.20: the rulings pages after each compaction, a resume or a fork (lib/rulingspages.pm),
+    # their delivery check and the resume block's words that name them; false gives the 0.1.18
+    # hook output byte for byte
+    [rulings_pages               => 'bool', 1,                         'bool'],
     [warn_ui                     => 'bool', 1,                         'bool'],
     [watcher                     => 'str',  'true',                    'enum'],
     [stall_min                   => 'num',  60,                        'num'],
@@ -119,6 +123,7 @@ our %SECTION = (
     cooldown_ms                 => [qw(compaction advanced)],
     cache_ttl_s                 => [qw(compaction advanced)],
     handoff_turn_max_tokens     => [qw(compaction advanced)],
+    rulings_pages               => [qw(compaction advanced)],
     driver_skills               => [qw(compaction advanced)],
     idle_compact                => [qw(idle common)],
     idle_handoff_turn           => [qw(idle common)],
@@ -256,11 +261,17 @@ sub _unset {
     return 0;
 }
 
+our %ONOFF = (rulings_pages => 1);
+
 sub _coerce {
     my ($key, $v) = @_;
     my $t = $TYPE{$key} // 'str';
     if ($t eq 'bool') {
         return $v ? 1 : 0 if ref $v;
+        # 0.1.20 (verdict 3 must-fix 11, DC3-04): rulings_pages reads one table everywhere (the
+        # launcher's fast exit, hooks/lib/config.ts onOff; tests/fixtures/settings/rulings-pages-values.json):
+        # its true words, its false words, and anything else is the default (resolve notes it)
+        if ($ONOFF{$key}) { return 1 if $v =~ /\A(?:1|true|yes|on)\z/i; return 0 if $v =~ /\A(?:0|false|no|off)\z/i; return undef }
         return ($v =~ /^(1|true|yes|on)$/i) ? 1 : 0;
     }
     # A number as the plugin's Number() reads one (`.5`, `5.`, a sign, an exponent, blanks around, `0x10`).
@@ -597,7 +608,7 @@ sub resolve {
         }
         my $c = _coerce($key, $v);
         if (!defined $c) {
-            push @notes, "$key: not a number, default used";
+            push @notes, (($TYPE{$key} // '') eq 'bool' ? "$key: not true or false, default used" : "$key: not a number, default used");
             ($c, $s) = (_coerce($key, $default), 'default');
         }
         $val{$key} = $c;

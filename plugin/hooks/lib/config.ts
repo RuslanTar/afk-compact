@@ -18,6 +18,8 @@ export type Config = {
   max_auto_continues_per_hour: number
   measured_block: boolean
   auto_evidence: boolean
+  /** 0.1.20: the rulings pages after each compaction (helper lib/rulingspages.pm); false gives the 0.1.18 texts. */
+  rulings_pages: boolean
   warn_ui: boolean
   /** `halt`: a last cycle gets a handoff turn before its compaction; `off`: none. */
   handoff_turn: 'halt' | 'off'
@@ -93,6 +95,7 @@ export const DEFAULTS: Config = {
   max_auto_continues_per_hour: 6,
   measured_block: false,
   auto_evidence: true,
+  rulings_pages: true,
   warn_ui: true,
   handoff_turn: 'halt',
   handoff_turn_max_tokens: 64000,
@@ -144,6 +147,24 @@ function bool(o: PluginOptions, k: keyof Config, d: boolean): boolean {
   if (typeof v === 'boolean') return v
   if (v === 'true') return true
   if (v === 'false') return false
+  return d
+}
+
+/**
+ * 0.1.20 (verdict 3 must-fix 11, DC3-04): `rulings_pages` reads one table on every side (the
+ * helper's settings.pm _coerce, the launcher's fast exit; tests/fixtures/settings/rulings-pages-values.json,
+ * held by rulings-pages.test.ts): a JSON boolean, 1 or 0, its true words (1, true, yes, on) and its
+ * false words (0, false, no, off) in any case and with no blank trimmed; anything else, an empty value
+ * and an unfilled ${user_config.…} too, reads as the default.
+ */
+export const ONOFF_TRUE = /^(?:1|true|yes|on)$/i
+export const ONOFF_FALSE = /^(?:0|false|no|off)$/i
+export function onOff(v: unknown, d: boolean): boolean {
+  if (typeof v === 'boolean') return v
+  if (typeof v === 'number') return v === 1 ? true : v === 0 ? false : d
+  if (typeof v !== 'string') return d
+  if (ONOFF_TRUE.test(v)) return true
+  if (ONOFF_FALSE.test(v)) return false
   return d
 }
 
@@ -296,6 +317,7 @@ export function parseOptions(o: PluginOptions, name?: string): Config {
     max_auto_continues_per_hour: Math.max(0, Math.min(10, Math.floor(num(o, 'max_auto_continues_per_hour', DEFAULTS.max_auto_continues_per_hour)))),
     measured_block: bool(o, 'measured_block', DEFAULTS.measured_block),
     auto_evidence: bool(o, 'auto_evidence', DEFAULTS.auto_evidence),
+    rulings_pages: onOff(o.rulings_pages, DEFAULTS.rulings_pages),
     warn_ui: bool(o, 'warn_ui', DEFAULTS.warn_ui),
     handoff_turn: handoffTurn(o, notes),
     handoff_turn_max_tokens: handoffTokens(o, notes),

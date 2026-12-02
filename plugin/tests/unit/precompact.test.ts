@@ -4,6 +4,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assemble, hasTag } from '../../hooks/lib/assemble'
+import { rulingsMainTokens } from '../../hooks/lib/compact'
 import { storeWord } from '../../hooks/lib/deps'
 import { maxCalls, submitText } from '../../hooks/lib/handoff-turn'
 import { HOME, SID_A, T0, World, markerNonce } from './harness.test'
@@ -65,7 +66,7 @@ test('AT-PC-01: model: a turn ends answer at 410K → one [submit-pre]+[submit] 
   const d = w.callsOf('dispatch')[0]
   expect([w.flag(d, '--handoff-ht'), w.flag(d, '--channel')]).toEqual([ht, 'mod-self'])
   expect(w.flag(d, '--tags')?.split(',')).toContain('handoff')
-  const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce: w.flag(d, '--nonce') ?? '', handoff_path: SHOWN, measured_at: '' })
+  const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce: w.flag(d, '--nonce') ?? '', handoff_path: SHOWN, measured_at: '', ...rulingsMainTokens(true) })
   if (text.includes(SHOWN)) expect(w.compacts[0]?.instructions).toContain(SHOWN)
   await w.advance(60000)
   expect(w.submits.length).toBe(1)

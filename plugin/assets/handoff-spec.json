@@ -1029,6 +1029,8 @@
     "A-26": "plugin layers not running",
     "A-27": "auto-continue without a nudge",
     "A-28": "compaction or handoff turn read cold",
-    "A-29": "idle compaction not shaped"
+    "A-29": "idle compaction not shaped",
+    "A-30": "a limit ruling at risk reached the model only as an id",
+    "A-31": "a reply or an outward call stated a ruling value the owner replaced"
   }
 }

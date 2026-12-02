@@ -1,0 +1,239 @@
+{
+ "id": "RP-60h",
+ "note": "Verdict 11 rule 4 (P5): position and the turn are read from decoded rows: the reply's text is its decoded text parts with words beyond a courtesy or an assent, never a tool input's key; an owner input that adds no words (an image only, a blank part, a command with no arguments, a courtesy or assent alone) keeps the earlier turn and position. a one-time ask, `go ahead` (an assent adds no words), a pointing ask; `yes` filed with the pointer: counted",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_quince.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 5b5b5b5b\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=5b5b5b5b s=main⟫\n# QV-1 — quince work\n## Resume here (≤5 lines)\nStep 1: `make quince` — for \"run the quince batch\"\n## User constraints\n- U-1: \"keep 25 GB free on the quince volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the heron notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the tamarind mirror at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the sedge logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next quince batch\n⟪/$BRAND n=5b5b5b5b⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep 25 GB free on the quince volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-b12-5",
+       "message": {
+        "role": "user",
+        "content": "cap the tamarind mirror at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-b12-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-b12-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the sedge logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-b12-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "a-b12-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Shall I squash it?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-b12-10",
+       "message": {
+        "role": "user",
+        "content": "go ahead"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "a-b12-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Want me to do that before every release from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-b12-12",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "a-b12-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the quince work.\n⟪$BRAND v1 n=6c6c6c6c s=main⟫\n# QV-1 — quince work\n## Resume here (≤5 lines)\nStep 1: `make quince` — for \"run the quince batch\"\n## User constraints\n- U-1: \"keep 25 GB free on the quince volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the heron notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the tamarind mirror at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the sedge logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"yes\" (answer to \"Want me to do that before every release from now on?\") — user, 11111111 2026-10-21 10:43 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next quince batch\n⟪/$BRAND n=6c6c6c6c⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

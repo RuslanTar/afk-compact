@@ -1,8 +1,11 @@
 # cmd/hook.pl: `hook <Event>`, the classic command-hook entry (core, plus watch.on_hook /
 # watch.on_stop).
 # Always exits 0. Prints nothing, or exactly the event's documented output: PreCompact
-# the fallback text, SessionStart(compact) one hookSpecificOutput JSON line. An internal
-# error writes one `watch_error {stage, error_class}` row and prints nothing.
+# the fallback text, SessionStart(compact) one hookSpecificOutput JSON line. The rulings pages
+# (lib/rulingspages.pm) have their own commands: `hook SessionStart --page N` prints page N as one
+# hookSpecificOutput JSON line, `hook UserPromptSubmit` a page owed to the next prompt; nothing
+# else runs in them. An internal error writes one `watch_error {stage, error_class}` row and
+# prints nothing.
 use strict;
 use warnings;
 use utf8;
@@ -12,7 +15,7 @@ package cmd_hook;
 # how core calls the watcher, shared with the `reconcile` CLI (lib/watchcall.pm)
 require watchcall;
 
-our %EVENTS = map { $_ => 1 } qw(PreCompact PostCompact SessionStart SessionEnd Stop SubagentStop StopFailure PermissionDenied);
+our %EVENTS = map { $_ => 1 } qw(PreCompact PostCompact SessionStart SessionEnd Stop SubagentStop StopFailure PermissionDenied UserPromptSubmit);
 our %KEYSET_EVENTS = map { $_ => 1 } qw(PreCompact PostCompact SessionStart);
 # One writer per row kind: core writes stop_failure and
 # permission_denied with their computed classes; the watcher reads those rows from the
@@ -50,6 +53,21 @@ our %STOP;
 # SessionStart (5 s hook timeout): the compact block is measured within this budget from
 # hook start, so it is printed and claimed before the hook is killed.
 our $SESSION_COMPACT_MS = 3500;
+# The rulings pages (lib/rulingspages.pm): the delivery check's share of the Stop budget (it runs
+# only with at least RULINGS_STOP_MIN_MS of it left after the watcher's minimum), and
+# PostCompact's index and quote check (15 s hook timeout; the copy is saved first).
+our $RULINGS_STOP_MS = 600;
+our $RULINGS_STOP_MIN_MS = 300;
+our $RULINGS_INDEX_MS = 3000;
+# PreCompact's window check (VERDICT-17 rule 3; the hook's timeout is 5 s, its other work a fallback text and a record)
+our $RULINGS_MARK_MS = 1500;
+# A fork's start: the window check's share of a page command's 2 s rulings deadline (VERDICT-18 rule 1), the render
+# keeping the rest
+our $RULINGS_START_CHECK_MS = 1000;
+# The rulings health at a main Stop (lib/rulingshealth.pm): its share of the Stop budget, under the
+# same minimum (design §6.4 G1: at most 150 ms per Stop on the P95 chain; the cap only bounds a
+# loaded host).
+our $RULINGS_HEALTH_MS = 400;
 # SessionEnd (5 s hook timeout): after its final reconcile and the finish pass, the watcher's end
 # pass (lib/watch/rules.pm a01_end) takes at most END_WATCH_MS and ends by END_BY_MS from the
 # helper's start (at least 100 ms).
@@ -63,7 +81,8 @@ our $T0;
 # SessionStart 5, SessionEnd 5, Stop 8, SubagentStop 3, StopFailure 2, PermissionDenied 2). The
 # two that scan evidence files (PostCompact's sweep, Stop's reconcile) get room for a large one.
 our %REGEX_S = (PreCompact => [0.5, 1], PostCompact => [1, 2, 6], SessionStart => [0.5, 1], SessionEnd => [0.5, 1],
-                Stop => [1, 1.5, 3], SubagentStop => [0.3, 0.6], StopFailure => [0.25, 0.4], PermissionDenied => [0.25, 0.4]);
+                Stop => [1, 1.5, 3], SubagentStop => [0.3, 0.6], StopFailure => [0.25, 0.4], PermissionDenied => [0.25, 0.4],
+                UserPromptSubmit => [0.25, 0.4]);
 
 # The helper's start: main.pl's mark when it is not in the future, else now. Test seam
 # (STORE_TEST_MODE only): STORE_TEST_HOOK_START_AGO_MS moves main.pl's mark back, as a host
@@ -101,7 +120,7 @@ sub _stop_left {
 sub _finished_watch { local $watchcall::END_WATCH_MS = $END_WATCH_MS; return watchcall::finished(@_) }
 
 sub run {
-    my ($event) = @_;
+    my ($event, @flags) = @_;
     $T_START = _start_ms();
     %STOP = ();
     my $t0 = $T0 = util::clock_ms();
@@ -122,6 +141,20 @@ sub run {
     local $roots::DEADLINE = $t0 + ($event eq 'PreCompact' ? 500 : 1500);
     rc::init(sid => $sid, writer => 'classic');
     rc::note_transcript($p->{transcript_path});
+    # The rulings pages' own commands: nothing else runs in them (lib/rulingspages.pm).
+    my $page = _page_flag(@flags);
+    if (($event eq 'SessionStart' && defined $page) || $event eq 'UserPromptSubmit') {
+        my $r = eval { $event eq 'UserPromptSubmit' ? prompt_page($p) : session_page($p, $page) };
+        eval { rc::emit('watch_error', [stage => 'rulings-' . lc($event), error_class => _error_class($@)]) } unless defined $r;
+        if (defined $r && length $r) {
+            # verdict 3 must-fix 12 (V3-01): these texts are characters whatever Perl's UTF-8 flag
+            # says (a text whose only non-ASCII character is `·` has no flag), so stdout is UTF-8
+            utf8::upgrade($r);
+            utf8::encode($r);
+            print STDOUT $r;
+        }
+        return 0;
+    }
     my $out = '';
     my $extra = {};
     my $ok = eval {
@@ -147,7 +180,13 @@ sub run {
         my $waits = ref $extra eq 'HASH' && ref $extra->{reconcile} eq 'HASH' ? $extra->{reconcile}{waits} : undef;
         # 0.1.4: reconcile could not take the session lock (another reconciler held it): no waits
         my $busy = ref $extra eq 'HASH' && ref $extra->{reconcile} eq 'HASH' && $extra->{reconcile}{busy} ? 1 : 0;
-        _watch_call('watch.on_stop', sub { watch::on_stop(_watch_ctx($event, { payload => $p, copy_waits => $waits || {}, reconcile_busy => $busy }), $left) });
+        # 0.1.20 (design I-20): the watcher's delivery of the allowlisted critical notices (A-30,
+        # A-31; lib/watch/alerts.pm) is printed, once each; a script reading the reply (`claude -p`,
+        # the Agent SDK) gets none (no Stop-time change for scripted sessions).
+        my $script = eval { resumeblock::script_reader() } ? 1 : 0;
+        my $note = _watch_call('watch.on_stop', sub { watch::on_stop(_watch_ctx($event, { payload => $p, copy_waits => $waits || {}, reconcile_busy => $busy,
+                                                                                       away => ($STOP{away} ? 1 : 0), script => $script }), $left) });
+        $out = $note if defined $note && !ref $note && $note =~ /\A\{/ && !$script && !(defined $out && length $out);
         eval { _stop_row($t0, $w0, $left) };
     } elsif ($event eq 'SessionEnd') {
         my $l = $END_BY_MS - (util::clock_ms() - $T_START);
@@ -168,6 +207,10 @@ sub run {
 sub on_PreCompact {
     my ($p) = @_;
     my $sid = rc::sid();
+    # this compaction's words read the last finished check before the mark below makes it stale
+    # (verdict 9 rule 5: only a count newer than the transcript's newest compaction)
+    my $unfiled = eval { sessions::rulings_unfiled($sid, util::fsb($p->{transcript_path})) };
+    eval { _rulings_mark($p) };
     my $ci = $p->{custom_instructions};
     my $trigger = (defined $p->{trigger} && $p->{trigger} =~ /^(manual|auto)$/) ? $p->{trigger} : 'unknown';
     my $d = detect::instructions((defined $ci && !ref $ci) ? $ci : undef, $sid);
@@ -183,8 +226,16 @@ sub on_PreCompact {
     my $prev_abbrev = defined $prev ? util::abbrev($prev) : undef;
     my $qc = rc::val('queue_cmd');
     my $queue = (defined $qc && !ref $qc && $qc ne '') ? 1 : 0;
-    my $text = assemble::classic_fallback(nonce => $nonce, auto => ($trigger eq 'auto'), previous_copy => $prev_abbrev, queue => $queue);
-    my @tags = (($trigger eq 'auto' ? ('auto') : ()), (defined $prev ? ('chain') : ()), ($queue ? ('queue') : ()));
+    # 0.1.20 (design §7.2, Stage 1: no ruling lines in subagent PreCompact; with the rulings setting
+    # on): a payload that names its subagent gets the subagent form alone, as the mod path gives it,
+    # so a subagent's summary is never asked for U- rows; else the main form and the subagent form.
+    my $rv = rc::val('rulings_pages');
+    my $sub = _sub_payload($p) && (!defined $rv || $rv) ? 1 : 0;
+    my $text = $sub ? assemble::asset('sub', [], { nonce => $nonce })
+             : assemble::classic_fallback(nonce => $nonce, auto => ($trigger eq 'auto'), previous_copy => $prev_abbrev, queue => $queue,
+                                          fork_unknown => (eval { sessions::fork_unknown($sid) } ? 1 : 0),
+                                          unfiled => $unfiled);
+    my @tags = (($trigger eq 'auto' ? ('auto') : ()), (defined $prev ? ('chain') : ()), ($queue ? ('queue') : ()), ($sub ? ('sub') : ()));
     my $bytes = do { my $c = $text; utf8::encode($c); length $c };
     if (defined(my $w = rc::watch())) {
         # A record that cannot be written (an unwritable root or watch dir) must not cost
@@ -213,6 +264,9 @@ sub on_PostCompact {
     # Restart on update: the fresh permission mode of this compaction, with its time
     eval { restart::note_post(rc::sid_dir(), $p) };
     my $r = postcompact::run($p);
+    # the rulings index and its quote check (lib/rulings.pm), once per compaction, under its own
+    # deadline; the next SessionStart renders the pages from this cache
+    eval { _rulings_index($p, $r) } unless _sub_payload($p);
     return ('', { detect => $r });
 }
 
@@ -340,14 +394,576 @@ sub session_compact {
     } else {
         return ('', {});
     }
-    my $block = resumeblock::build(sid => $sid, nonce => $nonce, midturn => $midturn, nonok => $nonok, saved_copy => resumeblock::pending_line(),
+    # verdict 3 DC3-12: a subagent gets no rulings pages, so its block does not name them
+    my $sub = _sub_payload($p) || ($pick && defined $pick->{agent_id}) || defined _subagent_how($p) ? 1 : 0;
+    my $block = resumeblock::build(sid => $sid, nonce => $nonce, midturn => $midturn, nonok => $nonok, saved_copy => resumeblock::pending_line(), sub => $sub,
                                    measured_at => util::iso($now),
-                                   remeasure => measure::compact($sid, $p->{cwd}, $nonce, transcript => $p->{transcript_path},
+                                   remeasure => measure::compact($sid, $p->{cwd}, $nonce, transcript => $p->{transcript_path}, named => 1,
                                                                  budget_ms => $SESSION_COMPACT_MS - (util::clock_ms() - ($T0 // util::clock_ms()))));
-    my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok));
+    my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
+                                 cut => $resumeblock::LAST_CUT);
     return ('', { dispatch => $nonce }) unless $r eq 'CLAIMED';
     my $json = jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $block)));
     return ("$json\n", { dispatch => $nonce, resume_bytes => length($block) });
+}
+
+# ------------------------------------------------------------------ the rulings pages
+# (lib/rulingspages.pm; owner-rulings design §4.2, OD-1 (a), Stage 1)
+
+# `--page N` (1 to 9) among a hook's flags, else undef.
+sub _page_flag {
+    my (@f) = @_;
+    for my $i (0 .. $#f - 1) { return 0 + $f[ $i + 1 ] if $f[$i] eq '--page' && $f[ $i + 1 ] =~ /\A[1-9]\z/ }
+    return undef;
+}
+
+# Verdict 2 rule 9: a main compaction under way, marked at its PreCompact (the marks need util and jsonc
+# only; the window check after them loads the rulings libraries, VERDICT-17 rule 3). SessionStart(compact)
+# may run before PostCompact (seen on 2.1.317): a render then knows it is behind this compaction's summary
+# (lib/rulings.pm compacting).
+sub _rulings_mark {
+    my ($p) = @_;
+    return if _sub_payload($p);
+    my $v = rc::val('rulings_pages');
+    return if defined $v && !$v;
+    return if _subagent_skip($p, 'PreCompact');
+    # no handoff root to read documents from: no index, nothing to mark (D-12)
+    return unless rc::root_ok('handoff_root');
+    my $d = rc::sid_dir() // return;
+    my $at = util::iso_ms(util::now());
+    util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+    # verdict 6 rule 7 (RV6D-03, P5): no check finished for this compaction means no count. The last
+    # check's file is replaced by a stale mark (read false: both readers, sessions::rulings_unfiled and
+    # the mod's resume.ts rulingsFiled, then give the 0.1.18 words, and status says not checked); only
+    # a check that finishes (this compaction's PostCompact, a handoff publish) writes a count again
+    util::write_atomic("$d/rulings/unfiled.json", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),
+                                                                                  at => $at)) . "\n", 0600);
+    # round 4 cost rule: a new compaction window (lib/rulingspages.pm window): nothing delivered
+    # before it counts as still in the model's window
+    my $w = util::read_file("$d/rulings/window", 64) // '';
+    util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+    # VERDICT-17 rule 3 (P2; RDC17-02): the quote check reads the window up to this compaction's boundary here, as the
+    # count does, so a start page SessionStart renders before PostCompact states no row out of force on a window outcome
+    # an input since the last check can change. The mark says the check finished (`wr`); a page rendered on a mark
+    # without it says, by form, that such a row may be back in force (lib/rulingspages.pm _header)
+    my $tp = defined $p->{transcript_path} && !ref $p->{transcript_path} ? util::fsb($p->{transcript_path}) : undef;
+    return unless defined $tp && -f $tp;
+    _rulings_libs();
+    my $sid = rc::sid();
+    my $size = -s $tp;
+    my ($ok) = rulingspages::deadline(_mark_ms(), sub { rulings::check($sid, undef, $tp, write => 1); return 1 });
+    return unless $ok;
+    eval { rulings::mark_compacting($sid, wr => 1) };
+    eval { rulings::note_checked($sid, $tp, $size) };
+}
+
+# _unread(sid, transcript, source) -> 1 when a page rendered now, with no window check of its own, may name a row as not
+# in force that an owner input since the last finished check keeps (the start page then says so, lib/rulingspages.pm
+# _header), else 0. VERDICT-17 rule 3: while a compaction is under way, its PreCompact check decides. VERDICT-18 rule 2
+# (P2; R18DC-01, R18DC-04): otherwise the last finished check does, while the transcript after it holds no row that can be
+# an input (rulings::unread_since), so PostCompact removing the mark after its check missed, or a PreCompact that marked
+# nothing because the setting was off there, leaves the page unread. A start other than a compaction's with no check
+# finished in this session reads as 0 (it shows no window outcome of its own: a startup or /clear). Round 19 (P2; lane B's
+# fresh set 4): a mark whose PreCompact check finished decides only as that check does: a row that can be an input written
+# after it (during the compaction, before PostCompact's check) leaves a page SessionStart renders first unread too.
+sub _unread {
+    my ($sid, $tp, $src) = @_;
+    my $mk = eval { rulings::compacting($sid) };
+    return 1 if $mk && !(ref $mk->{wr} && "$mk->{wr}" eq 'true');
+    return 0 if !$mk && ($src // 'compact') ne 'compact' && !eval { rulings::checked($sid) };
+    my $ftp = defined $tp && !ref $tp && $tp ne '' ? util::fsb($tp) : undef;
+    return 1 unless defined $ftp && -f $ftp;
+    return eval { rulings::unread_since($sid, $ftp) } // 1;
+}
+
+# PreCompact's share for the window check (RULINGS_MARK_MS). Test seam (STORE_TEST_MODE only): STORE_TEST_RULINGS_MARK_MS.
+sub _mark_ms {
+    my $t = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_MARK_MS} // '') : '';
+    return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_MARK_MS;
+}
+
+# Verdict 8 rule 6 (RVD8-04, P5): the one subagent-payload test of every rulings path in every hook (the
+# mark, the check, the pages, the prompt and Stop deliveries, the PreCompact form): a payload is a
+# subagent's when its agent_id is a string with a character other than white space (a JSON number reads
+# the same way, as its digits). An empty or blank agent_id, or an object or a list, reads as the main
+# session's on every path: the stale mark is written and the check runs (fail safe), as the PreCompact
+# form already read it. The transcript test
+# below (_subagent_how) still applies where it did. (The watcher's actor and cause and the cache state
+# keep their reading, so the setting's off path is unchanged.)
+sub _sub_payload {
+    my ($p) = @_;
+    my $a = ref $p eq 'HASH' ? $p->{agent_id} : undef;
+    return defined $a && !ref $a && $a =~ /\S/ ? 1 : 0;
+}
+
+# Verdict 3 DC3-08: a subagent's compaction whose payload carries the main session id and no
+# agent_id, told apart by its transcript: one under a `subagents/` folder (or named agent-*.jsonl),
+# or one whose first row is a sidechain row. 'path' | 'sidechain', else undef (util and jsonc only, so
+# PreCompact reads it before it loads any rulings library). A payload with neither mark reads as the main
+# session's.
+sub _subagent_how {
+    my ($p) = @_;
+    my $tp = $p->{transcript_path};
+    return undef unless defined $tp && !ref $tp && $tp ne '';
+    return 'path' if $tp =~ m{(?:\A|/)subagents/[^/]+\z} || $tp =~ m{(?:\A|/)agent-[^/]*\.jsonl\z};
+    my $head = util::read_file(util::fsb($tp), 65536) // return undef;
+    my ($first) = $head =~ /\A([^\n]*)/;
+    return defined $first && $first =~ /"isSidechain"\s*:\s*true\b/ ? 'sidechain' : undef;
+}
+
+# 1 when the payload is a subagent's by its transcript (counted once per hook, `rulings_subagent`):
+# the rulings commands then print nothing and write none of the main session's rulings state.
+sub _subagent_skip {
+    my ($p, $hook, $count) = @_;
+    my $how = _subagent_how($p) // return 0;
+    eval { rc::emit('rulings_subagent', [hook => $hook, how => $how]) } if $count // 1;
+    return 1;
+}
+
+# A plain hook loads none of these (HOOK-LAZY-01); the rulings paths load them here.
+sub _rulings_libs { for my $l (qw(lock nonce bucket frontmatter sessions idrange ledger copies rulings rulingspages rulingshealth)) { require "$l.pm" } return 1 }
+
+# The rulings other sessions filed in this session's bucket (design OD-4 (b): a count line), or undef.
+sub _others {
+    my ($p, $sid) = @_;
+    return undef unless rc::root_ok('handoff_root') && defined $p->{cwd} && !ref $p->{cwd};
+    my $bk = eval { bucket::resolve($sid, $p->{cwd}) } or return undef;
+    return eval { rulingspages::others($sid, $bk->{path}) };
+}
+
+# The count of the rulings of the session before a /clear the lineage links (verdict 3 must-fix 10), or undef.
+sub _linked { my ($sid, $w) = @_; return eval { rulingspages::linked($sid, write => $w) } }
+
+# A fork's parent (sid8), for the header, or undef.
+sub _parent8 { my ($sid) = @_; my $ps = eval { scalar rulings::fork_parent($sid) }; return defined $ps ? substr($ps, 0, 8) : undef }
+
+# ms left of the rulings deadline (2 s from the hook's start), less room to print
+sub _rulings_left { return rulingspages::deadline_ms() - (util::clock_ms() - _start_ms()) - 100 }
+
+# VERDICT-18 rule 1 (P2; R18L-03): _start_check(sid, source, transcript) -> undef when the start is a compaction's or its
+# session imports no parent's rows (nothing to read again), else 1 when a window check (rulings::check, which reads each
+# imported pin's window again in this session's own transcript) finished within its share of the deadline, 0 when it did
+# not. A fork's start pages, and a page a fork's start owes to a prompt, rest on that check; when it did not finish they
+# say by form that a row they name as not in force may be back in force (rulingspages _header, unread `start`), so no
+# such page states the parent's window outcome, decided before an input the fork's transcript holds, as its own.
+#
+# VERDICT-18 rule 2 (P2; R18L-04, R18DC-02, R18V-01): the same check runs at a resume's start (whatever its parent: the
+# session's own pins too) and, with `prompt`, at every prompt a page is owed to (whatever start or compaction owes it), in
+# the same share of the deadline. A finished check is noted (rulings::note_checked); one that did not finish returns 0 and
+# the page falls back to the caveat header.
+sub _start_check {
+    my ($sid, $src, $tp, $why) = @_;
+    $src //= '';
+    my $prompt = ($why // '') eq 'prompt' ? 1 : 0;
+    return undef if $src eq 'compact' && !$prompt;
+    return undef unless defined $tp && !ref $tp && $tp ne '';
+    my $ftp = util::fsb($tp);
+    return undef unless -f $ftp;
+    my $ms = _scheck_ms();
+    my $left = _rulings_left();
+    $ms = $left if $left < $ms;
+    my $size = -s $ftp;
+    my ($fork, $ran);
+    my ($ok) = rulingspages::deadline($ms, sub {
+        $fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
+        return 1 unless defined $fork || $prompt || $src eq 'resume';
+        rulings::check($sid, undef, $ftp, write => 1);
+        $ran = 1;
+        return 1;
+    });
+    return 0 unless $ok;
+    return undef unless $ran;
+    eval { rulings::note_checked($sid, $ftp, $size) };
+    return 1;
+}
+
+# VERDICT-18 rule 2 (P2; R18V-01): 1 when the transcript ends with a row that can be the owner's prompt this hook carries a
+# page to (its last row of type `user` that is not a compaction's summary, or a queued command, comes after its last
+# assistant row), so the check just run read it; else 0 (Claude Code had not written it yet, a tail that does not decode, a
+# row past the read): the page then falls back to the caveat header. By the rows' form and position, never their words.
+# Round 19 (P2; lane B's fresh set 4): that row is this session's own (its sessionId is this session's), not a subagent's
+# (isSidechain), and no tool result (a tool_result part, a toolUseResult); a row Claude Code writes beside a prompt
+# (isMeta) is passed over. So a transcript that ends with a tool result, a rejection, a subagent's row or another
+# session's row, and not yet with the prompt, gives the caveat header.
+our $PROMPT_TAIL = 1 << 20;
+sub _prompt_row {
+    my ($j, $sid) = @_;
+    my $s = $j->{sessionId};
+    return 0 unless defined $s && !ref $s && defined $sid && $s eq $sid;
+    return 0 if ref $j->{isSidechain} && "$j->{isSidechain}" eq 'true';
+    return 0 if exists $j->{toolUseResult};
+    my $m = $j->{message};
+    my $c = ref $m eq 'HASH' ? $m->{content} : undef;
+    return 0 if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
+    return 1;
+}
+sub _prompt_seen {
+    my ($tp, $sid) = @_;
+    return 0 unless defined $tp && !ref $tp && $tp ne '';
+    my $ftp = util::fsb($tp);
+    my $size = -s $ftp or return 0;
+    open(my $fh, '<:raw', $ftp) or return 0;
+    my $from = $size > $PROMPT_TAIL ? $size - $PROMPT_TAIL : 0;
+    seek($fh, $from, 0) or return 0;
+    my @l = <$fh>;
+    close $fh;
+    shift @l if $from > 0;
+    for my $line (reverse @l) {
+        next unless $line =~ /\S/;
+        my $j = eval { jsonc::decode($line) };
+        return 0 unless ref $j eq 'HASH';
+        my $type = $j->{type} // '';
+        return 0 if $type eq 'assistant';
+        if ($type eq 'user') {
+            next if ref $j->{isCompactSummary} && "$j->{isCompactSummary}" eq 'true';
+            next if ref $j->{isMeta} && "$j->{isMeta}" eq 'true';
+            return _prompt_row($j, $sid);
+        }
+        return _prompt_row($j, $sid) if $type eq 'attachment' && ref $j->{attachment} eq 'HASH' && ($j->{attachment}{type} // '') eq 'queued_command';
+    }
+    return 0;
+}
+
+# The fork start check's share (RULINGS_START_CHECK_MS). Test seam (STORE_TEST_MODE only): STORE_TEST_RULINGS_START_MS.
+sub _scheck_ms {
+    my $t = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_START_MS} // '') : '';
+    return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $RULINGS_START_CHECK_MS;
+}
+
+# `hook SessionStart --page N`: page N of the rulings pages (N at most rulingspages ss_pages), as
+# one hookSpecificOutput JSON line; '' when there is nothing to show, for a subagent, with the
+# setting off, and for a startup or /clear the lineage does not link to a session (design §4.2:
+# only proven lineage). Past the deadline nothing is printed and the pages are owed to the next
+# prompt (pending, no text); every page command writes the same delivery state.
+sub session_page {
+    my ($p, $n) = @_;
+    return '' if _sub_payload($p);
+    my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+    my $sid = rc::sid();
+    my $tp = $p->{transcript_path};
+    # a startup or /clear first proves its lineage (most startups end here, before any rulings library loads)
+    if ($src eq 'startup' || $src eq 'clear') {
+        my $lin;
+        $lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' && rc::root_ok('handoff_root');
+        $lin = sessions::lineage($sid) if !$lin || $lin->{exists};
+        # verdict 5 rule 7 (R5DC-03): a start whose transcript already holds rows (copied history,
+        # whatever the source) is read like a fork's (lib/rulings.pm fork_parent)
+        my $ft = defined $tp && !ref $tp ? util::fsb($tp) : undef;
+        return '' unless (ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume)\z/
+                          && args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
+    }
+    _rulings_libs();
+    return '' unless rulingspages::enabled() && $n <= rulingspages::ss_pages();
+    return '' if _subagent_skip($p, 'SessionStart', $n == 1);
+    my $t0 = util::clock_ms();
+    my $sc = _start_check($sid, $src, $tp);
+    my $unread;
+    my ($r, $err) = rulingspages::deadline(_rulings_left(), sub {
+        my ($ix, $how, $parent, $unk) = rulingspages::index_of($sid, $src, $tp, write => 1);
+        $unread = defined $sc && !$sc ? 'start' : _unread($sid, $tp, $src);
+        my $x = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => _others($p, $sid), linked => _linked($sid, 1),
+                                     unread => $unread);
+        $x->{how} = $how;
+        return $x;
+    });
+    if (!$r) {
+        if ($n == 1) {
+            rulingspages::pending($src, $err, $tp);
+            rc::emit('watch_error', [stage => 'rulings-pages', error_class => $err]);
+        }
+        return '';
+    }
+    # rendered before this compaction's PostCompact: the mark keeps what was shown, so PostCompact can
+    # owe the next prompt a fresh render when the summary changed the rows (verdict 2 rule 9)
+    eval { rulings::mark_compacting($sid, at => util::iso_ms(util::now()), rows_gen => $r->{rows_gen} // '', n => $r->{n} // 0) }
+        if $n == 1 && $src eq 'compact';
+    return '' unless $r->{n};
+    my $s = rulingspages::note_render($r, $src, $tp);
+    # verdict 3 DC3-10: a page 1 that is not behind supersedes a render still owed to the next
+    # prompt (a refresh or a missed SessionStart before a resume), so page 1 is not carried twice
+    eval { rulingspages::pending_clear() } if $n == 1 && !$r->{behind};
+    # VERDICT-18 rule 2 (P2): a page 1 under the caveat header owes the next prompt a fresh render on that prompt's own
+    # window check (_prompt_page_text), so the caveat stands until that prompt carries it (a later compaction's start page
+    # at the latest); PostCompact spends it when its finished check shows the same rows (RV7D-05)
+    eval { rulingspages::pending($src, 'refresh', $tp, was => $r->{gen}) } if $n == 1 && $unread;
+    if ($n == 1) {
+        my $c = 0;
+        $c += $_ for @{ $r->{chars} };
+        rc::emit('rulings_pages', [source => $src, gen => $r->{gen}, pages => $r->{n}, ss => $s->{ss}, chars => $c,
+                                   full => scalar @{ $r->{full} }, quoted => scalar @{ $r->{quoted} }, counted => scalar @{ $r->{counted} },
+                                   retired => $r->{retired}, pairs => $r->{pairs}, asks => $r->{asks}, others => $r->{others} // 0, index => $r->{how},
+                                   ms => util::clock_ms() - $t0]);
+    }
+    my $text = $r->{pages}[ $n - 1 ] // return '';
+    return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $text))) . "\n";
+}
+
+# `hook UserPromptSubmit`: a rulings page owed to this prompt (one per prompt), as one
+# hookSpecificOutput JSON line: page 1 first when the SessionStart rendered nothing in time or a
+# Stop found it missing, then a page past the SessionStart pages. '' when nothing is owed (the
+# common case: two file tests), for a subagent and with the setting off.
+#
+# The same prompt also carries, once per compaction, the summary check (lib/rulingshealth.pm,
+# ≤ 2,500 chars; it waits for a prompt with room beside a page, so the context stays under 9,500),
+# and, once more as a message to the user, the A-30/A-31 notices a Stop delivered while the user was
+# away (design §6.2). Each has its own flag file, so a prompt owed nothing still makes four file
+# tests and exits.
+sub prompt_page {
+    my ($p) = @_;
+    return '' if _sub_payload($p);
+    my $d = rc::sid_dir() // return '';
+    my $has_s = -e "$d/rulings/pages.json";
+    my $has_p = -e "$d/rulings/pending.json";
+    my $has_c = -e "$d/rulings/check-owed";
+    my $has_a = -e "$d/rulings/notice-again";
+    return '' unless $has_s || $has_p || $has_c || $has_a;
+    _rulings_libs();
+    return '' unless rulingspages::enabled();
+    my $page = ($has_s || $has_p) ? _prompt_page_text($p, $has_s, $has_p) : '';
+    my $check = $has_c ? _prompt_check(length $page) : '';
+    my $ctx = join "\n\n", grep { length } $page, $check;
+    my $again = $has_a ? (eval { _notice_again($d) } // '') : '';
+    return '' unless length $ctx || length $again;
+    return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),
+        (length $ctx ? (hookSpecificOutput => jsonc::obj(hookEventName => 'UserPromptSubmit', additionalContext => $ctx)) : ()))) . "\n";
+}
+
+# The summary check owed to this prompt, or '' (none, no room beside the page: it waits for the next
+# prompt, or past the deadline).
+sub _prompt_check {
+    my ($used) = @_;
+    my $sid = rc::sid();
+    my $flag = rc::sid_dir() . '/rulings/check-owed';
+    my ($t, $err) = rulingspages::deadline(_rulings_left(), sub {
+        my $s = rulingshealth::check_read();
+        if (!$s || $s->{shown}) { unlink $flag; return '' }
+        my ($ix) = rulings::index_for($sid, undef, write => 0);
+        my $t = rulingshealth::check_text($s, $ix, store => ctx::store_chars(), sid => $sid, brand => ctx::brand());
+        return '' if length $t && $used + length($t) + 2 > rulingspages::page_max();
+        unlink $flag;
+        rc::emit('summary_check_shown', [gen => $s->{gen}, chars => length $t, in_force => $s->{in_force}, full => $s->{full},
+                                         reworded => scalar @{ $s->{reworded} || [] }, ranged => scalar @{ $s->{ranged} || [] },
+                                         at_risk => scalar @{ $s->{risk} || [] }, stale => scalar @{ $s->{stale} || [] }]) if length $t;
+        return $t;
+    });
+    rc::emit('watch_error', [stage => 'rulings-check', error_class => $err]) if defined $err;
+    return $t // '';
+}
+
+# The notices shown once more, as one message (lib/rulingshealth.pm again).
+sub _notice_again {
+    my ($d) = @_;
+    my $texts = eval { spec::get('alert_texts') } || {};
+    my $brand = ctx::brand();
+    my $m = rulingshealth::again($d, $brand, sub { my $t = ref $texts eq 'HASH' ? $texts->{ $_[0] } : undef; return defined $t ? $t : $_[0] });
+    rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
+    return $m;
+}
+
+# The rulings page owed to this prompt (its text), or ''.
+sub _prompt_page_text {
+    my ($p, $has_s, $has_p) = @_;
+    my $sid = rc::sid();
+    my $tp = $p->{transcript_path};
+    my $s = $has_s ? rulingspages::state_read() : undef;
+    my $pend = $has_p ? rulingspages::pending_read() : undef;
+    return '' unless $pend || ($s && !$s->{done} && rulingspages::owed($s));
+    # verdict 9 rule 5 (P5; RDC9-03): the owed mark is cleared only after the render and the delivery state it owes
+    # were written (note_render, state_write) and the deadline returned the work as finished; a deadline anywhere
+    # before keeps the mark, so the next prompt owes the pages again
+    my $clear;
+    # (VERDICT-18 rule 1: a page a fork's start owes rests on a window check of this session's transcript, _start_check)
+    # VERDICT-18 rule 2 (P2; R18DC-02, R18V-01): every page owed to a prompt rests on a window check run at this prompt
+    # that read the prompt itself; a check that did not finish, or a transcript that does not hold the prompt yet, gives
+    # the caveat header (`prompt`)
+    my $osrc = $pend ? ($pend->{source} // 'compact') : ($s->{source} // 'compact');
+    my $sc = _start_check($sid, $osrc, $tp, 'prompt');
+    my $unread = $sc && _prompt_seen($tp, $sid) ? 0 : 'prompt';
+    my ($text, $err) = rulingspages::deadline(_rulings_left(), sub {
+        my $src = $osrc;
+        my ($ix, undef, $parent, $unk) = rulingspages::index_of($sid, $src, $tp, write => 0, note => 1);
+        $unread ||= _unread($sid, $tp, $src) ? 'prompt' : 0;
+        my $r = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => _others($p, $sid), linked => _linked($sid, 0),
+                                     unread => $unread);
+        if ($pend) {
+            $clear = 1;
+            return '' unless $r->{n};
+            if ($s && ($s->{gen} // '') eq $r->{gen} && !$s->{done}) {
+                $_->{missed} = 1 for grep { !$_->{found} && $_->{how} eq 'sessionstart' } @{ $s->{pages} };
+            } else {
+                my $old = $s;
+                $s = rulingspages::note_render($r, $src, $tp, ss => 0);
+                $s->{offset} = $s->{scanned} = $pend->{offset} if defined $pend->{offset} && $pend->{offset} =~ /\A[0-9]+\z/;
+                # round 4 cost rule: a refresh of this window's SessionStart render keeps which of its
+                # pages were delivered, so a refresh page with the same rows goes as one line
+                if ($old && ($pend->{reason} // '') eq 'refresh' && ($pend->{was} // '') ne '' && ($old->{gen} // '') eq $pend->{was}) {
+                    $s->{prev} = rulingspages::prev_of($old, $tp);
+                    $s->{win} = rulingspages::window();
+                }
+            }
+        }
+        my $o = rulingspages::owed($s) or return '';
+        my $t = $r->{pages}[ $o->{i} - 1 ] // return '';
+        # (VERDICT-18 rule 2: page 1 under the caveat header goes whole, so no one-line `unchanged` page drops the caveat)
+        my $pv = $unread && $o->{i} == 1 ? undef : rulingspages::same_as($s, $r, $o->{i});
+        $t = rulingspages::unchanged_line($o->{i}, $r->{n}, $r->{gen}, $pv) if $pv;
+        $o->{same} = $pv->{gen} if $pv;
+        push @{ $o->{gens} }, $r->{gen} unless grep { $_ eq $r->{gen} } @{ $o->{gens} || [] };
+        $o->{carried} = util::iso(util::now());
+        $o->{tries} = ($o->{tries} // 0) + 1;
+        $o->{missed} = 0;
+        rulingspages::state_write($s);
+        rc::emit('rulings_page_carried', [gen => $r->{gen}, page => $o->{i}, pages => $s->{n}, tries => $o->{tries}, ($pv ? (same => jsonc::bool(1)) : ())]);
+        return $t;
+    });
+    if (!defined $text) {
+        rc::emit('watch_error', [stage => 'rulings-prompt', error_class => $err]);
+        return '';
+    }
+    eval { rulingspages::pending_clear() } if $clear;
+    return $text;
+}
+
+# The main Stop's delivery check: the pages' markers in the transcript after the render's offset.
+# A SessionStart page or a carried page not found is owed to the next prompt; the first check of a
+# render logs `pages_delivered`, a later one only when it found more.
+sub _rulings_stop {
+    my ($p, $ms) = @_;
+    _rulings_libs();
+    return unless rulingspages::enabled();
+    my $s = rulingspages::state_read() or return;
+    return if $s->{done};
+    my ($found) = rulingspages::deadline($ms, sub { return rulingspages::scan($s, $p->{transcript_path}) });
+    $found //= 0;
+    for my $x (@{ $s->{pages} }) { $x->{missed} = 1 if !$x->{found} && !$x->{undelivered} && ($x->{how} eq 'sessionstart' || defined $x->{carried}) }
+    # verdict 2 rule 10: a page carried $CARRY_MAX times and still not found is undelivered, logged once
+    my $gone = rulingspages::give_up($s);
+    rc::emit('rulings_page_undelivered', [gen => $s->{gen}, page => $_->{i}, pages => $s->{n}, tries => $_->{tries} // 0]) for @$gone;
+    my @f = grep { $_->{found} } @{ $s->{pages} };
+    my $und = grep { $_->{undelivered} && !$_->{found} } @{ $s->{pages} };
+    my $all = @f == @{ $s->{pages} } ? 1 : 0;
+    $s->{done} = @f + $und == @{ $s->{pages} } ? 1 : 0;
+    if (!$s->{logged} || $found || @$gone) {
+        rc::emit('pages_delivered', [gen => $s->{gen}, source => $s->{source}, pages => $s->{n}, ss => $s->{ss}, found => scalar @f,
+                                     missed => scalar(grep { $_->{missed} } @{ $s->{pages} }),
+                                     carried => scalar(grep { defined $_->{carried} } @{ $s->{pages} }),
+                                     undelivered => $und, over => $s->{over} // 0,
+                                     delivered => jsonc::bool($all)]);
+        $s->{logged} = 1;
+    }
+    rulingspages::state_write($s);
+}
+
+# The main Stop's rulings health (lib/rulingshealth.pm; design §4.4 Stage 1, §6.1): the transcript
+# on from the last Stop, at most rulingshealth $SCAN_MAX bytes: a retired value stated in the reply
+# text or an outward call (`retired_value_stated`, the watcher's A-31), an at-risk limit ruling that
+# reached the model only as an id (`ruling_id_only`, A-30), the window's counters (`health_stop`).
+# Detection only: nothing is held. Whether the user is away (his last typed message older than
+# rulingshealth $AWAY_S) goes to the watcher's delivery.
+sub _rulings_health_stop {
+    my ($p, $ms) = @_;
+    _rulings_libs();
+    return unless rulingspages::enabled();
+    my $h = rulingshealth::health_read() or return;
+    my $t0 = util::clock_ms();
+    my ($r, $err) = rulingspages::deadline($ms, sub {
+        my $ret;
+        if ($h->{retired}) { my ($ix) = rulings::index_for(rc::sid(), undef, write => 0); $ret = rulingshealth::retired($ix) }
+        my $x = rulingshealth::scan(rc::sid(), util::fsb($p->{transcript_path}), $h, $ret);
+        $x->{a30} = rulingshealth::a30($h, rulingspages::state_read());
+        rulingshealth::health_write($h);
+        return $x;
+    });
+    if (!$r) { rc::emit('watch_error', [stage => 'rulings-health', error_class => $err]); return }
+    $STOP{away} = rulingshealth::away($h, util::now());
+    rc::emit('retired_value_stated', [id => $_->{id}, carrier => $_->{carrier}, tool => $_->{tool}]) for @{ $r->{said} };
+    rc::emit('ruling_id_only', [id => $_, gen => $h->{gen}]) for @{ $r->{a30} };
+    my $c = $r->{counts};
+    # design §6.1: the window's calls while a page was still owed (the delivery check ran first), and
+    # the ruling ids it cited whose words it never had (on no delivered page)
+    my $ps = rulingspages::state_read();
+    my $owed = $ps && grep { !$_->{found} && !$_->{undelivered} } @{ $ps->{pages} || [] };
+    $c->{calls_before} = $owed ? $c->{calls} : 0;
+    $c->{ids_no_words} = 0;
+    if (%{ $r->{cited} || {} }) {
+        my %had = $ps && grep({ $_->{found} } @{ $ps->{pages} || [] }) ? map { ($_ => 1) } @{ $ps->{rows} || [] } : ();
+        my ($ix) = eval { rulings::index_for(rc::sid(), undef, write => 0) };
+        my %force = map { ($_->{id} => 1) } @{ $ix ? rulingshealth::rulings_in_force($ix) : [] };
+        $c->{ids_no_words} = grep { $force{$_} && !$had{$_} } keys %{ $r->{cited} };
+    }
+    rc::emit('health_stop', [(map { ($_ => $c->{$_}) } sort keys %$c), a30 => scalar @{ $r->{a30} }, away => jsonc::bool($STOP{away}), bytes => $r->{bytes},
+                             ms => util::clock_ms() - $t0])
+        if $c->{assistant} || @{ $r->{a30} };
+}
+
+# PostCompact: the quote check and the index cache (rulings::check), then the check of this summary
+# and the owner's unfiled messages as pointers (lib/rulingshealth.pm: one `health_compaction` row,
+# content-free), all under one deadline; a miss is logged once and the cache stays as it was.
+# Verdict 2 rule 9 (SC2-01): first this compaction's summary stash is noted (rulings::note_stash), so
+# the index takes the summary in before SessionStart renders, also on the classic path, whose copy
+# waits for the next Stop.
+sub _rulings_index {
+    my ($p, $post) = @_;
+    _rulings_libs();
+    return unless rulingspages::enabled();
+    return if _subagent_skip($p, 'PostCompact');
+    my $sid = rc::sid();
+    my $t0 = util::clock_ms();
+    my $tp = util::fsb($p->{transcript_path});
+    if (ref $post eq 'HASH' && ($post->{scope} // '') ne 'sub' && ref $post->{scan} eq 'HASH') {
+        my $ok = eval { rulings::note_stash($sid, $post->{id6}, $post->{scan}{sha256}); 1 };
+        rc::emit('watch_error', [stage => 'rulings-stash', error_class => _error_class($@)]) unless $ok;
+    }
+    my $mark = rulings::compacting($sid);
+    # verdict 8 rule 6 (P5): the stale mark first (PreCompact's may be missing), and the count written only
+    # after the deadline returned this check as finished
+    eval { rulingshealth::unfiled_stale($sid) };
+    my $u;
+    my $size = -s $tp;
+    my ($row, $err) = rulingspages::deadline(rulingspages::check_ms($RULINGS_INDEX_MS), sub {
+        my (undef, $n) = rulings::check($sid, undef, $tp, write => 1);
+        # check writes the cache only when it pinned something new
+        my ($ix) = rulings::index_for($sid, undef, write => 1);
+        # verdict 8 rule 1: the whole units of record, read back from the transcript (in memory only)
+        eval { rulings::words_of_record($ix, $tp) };
+        # SessionStart rendered this compaction's pages before this hook (rule 9): when this summary
+        # changed the rows, the next prompt carries a fresh render (pending; page 1 first)
+        if ($mark && ref $mark->{ss} eq 'HASH') {
+            local $ix->{behind} = 0;
+            my $p8 = _parent8($sid);
+            my $f = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $p8,
+                                         parent_unknown => (eval { rulingspages::unknown_of($sid, (defined $p8 ? $p8 : undef), undef) } // 0), others => _others($p, $sid), linked => _linked($sid, 1));
+            if ($f->{n} && ($f->{rows_gen} // '') ne ($mark->{ss}{rows_gen} // '')) {
+                rulingspages::pending('compact', 'refresh', $tp, was => (eval { rulingspages::state_read()->{gen} } // ''));
+                rc::emit('rulings_pages_refresh', [gen => $f->{gen}, pages => $f->{n}, was => $mark->{ss}{n} // 0]);
+            } else {
+                # RV7D-05: this summary changed no row, so the pages SessionStart just showed hold the rows
+                # in force now; a refresh an earlier compaction owed (no prompt came between) is spent
+                rulingspages::pending_clear();
+            }
+        }
+        return [ rulingshealth::compaction($sid, $ix, _summary_text($p), $tp, $n, \$u) ];
+    });
+    eval { rulingshealth::unfiled_write($sid, $u) } if !defined $err && ref $u eq 'HASH';
+    # VERDICT-18 rule 2 (P2; R18DC-01): only a check that finished is noted; the mark goes (this compaction is no longer
+    # under way), and a page rendered after a miss reads the last finished check (_unread), so it stays unread
+    eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
+    eval { rulings::clear_compacting($sid) };
+    rc::emit('watch_error', [stage => 'rulings-index', error_class => $err]) if defined $err;
+    rc::emit('health_compaction', [@$row, ms => util::clock_ms() - $t0]) if ref $row eq 'ARRAY';
+}
+
+# The summary Claude Code installed: PostCompact's compact_summary, else this session's newest
+# saved main copy (its body).
+sub _summary_text {
+    my ($p) = @_;
+    return util::text($p->{compact_summary}) if defined $p->{compact_summary} && !ref $p->{compact_summary} && $p->{compact_summary} =~ /\S/;
+    my $c = copies::session_copies(rc::sid(), 'main', undef);
+    my $last = ref $c eq 'ARRAY' && @$c ? $c->[-1] : undef;
+    my $raw = $last ? util::read_file($last->{path}) : undef;
+    return '' unless defined $raw;
+    my (undef, $body) = frontmatter::read($raw);
+    return util::text($body // '') // '';
 }
 
 # ------------------------------------------------------------------ SessionEnd
@@ -404,6 +1020,14 @@ sub on_Stop {
         if $rleft >= $orphans::STOP_MIN_LEFT_MS;
     # a relaunch bumped in this turn that no recorded job matched
     eval { jobrec::on_stop($d) };
+    # the rulings pages: found delivered, or owed to the next prompt (pages_delivered)
+    if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+        eval { _rulings_stop($p, _stop_left($RULINGS_STOP_MS, $WATCH_MIN_MS)) };
+    }
+    # the rulings health: retired values stated, at-risk rulings shown only as ids, the counters
+    if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+        eval { _rulings_health_stop($p, _stop_left($RULINGS_HEALTH_MS, $WATCH_MIN_MS)) };
+    }
     my ($gb, $g0) = (_stop_left($GSD_WARM_MS, $WATCH_MIN_MS), util::clock_ms());
     my $gsd = eval { _warm_gsd($d, $p->{transcript_path}, $gb) };
     if (defined $gsd) {

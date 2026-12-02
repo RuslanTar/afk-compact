@@ -21,7 +21,7 @@ package cmd_measure;
 # (resume.ts REMEASURE_MS). Without it measure::compact keeps its own budget (7 s).
 sub run {
     my $t0 = util::clock_ms();
-    my ($opt, $rest) = args::parse(\@_, bools => ['compact', 'brief'],
+    my ($opt, $rest) = args::parse(\@_, bools => ['compact', 'brief', 'all'],
                                    known => [qw(sid cwd nonce root log-dir queue-cmd disposable-root copy transcript budget-ms)]);
     if ($opt->{compact}) {
         my $sid = args::init_sid($opt);
@@ -37,10 +37,14 @@ sub run {
         $o{transcript} = util::expand_tilde($opt->{transcript}) if defined $opt->{transcript} && $opt->{transcript} ne '';
         $o{approvals} = _approvals($sid, $cwd, util::expand_tilde($opt->{copy}), $o{transcript}) if defined $opt->{copy};
         $o{budget_ms} = $opt->{'budget-ms'} - (util::clock_ms() - $t0) if defined $opt->{'budget-ms'};
+        # 0.1.20: --all prints every measured line, which a cut note in the resume block names
+        $o{all} = 1 if $opt->{all};
+        # the mod puts this block in the resume block, whose first line defines <store>
+        $o{named} = 1;
         args::out(measure::compact($sid, $cwd, $opt->{nonce}, %o));
         return 0;
     }
-    die "usage: --copy and --brief need --compact\n" if defined $opt->{copy} || $opt->{brief};
+    die "usage: --copy, --brief and --all need --compact\n" if defined $opt->{copy} || $opt->{brief} || $opt->{all};
     die "usage: measure --sid S --compact | measure <handoff>\n" unless @$rest == 1;
     rc::init(sid => $opt->{sid}, writer => 'helper', flags => settings::flags_from($opt));
     require "skills/measure_handoff.pm";

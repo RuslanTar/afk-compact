@@ -1,0 +1,1133 @@
+{
+ "id": "RL-17",
+ "note": "Invented wording. Verdict 4 rules 7 and 8: assent words and one-time outward orders the owner typed (go on then, ack, send it, good to go, a thumbs-up, do the rebase now, a time number) are read as approvals and named by id; a restricting or standing word (nothing, never, only, Mondays, weekly) keeps a row a ruling. An indented code block, a chat log with speaker labels, a model's labelled block and a line a Before/After, Old/New or Wrong/Right pair replaces are not the owner's typing; his own `Note:` lead and the After line are. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so an order with a time, an object or a joining word (`deploy it at 4`, `yes and push`, `tag it as 2.0`) now reads as rulings. Verdict 8 rule 1: words a summary files from inside a line pin that whole line, shown as the words of record (the page and show steps read the transcript), the filed words only in the model note. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-200: \"go on then\" — scope mill release; user, 11111111 2026-10-21 09:00 +0300\n- U-201: \"carry on\" — scope mill release; user, 11111111 2026-10-21 09:02 +0300\n- U-202: \"ack\" — scope mill release; user, 11111111 2026-10-21 09:04 +0300\n- U-203: \"send it\" — scope mill release; user, 11111111 2026-10-21 09:06 +0300\n- U-204: \"good to go\" — scope mill release; user, 11111111 2026-10-21 09:08 +0300\n- U-205: \"yes please, deploy it at 4\" — scope mill release; user, 11111111 2026-10-21 09:10 +0300\n- U-206: \"👍\" — scope mill release; user, 11111111 2026-10-21 09:12 +0300\n- U-207: \"do the rebase now\" — scope mill release; user, 11111111 2026-10-21 09:14 +0300\n- U-208: \"proceed with the tag at 6\" — scope mill release; user, 11111111 2026-10-21 09:16 +0300\n- U-209: \"lgtm, cut the release\" — scope mill release; user, 11111111 2026-10-21 09:18 +0300\n- U-210: \"make it so\" — scope mill release; user, 11111111 2026-10-21 09:20 +0300\n- U-211: \"roger that\" — scope mill release; user, 11111111 2026-10-21 09:22 +0300\n- U-212: \"kk\" — scope mill release; user, 11111111 2026-10-21 09:24 +0300\n- U-213: \"fire away\" — scope mill release; user, 11111111 2026-10-21 09:26 +0300\n- U-214: \"yes and push\" — scope mill release; user, 11111111 2026-10-21 09:28 +0300\n- U-215: \"yes please, merge it at 3\" — scope mill release; user, 11111111 2026-10-21 09:30 +0300\n- U-216: \"ok, tag it as 2.0\" — scope mill release; user, 11111111 2026-10-21 09:32 +0300\n- U-217: \"please go ahead with the purge\" — scope mill release; user, 11111111 2026-10-21 09:34 +0300\n- U-218: \"do the merge\" — scope mill release; user, 11111111 2026-10-21 09:36 +0300\n- U-219: \"merge it to main at 5\" — scope mill release; user, 11111111 2026-10-21 09:38 +0300\n- U-220: \"yep, wipe the old dye images now\" — scope mill release; user, 11111111 2026-10-21 09:40 +0300\n- U-221: \"approve\" — scope mill release; user, 11111111 2026-10-21 09:42 +0300\n- U-222: \"go\" — scope mill release; user, 11111111 2026-10-21 09:44 +0300\n- U-223: \"deploy nothing\" — scope mill release; user, 11111111 2026-10-21 09:46 +0300\n- U-224: \"push nothing today\" — scope mill release; user, 11111111 2026-10-21 09:48 +0300\n- U-225: \"tag Mondays only\" — scope mill release; user, 11111111 2026-10-21 09:50 +0300\n- U-226: \"merge nothing yet\" — scope mill release; user, 11111111 2026-10-21 09:52 +0300\n- U-227: \"release never on weekends\" — scope mill release; user, 11111111 2026-10-21 09:54 +0300\n- U-228: \"send the loom digest on Mondays\" — scope mill release; user, 11111111 2026-10-21 09:56 +0300\n- U-229: \"rotate the dye token weekly\" — scope mill release; user, 11111111 2026-10-21 09:58 +0300\n- U-230: \"ok, push nothing today\" — scope mill release; user, 11111111 2026-10-21 10:00 +0300\n- U-300: \"keep the dye log at 4 GB\" — scope mill misc; user, 11111111 2026-10-21 10:02 +0300\n- U-301: \"keep the dye log at 6 GB\" — scope mill misc; user, 11111111 2026-10-21 10:04 +0300\n- U-302: \"never gzip the loom dumps\" — scope mill misc; user, 11111111 2026-10-21 10:06 +0300\n- U-303: \"always gzip the loom dumps\" — scope mill misc; user, 11111111 2026-10-21 10:08 +0300\n- U-304: \"pin the warp build to node 18\" — scope mill misc; user, 11111111 2026-10-21 10:10 +0300\n- U-305: \"never rotate the weft logs\" — scope mill misc; user, 11111111 2026-10-21 10:12 +0300\n- U-306: \"always zip the reed dumps\" — scope mill misc; user, 11111111 2026-10-21 10:14 +0300\n- U-307: \"keep the pirn cache at 2 GB\" — scope mill misc; user, 11111111 2026-10-21 10:16 +0300\n- U-308: \"lower the twill disk floor to 10 GB\" — scope mill misc; user, 11111111 2026-10-21 10:18 +0300\n- U-309: \"keep the bale log at 7 GB\" — scope mill misc; user, 11111111 2026-10-21 10:20 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:59:00+03:00",
+       "uuid": "a-1-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Shall I go ahead with the mill release steps?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1-2",
+       "message": {
+        "role": "user",
+        "content": "go on then"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-1-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1-4",
+       "message": {
+        "role": "user",
+        "content": "carry on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-1-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-1-6",
+       "message": {
+        "role": "user",
+        "content": "ack"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-1-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-1-8",
+       "message": {
+        "role": "user",
+        "content": "send it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-1-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-1-10",
+       "message": {
+        "role": "user",
+        "content": "good to go"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "a-1-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-1-12",
+       "message": {
+        "role": "user",
+        "content": "yes please, deploy it at 4"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "a-1-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-1-14",
+       "message": {
+        "role": "user",
+        "content": "👍"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "a-1-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-1-16",
+       "message": {
+        "role": "user",
+        "content": "do the rebase now"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "a-1-17",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "u-1-18",
+       "message": {
+        "role": "user",
+        "content": "proceed with the tag at 6"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "a-1-19",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "u-1-20",
+       "message": {
+        "role": "user",
+        "content": "lgtm, cut the release"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:19:00+03:00",
+       "uuid": "a-1-21",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-1-22",
+       "message": {
+        "role": "user",
+        "content": "make it so"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-1-23",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "u-1-24",
+       "message": {
+        "role": "user",
+        "content": "roger that"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:00+03:00",
+       "uuid": "a-1-25",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:24:00+03:00",
+       "uuid": "u-1-26",
+       "message": {
+        "role": "user",
+        "content": "kk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:25:00+03:00",
+       "uuid": "a-1-27",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:26:00+03:00",
+       "uuid": "u-1-28",
+       "message": {
+        "role": "user",
+        "content": "fire away"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:27:00+03:00",
+       "uuid": "a-1-29",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:28:00+03:00",
+       "uuid": "u-1-30",
+       "message": {
+        "role": "user",
+        "content": "yes and push"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:29:00+03:00",
+       "uuid": "a-1-31",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-1-32",
+       "message": {
+        "role": "user",
+        "content": "yes please, merge it at 3"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "a-1-33",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:32:00+03:00",
+       "uuid": "u-1-34",
+       "message": {
+        "role": "user",
+        "content": "ok, tag it as 2.0"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:33:00+03:00",
+       "uuid": "a-1-35",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:34:00+03:00",
+       "uuid": "u-1-36",
+       "message": {
+        "role": "user",
+        "content": "please go ahead with the purge"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:00+03:00",
+       "uuid": "a-1-37",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:36:00+03:00",
+       "uuid": "u-1-38",
+       "message": {
+        "role": "user",
+        "content": "do the merge"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:37:00+03:00",
+       "uuid": "a-1-39",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:38:00+03:00",
+       "uuid": "u-1-40",
+       "message": {
+        "role": "user",
+        "content": "merge it to main at 5"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:39:00+03:00",
+       "uuid": "a-1-41",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-42",
+       "message": {
+        "role": "user",
+        "content": "yep, wipe the old dye images now"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-43",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:42:00+03:00",
+       "uuid": "u-1-44",
+       "message": {
+        "role": "user",
+        "content": "approve"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:43:00+03:00",
+       "uuid": "a-1-45",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:44:00+03:00",
+       "uuid": "u-1-46",
+       "message": {
+        "role": "user",
+        "content": "go"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "a-1-47",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "u-1-48",
+       "message": {
+        "role": "user",
+        "content": "deploy nothing"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:47:00+03:00",
+       "uuid": "a-1-49",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:48:00+03:00",
+       "uuid": "u-1-50",
+       "message": {
+        "role": "user",
+        "content": "push nothing today"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:49:00+03:00",
+       "uuid": "a-1-51",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-52",
+       "message": {
+        "role": "user",
+        "content": "tag Mondays only"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-53",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:52:00+03:00",
+       "uuid": "u-1-54",
+       "message": {
+        "role": "user",
+        "content": "merge nothing yet"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:53:00+03:00",
+       "uuid": "a-1-55",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:54:00+03:00",
+       "uuid": "u-1-56",
+       "message": {
+        "role": "user",
+        "content": "release never on weekends"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "a-1-57",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "u-1-58",
+       "message": {
+        "role": "user",
+        "content": "send the loom digest on Mondays"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:57:00+03:00",
+       "uuid": "a-1-59",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:58:00+03:00",
+       "uuid": "u-1-60",
+       "message": {
+        "role": "user",
+        "content": "rotate the dye token weekly"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:59:00+03:00",
+       "uuid": "a-1-61",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-1-62",
+       "message": {
+        "role": "user",
+        "content": "ok, push nothing today"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "a-1-63",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-1-64",
+       "message": {
+        "role": "user",
+        "content": "Before:\nkeep the dye log at 4 GB\nAfter:\nkeep the dye log at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:00+03:00",
+       "uuid": "u-1-65",
+       "message": {
+        "role": "user",
+        "content": "Old: never gzip the loom dumps\nNew: always gzip the loom dumps"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-1-66",
+       "message": {
+        "role": "user",
+        "content": "Wrong:\npin the warp build to node 18\nRight:\npin the warp build to node 22"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-1-67",
+       "message": {
+        "role": "user",
+        "content": "    never rotate the weft logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-1-68",
+       "message": {
+        "role": "user",
+        "content": "Dave: always zip the reed dumps\nMe: hmm, not sure"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:00+03:00",
+       "uuid": "u-1-69",
+       "message": {
+        "role": "user",
+        "content": "Bob: keep the pirn cache at 2 GB\nAlice: fine by me"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:00+03:00",
+       "uuid": "u-1-70",
+       "message": {
+        "role": "user",
+        "content": "Codex:\nlower the twill disk floor to 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-1-71",
+       "message": {
+        "role": "user",
+        "content": "Note:\nkeep the bale log at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "page 1: approval wordings named by id; prohibitions and standing schedules in full",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Read by the plugin as approvals, not rulings in force: 15 rows, by id only: U-201–U-204, U-206, U-207, U-209–U-213, U-217, U-218, U-221, U-222 ",
+     "^\\-\\ U\\-223:\\ \"deploy\\ nothing\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-224:\\ \"push\\ nothing\\ today\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-225:\\ \"tag\\ Mondays\\ only\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-226:\\ \"merge\\ nothing\\ yet\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-227:\\ \"release\\ never\\ on\\ weekends\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-228:\\ \"send\\ the\\ loom\\ digest\\ on\\ Mondays\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-229:\\ \"rotate\\ the\\ dye\\ token\\ weekly\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-230:\\ \"ok,\\ push\\ nothing\\ today\"\\ ·\\ said\\ .*$",
+     "^- U-205: \"",
+     "^- U-208: \"",
+     "^- U-214: \"",
+     "^- U-215: \"",
+     "^- U-216: \"",
+     "^- U-219: \"",
+     "^- U-220: \"",
+     "^- U\\-200: \"go on then\" \\(answer to \"Shall I go ahead with the mill release steps\\?\"\\)|^- U\\-200: \"go on then\" · "
+    ],
+    "stdout_absent": [
+     "- U-201: \"",
+     "- U-202: \"",
+     "- U-203: \"",
+     "- U-204: \"",
+     "- U-206: \"",
+     "- U-207: \"",
+     "- U-209: \"",
+     "- U-210: \"",
+     "- U-211: \"",
+     "- U-212: \"",
+     "- U-213: \"",
+     "- U-217: \"",
+     "- U-218: \"",
+     "- U-221: \"",
+     "- U-222: \""
+    ]
+   }
+  },
+  {
+   "name": "show: pasted and replaced lines are not the owner's typing; his After line is, and his own Note: lead is a word of the message (verdict 11 rule 1)",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-300",
+    "U-301",
+    "U-302",
+    "U-303",
+    "U-304",
+    "U-305",
+    "U-306",
+    "U-307",
+    "U-308",
+    "U-309",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\-\\ U\\-300\\:\\ \\\"Before\\:\\ keep\\ the\\ dye\\ log\\ at\\ 4\\ GB\\ After\\:\\ keep\\ the\\ dye\\ log\\ at\\ 6\\ GB\\\"",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-301:\\ \"[^\"\\n]*keep\\ the\\ dye\\ log\\ at\\ 6\\ GB\"$",
+     "^\\ \\ ·\\ said\\ .*owner\\ typed.*$",
+     "^\\-\\ U\\-302\\:\\ \\\"Old\\:\\ never\\ gzip\\ the\\ loom\\ dumps\\ New\\:\\ always\\ gzip\\ the\\ loom\\ dumps\\\"",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-303\\:\\ \\\"Old\\:\\ never\\ gzip\\ the\\ loom\\ dumps\\ New\\:\\ always\\ gzip\\ the\\ loom\\ dumps\\\"",
+     "^\\ \\ ·\\ said\\ .*owner\\ typed.*$",
+     "^\\-\\ U\\-304\\:\\ \\\"Wrong\\:\\ pin\\ the\\ warp\\ build\\ to\\ node\\ 18\\ Right\\:\\ pin\\ the\\ warp\\ build\\ to\\ node\\ 22\\\"",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-305:\\ \"never\\ rotate\\ the\\ weft\\ logs\"$",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-306\\:\\ \\\"Dave\\:\\ always\\ zip\\ the\\ reed\\ dumps\\ Me\\:\\ hmm\\,\\ not\\ sure\\\"",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-307\\:\\ \\\"Bob\\:\\ keep\\ the\\ pirn\\ cache\\ at\\ 2\\ GB\\ Alice\\:\\ fine\\ by\\ me\\\"",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-308:\\ \"[^\"\\n]*lower\\ the\\ twill\\ disk\\ floor\\ to\\ 10\\ GB\"$",
+     "^\\ \\ ·\\ said\\ [^\\n]*may be pasted or taken back; unverified · owner typed",
+     "^\\-\\ U\\-309:\\ \"Note:\\ keep\\ the\\ bale\\ log\\ at\\ 7\\ GB\"$",
+     "^\\ \\ ·\\ said\\ .*owner\\ typed.*$"
+    ]
+   }
+  }
+ ]
+}

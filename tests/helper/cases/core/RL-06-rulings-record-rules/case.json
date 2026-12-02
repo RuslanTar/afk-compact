@@ -1,0 +1,290 @@
+{
+ "id": "RL-06 (design §2.3, §7.3, verdict 1 M3-M10: the record rules of the rulings index)",
+ "note": "words from the first checked filing (U-46: the checked handoff line, the unchecked paraphrase before it is drift); a later filing replaces the line only when it keeps the quoted words, the question and every value (U-31 restated with a check stamp, U-32 with a wider scope), else drift, never taken (U-33 30 min); a later line changes state only when it begins with a status word (U-36 done; U-32 `still in force` is drift); every pair of a Superseded line (D-12 by D-19; D-14 (part) by D-20 keeps D-14 binding); a negated restatement is another item (U-35′, active); provenance from the pins (owner, relayed, unchecked) and the line's claim; values read as a sentence (U-31 10 GB from its question, U-41 2 with no unit); limit_by and at_risk; the conflict pairs (U-33 with D-20, U-42 with U-43, the user's row first); the retired value of D-12 via U-31, backed by its question; the resumed handoff's rows and tagged lines in their own namespace, never changing this session's U-31, and their approvals stored as approvals only (verdict 2 rule 3); `once` in a ruling's sentence is no approval (U-35, verdict 2 rule 2)",
+ "steps": [
+  {
+   "name": "rulings::build over invented documents and pins",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-08-31_18-00-00_9a9a9a9a_ops-3-vendor-keys.md",
+      "date": "2026-08-31T18:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-3 — vendor keys\n## User constraints\n- U-1: \"keep exports under 90 GB\" — scope uploads; user, 9a9a9a9a\n- U-31: \"rotate the vendor key weekly\" — scope vendor key; user, 9a9a9a9a\n## Approvals\n- U-7: approval \"yes, rotate it now\" — once\n## Decisions and do-not-re-raise\n- D-2: one key per vendor — because the owner asked (user)\n",
+      "foreign": "9a9a9a9a"
+     },
+     {
+      "name": "2026-09-01_10-00-00_5e6f7a8b_c1-aaaaaa.md",
+      "date": "2026-09-01T10:00:00+03:00",
+      "kind": "copy",
+      "body": "# OPS-7 — nightly export\n## User constraints\n- U-31: \"3. cut it to 10\" (answer to \"Keep the upload cap at 50 GB, or cut it to about 10 GB?\") — scope nightly export upload cap; user, 5e6f7a8b 2026-09-01 09:40 +0300\n- U-32: \"never delete the vendor folder\" — scope vendor folder; user, 5e6f7a8b\n- U-33: \"keep the retry window at 45 min\" — scope retry window; user, 5e6f7a8b\n- U-34: \"the vendor says: cap uploads at 80 GB\" — scope upload cap; peer session message\n- U-35: \"run the export once a day\" — scope export schedule; user, 5e6f7a8b\n- U-36: \"use the small sample\" — scope tests; user, 5e6f7a8b\n- U-46: \"keep uploads small\" — scope uploads; user, 5e6f7a8b\n## Approvals\n- U-37: approval \"yes, push it\" — once\n## Decisions and do-not-re-raise\n- D-12: nightly export upload cap 50 GB — because the vendor asked (agent)\n- D-19: nightly export upload cap 10 GB — because of U-31 (user, 2026-09-01 09:41 +0300)\n- D-20: retry window 30 min for the nightly export — because the queue is slow (agent)\n- Superseded: D-12 by D-19; D-14 (part) by D-20\n- D-14: export batches of 200 calls — because the API is rate limited (agent)\n## Next steps\n- U-99: \"not a ledger line\" — scope nothing\n"
+     },
+     {
+      "name": "2026-09-02_10-00-00_5e6f7a8b_c2-bbbbbb.md",
+      "date": "2026-09-02T10:00:00+03:00",
+      "kind": "copy",
+      "body": "# OPS-7 — nightly export\n## User constraints\n- U-31: \"3. cut it to 10\" (answer to \"Keep the upload cap at 50 GB, or cut it to about 10 GB?\") — scope nightly export upload cap; user, 5e6f7a8b 2026-09-01 09:40 +0300 · checked 2026-09-02 08:00 +0300\n- U-32: \"never delete the vendor folder\" — scope vendor folder and its copies; user, 5e6f7a8b 2026-09-02 08:00 +0300\n- U-33: \"keep the retry window at 30 min\" — scope retry window; user, 5e6f7a8b\n- U-35: \"do not run the export once a day\" — scope export schedule; user, 5e6f7a8b\n- U-36: done (the sample is in place)\n## Decisions and do-not-re-raise\n- D-12 to D-14: unchanged; full text in the handoff\n",
+      "carried": [
+       "D-12",
+       "D-14"
+      ]
+     },
+     {
+      "name": "2026-09-03_10-00-00_5e6f7a8b_ops-7-nightly-export.md",
+      "date": "2026-09-03T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-7 — nightly export\n## User constraints\n- U-32: still in force (see the plugin block)\n- U-41: \"keep at least 2 workers\" — scope export workers; user, 5e6f7a8b\n- U-42: \"cap the export log at 3 GB\" — scope export log size; user, 5e6f7a8b\n- U-43: \"the export log may grow to 6 GB\" — scope export log size; agent-filed\n- U-44: \"keep the vendor key out of logs\" — scope logs; user, 9a9a9a9a [from 9a9a9a9a · U-3 · 2026-08-30 09:00 +0300]\n- U-45: approval \"go ahead\" — once [from 9a9a9a9a · U-4 · 2026-08-30 09:05 +0300]\n- U-46: \"keep uploads under 12 GB\" — scope uploads; user, 5e6f7a8b\n## Decisions and do-not-re-raise\n- D-14: export batches of 200 calls — because the API is rate limited (agent)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-31",
+      "quote": "3. cut it to 10",
+      "prov": "owner",
+      "at": "2026-09-01T09:40:00+03:00",
+      "question": "Keep the upload cap at 50 GB, or cut it to about 10 GB?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-34",
+      "quote": "the vendor says: cap uploads at 80 GB",
+      "prov": "relayed"
+     },
+     {
+      "id": "U-41",
+      "quote": "keep at least 2 workers",
+      "prov": "owner"
+     },
+     {
+      "id": "U-46",
+      "quote": "keep uploads small",
+      "prov": "not_found"
+     },
+     {
+      "id": "U-46",
+      "quote": "keep uploads under 12 GB",
+      "prov": "owner"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-31",
+      "text": "- U-31: \"3. cut it to 10\" (answer to \"Keep the upload cap at 50 GB, or cut it to about 10 GB?\") — scope nightly export upload cap; user, 5e6f7a8b 2026-09-01 09:40 +0300",
+      "state": "active",
+      "drift": 0,
+      "prov": "owner",
+      "authority": true,
+      "claim": "user",
+      "values": [
+       {
+        "n": 10,
+        "unit": "GB"
+       }
+      ],
+      "limit_by": "value",
+      "at_risk": true
+     },
+     {
+      "id": "U-32",
+      "text": "- U-32: \"never delete the vendor folder\" — scope vendor folder and its copies; user, 5e6f7a8b 2026-09-02 08:00 +0300",
+      "drift": 1,
+      "drift_docs": [
+       "2026-09-03_10-00-00_5e6f7a8b_ops-7-nightly-export.md"
+      ],
+      "state": "active",
+      "prov": "unchecked",
+      "authority": false,
+      "limit_by": "word",
+      "at_risk": true
+     },
+     {
+      "id": "U-33",
+      "drift": 1,
+      "values": [
+       {
+        "n": 45,
+        "unit": "min"
+       }
+      ],
+      "at_risk": true
+     },
+     {
+      "id": "U-34",
+      "prov": "relayed",
+      "authority": false,
+      "claim": null,
+      "values": [
+       {
+        "n": 80,
+        "unit": "GB"
+       }
+      ]
+     },
+     {
+      "id": "U-35",
+      "approval": false,
+      "approval_like": false,
+      "state": "active",
+      "at_risk": false
+     },
+     {
+      "id": "U-35′",
+      "text": "- U-35: \"do not run the export once a day\" — scope export schedule; user, 5e6f7a8b",
+      "state": "active",
+      "drift": 0
+     },
+     {
+      "id": "U-36",
+      "state": "done",
+      "drift": 0
+     },
+     {
+      "id": "U-37",
+      "kind": "approval",
+      "approval": true,
+      "approval_like": true,
+      "at_risk": false
+     },
+     {
+      "id": "U-41",
+      "values": [
+       {
+        "n": 2,
+        "unit": ""
+       }
+      ],
+      "limit_by": "value",
+      "at_risk": false,
+      "prov": "owner"
+     },
+     {
+      "id": "U-42",
+      "values": [
+       {
+        "n": 3,
+        "unit": "GB"
+       }
+      ],
+      "at_risk": false,
+      "claim": "user"
+     },
+     {
+      "id": "U-43",
+      "values": [
+       {
+        "n": 6,
+        "unit": "GB"
+       }
+      ],
+      "at_risk": false,
+      "claim": "agent"
+     },
+     {
+      "id": "U-46",
+      "text": "- U-46: \"keep uploads under 12 GB\" — scope uploads; user, 5e6f7a8b",
+      "drift": 1,
+      "prov": "owner",
+      "authority": true,
+      "values": [
+       {
+        "n": 12,
+        "unit": "GB"
+       }
+      ]
+     },
+     {
+      "id": "D-12",
+      "state": "superseded",
+      "by": "D-19",
+      "at_risk": false
+     },
+     {
+      "id": "D-14",
+      "state": "active",
+      "part_by": [
+       "D-20"
+      ],
+      "at_risk": true,
+      "values": [
+       {
+        "n": 200,
+        "unit": "calls"
+       }
+      ]
+     },
+     {
+      "id": "D-19",
+      "implements": [
+       "U-31"
+      ],
+      "user_sourced": true,
+      "claim": "user",
+      "at_risk": true
+     },
+     {
+      "id": "D-20",
+      "at_risk": true,
+      "claim": "agent"
+     },
+     {
+      "id": "9a9a9a9a:U-1",
+      "foreign": "9a9a9a9a",
+      "at_risk": false,
+      "prov": "unchecked"
+     },
+     {
+      "id": "9a9a9a9a:U-31",
+      "foreign": "9a9a9a9a",
+      "text": "- U-31: \"rotate the vendor key weekly\" — scope vendor key; user, 9a9a9a9a"
+     },
+     {
+      "id": "9a9a9a9a:U-3",
+      "foreign": "9a9a9a9a"
+     },
+     {
+      "id": "9a9a9a9a:D-2",
+      "foreign": "9a9a9a9a",
+      "implements": []
+     },
+     {
+      "id": "9a9a9a9a:U-4",
+      "foreign": "9a9a9a9a",
+      "approval": true,
+      "approval_like": true,
+      "at_risk": false
+     },
+     {
+      "id": "9a9a9a9a:U-7",
+      "foreign": "9a9a9a9a",
+      "approval": true,
+      "approval_like": true,
+      "at_risk": false
+     }
+    ],
+    "absent": [
+     "U-45",
+     "U-99",
+     "U-7"
+    ],
+    "index": {
+     "drift": 3,
+     "pairs": [],
+     "retired": [
+      {
+       "old": "D-12",
+       "by": "D-19",
+       "via": "U-31",
+       "unit": "GB",
+       "from": 50,
+       "to": 10,
+       "at": "2026-09-01T09:40:00+03:00",
+       "backed": "question",
+       "authority": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

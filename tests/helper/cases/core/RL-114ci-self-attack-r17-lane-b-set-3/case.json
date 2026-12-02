@@ -1,0 +1,242 @@
+{
+ "id": "RL-114ci",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 3 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 3's Q01 case, count 1. Gate (fails at 5a879473): Round-17 lane B. psid copy, no base rows: the parent's successor, Ok., \"thanks so much\"",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-5: \"keep 50 GB free on the moth disk\" — user, 11111111 2026-10-21 08:00 +0300\n- U-6: \"keep 20 GB free on the moth disk\" — user, 11111111 2026-10-21 08:01 +0300\n- Superseded: U-5 by U-6 (2026-10-21 11:05 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep 50 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "keep 20 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-14",
+       "message": {
+        "role": "user",
+        "content": "thanks so much"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Carrying on."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-6: \"keep 20 GB free on the moth disk\" · said 2026\\-10\\-21 08:01 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"keep 50 GB free on the moth disk\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
+     "^Not linked by the owner \\(check the scope before acting on either value\\):$",
+     "^\\- U\\-6 \\(20 GB\\) · U\\-5 \\(50 GB\\): free, moth, disk$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the juniper work.\n⟪$BRAND v1 n=18181818 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-5: \"keep 50 GB free on the moth disk\" — user, 11111111 2026-10-21 08:00 +0300\n- U-6: \"keep 20 GB free on the moth disk\" — user, 11111111 2026-10-21 08:01 +0300\n- Superseded: U-5 by U-6 (2026-10-21 11:05 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=18181818⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 1$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,663 @@
+{
+ "id": "RL-09 (verdict 2 rules 1-8, 11, RL2-11: the record rules an owner ruling relies on)",
+ "note": "Invented rulings. (1) An owner-checked ruling leaves force only through the owner: a status word (`closed`, `done`, a `dropped` whose quote is relayed), `scope ended` and a Superseded pair naming a missing or agent-filed successor leave it in force with what the line says kept as `said`; `open` stays in force; `superseded by U-7` (an owner-checked successor) and (round 4, P2) an `ended` line quoting other owner words no longer ends it (the quote makes that line a filing of its own item). A U- line with no quote marks that claims the owner is indexed (`no_quote`). (2, 3) The approval test reads only the quote and the Approvals section: `once`, `standing` and `approvals` in a ruling's sentence never fire, nor an answer whose question or quote sets a value or a limit; an assent word leading an action and a bare choice number do, for this session's rows and for [from]-tagged ones (stored as approvals, never in force). (4, 11, RL2-11) A value the owner put back is not retired, the restore is; a successor's `from 20 GB to 6 GB` retires 20 GB; a chain reads to its newest value with each pair's own time. (5, 7) A newer checked owner quote under a known id is a new item (U-16′), never drift, and pairs newest first; a status or Superseded line naming a reused id changes neither item and is counted as ambiguous. (6) Pairs only between rows of one scope subject. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so `yes, merge the beta branch into main`, `go ahead and drop the old metrics tables` and another session's `wipe the build cache` now read as rulings, and so does a bare pick whose option is no listed form (U-29, `2` to `Run the sweep 1. now or 2. after the backup?`; round 7 self-attack set 3).",
+ "steps": [
+  {
+   "name": "an owner-checked ruling leaves force only through the owner: status words, scope ended and unbacked pairs leave it in force",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_ops-9-tile-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-1: \"never shrink the tile cache below 8 GB\" — scope tile cache; user, 5e6f7a8b 2026-10-21 09:01 +0300\n- U-2: \"keep the probe log under 3 GB\" — scope probe log; user, 5e6f7a8b 2026-10-21 09:02 +0300\n- U-3: \"use the amber banner theme\" — scope alert banners; user, 5e6f7a8b 2026-10-21 09:03 +0300\n- U-4: \"hold the batch size at 40 calls\" — scope batch size; user, 5e6f7a8b 2026-10-21 09:04 +0300\n- U-5: \"keep the dry-run flag on for imports\" — scope imports; user, 5e6f7a8b 2026-10-21 09:05 +0300\n- U-6: \"keep 30 GB free for the render scratch\" — scope render scratch floor; user, 5e6f7a8b 2026-10-21 09:06 +0300\n- U-8: \"pin the mirror to the east region\" — scope mirror region; user, 5e6f7a8b 2026-10-21 09:08 +0300\n- U-11: \"retire the night shift rota\" — scope night shift rota; user, 5e6f7a8b 2026-10-21 09:11 +0300\n- U-12: \"keep the tile cache warm overnight\" — scope tile cache warmth; user, 5e6f7a8b 2026-10-21 09:12 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_5e6f7a8b_c1-aaaaaa.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-1: closed — the cleanup finished\n- U-5: open — the owner may revisit it\n- U-4: \"hold the batch size at 40 calls\" — scope ended 2026-10-21 11:00 +0300; user, 5e6f7a8b\n- U-7: \"2. go with 12\" (answer to \"Keep the render scratch floor at 30 GB, or go with 12 GB?\") — scope render scratch floor; user, 5e6f7a8b 2026-10-21 09:30 +0300\n- U-6: superseded by U-7 (the owner lowered the floor)\n- U-9: \"drop the east region pin for the mirror\" — scope mirror region; user, 5e6f7a8b 2026-10-21 09:40 +0300\n- U-8: ended — \"drop the east region pin for the mirror\"\n- U-10: keep the export queue under 400 jobs — scope export queue; user, 5e6f7a8b 2026-10-21 09:10 +0300\n- U-11: dropped — \"the rota stays\"\n- U-12: done (warmed once)\n## Decisions and do-not-re-raise\n- D-50: banner theme off — because the screen is dim (agent)\n- Superseded: U-2 by U-97 (2026-10-21 11:00 +0300); U-3 by D-50 (2026-10-21 11:00 +0300)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-1",
+      "quote": "never shrink the tile cache below 8 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:01:00+03:00"
+     },
+     {
+      "id": "U-2",
+      "quote": "keep the probe log under 3 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:02:00+03:00"
+     },
+     {
+      "id": "U-3",
+      "quote": "use the amber banner theme",
+      "prov": "owner",
+      "at": "2026-10-21T09:03:00+03:00"
+     },
+     {
+      "id": "U-4",
+      "quote": "hold the batch size at 40 calls",
+      "prov": "owner",
+      "at": "2026-10-21T09:04:00+03:00"
+     },
+     {
+      "id": "U-5",
+      "quote": "keep the dry-run flag on for imports",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00"
+     },
+     {
+      "id": "U-6",
+      "quote": "keep 30 GB free for the render scratch",
+      "prov": "owner",
+      "at": "2026-10-21T09:06:00+03:00"
+     },
+     {
+      "id": "U-8",
+      "quote": "pin the mirror to the east region",
+      "prov": "owner",
+      "at": "2026-10-21T09:08:00+03:00"
+     },
+     {
+      "id": "U-11",
+      "quote": "retire the night shift rota",
+      "prov": "owner",
+      "at": "2026-10-21T09:11:00+03:00"
+     },
+     {
+      "id": "U-12",
+      "quote": "keep the tile cache warm overnight",
+      "prov": "owner",
+      "at": "2026-10-21T09:12:00+03:00"
+     },
+     {
+      "id": "U-7",
+      "quote": "2. go with 12",
+      "prov": "owner",
+      "at": "2026-10-21T09:30:00+03:00",
+      "question": "Keep the render scratch floor at 30 GB, or go with 12 GB?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-9",
+      "quote": "drop the east region pin for the mirror",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-11",
+      "quote": "the rota stays",
+      "prov": "relayed"
+     },
+     {
+      "id": "U-8",
+      "quote": "drop the east region pin for the mirror",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-1",
+      "state": "active",
+      "said": "closed",
+      "authority": true
+     },
+     {
+      "id": "U-2",
+      "state": "active",
+      "said": "superseded by U-97"
+     },
+     {
+      "id": "U-3",
+      "state": "active",
+      "said": "superseded by D-50"
+     },
+     {
+      "id": "U-4",
+      "state": "active",
+      "said": null
+     },
+     {
+      "id": "U-5",
+      "state": "active",
+      "said": "open"
+     },
+     {
+      "id": "U-6",
+      "state": "superseded",
+      "by": "U-7"
+     },
+     {
+      "id": "U-8",
+      "state": "active"
+     },
+     {
+      "id": "U-10",
+      "prov": "no_quote",
+      "state": "active",
+      "authority": false,
+      "claim": "user",
+      "values": [
+       {
+        "n": 400,
+        "unit": ""
+       }
+      ]
+     },
+     {
+      "id": "U-11",
+      "state": "active",
+      "said": "dropped"
+     },
+     {
+      "id": "U-12",
+      "state": "active",
+      "said": "done"
+     }
+    ],
+    "supersede": [
+     {
+      "old": "U-6",
+      "by": "U-7"
+     },
+     {
+      "old": "U-2",
+      "by": "U-97"
+     },
+     {
+      "old": "U-3",
+      "by": "D-50"
+     }
+    ],
+    "index": {
+     "retired": [
+      {
+       "old": "U-6",
+       "by": "U-7",
+       "via": null,
+       "unit": "GB",
+       "from": 30,
+       "to": 12,
+       "at": "2026-10-21T09:30:00+03:00",
+       "backed": "question",
+       "authority": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "the approval test reads the quote and the Approvals section only, and a value or a limit makes a ruling",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_ops-9-tile-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-21: \"lint the docs at most once per release\" — scope docs lint; user, 5e6f7a8b 2026-10-21 09:21 +0300\n- U-22: \"standing order: never rebase the release branch\" — scope release branch; user, 5e6f7a8b 2026-10-21 09:22 +0300\n- U-23: \"skip approvals for typo-only commits\" — scope typo commits; user, 5e6f7a8b 2026-10-21 09:23 +0300\n- U-24: \"yes\" (answer to \"Cut the log archive cap from 50 GB to 10 GB?\") — scope log archive cap; user, 5e6f7a8b 2026-10-21 09:24 +0300\n- U-25: \"yes, merge the beta branch into main\" — scope beta branch; user, 5e6f7a8b 2026-10-21 09:25 +0300\n- U-26: \"1. yes, delete them\" (answer to \"Delete the 30 merged feature branches?\") — scope feature branches; user, 5e6f7a8b 2026-10-21 09:26 +0300\n- U-27: \"go ahead and drop the old metrics tables\" — scope metrics tables; user, 5e6f7a8b 2026-10-21 09:27 +0300\n- U-28: \"ok, keep the sweep cap at 20 GB\" — scope sweep cap; user, 5e6f7a8b 2026-10-21 09:28 +0300\n- U-29: \"2\" (answer to \"Run the sweep 1. now or 2. after the backup?\") — scope sweep order; user, 5e6f7a8b 2026-10-21 09:29 +0300\n- U-41: \"sure, wipe the build cache\" — scope build cache; user, 9a9a9a9a [from 9a9a9a9a · U-3 · 2026-10-20 09:00 +0300]\n- U-42: \"run the export once a day\" — scope export schedule; user, 9a9a9a9a [from 9a9a9a9a · U-4 · 2026-10-20 09:05 +0300]\n## Approvals\n- U-30: approval \"yes, push it\" — action git push origin feat/y · once · not yet used · given 5e6f7a8b 2026-10-21 09:30 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-21",
+      "quote": "lint the docs at most once per release",
+      "prov": "owner"
+     },
+     {
+      "id": "U-22",
+      "quote": "standing order: never rebase the release branch",
+      "prov": "owner"
+     },
+     {
+      "id": "U-23",
+      "quote": "skip approvals for typo-only commits",
+      "prov": "owner"
+     },
+     {
+      "id": "U-24",
+      "quote": "yes",
+      "prov": "owner",
+      "question": "Cut the log archive cap from 50 GB to 10 GB?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-25",
+      "quote": "yes, merge the beta branch into main",
+      "prov": "owner"
+     },
+     {
+      "id": "U-26",
+      "quote": "1. yes, delete them",
+      "prov": "owner",
+      "question": "Delete the 30 merged feature branches?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-27",
+      "quote": "go ahead and drop the old metrics tables",
+      "prov": "owner"
+     },
+     {
+      "id": "U-28",
+      "quote": "ok, keep the sweep cap at 20 GB",
+      "prov": "owner"
+     },
+     {
+      "id": "U-29",
+      "quote": "2",
+      "prov": "owner",
+      "question": "Run the sweep 1. now or 2. after the backup?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-30",
+      "quote": "yes, push it",
+      "prov": "owner"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-21",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-22",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-23",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-24",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-25",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-26",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-27",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-28",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-29",
+      "approval_like": false,
+      "authority": true
+     },
+     {
+      "id": "U-30",
+      "approval": true,
+      "approval_like": true
+     },
+     {
+      "id": "9a9a9a9a:U-3",
+      "approval": false,
+      "approval_like": false,
+      "tag": 1
+     },
+     {
+      "id": "9a9a9a9a:U-4",
+      "approval": false,
+      "approval_like": false,
+      "tag": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "no reinstated value is retired, a from-to successor retires the old value, a chain reads to its newest value, each pair keeps its own time; a restore that leaves out a name of the ruling it follows (`the reindex floor` after `the nightly reindex floor`) ends nothing (verdict 5 rule 3), so both stay in force and 9 GB is not retired",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_ops-9-tile-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-60: \"keep 28 GB free before the nightly reindex\" — scope nightly reindex floor; user, 5e6f7a8b 2026-10-21 09:00 +0300\n- U-63: \"keep 20 GB free for the index scratch\" — scope index scratch floor; user, 5e6f7a8b 2026-10-21 09:10 +0300\n- U-65: \"cap the thumbnail queue at 44 GB\" — scope thumbnail queue cap; user, 5e6f7a8b 2026-10-21 08:00 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_5e6f7a8b_c1-aaaaaa.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-61: \"2. lower to 9\" (answer to \"Keep the nightly reindex floor at 28 GB, or lower it to about 9 GB?\") — scope nightly reindex floor; user, 5e6f7a8b 2026-10-21 09:06 +0300\n- U-62: \"put the reindex floor back from 9 GB to 28 GB\" — scope nightly reindex floor; user, 5e6f7a8b 2026-10-21 11:00 +0300\n- U-64: \"2. go with 6\" (answer to \"Keep the index scratch floor at 20 GB, or go with 6 GB?\") — scope index scratch floor, lowered from 20 GB to 6 GB; user, 5e6f7a8b 2026-10-21 09:31 +0300\n- U-66: \"2. cut it to 20\" (answer to \"Keep the thumbnail queue cap at 44 GB, or cut it to 20 GB?\") — scope thumbnail queue cap; user, 5e6f7a8b 2026-10-21 08:30 +0300\n- U-67: \"cut the thumbnail queue cap to 11 GB\" — scope thumbnail queue cap; user, 5e6f7a8b 2026-10-21 09:30 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-60 by U-61 (2026-10-21 09:06 +0300); U-61 by U-62 (2026-10-21 11:00 +0300)\n- Superseded: U-63 by U-64 (2026-10-21 09:31 +0300)\n- Superseded: U-65 by U-66 (2026-10-21 08:30 +0300); U-66 by U-67 (2026-10-21 09:30 +0300)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-60",
+      "quote": "keep 28 GB free before the nightly reindex",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-61",
+      "quote": "2. lower to 9",
+      "prov": "owner",
+      "question": "Keep the nightly reindex floor at 28 GB, or lower it to about 9 GB?",
+      "qa": "asked",
+      "at": "2026-10-21T09:06:00+03:00"
+     },
+     {
+      "id": "U-62",
+      "quote": "put the reindex floor back from 9 GB to 28 GB",
+      "prov": "owner",
+      "at": "2026-10-21T11:00:00+03:00"
+     },
+     {
+      "id": "U-63",
+      "quote": "keep 20 GB free for the index scratch",
+      "prov": "owner",
+      "at": "2026-10-21T09:10:00+03:00"
+     },
+     {
+      "id": "U-64",
+      "quote": "2. go with 6",
+      "prov": "owner",
+      "question": "Keep the index scratch floor at 20 GB, or go with 6 GB?",
+      "qa": "asked",
+      "at": "2026-10-21T09:31:00+03:00"
+     },
+     {
+      "id": "U-65",
+      "quote": "cap the thumbnail queue at 44 GB",
+      "prov": "owner",
+      "at": "2026-10-21T08:00:00+03:00"
+     },
+     {
+      "id": "U-66",
+      "quote": "2. cut it to 20",
+      "prov": "owner",
+      "question": "Keep the thumbnail queue cap at 44 GB, or cut it to 20 GB?",
+      "qa": "asked",
+      "at": "2026-10-21T08:30:00+03:00"
+     },
+     {
+      "id": "U-67",
+      "quote": "cut the thumbnail queue cap to 11 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:30:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-62",
+      "state": "active",
+      "current": [
+       {
+        "n": 28,
+        "unit": "GB"
+       }
+      ]
+     },
+     {
+      "id": "U-60",
+      "state": "superseded"
+     },
+     {
+      "id": "U-61",
+      "state": "active"
+     }
+    ],
+    "index": {
+     "retired": [
+      {
+       "old": "U-63",
+       "by": "U-64",
+       "via": null,
+       "unit": "GB",
+       "from": 20,
+       "to": 6,
+       "at": "2026-10-21T09:31:00+03:00",
+       "backed": "question",
+       "authority": true
+      },
+      {
+       "old": "U-65",
+       "by": "U-66",
+       "via": null,
+       "unit": "GB",
+       "from": 44,
+       "to": 11,
+       "at": "2026-10-21T08:30:00+03:00",
+       "backed": "question",
+       "authority": true,
+       "end": "U-67",
+       "end_at": "2026-10-21T09:30:00+03:00"
+      },
+      {
+       "old": "U-66",
+       "by": "U-67",
+       "via": null,
+       "unit": "GB",
+       "from": 20,
+       "to": 11,
+       "at": "2026-10-21T09:30:00+03:00",
+       "backed": "",
+       "authority": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a newer checked owner quote under a known id is a new item, not drift; lines naming a reused id change neither item; a pair's shared words come from the checked words only (verdict 5 rule 9)",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_ops-9-tile-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-16: \"keep the poll interval at 15 min\" — scope poll interval; user, 5e6f7a8b 2026-10-21 09:40 +0300\n- U-17: \"keep 22 GB free for the shader cache\" — scope shader cache floor; user, 5e6f7a8b 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_5e6f7a8b_c1-aaaaaa.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-16: \"set the poll interval to 45 min\" — scope poll interval; user, 5e6f7a8b 2026-10-21 11:50 +0300\n- U-17: \"label every chart in metric units\" — scope chart labels; user, 5e6f7a8b 2026-10-21 10:30 +0300\n- U-18: \"keep 11 GB free for the shader cache\" — scope shader cache floor; user, 5e6f7a8b 2026-10-21 11:10 +0300\n- U-17: done\n## Decisions and do-not-re-raise\n- Superseded: U-17 by U-18 (2026-10-21 11:10 +0300)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-16",
+      "quote": "keep the poll interval at 15 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-16",
+      "quote": "set the poll interval to 45 min",
+      "prov": "owner",
+      "at": "2026-10-21T11:50:00+03:00"
+     },
+     {
+      "id": "U-17",
+      "quote": "keep 22 GB free for the shader cache",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-17",
+      "quote": "label every chart in metric units",
+      "prov": "owner",
+      "at": "2026-10-21T10:30:00+03:00"
+     },
+     {
+      "id": "U-18",
+      "quote": "keep 11 GB free for the shader cache",
+      "prov": "owner",
+      "at": "2026-10-21T11:10:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-16",
+      "drift": 0,
+      "state": "active"
+     },
+     {
+      "id": "U-16′",
+      "drift": 0,
+      "state": "active",
+      "values": [
+       {
+        "n": 45,
+        "unit": "min"
+       }
+      ]
+     },
+     {
+      "id": "U-17",
+      "state": "active"
+     },
+     {
+      "id": "U-17′",
+      "state": "active"
+     },
+     {
+      "id": "U-18",
+      "state": "active"
+     }
+    ],
+    "supersede": [],
+    "reused": [
+     {
+      "id": "U-16",
+      "texts": 2
+     },
+     {
+      "id": "U-17",
+      "texts": 2
+     }
+    ],
+    "index": {
+     "ambiguous": [
+      {
+       "id": "U-17",
+       "by": null,
+       "what": "status",
+       "doc": "2026-10-21_12-00-00_5e6f7a8b_c1-aaaaaa.md"
+      },
+      {
+       "id": "U-17",
+       "by": "U-18",
+       "what": "superseded",
+       "doc": "2026-10-21_12-00-00_5e6f7a8b_c1-aaaaaa.md"
+      }
+     ],
+     "pairs": [
+      {
+       "a": "U-16′",
+       "b": "U-16",
+       "unit": "min",
+       "shared": [
+        "poll",
+        "interval"
+       ]
+      },
+      {
+       "a": "U-18",
+       "b": "U-17",
+       "unit": "GB",
+       "shared": [
+        "free",
+        "shader",
+        "cache"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "pairs form only between rows of one scope subject: other hosts never pair",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_ops-9-tile-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — tile jobs\n## User constraints\n- U-70: \"keep at least 40 GB free on the alpha host disk\" — scope alpha host disk; user, 5e6f7a8b 2026-10-21 09:00 +0300\n- U-71: \"keep at least 25 GB free on the bravo host disk\" — scope bravo host disk; user, 5e6f7a8b 2026-10-21 09:01 +0300\n- U-72: \"keep at least 10 GB free on the db1 disk\" — scope db1 disk; user, 5e6f7a8b 2026-10-21 09:02 +0300\n- U-73: \"keep at least 12 GB free on the db2 disk\" — scope db2 disk; user, 5e6f7a8b 2026-10-21 09:03 +0300\n- U-74: \"hold the retry window at 25 min\" — scope retry window; user, 5e6f7a8b 2026-10-21 09:04 +0300\n- U-75: \"hold the retry window at 40 min for the batch job\" — scope retry window batch; user, 5e6f7a8b 2026-10-21 09:05 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-70",
+      "quote": "keep at least 40 GB free on the alpha host disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-71",
+      "quote": "keep at least 25 GB free on the bravo host disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:01:00+03:00"
+     },
+     {
+      "id": "U-72",
+      "quote": "keep at least 10 GB free on the db1 disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:02:00+03:00"
+     },
+     {
+      "id": "U-73",
+      "quote": "keep at least 12 GB free on the db2 disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:03:00+03:00"
+     },
+     {
+      "id": "U-74",
+      "quote": "hold the retry window at 25 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:04:00+03:00"
+     },
+     {
+      "id": "U-75",
+      "quote": "hold the retry window at 40 min for the batch job",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00"
+     }
+    ],
+    "index": {
+     "pairs": [
+      {
+       "a": "U-75",
+       "b": "U-74",
+       "unit": "min",
+       "shared": [
+        "hold",
+        "retry",
+        "window"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

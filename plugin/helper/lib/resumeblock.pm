@@ -14,6 +14,8 @@ use warnings;
 use utf8;
 
 our $MAX_CHARS = 9500;
+# measured lines the last build's fit step cut (design §6.1: each delivery counts them)
+our $LAST_CUT = 0;
 our $SOFT_CHARS = 6500;
 # 0.1.3 resume-text A: the [resumed] line's fixed text, as resume.ts RESUMED_FALLBACK. The classic
 # SessionStart(compact) payload has no summary, and its copy is saved by PostCompact around the
@@ -58,8 +60,13 @@ sub build {
     push @tags, 'resumed' unless script_reader();
     my $max = 3000;
     my $text;
+    my %rul = rulings_tokens(sub => $a{sub}, fork_unknown => (eval { sessions::fork_unknown($a{sid}) } ? 1 : 0));
+    # 0.1.20 (design §3.2, I-34; with the rulings setting on): the fit names the measured lines it cuts
+    my $named = length $rul{rulings_words} && defined $store ? "<store> measure --sid $a{sid} --compact --all" : undef;
+    $LAST_CUT = 0;
+    my $all = $re;
     for (1 .. 12) {
-        $text = assemble::asset('res', \@tags, { session_id => $a{sid}, saved_copy => $a{saved_copy},
+        $text = assemble::asset('res', \@tags, { %rul, session_id => $a{sid}, saved_copy => $a{saved_copy},
                                                   measured_at => $a{measured_at} // util::iso(util::now()),
                                                   remeasure => $re, resume_line => $RESUMED_FALLBACK,
                                                   (defined $store ? (store => $store) : ()) },
@@ -67,10 +74,33 @@ sub build {
         last if length($text) <= $MAX_CHARS;
         $max -= 400;
         last if $max < 200;
-        $re = measure::cap([split /\n/, $re], $max);
+        # off: the earlier release's fit, byte for byte (each pass caps the last one's text)
+        $re = defined $named ? measure::cap([split /\n/, $all], $max, named => $named) : measure::cap([split /\n/, $re], $max);
     }
+    # design §6.1: the measured lines left out of the block (the measure's own cap and this fit)
+    $LAST_CUT = $re =~ /^\(\+([0-9]+) lines?(?: cut: [^\n]*)?\)\z/m ? 0 + $1 : 0;
     rc::emit('resume_block_over_soft', [nonce => $a{nonce}, chars => length($text)]) if length($text) > $SOFT_CHARS;
     return $text;
+}
+
+# 0.1.20 rulings pages (lib/rulingspages.pm): the two words of the block that name them, as the
+# mod's resume.ts rulingsTokens fills them. With the setting rulings_pages off (false), the 0.1.18
+# words byte for byte.
+our $RULINGS_WORDS = ' (words: the rulings pages)';
+our $SAVED_COPY_RULE = '; skip the saved copy';
+# the [handoff] line's read rule: any part the summary leaves to the handoff (lane 3, design §7.3)
+our $SEE_HANDOFF_ON = 'Before you act on a part the summary leaves to it (`see handoff`, an id range, a pointer), read that part there.';
+our $SEE_HANDOFF_OFF = 'Where the summary says `see handoff`, read that part there before you act on it.';
+# Verdict 3 DC3-12: a subagent's block (sub => 1) gets no pages, so it keeps the 0.1.18 words of
+# both (the [handoff] read rule follows the setting). Verdict 4 rule 10: so does the block of a fork
+# whose parent is not known (fork_unknown => 1): its pages cannot show the parent's rulings.
+sub rulings_tokens {
+    my (%a) = @_;
+    my $v = eval { rc::val('rulings_pages') };
+    my $on = !defined $v || $v ? 1 : 0;
+    my $pg = $on && !$a{sub} && !$a{fork_unknown} ? 1 : 0;
+    return (rulings_words => ($pg ? $RULINGS_WORDS : ''), saved_copy_rule => ($pg ? '' : $SAVED_COPY_RULE),
+            see_handoff => ($on ? $SEE_HANDOFF_ON : $SEE_HANDOFF_OFF));
 }
 
 # script_reader() -> 1 when a script reads this session's reply, so the block has no [resumed]
@@ -108,7 +138,8 @@ sub claim {
     my $f = "$d/resume-claimed/$nonce";
     util::mkdir_p("$d/resume-claimed");
     if (util::write_excl($f, "$channel\n", 0600)) {
-        rc::emit('resume_inject', [nonce => $nonce, channel => $channel, bytes => $o{bytes}, nonok_note => $o{nonok_note}]);
+        rc::emit('resume_inject', [nonce => $nonce, channel => $channel, bytes => $o{bytes}, nonok_note => $o{nonok_note},
+                                   (defined $o{cut} ? (cut => $o{cut}) : ())]);
         return ('CLAIMED');
     }
     # The winner creates the file, then writes its channel: a loser that reads in

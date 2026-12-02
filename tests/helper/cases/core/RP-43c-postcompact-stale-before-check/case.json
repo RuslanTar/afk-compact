@@ -1,0 +1,192 @@
+{
+ "id": "RP-43c",
+ "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: a PostCompact with no PreCompact before it whose check misses its deadline (test seams: a 60 ms deadline, a 400 ms delay inside an eval that swallows the alarm): the count file holds the stale mark, and the next compaction gets the 0.1.18 words.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the sorrel cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the plover notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the tansy testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1 PostCompact (no PreCompact): the summary files all three, the check misses",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# SORREL — export\n## Resume here (≤5 lines)\nStep 1: `make sorrel` — for \"run the sorrel export\"\n## User constraints\n- U-1: \"keep the sorrel cache cap at 7 GB\" — scope sorrel work; user, 11111111\n- U-2: \"write the plover notes in plain English\" — scope sorrel work; user, 11111111\n- U-3: \"answer the tansy testers in Dutch\" — scope sorrel work; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_CHECK_MS": "60",
+    "STORE_TEST_RULINGS_CHECK_DELAY_MS": "400"
+   }
+  },
+  {
+   "name": "C1 left the stale mark",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"stale\":true",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "C1 wrote no count",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"count\"",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 1
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "C2 PreCompact: no finished check, so the 0.1.18 words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:40:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  }
+ ]
+}

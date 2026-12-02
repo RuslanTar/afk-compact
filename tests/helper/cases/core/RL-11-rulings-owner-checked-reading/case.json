@@ -1,0 +1,1748 @@
+{
+ "id": "RL-11 (round 4, P1-P5: one owner-checked reading of a ruling)",
+ "note": "Invented rulings. (P2) An owner-checked row leaves force in one way only: a later owner-checked successor, not an approval, on its subject (shared subject words and, for values, a unit), named by a Superseded pair, a `superseded by` line or a D- row because of it; status words, quotes of other owner words, unrelated, self, approval, older and other-unit successors, a D- row backed by the old row and a range with any failing pair leave it in force with `model says …`. (P1) A form (ask, approval), a section (Approvals), a prefix (D- with an owner claim) or a later filing never changes its tier, words, values or state; a later filing worded otherwise is a revision note; a [from]-tagged line of this session's own typing is this session's row; an unchecked question neither sets a value nor makes a limit, and a checked one gives a choice number its option's value. (5) Approval wordings stay approvals with an incidental only, stop, over or a value of a thing. (7, P5) Every owner claim, in any form, is indexed. (8) The pinned owner time decides order, the reinstated-value test and retired-line times, and an owner restatement after the successor keeps the row. (R3L-14) Pairs only between owner-checked rows. (Self-attack) A successor is a ruling by its own checked words (no question back, refusal, past mention, condition or narrowing) and shares two subject words; an owner question back and courtesy words are no ruling. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so the wordings with a named object, a place, a condition or a permission (`lgtm, tag the kiln release`, `you can force-push … whenever you need`, `standing: …`) now read as rulings.",
+ "steps": [
+  {
+   "name": "P2: an owner-checked row leaves force only by a later owner-checked successor on its subject; status words, other owner words, unrelated, self, approval, older, other-unit successors and a failing range leave it in force",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-1: \"never shrink the kiln log below 6 GB\" — scope kiln log floor; user, 7c8d9e0f 2026-10-21 09:10 +0300\n- U-2: \"label the glaze batches in French\" — scope glaze batch labels; user, 7c8d9e0f 2026-10-21 09:12 +0300\n- U-3: \"hold the cooling ramp at 40 min\" — scope cooling ramp; user, 7c8d9e0f 2026-10-21 09:14 +0300\n- U-4: \"keep the kiln door log for 9 days\" — scope kiln door log; user, 7c8d9e0f 2026-10-21 09:05 +0300\n- U-5: \"keep the frit sieve at size 40\" — scope frit sieve; user, 7c8d9e0f 2026-10-21 09:06 +0300\n- U-7: \"never stack the bisque trays\" — scope bisque trays; user, 7c8d9e0f 2026-10-21 09:07 +0300\n- U-8: \"never run the test kiln longer than 90 min\" — scope test kiln runs; user, 7c8d9e0f 2026-10-21 09:08 +0300\n- U-20: \"keep the slip tank at 30 percent\" — scope slip tank; user, 7c8d9e0f 2026-10-21 09:20 +0300\n- U-21: \"store the glaze cones dry\" — scope glaze cones; user, 7c8d9e0f 2026-10-21 09:21 +0300\n- U-22: \"wash the kiln shelves weekly\" — scope kiln shelves; user, 7c8d9e0f 2026-10-21 09:22 +0300\n- U-24: \"keep 30 GB free on the slab disk\" — scope slab disk floor; user, 7c8d9e0f 2026-10-21 09:24 +0300\n- U-26: \"keep the frit cache at 24 GB\" — scope frit cache; user, 7c8d9e0f 2026-10-21 09:26 +0300\n- U-28: \"keep 14 GB free for the bisque scratch\" — scope bisque scratch floor; user, 7c8d9e0f 2026-10-21 09:28 +0300\n- U-30: \"cap the glaze upload at 40 GB\" — scope glaze upload cap; user, 7c8d9e0f 2026-10-21 09:30 +0300\n- U-32: \"keep the slip mixer slow\" — scope slip mixer; user, 7c8d9e0f 2026-10-21 09:32 +0300\n- U-33: \"warm the drying room before noon\" — scope drying room; user, 7c8d9e0f\n- U-34: \"paint the tile racks grey\" — scope tile racks; user, 7c8d9e0f 2026-10-21 09:34 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_7c8d9e0f_c1-abcdef.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-1: closed \"fine\"\n- U-2: superseded \"hold the cooling ramp at 40 min\"\n- U-6: \"yes\" (answer to \"Shall I re-run the glaze lint now?\") — scope glaze lint run; user, 7c8d9e0f 2026-10-21 09:40 +0300\n- U-23: \"pin the kiln firmware to the June build\" — scope kiln firmware; user, 7c8d9e0f 2026-10-21 09:44 +0300\n- U-25: \"lower the slab disk floor to 10 GB\" — scope slab disk floor; user, 7c8d9e0f 2026-10-21 09:45 +0300\n- U-27: \"cut the frit cache to 8 GB\" — scope frit cache; user, 7c8d9e0f 2026-10-21 09:46 +0300\n- U-29: \"lower the bisque scratch floor to 5 GB\" — scope bisque scratch floor; user, 7c8d9e0f 2026-10-21 09:48 +0300\n- U-31: \"run the glaze upload for at most 25 min\" — scope glaze upload; user, 7c8d9e0f 2026-10-21 09:50 +0300\n- U-32: done — the mixer was replaced\n- U-33: closed\n- U-35: \"paint the tile racks green\" — scope tile racks; user, 7c8d9e0f 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\n- D-8: let the test kiln run 3 hours — because of U-8\n- D-9: bisque scratch at 5 GB — because of U-29\n- Superseded: U-4 by U-3 (2026-10-21 11:00 +0300); U-5 by U-5 (2026-10-21 11:00 +0300); U-7 by U-6 (2026-10-21 11:00 +0300)\n- Superseded: U-8 by D-8 (2026-10-21 11:00 +0300)\n- Superseded: U-20 to U-22 by U-23 (2026-10-21 11:00 +0300)\n- Superseded: U-25 by U-24 (2026-10-21 11:00 +0300)\n- Superseded: U-26 by U-27 (2026-10-21 11:00 +0300); U-28 by D-9 (2026-10-21 11:00 +0300)\n- Superseded: U-30 by U-31 (2026-10-21 11:00 +0300)\n- Superseded: U-34 by U-35 (2026-10-21 08:00 +0300)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-1",
+      "quote": "never shrink the kiln log below 6 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:10:00+03:00",
+      "last": "2026-10-21T09:10:00+03:00"
+     },
+     {
+      "id": "U-2",
+      "quote": "label the glaze batches in French",
+      "prov": "owner",
+      "at": "2026-10-21T09:12:00+03:00",
+      "last": "2026-10-21T09:12:00+03:00"
+     },
+     {
+      "id": "U-3",
+      "quote": "hold the cooling ramp at 40 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:14:00+03:00",
+      "last": "2026-10-21T09:14:00+03:00"
+     },
+     {
+      "id": "U-4",
+      "quote": "keep the kiln door log for 9 days",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00",
+      "last": "2026-10-21T09:05:00+03:00"
+     },
+     {
+      "id": "U-5",
+      "quote": "keep the frit sieve at size 40",
+      "prov": "owner",
+      "at": "2026-10-21T09:06:00+03:00",
+      "last": "2026-10-21T09:06:00+03:00"
+     },
+     {
+      "id": "U-7",
+      "quote": "never stack the bisque trays",
+      "prov": "owner",
+      "at": "2026-10-21T09:07:00+03:00",
+      "last": "2026-10-21T09:07:00+03:00"
+     },
+     {
+      "id": "U-8",
+      "quote": "never run the test kiln longer than 90 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:08:00+03:00",
+      "last": "2026-10-21T09:08:00+03:00"
+     },
+     {
+      "id": "U-20",
+      "quote": "keep the slip tank at 30 percent",
+      "prov": "owner",
+      "at": "2026-10-21T09:20:00+03:00",
+      "last": "2026-10-21T09:20:00+03:00"
+     },
+     {
+      "id": "U-21",
+      "quote": "store the glaze cones dry",
+      "prov": "owner",
+      "at": "2026-10-21T09:21:00+03:00",
+      "last": "2026-10-21T09:21:00+03:00"
+     },
+     {
+      "id": "U-22",
+      "quote": "wash the kiln shelves weekly",
+      "prov": "owner",
+      "at": "2026-10-21T09:22:00+03:00",
+      "last": "2026-10-21T09:22:00+03:00"
+     },
+     {
+      "id": "U-23",
+      "quote": "pin the kiln firmware to the June build",
+      "prov": "owner",
+      "at": "2026-10-21T09:44:00+03:00",
+      "last": "2026-10-21T09:44:00+03:00"
+     },
+     {
+      "id": "U-24",
+      "quote": "keep 30 GB free on the slab disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:24:00+03:00",
+      "last": "2026-10-21T09:24:00+03:00"
+     },
+     {
+      "id": "U-25",
+      "quote": "lower the slab disk floor to 10 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:45:00+03:00",
+      "last": "2026-10-21T09:45:00+03:00"
+     },
+     {
+      "id": "U-26",
+      "quote": "keep the frit cache at 24 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:26:00+03:00",
+      "last": "2026-10-21T09:26:00+03:00"
+     },
+     {
+      "id": "U-27",
+      "quote": "cut the frit cache to 8 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:46:00+03:00",
+      "last": "2026-10-21T09:46:00+03:00"
+     },
+     {
+      "id": "U-28",
+      "quote": "keep 14 GB free for the bisque scratch",
+      "prov": "owner",
+      "at": "2026-10-21T09:28:00+03:00",
+      "last": "2026-10-21T09:28:00+03:00"
+     },
+     {
+      "id": "U-29",
+      "quote": "lower the bisque scratch floor to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:48:00+03:00",
+      "last": "2026-10-21T09:48:00+03:00"
+     },
+     {
+      "id": "U-30",
+      "quote": "cap the glaze upload at 40 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:30:00+03:00",
+      "last": "2026-10-21T09:30:00+03:00"
+     },
+     {
+      "id": "U-31",
+      "quote": "run the glaze upload for at most 25 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:50:00+03:00",
+      "last": "2026-10-21T09:50:00+03:00"
+     },
+     {
+      "id": "U-32",
+      "quote": "keep the slip mixer slow",
+      "prov": "owner",
+      "at": "2026-10-21T09:32:00+03:00",
+      "last": "2026-10-21T09:32:00+03:00"
+     },
+     {
+      "id": "U-34",
+      "quote": "paint the tile racks grey",
+      "prov": "owner",
+      "at": "2026-10-21T09:34:00+03:00",
+      "last": "2026-10-21T09:34:00+03:00"
+     },
+     {
+      "id": "U-35",
+      "quote": "paint the tile racks green",
+      "prov": "owner",
+      "at": "2026-10-21T09:55:00+03:00",
+      "last": "2026-10-21T09:55:00+03:00"
+     },
+     {
+      "id": "U-6",
+      "quote": "yes",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00",
+      "question": "Shall I re-run the glaze lint now?",
+      "qa": "asked"
+     },
+     {
+      "id": "U-1",
+      "quote": "fine",
+      "prov": "owner",
+      "at": "2026-10-21T08:50:00+03:00",
+      "last": "2026-10-21T08:50:00+03:00"
+     },
+     {
+      "id": "U-2",
+      "quote": "hold the cooling ramp at 40 min",
+      "prov": "owner",
+      "at": "2026-10-21T09:14:00+03:00",
+      "last": "2026-10-21T09:14:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-1",
+      "state": "active",
+      "oc": 1,
+      "authority": true
+     },
+     {
+      "id": "U-1′",
+      "approval_like": true,
+      "ruling": false
+     },
+     {
+      "id": "U-2",
+      "state": "active"
+     },
+     {
+      "id": "U-2′",
+      "state": "active",
+      "ruling": true
+     },
+     {
+      "id": "U-4",
+      "state": "active",
+      "said": "superseded by U-3"
+     },
+     {
+      "id": "U-5",
+      "state": "active",
+      "said": "superseded by U-5"
+     },
+     {
+      "id": "U-7",
+      "state": "active",
+      "said": "superseded by U-6"
+     },
+     {
+      "id": "U-8",
+      "state": "active",
+      "said": "superseded by D-8"
+     },
+     {
+      "id": "U-20",
+      "state": "active"
+     },
+     {
+      "id": "U-21",
+      "state": "active"
+     },
+     {
+      "id": "U-22",
+      "state": "active"
+     },
+     {
+      "id": "U-24",
+      "state": "active"
+     },
+     {
+      "id": "U-25",
+      "state": "active",
+      "said": "superseded by U-24"
+     },
+     {
+      "id": "U-26",
+      "state": "superseded",
+      "by": "U-27"
+     },
+     {
+      "id": "U-28",
+      "state": "superseded",
+      "by": "D-9"
+     },
+     {
+      "id": "U-30",
+      "state": "active",
+      "said": "superseded by U-31"
+     },
+     {
+      "id": "U-32",
+      "state": "active",
+      "said": "done"
+     },
+     {
+      "id": "U-33",
+      "state": "closed",
+      "oc": null
+     },
+     {
+      "id": "U-34",
+      "state": "superseded",
+      "by": "U-35"
+     }
+    ],
+    "index": {
+     "retired": [
+      {
+       "old": "U-26",
+       "by": "U-27",
+       "via": null,
+       "unit": "GB",
+       "from": 24,
+       "to": 8,
+       "at": "2026-10-21T09:46:00+03:00",
+       "backed": "",
+       "authority": true
+      },
+      {
+       "old": "U-28",
+       "by": "D-9",
+       "via": "U-29",
+       "unit": "GB",
+       "from": 14,
+       "to": 5,
+       "at": "2026-10-21T09:48:00+03:00",
+       "backed": "",
+       "authority": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "P1: a form, a prefix, a section or a later filing never changes an owner-checked row: its line stays the first filed, a revision is a note, [from] tags on this session's own typing do not move it, and an unchecked question neither sets a value nor makes a limit",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-40: \"never trim the kiln spool below 14 GB\" — scope kiln spool floor; user, 7c8d9e0f 2026-10-21 09:40 +0300\n- U-41: ask \"re-glaze the blue tiles\" — status open\n- U-43: approval \"never stack more than 6 kiln shelves\" — scope kiln shelves; user, 7c8d9e0f 2026-10-21 09:43 +0300\n- U-44: \"keep the glaze cache at 9 GB\" — scope glaze cache floor; user, 7c8d9e0f 2026-10-21 09:44 +0300\n- U-45: \"keep the slab cache at 12 GB\" — scope slab cache floor; user, 7c8d9e0f 2026-10-21 09:45 +0300\n- U-46: \"sweep the kiln room daily\" — scope kiln room; user, 7c8d9e0f 2026-10-21 09:46 +0300 [from 22222222 · U-46 · 2026-10-20 18:00 +0300]\n- U-49: \"dust the frit bins\" — scope frit bins; user, 22222222 [from 22222222 · U-5 · 2026-10-20 18:00 +0300]\n- U-47: \"2\" (answer to \"Keep the kiln spool cap at 20 GB (1) or raise it to 90 GB (2)?\") — scope kiln spool cap; user, 7c8d9e0f 2026-10-21 09:47 +0300\n- U-48: \"2\" (answer to \"Kiln spool cap: 1. keep it at 50 GB 2. cut it to 20 GB\") — scope kiln spool cap; user, 7c8d9e0f 2026-10-21 09:48 +0300\n## Approvals\n- U-42: \"keep the kiln door shut below 200 degrees\" — scope kiln door; user, 7c8d9e0f 2026-10-21 09:42 +0300\n## Decisions and do-not-re-raise\n- D-140: \"keep the glaze mill under 3 GB of swap\" — scope glaze mill swap; user, 7c8d9e0f 2026-10-21 09:50 +0300\n- X-141: rejected \"use the red glaze palette\" — because the owner chose green (agent)\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_7c8d9e0f_c1-abcdef.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-40: ask \"never trim the kiln spool below 14 GB\" — status done\n- U-41: ask \"re-glaze the blue tiles\" — status done\n- U-43: used 2026-10-21 10:30 +0300\n- U-44: \"keep the glaze cache at 9 GB\" — scope glaze cache on the east kiln only, expired after the spring firing; user, 7c8d9e0f 2026-10-21 09:44 +0300\n- U-45: \"keep the slab cache at 12 GB\" — scope slab cache floor, lowered from 12 GB to 3 GB; user, 7c8d9e0f 2026-10-21 09:45 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-40",
+      "quote": "never trim the kiln spool below 14 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-41",
+      "quote": "re-glaze the blue tiles",
+      "prov": "owner",
+      "at": "2026-10-21T09:41:00+03:00",
+      "last": "2026-10-21T09:41:00+03:00"
+     },
+     {
+      "id": "U-42",
+      "quote": "keep the kiln door shut below 200 degrees",
+      "prov": "owner",
+      "at": "2026-10-21T09:42:00+03:00",
+      "last": "2026-10-21T09:42:00+03:00"
+     },
+     {
+      "id": "U-43",
+      "quote": "never stack more than 6 kiln shelves",
+      "prov": "owner",
+      "at": "2026-10-21T09:43:00+03:00",
+      "last": "2026-10-21T09:43:00+03:00"
+     },
+     {
+      "id": "U-44",
+      "quote": "keep the glaze cache at 9 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:44:00+03:00",
+      "last": "2026-10-21T09:44:00+03:00"
+     },
+     {
+      "id": "U-45",
+      "quote": "keep the slab cache at 12 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:45:00+03:00",
+      "last": "2026-10-21T09:45:00+03:00"
+     },
+     {
+      "id": "U-46",
+      "quote": "sweep the kiln room daily",
+      "prov": "owner",
+      "at": "2026-10-21T09:46:00+03:00",
+      "last": "2026-10-21T09:46:00+03:00"
+     },
+     {
+      "id": "U-47",
+      "quote": "2",
+      "prov": "owner",
+      "at": "2026-10-21T09:47:00+03:00",
+      "last": "2026-10-21T09:47:00+03:00",
+      "question": "Keep the kiln spool cap at 20 GB (1) or raise it to 90 GB (2)?",
+      "qa": "unasked"
+     },
+     {
+      "id": "U-48",
+      "quote": "2",
+      "prov": "owner",
+      "at": "2026-10-21T09:48:00+03:00",
+      "last": "2026-10-21T09:48:00+03:00",
+      "question": "Kiln spool cap: 1. keep it at 50 GB 2. cut it to 20 GB",
+      "qa": "asked"
+     },
+     {
+      "id": "D-140",
+      "quote": "keep the glaze mill under 3 GB of swap",
+      "prov": "owner",
+      "at": "2026-10-21T09:50:00+03:00",
+      "last": "2026-10-21T09:50:00+03:00"
+     },
+     {
+      "id": "X-141",
+      "quote": "use the red glaze palette",
+      "prov": "owner",
+      "at": "2026-10-21T09:51:00+03:00",
+      "last": "2026-10-21T09:51:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-40",
+      "state": "active",
+      "kind": "constraint",
+      "ruling": true,
+      "doc": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "rev": {
+       "doc": "2026-10-21_12-00-00_7c8d9e0f_c1-abcdef.md",
+       "line": 3,
+       "date": "2026-10-21T12:00:00+03:00",
+       "text": "- U-40: ask \"never trim the kiln spool below 14 GB\" — status done"
+      }
+     },
+     {
+      "id": "U-41",
+      "state": "active",
+      "kind": "constraint",
+      "ruling": true,
+      "said": "open"
+     },
+     {
+      "id": "U-42",
+      "approval": false,
+      "ruling": true,
+      "limit_by": "value"
+     },
+     {
+      "id": "U-43",
+      "approval": false,
+      "ruling": true,
+      "state": "active",
+      "said": "used"
+     },
+     {
+      "id": "U-44",
+      "doc": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "values": [
+       {
+        "n": 9,
+        "unit": "GB"
+       }
+      ]
+     },
+     {
+      "id": "U-45",
+      "values": [
+       {
+        "n": 12,
+        "unit": "GB"
+       }
+      ],
+      "changes": []
+     },
+     {
+      "id": "U-46",
+      "ns": null,
+      "authority": true,
+      "ruling": true
+     },
+     {
+      "id": "22222222:U-5",
+      "ns": "22222222",
+      "authority": false
+     },
+     {
+      "id": "U-47",
+      "qa": "unasked",
+      "values": [],
+      "limit_by": "",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-48",
+      "qa": "asked",
+      "values": [
+       {
+        "n": 20,
+        "unit": "GB"
+       }
+      ],
+      "approval_like": false
+     },
+     {
+      "id": "D-140",
+      "ruling": true,
+      "authority": true
+     },
+     {
+      "id": "X-141",
+      "ruling": true
+     }
+    ],
+    "absent": [
+     "22222222:U-46"
+    ]
+   }
+  },
+  {
+   "name": "rule 5: approval wordings (assent words, permissions, short outward orders) are approvals even with an incidental only, stop, over or a value of a thing; a limit word or a value set makes a ruling",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-60: \"lgtm, tag the kiln release\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:00 +0300\n- U-61: \"sounds good, purge the stale glaze queue\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:01 +0300\n- U-62: \"ship the kiln hotfix\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:02 +0300\n- U-63: \"yes, restart only the web kilns\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:03 +0300\n- U-64: \"fine, rotate the kiln keys\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:04 +0300\n- U-65: \"yeah go ahead and rebase it\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:05 +0300\n- U-66: \"go for it\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:06 +0300\n- U-67: \"proceed with the kiln deploy\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:07 +0300\n- U-68: \"alright, wipe the glaze cache\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:08 +0300\n- U-69: \"yes, stop the staging kilns and redeploy\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:09 +0300\n- U-70: \"ok, merge it over the old kiln branch\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:10 +0300\n- U-71: \"yes, push the 2 GB kiln image to the mirror\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:11 +0300\n- U-72: \"you can force-push the kiln branch whenever you need\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:12 +0300\n- U-73: \"push the kiln branch to main, I approve\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:13 +0300\n- U-74: \"standing: restart the kiln poller any time\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:14 +0300\n- U-75: \"confirmed, rotate the kiln signing key\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:15 +0300\n- U-76: \"merge it\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:16 +0300\n- U-77: \"yes, and never fire the kiln on Fridays\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:17 +0300\n- U-78: \"go ahead, but cap the kiln rollout at 10%\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:18 +0300\n- U-79: \"ok, keep the glaze sweep at 20 GB\" — scope kiln release work; user, 7c8d9e0f 2026-10-21 10:19 +0300\n- U-80: \"1\" (answer to \"Delete the 30 merged kiln branches? 1. delete them 2. keep them\") — scope kiln branches; user, 7c8d9e0f 2026-10-21 10:40 +0300\n- U-81: \"yes\" (answer to \"Should I cap the kiln export at 40 GB?\") — scope kiln export cap; user, 7c8d9e0f 2026-10-21 10:41 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-60",
+      "quote": "lgtm, tag the kiln release",
+      "prov": "owner",
+      "at": "2026-10-21T10:00:00+03:00",
+      "last": "2026-10-21T10:00:00+03:00"
+     },
+     {
+      "id": "U-61",
+      "quote": "sounds good, purge the stale glaze queue",
+      "prov": "owner",
+      "at": "2026-10-21T10:01:00+03:00",
+      "last": "2026-10-21T10:01:00+03:00"
+     },
+     {
+      "id": "U-62",
+      "quote": "ship the kiln hotfix",
+      "prov": "owner",
+      "at": "2026-10-21T10:02:00+03:00",
+      "last": "2026-10-21T10:02:00+03:00"
+     },
+     {
+      "id": "U-63",
+      "quote": "yes, restart only the web kilns",
+      "prov": "owner",
+      "at": "2026-10-21T10:03:00+03:00",
+      "last": "2026-10-21T10:03:00+03:00"
+     },
+     {
+      "id": "U-64",
+      "quote": "fine, rotate the kiln keys",
+      "prov": "owner",
+      "at": "2026-10-21T10:04:00+03:00",
+      "last": "2026-10-21T10:04:00+03:00"
+     },
+     {
+      "id": "U-65",
+      "quote": "yeah go ahead and rebase it",
+      "prov": "owner",
+      "at": "2026-10-21T10:05:00+03:00",
+      "last": "2026-10-21T10:05:00+03:00"
+     },
+     {
+      "id": "U-66",
+      "quote": "go for it",
+      "prov": "owner",
+      "at": "2026-10-21T10:06:00+03:00",
+      "last": "2026-10-21T10:06:00+03:00"
+     },
+     {
+      "id": "U-67",
+      "quote": "proceed with the kiln deploy",
+      "prov": "owner",
+      "at": "2026-10-21T10:07:00+03:00",
+      "last": "2026-10-21T10:07:00+03:00"
+     },
+     {
+      "id": "U-68",
+      "quote": "alright, wipe the glaze cache",
+      "prov": "owner",
+      "at": "2026-10-21T10:08:00+03:00",
+      "last": "2026-10-21T10:08:00+03:00"
+     },
+     {
+      "id": "U-69",
+      "quote": "yes, stop the staging kilns and redeploy",
+      "prov": "owner",
+      "at": "2026-10-21T10:09:00+03:00",
+      "last": "2026-10-21T10:09:00+03:00"
+     },
+     {
+      "id": "U-70",
+      "quote": "ok, merge it over the old kiln branch",
+      "prov": "owner",
+      "at": "2026-10-21T10:10:00+03:00",
+      "last": "2026-10-21T10:10:00+03:00"
+     },
+     {
+      "id": "U-71",
+      "quote": "yes, push the 2 GB kiln image to the mirror",
+      "prov": "owner",
+      "at": "2026-10-21T10:11:00+03:00",
+      "last": "2026-10-21T10:11:00+03:00"
+     },
+     {
+      "id": "U-72",
+      "quote": "you can force-push the kiln branch whenever you need",
+      "prov": "owner",
+      "at": "2026-10-21T10:12:00+03:00",
+      "last": "2026-10-21T10:12:00+03:00"
+     },
+     {
+      "id": "U-73",
+      "quote": "push the kiln branch to main, I approve",
+      "prov": "owner",
+      "at": "2026-10-21T10:13:00+03:00",
+      "last": "2026-10-21T10:13:00+03:00"
+     },
+     {
+      "id": "U-74",
+      "quote": "standing: restart the kiln poller any time",
+      "prov": "owner",
+      "at": "2026-10-21T10:14:00+03:00",
+      "last": "2026-10-21T10:14:00+03:00"
+     },
+     {
+      "id": "U-75",
+      "quote": "confirmed, rotate the kiln signing key",
+      "prov": "owner",
+      "at": "2026-10-21T10:15:00+03:00",
+      "last": "2026-10-21T10:15:00+03:00"
+     },
+     {
+      "id": "U-76",
+      "quote": "merge it",
+      "prov": "owner",
+      "at": "2026-10-21T10:16:00+03:00",
+      "last": "2026-10-21T10:16:00+03:00"
+     },
+     {
+      "id": "U-77",
+      "quote": "yes, and never fire the kiln on Fridays",
+      "prov": "owner",
+      "at": "2026-10-21T10:17:00+03:00",
+      "last": "2026-10-21T10:17:00+03:00"
+     },
+     {
+      "id": "U-78",
+      "quote": "go ahead, but cap the kiln rollout at 10%",
+      "prov": "owner",
+      "at": "2026-10-21T10:18:00+03:00",
+      "last": "2026-10-21T10:18:00+03:00"
+     },
+     {
+      "id": "U-79",
+      "quote": "ok, keep the glaze sweep at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T10:19:00+03:00",
+      "last": "2026-10-21T10:19:00+03:00"
+     },
+     {
+      "id": "U-80",
+      "quote": "1",
+      "prov": "owner",
+      "at": "2026-10-21T10:40:00+03:00",
+      "last": "2026-10-21T10:40:00+03:00",
+      "question": "Delete the 30 merged kiln branches? 1. delete them 2. keep them",
+      "qa": "asked"
+     },
+     {
+      "id": "U-81",
+      "quote": "yes",
+      "prov": "owner",
+      "at": "2026-10-21T10:41:00+03:00",
+      "last": "2026-10-21T10:41:00+03:00",
+      "question": "Should I cap the kiln export at 40 GB?",
+      "qa": "asked"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-60",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-61",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-62",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-63",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-64",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-65",
+      "approval_like": true,
+      "ruling": false
+     },
+     {
+      "id": "U-66",
+      "approval_like": true,
+      "ruling": false
+     },
+     {
+      "id": "U-67",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-68",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-69",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-70",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-71",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-72",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-73",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-74",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-75",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-76",
+      "approval_like": true,
+      "ruling": false
+     },
+     {
+      "id": "U-77",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-78",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-79",
+      "approval_like": false,
+      "ruling": true
+     },
+     {
+      "id": "U-80",
+      "approval_like": false
+     },
+     {
+      "id": "U-81",
+      "approval_like": false,
+      "ruling": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule 7, P5: a U- line is a status line only when no quote in it is the owner's and it claims no owner; every owner claim, in any form, is indexed",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-90: Done builds stay archived: \"never purge a done kiln build\" — scope kiln build archive; user, 7c8d9e0f 2026-10-21 10:50 +0300\n- U-91: keep the glaze queue under 300 jobs — scope glaze queue; user 7c8d9e0f 2026-10-21 10:51 +0300\n- U-92: keep the slip queue under 80 jobs — scope slip queue; owner, 7c8d9e0f 2026-10-21 10:52 +0300\n- U-93: open the glaze queue only on weekdays — scope glaze queue; user, 7c8d9e0f\n- U-94: keep the kiln queue under 40 jobs (user, 2026-10-21 10:54 +0300)\n- U-95: «keep the tile queue under 20 jobs» — scope tile queue; user\n- U-96: closed — the run finished\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-90",
+      "quote": "never purge a done kiln build",
+      "prov": "owner",
+      "at": "2026-10-21T10:50:00+03:00",
+      "last": "2026-10-21T10:50:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-90",
+      "authority": true,
+      "state": "active",
+      "ruling": true
+     },
+     {
+      "id": "U-91",
+      "prov": "no_quote",
+      "state": "active"
+     },
+     {
+      "id": "U-92",
+      "prov": "no_quote",
+      "state": "active"
+     },
+     {
+      "id": "U-93",
+      "prov": "no_quote",
+      "state": "active"
+     },
+     {
+      "id": "U-94",
+      "prov": "no_quote",
+      "state": "active"
+     },
+     {
+      "id": "U-95",
+      "prov": "no_quote",
+      "state": "active"
+     },
+     {
+      "id": "U-96",
+      "state": "closed",
+      "text": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule 8: a model stamp never decides order, the reinstated-value test or a retired line's time; an owner restatement after the successor keeps the row",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-70: \"keep 30 GB free on the glaze disk\" — scope glaze disk floor; user, 7c8d9e0f 2026-10-21 09:30 +0300\n- U-71: \"lower the glaze disk floor from 30 GB to 10 GB\" — scope glaze disk floor; user, 7c8d9e0f 2026-10-21 09:40 +0300\n- U-72: \"put the glaze disk floor back from 10 GB to 30 GB\" — scope glaze disk floor; user, 7c8d9e0f 2026-10-21 09:35 +0300\n- U-73: \"keep the frit queue at 6 GB\" — scope frit queue; user, 7c8d9e0f 2026-10-21 08:00 +0300\n- U-74: \"cut the frit queue to 2 GB\" — scope frit queue; user, 7c8d9e0f 2026-10-21 09:50 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-70 by U-71 (2026-10-21 09:40 +0300)\n- Superseded: U-73 by U-74 (2026-10-21 09:50 +0300)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-70",
+      "quote": "keep 30 GB free on the glaze disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:30:00+03:00",
+      "last": "2026-10-21T09:30:00+03:00"
+     },
+     {
+      "id": "U-71",
+      "quote": "lower the glaze disk floor from 30 GB to 10 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-72",
+      "quote": "put the glaze disk floor back from 10 GB to 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:55:00+03:00",
+      "last": "2026-10-21T09:55:00+03:00"
+     },
+     {
+      "id": "U-73",
+      "quote": "keep the frit queue at 6 GB",
+      "prov": "owner",
+      "at": "2026-10-21T08:00:00+03:00",
+      "last": "2026-10-21T09:58:00+03:00"
+     },
+     {
+      "id": "U-74",
+      "quote": "cut the frit queue to 2 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:50:00+03:00",
+      "last": "2026-10-21T09:50:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-70",
+      "state": "superseded"
+     },
+     {
+      "id": "U-72",
+      "last": "2026-10-21T09:55:00+03:00",
+      "state": "active"
+     },
+     {
+      "id": "U-73",
+      "state": "active",
+      "said": "superseded by U-74"
+     }
+    ],
+    "index": {
+     "retired": []
+    }
+   }
+  },
+  {
+   "name": "R3L-14: a pair line sets only owner-checked rows side by side; its shared words come from the checked words only, never a scope (verdict 5 rule 9)",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-100: \"keep the kiln log at 6 GB\" — scope kiln log size; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-101: \"keep the kiln log at 4 GB on the spare disk\" — scope kiln log size; user, 7c8d9e0f 2026-10-21 09:05 +0300\n- U-102: \"keep the kiln log at 2 GB\" — scope kiln log size; user, 7c8d9e0f 2026-10-21 09:06 +0300\n## Decisions and do-not-re-raise\n- D-100: kiln log 1 GB — scope kiln log size; because the disk is small (agent)\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-100",
+      "quote": "keep the kiln log at 6 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-101",
+      "quote": "keep the kiln log at 4 GB on the spare disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00",
+      "last": "2026-10-21T09:05:00+03:00"
+     }
+    ],
+    "index": {
+     "pairs": [
+      {
+       "a": "U-101",
+       "b": "U-100",
+       "unit": "GB",
+       "shared": [
+        "kiln"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a successor is a ruling by its checked words (no question back, refusal, past mention, condition or narrowing) and shares two subject words: one shared word with a question naming the old value is another subject",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-120: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-121: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-122: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-123: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-124: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n- U-125: \"keep the hoist cable spool at 30 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_7c8d9e0f_c1-abcdef.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-111: \"should we cut the hoist cable spool to 8 GB?\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:31 +0300\n- U-112: \"don't cut the hoist cable spool to 8 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:32 +0300\n- U-113: \"we used to keep the hoist cable spool at 8 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:33 +0300\n- U-114: \"if the tide is high, cut the hoist cable spool to 8 GB\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:34 +0300\n- U-115: \"cut the hoist cable spool to 8 GB only for the night shift\" — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:35 +0300\n- U-116: \"2\" (answer to \"Hoist lamps: 1. keep 30 GB of logs 2. cut to 8 GB\") — scope hoist cable spool; user, 7c8d9e0f 2026-10-21 09:36 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-120 by U-111; U-121 by U-112; U-122 by U-113; U-123 by U-114; U-124 by U-115; U-125 by U-116\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-120",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-121",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-122",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-123",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-124",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-125",
+      "quote": "keep the hoist cable spool at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-111",
+      "quote": "should we cut the hoist cable spool to 8 GB?",
+      "prov": "owner",
+      "at": "2026-10-21T09:31:00+03:00",
+      "last": "2026-10-21T09:31:00+03:00"
+     },
+     {
+      "id": "U-112",
+      "quote": "don't cut the hoist cable spool to 8 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:32:00+03:00",
+      "last": "2026-10-21T09:32:00+03:00"
+     },
+     {
+      "id": "U-113",
+      "quote": "we used to keep the hoist cable spool at 8 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:33:00+03:00",
+      "last": "2026-10-21T09:33:00+03:00"
+     },
+     {
+      "id": "U-114",
+      "quote": "if the tide is high, cut the hoist cable spool to 8 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:34:00+03:00",
+      "last": "2026-10-21T09:34:00+03:00"
+     },
+     {
+      "id": "U-115",
+      "quote": "cut the hoist cable spool to 8 GB only for the night shift",
+      "prov": "owner",
+      "at": "2026-10-21T09:35:00+03:00",
+      "last": "2026-10-21T09:35:00+03:00"
+     },
+     {
+      "id": "U-116",
+      "quote": "2",
+      "prov": "owner",
+      "at": "2026-10-21T09:36:00+03:00",
+      "last": "2026-10-21T09:36:00+03:00",
+      "question": "Hoist lamps: 1. keep 30 GB of logs 2. cut to 8 GB",
+      "qa": "asked"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-120",
+      "state": "active"
+     },
+     {
+      "id": "U-121",
+      "state": "active"
+     },
+     {
+      "id": "U-122",
+      "state": "active"
+     },
+     {
+      "id": "U-123",
+      "state": "active"
+     },
+     {
+      "id": "U-124",
+      "state": "active"
+     },
+     {
+      "id": "U-125",
+      "state": "active"
+     },
+     {
+      "id": "U-111",
+      "ruling": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "owner courtesy words filed as a row are named, never shown as a ruling",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7c8d9e0f_kl-4-kiln-jobs.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# KL-4 — kiln jobs\n## User constraints\n- U-130: \"thanks, that looks great\" — scope kiln; user, 7c8d9e0f 2026-10-21 10:30 +0300\n- U-131: \"perfect, cheers\" — scope kiln; user, 7c8d9e0f 2026-10-21 10:31 +0300\n- U-132: \"keep the kiln log for 30 days\" — scope kiln log; user, 7c8d9e0f 2026-10-21 10:32 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-130",
+      "quote": "thanks, that looks great",
+      "prov": "owner",
+      "at": "2026-10-21T10:30:00+03:00",
+      "last": "2026-10-21T10:30:00+03:00"
+     },
+     {
+      "id": "U-131",
+      "quote": "perfect, cheers",
+      "prov": "owner",
+      "at": "2026-10-21T10:31:00+03:00",
+      "last": "2026-10-21T10:31:00+03:00"
+     },
+     {
+      "id": "U-132",
+      "quote": "keep the kiln log for 30 days",
+      "prov": "owner",
+      "at": "2026-10-21T10:32:00+03:00",
+      "last": "2026-10-21T10:32:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-130",
+      "oc": 1,
+      "ruling": false
+     },
+     {
+      "id": "U-131",
+      "oc": 1,
+      "ruling": false
+     },
+     {
+      "id": "U-132",
+      "ruling": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "self-attack set 5, P2: a value of a thing sets no value, a question typed without its mark is a question back, and an owner row's own `superseded by` names a successor that passes the same test",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_5e6f7a8b_gh-5-glasshouse.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# GH-5 — glasshouse\n## User constraints\n- U-201: \"keep the glasshouse mist log at 30 GB\" — scope glasshouse mist log; user, 5e6f7a8b 2026-10-21 09:00 +0300\n- U-203: \"keep the glasshouse drip log at 40 GB\" — scope glasshouse drip log; user, 5e6f7a8b 2026-10-21 09:01 +0300\n- U-205: ask \"keep the glasshouse lamp log at 50 GB\" — status open\n- U-207: ask \"keep the glasshouse fan log at 60 GB\" — status open\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_5e6f7a8b_c5-5e5e5e.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# GH-5 — glasshouse\n## User constraints\n- U-202: \"move the glasshouse mist log to the 6 GB disk\" — scope glasshouse mist log; user, 5e6f7a8b 2026-10-21 09:40 +0300\n- U-204: \"should we cut the glasshouse drip log to 4 GB.\" — scope glasshouse drip log; user, 5e6f7a8b 2026-10-21 09:41 +0300\n- U-206: \"cut the glasshouse lamp log to 5 GB\" — scope glasshouse lamp log; user, 5e6f7a8b 2026-10-21 09:42 +0300\n- U-208: \"paint the glasshouse fan blue\" — scope glasshouse fan; user, 5e6f7a8b 2026-10-21 09:43 +0300\n- U-205: ask \"keep the glasshouse lamp log at 50 GB\" — status superseded by U-206\n- U-207: ask \"keep the glasshouse fan log at 60 GB\" — status superseded by U-208\n## Decisions and do-not-re-raise\n- Superseded: U-201 by U-202\n- Superseded: U-203 by U-204\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-201",
+      "quote": "keep the glasshouse mist log at 30 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-203",
+      "quote": "keep the glasshouse drip log at 40 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:01:00+03:00",
+      "last": "2026-10-21T09:01:00+03:00"
+     },
+     {
+      "id": "U-205",
+      "quote": "keep the glasshouse lamp log at 50 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:02:00+03:00",
+      "last": "2026-10-21T09:02:00+03:00"
+     },
+     {
+      "id": "U-207",
+      "quote": "keep the glasshouse fan log at 60 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:03:00+03:00",
+      "last": "2026-10-21T09:03:00+03:00"
+     },
+     {
+      "id": "U-202",
+      "quote": "move the glasshouse mist log to the 6 GB disk",
+      "prov": "owner",
+      "at": "2026-10-21T09:38:00+03:00",
+      "last": "2026-10-21T09:38:00+03:00"
+     },
+     {
+      "id": "U-204",
+      "quote": "should we cut the glasshouse drip log to 4 GB.",
+      "prov": "owner",
+      "at": "2026-10-21T09:39:00+03:00",
+      "last": "2026-10-21T09:39:00+03:00"
+     },
+     {
+      "id": "U-206",
+      "quote": "cut the glasshouse lamp log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-208",
+      "quote": "paint the glasshouse fan blue",
+      "prov": "owner",
+      "at": "2026-10-21T09:41:00+03:00",
+      "last": "2026-10-21T09:41:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-201",
+      "state": "active",
+      "oc": 1,
+      "ruling": true
+     },
+     {
+      "id": "U-202",
+      "state": "active"
+     },
+     {
+      "id": "U-203",
+      "state": "active",
+      "oc": 1,
+      "ruling": true
+     },
+     {
+      "id": "U-204",
+      "oc": 1,
+      "ruling": false
+     },
+     {
+      "id": "U-205",
+      "state": "superseded",
+      "by": "U-206",
+      "said": null
+     },
+     {
+      "id": "U-206",
+      "state": "active",
+      "ruling": true
+     },
+     {
+      "id": "U-207",
+      "state": "active",
+      "oc": 1,
+      "ruling": true,
+      "said": "superseded by U-208"
+     }
+    ],
+    "index": {
+     "retired": [
+      {
+       "old": "U-205",
+       "by": "U-206",
+       "via": null,
+       "unit": "GB",
+       "from": 50,
+       "to": 5,
+       "at": "2026-10-21T09:40:00+03:00",
+       "backed": "",
+       "authority": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "self-attack set 6, P2 default deny: only a plain order in one clause, by a row that is a ruling, replaces; a hedge, a reported or opinion form, a modal or preposition opening, an exception, a second clause or ?! does not; P3: a bare value with no question is not checked",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_6f7a8b9c_bk-1-bakery.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# BK-1 — bakery\n## User constraints\n- U-400: \"keep the bakery oven log at 20 GB\" — scope bakery oven log; user, 6f7a8b9c 2026-10-21 09:00 +0300\n- U-402: \"keep the bakery proof log at 20 GB\" — scope bakery proof log; user, 6f7a8b9c 2026-10-21 09:01 +0300\n- U-404: \"keep the bakery flour log at 20 GB\" — scope bakery flour log; user, 6f7a8b9c 2026-10-21 09:02 +0300\n- U-406: \"keep the bakery sugar log at 20 GB\" — scope bakery sugar log; user, 6f7a8b9c 2026-10-21 09:03 +0300\n- U-408: \"keep the bakery yeast log at 20 GB\" — scope bakery yeast log; user, 6f7a8b9c 2026-10-21 09:04 +0300\n- U-410: \"keep the bakery crust log at 20 GB\" — scope bakery crust log; user, 6f7a8b9c 2026-10-21 09:05 +0300\n- U-412: \"keep the bakery dough log at 20 GB\" — scope bakery dough log; user, 6f7a8b9c 2026-10-21 09:06 +0300\n- U-414: \"keep the bakery glaze log at 20 GB\" — scope bakery glaze log; user, 6f7a8b9c 2026-10-21 09:07 +0300\n- U-416: \"keep the bakery icing log at 20 GB\" — scope bakery icing log; user, 6f7a8b9c 2026-10-21 09:08 +0300\n- U-418: \"keep the bakery scone log at 20 GB\" — scope bakery scone log; user, 6f7a8b9c 2026-10-21 09:09 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_6f7a8b9c_c6-6e6e6e.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# BK-1 — bakery\n## User constraints\n- U-401: \"perhaps cut the bakery oven log to 5 GB\" — scope bakery oven log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-403: \"they said cut the bakery proof log to 5 GB\" — scope bakery proof log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-405: \"I'd cut the bakery flour log to 5 GB\" — scope bakery flour log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-407: \"could the bakery sugar log be cut to 5 GB\" — scope bakery sugar log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-409: \"for the night shift, cut the bakery yeast log to 5 GB\" — scope bakery yeast log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-411: \"cut the bakery crust log to 5 GB except on holidays\" — scope bakery crust log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-413: \"leave the bakery dough log alone and cut the cake cache to 5 GB\" — scope bakery dough log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-415: \"cut the bakery glaze log to 5 GB?!\" — scope bakery glaze log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-419: \"cut the bakery scone log to 5 GB\" — scope bakery scone log; user, 6f7a8b9c 2026-10-21 09:40 +0300\n- U-430: \"20 GB\" — scope bakery oven floor; user, 6f7a8b9c 2026-10-21 09:30 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-400 by U-401\n- Superseded: U-402 by U-403\n- Superseded: U-404 by U-405\n- Superseded: U-406 by U-407\n- Superseded: U-408 by U-409\n- Superseded: U-410 by U-411\n- Superseded: U-412 by U-413\n- Superseded: U-414 by U-415\n- X-417: \"cut the bakery icing log to 5 GB\" — scope bakery icing log\n- Superseded: U-416 by X-417\n- Superseded: U-418 by U-419\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-400",
+      "quote": "keep the bakery oven log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-401",
+      "quote": "perhaps cut the bakery oven log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-402",
+      "quote": "keep the bakery proof log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:01:00+03:00",
+      "last": "2026-10-21T09:01:00+03:00"
+     },
+     {
+      "id": "U-403",
+      "quote": "they said cut the bakery proof log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-404",
+      "quote": "keep the bakery flour log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:02:00+03:00",
+      "last": "2026-10-21T09:02:00+03:00"
+     },
+     {
+      "id": "U-405",
+      "quote": "I'd cut the bakery flour log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-406",
+      "quote": "keep the bakery sugar log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:03:00+03:00",
+      "last": "2026-10-21T09:03:00+03:00"
+     },
+     {
+      "id": "U-407",
+      "quote": "could the bakery sugar log be cut to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-408",
+      "quote": "keep the bakery yeast log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:04:00+03:00",
+      "last": "2026-10-21T09:04:00+03:00"
+     },
+     {
+      "id": "U-409",
+      "quote": "for the night shift, cut the bakery yeast log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-410",
+      "quote": "keep the bakery crust log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00",
+      "last": "2026-10-21T09:05:00+03:00"
+     },
+     {
+      "id": "U-411",
+      "quote": "cut the bakery crust log to 5 GB except on holidays",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-412",
+      "quote": "keep the bakery dough log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:06:00+03:00",
+      "last": "2026-10-21T09:06:00+03:00"
+     },
+     {
+      "id": "U-413",
+      "quote": "leave the bakery dough log alone and cut the cake cache to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-414",
+      "quote": "keep the bakery glaze log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:07:00+03:00",
+      "last": "2026-10-21T09:07:00+03:00"
+     },
+     {
+      "id": "U-415",
+      "quote": "cut the bakery glaze log to 5 GB?!",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-416",
+      "quote": "keep the bakery icing log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:08:00+03:00",
+      "last": "2026-10-21T09:08:00+03:00"
+     },
+     {
+      "id": "X-417",
+      "quote": "cut the bakery icing log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-418",
+      "quote": "keep the bakery scone log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:09:00+03:00",
+      "last": "2026-10-21T09:09:00+03:00"
+     },
+     {
+      "id": "U-419",
+      "quote": "cut the bakery scone log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-430",
+      "quote": "20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:30:00+03:00",
+      "last": "2026-10-21T09:30:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-400",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-402",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-404",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-406",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-408",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-410",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-412",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-414",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-416",
+      "state": "superseded",
+      "oc": 1,
+      "by": "X-417"
+     },
+     {
+      "id": "U-418",
+      "state": "superseded",
+      "oc": 1
+     },
+     {
+      "id": "U-430",
+      "oc": 1,
+      "qa": "unasked"
+     }
+    ]
+   }
+  },
+  {
+   "name": "self-attack set 7, P2 default deny: a second sentence or clause (a semicolon, a parenthesis, a dash), a relayed or reported order, a statement, a reason, a time to come or a gerund opening does not replace; an emphasised verb does",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-10-21_10-00-00_7a8b9c0d_mu-1-museum.md",
+      "date": "2026-10-21T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# MU-1 — museum\n## User constraints\n- U-600: \"keep the museum vault log at 20 GB\" — scope museum vault log; user, 7a8b9c0d 2026-10-21 09:00 +0300\n- U-602: \"keep the museum gallery log at 20 GB\" — scope museum gallery log; user, 7a8b9c0d 2026-10-21 09:01 +0300\n- U-604: \"keep the museum plinth log at 20 GB\" — scope museum plinth log; user, 7a8b9c0d 2026-10-21 09:02 +0300\n- U-606: \"keep the museum archive log at 20 GB\" — scope museum archive log; user, 7a8b9c0d 2026-10-21 09:03 +0300\n- U-608: \"keep the museum curator log at 20 GB\" — scope museum curator log; user, 7a8b9c0d 2026-10-21 09:04 +0300\n- U-610: \"keep the museum exhibit log at 20 GB\" — scope museum exhibit log; user, 7a8b9c0d 2026-10-21 09:05 +0300\n- U-612: \"keep the museum lobby log at 20 GB\" — scope museum lobby log; user, 7a8b9c0d 2026-10-21 09:06 +0300\n- U-614: \"keep the museum kiosk log at 20 GB\" — scope museum kiosk log; user, 7a8b9c0d 2026-10-21 09:07 +0300\n- U-616: \"keep the museum atrium log at 20 GB\" — scope museum atrium log; user, 7a8b9c0d 2026-10-21 09:08 +0300\n- U-618: \"keep the museum foyer log at 20 GB\" — scope museum foyer log; user, 7a8b9c0d 2026-10-21 09:09 +0300\n## Decisions and do-not-re-raise\nnone\n"
+     },
+     {
+      "name": "2026-10-21_12-00-00_7a8b9c0d_c7-7e7e7e.md",
+      "date": "2026-10-21T12:00:00+03:00",
+      "kind": "copy",
+      "body": "# MU-1 — museum\n## User constraints\n- U-601: \"eventually cut the museum vault log to 5 GB\" — scope museum vault log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-603: \"Ann wants the museum gallery log cut to 5 GB\" — scope museum gallery log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-605: \"tomorrow cut the museum plinth log to 5 GB\" — scope museum plinth log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-607: \"cutting the museum archive log to 5 GB is fine\" — scope museum archive log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-609: \"cut the museum curator log to 5 GB. Keep the badge cache at 9 GB.\" — scope museum curator log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-611: \"cut the museum exhibit log to 5 GB; keep the badge cache at 9 GB\" — scope museum exhibit log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-613: \"cut the museum lobby log to 5 GB (for the west wing)\" — scope museum lobby log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-615: \"cut the museum kiosk log to 5 GB - just for the audit\" — scope museum kiosk log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-617: \"ask Ann to cut the museum atrium log to 5 GB\" — scope museum atrium log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n- U-619: \"**cut** the museum foyer log to 5 GB\" — scope museum foyer log; user, 7a8b9c0d 2026-10-21 09:40 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-600 by U-601\n- Superseded: U-602 by U-603\n- Superseded: U-604 by U-605\n- Superseded: U-606 by U-607\n- Superseded: U-608 by U-609\n- Superseded: U-610 by U-611\n- Superseded: U-612 by U-613\n- Superseded: U-614 by U-615\n- Superseded: U-616 by U-617\n- Superseded: U-618 by U-619\n"
+     }
+    ],
+    "pins": [
+     {
+      "id": "U-600",
+      "quote": "keep the museum vault log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:00:00+03:00",
+      "last": "2026-10-21T09:00:00+03:00"
+     },
+     {
+      "id": "U-601",
+      "quote": "eventually cut the museum vault log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-602",
+      "quote": "keep the museum gallery log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:01:00+03:00",
+      "last": "2026-10-21T09:01:00+03:00"
+     },
+     {
+      "id": "U-603",
+      "quote": "Ann wants the museum gallery log cut to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-604",
+      "quote": "keep the museum plinth log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:02:00+03:00",
+      "last": "2026-10-21T09:02:00+03:00"
+     },
+     {
+      "id": "U-605",
+      "quote": "tomorrow cut the museum plinth log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-606",
+      "quote": "keep the museum archive log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:03:00+03:00",
+      "last": "2026-10-21T09:03:00+03:00"
+     },
+     {
+      "id": "U-607",
+      "quote": "cutting the museum archive log to 5 GB is fine",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-608",
+      "quote": "keep the museum curator log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:04:00+03:00",
+      "last": "2026-10-21T09:04:00+03:00"
+     },
+     {
+      "id": "U-609",
+      "quote": "cut the museum curator log to 5 GB. Keep the badge cache at 9 GB.",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-610",
+      "quote": "keep the museum exhibit log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:05:00+03:00",
+      "last": "2026-10-21T09:05:00+03:00"
+     },
+     {
+      "id": "U-611",
+      "quote": "cut the museum exhibit log to 5 GB; keep the badge cache at 9 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-612",
+      "quote": "keep the museum lobby log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:06:00+03:00",
+      "last": "2026-10-21T09:06:00+03:00"
+     },
+     {
+      "id": "U-613",
+      "quote": "cut the museum lobby log to 5 GB (for the west wing)",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-614",
+      "quote": "keep the museum kiosk log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:07:00+03:00",
+      "last": "2026-10-21T09:07:00+03:00"
+     },
+     {
+      "id": "U-615",
+      "quote": "cut the museum kiosk log to 5 GB - just for the audit",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-616",
+      "quote": "keep the museum atrium log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:08:00+03:00",
+      "last": "2026-10-21T09:08:00+03:00"
+     },
+     {
+      "id": "U-617",
+      "quote": "ask Ann to cut the museum atrium log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     },
+     {
+      "id": "U-618",
+      "quote": "keep the museum foyer log at 20 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:09:00+03:00",
+      "last": "2026-10-21T09:09:00+03:00"
+     },
+     {
+      "id": "U-619",
+      "quote": "**cut** the museum foyer log to 5 GB",
+      "prov": "owner",
+      "at": "2026-10-21T09:40:00+03:00",
+      "last": "2026-10-21T09:40:00+03:00"
+     }
+    ],
+    "rows": [
+     {
+      "id": "U-600",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-602",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-604",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-606",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-608",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-610",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-612",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-614",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-616",
+      "state": "active",
+      "oc": 1
+     },
+     {
+      "id": "U-618",
+      "state": "superseded",
+      "oc": 1
+     }
+    ]
+   }
+  }
+ ]
+}

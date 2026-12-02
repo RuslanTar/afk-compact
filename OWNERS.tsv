@@ -73,6 +73,9 @@ plugin/helper/cmd/usage.*	core
 plugin/helper/cmd/{trial-measure,trial-save}.*	core
 # Restart on update: the helper's restart command.
 plugin/helper/cmd/restart.*	core
+# The rulings index: `rulings show|index|check` and its alias `ledger` (lib/rulings.pm, lib/idrange.pm).
+plugin/helper/cmd/ledger.*	core
+plugin/helper/cmd/rulings.*	core
 # 0.1.2 visible defaults and the settings writer: settings show, set and reset (lib/settings_write.pm, lib/settings_reset.pm).
 plugin/helper/cmd/settings.*	core
 plugin/helper/cmd/{begin,stamp,evidence,publish,locate,inventory,heal-check,verify,restore-evidence,stash,lane,pin,receipt,risk}.*	skills

@@ -21,7 +21,7 @@ sub lines {
         return \@out;
     }
     my $mode = $watch::alerts::DELIVERY eq 'status-only'
-             ? 'alerts are shown here only (Stop delivery waits for a delivery probe)'
+             ? 'alerts are shown here only (Stop delivery waits for a delivery probe), but A-30 and A-31, shown once at a Stop too'
              : 'alerts are shown at the next Stop and here';
     push @out, "Watcher: shadow; $mode";
     push @out, q(Watcher: the watcher setting is not true or false; it counts as true) if $ctx->{settings}{watcher_unknown};
@@ -63,6 +63,7 @@ sub lines {
 #   ok: 5/5 compactions saved this session, no open alerts
 #   attention: 2 open alerts (A-01, A-05); 4/5 compactions saved this session
 my $SAVED = qr/\A(?:saved|unattributed|late|exists)\z/;
+our @RULINGS_RULES = qw(A-09 A-30 A-31);
 sub verdict {
     my ($ctx) = @_;
     watch::ctx::init($ctx);
@@ -99,7 +100,11 @@ sub verdict {
     my $copies = @rolls ? sprintf('%d/%d compactions saved %s', $saved, scalar @rolls, $scope) : "no compactions $scope";
     return "ok: $copies, no open alerts" if !$n && $saved == @rolls;
     return "attention: $copies, no open alerts" unless $n;
-    return sprintf('attention: %d open alert%s (%s); %s', $n, ($n == 1 ? '' : 's'), join(', ', sort keys %open), $copies);
+    # 0.1.20 (owner-rulings design §6.2): a ledger loss (A-09) or a rulings alert (A-30, A-31) is named
+    # first, so the verdict says what is at stake, not only how many alerts are open
+    my @rul = grep { $open{$_} } @RULINGS_RULES;
+    my $lead = @rul ? 'rulings at risk (' . join(', ', @rul) . '); ' : '';
+    return sprintf('attention: %s%d open alert%s (%s); %s', $lead, $n, ($n == 1 ? '' : 's'), join(', ', sort keys %open), $copies);
 }
 
 # The main and unattributed compaction rows of one rollup stream (precomputed ones and core's

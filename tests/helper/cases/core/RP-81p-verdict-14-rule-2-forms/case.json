@@ -1,0 +1,390 @@
+{
+ "id": "RP-81p",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's V11 case, count 4 (2 before the rule). Control (passes before the rule too, named by VERDICT-14 section 7): GS rules 6 GB; PS (fork of GS) rules 9 GB (successor) and avocet; then a GS typed row after PS rows; PS reply",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"keep the dotterel shards under 6 GB\" — user, 11111111 2026-10-21 08:00 +0300\n- U-6: \"keep the dotterel shards under 9 GB\" — user, 11111111 2026-10-21 08:02 +0300\n- U-7: \"never compress the avocet logs\" — user, 11111111 2026-10-21 08:04 +0300\n- Superseded: U-5 by U-6 (2026-10-21 08:02 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the dotterel shards under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the dotterel shards under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "never compress the avocet logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "u-16",
+       "message": {
+        "role": "user",
+        "content": "thanks"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:07:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "carry on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
+     "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
+     "^\\- U\\-6: \"keep the dotterel shards under 9 GB\" · said 2026\\-10\\-21 08:02 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"keep the dotterel shards under 6 GB\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
+     "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
+     "^\\- U\\-7: \"never compress the avocet logs\" · said 2026\\-10\\-21 08:04 · may be pasted or taken back; unverified$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^Not linked by the owner \\(check the scope before acting on either value\\):$",
+     "^\\- U\\-6 \\(9 GB\\) · U\\-5 \\(6 GB\\): dotterel, shards$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the juniper work.\n⟪$BRAND v1 n=18181818 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"keep the dotterel shards under 6 GB\" — user, 11111111 2026-10-21 08:00 +0300\n- U-6: \"keep the dotterel shards under 9 GB\" — user, 11111111 2026-10-21 08:02 +0300\n- U-7: \"never compress the avocet logs\" — user, 11111111 2026-10-21 08:04 +0300\n- Superseded: U-5 by U-6 (2026-10-21 08:02 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=18181818⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled [1-9][0-9]*$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

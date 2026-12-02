@@ -1,0 +1,213 @@
+{
+ "id": "RH-03 (rulings design §6.2: A-30, notices while the user is away, scripted sessions, the status health line and verdict)",
+ "note": "The at-risk limit U-61 is held by this summary only inside a range and its page is never found delivered: after two main Stops a ruling_id_only row raises A-30. A Stop while the user typed nothing for over five minutes delivers A-30 and A-31 marked `away`; the next prompt shows them once more as a message to the user, and never again. A scripted session (`claude -p`) gets no Stop output. `status` prints a health line (valid UTF-8) and a verdict that names the rulings alerts. Round 8 (verdict 7 rule 3): the bare `ok` after the owner's own message counts (unfiled 2).",
+ "now": "2026-10-21T14:40:00+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-31-render-cache.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# OPS-31 — render cache\n## User constraints\n- U-61: \"3. drop it to 16\" (answer to \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\") — scope render cache floor; user, $SID8 2026-10-21 09:40 +0300\n- U-62: \"never purge the asset mirror\" — scope asset mirror; user, $SID8\n- U-63: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n## Decisions and do-not-re-raise\n- D-8: render cache floor 48 GB — because the bake step reads every asset (agent)\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n- Superseded: D-8 by D-9 (2026-10-21 09:41 +0300)\n## Next steps\n- bake the assets\n\n⟪/$BRAND n=0b0b0b0b⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the render cache tuning; the render cache floor stays at 48 GB while the bake step runs.\n⟪$BRAND v1 n=7a7a7a7a s=main⟫\n# OPS-31 — render cache\n## Resume here (≤5 lines)\nStatus: working · Acuity: stable · State: tuning\nStep 1: `df -h /cache` — for \"check the cache\"\n## User constraints\n- U-61 to U-63: unchanged; see handoff\n## Decisions and do-not-re-raise\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n## Live state\nLast night's bake used 48 GB of cache.\n## Next steps\n1. `df -h /cache` — done when the floor is checked · todo\n⟪/$BRAND n=7a7a7a7a⟫\n"
+   },
+   "name": "PostCompact",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "a scripted session: rows, no output",
+   "env": {
+    "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"
+   },
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:30:00+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keeping the render cache floor at 48 GB for tonight.\"}]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "the second Stop decides A-30 and delivers both, away",
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "a30-[0-9a-f]{8}",
+     "a31-[0-9a-f]{8}"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "ruling_id_only",
+      "count": 1,
+      "fields": {
+       "id": "U-61"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_stop",
+      "count": 1,
+      "fields": {
+       "a30": 1,
+       "away": true
+      }
+     },
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 2
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/notice-again"
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "the next prompt shows them once more",
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"systemMessage\":\"$BRAND watcher \\(while you were away\\): ",
+     "a30-[0-9a-f]{8}",
+     "a31-[0-9a-f]{8}"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "notice_again",
+      "count": 1,
+      "fields": {
+       "shown": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "never a third time",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "systemMessage"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "no new notice",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "systemMessage"
+    ]
+   }
+  },
+  {
+   "name": "status: health line and verdict",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_utf8": true,
+    "stdout_has": [
+     "^attention: rulings at risk \\(A-30, A-31\\); ",
+     "^health: rulings 3 in force · 0 in full in the last summary · pages none · retired 1, said 1 time · unfiled 4 · shown only as an id 1$"
+    ]
+   }
+  }
+ ]
+}

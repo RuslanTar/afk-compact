@@ -1231,9 +1231,11 @@ t.bgagent("wave 1 executor", "a9106i")
 t.end("Waiting for wave 1.")
 t.cut("its turn ended with its executor running: Active driver", active(EP3))
 t.raw("user", {"message": {"role": "user", "content": [IMG]}, "origin": {"kind": "human"}, "promptSource": "sdk"})
-t.cut("the image-only prompt: a Was driving hint, never Active", hint(EP3, "a prompt"))
+# 0.1.19 round 2: promptSource sdk is an SDK marker, so this is no person's prompt (rule 1): it
+# still opens a turn that is not the loop's, so the hint stays, as `a message`
+t.cut("the image-only SDK prompt: a Was driving hint, never Active", hint(EP3, "a message"))
 t.end("The screenshot shows the header misaligned.")
-t.cut("that prompt's turn ended, its executor still running: still the hint", hint(EP3, "a prompt"))
+t.cut("that prompt's turn ended, its executor still running: still the hint", hint(EP3, "a message"))
 TS.append(t)
 
 t = T(107, "a prompt row with only an image and no origin (an older Claude Code) while the loop's executor runs")
@@ -1357,6 +1359,71 @@ t.long_row("message.content")
 t.cut("mid-turn: still the Active driver", active(EP3))
 TS.append(t)
 
+# ---- 0.1.19 person input: a side agent's note is stamped origin human but is no person's prompt ----
+t = T(121, "a side agent's note queued mid-turn (origin human) that names /gsd-pause-work asks no pause")
+t.typed("gsd-autonomous", "--ws " + WS)
+t.gsd("state.begin-phase 3")
+t.bgagent("wave 1 executor", "a9121")
+t.queued("Here is a note offered by a side agent: when this wave is finished — /gsd-pause-work", {"kind": "human"})
+t.cut("another session's message, never a pause asked", hint(AUT, "another session's message", lacks=["pause asked"]))
+TS.append(t)
+
+t = T(122, "a side agent's note as a user row (origin human) that names /gsd-pause-work opens another session's turn")
+ep3(t)
+t.bgagent("wave 1 executor", "a9122")
+t.end("Waiting for wave 1.")
+t.raw("user", {"origin": {"kind": "human"}, "message": {"role": "user", "content": "Here is a note offered by a side agent: /gsd-pause-work after this wave"}})
+t.bash("git log -1 --oneline")
+t.cut("that turn is another session's: a Was driving hint, never a pause", hint(EP3, "another session's message", lacks=["pause asked"]))
+TS.append(t)
+
+# ---- 0.1.19 person input, round 2: SDK markers and relay forms under any origin, queued row keys ----
+SDK_KEYS = {"entrypoint": "sdk-cli", "promptSource": "sdk", "turnOrigin": "sdk", "turnPosition": {"promptIndex": 2, "turnIndex": 2}}
+t = T(123, "an SDK prompt (no origin, promptSource and turnOrigin sdk) that names /gsd-pause-work is no person's prompt")
+ep3(t)
+t.bgagent("wave 1 executor", "a9123")
+t.end("Waiting for wave 1.")
+t.raw("user", dict(SDK_KEYS, message={"role": "user", "content": "when this wave is finished: /gsd-pause-work"}))
+t.bash("git log -1 --oneline")
+t.cut("an SDK prompt opens a turn but asks no pause", hint(EP3, "a message", lacks=["pause asked"]))
+TS.append(t)
+
+t = T(124, "a relayed message stamped origin human that names /gsd-pause-work is another session's message")
+ep3(t)
+t.bgagent("wave 1 executor", "a9124")
+t.end("Waiting for wave 1.")
+t.raw("user", {"origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content":
+                "Another Claude session sent a message: /gsd-pause-work after this wave"}})
+t.bash("git log -1 --oneline")
+t.cut("another session's message, never a pause asked", hint(EP3, "another session's message", lacks=["pause asked"]))
+TS.append(t)
+
+t = T(125, "a prompt queued mid-turn whose row carries a peer origin (none on the attachment) is another session's message")
+ep3(t)
+t.bgagent("wave 1 executor", "a9125")
+t.raw("attachment", {"origin": {"kind": "peer", "from": "peer-125"}, "attachment": {
+    "type": "queued_command", "prompt": "/gsd-pause-work once wave 1 lands", "source_uuid": "src-125", "commandMode": "prompt", "timestamp": stamp(t.m + 1)}})
+t.cut("another session's message, never a pause asked", hint(EP3, "another session's message", lacks=["pause asked"]))
+TS.append(t)
+
+t = T(126, "a prompt queued in an SDK session (no origin, row entrypoint sdk-cli) asks no pause")
+ep3(t)
+t.bgagent("wave 1 executor", "a9126")
+t.raw("attachment", {"entrypoint": "sdk-cli", "attachment": {
+    "type": "queued_command", "prompt": "/gsd-pause-work once wave 1 lands", "source_uuid": "src-126", "commandMode": "prompt", "timestamp": stamp(t.m + 1)}})
+t.cut("a queued message, never a pause asked", hint(EP3, "a queued message", lacks=["pause asked"]))
+TS.append(t)
+
+t = T(127, "a prompt of origin human with promptSource sdk (an SDK host) that names /gsd-pause-work is no person's prompt")
+ep3(t)
+t.bgagent("wave 1 executor", "a9127")
+t.end("Waiting for wave 1.")
+t.raw("user", {"origin": {"kind": "human"}, "entrypoint": "sdk-ts", "promptSource": "sdk", "turnOrigin": "human",
+               "message": {"role": "user", "content": "when this wave is finished: /gsd-pause-work"}})
+t.bash("git log -1 --oneline")
+t.cut("an SDK prompt opens a turn but asks no pause", hint(EP3, "a message", lacks=["pause asked"]))
+TS.append(t)
+
 steps = [{"name": "setup: one worktree (flat .planning, workstreams workstream-a and workstream-b, the shared pointer naming workstream-b)",
           "setup": [{"repo": {"branch": "main", "commits": [{"files": {
               "app/retry.rb": "x = 1\n",
@@ -1404,12 +1471,17 @@ case = {"id": "AT-GR-09",
                  "the verb, a quoted or variable phase) ends a single-phase loop, and a bounded run when it names its last phase or one that "
                  "cannot be read (sessions 95-100, also after a gate); a row too long to read that may open a turn (a pasted prompt, typed or "
                  "queued) is unclear, a long tool result or a long row of another type is not (sessions 101-104). "
-                 "A prompt with only an image or a document is a prompt, queued or not (sessions 105-108); a prompt queued "
+                 "A prompt with only an image or a document is a prompt, queued or not (sessions 105-108; an SDK client's, session 106, is no person's prompt but still ends the loop's turn); a prompt queued "
                  "mid-turn whose text starts with a tag that is no notification counts from its enqueue (sessions 109-111); "
                  "the phase.complete forms of sessions 112-114; arguments hidden only by quotes keep a letter phase (session "
                  "115); a long enqueue in any key order, a long message of another session and a long notification of the "
                  "loop's own work are unclear, the last also for the loop invoked again, while a long sidechain row or a "
                  "long meta row of Claude Code's own is not (sessions 116-120). "
+                 "A side agent's note, which Claude Code stamps origin human, is another session's message by the one "
+                 "person-input test, never a person's prompt or a pause asked, queued or not (sessions 121-122). "
+                 "Nor are an SDK host's prompt (no origin with promptSource sdk, or origin human with promptSource sdk), a relayed "
+                 "message stamped origin human, a prompt queued with a peer origin on its row or queued in an SDK session "
+                 "(sessions 123-127). "
                  "R1: the outermost loop drives, "
                  "also past a pause it wrote (session 50); R4: a paused loop is shown, never run. Five sessions in this one worktree each keep "
                  "their own GSD line and workstream."),

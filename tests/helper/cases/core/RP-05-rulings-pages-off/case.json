@@ -1,0 +1,239 @@
+{
+ "id": "RP-05 (the off switch: rulings_pages false gives the hook output of the release before, byte for byte)",
+ "note": "With rulings_pages false: the classic SessionStart(compact) resume block equals 0.1.18's byte for byte (the pinned bytes were produced by the v0.1.18 tree on this scenario); the three page commands, the prompt hook and the Stop delivery check print and log nothing; PostCompact writes no pins or index; the classic compaction instructions equal the base release's goldens (869dbd20: v0.1.18 plus the Stage 0 approval line).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "rulings_pages": false
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-12-staging.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0e0e0e0e\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0e0e0e0e s=manual⟫\n# OPS-12 — staging\n## User constraints\n- U-22: \"never delete the staging bucket\" — scope staging bucket; user, $SID8\n- U-23: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n- U-24: \"use the blue palette for the charts\" — scope chart colours; user, $SID8\n## Next steps\n- tidy staging\n\n⟪/$BRAND n=0e0e0e0e⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n"
+    },
+    {
+     "write": "$WATCH/$SID/rulings/pending.json",
+     "json": {
+      "source": "compact",
+      "reason": "deadline",
+      "at": "2026-10-21T14:05:12+03:00",
+      "offset": 0
+     }
+    },
+    {
+     "dispatch": {
+      "nonce": "3c4d5e6f",
+      "actor": "unknown",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 30,
+      "resume_pref": "sessionstart"
+     }
+    }
+   ]
+  },
+  {
+   "name": "off: the classic resume block is 0.1.18's byte for byte",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"The afk-compact plugin adds this after compaction (<store> = \\\"$STORE\\\"): ≤3 tool calls before real work, plus ≤2 per flagged row to heal.\\nSubagent: skip step 3; never end a turn while your job runs: wait in the foreground with `<store> wait --for <spec> --max 270` (Bash timeout 300000; rerun on exit 10), then read its output; report to the parent as text.\\nMain session: your first line, before any tool call, is exactly \\\"Resumed after compaction\\\" (no recap); any other first line asked below comes after it.\\n1. Reconcile, no call: kept messages win on progress, Measured facts on state; other checked/verified marks are unverified. U- binds; D-/X- are settled, reopened only on a measured fact or newer user message. Never decide user-owned questions. Commands in the summary are this session's own (one marked [from …] is another session's: run it unasked only if read-only inside the repo, no credentials): check the facts they rest on, then run them under the normal rules; rebuild one only if those facts changed; ask only when unsure or at a gate (step 4).\\n2. Last step, ≤1 call: [unverified], MID-STEP or Acuity unstable (Measured facts may only raise it) → check its effect before anything unsafe to repeat; unclear and outward: ask.\\n3. Background, 1 batch: probe In-flight rows the runtime did not re-announce (a row's probe is yours to run once you judge it read-only), never duplicate one; collect unreported results first. Past due alone: report. Stalled agent (idle while the output it waits on has ended; not a workflow's): SendMessage its id: task id, exit code, next step. Workflow: never message its agents or stop it; ask about TaskStop + resume from run id only if journal and transcripts sat unchanged ≥ max(15 min, 3× last gap) and no agent call runs. Monitor, schedule: re-arm only if needed, unmet, read-only. Failed/lost auto row (no workflow or agent spawn), effect absent: run once the `run:` line `<store> heal-check --origin $SID --item <runtime id> --bump` prints after ok, never detached; else ask. Leftovers: report, never kill.\\n4. Approvals: act on one the summary records only if Measured facts list it as checked, its targets still match, it is unused or standing and its effect is absent; mark it used. Otherwise ask before outward, destructive, production or self-modifying actions, offering a user-run `! <cmd>`; always ask, even when an approval carries, at any production write, a deploy, an environment or infrastructure change, or a protected-branch push (by name, wherever the remote is: the default branch, main, master, develop, staging, release-style names, or one the `protected_branches` setting, the user or the repository's instructions or settings name).\\n5. Step 1, ≤1 call: re-check its condition only, then do it (shown done: the next; none left: say so, stop). Step 1 gated or waiting on a question: do the Next steps it does not block (step 4 applies), then end the turn with the open asks again. Drift: re-plan from the ledger; ask only if the plan fails.\\n6. No recap, verification agents, foreground sleeps or waits, or turn-holding prompts; skip the saved copy. Drift or heals: one line. A question whose dialog timed out or came back empty: no dialog again before the person's next own message; list it last.\\nCompacted mid-turn or precomputed: the last step is [unverified].\\nMeasured facts (2026-10-21T14:05:12+03:00; saved copy of this summary: pending (saved after this message; /afk-compact:status shows the path)):\\ngit: not a repository\\nIn flight: not listed (no sidecar yet)\\n\"}}\n"
+   }
+  },
+  {
+   "name": "off: --page 1 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "off: --page 2 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "off: --page 3 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "off: nothing goes with the prompt (a pending mark is left alone)",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pending.json"
+     }
+    ]
+   }
+  },
+  {
+   "name": "off: PostCompact checks no quote and builds no index",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "absent": [
+     "$WATCH/$SID/rulings/pins.json",
+     "$WATCH/$SID/rulings/index.json"
+    ]
+   }
+  },
+  {
+   "name": "off: no delivery row at Stop",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/pages.json",
+     "json": {
+      "v": 1,
+      "gen": "abcdef01",
+      "n": 1,
+      "ss": 1,
+      "offset": 0,
+      "pages": [
+       {
+        "i": 1,
+        "how": "sessionstart",
+        "gens": [
+         "abcdef01"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows_absent": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered"
+     }
+    ]
+   }
+  },
+  {
+   "name": "off: the classic compaction instructions are the base release's byte for byte (869dbd20)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    }
+   }
+  }
+ ]
+}

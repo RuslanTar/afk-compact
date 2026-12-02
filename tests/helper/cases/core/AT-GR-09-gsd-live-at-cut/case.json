@@ -1,7 +1,7 @@
 {
  "id": "AT-GR-09",
  "sid": "00000001-0009-4000-8000-000000000001",
- "note": "Written by gen.py in this folder (python3 gen.py case.json): edit that, not this file. The live rule: the imperative `Active driver` line only while the loop is clearly live at the cut: one of its own steps (its skill, a gsd-execute-phase it invoked, its gsd-tools run) is mid-turn, or an agent, workflow or teammate it launched still runs (a single-phase loop's own code-review or validate gate gives the hint, session 64; a background command, a monitor or a wake-up only names itself in the hint: a server it left running while it waits for the person, sessions 19, 72, 94; a teammate's idle notice is a notification, session 70); the `Was driving` hint in every other case: its turn ended, an interruption, a pause, a stop, a prompt of any kind (a prompt typed mid-turn, from its queue-operation enqueue to its queued_command delivery, a typed status look, /goal or /loop, this plugin's own skill, a shell command typed with !), another session's turn (a cross-session message, a teammate the loop did not start), an API error ending the turn, the session resumed in a new process. A quiet but live loop shown as a hint is accepted. The turn this plugin's checkpoint nudge closes is no stop only in the nudge's [continue] form as the hook adds it (its [halt] sentence wins), and only when that turn asks the user nothing (sessions 40-44, 63); an agent woken by SendMessage is not ended by its earlier run's crossed notification (session 46). A queued prompt ends the loop's live context at its enqueue, but not a prompt the session scheduled itself, and a pause asked still holds until the prompt is delivered (sessions 47, 48, 57, 59, 60, 62); Claude Code's notice that the person stopped background agents is a stop (sessions 58, 61). Arguments that cannot be shown and hold more than the parts a re-enter command keeps give the hint (sessions 66-69: the command would re-enter a wider run). A queued notification of the loop's own makes the next turn's opener the loop's only by its own sender (sessions 56, 73-75). Sessions 76-84 guard what planted bugs got past. A Bash command that names phase.complete in a form the gsd-tools parser does not read (through a variable, a flag before the verb, a quoted or variable phase) ends a single-phase loop, and a bounded run when it names its last phase or one that cannot be read (sessions 95-100, also after a gate); a row too long to read that may open a turn (a pasted prompt, typed or queued) is unclear, a long tool result or a long row of another type is not (sessions 101-104). A prompt with only an image or a document is a prompt, queued or not (sessions 105-108); a prompt queued mid-turn whose text starts with a tag that is no notification counts from its enqueue (sessions 109-111); the phase.complete forms of sessions 112-114; arguments hidden only by quotes keep a letter phase (session 115); a long enqueue in any key order, a long message of another session and a long notification of the loop's own work are unclear, the last also for the loop invoked again, while a long sidechain row or a long meta row of Claude Code's own is not (sessions 116-120). R1: the outermost loop drives, also past a pause it wrote (session 50); R4: a paused loop is shown, never run. Five sessions in this one worktree each keep their own GSD line and workstream.",
+ "note": "Written by gen.py in this folder (python3 gen.py case.json): edit that, not this file. The live rule: the imperative `Active driver` line only while the loop is clearly live at the cut: one of its own steps (its skill, a gsd-execute-phase it invoked, its gsd-tools run) is mid-turn, or an agent, workflow or teammate it launched still runs (a single-phase loop's own code-review or validate gate gives the hint, session 64; a background command, a monitor or a wake-up only names itself in the hint: a server it left running while it waits for the person, sessions 19, 72, 94; a teammate's idle notice is a notification, session 70); the `Was driving` hint in every other case: its turn ended, an interruption, a pause, a stop, a prompt of any kind (a prompt typed mid-turn, from its queue-operation enqueue to its queued_command delivery, a typed status look, /goal or /loop, this plugin's own skill, a shell command typed with !), another session's turn (a cross-session message, a teammate the loop did not start), an API error ending the turn, the session resumed in a new process. A quiet but live loop shown as a hint is accepted. The turn this plugin's checkpoint nudge closes is no stop only in the nudge's [continue] form as the hook adds it (its [halt] sentence wins), and only when that turn asks the user nothing (sessions 40-44, 63); an agent woken by SendMessage is not ended by its earlier run's crossed notification (session 46). A queued prompt ends the loop's live context at its enqueue, but not a prompt the session scheduled itself, and a pause asked still holds until the prompt is delivered (sessions 47, 48, 57, 59, 60, 62); Claude Code's notice that the person stopped background agents is a stop (sessions 58, 61). Arguments that cannot be shown and hold more than the parts a re-enter command keeps give the hint (sessions 66-69: the command would re-enter a wider run). A queued notification of the loop's own makes the next turn's opener the loop's only by its own sender (sessions 56, 73-75). Sessions 76-84 guard what planted bugs got past. A Bash command that names phase.complete in a form the gsd-tools parser does not read (through a variable, a flag before the verb, a quoted or variable phase) ends a single-phase loop, and a bounded run when it names its last phase or one that cannot be read (sessions 95-100, also after a gate); a row too long to read that may open a turn (a pasted prompt, typed or queued) is unclear, a long tool result or a long row of another type is not (sessions 101-104). A prompt with only an image or a document is a prompt, queued or not (sessions 105-108; an SDK client's, session 106, is no person's prompt but still ends the loop's turn); a prompt queued mid-turn whose text starts with a tag that is no notification counts from its enqueue (sessions 109-111); the phase.complete forms of sessions 112-114; arguments hidden only by quotes keep a letter phase (session 115); a long enqueue in any key order, a long message of another session and a long notification of the loop's own work are unclear, the last also for the loop invoked again, while a long sidechain row or a long meta row of Claude Code's own is not (sessions 116-120). A side agent's note, which Claude Code stamps origin human, is another session's message by the one person-input test, never a person's prompt or a pause asked, queued or not (sessions 121-122). Nor are an SDK host's prompt (no origin with promptSource sdk, or origin human with promptSource sdk), a relayed message stamped origin human, a prompt queued with a peer origin on its row or queued in an SDK session (sessions 123-127). R1: the outermost loop drives, also past a pause it wrote (session 50); R4: a paused loop is shown, never run. Five sessions in this one worktree each keep their own GSD line and workstream.",
  "tmp_base": "short",
  "now": "2026-10-26T14:05:12+03:00",
  "tz": "Etc/GMT-3",
@@ -33773,7 +33773,7 @@
    ]
   },
   {
-   "name": "session 106 (a prompt row with only an image (an SDK client's, no text block) while the loop's executor runs): the image-only prompt: a Was driving hint, never Active",
+   "name": "session 106 (a prompt row with only an image (an SDK client's, no text block) while the loop's executor runs): the image-only SDK prompt: a Was driving hint, never Active",
    "cwd": "$TMP/repo",
    "argv": [
     "measure",
@@ -33786,7 +33786,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a prompt.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
     ],
     "stdout_lacks": [
      "Active driver",
@@ -34012,7 +34012,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a prompt.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
     ],
     "stdout_lacks": [
      "Active driver",
@@ -37950,6 +37950,1535 @@
     "stdout_lacks": [
      "Was driving",
      "Paused driver"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 121",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/00000079-0009-4000-8000-000000000079.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90782",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-autonomous</command-message>\n<command-name>/gsd-autonomous</command-name>\n<command-args>--ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90783",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912101",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912101",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90784",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912101",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90785",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912102",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912102",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90786",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912102",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9121"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "00000079-0009-4000-8000-000000000079",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "attachment",
+       "uuid": "row-90787",
+       "version": "2.1.310",
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "Here is a note offered by a side agent: when this wave is finished — /gsd-pause-work",
+        "source_uuid": "src-3",
+        "commandMode": "prompt",
+        "origin": {
+         "kind": "human"
+        },
+        "timestamp": "2026-10-26T10:04:00.000Z"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 121 (a side agent's note queued mid-turn (origin human) that names /gsd-pause-work asks no pause): another session's message, never a pause asked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "00000079-0009-4000-8000-000000000079",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-autonomous --ws workstream-a \\(.*another session's message.*\\) · re-enter only if Step 1 belongs to it: /gsd-autonomous --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 122",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007a-0009-4000-8000-00000000007a.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90788",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90789",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912201",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912201",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90790",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912201",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90791",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912202",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912202",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90792",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912202",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9122"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90793",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_e9122_4",
+        "stop_reason": "end_turn",
+        "content": [
+         {
+          "type": "text",
+          "text": "Waiting for wave 1."
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:05:00.000Z",
+       "type": "user",
+       "uuid": "row-90794",
+       "version": "2.1.310",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": "Here is a note offered by a side agent: /gsd-pause-work after this wave"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90795",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912203",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912203",
+          "name": "Bash",
+          "input": {
+           "command": "git log -1 --oneline",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007a-0009-4000-8000-00000000007a",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "user",
+       "uuid": "row-90796",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912203",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 122 (a side agent's note as a user row (origin human) that names /gsd-pause-work opens another session's turn): that turn is another session's: a Was driving hint, never a pause",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007a-0009-4000-8000-00000000007a",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*another session's message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 123",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007b-0009-4000-8000-00000000007b.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90797",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90798",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912301",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912301",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90799",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912301",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90800",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912302",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912302",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90801",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912302",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9123"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90802",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_e9123_4",
+        "stop_reason": "end_turn",
+        "content": [
+         {
+          "type": "text",
+          "text": "Waiting for wave 1."
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:05:00.000Z",
+       "type": "user",
+       "uuid": "row-90803",
+       "version": "2.1.310",
+       "entrypoint": "sdk-cli",
+       "promptSource": "sdk",
+       "turnOrigin": "sdk",
+       "turnPosition": {
+        "promptIndex": 2,
+        "turnIndex": 2
+       },
+       "message": {
+        "role": "user",
+        "content": "when this wave is finished: /gsd-pause-work"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90804",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912303",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912303",
+          "name": "Bash",
+          "input": {
+           "command": "git log -1 --oneline",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007b-0009-4000-8000-00000000007b",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "user",
+       "uuid": "row-90805",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912303",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 123 (an SDK prompt (no origin, promptSource and turnOrigin sdk) that names /gsd-pause-work is no person's prompt): an SDK prompt opens a turn but asks no pause",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007b-0009-4000-8000-00000000007b",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 124",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007c-0009-4000-8000-00000000007c.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90806",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90807",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912401",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912401",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90808",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912401",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90809",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912402",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912402",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90810",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912402",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9124"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90811",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_e9124_4",
+        "stop_reason": "end_turn",
+        "content": [
+         {
+          "type": "text",
+          "text": "Waiting for wave 1."
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:05:00.000Z",
+       "type": "user",
+       "uuid": "row-90812",
+       "version": "2.1.310",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "message": {
+        "role": "user",
+        "content": "Another Claude session sent a message: /gsd-pause-work after this wave"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90813",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912403",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912403",
+          "name": "Bash",
+          "input": {
+           "command": "git log -1 --oneline",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007c-0009-4000-8000-00000000007c",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "user",
+       "uuid": "row-90814",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912403",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 124 (a relayed message stamped origin human that names /gsd-pause-work is another session's message): another session's message, never a pause asked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007c-0009-4000-8000-00000000007c",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*another session's message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 125",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007d-0009-4000-8000-00000000007d.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90815",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90816",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912501",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912501",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90817",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912501",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90818",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912502",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912502",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90819",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912502",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9125"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007d-0009-4000-8000-00000000007d",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "attachment",
+       "uuid": "row-90820",
+       "version": "2.1.310",
+       "origin": {
+        "kind": "peer",
+        "from": "peer-125"
+       },
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "/gsd-pause-work once wave 1 lands",
+        "source_uuid": "src-125",
+        "commandMode": "prompt",
+        "timestamp": "2026-10-26T10:04:00.000Z"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 125 (a prompt queued mid-turn whose row carries a peer origin (none on the attachment) is another session's message): another session's message, never a pause asked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007d-0009-4000-8000-00000000007d",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*another session's message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 126",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007e-0009-4000-8000-00000000007e.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90821",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90822",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912601",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912601",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90823",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912601",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90824",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912602",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912602",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90825",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912602",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9126"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007e-0009-4000-8000-00000000007e",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "attachment",
+       "uuid": "row-90826",
+       "version": "2.1.310",
+       "entrypoint": "sdk-cli",
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "/gsd-pause-work once wave 1 lands",
+        "source_uuid": "src-126",
+        "commandMode": "prompt",
+        "timestamp": "2026-10-26T10:04:00.000Z"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 126 (a prompt queued in an SDK session (no origin, row entrypoint sdk-cli) asks no pause): a queued message, never a pause asked",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007e-0009-4000-8000-00000000007e",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a queued message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
+    ]
+   }
+  },
+  {
+   "name": "setup: cut 1 of session 127",
+   "setup": [
+    {
+     "write": "$HOME/.claude/projects/-x/0000007f-0009-4000-8000-00000000007f.jsonl",
+     "jsonl": [
+      {
+       "permissionMode": "default",
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "type": "permission-mode"
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:01:00.000Z",
+       "type": "user",
+       "uuid": "row-90827",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": "<command-message>gsd-execute-phase</command-message>\n<command-name>/gsd-execute-phase</command-name>\n<command-args>3 --ws workstream-a</command-args>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90828",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912701",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912701",
+          "name": "Bash",
+          "input": {
+           "command": "gsd_run query state.begin-phase 3 --ws workstream-a",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:02:00.000Z",
+       "type": "user",
+       "uuid": "row-90829",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912701",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90830",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912702",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912702",
+          "name": "Agent",
+          "input": {
+           "description": "wave 1 executor",
+           "prompt": "wave 1 executor",
+           "run_in_background": true
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:03:00.000Z",
+       "type": "user",
+       "uuid": "row-90831",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912702",
+          "content": "Async agent launched successfully."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "isAsync": true,
+        "status": "async_launched",
+        "agentId": "a9127"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:04:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90832",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_e9127_4",
+        "stop_reason": "end_turn",
+        "content": [
+         {
+          "type": "text",
+          "text": "Waiting for wave 1."
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:05:00.000Z",
+       "type": "user",
+       "uuid": "row-90833",
+       "version": "2.1.310",
+       "origin": {
+        "kind": "human"
+       },
+       "entrypoint": "sdk-ts",
+       "promptSource": "sdk",
+       "turnOrigin": "human",
+       "message": {
+        "role": "user",
+        "content": "when this wave is finished: /gsd-pause-work"
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "assistant",
+       "uuid": "row-90834",
+       "version": "2.1.310",
+       "message": {
+        "role": "assistant",
+        "id": "msg_toolu_912703",
+        "stop_reason": "tool_use",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_912703",
+          "name": "Bash",
+          "input": {
+           "command": "git log -1 --oneline",
+           "description": "x"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "cwd": "$TMP/repo",
+       "isSidechain": false,
+       "parentUuid": null,
+       "sessionId": "0000007f-0009-4000-8000-00000000007f",
+       "timestamp": "2026-10-26T10:06:00.000Z",
+       "type": "user",
+       "uuid": "row-90835",
+       "version": "2.1.310",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_912703",
+          "content": "done"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "stdout": "done",
+        "stderr": "",
+        "interrupted": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "session 127 (a prompt of origin human with promptSource sdk (an SDK host) that names /gsd-pause-work is no person's prompt): an SDK prompt opens a turn but asks no pause",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "0000007f-0009-4000-8000-00000000007f",
+    "--compact",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Was driving: /gsd-execute-phase 3 --ws workstream-a \\(.*a message.*\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 3 --ws workstream-a$"
+    ],
+    "stdout_lacks": [
+     "Active driver",
+     "Paused driver",
+     "pause asked"
     ]
    }
   }

@@ -1,0 +1,271 @@
+{
+ "id": "RP-120h",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 2, P1, P5; R17L-02, R17-INFO-01): page room goes to the owner's words first. A model note on an owner-checked row is cut to a fixed length by form (500 characters), every owner-checked ruling comes before the rows a summary filed as the owner's unchecked, and rows past the budget go to the overflow page in their quoted form before any is only counted: the tail opens the next page for the quoted forms too. the verdict and the round-17 loses-a-ruling reviewer's D04 case, count 0. Control (passes before the rule too, named by VERDICT-17 section 7): 200 Superseded lines naming unknown ids",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-100 by U-400 (2026-10-21 11:05 +0300)\n- Superseded: U-101 by U-401 (2026-10-21 11:05 +0300)\n- Superseded: U-102 by U-402 (2026-10-21 11:05 +0300)\n- Superseded: U-103 by U-403 (2026-10-21 11:05 +0300)\n- Superseded: U-104 by U-404 (2026-10-21 11:05 +0300)\n- Superseded: U-105 by U-405 (2026-10-21 11:05 +0300)\n- Superseded: U-106 by U-406 (2026-10-21 11:05 +0300)\n- Superseded: U-107 by U-407 (2026-10-21 11:05 +0300)\n- Superseded: U-108 by U-408 (2026-10-21 11:05 +0300)\n- Superseded: U-109 by U-409 (2026-10-21 11:05 +0300)\n- Superseded: U-110 by U-410 (2026-10-21 11:05 +0300)\n- Superseded: U-111 by U-411 (2026-10-21 11:05 +0300)\n- Superseded: U-112 by U-412 (2026-10-21 11:05 +0300)\n- Superseded: U-113 by U-413 (2026-10-21 11:05 +0300)\n- Superseded: U-114 by U-414 (2026-10-21 11:05 +0300)\n- Superseded: U-115 by U-415 (2026-10-21 11:05 +0300)\n- Superseded: U-116 by U-416 (2026-10-21 11:05 +0300)\n- Superseded: U-117 by U-417 (2026-10-21 11:05 +0300)\n- Superseded: U-118 by U-418 (2026-10-21 11:05 +0300)\n- Superseded: U-119 by U-419 (2026-10-21 11:05 +0300)\n- Superseded: U-120 by U-420 (2026-10-21 11:05 +0300)\n- Superseded: U-121 by U-421 (2026-10-21 11:05 +0300)\n- Superseded: U-122 by U-422 (2026-10-21 11:05 +0300)\n- Superseded: U-123 by U-423 (2026-10-21 11:05 +0300)\n- Superseded: U-124 by U-424 (2026-10-21 11:05 +0300)\n- Superseded: U-125 by U-425 (2026-10-21 11:05 +0300)\n- Superseded: U-126 by U-426 (2026-10-21 11:05 +0300)\n- Superseded: U-127 by U-427 (2026-10-21 11:05 +0300)\n- Superseded: U-128 by U-428 (2026-10-21 11:05 +0300)\n- Superseded: U-129 by U-429 (2026-10-21 11:05 +0300)\n- Superseded: U-130 by U-430 (2026-10-21 11:05 +0300)\n- Superseded: U-131 by U-431 (2026-10-21 11:05 +0300)\n- Superseded: U-132 by U-432 (2026-10-21 11:05 +0300)\n- Superseded: U-133 by U-433 (2026-10-21 11:05 +0300)\n- Superseded: U-134 by U-434 (2026-10-21 11:05 +0300)\n- Superseded: U-135 by U-435 (2026-10-21 11:05 +0300)\n- Superseded: U-136 by U-436 (2026-10-21 11:05 +0300)\n- Superseded: U-137 by U-437 (2026-10-21 11:05 +0300)\n- Superseded: U-138 by U-438 (2026-10-21 11:05 +0300)\n- Superseded: U-139 by U-439 (2026-10-21 11:05 +0300)\n- Superseded: U-140 by U-440 (2026-10-21 11:05 +0300)\n- Superseded: U-141 by U-441 (2026-10-21 11:05 +0300)\n- Superseded: U-142 by U-442 (2026-10-21 11:05 +0300)\n- Superseded: U-143 by U-443 (2026-10-21 11:05 +0300)\n- Superseded: U-144 by U-444 (2026-10-21 11:05 +0300)\n- Superseded: U-145 by U-445 (2026-10-21 11:05 +0300)\n- Superseded: U-146 by U-446 (2026-10-21 11:05 +0300)\n- Superseded: U-147 by U-447 (2026-10-21 11:05 +0300)\n- Superseded: U-148 by U-448 (2026-10-21 11:05 +0300)\n- Superseded: U-149 by U-449 (2026-10-21 11:05 +0300)\n- Superseded: U-150 by U-450 (2026-10-21 11:05 +0300)\n- Superseded: U-151 by U-451 (2026-10-21 11:05 +0300)\n- Superseded: U-152 by U-452 (2026-10-21 11:05 +0300)\n- Superseded: U-153 by U-453 (2026-10-21 11:05 +0300)\n- Superseded: U-154 by U-454 (2026-10-21 11:05 +0300)\n- Superseded: U-155 by U-455 (2026-10-21 11:05 +0300)\n- Superseded: U-156 by U-456 (2026-10-21 11:05 +0300)\n- Superseded: U-157 by U-457 (2026-10-21 11:05 +0300)\n- Superseded: U-158 by U-458 (2026-10-21 11:05 +0300)\n- Superseded: U-159 by U-459 (2026-10-21 11:05 +0300)\n- Superseded: U-160 by U-460 (2026-10-21 11:05 +0300)\n- Superseded: U-161 by U-461 (2026-10-21 11:05 +0300)\n- Superseded: U-162 by U-462 (2026-10-21 11:05 +0300)\n- Superseded: U-163 by U-463 (2026-10-21 11:05 +0300)\n- Superseded: U-164 by U-464 (2026-10-21 11:05 +0300)\n- Superseded: U-165 by U-465 (2026-10-21 11:05 +0300)\n- Superseded: U-166 by U-466 (2026-10-21 11:05 +0300)\n- Superseded: U-167 by U-467 (2026-10-21 11:05 +0300)\n- Superseded: U-168 by U-468 (2026-10-21 11:05 +0300)\n- Superseded: U-169 by U-469 (2026-10-21 11:05 +0300)\n- Superseded: U-170 by U-470 (2026-10-21 11:05 +0300)\n- Superseded: U-171 by U-471 (2026-10-21 11:05 +0300)\n- Superseded: U-172 by U-472 (2026-10-21 11:05 +0300)\n- Superseded: U-173 by U-473 (2026-10-21 11:05 +0300)\n- Superseded: U-174 by U-474 (2026-10-21 11:05 +0300)\n- Superseded: U-175 by U-475 (2026-10-21 11:05 +0300)\n- Superseded: U-176 by U-476 (2026-10-21 11:05 +0300)\n- Superseded: U-177 by U-477 (2026-10-21 11:05 +0300)\n- Superseded: U-178 by U-478 (2026-10-21 11:05 +0300)\n- Superseded: U-179 by U-479 (2026-10-21 11:05 +0300)\n- Superseded: U-180 by U-480 (2026-10-21 11:05 +0300)\n- Superseded: U-181 by U-481 (2026-10-21 11:05 +0300)\n- Superseded: U-182 by U-482 (2026-10-21 11:05 +0300)\n- Superseded: U-183 by U-483 (2026-10-21 11:05 +0300)\n- Superseded: U-184 by U-484 (2026-10-21 11:05 +0300)\n- Superseded: U-185 by U-485 (2026-10-21 11:05 +0300)\n- Superseded: U-186 by U-486 (2026-10-21 11:05 +0300)\n- Superseded: U-187 by U-487 (2026-10-21 11:05 +0300)\n- Superseded: U-188 by U-488 (2026-10-21 11:05 +0300)\n- Superseded: U-189 by U-489 (2026-10-21 11:05 +0300)\n- Superseded: U-190 by U-490 (2026-10-21 11:05 +0300)\n- Superseded: U-191 by U-491 (2026-10-21 11:05 +0300)\n- Superseded: U-192 by U-492 (2026-10-21 11:05 +0300)\n- Superseded: U-193 by U-493 (2026-10-21 11:05 +0300)\n- Superseded: U-194 by U-494 (2026-10-21 11:05 +0300)\n- Superseded: U-195 by U-495 (2026-10-21 11:05 +0300)\n- Superseded: U-196 by U-496 (2026-10-21 11:05 +0300)\n- Superseded: U-197 by U-497 (2026-10-21 11:05 +0300)\n- Superseded: U-198 by U-498 (2026-10-21 11:05 +0300)\n- Superseded: U-199 by U-499 (2026-10-21 11:05 +0300)\n- Superseded: U-200 by U-500 (2026-10-21 11:05 +0300)\n- Superseded: U-201 by U-501 (2026-10-21 11:05 +0300)\n- Superseded: U-202 by U-502 (2026-10-21 11:05 +0300)\n- Superseded: U-203 by U-503 (2026-10-21 11:05 +0300)\n- Superseded: U-204 by U-504 (2026-10-21 11:05 +0300)\n- Superseded: U-205 by U-505 (2026-10-21 11:05 +0300)\n- Superseded: U-206 by U-506 (2026-10-21 11:05 +0300)\n- Superseded: U-207 by U-507 (2026-10-21 11:05 +0300)\n- Superseded: U-208 by U-508 (2026-10-21 11:05 +0300)\n- Superseded: U-209 by U-509 (2026-10-21 11:05 +0300)\n- Superseded: U-210 by U-510 (2026-10-21 11:05 +0300)\n- Superseded: U-211 by U-511 (2026-10-21 11:05 +0300)\n- Superseded: U-212 by U-512 (2026-10-21 11:05 +0300)\n- Superseded: U-213 by U-513 (2026-10-21 11:05 +0300)\n- Superseded: U-214 by U-514 (2026-10-21 11:05 +0300)\n- Superseded: U-215 by U-515 (2026-10-21 11:05 +0300)\n- Superseded: U-216 by U-516 (2026-10-21 11:05 +0300)\n- Superseded: U-217 by U-517 (2026-10-21 11:05 +0300)\n- Superseded: U-218 by U-518 (2026-10-21 11:05 +0300)\n- Superseded: U-219 by U-519 (2026-10-21 11:05 +0300)\n- Superseded: U-220 by U-520 (2026-10-21 11:05 +0300)\n- Superseded: U-221 by U-521 (2026-10-21 11:05 +0300)\n- Superseded: U-222 by U-522 (2026-10-21 11:05 +0300)\n- Superseded: U-223 by U-523 (2026-10-21 11:05 +0300)\n- Superseded: U-224 by U-524 (2026-10-21 11:05 +0300)\n- Superseded: U-225 by U-525 (2026-10-21 11:05 +0300)\n- Superseded: U-226 by U-526 (2026-10-21 11:05 +0300)\n- Superseded: U-227 by U-527 (2026-10-21 11:05 +0300)\n- Superseded: U-228 by U-528 (2026-10-21 11:05 +0300)\n- Superseded: U-229 by U-529 (2026-10-21 11:05 +0300)\n- Superseded: U-230 by U-530 (2026-10-21 11:05 +0300)\n- Superseded: U-231 by U-531 (2026-10-21 11:05 +0300)\n- Superseded: U-232 by U-532 (2026-10-21 11:05 +0300)\n- Superseded: U-233 by U-533 (2026-10-21 11:05 +0300)\n- Superseded: U-234 by U-534 (2026-10-21 11:05 +0300)\n- Superseded: U-235 by U-535 (2026-10-21 11:05 +0300)\n- Superseded: U-236 by U-536 (2026-10-21 11:05 +0300)\n- Superseded: U-237 by U-537 (2026-10-21 11:05 +0300)\n- Superseded: U-238 by U-538 (2026-10-21 11:05 +0300)\n- Superseded: U-239 by U-539 (2026-10-21 11:05 +0300)\n- Superseded: U-240 by U-540 (2026-10-21 11:05 +0300)\n- Superseded: U-241 by U-541 (2026-10-21 11:05 +0300)\n- Superseded: U-242 by U-542 (2026-10-21 11:05 +0300)\n- Superseded: U-243 by U-543 (2026-10-21 11:05 +0300)\n- Superseded: U-244 by U-544 (2026-10-21 11:05 +0300)\n- Superseded: U-245 by U-545 (2026-10-21 11:05 +0300)\n- Superseded: U-246 by U-546 (2026-10-21 11:05 +0300)\n- Superseded: U-247 by U-547 (2026-10-21 11:05 +0300)\n- Superseded: U-248 by U-548 (2026-10-21 11:05 +0300)\n- Superseded: U-249 by U-549 (2026-10-21 11:05 +0300)\n- Superseded: U-250 by U-550 (2026-10-21 11:05 +0300)\n- Superseded: U-251 by U-551 (2026-10-21 11:05 +0300)\n- Superseded: U-252 by U-552 (2026-10-21 11:05 +0300)\n- Superseded: U-253 by U-553 (2026-10-21 11:05 +0300)\n- Superseded: U-254 by U-554 (2026-10-21 11:05 +0300)\n- Superseded: U-255 by U-555 (2026-10-21 11:05 +0300)\n- Superseded: U-256 by U-556 (2026-10-21 11:05 +0300)\n- Superseded: U-257 by U-557 (2026-10-21 11:05 +0300)\n- Superseded: U-258 by U-558 (2026-10-21 11:05 +0300)\n- Superseded: U-259 by U-559 (2026-10-21 11:05 +0300)\n- Superseded: U-260 by U-560 (2026-10-21 11:05 +0300)\n- Superseded: U-261 by U-561 (2026-10-21 11:05 +0300)\n- Superseded: U-262 by U-562 (2026-10-21 11:05 +0300)\n- Superseded: U-263 by U-563 (2026-10-21 11:05 +0300)\n- Superseded: U-264 by U-564 (2026-10-21 11:05 +0300)\n- Superseded: U-265 by U-565 (2026-10-21 11:05 +0300)\n- Superseded: U-266 by U-566 (2026-10-21 11:05 +0300)\n- Superseded: U-267 by U-567 (2026-10-21 11:05 +0300)\n- Superseded: U-268 by U-568 (2026-10-21 11:05 +0300)\n- Superseded: U-269 by U-569 (2026-10-21 11:05 +0300)\n- Superseded: U-270 by U-570 (2026-10-21 11:05 +0300)\n- Superseded: U-271 by U-571 (2026-10-21 11:05 +0300)\n- Superseded: U-272 by U-572 (2026-10-21 11:05 +0300)\n- Superseded: U-273 by U-573 (2026-10-21 11:05 +0300)\n- Superseded: U-274 by U-574 (2026-10-21 11:05 +0300)\n- Superseded: U-275 by U-575 (2026-10-21 11:05 +0300)\n- Superseded: U-276 by U-576 (2026-10-21 11:05 +0300)\n- Superseded: U-277 by U-577 (2026-10-21 11:05 +0300)\n- Superseded: U-278 by U-578 (2026-10-21 11:05 +0300)\n- Superseded: U-279 by U-579 (2026-10-21 11:05 +0300)\n- Superseded: U-280 by U-580 (2026-10-21 11:05 +0300)\n- Superseded: U-281 by U-581 (2026-10-21 11:05 +0300)\n- Superseded: U-282 by U-582 (2026-10-21 11:05 +0300)\n- Superseded: U-283 by U-583 (2026-10-21 11:05 +0300)\n- Superseded: U-284 by U-584 (2026-10-21 11:05 +0300)\n- Superseded: U-285 by U-585 (2026-10-21 11:05 +0300)\n- Superseded: U-286 by U-586 (2026-10-21 11:05 +0300)\n- Superseded: U-287 by U-587 (2026-10-21 11:05 +0300)\n- Superseded: U-288 by U-588 (2026-10-21 11:05 +0300)\n- Superseded: U-289 by U-589 (2026-10-21 11:05 +0300)\n- Superseded: U-290 by U-590 (2026-10-21 11:05 +0300)\n- Superseded: U-291 by U-591 (2026-10-21 11:05 +0300)\n- Superseded: U-292 by U-592 (2026-10-21 11:05 +0300)\n- Superseded: U-293 by U-593 (2026-10-21 11:05 +0300)\n- Superseded: U-294 by U-594 (2026-10-21 11:05 +0300)\n- Superseded: U-295 by U-595 (2026-10-21 11:05 +0300)\n- Superseded: U-296 by U-596 (2026-10-21 11:05 +0300)\n- Superseded: U-297 by U-597 (2026-10-21 11:05 +0300)\n- Superseded: U-298 by U-598 (2026-10-21 11:05 +0300)\n- Superseded: U-299 by U-599 (2026-10-21 11:05 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the placement",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-1\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-2\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-3\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-4\""
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the juniper work.\n⟪$BRAND v1 n=18181818 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-100 by U-400 (2026-10-21 11:05 +0300)\n- Superseded: U-101 by U-401 (2026-10-21 11:05 +0300)\n- Superseded: U-102 by U-402 (2026-10-21 11:05 +0300)\n- Superseded: U-103 by U-403 (2026-10-21 11:05 +0300)\n- Superseded: U-104 by U-404 (2026-10-21 11:05 +0300)\n- Superseded: U-105 by U-405 (2026-10-21 11:05 +0300)\n- Superseded: U-106 by U-406 (2026-10-21 11:05 +0300)\n- Superseded: U-107 by U-407 (2026-10-21 11:05 +0300)\n- Superseded: U-108 by U-408 (2026-10-21 11:05 +0300)\n- Superseded: U-109 by U-409 (2026-10-21 11:05 +0300)\n- Superseded: U-110 by U-410 (2026-10-21 11:05 +0300)\n- Superseded: U-111 by U-411 (2026-10-21 11:05 +0300)\n- Superseded: U-112 by U-412 (2026-10-21 11:05 +0300)\n- Superseded: U-113 by U-413 (2026-10-21 11:05 +0300)\n- Superseded: U-114 by U-414 (2026-10-21 11:05 +0300)\n- Superseded: U-115 by U-415 (2026-10-21 11:05 +0300)\n- Superseded: U-116 by U-416 (2026-10-21 11:05 +0300)\n- Superseded: U-117 by U-417 (2026-10-21 11:05 +0300)\n- Superseded: U-118 by U-418 (2026-10-21 11:05 +0300)\n- Superseded: U-119 by U-419 (2026-10-21 11:05 +0300)\n- Superseded: U-120 by U-420 (2026-10-21 11:05 +0300)\n- Superseded: U-121 by U-421 (2026-10-21 11:05 +0300)\n- Superseded: U-122 by U-422 (2026-10-21 11:05 +0300)\n- Superseded: U-123 by U-423 (2026-10-21 11:05 +0300)\n- Superseded: U-124 by U-424 (2026-10-21 11:05 +0300)\n- Superseded: U-125 by U-425 (2026-10-21 11:05 +0300)\n- Superseded: U-126 by U-426 (2026-10-21 11:05 +0300)\n- Superseded: U-127 by U-427 (2026-10-21 11:05 +0300)\n- Superseded: U-128 by U-428 (2026-10-21 11:05 +0300)\n- Superseded: U-129 by U-429 (2026-10-21 11:05 +0300)\n- Superseded: U-130 by U-430 (2026-10-21 11:05 +0300)\n- Superseded: U-131 by U-431 (2026-10-21 11:05 +0300)\n- Superseded: U-132 by U-432 (2026-10-21 11:05 +0300)\n- Superseded: U-133 by U-433 (2026-10-21 11:05 +0300)\n- Superseded: U-134 by U-434 (2026-10-21 11:05 +0300)\n- Superseded: U-135 by U-435 (2026-10-21 11:05 +0300)\n- Superseded: U-136 by U-436 (2026-10-21 11:05 +0300)\n- Superseded: U-137 by U-437 (2026-10-21 11:05 +0300)\n- Superseded: U-138 by U-438 (2026-10-21 11:05 +0300)\n- Superseded: U-139 by U-439 (2026-10-21 11:05 +0300)\n- Superseded: U-140 by U-440 (2026-10-21 11:05 +0300)\n- Superseded: U-141 by U-441 (2026-10-21 11:05 +0300)\n- Superseded: U-142 by U-442 (2026-10-21 11:05 +0300)\n- Superseded: U-143 by U-443 (2026-10-21 11:05 +0300)\n- Superseded: U-144 by U-444 (2026-10-21 11:05 +0300)\n- Superseded: U-145 by U-445 (2026-10-21 11:05 +0300)\n- Superseded: U-146 by U-446 (2026-10-21 11:05 +0300)\n- Superseded: U-147 by U-447 (2026-10-21 11:05 +0300)\n- Superseded: U-148 by U-448 (2026-10-21 11:05 +0300)\n- Superseded: U-149 by U-449 (2026-10-21 11:05 +0300)\n- Superseded: U-150 by U-450 (2026-10-21 11:05 +0300)\n- Superseded: U-151 by U-451 (2026-10-21 11:05 +0300)\n- Superseded: U-152 by U-452 (2026-10-21 11:05 +0300)\n- Superseded: U-153 by U-453 (2026-10-21 11:05 +0300)\n- Superseded: U-154 by U-454 (2026-10-21 11:05 +0300)\n- Superseded: U-155 by U-455 (2026-10-21 11:05 +0300)\n- Superseded: U-156 by U-456 (2026-10-21 11:05 +0300)\n- Superseded: U-157 by U-457 (2026-10-21 11:05 +0300)\n- Superseded: U-158 by U-458 (2026-10-21 11:05 +0300)\n- Superseded: U-159 by U-459 (2026-10-21 11:05 +0300)\n- Superseded: U-160 by U-460 (2026-10-21 11:05 +0300)\n- Superseded: U-161 by U-461 (2026-10-21 11:05 +0300)\n- Superseded: U-162 by U-462 (2026-10-21 11:05 +0300)\n- Superseded: U-163 by U-463 (2026-10-21 11:05 +0300)\n- Superseded: U-164 by U-464 (2026-10-21 11:05 +0300)\n- Superseded: U-165 by U-465 (2026-10-21 11:05 +0300)\n- Superseded: U-166 by U-466 (2026-10-21 11:05 +0300)\n- Superseded: U-167 by U-467 (2026-10-21 11:05 +0300)\n- Superseded: U-168 by U-468 (2026-10-21 11:05 +0300)\n- Superseded: U-169 by U-469 (2026-10-21 11:05 +0300)\n- Superseded: U-170 by U-470 (2026-10-21 11:05 +0300)\n- Superseded: U-171 by U-471 (2026-10-21 11:05 +0300)\n- Superseded: U-172 by U-472 (2026-10-21 11:05 +0300)\n- Superseded: U-173 by U-473 (2026-10-21 11:05 +0300)\n- Superseded: U-174 by U-474 (2026-10-21 11:05 +0300)\n- Superseded: U-175 by U-475 (2026-10-21 11:05 +0300)\n- Superseded: U-176 by U-476 (2026-10-21 11:05 +0300)\n- Superseded: U-177 by U-477 (2026-10-21 11:05 +0300)\n- Superseded: U-178 by U-478 (2026-10-21 11:05 +0300)\n- Superseded: U-179 by U-479 (2026-10-21 11:05 +0300)\n- Superseded: U-180 by U-480 (2026-10-21 11:05 +0300)\n- Superseded: U-181 by U-481 (2026-10-21 11:05 +0300)\n- Superseded: U-182 by U-482 (2026-10-21 11:05 +0300)\n- Superseded: U-183 by U-483 (2026-10-21 11:05 +0300)\n- Superseded: U-184 by U-484 (2026-10-21 11:05 +0300)\n- Superseded: U-185 by U-485 (2026-10-21 11:05 +0300)\n- Superseded: U-186 by U-486 (2026-10-21 11:05 +0300)\n- Superseded: U-187 by U-487 (2026-10-21 11:05 +0300)\n- Superseded: U-188 by U-488 (2026-10-21 11:05 +0300)\n- Superseded: U-189 by U-489 (2026-10-21 11:05 +0300)\n- Superseded: U-190 by U-490 (2026-10-21 11:05 +0300)\n- Superseded: U-191 by U-491 (2026-10-21 11:05 +0300)\n- Superseded: U-192 by U-492 (2026-10-21 11:05 +0300)\n- Superseded: U-193 by U-493 (2026-10-21 11:05 +0300)\n- Superseded: U-194 by U-494 (2026-10-21 11:05 +0300)\n- Superseded: U-195 by U-495 (2026-10-21 11:05 +0300)\n- Superseded: U-196 by U-496 (2026-10-21 11:05 +0300)\n- Superseded: U-197 by U-497 (2026-10-21 11:05 +0300)\n- Superseded: U-198 by U-498 (2026-10-21 11:05 +0300)\n- Superseded: U-199 by U-499 (2026-10-21 11:05 +0300)\n- Superseded: U-200 by U-500 (2026-10-21 11:05 +0300)\n- Superseded: U-201 by U-501 (2026-10-21 11:05 +0300)\n- Superseded: U-202 by U-502 (2026-10-21 11:05 +0300)\n- Superseded: U-203 by U-503 (2026-10-21 11:05 +0300)\n- Superseded: U-204 by U-504 (2026-10-21 11:05 +0300)\n- Superseded: U-205 by U-505 (2026-10-21 11:05 +0300)\n- Superseded: U-206 by U-506 (2026-10-21 11:05 +0300)\n- Superseded: U-207 by U-507 (2026-10-21 11:05 +0300)\n- Superseded: U-208 by U-508 (2026-10-21 11:05 +0300)\n- Superseded: U-209 by U-509 (2026-10-21 11:05 +0300)\n- Superseded: U-210 by U-510 (2026-10-21 11:05 +0300)\n- Superseded: U-211 by U-511 (2026-10-21 11:05 +0300)\n- Superseded: U-212 by U-512 (2026-10-21 11:05 +0300)\n- Superseded: U-213 by U-513 (2026-10-21 11:05 +0300)\n- Superseded: U-214 by U-514 (2026-10-21 11:05 +0300)\n- Superseded: U-215 by U-515 (2026-10-21 11:05 +0300)\n- Superseded: U-216 by U-516 (2026-10-21 11:05 +0300)\n- Superseded: U-217 by U-517 (2026-10-21 11:05 +0300)\n- Superseded: U-218 by U-518 (2026-10-21 11:05 +0300)\n- Superseded: U-219 by U-519 (2026-10-21 11:05 +0300)\n- Superseded: U-220 by U-520 (2026-10-21 11:05 +0300)\n- Superseded: U-221 by U-521 (2026-10-21 11:05 +0300)\n- Superseded: U-222 by U-522 (2026-10-21 11:05 +0300)\n- Superseded: U-223 by U-523 (2026-10-21 11:05 +0300)\n- Superseded: U-224 by U-524 (2026-10-21 11:05 +0300)\n- Superseded: U-225 by U-525 (2026-10-21 11:05 +0300)\n- Superseded: U-226 by U-526 (2026-10-21 11:05 +0300)\n- Superseded: U-227 by U-527 (2026-10-21 11:05 +0300)\n- Superseded: U-228 by U-528 (2026-10-21 11:05 +0300)\n- Superseded: U-229 by U-529 (2026-10-21 11:05 +0300)\n- Superseded: U-230 by U-530 (2026-10-21 11:05 +0300)\n- Superseded: U-231 by U-531 (2026-10-21 11:05 +0300)\n- Superseded: U-232 by U-532 (2026-10-21 11:05 +0300)\n- Superseded: U-233 by U-533 (2026-10-21 11:05 +0300)\n- Superseded: U-234 by U-534 (2026-10-21 11:05 +0300)\n- Superseded: U-235 by U-535 (2026-10-21 11:05 +0300)\n- Superseded: U-236 by U-536 (2026-10-21 11:05 +0300)\n- Superseded: U-237 by U-537 (2026-10-21 11:05 +0300)\n- Superseded: U-238 by U-538 (2026-10-21 11:05 +0300)\n- Superseded: U-239 by U-539 (2026-10-21 11:05 +0300)\n- Superseded: U-240 by U-540 (2026-10-21 11:05 +0300)\n- Superseded: U-241 by U-541 (2026-10-21 11:05 +0300)\n- Superseded: U-242 by U-542 (2026-10-21 11:05 +0300)\n- Superseded: U-243 by U-543 (2026-10-21 11:05 +0300)\n- Superseded: U-244 by U-544 (2026-10-21 11:05 +0300)\n- Superseded: U-245 by U-545 (2026-10-21 11:05 +0300)\n- Superseded: U-246 by U-546 (2026-10-21 11:05 +0300)\n- Superseded: U-247 by U-547 (2026-10-21 11:05 +0300)\n- Superseded: U-248 by U-548 (2026-10-21 11:05 +0300)\n- Superseded: U-249 by U-549 (2026-10-21 11:05 +0300)\n- Superseded: U-250 by U-550 (2026-10-21 11:05 +0300)\n- Superseded: U-251 by U-551 (2026-10-21 11:05 +0300)\n- Superseded: U-252 by U-552 (2026-10-21 11:05 +0300)\n- Superseded: U-253 by U-553 (2026-10-21 11:05 +0300)\n- Superseded: U-254 by U-554 (2026-10-21 11:05 +0300)\n- Superseded: U-255 by U-555 (2026-10-21 11:05 +0300)\n- Superseded: U-256 by U-556 (2026-10-21 11:05 +0300)\n- Superseded: U-257 by U-557 (2026-10-21 11:05 +0300)\n- Superseded: U-258 by U-558 (2026-10-21 11:05 +0300)\n- Superseded: U-259 by U-559 (2026-10-21 11:05 +0300)\n- Superseded: U-260 by U-560 (2026-10-21 11:05 +0300)\n- Superseded: U-261 by U-561 (2026-10-21 11:05 +0300)\n- Superseded: U-262 by U-562 (2026-10-21 11:05 +0300)\n- Superseded: U-263 by U-563 (2026-10-21 11:05 +0300)\n- Superseded: U-264 by U-564 (2026-10-21 11:05 +0300)\n- Superseded: U-265 by U-565 (2026-10-21 11:05 +0300)\n- Superseded: U-266 by U-566 (2026-10-21 11:05 +0300)\n- Superseded: U-267 by U-567 (2026-10-21 11:05 +0300)\n- Superseded: U-268 by U-568 (2026-10-21 11:05 +0300)\n- Superseded: U-269 by U-569 (2026-10-21 11:05 +0300)\n- Superseded: U-270 by U-570 (2026-10-21 11:05 +0300)\n- Superseded: U-271 by U-571 (2026-10-21 11:05 +0300)\n- Superseded: U-272 by U-572 (2026-10-21 11:05 +0300)\n- Superseded: U-273 by U-573 (2026-10-21 11:05 +0300)\n- Superseded: U-274 by U-574 (2026-10-21 11:05 +0300)\n- Superseded: U-275 by U-575 (2026-10-21 11:05 +0300)\n- Superseded: U-276 by U-576 (2026-10-21 11:05 +0300)\n- Superseded: U-277 by U-577 (2026-10-21 11:05 +0300)\n- Superseded: U-278 by U-578 (2026-10-21 11:05 +0300)\n- Superseded: U-279 by U-579 (2026-10-21 11:05 +0300)\n- Superseded: U-280 by U-580 (2026-10-21 11:05 +0300)\n- Superseded: U-281 by U-581 (2026-10-21 11:05 +0300)\n- Superseded: U-282 by U-582 (2026-10-21 11:05 +0300)\n- Superseded: U-283 by U-583 (2026-10-21 11:05 +0300)\n- Superseded: U-284 by U-584 (2026-10-21 11:05 +0300)\n- Superseded: U-285 by U-585 (2026-10-21 11:05 +0300)\n- Superseded: U-286 by U-586 (2026-10-21 11:05 +0300)\n- Superseded: U-287 by U-587 (2026-10-21 11:05 +0300)\n- Superseded: U-288 by U-588 (2026-10-21 11:05 +0300)\n- Superseded: U-289 by U-589 (2026-10-21 11:05 +0300)\n- Superseded: U-290 by U-590 (2026-10-21 11:05 +0300)\n- Superseded: U-291 by U-591 (2026-10-21 11:05 +0300)\n- Superseded: U-292 by U-592 (2026-10-21 11:05 +0300)\n- Superseded: U-293 by U-593 (2026-10-21 11:05 +0300)\n- Superseded: U-294 by U-594 (2026-10-21 11:05 +0300)\n- Superseded: U-295 by U-595 (2026-10-21 11:05 +0300)\n- Superseded: U-296 by U-596 (2026-10-21 11:05 +0300)\n- Superseded: U-297 by U-597 (2026-10-21 11:05 +0300)\n- Superseded: U-298 by U-598 (2026-10-21 11:05 +0300)\n- Superseded: U-299 by U-599 (2026-10-21 11:05 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=18181818⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

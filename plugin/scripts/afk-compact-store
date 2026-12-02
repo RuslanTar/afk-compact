@@ -9,6 +9,22 @@
 # (none under a root the helper would refuse); `cache --bar` prints nothing
 # and exits 0; any other command refuses.
 
+# 0.1.20 off-switch cost: with the rulings pages off through Claude Code's plugin option
+# (CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to one of its false words: 0, false, no or off in any
+# case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
+# read too), the rulings commands `hook UserPromptSubmit`
+# and `hook SessionStart --page N` end here, their payload read, before perl starts: the setting off
+# costs one shell per prompt, no helper. Off in settings.json alone, the helper ends them itself.
+if [ "${1-}" = hook ]; then
+  case ${2-}:${3-} in
+    UserPromptSubmit:* | SessionStart:--page)
+      case ${CLAUDE_PLUGIN_OPTION_RULINGS_PAGES-} in
+        0 | [Ff][Aa][Ll][Ss][Ee] | [Nn][Oo] | [Oo][Ff][Ff]) exec cat > /dev/null 2>&1 ;;
+      esac
+      ;;
+  esac
+fi
+
 # Keep the user's perl library paths for queue_cmd children, then clear
 # every variable that can inject modules or change byte handling.
 STORE_ORIG_PERL5LIB=${PERL5LIB-}

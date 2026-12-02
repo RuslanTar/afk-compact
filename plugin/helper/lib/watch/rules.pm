@@ -1,5 +1,5 @@
 package watch::rules;
-# lib/watch/rules.pm: the Stop-time rule engine (joins, realtime fields, rules A-01..A-29).
+# lib/watch/rules.pm: the Stop-time rule engine (joins, realtime fields, rules A-01..A-31).
 # Inputs: this
 # session's rows (classic, mod, mod fallback events, dispatch records, rollup,
 # sidecar slots) and the sweeper's new boundaries and events. Output: alert
@@ -54,7 +54,8 @@ our @KINDS = qw(compact_command compact_rejected compacted config_effective cont
                 stash_dropped stash_kept copy_attributed copy_attribution_ambiguous copy_attribution_failed
                 orphan_finished
                 handoff_turn_start handoff_turn_end idle_mismatch resume_remeasured resume_remeasure_failed
-                submit_dropped queue_contract approvals_carry compaction_cold idle_unshaped);
+                submit_dropped queue_contract approvals_carry compaction_cold idle_unshaped
+                retired_value_stated ruling_id_only);
 my %KIND = map { $_ => 1 } @KINDS;
 our %MISSED;
 
@@ -1053,7 +1054,8 @@ sub _event_rules {
     my $R = sub { watch::alerts::raise($ctx, $ex, @_) };
     my $vh = $sess->{vh} || [];
     # A-12: an outward call after a boundary or a manual resume is consented
-    # by a later human-typed row (the sweep's window consent) or by an approval checked for that
+    # by a later row of the owner's own typing (the sweep's window consent; watch::rows::person,
+    # never a relayed message, a notification or an SDK prompt) or by an approval checked for that
     # window: a class in the approvals_checked of a dispatch row or the classes of an
     # approvals_carry row (`measure` on the handoff or on the summary's copy) logged between the
     # window's start (less $JOIN_S: the after-step measures near the boundary row) and the call.
@@ -1181,6 +1183,17 @@ sub _event_rules {
     # that no plugin dispatch shaped; native idle compaction ran on its own).
     for my $r (rows_of($S, 'idle_unshaped')) {
         $R->(rule => 'A-29', severity => 'warn', id_parts => [ 'b', $r->{boundary_uuid} // $r->{ts} ], evidence => {});
+    }
+    # 0.1.20 (owner-rulings design §6.2), one alert per ruling, both on the delivery allowlist
+    # (lib/watch/alerts.pm %ALWAYS): A-30, a ruling_id_only row (an at-risk limit ruling reached the
+    # model only as an id after a compaction); A-31, a retired_value_stated row (a reply or an outward
+    # call stated a value the owner replaced; detection only, nothing was held). Rows of cmd/hook.pl.
+    for my $r (rows_of($S, 'ruling_id_only')) {
+        $R->(rule => 'A-30', severity => 'critical', id_parts => [ 'ruling', $r->{id} // $r->{ts} ], evidence => {});
+    }
+    for my $r (rows_of($S, 'retired_value_stated')) {
+        my $c = defined $r->{carrier} && !ref $r->{carrier} && $r->{carrier} =~ /\A(?:text|tool)\z/ ? $r->{carrier} : 'other';
+        $R->(rule => 'A-31', severity => 'critical', id_parts => [ 'ruling', $r->{id} // $r->{ts} ], evidence => { carrier => $c });
     }
 }
 

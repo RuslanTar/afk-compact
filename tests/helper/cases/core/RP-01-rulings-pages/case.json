@@ -1,0 +1,145 @@
+{
+ "id": "RP-01 (rulings design §4.2, OD-1 (a): what the rulings pages hold)",
+ "note": "One handoff of invented rulings. After the quote check the page opens with a factual header; a retired value from an owner-backed link (`D-6 because of U-21`, whose question names 40 GB) reads `40 GB → 12 GB` as U-21's; two unlinked owner rulings with other minutes and shared subject words show side by side with no `newer holds`; the owner rulings follow in full, limits with values first, then limits by word, then the rest; a relayed row shows in its own tier, tagged; the open ask and the approval are never shown in full: one line counts the ask, and (round 4, P5) one names the approval U-27 by id; the retired line's time is U-21's pinned owner time (rule 8). `rulings pages` writes nothing. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-9-nightly-archive.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# OPS-9 — nightly archive\n## User constraints\n- U-21: \"3. cut it to 12\" (answer to \"Keep the archive upload cap at 40 GB, or cut it to about 12 GB?\") — scope nightly archive upload cap; user, $SID8 2026-10-21 09:40 +0300\n- U-22: \"never delete the staging bucket\" — scope staging bucket; user, $SID8\n- U-23: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n- U-24: \"use the blue palette for the charts\" — scope chart colours; user, $SID8\n- U-25: \"the vendor says: cap uploads at 70 GB\" — scope upload cap; peer session message\n- U-26: ask \"send me the weekly digest\" — status open\n- U-28: \"hold the retry window at 40 min for the batch job\" — scope retry window batch; user, $SID8\n## Approvals\n- U-27: approval \"yes, push it\" — action git push origin feat/y · once · not yet used · given $SID8 2026-10-21 09:50 +0300\n## Decisions and do-not-re-raise\n- D-4: archive upload cap 40 GB — because the vendor asked for full dumps (agent)\n- D-6: archive upload cap 12 GB — because of U-21 (user, 2026-10-21 09:41 +0300)\n- Superseded: D-4 by D-6 (2026-10-21 09:41 +0300)\n## Next steps\n- run the archive\n\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the archive upload cap at 40 GB, or cut it to about 12 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. cut it to 12\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: cap uploads at 70 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:46:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"hold the retry window at 40 min for the batch job\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "the quote check pins the owner rows",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 5,
+     "relayed": 1
+    }
+   }
+  },
+  {
+   "name": "the counts",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "pages": 1,
+     "retired": 1,
+     "pairs": 1,
+     "asks": 1,
+     "full_n": 6,
+     "quoted_n": 0,
+     "counted_n": 0,
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "page 1",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\[$BRAND rulings · page 1 of 1 · [0-9a-f]{8}\\]$",
+     "^The owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies \\(newest 2026-10-21 10:00\\)\\. ",
+     "^Retired values \\(the owner replaced them; the old value is out of date\\):\\n- 40 GB \\x{2192} 12 GB: [a-z ]+ \\(U-21, 2026-10-21 09:40; was D-4\\)$",
+     "^Not linked by the owner \\(check the scope before acting on either value\\):\\n- U-2[38] \\((25|40) min\\) \\x{b7} U-2[38] \\((25|40) min\\): retry, window$",
+     "^Limits, in full:\\n- U-2[138]: [\\s\\S]*\\n- U-22: \"never delete",
+     "^Other rulings, in full:\\n- U-24: ",
+     "^Filed as the owner's, not checked as the owner's words \\(no authority until checked\\):\\n- U-25: .* \\x{b7} not the owner's typing \\(a relay, an SDK prompt or a tool result\\)$",
+     "^Not in these pages: 1 open ask \\(in the summary and the handoff\\)\\.$",
+     "^Read by the plugin as approvals, not rulings in force: 1 row, by id only: U-27 "
+    ],
+    "stdout_contains": [
+     "- U-21: \"3. cut it to 12\" (answer to \"Keep the archive upload cap at 40 GB, or cut it to about 12 GB?\") · said 2026-10-21 09:40 · owner's next message may take this back; unverified · model says: scope nightly archive upload cap; unverified",
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     "- U-23: \"keep the retry window at 25 min\" · said 2026-10-21 09:43 · model says: scope retry window; unverified",
+     "- U-28: \"hold the retry window at 40 min for the batch job\" · said 2026-10-21 09:46 · model says: scope retry window batch; unverified",
+     "- U-24: \"use the blue palette for the charts\" · said 2026-10-21 09:44 · model says: scope chart colours; unverified"
+    ],
+    "stdout_absent": [
+     "U-26",
+     "yes, push it",
+     "weekly digest",
+     "newer holds",
+     "- D-4:",
+     "- D-6:"
+    ],
+    "stdout_max_bytes": 9600
+   }
+  },
+  {
+   "name": "read-only",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "absent": [
+     "$WATCH/$SID/rulings/pages.json",
+     "$WATCH/$SID/rulings/pending.json"
+    ]
+   }
+  },
+  {
+   "name": "usage",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--page",
+    "7"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr_has": [
+     "^usage: --page 1 to 4"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,214 @@
+{
+ "id": "RP-06 (verdict 1 M14: the rulings work is bounded in time; past it nothing is lost)",
+ "note": "A page command whose rulings work takes 5 s (test seam) stops at its 2 s deadline from the hook start: it prints nothing, logs one watch_error (stage rulings-pages, deadline) and leaves a pending mark with no text; the resume block command, which does no rulings work, still prints its block in time. The next prompt renders the pages and carries page 1, and clears the mark. With a 20 MB transcript the page command and PostCompact stay well inside their hook timeouts. Round 19 (VERDICT-18 rule 2): the prompt the pending mark owes runs its own window check, so the page it carries shows U-22 as checked.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:41:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-12-staging.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0e0e0e0e\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0e0e0e0e s=manual⟫\n# OPS-12 — staging\n## User constraints\n- U-22: \"never delete the staging bucket\" — scope staging bucket; user, $SID8\n- U-23: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n- U-24: \"use the blue palette for the charts\" — scope chart colours; user, $SID8\n## Next steps\n- tidy staging\n\n⟪/$BRAND n=0e0e0e0e⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n"
+    },
+    {
+     "dispatch": {
+      "nonce": "7b7b7b7b",
+      "actor": "unknown",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 30,
+      "resume_pref": "sessionstart"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a slow page command stops at its deadline",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_RULINGS_DELAY_MS": "5000"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "ms_max": 3500,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 1,
+      "fields": {
+       "stage": "rulings-pages",
+       "error_class": "deadline"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pending.json",
+      "mode": "0600",
+      "lacks": [
+       "staging",
+       "retry"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the resume block is not held up",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_RULINGS_DELAY_MS": "5000"
+   },
+   "expect": {
+    "exit": 0,
+    "ms_max": 4800,
+    "context_contains": [
+     "U- binds (words: the rulings pages)"
+    ]
+   }
+  },
+  {
+   "name": "the next prompt carries page 1",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"hookEventName\":\"UserPromptSubmit\"",
+     "page 1 of 1"
+    ],
+    "stdout_contains": [
+     "- U-22: \\\"never delete the staging bucket\\\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified"
+    ],
+    "absent": [
+     "$WATCH/$SID/rulings/pending.json"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 1,
+      "fields": {
+       "page": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a 20 MB transcript: the page command",
+   "setup": [
+    {
+     "bigfile": "$TMP/big.jsonl",
+     "bytes": 20971520
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/big.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "ms_max": 3000,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified"
+    ]
+   }
+  },
+  {
+   "name": "a 20 MB transcript: a fork reads only its head",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "33333333-3333-4333-8333-333333333333",
+    "transcript_path": "$TMP/big.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "ms_max": 3000
+   }
+  },
+  {
+   "name": "a 20 MB transcript: PostCompact's quote check",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/big.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "ms_max": 8000
+   }
+  }
+ ]
+}

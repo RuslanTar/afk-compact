@@ -1,0 +1,27 @@
+{
+  "note": "0.1.20 (verdict 3 must-fix 11, DC3-04): how every reader takes a rulings_pages value: the helper (settings.pm _coerce), the launcher's fast exit (scripts/<name>-store) and the mod (hooks/lib/config.ts onOff). reads: true, false, or default (the default, true). value: as the settings file holds it (a JSON boolean, a number or a string); a string is also what CLAUDE_PLUGIN_OPTION_RULINGS_PAGES holds. Words match whole, in any case, with no blank trimmed.",
+  "rows": [
+    {"value": true, "reads": true, "why": "a JSON boolean"},
+    {"value": false, "reads": false, "why": "a JSON boolean"},
+    {"value": 1, "reads": true, "why": "a JSON number"},
+    {"value": 0, "reads": false, "why": "a JSON number"},
+    {"value": 2, "reads": "default", "why": "another number"},
+    {"value": "true", "reads": true, "why": "the picker's word"},
+    {"value": "false", "reads": false, "why": "the picker's word"},
+    {"value": "True", "reads": true, "why": "any case"},
+    {"value": "FALSE", "reads": false, "why": "any case"},
+    {"value": "False", "reads": false, "why": "any case"},
+    {"value": "1", "reads": true, "why": "a digit"},
+    {"value": "0", "reads": false, "why": "a digit"},
+    {"value": "yes", "reads": true, "why": "a word"},
+    {"value": "no", "reads": false, "why": "a word"},
+    {"value": "On", "reads": true, "why": "a word, any case"},
+    {"value": "off", "reads": false, "why": "a word"},
+    {"value": "OFF", "reads": false, "why": "a word, any case"},
+    {"value": "", "reads": "default", "why": "empty is unset"},
+    {"value": "${user_config.rulings_pages}", "reads": "default", "why": "an unfilled placeholder is unset"},
+    {"value": "maybe", "reads": "default", "why": "an unknown word"},
+    {"value": " false", "reads": "default", "why": "no blank is trimmed"},
+    {"value": "disabled", "reads": "default", "why": "an unknown word"}
+  ]
+}

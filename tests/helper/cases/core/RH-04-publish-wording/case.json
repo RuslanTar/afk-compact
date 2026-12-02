@@ -1,0 +1,202 @@
+{
+ "id": "RH-04 (rulings design §2.4 step 3, §6.1, §7.2: health at publish, and the first-stage summary wording with the setting on)",
+ "tmp_base": "repo",
+ "owner": "core",
+ "note": "LG-05's publish (invented rulings) also runs the quote check and logs one content-free health_publish row: the handoff's bytes, no read-cut risk, its U- rows by provenance (no transcript here: unchecked). The classic fallback instructions carry the first-stage U- wording while rulings_pages is on (RP-05 pins the 0.1.18 words with it off).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/repo",
+     "var": "HEAD0"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_09-00-00_11111111_retry.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\ngit_commit: $HEAD0\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-7 — own first pass\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: retry budget 3 — because the gateway caps at 3 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/repo/LAB-7/2026-10-21_12-00-00_ab12cd34_other.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0f0f0f0f\ndate: 2026-10-21T12:00:00+03:00\nsession_id: ab12cd34-aaaa-4bbb-8ccc-dddddddddddd\nactor: main\ngit_commit: 1234567890abcdef1234567890abcdef12345678\n---\n⟪$BRAND v1 n=0f0f0f0f s=manual⟫\n# LAB-7 — other session\n## User constraints\n- U-1: \"never push\" — scope repo; user, ab12cd34\n## Decisions and do-not-re-raise\n- D-1: log to stderr — because CI reads it (agent)\n## In flight\nNothing in flight known (not checked)\n⟪/$BRAND n=0f0f0f0f⟫\n"
+    }
+   ]
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "previous_kind": "foreign",
+     "previous_sid8": "ab12cd34"
+    }
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "STEM": "json:stem"
+   },
+   "name": "foreign base, own previous file"
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · Acuity: stable · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-2: \"never push\" — scope repo; user, ab12cd34 [from ab12cd34 · U-1 · 2026-10-21 12:00 +0300]\n## Decisions and do-not-re-raise\n- D-2: log to stderr — because CI reads it (agent) [from ab12cd34 · D-1 · 2026-10-21 12:00 +0300]\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^ADVISORY ledger-carried U-1, D-1$",
+     "^Wrote handoff to: "
+    ],
+    "stdout_lacks": [
+     "^LINT "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/repo/LAB-7/$STEM.md",
+      "has": [
+       "^\\-\\ U\\-2:\\ \"never\\ push\"\\ —\\ scope\\ repo;\\ user,\\ ab12cd34\\ \\[from\\ ab12cd34\\ ·\\ U\\-1\\ ·\\ 2026\\-10\\-21\\ 12:00\\ \\+0300\\]\n\\-\\ U\\-1:\\ \"keep\\ the\\ 45\\ s\\ window\"\\ —\\ scope\\ retry\\ window;\\ user,\\ 11111111\n\\#\\#\\ Decisions\\ and\\ do\\-not\\-re\\-raise\n\\-\\ D\\-2:\\ log\\ to\\ stderr\\ —\\ because\\ CI\\ reads\\ it\\ \\(agent\\)\\ \\[from\\ ab12cd34\\ ·\\ D\\-1\\ ·\\ 2026\\-10\\-21\\ 12:00\\ \\+0300\\]\n\\-\\ D\\-1:\\ retry\\ budget\\ 3\\ —\\ because\\ the\\ gateway\\ caps\\ at\\ 3\\ \\(user\\)\n## In flight\n"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "handoff_publish",
+      "fields": {
+       "result": "wrote",
+       "ledger": {
+        "carried": 2,
+        "changed": 0,
+        "reused": 0
+       }
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_publish",
+      "count": 1,
+      "fields": {
+       "read_cut": false,
+       "checked": 0,
+       "unfiled": 0,
+       "owner": 0
+      }
+     }
+    ]
+   },
+   "name": "own U-1 and D-1 carried next to the tagged foreign lines"
+  },
+  {
+   "name": "the publish's check says it read no transcript",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"read\":false",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a publish that read no transcript lets no row go to the pages: the classic fallback keeps the 0.1.18 words (verdict 5 rule 5, self-attack set 2)",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/none.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "Copy an earlier summary's U-, D-, X- and settled lines",
+     "nor your caveats\\. None: none stated"
+    ],
+    "stdout_lacks": [
+     "others may be left out",
+     "@u_rows@",
+     "@u_rule@"
+    ]
+   }
+  },
+  {
+   "name": "with a check that read the transcript and found every owner message filed, the classic fallback carries the first-stage U- wording (verdict 9 rule 5: the count names the transcript its check read, and no compaction came after it)",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/none.jsonl",
+    "cwd": "$TMP/repo",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "nor your caveats\\. Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\. None: none stated",
+     "Copy an earlier summary's U- limit rows, D-, X- and settled lines",
+     "never U-, D-, X-, In flight or questions\\."
+    ],
+    "stdout_lacks": [
+     "@u_rows@",
+     "@u_rule@"
+    ]
+   },
+   "setup": [
+    {
+     "write": "$TMP/t0.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$WATCH/$SID/rulings/unfiled.json",
+     "content": "{\"v\":1,\"sid\":\"$SID\",\"since\":null,\"count\":0,\"read\":true,\"ts\":0,\"ds\":\"2:1792580712\",\"tp\":\"$TMP/t0.jsonl\",\"pending\":[]}\n"
+    }
+   ]
+  }
+ ]
+}

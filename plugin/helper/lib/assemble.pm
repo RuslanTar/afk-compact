@@ -80,6 +80,27 @@ sub leftovers {
     return @bad;
 }
 
+# 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with the setting
+# rulings_pages on, U- limit rows stay in full, and so does every row neither an earlier summary
+# nor the plugin's handoff holds; the others may be left out (the plugin's pages show them), never
+# an id range or pointer; off, the 0.1.18 words byte for byte. The same words as the mod's
+# compact.ts rulingsMainTokens.
+our $U_ROWS = 'U- limit rows';
+our $U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin'
+            . ' shows or counts them), never an id range or pointer.';
+# Verdict 4 rule 10 (R4D-01): a fork whose parent the plugin does not know (fork_unknown => 1,
+# sessions::fork_unknown) gets the 0.1.18 words too: its pages cannot show the parent's rulings, so
+# the summary keeps every U- row in full. Verdict 5 rule 5 (R5V-01, default deny): so does every
+# compaction unless the last check of a saved summary or handoff found every owner message filed
+# (unfiled => 0, sessions::rulings_unfiled); with no check yet (undef: the first compaction, with no
+# saved handoff) or an unfiled message, the pages cannot show what the summary would leave out.
+sub rulings_main_tokens {
+    my (%a) = @_;
+    my $v = eval { rc::val('rulings_pages') };
+    my $on = (!defined $v || $v) && !$a{fork_unknown} && defined $a{unfiled} && $a{unfiled} == 0 ? 1 : 0;
+    return (u_rows => ($on ? $U_ROWS : 'U-'), u_rule => ($on ? $U_RULE : ''));
+}
+
 # Classic fallback: main (+[auto], +[chain], +[queue] when queue_cmd is set,
 # never [measured]) followed directly by the subagent text with [fallback]. The queue
 # lines ride on the setting, as on the mod path; no queue call here.
@@ -89,7 +110,7 @@ sub classic_fallback {
     push @tags, 'auto' if $a{auto};
     push @tags, 'chain' if defined $a{previous_copy};
     push @tags, 'queue' if $a{queue};
-    my %rt = (nonce => $a{nonce});
+    my %rt = (nonce => $a{nonce}, rulings_main_tokens(fork_unknown => $a{fork_unknown}, unfiled => $a{unfiled}));
     $rt{previous_copy} = $a{previous_copy} if defined $a{previous_copy};
     return asset('main', \@tags, \%rt, ['measured']) . asset('sub', ['fallback'], { nonce => $a{nonce} });
 }

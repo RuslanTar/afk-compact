@@ -62,6 +62,7 @@
 #   expect: stdout_max_bytes (for a case in the system temp folder, each $TMP in stdout counts as
 #     $TMP_REF_BYTES bytes, so the cap does not depend on how long TMPDIR is; not with
 #     "tmp_norm": false);
+#     stdout_utf8 (true: the whole stdout is valid UTF-8);
 #     stdout_has / stdout_lacks (regexes, /m); stderr_has (regexes, /m); json_keys; json {dotted path: value |
 #     {re} | {null} | {len} | {len_min} | {len_plus, total} | {present} | {max_bytes}}; files
 #     has / lacks (regexes, /m), snapshot <label> (bytes and mtime) then same_bytes_as and
@@ -136,6 +137,26 @@
 #   builtin settings_view {home, common}: settings::view (the staged copy) against the staged
 #     manifest: a row per userConfig key in one section, its title, default, min and max the
 #     manifest's; with `common` [keys], each row's tier common when listed, else advanced
+#   builtin id_ranges {rows [{text, kinds, max, cli, ids}], expand [{text, have, ids, bad}], bytes
+#     [{line, match}]}: lib/idrange.pm (the staged copy): the ids one range names ([] for no range),
+#     the ids and bad tokens of a command-line list, and the byte form's first match in a line
+#     (null for none), which must equal the character form's
+#   builtin ledger_line_ids {rows [{line, ids, kind, defines, retired}]}: ledger::line_ids (the staged
+#     copy, with the spec's fold line and carry tag) over each fixed line; kind null for no kind
+#   builtin person_classes {lead [{text, owner}], names [{text, names}]}: transcript::person_input
+#     over a user row of origin human holding each text (owner: counted as the owner's typing), and
+#     skills::approvals::_names_something over each text (the staged copies)
+#   builtin rulings_parse {rows [{text, values ["<n> <unit>"], subject [words], limit, stamp}]}: the
+#     rulings index's parsers (lib/rulings.pm, the staged copy) over each fixed ruling line; a key
+#     left out is not checked
+#   builtin rulings_build {docs [{name, date, kind, body, carried, foreign}], rows [{id, <field>…}],
+#     absent [ids], supersede [{old, by}], reused [{id, texts}], open_q [ids]}: rulings::build (the
+#     staged copy) over fixed documents, each listed row's fields as given (a field left out is not
+#     checked), the absent ids not indexed, and the supersede, reused and open_q lists exactly; pins
+#     [{id, quote, question, prov, at, last, qa, ctx}] are the check results the build reads (keyed by
+#     rulings::pin_key of the quote and its question; ctx left out is `plain`, the words of a plain
+#     order message);
+#     index {key: value} compares each index-level field (pairs, retired, drift, unpinned …) whole
 # Hosts for 0.1.0 (this runner and the watch driver, as a normal user, never as root):
 #   macOS, and the Linux images debian:bookworm-slim + git, fedora:latest +
 #   git and alpine:latest + perl git. None of the three has make, procps ps or
@@ -4860,6 +4881,170 @@ PL
         }
         return @e;
     }
+    if ($name eq 'id_ranges') {
+        # one id-range grammar (lib/idrange.pm, the staged copy) for the ledger, the watcher and the index
+        local @INC = ("$STAGE/helper/lib", @INC);
+        require "idrange.pm";
+        my $n = 0;
+        for my $r (@{ $a->{rows} || [] }) {
+            $n++;
+            my $tx = util::text($r->{text});
+            my @g = idrange::ids($tx, kinds => $r->{kinds} // 'UDX', max => $r->{max} // 64, cli => $r->{cli} ? 1 : 0);
+            my ($g, $w) = (join(',', @g), join(',', @{ $r->{ids} || [] }));
+            push @e, "range row $n ($tx): ids [$g], want [$w]" if $g ne $w;
+        }
+        for my $r (@{ $a->{expand} || [] }) {
+            $n++;
+            my $tx = util::text($r->{text});
+            my ($i, $b) = idrange::expand($tx, kinds => 'UDXQ', max => 2000, cli => 1, have => { map { (util::text($_) => 1) } @{ $r->{have} || [] } });
+            my ($g, $w) = (join(',', @$i), join(',', map { util::text($_) } @{ $r->{ids} || [] }));
+            push @e, "expand row $n ($tx): ids [$g], want [$w]" if $g ne $w;
+            ($g, $w) = (join(',', @$b), join(',', map { util::text($_) } @{ $r->{bad} || [] }));
+            push @e, "expand row $n ($tx): bad [$g], want [$w]" if $g ne $w;
+        }
+        for my $r (@{ $a->{bytes} || [] }) {
+            $n++;
+            my $l = util::text($r->{line});
+            my $c = $l =~ idrange::re(kinds => 'UDX') ? substr($l, $-[0], $+[0] - $-[0]) : undef;
+            my $b = $l; utf8::encode($b);
+            my $m = $b =~ idrange::re(kinds => 'UDX', bytes => 1) ? substr($b, $-[0], $+[0] - $-[0]) : undef;
+            utf8::decode($m) if defined $m;
+            my $w = defined $r->{match} ? util::text($r->{match}) : undef;
+            push @e, "bytes row $n ($l): chars " . ($c // 'null') . ', bytes ' . ($m // 'null') . ', want ' . ($w // 'null')
+                if ($c // "\0") ne ($w // "\0") || ($m // "\0") ne ($w // "\0");
+        }
+        push @e, 'id_ranges: no rows' unless $n;
+        return @e;
+    }
+    if ($name eq 'person_classes') {
+        # AT-P-11 kept behaviour: the person-input lead (transcript.pm, the Cf set spelled out) and the
+        # approvals names test (skills/approvals.pm), the staged copies, over fixed rows
+        local @INC = ("$STAGE/helper/lib", @INC);
+        require "transcript.pm";
+        require "skills/approvals.pm";
+        my $n = 0;
+        for my $r (@{ $a->{lead} || [] }) {
+            $n++;
+            my $t = util::text($r->{text});
+            my $row = { type => 'user', sessionId => 'x', message => { role => 'user', content => $t }, origin => { kind => 'human' } };
+            my ($k) = transcript::person_input($row);
+            my ($g, $want) = (defined $k ? 1 : 0, $r->{owner} ? 1 : 0);
+            push @e, "lead row $n (" . jsonc::encode($t) . "): owner $g, want $want" if $g != $want;
+        }
+        for my $r (@{ $a->{names} || [] }) {
+            $n++;
+            my $t = util::text($r->{text});
+            my ($g, $want) = (skills::approvals::_names_something($t) ? 1 : 0, $r->{names} ? 1 : 0);
+            push @e, "names row $n (" . jsonc::encode($t) . "): names $g, want $want" if $g != $want;
+        }
+        push @e, 'person_classes: no rows' unless $n;
+        return @e;
+    }
+    if ($name eq 'ledger_line_ids') {
+        # design §10 (T3): which ids a ledger line holds, as the copies' carry and the watcher's
+        # carried-line reader take them (ledger::line_ids, the staged copy, with the spec's literals)
+        local @INC = ("$STAGE/helper/lib", @INC);
+        require "frontmatter.pm";
+        require "ledger.pm";
+        require "copies.pm";
+        my %o = copies::ledger_opts();
+        my $n = 0;
+        for my $r (@{ $a->{rows} || [] }) {
+            $n++;
+            my $line = util::text($r->{line});
+            my $li = ledger::line_ids($line, \%o);
+            my $at = "row $n ($line)";
+            my ($gi, $wi) = (join(',', @{ $li->{ids} || [] }), join(',', @{ $r->{ids} || [] }));
+            push @e, "$at: ids [$gi], want [$wi]" if $gi ne $wi;
+            if (exists $r->{kind}) {
+                my ($g, $w) = ($li->{kind} // 'null', $r->{kind} // 'null');
+                push @e, "$at: kind $g, want $w" if $g ne $w;
+            }
+            if (exists $r->{defines}) {
+                my ($g, $w) = ($li->{defines} // 'null', $r->{defines} // 'null');
+                push @e, "$at: defines $g, want $w" if $g ne $w;
+            }
+            if (exists $r->{retired}) {
+                my ($g, $w) = (join(',', @{ $li->{retired} || [] }), join(',', @{ $r->{retired} || [] }));
+                push @e, "$at: retired [$g], want [$w]" if $g ne $w;
+            }
+        }
+        push @e, 'ledger_line_ids: no rows' unless $n;
+        return @e;
+    }
+    if ($name eq 'rulings_parse' || $name eq 'rulings_build') {
+        # design §3.1: the rulings index (lib/rulings.pm, the staged copy) over fixed text, no files
+        local @INC = ("$STAGE/helper/lib", @INC);
+        require "frontmatter.pm";
+        require "ledger.pm";
+        require "copies.pm";
+        require "idrange.pm" if -f "$STAGE/helper/lib/idrange.pm";
+        require "rulings.pm";
+        my $canon = sub { my ($v) = @_; return defined $v ? jsonc::encode($v) : 'null' };
+        if ($name eq 'rulings_parse') {
+            my $n = 0;
+            for my $r (@{ $a->{rows} || [] }) {
+                $n++;
+                my $t = util::text($r->{text});
+                my $at = "row $n ($t)";
+                if (exists $r->{values}) {
+                    my ($g, $w) = (join(', ', map { "$_->{n} $_->{unit}" } @{ rulings::values_of($t) }), join(', ', @{ $r->{values} || [] }));
+                    push @e, "$at: values [$g], want [$w]" if $g ne $w;
+                }
+                if (exists $r->{subject}) {
+                    my ($g, $w) = (join(' ', @{ rulings::subject_of($t) }), join(' ', @{ $r->{subject} || [] }));
+                    push @e, "$at: subject [$g], want [$w]" if $g ne $w;
+                }
+                if (exists $r->{limit}) {
+                    my ($g, $w) = (rulings::limit_of($t) ? 1 : 0, $r->{limit} ? 1 : 0);
+                    push @e, "$at: limit $g, want $w" if $g != $w;
+                }
+                if (exists $r->{stamp}) {
+                    my ($g, $w) = (rulings::stamp_of($t) // 'null', $r->{stamp} // 'null');
+                    push @e, "$at: stamp $g, want $w" if $g ne $w;
+                }
+            }
+            push @e, 'rulings_parse: no rows' unless $n;
+            return @e;
+        }
+        my @docs = map {
+            { name => $_->{name}, date => $_->{date}, epoch => util::parse_iso($_->{date} // '') // 0, kind => $_->{kind} // 'copy',
+              body => util::text($_->{body}), carried => $_->{carried} || [], foreign => $_->{foreign} }
+        } @{ $a->{docs} || [] };
+        push @e, 'rulings_build: no docs' unless @docs;
+        # a pin's key: the quote's hash, with its question's when the pin names one (rulings::pin_key)
+        my $pk = sub { my ($p) = @_; return defined &rulings::pin_key ? rulings::pin_key(util::text($p->{quote}), defined $p->{question} ? util::text($p->{question}) : undef)
+                                                                    : rulings::qsha(util::text($p->{quote})) };
+        my %pins = !defined &rulings::qsha ? () : map { my $q = $pk->($_); ("$_->{id}\t$q" => { id => $_->{id}, q => $q, prov => $_->{prov}, at => $_->{at}, last => $_->{last}, qa => $_->{qa}, ctx => $_->{ctx} // 'plain' }) } @{ $a->{pins} || [] };
+        my $ix = rulings::build(\@docs, pins => \%pins);
+        my %by = map { ($_->{id} => $_) } @{ $ix->{rows} || [] };
+        for my $w (@{ $a->{rows} || [] }) {
+            my $id = util::text($w->{id});
+            my $r = $by{$id} or do { push @e, "row $id: not indexed"; next };
+            for my $k (grep { $_ ne 'id' } sort keys %$w) {
+                my ($g, $x) = ($canon->($r->{$k}), $canon->($w->{$k}));
+                push @e, "row $id: $k $g, want $x" if $g ne $x;
+            }
+        }
+        for my $id (@{ $a->{absent} || [] }) { push @e, "row $id: indexed, want absent" if $by{ util::text($id) } }
+        if (exists $a->{supersede}) {
+            my ($g, $w) = map { join('; ', map { "$_->{old} by " . ($_->{by} // 'null') } @$_) } ($ix->{supersede} || [], $a->{supersede} || []);
+            push @e, "supersede [$g], want [$w]" if $g ne $w;
+        }
+        if (exists $a->{reused}) {
+            my ($g, $w) = map { join('; ', map { "$_->{id} $_->{texts}" } @$_) } ($ix->{reused} || [], $a->{reused} || []);
+            push @e, "reused [$g], want [$w]" if $g ne $w;
+        }
+        if (exists $a->{open_q}) {
+            my ($g, $w) = (join(', ', map { $_->{id} } @{ $ix->{open_q} || [] }), join(', ', @{ $a->{open_q} || [] }));
+            push @e, "open_q [$g], want [$w]" if $g ne $w;
+        }
+        for my $k (sort keys %{ $a->{index} || {} }) {
+            my ($g, $w) = ($canon->($ix->{$k}), $canon->($a->{index}{$k}));
+            push @e, "index $k $g, want $w" if $g ne $w;
+        }
+        return @e;
+    }
 
     return ("unknown builtin $name");
 }
@@ -4993,6 +5178,8 @@ sub check {
         my $out = $r->{out};
         my $outc = $out;
         utf8::decode($outc);
+        # stdout_utf8: the whole stdout is valid UTF-8 (a line built from bytes under 256 prints them raw)
+        if ($x->{stdout_utf8}) { my $t = $out; push @e, "stdout is not valid UTF-8" unless utf8::decode($t) }
         push @e, "timed out" if $r->{timed_out};
         push @e, "exit $r->{exit}, want $x->{exit}" . ($r->{err} ? " (stderr: " . chars(substr($r->{err}, 0, 300)) . ")" : '')
             if defined $x->{exit} && $r->{exit} != $x->{exit};

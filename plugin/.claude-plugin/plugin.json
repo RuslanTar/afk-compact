@@ -301,6 +301,12 @@
       "options": ["on", "shadow", "off"],
       "default": "off"
     },
+    "rulings_pages": {
+      "type": "boolean",
+      "title": "Show your rulings after compaction",
+      "description": "After each compaction, a resume or a fork, show the model your rulings in force in this session (in a fork whose copied rows name its parent, the parent's too; a page whose check of your inputs did not finish in time says one it names as not in force may be back in force; after a /clear the plugin links, a count of the earlier sessions' rulings as of each one's last check, with no note that an input after it went unread), rendered by the plugin's code from its handoffs, saved summary copies and the summary that compaction just made (on both hook paths, the first compaction too; when the session starts again before that summary reaches the plugin, a fresh page 1 goes with your next prompt, and a fresh page holding the same rulings as one shown since that compaction goes as one line): up to 3 pages of at most 9,500 characters when the session starts again, a further page with your next prompt, and a check at the next turn's end that they arrived (a page found missing goes with your next prompt, at most twice). An ask you typed shows as a ruling, with the summary's status beside it as unverified; other asks are counted, approvals are named by id only, this session's other rows by one id line, and rulings another session filed in the same bucket by one count line. The compaction instructions then ask the summary to keep limit rulings in full and leave the others to the pages, and your next prompt carries a short check of the summary (rulings it holds only as ids or a range, stale values). Default true; false (also 0, no or off, in any case; any other value keeps the default) gives the hook output, the compaction instructions and the resume block of 0.1.18 with the person-input fix, byte for byte.",
+      "default": true
+    },
     "driver_skills": {
       "type": "string",
       "title": "Loop skills to resume [default: empty = the built-in list only]",

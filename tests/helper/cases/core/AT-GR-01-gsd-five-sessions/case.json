@@ -84326,7 +84326,7 @@
      "^GSD \\(this session\\): workstream workstream-b · \\S*/repo/\\.planning/workstreams/workstream-b/STATE\\.md: status planning · phase 5 · last activity 2026-10-25$",
      "^Was driving: /gsd-execute-phase 2 --ws workstream-b \\(Skill, 2026-10-26 13:01 \\+0300; a prompt 2026-10-26 13:03 \\+0300\\) · re-enter only if Step 1 belongs to it: /gsd-execute-phase 2 --ws workstream-b$",
      "\\AGSD \\(this session\\)[^\\n]*\\n(?:(?:GSD re-entry \\(new session only\\)|Active driver|Paused driver|Was driving): [^\\n]*\\n)*git: ",
-     "^\\(\\+\\d+ lines\\)$"
+     "^\\(\\+\\d+ lines(?: cut: [^\\n]*)?\\)$"
     ],
     "stdout_lacks": [
      "workstream-a",

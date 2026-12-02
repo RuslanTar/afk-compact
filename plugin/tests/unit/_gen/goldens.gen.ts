@@ -30,10 +30,15 @@ export const GOLDEN_RUNTIME: Readonly<Record<string, string>> = {
  "queue_add": "\"/p/scripts/afk-compact-store\" queue-add --sid 5e55a001-0c0f-4f1e-9a00-00000000a001 --nonce 1a2b3c4d",
  "remeasure": "Git: feature/LAB-123-retry @ 3f9c2e1, 2 modified, 0 untracked, ahead 1\nIn flight: none listed\nEvidence: none",
  "resume_line": "Resumed \u00b7 step 1: `bin/rails test test/models/retry_test.rb`",
+ "rulings_words": " (words: the rulings pages)",
  "saved_copy": "~/.claude/handoffs/example-repo/LAB-123/compact/2026-10-21_14-05-12_5e55a001_c2-1a2b3c.md",
+ "saved_copy_rule": "",
+ "see_handoff": "Before you act on a part the summary leaves to it (`see handoff`, an id range, a pointer), read that part there.",
  "session_id": "5e55a001-0c0f-4f1e-9a00-00000000a001",
  "store": "\"/p/scripts/afk-compact-store\"",
- "tokens": "612,345"
+ "tokens": "612,345",
+ "u_rows": "U- limit rows",
+ "u_rule": " Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer."
 }
 
 export type Golden = { asset: string; tags: readonly string[]; parts: readonly string[] }

@@ -1,0 +1,234 @@
+{
+ "id": "RP-14 (design §3.2 and I-34: the fit step names its cuts; §6.1: the delivery counts them)",
+ "note": "A repository with 30 long-named untracked files makes the measured block longer than its 3,000 B cap. With the rulings setting on, the cut note names what it cut (the git lines) and the command that prints every line (`measure --compact --all`, which has no cap); the classic resume block carries the note and its resume_inject row counts the measured lines left out. With the setting off the note is the earlier release's `(+N lines)`.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": "$TMP/example-repo",
+     "branch": "main"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-00.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-01.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-02.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-03.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-04.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-05.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-06.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-07.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-08.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-09.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-10.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-11.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-12.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-13.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-14.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-15.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-16.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-17.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-18.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-19.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-20.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-21.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-22.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-23.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-24.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-25.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-26.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-27.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-28.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/example-repo/evidence-of-the-retry-window-for-the-nightly-mirror-of-the-cold-tier-archive-kept-long-on-purpose-so-that-the-measured-block-runs-past-its-cap-of-three-thousand-bytes-29.txt",
+     "content": "x\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "measure: the cut note names the git lines it cut and the command",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/example-repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\(\\+[0-9]+ lines cut: git, In flight; `<store> measure --sid $SID --compact --all` prints them\\)$"
+    ]
+   }
+  },
+  {
+   "name": "measure --all: every line, no note",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/example-repo",
+    "--all"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "its-cap-of-three-thousand-bytes-19\\.txt$",
+     "^  \\(\\+10 more\\)$"
+    ],
+    "stdout_lacks": [
+     "lines cut:"
+    ]
+   }
+  },
+  {
+   "name": "the classic resume block carries the note; its row counts the cut lines",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/example-repo",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5",
+    "trigger": "manual"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " lines cut: git, In flight; `<store> measure --sid $SID --compact --all` prints them)"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "resume_inject",
+      "count": 1,
+      "fields_ge": {
+       "cut": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "off: the earlier release's note",
+   "options": {
+    "rulings_pages": false
+   },
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/example-repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\(\\+[0-9]+ lines\\)$"
+    ],
+    "stdout_lacks": [
+     "lines cut:"
+    ]
+   }
+  }
+ ]
+}

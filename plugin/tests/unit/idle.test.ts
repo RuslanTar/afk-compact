@@ -6,6 +6,7 @@ import { expect, test as kitTest } from 'claude-code/testing'
 import type { Engine, TestBody, TestOptions } from 'claude-code/testing'
 import type { Tag } from '../../hooks/lib/assemble'
 import { assemble, hasTag } from '../../hooks/lib/assemble'
+import { rulingsMainTokens } from '../../hooks/lib/compact'
 import { storeWord } from '../../hooks/lib/deps'
 import { maxCalls, submitText } from '../../hooks/lib/handoff-turn'
 import { isoLocal } from '../../hooks/lib/log'
@@ -833,7 +834,7 @@ test('AT-IC-13: after a published pre-idle handoff and no main turn, a native au
   const d = w.callsOf('dispatch')[0]
   expect(w.flag(d, '--tags')?.split(',')).toContain('handoff')
   expect(hasIdleFlag(w, 0)).toBe(true)
-  const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce: w.flag(d, '--nonce') ?? '', handoff_path: SHOWN, measured_at: '' })
+  const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce: w.flag(d, '--nonce') ?? '', handoff_path: SHOWN, measured_at: '', ...rulingsMainTokens(true) })
   if (text.includes(SHOWN)) expect(w.compacts[0]?.instructions).toContain(SHOWN)
 })
 

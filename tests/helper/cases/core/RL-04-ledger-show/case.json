@@ -1,0 +1,169 @@
+{
+ "id": "RL-04 (rulings design §4, `ledger show`: the stored rows, byte for byte, read-only)",
+ "note": "`ledger show` prints each asked row's stored text byte for byte (non-ASCII, a thin space, curly quotes and trailing spaces kept), in the order asked: single ids, ids with a prime for a reused id (U-3′, or U-3' typed; its line names it `U-3′ (another item than U-3)`, verdict 2 rule 7), comma lists, and the display ranges the block prints (`U-1–U-3`, `U-1..U-3`, `U-1 to U-3`), a range taking each reused id in it too; an open question by its id; ids the index lacks on one last line. It writes nothing: no cache, no log row (the whole store is the same after it). No id, an unknown token or a range across kinds is a usage error",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_import.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-42 — import\n## User constraints\n- U-1: \"keep the logs\" — scope runs; user, $SID8\n- U-2: \"stop the load test at 30 min\" — scope load tests; user, $SID8\n- U-3: \"use the small fixture\" — scope tests; user, $SID8\n- U-4: \"café ≤ 15 GB, “quoted”\" — scope cache size; user, $SID8   \n## Decisions and do-not-re-raise\n- D-1: one worker — because of U-1 (user)\n## Open questions\n| id | question: what · why it matters · options · recommendation | blocks | owner | raised by | status |\n|---|---|---|---|---|---|\n| Q-1 | Reset the weekly limits now? Runs stop at the cap | Step 2 | user | agent | asked 2026-10-21 09:55 +0300 |\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-00-00_11111111_c1-1a1a1a.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 1a1a1a1a\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1 to U-2: unchanged\n- U-3: \"drop the old reports\" — scope reports; user, $SID8\n## Decisions and do-not-re-raise\n- D-1: unchanged\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=1a1a1a1a⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "a display range, with the reused id in it",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1–U-3"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"keep the logs\" — scope runs; user, $SID8\n  · unchecked\n- U-2: \"stop the load test at 30 min\" — scope load tests; user, $SID8\n  · unchecked\n- U-3: \"use the small fixture\" — scope tests; user, $SID8\n  · unchecked\n- U-3′ (another item than U-3): \"drop the old reports\" — scope reports; user, $SID8\n  · unchecked\n",
+    "files": [
+     {
+      "path": "$ROOT",
+      "tree_snapshot": "store"
+     },
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "exists": false
+     },
+     {
+      "path": "$WATCH/$SID.classic.jsonl",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "exact bytes, lists, a question, a missing id",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-4,D-1",
+    "Q-1",
+    "U-9",
+    "U-3'"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-4: \"café ≤ 15 GB, “quoted”\" — scope cache size; user, $SID8   \n  · unchecked\n- D-1: one worker — because of U-1 (user)\n| Q-1 | Reset the weekly limits now? Runs stop at the cap | Step 2 | user | agent | asked 2026-10-21 09:55 +0300 |\n- U-3′ (another item than U-3): \"drop the old reports\" — scope reports; user, $SID8\n  · unchecked\nnot in the rulings index: U-9\n",
+    "files": [
+     {
+      "path": "$ROOT",
+      "same_tree_as": "store"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the other range forms",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1..U-2",
+    "U-2 to U-3",
+    "U-3′"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"keep the logs\" — scope runs; user, $SID8\n  · unchecked\n- U-2: \"stop the load test at 30 min\" — scope load tests; user, $SID8\n  · unchecked\n- U-3: \"use the small fixture\" — scope tests; user, $SID8\n  · unchecked\n- U-3′ (another item than U-3): \"drop the old reports\" — scope reports; user, $SID8\n  · unchecked\n"
+   }
+  },
+  {
+   "name": "no ids",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr_has": [
+     "^usage: ledger show <ids>"
+    ]
+   }
+  },
+  {
+   "name": "not an id",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1",
+    "bogus",
+    "U-1-D-3"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr_has": [
+     "^usage: not an id: bogus U-1-D-3$"
+    ]
+   }
+  },
+  {
+   "name": "no session id",
+   "argv": [
+    "ledger",
+    "show",
+    "U-1"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr_has": [
+     "^usage: --sid is required"
+    ]
+   }
+  },
+  {
+   "name": "store unchanged by every show",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1"
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT",
+      "same_tree_as": "store"
+     }
+    ]
+   }
+  }
+ ]
+}

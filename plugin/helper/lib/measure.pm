@@ -93,7 +93,7 @@ sub gsd_session {
 }
 
 sub cap {
-    my ($lines, $max) = @_;
+    my ($lines, $max, %o) = @_;
     $max //= $MAX;
     my @l = @$lines;
     my $text = join("\n", @l);
@@ -109,8 +109,38 @@ sub cap {
         push @keep, $l[$i];
         $size += length($c) + 1;
     }
-    push @keep, sprintf('(+%d lines)', @l - @keep);
+    # 0.1.20 (design §3.2, I-34; with named): the note names what it cut, `(+N lines cut: A, B; ...)`.
+    # The lines kept are the same as with the short note; the named note may run past $max by its
+    # own length, so naming a cut never cuts one more line.
+    push @keep, $o{named} ? cut_note(\@l, scalar @keep, $o{named}) : sprintf('(+%d lines)', @l - @keep);
     return join("\n", @keep);
+}
+
+# cut_note([lines], first cut index, command) -> `(+N lines cut: Queued, git; `<command>` prints
+# them)`: the labels of the lines from the index on, each once (a line's label: the words before
+# its first colon or parenthesis; an indented line takes the label of the line it sits under), at
+# most $CUT_LABELS_MAX characters of them (`, …` past that).
+our $CUT_LABELS_MAX = 160;
+sub _label { my ($l) = @_; return $l =~ /\A([A-Za-z][A-Za-z0-9 \/_.-]{0,40}?)\s*[:(]/ ? $1 : undef }
+sub cut_note {
+    my ($lines, $from, $cmd) = @_;
+    my $cut = [ @$lines[ $from .. $#$lines ] ];
+    my $cur;
+    for my $i (0 .. $from - 1) { my $x = $lines->[$i] =~ /\A\S/ ? _label($lines->[$i]) : undef; $cur = $x if defined $x }
+    my (%seen, @w);
+    for my $l (@$cut) {
+        my $x = $l =~ /\A\S/ ? _label($l) : undef;
+        $cur = $x if defined $x;
+        my $w = defined $x ? $x : $l =~ /\A\s/ && defined $cur ? $cur : 'line';
+        push @w, $w unless $seen{$w}++;
+    }
+    my $names = '';
+    for my $x (@w) {
+        my $next = length $names ? "$names, $x" : $x;
+        if (length($next) > $CUT_LABELS_MAX) { $names .= ', …'; last }
+        $names = $next;
+    }
+    return sprintf('(+%d %s cut: %s; `%s` prints %s)', scalar @$cut, (@$cut == 1 ? 'line' : 'lines'), $names, $cmd, (@$cut == 1 ? 'it' : 'them'));
 }
 
 our %SCAN_STATUS = (full => 'copied', redacted => 'redacted', excerpt => 'redacted', 'ref-only' => 'ref-only', withheld => 'withheld');
@@ -179,10 +209,23 @@ sub compact {
         $lane = queue::lane($sid, rc::val('queue_cmd'), $left->(3000));
     }
     push @l, $lane->{queued_line} if $lane && $lane->{queued_line};
-    my $text = cap(\@l, $o{max} // $MAX);
+    # 0.1.20 (design §3.2, I-34; named, for the resume block, with the rulings setting on): the cap
+    # names the lines it cuts and the command that prints them all (`--all`: no cap). The
+    # checkpoint's block for the summarizer keeps the short note.
+    my $named = $o{named} ? cut_cmd($sid) : undef;
+    my $text = $o{all} ? join("\n", @l) : cap(\@l, $o{max} // $MAX, (defined $named ? (named => $named) : ()));
     my $bytes = do { my $c = $text; utf8::encode($c) if utf8::is_utf8($c); length $c };
     rc::emit('measure', [bytes => $bytes, ms => util::clock_ms() - $t0]) unless $o{quiet};
     return $text;
+}
+
+# cut_cmd(sid) -> the command a cut note names, or undef (the rulings setting off: the earlier
+# release's `(+N lines)`; no store word: the note has no command either way)
+sub cut_cmd {
+    my ($sid) = @_;
+    my $v = eval { rc::val('rulings_pages') };
+    return undef if defined $v && !$v;
+    return defined ctx::store_cmd() ? "<store> measure --sid $sid --compact --all" : undef;
 }
 
 # brief(sid, cwd, %o{git => result}) -> one line <= $BRIEF_MAX bytes for the `[idle-return]`

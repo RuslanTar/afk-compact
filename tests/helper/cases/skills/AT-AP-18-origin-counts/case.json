@@ -3,7 +3,7 @@
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "Count and log the origin: an sdk-origin row (claude -p, Agent SDK) still counts as the user's words, and the approvals_carry row counts the carried approvals by the origin of the row their quote was found in: human, sdk, composer, none (a typed row without an origin), dialog (an AskUserQuestion answer). A gate (the push to main, U-7) is not carried and not counted. Class words only: no quote text in any row.",
+ "note": "Count and log the origin: the approvals_carry row counts the carried approvals by the origin of the row their quote was found in: human, composer, none (a typed row without an origin), dialog (an AskUserQuestion answer). 0.1.19: an sdk-origin row (claude -p, Agent SDK: a script may be the sender) holds no user's words, so U-3 is unchecked (transcript::person_input). A gate (the push to main, U-7, quoting the human row) is not carried and not counted. Class words only: no quote text in any row.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -33,7 +33,7 @@
     },
     {
      "write": "$TMP/copy.md",
-     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals: U-2 approval \"push feat/x to origin now\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used; U-3 approval \"push feat/y to origin now\" — action git push origin feat/y · targets branch feat/y @ 1a2b3c4 · once · not yet used; U-4 approval \"push feat/z to origin now\" — action git push origin feat/z · targets branch feat/z @ 1a2b3c4 · once · not yet used; U-5 approval \"push feat/t to origin now\" — action git push origin feat/t · targets branch feat/t @ 1a2b3c4 · once · not yet used; U-6 approval \"push feat/u to origin now\" — action git push origin feat/u · targets branch feat/u @ 1a2b3c4 · once · not yet used; U-7 approval \"push feat/y to origin now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals: U-2 approval \"push feat/x to origin now\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used; U-3 approval \"push feat/y to origin now\" — action git push origin feat/y · targets branch feat/y @ 1a2b3c4 · once · not yet used; U-4 approval \"push feat/z to origin now\" — action git push origin feat/z · targets branch feat/z @ 1a2b3c4 · once · not yet used; U-5 approval \"push feat/t to origin now\" — action git push origin feat/t · targets branch feat/t @ 1a2b3c4 · once · not yet used; U-6 approval \"push feat/u to origin now\" — action git push origin feat/u · targets branch feat/u @ 1a2b3c4 · once · not yet used; U-7 approval \"push feat/x to origin now\" — action git push origin main · targets branch main @ 1a2b3c4 · once · not yet used\n"
     }
    ]
   },
@@ -55,8 +55,9 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^Approvals \\(checked\\): U-2 git push origin feat/x → branch feat/x @ 1a2b3c4; U-3 git push origin feat/y → branch feat/y @ 1a2b3c4; U-4 git push origin feat/z → branch feat/z @ 1a2b3c4; U-5 git push origin feat/t → branch feat/t @ 1a2b3c4; U-6 git push origin feat/u → branch feat/u @ 1a2b3c4$",
-     "^Approvals \\(gate, re-ask\\): U-7 git push origin main → branch main @ 1a2b3c4$"
+     "^Approvals \\(checked\\): U-2 git push origin feat/x → branch feat/x @ 1a2b3c4; U-4 git push origin feat/z → branch feat/z @ 1a2b3c4; U-5 git push origin feat/t → branch feat/t @ 1a2b3c4; U-6 git push origin feat/u → branch feat/u @ 1a2b3c4$",
+     "^Approvals \\(gate, re-ask\\): U-7 git push origin main → branch main @ 1a2b3c4$",
+     "^Approvals \\(unchecked\\): U-3$"
     ],
     "rows": [
      {
@@ -64,11 +65,11 @@
       "ev": "approvals_carry",
       "fields": {
        "source": "summary",
-       "checked": 5,
+       "checked": 4,
        "gate": 1,
+       "unchecked": 1,
        "origins": {
         "human": 1,
-        "sdk": 1,
         "none": 1,
         "composer": 1,
         "dialog": 1

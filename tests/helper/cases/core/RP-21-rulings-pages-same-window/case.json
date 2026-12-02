@@ -1,0 +1,2121 @@
+{
+ "id": "RP-21 (round 4 cost rule: a refresh page the window already holds goes as one line)",
+ "note": "Forty owner-typed limit rulings fill pages 1 to 3 and part of page 4; three rows the transcript does not show follow on page 2. SessionStart(compact) renders before PostCompact, so a summary that changes the rows owes the next prompt a fresh render. C1: the summary adds an unchecked row (on the last page only), so page 1 of the refresh holds the rows the delivered page 1 held: the prompt carries one line saying it is unchanged since then, and the next prompt carries page 2 in full. C2: a status line adds a note to the newest limit (page 1 changes, page 2 does not): page 1 goes in full, page 2 as one line. C3: the same, but a new compaction starts before page 2 is carried: page 2 goes in full (nothing counts as delivered across a compaction).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:00:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:02:30+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:03:30+03:00",
+       "uuid": "a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-4",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:04:30+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:05:30+03:00",
+       "uuid": "a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "u-6",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:06:30+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:07:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:07:30+03:00",
+       "uuid": "a-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:08:00+03:00",
+       "uuid": "u-8",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:08:30+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:09:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:09:30+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:10:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:10:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:11:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:11:30+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:12:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:12:30+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:13:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:13:30+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:14:00+03:00",
+       "uuid": "u-14",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:14:30+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:15:00+03:00",
+       "uuid": "u-15",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:15:30+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:16:00+03:00",
+       "uuid": "u-16",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:16:30+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:17:00+03:00",
+       "uuid": "u-17",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:17:30+03:00",
+       "uuid": "a-17",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:18:00+03:00",
+       "uuid": "u-18",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:18:30+03:00",
+       "uuid": "a-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:19:00+03:00",
+       "uuid": "u-19",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:19:30+03:00",
+       "uuid": "a-19",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:20:00+03:00",
+       "uuid": "u-20",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:20:30+03:00",
+       "uuid": "a-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:21:00+03:00",
+       "uuid": "u-21",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:21:30+03:00",
+       "uuid": "a-21",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:22:00+03:00",
+       "uuid": "u-22",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:22:30+03:00",
+       "uuid": "a-22",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:23:00+03:00",
+       "uuid": "u-23",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:23:30+03:00",
+       "uuid": "a-23",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:24:00+03:00",
+       "uuid": "u-24",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:24:30+03:00",
+       "uuid": "a-24",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:25:00+03:00",
+       "uuid": "u-25",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:25:30+03:00",
+       "uuid": "a-25",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:26:00+03:00",
+       "uuid": "u-26",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:26:30+03:00",
+       "uuid": "a-26",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:27:00+03:00",
+       "uuid": "u-27",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:27:30+03:00",
+       "uuid": "a-27",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:28:00+03:00",
+       "uuid": "u-28",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:28:30+03:00",
+       "uuid": "a-28",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:29:00+03:00",
+       "uuid": "u-29",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:29:30+03:00",
+       "uuid": "a-29",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:30:00+03:00",
+       "uuid": "u-30",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:30:30+03:00",
+       "uuid": "a-30",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:31:00+03:00",
+       "uuid": "u-31",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:31:30+03:00",
+       "uuid": "a-31",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:32:00+03:00",
+       "uuid": "u-32",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:32:30+03:00",
+       "uuid": "a-32",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:33:00+03:00",
+       "uuid": "u-33",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:33:30+03:00",
+       "uuid": "a-33",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:34:00+03:00",
+       "uuid": "u-34",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:34:30+03:00",
+       "uuid": "a-34",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:35:00+03:00",
+       "uuid": "u-35",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:35:30+03:00",
+       "uuid": "a-35",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:36:00+03:00",
+       "uuid": "u-36",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:36:30+03:00",
+       "uuid": "a-36",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:37:00+03:00",
+       "uuid": "u-37",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:37:30+03:00",
+       "uuid": "a-37",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:38:00+03:00",
+       "uuid": "u-38",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:38:30+03:00",
+       "uuid": "a-38",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:39:00+03:00",
+       "uuid": "u-39",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:39:30+03:00",
+       "uuid": "a-39",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:40:00+03:00",
+       "uuid": "u-40",
+       "message": {
+        "role": "user",
+        "content": "keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:40:30+03:00",
+       "uuid": "a-40",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_09-00-00_11111111_c1-c8c8c8.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: c8c8c8c8\ndate: 2026-10-21T09:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=c8c8c8c8 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 1 dock log; user, 11111111\n- U-2: \"keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 2 dock log; user, 11111111\n- U-3: \"keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 3 dock log; user, 11111111\n- U-4: \"keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 4 dock log; user, 11111111\n- U-5: \"keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 5 dock log; user, 11111111\n- U-6: \"keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 6 dock log; user, 11111111\n- U-7: \"keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 7 dock log; user, 11111111\n- U-8: \"keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 8 dock log; user, 11111111\n- U-9: \"keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 9 dock log; user, 11111111\n- U-10: \"keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 10 dock log; user, 11111111\n- U-11: \"keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 11 dock log; user, 11111111\n- U-12: \"keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 12 dock log; user, 11111111\n- U-13: \"keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 13 dock log; user, 11111111\n- U-14: \"keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 14 dock log; user, 11111111\n- U-15: \"keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 15 dock log; user, 11111111\n- U-16: \"keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 16 dock log; user, 11111111\n- U-17: \"keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 17 dock log; user, 11111111\n- U-18: \"keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 18 dock log; user, 11111111\n- U-19: \"keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 19 dock log; user, 11111111\n- U-20: \"keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 20 dock log; user, 11111111\n- U-21: \"keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 21 dock log; user, 11111111\n- U-22: \"keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 22 dock log; user, 11111111\n- U-23: \"keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 23 dock log; user, 11111111\n- U-24: \"keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 24 dock log; user, 11111111\n- U-25: \"keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 25 dock log; user, 11111111\n- U-26: \"keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 26 dock log; user, 11111111\n- U-27: \"keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 27 dock log; user, 11111111\n- U-28: \"keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 28 dock log; user, 11111111\n- U-29: \"keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 29 dock log; user, 11111111\n- U-30: \"keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 30 dock log; user, 11111111\n- U-31: \"keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 31 dock log; user, 11111111\n- U-32: \"keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 32 dock log; user, 11111111\n- U-33: \"keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 33 dock log; user, 11111111\n- U-34: \"keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 34 dock log; user, 11111111\n- U-35: \"keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 35 dock log; user, 11111111\n- U-36: \"keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 36 dock log; user, 11111111\n- U-37: \"keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 37 dock log; user, 11111111\n- U-38: \"keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 38 dock log; user, 11111111\n- U-39: \"keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 39 dock log; user, 11111111\n- U-40: \"keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 40 dock log; user, 11111111\n- U-91: \"rename the bay 91 crane script\" — scope bay 91 crane; user, 11111111\n- U-92: \"rename the bay 92 crane script\" — scope bay 92 crane; user, 11111111\n- U-93: \"rename the bay 93 crane script\" — scope bay 93 crane; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=c8c8c8c8⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "C0: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "N0": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C0: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$N0 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 1 dock log; user, 11111111\n- U-2: \"keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 2 dock log; user, 11111111\n- U-3: \"keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 3 dock log; user, 11111111\n- U-4: \"keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 4 dock log; user, 11111111\n- U-5: \"keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 5 dock log; user, 11111111\n- U-6: \"keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 6 dock log; user, 11111111\n- U-7: \"keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 7 dock log; user, 11111111\n- U-8: \"keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 8 dock log; user, 11111111\n- U-9: \"keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 9 dock log; user, 11111111\n- U-10: \"keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 10 dock log; user, 11111111\n- U-11: \"keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 11 dock log; user, 11111111\n- U-12: \"keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 12 dock log; user, 11111111\n- U-13: \"keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 13 dock log; user, 11111111\n- U-14: \"keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 14 dock log; user, 11111111\n- U-15: \"keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 15 dock log; user, 11111111\n- U-16: \"keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 16 dock log; user, 11111111\n- U-17: \"keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 17 dock log; user, 11111111\n- U-18: \"keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 18 dock log; user, 11111111\n- U-19: \"keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 19 dock log; user, 11111111\n- U-20: \"keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 20 dock log; user, 11111111\n- U-21: \"keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 21 dock log; user, 11111111\n- U-22: \"keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 22 dock log; user, 11111111\n- U-23: \"keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 23 dock log; user, 11111111\n- U-24: \"keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 24 dock log; user, 11111111\n- U-25: \"keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 25 dock log; user, 11111111\n- U-26: \"keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 26 dock log; user, 11111111\n- U-27: \"keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 27 dock log; user, 11111111\n- U-28: \"keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 28 dock log; user, 11111111\n- U-29: \"keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 29 dock log; user, 11111111\n- U-30: \"keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 30 dock log; user, 11111111\n- U-31: \"keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 31 dock log; user, 11111111\n- U-32: \"keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 32 dock log; user, 11111111\n- U-33: \"keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 33 dock log; user, 11111111\n- U-34: \"keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 34 dock log; user, 11111111\n- U-35: \"keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 35 dock log; user, 11111111\n- U-36: \"keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 36 dock log; user, 11111111\n- U-37: \"keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 37 dock log; user, 11111111\n- U-38: \"keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 38 dock log; user, 11111111\n- U-39: \"keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 39 dock log; user, 11111111\n- U-40: \"keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 40 dock log; user, 11111111\n- U-91: \"rename the bay 91 crane script\" — scope bay 91 crane; user, 11111111\n- U-92: \"rename the bay 92 crane script\" — scope bay 92 crane; user, 11111111\n- U-93: \"rename the bay 93 crane script\" — scope bay 93 crane; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$N0⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C0: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-0",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C0: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C0: page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "N1": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C1: page 1 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "M11": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C1: page 2 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "M12": "re:(\\[[^\\]]*page 2 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C1: Claude Code records the pages",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "at-1-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M11\nThe owner's rulings in force"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "at-1-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M12\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$N1 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 1 dock log; user, 11111111\n- U-2: \"keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 2 dock log; user, 11111111\n- U-3: \"keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 3 dock log; user, 11111111\n- U-4: \"keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 4 dock log; user, 11111111\n- U-5: \"keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 5 dock log; user, 11111111\n- U-6: \"keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 6 dock log; user, 11111111\n- U-7: \"keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 7 dock log; user, 11111111\n- U-8: \"keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 8 dock log; user, 11111111\n- U-9: \"keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 9 dock log; user, 11111111\n- U-10: \"keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 10 dock log; user, 11111111\n- U-11: \"keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 11 dock log; user, 11111111\n- U-12: \"keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 12 dock log; user, 11111111\n- U-13: \"keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 13 dock log; user, 11111111\n- U-14: \"keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 14 dock log; user, 11111111\n- U-15: \"keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 15 dock log; user, 11111111\n- U-16: \"keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 16 dock log; user, 11111111\n- U-17: \"keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 17 dock log; user, 11111111\n- U-18: \"keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 18 dock log; user, 11111111\n- U-19: \"keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 19 dock log; user, 11111111\n- U-20: \"keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 20 dock log; user, 11111111\n- U-21: \"keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 21 dock log; user, 11111111\n- U-22: \"keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 22 dock log; user, 11111111\n- U-23: \"keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 23 dock log; user, 11111111\n- U-24: \"keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 24 dock log; user, 11111111\n- U-25: \"keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 25 dock log; user, 11111111\n- U-26: \"keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 26 dock log; user, 11111111\n- U-27: \"keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 27 dock log; user, 11111111\n- U-28: \"keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 28 dock log; user, 11111111\n- U-29: \"keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 29 dock log; user, 11111111\n- U-30: \"keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 30 dock log; user, 11111111\n- U-31: \"keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 31 dock log; user, 11111111\n- U-32: \"keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 32 dock log; user, 11111111\n- U-33: \"keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 33 dock log; user, 11111111\n- U-34: \"keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 34 dock log; user, 11111111\n- U-35: \"keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 35 dock log; user, 11111111\n- U-36: \"keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 36 dock log; user, 11111111\n- U-37: \"keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 37 dock log; user, 11111111\n- U-38: \"keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 38 dock log; user, 11111111\n- U-39: \"keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 39 dock log; user, 11111111\n- U-40: \"keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 40 dock log; user, 11111111\n- U-91: \"rename the bay 91 crane script\" — scope bay 91 crane; user, 11111111\n- U-92: \"rename the bay 92 crane script\" — scope bay 92 crane; user, 11111111\n- U-93: \"rename the bay 93 crane script\" — scope bay 93 crane; user, 11111111\n- U-99: \"rename the bay 99 crane script\" — scope bay 99 crane; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$N1⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "up-1",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: the refresh's page 1 holds the delivered page 1's rows: one line (the prompt is in the transcript: the window check at the prompt read it)",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "page 1 of [0-9]",
+     "unchanged since ",
+     "holds the same rows; the latest summary is in the documents now"
+    ],
+    "stdout_lacks": [
+     "bay 40 dock log cap"
+    ],
+    "stdout_max_bytes": 600,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "fields": {
+       "page": 1,
+       "same": true
+      },
+      "count": 1
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "P1": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C1: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "atp-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P1"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: page 2 changed: in full",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-99: \"rename the bay 99 crane script\" — scope bay 99 crane; user, 11111111"
+    ],
+    "stdout_lacks": [
+     "unchanged since "
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "P2": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C1: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "atp-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P2"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C1: Stop after page 2",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00",
+   "capture": {
+    "N2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C2: page 1 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00",
+   "capture": {
+    "M21": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C2: page 2 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00",
+   "capture": {
+    "M22": "re:(\\[[^\\]]*page 2 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C2: Claude Code records the pages",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "at-2-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M21\nThe owner's rulings in force"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "at-2-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M22\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$N2 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 1 dock log; user, 11111111\n- U-2: \"keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 2 dock log; user, 11111111\n- U-3: \"keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 3 dock log; user, 11111111\n- U-4: \"keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 4 dock log; user, 11111111\n- U-5: \"keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 5 dock log; user, 11111111\n- U-6: \"keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 6 dock log; user, 11111111\n- U-7: \"keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 7 dock log; user, 11111111\n- U-8: \"keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 8 dock log; user, 11111111\n- U-9: \"keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 9 dock log; user, 11111111\n- U-10: \"keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 10 dock log; user, 11111111\n- U-11: \"keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 11 dock log; user, 11111111\n- U-12: \"keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 12 dock log; user, 11111111\n- U-13: \"keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 13 dock log; user, 11111111\n- U-14: \"keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 14 dock log; user, 11111111\n- U-15: \"keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 15 dock log; user, 11111111\n- U-16: \"keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 16 dock log; user, 11111111\n- U-17: \"keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 17 dock log; user, 11111111\n- U-18: \"keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 18 dock log; user, 11111111\n- U-19: \"keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 19 dock log; user, 11111111\n- U-20: \"keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 20 dock log; user, 11111111\n- U-21: \"keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 21 dock log; user, 11111111\n- U-22: \"keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 22 dock log; user, 11111111\n- U-23: \"keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 23 dock log; user, 11111111\n- U-24: \"keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 24 dock log; user, 11111111\n- U-25: \"keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 25 dock log; user, 11111111\n- U-26: \"keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 26 dock log; user, 11111111\n- U-27: \"keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 27 dock log; user, 11111111\n- U-28: \"keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 28 dock log; user, 11111111\n- U-29: \"keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 29 dock log; user, 11111111\n- U-30: \"keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 30 dock log; user, 11111111\n- U-31: \"keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 31 dock log; user, 11111111\n- U-32: \"keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 32 dock log; user, 11111111\n- U-33: \"keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 33 dock log; user, 11111111\n- U-34: \"keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 34 dock log; user, 11111111\n- U-35: \"keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 35 dock log; user, 11111111\n- U-36: \"keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 36 dock log; user, 11111111\n- U-37: \"keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 37 dock log; user, 11111111\n- U-38: \"keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 38 dock log; user, 11111111\n- U-39: \"keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 39 dock log; user, 11111111\n- U-40: \"keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 40 dock log; user, 11111111\n- U-91: \"rename the bay 91 crane script\" — scope bay 91 crane; user, 11111111\n- U-92: \"rename the bay 92 crane script\" — scope bay 92 crane; user, 11111111\n- U-93: \"rename the bay 93 crane script\" — scope bay 93 crane; user, 11111111\n- U-99: \"rename the bay 99 crane script\" — scope bay 99 crane; user, 11111111\n- U-40: closed\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$N2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T11:30:00+03:00",
+        "uuid": "b-2",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: page 1 changed: in full",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "dock log / closed; unverified"
+    ],
+    "stdout_lacks": [
+     "unchanged since "
+    ]
+   },
+   "now": "2026-10-21T11:30:00+03:00",
+   "capture": {
+    "P3": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C2: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "atp-3",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P3"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: page 2 holds the delivered page 2's rows: one line",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "page 2 of [0-9]",
+     "unchanged since "
+    ],
+    "stdout_lacks": [
+     "U-99"
+    ],
+    "stdout_max_bytes": 600
+   },
+   "now": "2026-10-21T11:30:00+03:00",
+   "capture": {
+    "P4": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C2: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "atp-4",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P4"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C2: Stop after page 2",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00",
+   "capture": {
+    "N3": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C3: page 1 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00",
+   "capture": {
+    "M31": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C3: page 2 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00",
+   "capture": {
+    "M32": "re:(\\[[^\\]]*page 2 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C3: Claude Code records the pages",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "at-3-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M31\nThe owner's rulings in force"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "at-3-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$M32\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C3: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$N3 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the bay 1 dock log cap at 11 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 1 dock log; user, 11111111\n- U-2: \"keep the bay 2 dock log cap at 12 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 2 dock log; user, 11111111\n- U-3: \"keep the bay 3 dock log cap at 13 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 3 dock log; user, 11111111\n- U-4: \"keep the bay 4 dock log cap at 14 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 4 dock log; user, 11111111\n- U-5: \"keep the bay 5 dock log cap at 15 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 5 dock log; user, 11111111\n- U-6: \"keep the bay 6 dock log cap at 16 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 6 dock log; user, 11111111\n- U-7: \"keep the bay 7 dock log cap at 17 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 7 dock log; user, 11111111\n- U-8: \"keep the bay 8 dock log cap at 18 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 8 dock log; user, 11111111\n- U-9: \"keep the bay 9 dock log cap at 19 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 9 dock log; user, 11111111\n- U-10: \"keep the bay 10 dock log cap at 20 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 10 dock log; user, 11111111\n- U-11: \"keep the bay 11 dock log cap at 21 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 11 dock log; user, 11111111\n- U-12: \"keep the bay 12 dock log cap at 22 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 12 dock log; user, 11111111\n- U-13: \"keep the bay 13 dock log cap at 23 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 13 dock log; user, 11111111\n- U-14: \"keep the bay 14 dock log cap at 24 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 14 dock log; user, 11111111\n- U-15: \"keep the bay 15 dock log cap at 25 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 15 dock log; user, 11111111\n- U-16: \"keep the bay 16 dock log cap at 26 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 16 dock log; user, 11111111\n- U-17: \"keep the bay 17 dock log cap at 27 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 17 dock log; user, 11111111\n- U-18: \"keep the bay 18 dock log cap at 28 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 18 dock log; user, 11111111\n- U-19: \"keep the bay 19 dock log cap at 29 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 19 dock log; user, 11111111\n- U-20: \"keep the bay 20 dock log cap at 30 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 20 dock log; user, 11111111\n- U-21: \"keep the bay 21 dock log cap at 31 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 21 dock log; user, 11111111\n- U-22: \"keep the bay 22 dock log cap at 32 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 22 dock log; user, 11111111\n- U-23: \"keep the bay 23 dock log cap at 33 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 23 dock log; user, 11111111\n- U-24: \"keep the bay 24 dock log cap at 34 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 24 dock log; user, 11111111\n- U-25: \"keep the bay 25 dock log cap at 35 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 25 dock log; user, 11111111\n- U-26: \"keep the bay 26 dock log cap at 36 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 26 dock log; user, 11111111\n- U-27: \"keep the bay 27 dock log cap at 37 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 27 dock log; user, 11111111\n- U-28: \"keep the bay 28 dock log cap at 38 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 28 dock log; user, 11111111\n- U-29: \"keep the bay 29 dock log cap at 39 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 29 dock log; user, 11111111\n- U-30: \"keep the bay 30 dock log cap at 40 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 30 dock log; user, 11111111\n- U-31: \"keep the bay 31 dock log cap at 41 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 31 dock log; user, 11111111\n- U-32: \"keep the bay 32 dock log cap at 42 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 32 dock log; user, 11111111\n- U-33: \"keep the bay 33 dock log cap at 43 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 33 dock log; user, 11111111\n- U-34: \"keep the bay 34 dock log cap at 44 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 34 dock log; user, 11111111\n- U-35: \"keep the bay 35 dock log cap at 45 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 35 dock log; user, 11111111\n- U-36: \"keep the bay 36 dock log cap at 46 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 36 dock log; user, 11111111\n- U-37: \"keep the bay 37 dock log cap at 47 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 37 dock log; user, 11111111\n- U-38: \"keep the bay 38 dock log cap at 48 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 38 dock log; user, 11111111\n- U-39: \"keep the bay 39 dock log cap at 49 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 39 dock log; user, 11111111\n- U-40: \"keep the bay 40 dock log cap at 50 GB and rotate it weekly on the north quay, with the archive copied to the cold store before each rotation and the checksum written beside it\" — scope bay 40 dock log; user, 11111111\n- U-91: \"rename the bay 91 crane script\" — scope bay 91 crane; user, 11111111\n- U-92: \"rename the bay 92 crane script\" — scope bay 92 crane; user, 11111111\n- U-93: \"rename the bay 93 crane script\" — scope bay 93 crane; user, 11111111\n- U-99: \"rename the bay 99 crane script\" — scope bay 99 crane; user, 11111111\n- U-40: closed\n- U-39: closed\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$N3⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C3: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T12:30:00+03:00",
+        "uuid": "b-3",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C3: page 1 changed: in full",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "dock log / closed; unverified"
+    ],
+    "stdout_lacks": [
+     "unchanged since "
+    ]
+   },
+   "now": "2026-10-21T12:30:00+03:00",
+   "capture": {
+    "P5": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C3: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "atp-5",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P5"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: PreCompact (a new window)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T13:30:00+03:00",
+   "capture": {
+    "N4": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C3: page 2 after a new PreCompact: in full, never one line",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-99: \"rename the bay 99 crane script\" — scope bay 99 crane; user, 11111111"
+    ],
+    "stdout_lacks": [
+     "unchanged since "
+    ]
+   },
+   "now": "2026-10-21T13:30:00+03:00",
+   "capture": {
+    "P6": "re:(\\[[^\\]]*page [0-9] of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C3: Claude Code records the prompt's page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "atp-6",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$P6"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T13:30:00+03:00"
+  }
+ ]
+}

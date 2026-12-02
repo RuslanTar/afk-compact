@@ -9,7 +9,8 @@ package copies;
 # replaced; a true h-id collision with other content gets -2. seq under seq.lock.
 # Mode 0400; frontmatter from the dispatch record and the boundary row only.
 # 0.1.5 (stable ledger): a main copy of a shaped summary (an ok verdict) also holds the
-# ledger lines of the session's newest earlier ok copy (ledger_base) that the summary dropped
+# ledger lines of the session's newest earlier ok copy, or of its newest published handoff when
+# that is newer (ledger_base), that the summary dropped
 # without a Superseded line (lib/ledger.pm), copied unchanged into their sections; frontmatter
 # `ledger_carried` names them with the summary's own sha256, which copy_sha returns, so a second
 # save of the same summary still matches; a late save from a stash carries nothing (a newer copy may exist by then). The
@@ -478,20 +479,57 @@ sub session_copies {
     return [sort { $a->{epoch} <=> $b->{epoch} || $a->{path} cmp $b->{path} } @out];
 }
 
+# session_handoffs(sid, extra bucket) -> [{path, date, epoch, fm}], oldest first: the session's own
+# published handoffs (`kind: handoff`, its session_id, neither an imported copy nor a repository
+# export) at the top of every bucket of every read root, by file name (`<stamp>_<sid8>_<slug>.md`)
+# and then frontmatter, as session_copies finds its copies.
+sub session_handoffs {
+    my ($sid, $extra_bucket) = @_;
+    my $sid8 = substr($sid, 0, 8);
+    my %b;
+    for my $root (rc::read_roots()) {
+        for my $repo (util::list_dir($root)) {
+            next if $repo =~ /^\./ || !-d "$root/$repo";
+            for my $top (util::list_dir("$root/$repo")) {
+                $b{"$root/$repo/$top"} = 1 if $top !~ /^\./ && -d "$root/$repo/$top";
+            }
+        }
+    }
+    $b{$extra_bucket} = 1 if defined $extra_bucket && -d $extra_bucket;
+    my @out;
+    for my $bk (sort keys %b) {
+        for my $f (util::list_dir($bk)) {
+            next unless $f =~ /^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_\Q$sid8\E_[^\/]+\.md$/ && -f "$bk/$f";
+            my $raw = util::read_file("$bk/$f", 8192) // next;
+            my ($fm) = frontmatter::read($raw . ($raw =~ /\n---\n/ ? '' : "\n---\n"));
+            next unless $fm && ($fm->{kind} // '') eq 'handoff' && ($fm->{session_id} // '') eq $sid;
+            next if (defined $fm->{imported_from} && $fm->{imported_from} ne '') || ($fm->{export} // '') eq 'repo';
+            push @out, { path => "$bk/$f", date => $fm->{date}, epoch => util::parse_iso($fm->{date} // '') // 0, fm => $fm };
+        }
+    }
+    return [sort { $a->{epoch} <=> $b->{epoch} || $a->{path} cmp $b->{path} } @out];
+}
+
 # The carry base of a main copy (0.1.5): the newest earlier main copy of the session whose own
 # verdict was ok. An unshaped copy has no ledger sections, so the chain carries past it; a copy of
-# this summary (its nonce or sha256) ends the search: nothing is carried then.
+# this summary (its nonce or sha256) ends the search: nothing is carried then. Since the rulings
+# work (design §10), the session's newest published handoff is the base when it is as new as that
+# copy or newer: publish repairs a handoff's ledger to full, so a line the copy chain lost once is
+# carried back from it.
 sub ledger_base {
     my ($sid, $bucket, $nonce, $sha) = @_;
     my %ok = map { $_ => 1 } spec::list('ok_verdicts');
+    my $copy;
     for my $c (reverse @{ session_copies($sid, 'main', $bucket) }) {
         my $fm = $c->{fm} || {};
         return undef if defined $nonce && ($fm->{nonce} // '') eq $nonce;
         my ($psha) = copy_sha($c->{path});
         return undef if defined $psha && defined $sha && $psha eq $sha;
-        return $c->{path} if !defined $fm->{verdict} || $ok{ $fm->{verdict} };
+        if (!defined $fm->{verdict} || $ok{ $fm->{verdict} }) { $copy = $c; last }
     }
-    return undef;
+    my $h = session_handoffs($sid, $bucket)->[-1];
+    return $h->{path} if $h && (!$copy || $h->{epoch} >= $copy->{epoch});
+    return $copy ? $copy->{path} : undef;
 }
 
 # _ledger(scope, verdict, carry base path, nonce, summary sha, body) -> undef (no carry base, not a

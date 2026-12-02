@@ -1,0 +1,331 @@
+{
+ "id": "RP-120e",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 2, P1, P5; R17L-02, R17-INFO-01): page room goes to the owner's words first. A model note on an owner-checked row is cut to a fixed length by form (500 characters), every owner-checked ruling comes before the rows a summary filed as the owner's unchecked, and rows past the budget go to the overflow page in their quoted form before any is only counted: the tail opens the next page for the quoted forms too. the verdict and the round-17 loses-a-ruling reviewer's D01 case, count 0. Control (passes before the rule too, named by VERDICT-17 section 7): 60 invented U- rows (not in the transcript) filed before the base rows",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-5: \"keep the invented plover shard 0 at 0 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"keep the invented plover shard 1 at 1 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:01 +0300\n- U-7: \"keep the invented plover shard 2 at 2 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:02 +0300\n- U-8: \"keep the invented plover shard 3 at 3 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:03 +0300\n- U-9: \"keep the invented plover shard 4 at 4 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:04 +0300\n- U-10: \"keep the invented plover shard 5 at 5 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:05 +0300\n- U-11: \"keep the invented plover shard 6 at 6 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:06 +0300\n- U-12: \"keep the invented plover shard 7 at 7 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:07 +0300\n- U-13: \"keep the invented plover shard 8 at 8 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:08 +0300\n- U-14: \"keep the invented plover shard 9 at 9 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:09 +0300\n- U-15: \"keep the invented plover shard 10 at 10 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:10 +0300\n- U-16: \"keep the invented plover shard 11 at 11 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:11 +0300\n- U-17: \"keep the invented plover shard 12 at 12 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:12 +0300\n- U-18: \"keep the invented plover shard 13 at 13 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:13 +0300\n- U-19: \"keep the invented plover shard 14 at 14 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:14 +0300\n- U-20: \"keep the invented plover shard 15 at 15 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:15 +0300\n- U-21: \"keep the invented plover shard 16 at 16 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:16 +0300\n- U-22: \"keep the invented plover shard 17 at 17 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:17 +0300\n- U-23: \"keep the invented plover shard 18 at 18 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:18 +0300\n- U-24: \"keep the invented plover shard 19 at 19 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:19 +0300\n- U-25: \"keep the invented plover shard 20 at 20 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:20 +0300\n- U-26: \"keep the invented plover shard 21 at 21 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:21 +0300\n- U-27: \"keep the invented plover shard 22 at 22 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:22 +0300\n- U-28: \"keep the invented plover shard 23 at 23 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:23 +0300\n- U-29: \"keep the invented plover shard 24 at 24 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:24 +0300\n- U-30: \"keep the invented plover shard 25 at 25 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:25 +0300\n- U-31: \"keep the invented plover shard 26 at 26 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:26 +0300\n- U-32: \"keep the invented plover shard 27 at 27 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:27 +0300\n- U-33: \"keep the invented plover shard 28 at 28 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:28 +0300\n- U-34: \"keep the invented plover shard 29 at 29 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:29 +0300\n- U-35: \"keep the invented plover shard 30 at 30 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:30 +0300\n- U-36: \"keep the invented plover shard 31 at 31 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:31 +0300\n- U-37: \"keep the invented plover shard 32 at 32 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:32 +0300\n- U-38: \"keep the invented plover shard 33 at 33 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:33 +0300\n- U-39: \"keep the invented plover shard 34 at 34 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:34 +0300\n- U-40: \"keep the invented plover shard 35 at 35 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:35 +0300\n- U-41: \"keep the invented plover shard 36 at 36 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:36 +0300\n- U-42: \"keep the invented plover shard 37 at 37 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:37 +0300\n- U-43: \"keep the invented plover shard 38 at 38 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:38 +0300\n- U-44: \"keep the invented plover shard 39 at 39 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:39 +0300\n- U-45: \"keep the invented plover shard 40 at 40 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:40 +0300\n- U-46: \"keep the invented plover shard 41 at 41 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:41 +0300\n- U-47: \"keep the invented plover shard 42 at 42 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:42 +0300\n- U-48: \"keep the invented plover shard 43 at 43 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:43 +0300\n- U-49: \"keep the invented plover shard 44 at 44 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:44 +0300\n- U-50: \"keep the invented plover shard 45 at 45 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:45 +0300\n- U-51: \"keep the invented plover shard 46 at 46 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:46 +0300\n- U-52: \"keep the invented plover shard 47 at 47 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:47 +0300\n- U-53: \"keep the invented plover shard 48 at 48 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:48 +0300\n- U-54: \"keep the invented plover shard 49 at 49 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:49 +0300\n- U-55: \"keep the invented plover shard 50 at 50 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:50 +0300\n- U-56: \"keep the invented plover shard 51 at 51 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:51 +0300\n- U-57: \"keep the invented plover shard 52 at 52 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:52 +0300\n- U-58: \"keep the invented plover shard 53 at 53 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:53 +0300\n- U-59: \"keep the invented plover shard 54 at 54 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:54 +0300\n- U-60: \"keep the invented plover shard 55 at 55 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:55 +0300\n- U-61: \"keep the invented plover shard 56 at 56 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:56 +0300\n- U-62: \"keep the invented plover shard 57 at 57 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:57 +0300\n- U-63: \"keep the invented plover shard 58 at 58 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:58 +0300\n- U-64: \"keep the invented plover shard 59 at 59 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:59 +0300\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the placement",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-1\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-2\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-3\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-4\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-5\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-6\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-7\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-8\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-9\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-10\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-11\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-12\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-13\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-14\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-15\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-16\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-17\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-18\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-19\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-20\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-21\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-22\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-23\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-24\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-25\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-26\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-27\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-28\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-29\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-30\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-31\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-32\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-33\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-34\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-35\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-36\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-37\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-38\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-39\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-40\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-41\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-42\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-43\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-44\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-45\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-46\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-47\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-48\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-49\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-50\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-51\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-52\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-53\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-54\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-55\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-56\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-57\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-58\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-59\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-60\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-61\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-62\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-63\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-64\""
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the juniper work.\n⟪$BRAND v1 n=18181818 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-5: \"keep the invented plover shard 0 at 0 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"keep the invented plover shard 1 at 1 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:01 +0300\n- U-7: \"keep the invented plover shard 2 at 2 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:02 +0300\n- U-8: \"keep the invented plover shard 3 at 3 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:03 +0300\n- U-9: \"keep the invented plover shard 4 at 4 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:04 +0300\n- U-10: \"keep the invented plover shard 5 at 5 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:05 +0300\n- U-11: \"keep the invented plover shard 6 at 6 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:06 +0300\n- U-12: \"keep the invented plover shard 7 at 7 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:07 +0300\n- U-13: \"keep the invented plover shard 8 at 8 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:08 +0300\n- U-14: \"keep the invented plover shard 9 at 9 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:09 +0300\n- U-15: \"keep the invented plover shard 10 at 10 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:10 +0300\n- U-16: \"keep the invented plover shard 11 at 11 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:11 +0300\n- U-17: \"keep the invented plover shard 12 at 12 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:12 +0300\n- U-18: \"keep the invented plover shard 13 at 13 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:13 +0300\n- U-19: \"keep the invented plover shard 14 at 14 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:14 +0300\n- U-20: \"keep the invented plover shard 15 at 15 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:15 +0300\n- U-21: \"keep the invented plover shard 16 at 16 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:16 +0300\n- U-22: \"keep the invented plover shard 17 at 17 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:17 +0300\n- U-23: \"keep the invented plover shard 18 at 18 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:18 +0300\n- U-24: \"keep the invented plover shard 19 at 19 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:19 +0300\n- U-25: \"keep the invented plover shard 20 at 20 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:20 +0300\n- U-26: \"keep the invented plover shard 21 at 21 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:21 +0300\n- U-27: \"keep the invented plover shard 22 at 22 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:22 +0300\n- U-28: \"keep the invented plover shard 23 at 23 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:23 +0300\n- U-29: \"keep the invented plover shard 24 at 24 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:24 +0300\n- U-30: \"keep the invented plover shard 25 at 25 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:25 +0300\n- U-31: \"keep the invented plover shard 26 at 26 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:26 +0300\n- U-32: \"keep the invented plover shard 27 at 27 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:27 +0300\n- U-33: \"keep the invented plover shard 28 at 28 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:28 +0300\n- U-34: \"keep the invented plover shard 29 at 29 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:29 +0300\n- U-35: \"keep the invented plover shard 30 at 30 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:30 +0300\n- U-36: \"keep the invented plover shard 31 at 31 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:31 +0300\n- U-37: \"keep the invented plover shard 32 at 32 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:32 +0300\n- U-38: \"keep the invented plover shard 33 at 33 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:33 +0300\n- U-39: \"keep the invented plover shard 34 at 34 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:34 +0300\n- U-40: \"keep the invented plover shard 35 at 35 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:35 +0300\n- U-41: \"keep the invented plover shard 36 at 36 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:36 +0300\n- U-42: \"keep the invented plover shard 37 at 37 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:37 +0300\n- U-43: \"keep the invented plover shard 38 at 38 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:38 +0300\n- U-44: \"keep the invented plover shard 39 at 39 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:39 +0300\n- U-45: \"keep the invented plover shard 40 at 40 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:40 +0300\n- U-46: \"keep the invented plover shard 41 at 41 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:41 +0300\n- U-47: \"keep the invented plover shard 42 at 42 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:42 +0300\n- U-48: \"keep the invented plover shard 43 at 43 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:43 +0300\n- U-49: \"keep the invented plover shard 44 at 44 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:44 +0300\n- U-50: \"keep the invented plover shard 45 at 45 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:45 +0300\n- U-51: \"keep the invented plover shard 46 at 46 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:46 +0300\n- U-52: \"keep the invented plover shard 47 at 47 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:47 +0300\n- U-53: \"keep the invented plover shard 48 at 48 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:48 +0300\n- U-54: \"keep the invented plover shard 49 at 49 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:49 +0300\n- U-55: \"keep the invented plover shard 50 at 50 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:50 +0300\n- U-56: \"keep the invented plover shard 51 at 51 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:51 +0300\n- U-57: \"keep the invented plover shard 52 at 52 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:52 +0300\n- U-58: \"keep the invented plover shard 53 at 53 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:53 +0300\n- U-59: \"keep the invented plover shard 54 at 54 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:54 +0300\n- U-60: \"keep the invented plover shard 55 at 55 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:55 +0300\n- U-61: \"keep the invented plover shard 56 at 56 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:56 +0300\n- U-62: \"keep the invented plover shard 57 at 57 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:57 +0300\n- U-63: \"keep the invented plover shard 58 at 58 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:58 +0300\n- U-64: \"keep the invented plover shard 59 at 59 GB with weekly checks and a long tail of words that the owner never typed anywhere\" — user, 11111111 2026-10-21 10:59 +0300\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=18181818⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

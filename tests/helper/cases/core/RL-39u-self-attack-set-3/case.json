@@ -1,0 +1,239 @@
+{
+ "id": "RL-39u",
+ "note": "Invented wording. Round 7 lane A self-attack set 3, each closed by tightening P2, P4 or P5: after a successor's value only names and the function words before them (a change verb in a verb's place is none); courtesy words that ask are no courtesy, and a bare answer is exempt only when every ask of the turn names another thing; a clock time or date that no preposition introduces is a stamp and a number is no word, so the message is pasted; a marker's fields and the Step line's proposed mark hold no claim or quote, and every quote of a line is read; a bare assent or pick is an approval only when the order it answers is a listed one-time form; a limit word in the verb's place on either side keeps both rulings. Controls: a plain successor, a restated bound, thanks, a time after a preposition, yes to a one-time push, a bound in a name's place. This case: rule 9: free then reduce.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep the cobalt store under 30 GB\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the willow notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the slate mirror at 18 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the kiln logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"free 30 GB on the reed disk\" — user, 11111111 2026-10-21 10:10 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-121212.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 12121212\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=12121212 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep the cobalt store under 30 GB\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the willow notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the slate mirror at 18 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the kiln logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"free 30 GB on the reed disk\" — user, 11111111 2026-10-21 10:10 +0300\n- U-7: \"reduce the reed disk to 12 GB\" — user, 11111111 2026-10-21 11:00 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-6 by U-7 (2026-10-21 11:05 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=12121212⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep the cobalt store under 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the willow notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the slate mirror at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the kiln logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "free 30 GB on the reed disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "reduce the reed disk to 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "rule 9: free then reduce",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-6: \"free\\ 30\\ GB\\ on\\ the\\ reed\\ disk\" · said "
+    ],
+    "stdout_lacks": [
+     "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-6\\b"
+    ]
+   }
+  }
+ ]
+}

@@ -354,7 +354,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
       }
       const measured = d.cfg.measured_block && cp ? cp.measured_block : null
       prodConsent = cp?.consent['unattended_prod_reads']
-      const main = await mainText(d, nonce, false, prev, measured, ah?.path)
+      const main = await mainText(d, nonce, false, prev, measured, ah?.path, sid)
       text = main.text
       pref = await resumePref(d, sid, idle !== undefined)
       // The checkpoint above can take seconds: a person may have come back since (idle only).

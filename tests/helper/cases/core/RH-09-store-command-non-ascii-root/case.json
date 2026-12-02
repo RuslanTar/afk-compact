@@ -1,0 +1,289 @@
+{
+ "id": "RH-09 (verdict 4 rule 11: the store command in the pages and the summary check, under a non-ASCII plugin root)",
+ "note": "The plugin runs from a folder whose name holds a non-ASCII letter (plügin). The store command that the page's id line and the summary check give for the rows they name by id is the file system's UTF-8 bytes; joined unchanged into a text of characters it printed each such letter twice encoded (`plÃ¼gin`, R4D-03). It is decoded first: the page and the check name the folder as it is, and stdout is UTF-8. One owner order is read as an approval, so page 1 names it by id with the command; the summary keeps one of the three rulings, so the next prompt carries the summary check with the command. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the sauna log at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "use spaces in the pool scripts"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "answer the spa testers in Welsh"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-4",
+       "message": {
+        "role": "user",
+        "content": "push it now"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Pushing."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_09-05-00_11111111_c1-c5c5c5.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: c5c5c5c5\ndate: 2026-10-21T09:05:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=c5c5c5c5 s=main⟫\n# SPA - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the sauna log at 12 GB\" - scope sauna log; user, 11111111\n- U-2: \"use spaces in the pool scripts\" - scope pool scripts; user, 11111111\n- U-3: \"answer the spa testers in Welsh\" - scope spa testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=c5c5c5c5⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact: the summary keeps U-1 only",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# SPA - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the sauna log at 12 GB\" - scope sauna log; user, 11111111\n## Approvals\n- U-4: \"push it now\" - scope pool branch; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "page 1 names the approval-read row by id with the store command, the folder as it is",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_utf8": true,
+    "context_contains": [
+     "- U-2: \"use spaces in the pool scripts\"",
+     "/plügin/plugin/scripts/$BRAND-store\" rulings show --sid $SID",
+     "Read by the plugin as approvals"
+    ],
+    "context_absent": [
+     "plÃ¼gin"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the next prompt's summary check gives the store command, the folder as it is",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "carry on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_utf8": true,
+    "context_contains": [
+     "summary check · ",
+     "This summary holds 1 of 3 owner rulings in force in full",
+     "/plügin/plugin/scripts/$BRAND-store\" rulings show --sid $SID <ids>` prints any of them"
+    ],
+    "context_absent": [
+     "page 1 of",
+     "plÃ¼gin"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "rulings pages --page 1 prints the same folder name",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--source",
+    "compact",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_utf8": true,
+    "stdout_has": [
+     "/plügin/plugin/scripts/$BRAND-store\" rulings show --sid $SID"
+    ],
+    "stdout_lacks": [
+     "plÃ¼gin"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  }
+ ],
+ "plugin_at": "$TMP/plügin/plugin"
+}

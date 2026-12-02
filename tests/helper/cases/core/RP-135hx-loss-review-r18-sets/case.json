@@ -1,0 +1,314 @@
+{
+ "id": "RP-135hx",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's w-q-again case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). next input after the successor: cap the heron archive at 12 GB?",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 51515151\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=51515151 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=51515151⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-626262.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 62626262\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=62626262 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"cap the heron archive at 12 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- Superseded: U-3 by U-5 (2026-10-21 11:05 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=62626262⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0002",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0003",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0011",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 12 GB?"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "a-0012",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-5: \"cap the heron archive at 12 GB\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified$",
+     "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
+     "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
+     "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
+     "^\\- U\\-2: \"write the finch reports in plain text\" · said 2026\\-10\\-21 09:45$",
+     "^Not linked by the owner \\(check the scope before acting on either value\\):$",
+     "^\\- U\\-5 \\(12 GB\\) · U\\-3 \\(8 GB\\): heron, archive$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the alder work.\n⟪$BRAND v1 n=38383838 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"cap the heron archive at 12 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- Superseded: U-3 by U-5 (2026-10-21 11:05 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=38383838⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 1$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

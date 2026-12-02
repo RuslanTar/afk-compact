@@ -1,0 +1,217 @@
+{
+ "id": "RP-12 (design OD-4 (b): the count line for rulings other sessions filed in this bucket)",
+ "note": "This session is pinned to the bucket work/ops-12. Another session's newest handoff there files two rulings and an approval; its older handoff is not read. A session in work/general and the session this one continues (its lineage) are not counted. Page 1 ends with one count line naming the command; `rulings show --bucket` prints the two rulings as filed there, under the other session's id, and never the approval.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/.sessions/$SID.json",
+     "content": "{\"bucket\": \"work/ops-12\"}\n"
+    },
+    {
+     "write": "$ROOT/.sessions/$SID.lineage.json",
+     "content": "{\"previous_session_id\": \"44444444-5555-4666-8777-888888888888\", \"lineage_reason\": \"clear\"}\n"
+    },
+    {
+     "write": "$ROOT/work/ops-12/2026-10-20_08-00-00_22222222_ops-12-old.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 2a2a2a2a\ndate: 2026-10-20T08:00:00+03:00\nsession_id: 22222222-3333-4444-8555-666666666666\nactor: main\n---\n# OPS-12 — sync\n## User constraints\n- U-5: \"keep the sync window under 20 min\" — scope sync window; user, 22222222\n"
+    },
+    {
+     "write": "$ROOT/work/ops-12/2026-10-20_18-00-00_22222222_ops-12-sync.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 2b2b2b2b\ndate: 2026-10-20T18:00:00+03:00\nsession_id: 22222222-3333-4444-8555-666666666666\nactor: main\n---\n# OPS-12 — sync\n## User constraints\n- U-5: \"keep the sync window under 20 min\" — scope sync window; user, 22222222\n- U-6: \"never sync the cold tier on Mondays\" — scope cold tier sync; user, 22222222\n## Approvals\n- U-7: approval \"yes, push it\" — action git push origin feat/sync · once · not yet used · given 22222222 2026-10-20 17:00 +0300\n"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-20_19-00-00_33333333_misc.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 3c3c3c3c\ndate: 2026-10-20T19:00:00+03:00\nsession_id: 33333333-4444-4555-8666-777777777777\nactor: main\n---\n# misc\n## User constraints\n- U-9: \"keep the misc folder tidy\" — scope misc; user, 33333333\n"
+    },
+    {
+     "write": "$ROOT/work/ops-12/2026-10-20_20-00-00_44444444_ops-12-prev.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 4d4d4d4d\ndate: 2026-10-20T20:00:00+03:00\nsession_id: 44444444-5555-4666-8777-888888888888\nactor: main\n---\n# OPS-12 — sync\n## User constraints\n- U-8: \"tag every sync run\" — scope sync runs; user, 44444444\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the nightly mirror cap at 38 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "dispatch": {
+      "nonce": "1f1f1f1f",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=1f1f1f1f s=main⟫\n# OPS-12 — sync\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly mirror cap at 38 GB\" — scope nightly mirror cap; user, $SID8 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=1f1f1f1f⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "page 1 ends with the count line",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the nightly mirror cap at 38 GB\"",
+     "Not in these pages: another session in this bucket filed 2 rulings (`",
+     " rulings show --sid $SID --bucket` prints them)."
+    ],
+    "context_absent": [
+     "keep the sync window",
+     "never sync the cold tier",
+     "tag every sync run",
+     "keep the misc folder"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_pages",
+      "count": 1,
+      "fields": {
+       "others": 2
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "rulings show --bucket",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--bucket"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^From session 22222222 \\(2026-10-20_18-00-00_22222222_ops-12-sync\\.md; its ids are its own\\):$",
+     "^- U-5: \"keep the sync window under 20 min\"",
+     "^- U-6: \"never sync the cold tier on Mondays\""
+    ],
+    "stdout_lacks": [
+     "yes, push it",
+     "tag every sync run",
+     "keep the misc folder",
+     "33333333",
+     "44444444"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "rulings pages counts them",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "others": 2
+    }
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "--bucket takes no ids",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--bucket",
+    "U-1"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr_has": [
+     "--bucket takes no ids"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  }
+ ]
+}

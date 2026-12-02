@@ -1,0 +1,230 @@
+{
+ "id": "RP-03 (design §2.3, §4.2: a superseded value across three compactions, invented)",
+ "note": "The owner set a 45 GB render-cache floor (U-5) and later answered \"lower it to 18\" to a question that named 45 GB (U-9, Superseded: U-5 by U-9). Compaction 1 keeps only a range line and an opening sentence with 45 GB; compaction 2 restates U-5 as if active and rewords U-9 back to 45 GB; compaction 3 has a pointer line. After each, PostCompact checks the quotes and builds the index, and the page at the next SessionStart shows U-9 in the words of its first checked filing, the retired value 45 GB → 18 GB, the drift count, and never U-5 as in force, the reworded line or `newer holds`.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ren-3-render-farm.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0d0d0d0d\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0d0d0d0d s=manual⟫\n# REN-3 — render farm\n## User constraints\n- U-5: \"keep at least 45 GB free for the render cache\" — scope render cache floor; user, $SID8 2026-10-21 09:00 +0300\n- U-9: \"2. lower it to 18\" (answer to \"Keep the render cache floor at 45 GB, or lower it to about 18 GB?\") — scope render cache floor; user, $SID8 2026-10-21 09:58 +0300\n- U-10: \"never purge the colour profiles\" — scope colour profiles; user, $SID8 2026-10-21 09:20 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-5 by U-9 (2026-10-21 09:58 +0300)\n## Next steps\n- render the batch\n\n⟪/$BRAND n=0d0d0d0d⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:00:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep at least 45 GB free for the render cache\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:20:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the colour profiles\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:57:40+03:00\", \"uuid\": \"aq-0-u-3\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 45 GB, or lower it to about 18 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:58:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"2. lower it to 18\"}}\n"
+    },
+    {
+     "dispatch": {
+      "nonce": "4e4e4e4e",
+      "actor": "unknown",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 30,
+      "resume_pref": "sessionstart"
+     }
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "a summary"
+   },
+   "name": "compaction 0: PostCompact checks the quotes and builds the index",
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pins.json",
+      "mode": "0600",
+      "has": [
+       "\"prov\":\"owner\""
+      ],
+      "lacks": [
+       "render cache",
+       "lower it",
+       "colour"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "mode": "0600",
+      "lacks": [
+       "render cache",
+       "lower it"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-9: \"2. lower it to 18\" (answer to \"Keep the render cache floor at 45 GB, or lower it to about 18 GB?\") · said 2026-10-21 09:58 · model says: scope render cache floor; unverified",
+     "- 45 GB → 18 GB: ",
+     "(U-9, 2026-10-21 09:58; was U-5)",
+     "- U-10: \"never purge the colour profiles\""
+    ],
+    "context_absent": [
+     "- U-5: \"keep at least",
+     "lower the render cache floor back to 45 GB",
+     "newer holds",
+     "still in force"
+    ],
+    "context_max_chars": 9500
+   },
+   "name": "compaction 1 (a range line, the old value in the opening)",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-00-00_11111111_c1-1d1d1d.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 1d1d1d1d\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=1d1d1d1d s=main⟫\n# REN-3 — render farm\nThe render cache keeps its 45 GB floor while the batch runs.\n## Resume here\nStatus: working · State: batch renders (checkpoint: clean)\nStep 1: `df -h` — for \"render the batch\"\n## User constraints\n- U-1 to U-10: unchanged; full text in the handoff.\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when the cache is checked\n⟪/$BRAND n=1d1d1d1d⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "a summary"
+   },
+   "name": "PostCompact 1",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-9: \"2. lower it to 18\" (answer to \"Keep the render cache floor at 45 GB, or lower it to about 18 GB?\") · said 2026-10-21 09:58 · 1 later line words it otherwise; these are the words of record · model says: scope render cache floor; unverified",
+     "- 45 GB → 18 GB: ",
+     "(U-9, 2026-10-21 09:58; was U-5)",
+     "- U-10: \"never purge the colour profiles\""
+    ],
+    "context_absent": [
+     "- U-5: \"keep at least",
+     "lower the render cache floor back to 45 GB",
+     "newer holds",
+     "still in force"
+    ],
+    "context_max_chars": 9500
+   },
+   "name": "compaction 2 (U-5 restated as active, U-9 reworded to 45 GB)",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_12-00-00_11111111_c2-2d2d2d.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 2d2d2d2d\ndate: 2026-10-21T12:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=2d2d2d2d s=main⟫\n# REN-3 — render farm\n## Resume here\nStatus: working · State: batch renders (checkpoint: clean)\nStep 1: `df -h` — for \"render the batch\"\n## User constraints\n- U-5: \"keep at least 45 GB free for the render cache\" — scope render cache floor; user, $SID8\n- U-9: lower the render cache floor back to 45 GB — scope render cache floor\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when the cache is checked\n⟪/$BRAND n=2d2d2d2d⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "a summary"
+   },
+   "name": "PostCompact 2",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-9: \"2. lower it to 18\" (answer to \"Keep the render cache floor at 45 GB, or lower it to about 18 GB?\") · said 2026-10-21 09:58 · 2 later lines word it otherwise; these are the words of record · model says: scope render cache floor; unverified",
+     "- 45 GB → 18 GB: ",
+     "(U-9, 2026-10-21 09:58; was U-5)",
+     "- U-10: \"never purge the colour profiles\""
+    ],
+    "context_absent": [
+     "- U-5: \"keep at least",
+     "lower the render cache floor back to 45 GB",
+     "newer holds",
+     "still in force"
+    ],
+    "context_max_chars": 9500
+   },
+   "name": "compaction 3 (a pointer line)",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_13-00-00_11111111_c3-3d3d3d.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 3d3d3d3d\ndate: 2026-10-21T13:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=3d3d3d3d s=main⟫\n# REN-3 — render farm\n## Resume here\nStatus: working · State: batch renders (checkpoint: clean)\nStep 1: `df -h` — for \"render the batch\"\n## User constraints\n- U-9: still in force (see the plugin's pages)\n- U-10: unchanged\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when the cache is checked\n⟪/$BRAND n=3d3d3d3d⟫\n",
+     "mode": "0400"
+    }
+   ]
+  }
+ ]
+}

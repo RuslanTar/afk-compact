@@ -1,0 +1,1295 @@
+{
+ "id": "RP-18 (verdict 3 must-fix 11: one table of rulings_pages values)",
+ "note": "Every row of tests/fixtures/settings/rulings-pages-values.json (the table the mod's rulings-pages.test.ts holds config.ts to): the helper reads the value the same way from the plugin option (the environment) and from the settings file (`rulings pages` prints enabled), and the launcher ends `hook UserPromptSubmit` before perl starts exactly for the values read as false. JSON booleans and numbers can only come from the settings file. Before: the helper read no, 0, off, False and FALSE as false while the mod read them as unset (true), and the helper read an unknown word as false.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "settings file true (a JSON boolean): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": true
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "settings file false (a JSON boolean): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": false
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "settings file 1 (a JSON number): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": 1
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "settings file 0 (a JSON number): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": 0
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "settings file 2 (another number): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": 2
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "settings file \"true\" (the picker's word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "true"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"true\" (the picker's word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"true\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true",
+    "STORE_TEST_INC_OUT": "$TMP/inc-5.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-5.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"false\" (the picker's word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "false"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"false\" (the picker's word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "false"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"false\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "false",
+    "STORE_TEST_INC_OUT": "$TMP/inc-6.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-6.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"True\" (any case): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "True"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"True\" (any case): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "True"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"True\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "True",
+    "STORE_TEST_INC_OUT": "$TMP/inc-7.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-7.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"FALSE\" (any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "FALSE"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"FALSE\" (any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "FALSE"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"FALSE\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "FALSE",
+    "STORE_TEST_INC_OUT": "$TMP/inc-8.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-8.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"False\" (any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "False"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"False\" (any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "False"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"False\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "False",
+    "STORE_TEST_INC_OUT": "$TMP/inc-9.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-9.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"1\" (a digit): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "1"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"1\" (a digit): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "1"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"1\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "1",
+    "STORE_TEST_INC_OUT": "$TMP/inc-10.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-10.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"0\" (a digit): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "0"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"0\" (a digit): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "0"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"0\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "0",
+    "STORE_TEST_INC_OUT": "$TMP/inc-11.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-11.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"yes\" (a word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "yes"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"yes\" (a word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "yes"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"yes\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "yes",
+    "STORE_TEST_INC_OUT": "$TMP/inc-12.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-12.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"no\" (a word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "no"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"no\" (a word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "no"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"no\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "no",
+    "STORE_TEST_INC_OUT": "$TMP/inc-13.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-13.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"On\" (a word, any case): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "On"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"On\" (a word, any case): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "On"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"On\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "On",
+    "STORE_TEST_INC_OUT": "$TMP/inc-14.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-14.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"off\" (a word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "off"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"off\" (a word): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "off"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"off\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "off",
+    "STORE_TEST_INC_OUT": "$TMP/inc-15.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-15.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"OFF\" (a word, any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "OFF"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"OFF\" (a word, any case): enabled false",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "OFF"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": false
+    }
+   }
+  },
+  {
+   "name": "option \"OFF\": the prompt hook ends in the launcher",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "OFF",
+    "STORE_TEST_INC_OUT": "$TMP/inc-16.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-16.txt",
+      "exists": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"\" (empty is unset): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": ""
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"\" (empty is unset): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": ""
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "",
+    "STORE_TEST_INC_OUT": "$TMP/inc-17.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-17.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"${user_config.rulings_pages}\" (an unfilled placeholder is unset): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "${user_config.rulings_pages}"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"${user_config.rulings_pages}\" (an unfilled placeholder is unset): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "${user_config.rulings_pages}"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"${user_config.rulings_pages}\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "${user_config.rulings_pages}",
+    "STORE_TEST_INC_OUT": "$TMP/inc-18.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-18.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"maybe\" (an unknown word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "maybe"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"maybe\" (an unknown word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "maybe"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"maybe\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "maybe",
+    "STORE_TEST_INC_OUT": "$TMP/inc-19.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-19.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \" false\" (no blank is trimmed): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": " false"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \" false\" (no blank is trimmed): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": " false"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \" false\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": " false",
+    "STORE_TEST_INC_OUT": "$TMP/inc-20.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-20.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "settings file \"disabled\" (an unknown word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "options": {
+    "rulings_pages": "disabled"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"disabled\" (an unknown word): enabled true",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "disabled"
+   },
+   "expect": {
+    "exit": 0,
+    "json": {
+     "enabled": true
+    }
+   }
+  },
+  {
+   "name": "option \"disabled\": the prompt hook runs the helper",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "disabled",
+    "STORE_TEST_INC_OUT": "$TMP/inc-21.txt"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$TMP/inc-21.txt",
+      "has": [
+       "rc"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

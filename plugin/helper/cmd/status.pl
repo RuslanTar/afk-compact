@@ -58,6 +58,7 @@ sub _last {
 
 sub run {
     my ($opt) = args::parse(\@_, known => [qw(sid root log-dir cwd)]);
+    our $CWD = $opt->{cwd};
     # Status only reads, so a missing, empty or unsubstituted
     # --sid gives the store-wide lines and `session: unknown (no session id)` instead of a
     # refusal; this session's lines are left out and nothing is written (no preamble rows, no
@@ -169,6 +170,7 @@ sub run {
 
     my $last_row = (sort map { $_->{ts} // '' } @$classic)[-1];
     push @out, 'last hook row: ' . ($last_row // 'none');
+    push @out, health_lines($classic, $sid);
     push @out, watch_lines($sid);
     args::out(@out);
     return 0;
@@ -314,6 +316,64 @@ sub legacy_lines {
     }
     push @out, '  migrate (user-run, above) lists what it would copy into the new folders; --apply copies; nothing is deleted' if @out && grep { /read-only/ } @out;
     return @out;
+}
+
+# 0.1.20 rulings health (lib/rulingshealth.pm; design §6.2): one `health:` line from this session's
+# content-free rows, once a compaction was checked or rulings pages were rendered; built as
+# characters (args::out encodes once), so its separators are valid UTF-8 (verdict 1, M18).
+#   health: rulings 53 in force · 12 in full in the last summary · pages 2/2 delivered · retired 1, said 0 times · unfiled 0 · shown only as an id 0
+sub health_lines {
+    my ($rows, $sid) = @_;
+    my ($hc, $pd, $rp);
+    my ($said, $idonly) = (0, 0);
+    for my $r (@{ $rows || [] }) {
+        my $e = $r->{ev} // '';
+        if ($e eq 'health_compaction') { $hc = $r }
+        elsif ($e eq 'pages_delivered') { $pd = $r }
+        elsif ($e eq 'rulings_pages') { $rp = $r }
+        elsif ($e eq 'retired_value_stated') { $said++ }
+        elsif ($e eq 'ruling_id_only') { $idonly++ }
+    }
+    # (self-attack set 3) a session whose first compaction never reached a finished check still says so
+    my $u = _unfiled_now($sid);
+    return () unless $hc || $rp || (defined $u && $u eq 'stale');
+    my $n = sub { my $v = $_[0]; return (defined $v && !ref $v && $v =~ /\A[0-9]+\z/) ? 0 + $v : 0 };
+    my @p;
+    push @p, $hc ? sprintf('rulings %d in force', $n->($hc->{in_force})) : 'rulings: no compaction checked yet';
+    push @p, sprintf('%d in full in the last summary', $n->($hc->{full})) if $hc;
+    push @p, $pd ? sprintf('pages %d/%d delivered', $n->($pd->{found}), $n->($pd->{pages}))
+           : $rp ? sprintf('pages %d rendered, delivery not checked yet', $n->($rp->{pages})) : 'pages none';
+    push @p, sprintf('retired %d, said %d time%s', $n->($hc ? $hc->{retired} : $rp->{retired}), $said, $said == 1 ? '' : 's');
+    # verdict 6 rule 7: a compaction whose check did not finish left no count (rulings/unfiled.json
+    # holds PreCompact's stale mark), so the count is not checked; a later finished check (a handoff
+    # publish) gives the current count
+    push @p, defined $u && $u eq 'stale' ? 'unfiled not checked' : $hc ? (defined $u ? "unfiled $u" : sprintf('unfiled %d', $n->($hc->{unfiled}))) : ();
+    push @p, sprintf('shown only as an id %d', $idonly);
+    my $line = 'health: ' . join(" \x{b7} ", @p);
+    # all its characters are under 256, so perl keeps it as bytes; flagged, args::out encodes it
+    utf8::upgrade($line);
+    return ($line);
+}
+
+# (verdict 9 rule 5: a count older than the transcript's newest compaction reads as stale too: sessions::count_fresh;
+# the transcript is the session's own, found from the working folder)
+our $CWD;
+# _unfiled_now(sid) -> 'stale' when <watch>/<sid>/rulings/unfiled.json holds PreCompact's stale mark, the
+# count of a finished check that read the transcript (a whole number), else undef.
+sub _unfiled_now {
+    my ($sid) = @_;
+    my $w = rc::watch();
+    return undef unless defined $sid && defined $w;
+    my $raw = util::read_file("$w/$sid/rulings/unfiled.json", 65536) // return undef;
+    my $j = eval { jsonc::decode($raw) };
+    return undef unless ref $j eq 'HASH' && ($j->{v} // 0) == 1 && ($j->{sid} // '') eq $sid;
+    return 'stale' if ref $j->{stale} && "$j->{stale}" eq 'true';
+    return undef unless ref $j->{read} && "$j->{read}" eq 'true';
+    my $tp = do { my $t = defined $j->{tp} && !ref $j->{tp} ? util::fsb($j->{tp}) : undef; defined $t && -f $t ? $t : undef }
+          // eval { require "gsd.pm"; gsd::transcript_path($sid, undef, $CWD // do { require Cwd; Cwd::getcwd() }) };
+    return 'stale' unless eval { sessions::count_fresh($j, $tp) };
+    my $c = $j->{count};
+    return defined $c && !ref $c && $c =~ /\A[0-9]{1,9}\z/ ? 0 + $c : undef;
 }
 
 # 0.1.3: the watcher's one-line verdict opens the output (lib/watch/status.pm verdict): this

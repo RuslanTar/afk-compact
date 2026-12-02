@@ -135,12 +135,11 @@ sub last_prompt_epoch {
 # given, or undef when the transcript cannot be read (no file, unreadable) or the session's id
 # or start is unknown (see "Own rows only" below). One pass, in memory; no text is stored,
 # logged or returned. With `origins`, $kinds[i] is set for each quote found to the class word of
-# the row that held it (the row's origin kind of @HUMAN_ORIGINS, `none` for a typed row without
-# one, `dialog` for a dialog answer); the approvals_carry
-# row counts them, never any text. A quote counts when it occurs, white space folded, in a
-# human-typed user row: type user, not isMeta / isCompactSummary / isSidechain, no tool result,
-# origin kind absent or a person's (@HUMAN_ORIGINS), and not a notification, command-output or
-# reminder text. A quote of $SHORT_WORDS words or more counts as whole words in the message
+# the row that held it (person_input's: the row's origin kind of @PERSON_ORIGINS, `none` for a
+# row without an origin, `dialog` for a dialog answer); the approvals_carry
+# row counts them, never any text. A quote counts when it occurs, white space folded, in a row
+# of the owner's own typing (person_input, "Person input" below: a typed user row, or a prompt
+# the owner queued while a turn ran). A quote of $SHORT_WORDS words or more counts as whole words in the message
 # ("push to main" is not in "push to maintenance"). A shorter quote must
 # be the whole message (case, end dots and exclamation marks aside: "yes", "Yes!"; never a "yes"
 # inside "yes, but not now" or an "ok" inside "token"), and the assistant text since the
@@ -177,8 +176,9 @@ sub last_prompt_epoch {
 # Q-1 code checks each quote against the user's own rows at all (O-3);
 # Q-2 a message that holds an approval line (`U-n: approval`) or a moved approval's re-ask item
 # was pasted, so none of its words count ($PASTED); Q-3 rows stamped with another session's id do not count ("Own rows only"
-# below); Q-4 quotes match whole words only. SDK-origin rows (`claude -p`, Agent SDK hosts) count
-# as the user's words (their count is logged, see above).
+# below); Q-4 quotes match whole words only. Only person_input's rows hold the user's words:
+# since 0.1.19 an SDK-origin row (`claude -p`, Agent SDK hosts: a script may be the sender) never
+# does, nor does another session's relayed message.
 # Only the last $QUOTE_SCAN_MAX bytes are read; a quote not found in a longer file is undef for
 # that quote (not checked, never a miss).
 #
@@ -223,14 +223,68 @@ sub last_prompt_epoch {
 # the new session's hook rows and keeps the parent's older times, so a copy never passes; a
 # session whose hook rows are missing, or a file read only in part, misses the launch prompt
 # (not checked), never counts a copy.
-our @HUMAN_ORIGINS = qw(human composer bridge sdk);
+#
+# Person input (0.1.19): person_input is the one test of whether a transcript row is the owner's
+# own typing. Every reader that acts on "the user said this" asks it: the approval quote check
+# here (typed rows, queued prompts and the `why` reasons; a dialog answer's row asks
+# person_origin), the GSD loop's prompts and prose pauses (gsd::_human) and the watcher's
+# consent after a boundary or a manual resume (watch::rows, the `person` field). An allowlist:
+#   - The row is a prompt row: a main user row (type user; not isMeta, isCompactSummary,
+#     isSidechain or isVisibleInTranscriptOnly; no tool result), or a prompt queued while a turn
+#     ran, which Claude Code delivers inside that turn (a main `attachment` row, not isSidechain or
+#     isMeta, whose attachment is a queued_command, not isMeta, its commandMode not
+#     task-notification). A queued prompt is judged by its row and its attachment together: a
+#     marker or an origin on either counts.
+#   - SDK (rule 1): no authority when the row or the attachment shows an SDK marker: origin kind
+#     sdk, promptSource sdk or turnOrigin sdk, or no origin on either together with an `sdk-*`
+#     entrypoint (sdk-cli for `claude -p`, sdk-py, sdk-ts) and no person's promptSource
+#     (@PERSON_SOURCES: typed, queued). Claude Code 2.1.3xx writes an SDK host's prompt with no
+#     origin and promptSource sdk, so the origin alone cannot tell it: a script may be the sender.
+#   - Never, whatever the origin (rule 2): a row any text part of which (the text, or a text block
+#     of the content, or of a queued prompt) opens, after white space and invisible format
+#     characters, with a relay or notice form ($NEVER: "Another Claude session sent a message",
+#     "[Cross-session ", a teammate, cross-session or agent message tag, a side agent's note,
+#     which Claude Code stamps origin human, or the "[Request interrupted" mark) or with a
+#     notification, command-output or reminder tag ($NOT_TYPED).
+#   - With an origin (an `origin` key on the row, or on a queued prompt's row or attachment):
+#     the row counts only when each origin is an object whose kind is one of @PERSON_ORIGINS
+#     (human: typed in Claude Code; composer and bridge: a person's prompt from the app's composer
+#     or a remote bridge). Any other origin has no authority, whatever its text says: sdk, peer
+#     (another session, a teammate, an agent), task-notification, plugin, a kind not listed, an
+#     origin with no kind and one that is no object (an unknown origin fails closed).
+#   - Without an origin key, and only then, the fallback (rule 3): Claude Code versions before
+#     origins, and the rows current versions still write without one (another session's relayed
+#     message, a `!` shell input, a local command's rows). A sender field on such a row must name a
+#     person (promptSource one of @PERSON_SOURCES, turnOrigin human), else it has no authority
+#     (an allowlist as for the origin: system, task_notification, scheduled or an unknown word
+#     fail closed). Such a row counts unless its text opens
+#     with a tag (`<` and a letter, `/`, `!` or `?`) that is not one of Claude Code's own
+#     owner-input tags ($OWNER_TAG): `<bash-input>` (a shell command the owner typed with `!`),
+#     `<command-name>`, `<command-message>`, `<command-args>` (a slash command and its arguments),
+#     `<pasted_content` (text the owner pasted) and `<ide_opened_file>`, `<ide_selection>` (the
+#     IDE's context before the owner's prompt). So pasted XML or HTML in a row without an origin
+#     holds no approval, and a `<3` (no tag) does.
+# Not this test (a stated limit, timing only): the hook runtime's presence test over the mod
+# API's event origins (plugin/hooks/lib/deps.ts HUMAN_ORIGINS, TypeScript, which cannot call
+# this module) still counts an SDK prompt as a person's. It times an idle episode, the resume
+# block, a restart and an open question's wait; it never decides an approval or a consent.
+our @PERSON_ORIGINS = qw(human composer bridge);
+my %PERSON_ORIGIN = map { $_ => 1 } @PERSON_ORIGINS;
+our @PERSON_SOURCES = qw(typed queued);
+my %PERSON_SOURCE = map { $_ => 1 } @PERSON_SOURCES;
+# Leading space and format characters: Unicode's Cf set (to Unicode 15), spelled out, since perl-base
+# trims the Unicode property tables (AT-P-11); AT-PI-06 holds rows of each kind.
+my $LEAD = qr/\A[\s\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430}-\x{1343F}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0001}\x{E0020}-\x{E007F}]*/;
+my $NEVER = qr/$LEAD(?:Another Claude session sent a message|\[Cross-session |<(?:teammate-message|cross-session-message|agent-message)\b|Here is a note offered by a side agent:|\[Request interrupted)/;
+my $TAG = qr/$LEAD<[A-Za-z\/!?]/;
+my $OWNER_TAG = qr/$LEAD<(?:bash-input|command-name|command-message|command-args|ide_opened_file|ide_selection)>|$LEAD<pasted_content[\s>]/;
 our $SHORT_WORDS = 4;
 our $QUOTE_SCAN_MAX = 256 * 1024 * 1024;
 our $ASSISTANT_KEEP = 64 * 1024;
 our $ASK_TOOL = 'AskUserQuestion';
 our $ASK_KEEP = 256;                  # dialogs awaiting their answer, at most
 my $NOTES_ONLY = '(notes only)';      # the answer value of a question with a note and no option
-my $NOT_TYPED = qr/\A\s*<(?:task-notification|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
+my $NOT_TYPED = qr/$LEAD<(?:task-notification|scheduled-task|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|system-reminder|local-command-caveat)\b/;
 # Q-2 also covers the re-ask item publish writes for a moved approval (0.1.3,
 # skills::approvals::move_lines: `words recorded as the user's:` before the words, `as written:`
 # for a line that did not parse, `(was U-<k>; not carried:` after them): those words failed the
@@ -239,8 +293,34 @@ my $PASTED = qr/\bU-[0-9]+:[ \t]*approval\b|\bwords recorded as the user['\x{201
 # Matching item: an item line of a numbered list (an optional `-`/`*`/`+` bullet and a bold
 # mark around the number), its number and its text.
 my $ITEM_RE = qr/\A[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?([0-9]{1,3})[.):](?:\*\*|__)?(?:[ \t]+(.*))?\z/s;
-# A fence line of a code block.
-my $FENCE_RE = qr/\A[ \t]*(?:```|~~~)/;
+# Verdict 10 rule 4 (P4), and the round-12 root ruling for the assistant-turn readers: a code fence pairs as Markdown
+# pairs it. A fence line is a run of three or more backticks with no backtick after it, or of three or more tildes; it
+# closes the open fence only when it is the opener's character, at least as long, with nothing but spaces after it.
+# Any other line inside, a shorter or other fence line too, is content. (rulings::$FENCE_LINE is the same shape.)
+our $FENCE_LINE = qr/\A[ \t]*(?:`{3,}[^`]*|~{3,}.*)\z/;
+# fences([lines]) -> ({index => 'fence' for an opener or its closer, 'in' for a line inside}, 1 when a fence is left
+# open or holds a fence-shaped line: an owner message so fenced reads as pasted whole). An opener left open runs to the
+# end of the text, as in Markdown.
+sub fences {
+    my ($ls) = @_;
+    my (%f, $open, $bad);
+    for my $i (0 .. $#$ls) {
+        my $l = $ls->[$i] // '';
+        my ($run) = $l =~ $FENCE_LINE ? $l =~ /\A[ \t]*(`{3,}|~{3,})/ : ();
+        if (defined $open) {
+            if (defined $run && substr($run, 0, 1) eq substr($open, 0, 1) && length($run) >= length($open) && $l =~ /\A[ \t]*\Q$run\E\s*\z/) {
+                $f{$i} = 'fence';
+                undef $open;
+                next;
+            }
+            $bad = 1 if defined $run;
+            $f{$i} = 'in';
+            next;
+        }
+        if (defined $run) { $f{$i} = 'fence'; $open = $run }
+    }
+    return (\%f, defined $open || $bad ? 1 : 0);
+}
 # The outward verbs a reply line may name under rule (b): [verb, its forms]. Only these make a
 # line "hold the action"; an object noun or a descriptive word of the model-written action
 # ("comments", "retry", "commit", "update") never does.
@@ -285,9 +365,14 @@ sub _verbs {
 # code block left open at the end leaves no closing list.
 sub _lists {
     my ($text) = @_;
-    my (@lists, $L, $cur, $prev, $ind, $fence);
-    for my $l (split /\n/, $text // '') {
-        if ($l =~ $FENCE_RE) { $fence = !$fence; ($L, $cur, $prev, $ind) = (); next }
+    my (@lists, $L, $cur, $prev, $ind);
+    my @ls = split /\n/, $text // '';
+    # (round 12: the fences pair as Markdown pairs them, so a shorter fence line inside a fence is content)
+    my ($fm) = fences(\@ls);
+    for my $i (0 .. $#ls) {
+        my $l = $ls[$i];
+        if (($fm->{$i} // '') eq 'fence') { ($L, $cur, $prev, $ind) = (); next }
+        my $fence = $fm->{$i} ? 1 : 0;
         next if $l !~ /\S/;
         my ($li) = $l =~ /\A([ \t]*)/;
         my $w = length($li =~ s/\t/    /gr);
@@ -302,7 +387,7 @@ sub _lists {
             ($L, $cur, $prev, $ind) = ();
         }
     }
-    my $closing = $L && !$fence && !$L->{fenced} ? $L : undef;
+    my $closing = $L && !$L->{fenced} ? $L : undef;
     return { lists => \@lists, closing => $closing };
 }
 
@@ -367,6 +452,228 @@ sub _row_text {
     return join("\n", map { $_->{text} // '' } grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'text' } @$c);
 }
 
+# The text parts of a message's content or a queued prompt: the string, or each text item of an
+# array (joined with a line break, they are the text _row_text reads).
+sub _text_parts {
+    my ($c) = @_;
+    return ($c) if defined $c && !ref $c;
+    return () unless ref $c eq 'ARRAY';
+    return map { $_->{text} // '' } grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'text' } @$c;
+}
+
+# A plain word of a marker field (promptSource, turnOrigin), or the kind of an object one; else ''.
+sub _marker {
+    my ($v) = @_;
+    return $v if defined $v && !ref $v;
+    return (ref $v eq 'HASH' && defined $v->{kind} && !ref $v->{kind}) ? $v->{kind} : '';
+}
+
+# _sdk(row [, attachment]) -> 1 when the row, or a queued prompt's attachment, shows an SDK marker
+# (rule 1 of "Person input" above), else 0.
+sub _sdk {
+    my @h = grep { ref $_ eq 'HASH' } @_;
+    for my $h (@h) {
+        return 1 if _marker($h->{origin}) eq 'sdk' || _marker($h->{promptSource}) eq 'sdk' || _marker($h->{turnOrigin}) eq 'sdk';
+    }
+    return 0 if grep { exists $_->{origin} } @h;
+    return 0 unless grep { defined $_->{entrypoint} && !ref $_->{entrypoint} && $_->{entrypoint} =~ /\Asdk-/ } @h;
+    return (grep { $PERSON_SOURCE{ _marker($_->{promptSource}) } } @h) ? 0 : 1;
+}
+
+# person_origin(row [, attachment]) -> the origin class of a row (a typed row, a dialog answer's
+# row) or of a queued prompt (its row and its attachment): undef (no authority) when either shows
+# an SDK marker or holds an origin that is no person's; else the person's origin kind
+# (@PERSON_ORIGINS; the attachment's when both hold one), or `none` when neither has an origin
+# key (the fallback applies). See "Person input" above.
+sub person_origin {
+    my ($j, $a) = @_;
+    return undef unless ref $j eq 'HASH';
+    return undef if _sdk($j, $a);
+    my @h = grep { ref $_ eq 'HASH' } $j, $a;
+    my $k = 'none';
+    for my $h (grep { exists $_->{origin} } @h) {
+        my $o = $h->{origin};
+        return undef unless ref $o eq 'HASH' && defined $o->{kind} && !ref $o->{kind} && $PERSON_ORIGIN{ $o->{kind} };
+        $k = $o->{kind};
+    }
+    # No origin: a sender field that names no person has no authority either.
+    if ($k eq 'none') {
+        for my $h (@h) {
+            return undef if defined $h->{promptSource} && !$PERSON_SOURCE{ _marker($h->{promptSource}) };
+            return undef if defined $h->{turnOrigin} && _marker($h->{turnOrigin}) ne 'human';
+        }
+    }
+    return $k;
+}
+
+# person_input(row) -> the class word of a row of the owner's own typing (its origin kind, or
+# `none` under the fallback) in scalar context, (class word, text) in list context; undef, or the
+# empty list, for any other row. The one rule: "Person input" above.
+sub person_input {
+    my ($j) = @_;
+    return unless ref $j eq 'HASH';
+    my $type = $j->{type} // '';
+    my ($a, @p);
+    if ($type eq 'user') {
+        return if $j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain} || $j->{isVisibleInTranscriptOnly};
+        my $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
+        return if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
+        @p = _text_parts($c);
+    } elsif ($type eq 'attachment') {
+        $a = $j->{attachment};
+        return unless ref $a eq 'HASH' && ($a->{type} // '') eq 'queued_command' && !$j->{isSidechain} && !$j->{isMeta} && !$a->{isMeta};
+        return if ($a->{commandMode} // '') eq 'task-notification';
+        @p = _text_parts($a->{prompt});
+    } else {
+        return;
+    }
+    my $k = person_origin($j, $a);
+    return unless defined $k;
+    @p = map { _chars($_) } @p;
+    return if grep { $_ =~ $NEVER || $_ =~ $NOT_TYPED } @p;
+    my $t = join("\n", @p);
+    return if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
+    return wantarray ? ($k, $t) : $k;
+}
+
+# owner_input(row) -> (class word, text, other parts) for a row the rulings readers read as the owner's
+# input, or the empty list (verdict 7 rules 1 and 5, P4, P5). The rows are person_input's, with two
+# differences that only these readers take (an approval's consent keeps person_input's whole-row rule):
+#   - a reminder, notification, caveat or interrupt part (one $NOT_TYPED or `[Request interrupted`
+#     opens) is dropped by itself, up to its closing tag or bracket (the part's words after it stay
+#     the owner's), and the row's other text parts stay the owner's; a row with no part left is none.
+#     A message from another session or agent still makes the row none.
+#   - `other` counts the parts that are not the owner's own text: a dropped part, and any part that is
+#     not text (an image, a document, any other kind). A whole-form reading reads them: an input with
+#     one is no listed whole form.
+# Verdict 8 rule 2 (P1, P4, P5): every such row is read whole; a tag or a form only adds a mark. `mark`
+# (the fourth value) is 1 when the text may not be the owner's own: a row with no origin whose text
+# opens with a tag that is no listed owner tag (person_input drops it, so a consent never reads it),
+# and a part whose reminder, notification, caveat, output or interrupt block is never closed in that
+# part (the part is kept whole, the block's words too). The pins read a marked row as pasted (the
+# owner-row protection with the paste mark); the count reads it as any other input.
+my $INTERRUPT = qr/$LEAD\[Request interrupted/;
+sub owner_input {
+    my ($j) = @_;
+    return unless ref $j eq 'HASH';
+    my $type = $j->{type} // '';
+    my ($a, $c);
+    if ($type eq 'user') {
+        return if $j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain} || $j->{isVisibleInTranscriptOnly};
+        $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
+        return if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
+    } elsif ($type eq 'attachment') {
+        $a = $j->{attachment};
+        return unless ref $a eq 'HASH' && ($a->{type} // '') eq 'queued_command' && !$j->{isSidechain} && !$j->{isMeta} && !$a->{isMeta};
+        return if ($a->{commandMode} // '') eq 'task-notification';
+        $c = $a->{prompt};
+    } else {
+        return;
+    }
+    my $k = person_origin($j, $a);
+    return unless defined $k;
+    my ($other, $mark, @p) = (0, 0);
+    for my $x (ref $c eq 'ARRAY' ? @$c : defined $c && !ref $c ? ({ type => 'text', text => $c }) : ()) {
+        if (!(ref $x eq 'HASH' && ($x->{type} // '') eq 'text')) { $other++; next }
+        my $s = _chars($x->{text} // '');
+        return if $s =~ $NEVER && $s !~ $INTERRUPT;
+        # (round 8 self-attack set 3: only the added block is dropped; words after its closing tag or
+        # bracket in the same part stay the owner's; verdict 8 rule 2: a block left open drops nothing,
+        # the part stays whole and marked)
+        my $added = 0;
+        while ($s =~ $NOT_TYPED || $s =~ $INTERRUPT) {
+            $added = 1;
+            my $rest;
+            if ($s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/) {
+                # verdict 9 rule 4 (P1, P5): the block runs from its opener to its own closer, matched as nested pairs
+                # in this part: text between two openers, or after an unmatched one, is never dropped
+                my ($tag, $d) = ($1, 0);
+                while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
+                    if (!$1) { $d++; next }
+                    next unless --$d == 0;
+                    $rest = substr($s, pos($s));
+                    last;
+                }
+            } elsif ($s =~ /\A$LEAD\[Request interrupted[^\]\n]*\](.*)\z/s) {
+                $rest = $1;
+            }
+            if (!defined $rest) { $mark = 1; last }
+            $s = $rest;
+            return if $s =~ $NEVER && $s !~ $INTERRUPT;
+        }
+        $other++ if $added;
+        next if $added && $s !~ /\S/;
+        push @p, $s;
+    }
+    # a row of dropped parts only is no input of the owner's; an image-only row is one, with no text
+    return unless @p || _has_nontext($c);
+    my $t = join("\n", @p);
+    $mark = 1 if $k eq 'none' && $t =~ $TAG && $t !~ $OWNER_TAG;
+    return ($k, $t, $other, $mark);
+}
+sub _has_nontext { my ($c) = @_; return ref $c eq 'ARRAY' && grep { !(ref $_ eq 'HASH' && ($_->{type} // '') eq 'text') } @$c }
+
+# typed_form(row) -> 1 when the row has the form of a typed or queued input, whatever its origin: a user row of the main
+# thread that is no meta, summary or transcript-only row and holds no tool result, or a queued command's attachment that
+# is no meta row; a task notification (its mode, or a text that opens with its tag) is none, since Claude Code writes it.
+# The rulings window reads such a row of this session as an input even when person_origin gives it no authority
+# (round 18 lane A set 3; VERDICT-17 rule 1: decided by form and session, never by the approvals' origin test).
+sub typed_form {
+    my ($j) = @_;
+    return 0 unless ref $j eq 'HASH';
+    my $type = $j->{type} // '';
+    my $c;
+    if ($type eq 'user') {
+        return 0 if $j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain} || $j->{isVisibleInTranscriptOnly};
+        $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
+        return 0 if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
+    } elsif ($type eq 'attachment') {
+        my $a = $j->{attachment};
+        return 0 unless ref $a eq 'HASH' && ($a->{type} // '') eq 'queued_command' && !$j->{isSidechain} && !$j->{isMeta} && !$a->{isMeta};
+        return 0 if ($a->{commandMode} // '') eq 'task-notification';
+        $c = $a->{prompt};
+    } else {
+        return 0;
+    }
+    return 0 if grep { _chars($_) =~ /\A$LEAD<task-notification\b/ } _text_parts($c);
+    return 1;
+}
+
+# interrupt_row(row) -> 1 when the row is a user row with a text part, or a tool result whose text, opens (after white
+# space and format characters) with Claude Code's interrupt mark, `[Request interrupted` (VERDICT-17 rule 1, P1, P2: the
+# owner's interrupt of a reply or of a tool call records his action). Decided by the row's form alone, never by an
+# origin: the person-origin test above is the approvals' (its $NEVER form rightly gives such a row no authority). The
+# row's session is the caller's test; the interrupt pins nothing and opens no window.
+sub interrupt_row {
+    my ($j) = @_;
+    return 0 unless ref $j eq 'HASH' && ($j->{type} // '') eq 'user' && ref $j->{message} eq 'HASH';
+    my $c = $j->{message}{content};
+    my @x = ref $c eq 'ARRAY' ? @$c : defined $c && !ref $c ? ({ type => 'text', text => $c }) : ();
+    for my $x (@x) {
+        next unless ref $x eq 'HASH';
+        my $k = $x->{type} // '';
+        my @t = $k eq 'text' ? ($x->{text}) : $k eq 'tool_result' ? (_text_parts($x->{content})) : ();
+        for my $s (map { _chars($_) } grep { defined $_ && !ref $_ } @t) {
+            # (as owner_input reads a part: a reminder, notification, caveat or output block Claude Code added before
+            # the mark is set aside up to its own closer, matched as nested pairs, so the mark after it still counts)
+            while ($s =~ $NOT_TYPED && $s !~ $INTERRUPT) {
+                last unless $s =~ /\A$LEAD<([A-Za-z][\w-]*)\b/;
+                my ($tag, $d, $rest) = ($1, 0);
+                while ($s =~ m{<(/?)\Q$tag\E(?![\w-])[^>\n]*>}g) {
+                    if (!$1) { $d++; next }
+                    next unless --$d == 0;
+                    $rest = substr($s, pos($s));
+                    last;
+                }
+                last unless defined $rest;
+                $s = $rest;
+            }
+            return 1 if $s =~ $INTERRUPT;
+        }
+    }
+    return 0;
+}
+
 # A row this session wrote after it started (see "Own rows only" above): no forkedFrom, no other
 # session's id, a timestamp at or after $since. Fail closed: no sid, no since or no readable
 # timestamp is 0.
@@ -407,6 +714,18 @@ sub _own_user_row {
     return _own_row($j, $sid, $since);
 }
 
+# A row that may hold this session's own prompt: a user row (_own_user_row), or the main attachment
+# row of a prompt queued while a turn ran (queued_command), one of this session's own rows.
+sub _own_prompt_row {
+    my ($j, $sid, $since) = @_;
+    return 0 unless ref $j eq 'HASH';
+    return _own_user_row($j, $sid, $since) if ($j->{type} // '') eq 'user';
+    return 0 unless ($j->{type} // '') eq 'attachment' && !$j->{isSidechain};
+    my $a = $j->{attachment};
+    return 0 unless ref $a eq 'HASH' && ($a->{type} // '') eq 'queued_command';
+    return _own_row($j, $sid, $since);
+}
+
 # Keys of an AskUserQuestion input that only Claude Code's permission component may fill: a
 # tool_use that already holds one was pre-filled by the model, so its dialog never counts.
 my @ASK_FILLED = qw(answers annotations response followUp afkTimeoutMs);
@@ -428,9 +747,15 @@ sub _dialogs_asked {
         my @qs;
         for my $q (@$in) {
             next unless ref $q eq 'HASH' && defined $q->{question} && !ref $q->{question} && $q->{question} ne '';
-            my %labels = map { (_chars($_->{label}) => 1) }
-                grep { ref $_ eq 'HASH' && defined $_->{label} && !ref $_->{label} } @{ ref $q->{options} eq 'ARRAY' ? $q->{options} : [] };
-            push @qs, { key => $q->{question}, text => _chars($q->{question}), multi => ($q->{multiSelect} ? 1 : 0), labels => \%labels };
+            my @op = grep { ref $_ eq 'HASH' && defined $_->{label} && !ref $_->{label} } @{ ref $q->{options} eq 'ARRAY' ? $q->{options} : [] };
+            my %labels = map { (_chars($_->{label}) => 1) } @op;
+            # (round 8 self-attack set 3: the header and each option's description belong to the question an
+            # answer agrees to; they are read for the approval test only, never as a quote source)
+            my %desc = map { (_chars($_->{label}) => _chars($_->{description})) } grep { defined $_->{description} && !ref $_->{description} } @op;
+            push @qs, { key => $q->{question}, text => _chars($q->{question}), multi => ($q->{multiSelect} ? 1 : 0), labels => \%labels,
+                        header => (defined $q->{header} && !ref $q->{header} ? _chars($q->{header}) : ''), desc => \%desc,
+                        # (verdict 9 rule 2: every option with its description, in the dialog's order, for the whole order)
+                        opts => [ map { [ _chars($_->{label}), (defined $_->{description} && !ref $_->{description} ? _chars($_->{description}) : '') ] } @op ] };
         }
         next unless @qs;
         push @$order, $id unless $asked->{$id};
@@ -477,6 +802,13 @@ sub _picked_labels {
     return @out;
 }
 
+# dialog_order(question record) -> verdict 9 rule 2: the dialog's part of the whole order an answer to it answers: the
+# header, the question and every option with its description, in the dialog's order (rulings::answer_order)
+sub dialog_order {
+    my ($q) = @_;
+    return join "\n", grep { defined && /\S/ } $q->{header}, $q->{text}, map { join(' ', grep { length } @$_) } @{ ref $q->{opts} eq 'ARRAY' ? $q->{opts} : [] };
+}
+
 # The user's own answers in a dialog result row: [{text, ctx}] (ctx: the question text a short
 # answer must name a target in), or () when the row answers no recorded dialog or does not count.
 # The dialog is forgotten once its result is seen.
@@ -512,31 +844,47 @@ sub _dialog_answers {
     $shown = _chars($shown);
     my $ann = ref $u->{annotations} eq 'HASH' ? $u->{annotations} : {};
     my @out;
+    # each answer says how it was given (verdict 5 rule 2): `label` (an option label), `free` (typed
+    # text), `notes`, `response`, `multi` (two or more picks joined); `picks` counts the question's
+    # picks, `noted` marks a question answered with notes
     for my $q (@qs) {
         my $v = $u->{answers}{ $q->{key} };
         my $head = qq{"$q->{text}"=};
+        my %isl = ref $q->{labels} eq 'HASH' ? %{ $q->{labels} } : ();
+        my $an = $ann->{ $q->{key} };
+        my $n = ref $an eq 'HASH' && defined $an->{notes} && !ref $an->{notes} ? _chars($an->{notes}) : '';
+        my $noted = $n =~ /\S/ && index($shown, " notes: $n") >= 0 ? 1 : 0;
+        my @mine;
         if (ref $v eq 'ARRAY') {
             my @vals = map { _chars($_) } grep { defined $_ && !ref $_ && $_ ne '' } @$v;
             if (@vals && @vals == @$v && index($shown, $head . '"') >= 0 && !grep { index($shown, $_) < 0 } @vals) {
-                push @out, map { { text => $_, ctx => $q->{text} } } @vals;
-                push @out, { text => join(', ', @vals), ctx => $q->{text} } if @vals > 1;
+                push @mine, map { { text => $_, ctx => $q->{text}, kind => ($isl{$_} ? 'label' : 'free'), picks => scalar @vals } } @vals;
+                push @mine, { text => join(', ', @vals), ctx => $q->{text}, kind => 'multi', picks => scalar @vals } if @vals > 1;
             }
         } elsif (defined $v && !ref $v && $v ne '' && $v ne $NOTES_ONLY) {
             my $s = _chars($v);
             if (index($shown, $head . qq{"$s"}) >= 0) {
-                push @out, { text => $s, ctx => $q->{text} };
-                if ($q->{multi}) {
-                    my @l = _picked_labels($s, $q->{labels});
-                    push @out, map { { text => $_, ctx => $q->{text} } } @l if @l > 1;
-                }
+                my @l = $q->{multi} ? _picked_labels($s, $q->{labels}) : ();
+                my $picks = @l > 1 ? scalar @l : 1;
+                push @mine, { text => $s, ctx => $q->{text}, kind => ($isl{$s} ? 'label' : @l > 1 ? 'multi' : 'free'), picks => $picks };
+                push @mine, map { { text => $_, ctx => $q->{text}, kind => 'label', picks => $picks } } @l if @l > 1;
             }
         }
-        my $an = $ann->{ $q->{key} };
-        my $n = ref $an eq 'HASH' && defined $an->{notes} && !ref $an->{notes} ? _chars($an->{notes}) : '';
-        push @out, { text => $n, ctx => $q->{text} } if $n =~ /\S/ && index($shown, " notes: $n") >= 0;
+        push @mine, { text => $n, ctx => $q->{text}, kind => 'notes', picks => 1 } if $noted;
+        $_->{noted} = $noted for @mine;
+        # the question an answer agrees to, whole: the header, the question and the picked options'
+        # descriptions (a typed answer or notes picked none)
+        my %d = ref $q->{desc} eq 'HASH' ? %{ $q->{desc} } : ();
+        for my $m (@mine) {
+            my @pk = $m->{kind} eq 'label' ? ($m->{text}) : $m->{kind} eq 'multi' ? (grep { $isl{$_} } split /, /, $m->{text}) : ();
+            $m->{whole} = join "\n", grep { defined && /\S/ } $q->{header}, $q->{text}, map { $d{$_} } @pk;
+            $m->{ord} = dialog_order($q);
+        }
+        push @out, @mine;
     }
     my $resp = defined $u->{response} && !ref $u->{response} ? _chars($u->{response}) : '';
-    push @out, { text => $resp, ctx => join("\n", map { $_->{text} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
+    push @out, { text => $resp, ctx => join("\n", map { $_->{text} } @qs), kind => 'response', picks => 1, noted => 0,
+                 ord => join("\n\n", map { dialog_order($_) } sort { $a->{key} cmp $b->{key} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
     # A dialog answer that holds an approval line was pasted: none of its answers count (the
     # caller's @$pasted gets them: the reason a quote was not found, see `why`).
     if (grep { $_->{text} =~ $PASTED } @out) { push @$pasted, @out if $pasted; return () }
@@ -606,7 +954,6 @@ sub quotes_found {
     open(my $fh, '<:raw', $path) or return undef;
     my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
     if ($partial) { seek($fh, $size - $QUOTE_SCAN_MAX, 0); my $skip = <$fh> }
-    my %human = map { $_ => 1 } @HUMAN_ORIGINS;
     my $asst = '';
     my (%asked, @asked_order);
     # The coarse-start window: open until the first row stamped at or after `until` (copied rows
@@ -659,7 +1006,8 @@ sub quotes_found {
                 next;
             }
         }
-        next unless index($line, '"user"') >= 0;
+        # (a prompt queued while a turn ran is an attachment row: person_input reads it too)
+        next unless index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
         if (index($line, '"tool_use_id"') >= 0) {
             # A tool result: only the user's answer in an AskUserQuestion dialog counts.
             next unless %asked || %xasked;
@@ -667,17 +1015,16 @@ sub quotes_found {
             if (!_own_user_row($j, $sid, $until)) {
                 # `why`: the answer in a dialog of a copy or from before a claim.
                 my $cat = %xasked ? _why_of($j, $sid, $start, $since) : undef;
-                if (defined $cat && ($j->{type} // '') eq 'user' && !($j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain})) {
-                    my $xo = ref $j->{origin} eq 'HASH' ? $j->{origin}{kind} : undef;
-                    if (!defined $xo || $human{$xo}) {
-                        _why_near(\@q, \@found, \@near, $cat, $_->{text}, $_->{ctx}, 0) for _dialog_answers($j, \%xasked);
-                    }
+                if (defined $cat && ($j->{type} // '') eq 'user' && !($j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain})
+                    && defined person_origin($j)) {
+                    _why_near(\@q, \@found, \@near, $cat, $_->{text}, $_->{ctx}, 0) for _dialog_answers($j, \%xasked);
                 }
                 next;
             }
             next unless %asked || ($why && %xasked);
-            my $ok = ref $j->{origin} eq 'HASH' ? $j->{origin}{kind} : undef;
-            next if defined $ok && !$human{$ok};
+            # A dialog answer's row has no origin (Claude Code writes none on a tool result); one
+            # that has an origin must be a person's (person_origin), as for a typed row.
+            next unless defined person_origin($j);
             my @pa;
             # `why` (0.1.4): an own answer to a dialog asked in a copied part never counts (only
             # an own question's dialog does); a quote found only there is labelled `copy`, by the
@@ -714,22 +1061,19 @@ sub quotes_found {
         }
         $j //= eval { jsonc::decode($line) };
         # A typed row in the coarse window counts only by order (see "Coarse start" above).
-        my $own = _own_user_row($j, $sid, $until) || ($early && _own_user_row($j, $sid, $since));
+        my $own = _own_prompt_row($j, $sid, $until) || ($early && _own_user_row($j, $sid, $since));
         if (!$own) {
             # `why`: a typed row of a copy or from before a claim, with the quote's words.
             my $cat = $why ? _why_of($j, $sid, $start, $since) : undef;
-            if (defined $cat && ($j->{type} // '') eq 'user' && !($j->{isMeta} || $j->{isCompactSummary} || $j->{isSidechain} || $j->{isVisibleInTranscriptOnly})) {
-                my $wt = _typed_text($j, \%human);
+            if (defined $cat) {
+                my (undef, $wt) = person_input($j);
                 if (defined $wt) { _why_near(\@q, \@found, \@near, $cat, $wt, $any_asst, 0); $any_asst = '' }
             }
             next;
         }
-        my $o = ref $j->{origin} eq 'HASH' ? $j->{origin}{kind} : undef;
-        next if defined $o && !$human{$o};
-        my $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
-        next if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
-        my $t = _chars(_row_text($j));
-        if ($t =~ $NOT_TYPED) { next }
+        # Only the owner's own typing (person_input) holds the user's words.
+        my ($o, $t) = person_input($j);
+        next unless defined $o;
         $any_asst = '';
         if ($t =~ $PASTED) { _why_near(\@q, \@found, \@near, 'pasted', $t, '', 1) if $why; $asst = ''; next }
         my $ft = _fold($t);
@@ -746,7 +1090,7 @@ sub quotes_found {
                 next unless $ft =~ $q[$i]{re};
             }
             $found[$i] = 1;
-            $origins->[$i] = (defined $o ? $o : 'none') if $origins;
+            $origins->[$i] = $o if $origins;
         }
         $asst = '';
     }
@@ -768,18 +1112,6 @@ sub _why_of {
     return 'copy' if $e < $start;
     return 'claim' if $e < $since;
     return undef;
-}
-
-# The text of a typed user row of a person (a human origin, no tool result, no reminder or
-# command output), or undef.
-sub _typed_text {
-    my ($j, $human) = @_;
-    my $o = ref $j->{origin} eq 'HASH' ? $j->{origin}{kind} : undef;
-    return undef if defined $o && !$human->{$o};
-    my $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
-    return undef if ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c;
-    my $t = _chars(_row_text($j));
-    return $t =~ $NOT_TYPED ? undef : $t;
 }
 
 # 1 when a short quote is the whole text, or one whole numbered line of it.

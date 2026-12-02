@@ -1,0 +1,548 @@
+{
+ "id": "RP-136d",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 6): vf18's pre and post kinds and the delivery review's single-miss forms through the hooks, one control per kind, hook order and input-form class: after an owner input given since B (before C1, between C1 and C2, or between C1 and a C2 one of whose window checks is out of time) the compaction start pages and the next prompt's page keep A in force; a page names A not in force only when the check it rests on read no owner input after B. Control (passes before the rule too): vf18 pre.cmd (C1 and C2 SessionStart first): x before C1, then C1, `next step`, C2 and `status?`",
+ "now": "2026-10-21T10:45:00+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(startup) of $SID",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T08:59:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r19b-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r19b-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r19b-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r19b-4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<command-message>tern-undo</command-message>\n<command-name>/tern-undo</command-name>"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-r19b-201"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit(x cmd) of $SID",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "/tern-undo"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-r19b-202"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact of C1 $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "N1": "re:n=([0-9a-f]{8})"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "s-r19b-901"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N1 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, $SID 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, $SID 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N1⟫\n"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-r19b-902"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact) page 1 of C1 $SID",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "PostCompact of C1 $SID: the check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the tern work.\n⟪$BRAND v1 n=$N1 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, $SID 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, $SID 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N1⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the mod's reader for C1 $SID",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the next PreCompact of C1 $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U\\- limit rows"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "next step"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-r19b-251"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit(next step) of $SID",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the tern shards at 3 GB\" · said 2026-10-21 09:02 · owner's next message may take this back; unverified · model says: scope tern-2222-4333-8444-555555555555 2026-10-21 09:02 +0300; unverified\n",
+     "- U-1: \"cap the tern shards at 9 GB\" · said 2026-10-21 09:00 · model says: scope tern-2222-4333-8444-555555555555 2026-10-21 09:00 +0300 / superseded by U-2; unverified\n",
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (3 GB) · U-1 (9 GB): tern, shards"
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "PreCompact of C2 $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "N2": "re:n=([0-9a-f]{8})"
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "s-r19b-901"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N2 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, $SID 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, $SID 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N2⟫\n"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "u-r19b-902"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact) page 1 of C2 $SID",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the tern shards at 3 GB\" · said 2026-10-21 09:02 · owner's next message may take this back; unverified · model says: scope tern-2222-4333-8444-555555555555 2026-10-21 09:02 +0300; unverified\n",
+     "- U-1: \"cap the tern shards at 9 GB\" · said 2026-10-21 09:00 · model says: scope tern-2222-4333-8444-555555555555 2026-10-21 09:00 +0300 / superseded by U-2; unverified\n",
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (3 GB) · U-1 (9 GB): tern, shards"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "PostCompact of C2 $SID: the check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the tern work.\n⟪$BRAND v1 n=$N2 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, $SID 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, $SID 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "the mod's reader for C2 $SID",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 1$"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "the next PreCompact of C2 $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "u-r19b-301"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit(status) of $SID",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "status?"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:40:00+03:00"
+  }
+ ]
+}

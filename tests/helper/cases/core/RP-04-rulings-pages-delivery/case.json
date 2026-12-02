@@ -1,0 +1,548 @@
+{
+ "id": "RP-04 (design §4.2, §4.5: the pages through SessionStart on both paths, lineage, and the delivery check)",
+ "note": "Classic path: the resume block names the pages and no longer says to skip the saved copy; `--page 1` prints the page, `--page 2` nothing (one page), a subagent nothing. The next main Stop finds the page marker in an attachment row after the render and logs pages_delivered; nothing is owed. Mod path (the compaction asks for prompt.context): the resume command prints nothing, as before, and `--page 1` still prints the page. With no row found, the Stop logs a miss; the next prompt carries page 1 (once), and the Stop after the carried page is found logs it delivered. Resume prints the pages; startup only with a lineage record, /clear with its lineage; a fork renders its parent session's rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 19 (VERDICT-18 rule 2): a compaction start page with no finished window check of its own compaction carries the caveat and owes the next prompt a render on that prompt's own check, which here finds the same rows (one line); the carried page is the prompt's render.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-12-staging.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0e0e0e0e\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0e0e0e0e s=manual⟫\n# OPS-12 — staging\n## User constraints\n- U-22: \"never delete the staging bucket\" — scope staging bucket; user, $SID8\n- U-23: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n- U-24: \"use the blue palette for the charts\" — scope chart colours; user, $SID8\n## Next steps\n- tidy staging\n\n⟪/$BRAND n=0e0e0e0e⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n"
+    },
+    {
+     "dispatch": {
+      "nonce": "5f5f5f5f",
+      "actor": "unknown",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 30,
+      "resume_pref": "sessionstart"
+     }
+    }
+   ]
+  },
+  {
+   "name": "check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 3
+    }
+   }
+  },
+  {
+   "name": "classic: the resume block names the pages",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "U- binds (words: the rulings pages); D-/X- are settled",
+     "or turn-holding prompts. Drift or heals: one line."
+    ],
+    "context_absent": [
+     "skip the saved copy",
+     "- U-22: \"never delete the staging bucket\" — scope staging bucket; user, 11111111"
+    ]
+   }
+  },
+  {
+   "name": "classic: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "capture": {
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     " page 1 of 1 "
+    ],
+    "context_max_chars": 9500,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_pages",
+      "count": 1,
+      "fields": {
+       "source": "compact",
+       "pages": 1,
+       "ss": 1,
+       "full": 3,
+       "index": "built"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "mode": "0600",
+      "lacks": [
+       "staging",
+       "retry",
+       "palette"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "classic: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "a subagent gets no pages",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5",
+    "agent_id": "a1b2c3d4e5f6a7b8c"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "the Stop finds the page delivered",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:00+03:00\", \"uuid\": \"a-1\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"SessionStart\", \"hookName\": \"SessionStart:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN]\\nThe owner's rulings in force\"]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 1,
+      "fields": {
+       "delivered": true,
+       "found": 1,
+       "missed": 0,
+       "source": "compact"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "the prompt the start page under the caveat owes: one line (its own window check finds the same rows)",
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "unchanged since ",
+     "holds the same rows"
+    ],
+    "stdout_max_bytes": 600
+   }
+  },
+  {
+   "name": "mod path: the resume command prints nothing, as before",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n"
+    },
+    {
+     "dispatch": {
+      "nonce": "6a6a6a6a",
+      "actor": "unknown",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "mod path: page 1 still goes through SessionStart",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     " page 1 of 1 "
+    ],
+    "context_max_chars": 9500
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "no page row: the Stop logs a miss",
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 1,
+      "fields": {
+       "delivered": false,
+       "found": 0,
+       "missed": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "the next prompt carries page 1",
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"hookEventName\":\"UserPromptSubmit\"",
+     "page 1 of 1"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 2,
+      "fields": {
+       "page": 1,
+       "tries": 1
+      }
+     }
+    ]
+   },
+   "capture": {
+    "GEN2": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "carried once: the prompt after it carries nothing",
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "the carried page is found",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:07:00+03:00\", \"uuid\": \"a-2\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"UserPromptSubmit\", \"hookName\": \"UserPromptSubmit:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN2]\\nThe owner's rulings in force\"]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 1,
+      "fields": {
+       "delivered": true,
+       "found": 1,
+       "carried": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "resume",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     " page 1 of 1 "
+    ],
+    "context_max_chars": 9500
+   }
+  },
+  {
+   "name": "startup with no lineage (a new session: its transcript holds no row yet): nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/fresh.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  },
+  {
+   "name": "startup whose lineage names the session it continues",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.lineage.json",
+     "json": {
+      "previous_session_id": "22222222-2222-4222-8222-222222222222",
+      "lineage_reason": "handoff-resume"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     " page 1 of 1 "
+    ],
+    "context_max_chars": 9500
+   }
+  },
+  {
+   "name": "/clear with its lineage",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; unverified",
+     " page 1 of 1 "
+    ],
+    "context_max_chars": 9500
+   }
+  },
+  {
+   "name": "a fork renders its parent session's rulings",
+   "setup": [
+    {
+     "write": "$TMP/fork.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n"
+    }
+   ],
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "33333333-3333-4333-8333-333333333333",
+    "transcript_path": "$TMP/fork.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-22: \"never delete the staging bucket\" · said 2026-10-21 09:42 · model says: scope staging bucket; user, 11111111; unverified",
+     "the session this one forked from (11111111)"
+    ]
+   }
+  }
+ ]
+}

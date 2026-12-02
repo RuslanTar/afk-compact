@@ -26,7 +26,7 @@
     ],
     "stdout_golden": {
      "files": [
-      "$FIX/assembly/expected/handoff-instructions__base.txt",
+      "$CASE/first-handoff-instructions__base.txt",
       "$FIX/assembly/expected/subagent-instructions__fallback.txt"
      ]
     }

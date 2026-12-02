@@ -39,13 +39,20 @@ sub parse {
     return \%r;
 }
 
+# read_doc(path) -> the parsed document, read to $READ_MAX bytes (design §3.2: 4 MiB, was 1 MiB);
+# `cut` is 1 when the file is longer, so the reader is never silently short (integrity then reads
+# possibly truncated; locate says so). `size` is the file's byte size.
+our $READ_MAX = 4 * 1024 * 1024;
+
 sub read_doc {
     my ($path) = @_;
-    my $t = skills::util::read_text($path, 1024 * 1024);
+    my $t = skills::util::read_text($path, $READ_MAX);
     return undef unless defined $t;
     my $d = parse($t);
     $d->{path} = $path;
     $d->{text} = $t;
+    $d->{size} = -s $path // 0;
+    $d->{cut} = $d->{size} > $READ_MAX ? 1 : 0;
     $d->{epoch} = skills::util::iso_to_epoch($d->{fm}{date});
     return $d;
 }
@@ -106,8 +113,10 @@ sub integrity {
     } else {
         $res = 'possibly truncated';
     }
+    # a document read only to $READ_MAX bytes is never ok
+    $res = 'possibly truncated' if $d->{cut} && $res eq 'ok';
     return { integrity => $res, marker => $marker, sentinel => $sentinel, scope => $scope, nonce => $nonce,
-             verdict => ($det ? $det->{verdict} : undef), former => $former };
+             verdict => ($det ? $det->{verdict} : undef), former => $former, cut => ($d->{cut} ? 1 : 0) };
 }
 
 # Bucket directories under <root>/<repo>/ (dot names skipped).

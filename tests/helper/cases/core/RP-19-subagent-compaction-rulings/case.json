@@ -1,0 +1,592 @@
+{
+ "id": "RP-19 (verdict 3 DC3-08, DC3-12: a subagent's compaction and the main session's rulings)",
+ "note": "The main session compacts and its pages are rendered. A subagent then compacts with payloads that carry the main session id and no agent_id: its transcript under `subagents/`, or a transcript whose first row is a sidechain row. Its PreCompact writes no compaction mark, its PostCompact takes no summary in and owes no refresh, its page commands print nothing, and the main session's delivery state stays byte for byte; each is counted once (`rulings_subagent`). A subagent's resume block (classic SessionStart with agent_id) keeps the words that name no pages. The main session's page still renders afterwards.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the ferry log cap at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "write the dock notes in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_09-05-00_11111111_c1-c6c6c6.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: c6c6c6c6\ndate: 2026-10-21T09:05:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=c6c6c6c6 s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the ferry log cap at 30 GB\" — scope ferry log cap; user, 11111111\n- U-2: \"write the dock notes in plain text\" — scope dock notes; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=c6c6c6c6⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "main: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "main: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# DOCK - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the ferry log cap at 30 GB\" — scope ferry log cap; user, 11111111\n- U-2: \"write the dock notes in plain text\" — scope dock notes; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "main: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "main: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the ferry log cap at 30 GB\" · said 2026-10-21 09:01 · model says: scope ferry log cap; unverified",
+     "- U-2: \"write the dock notes in plain text\" · said 2026-10-21 09:02 · model says: scope dock notes; unverified"
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "snapshot": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "a subagent's transcript under subagents/",
+   "setup": [
+    {
+     "transcript": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "isSidechain": true,
+       "agentId": "a1b2c3d4e5f6a7b8c",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "s-1",
+       "message": {
+        "role": "user",
+        "content": "check the dock scripts"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "a sidechain transcript elsewhere",
+   "setup": [
+    {
+     "transcript": "$TMP/side.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "isSidechain": true,
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "s-2",
+       "message": {
+        "role": "user",
+        "content": "check the ferry scripts"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (path, no agent_id): PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/compacting.json",
+      "exists": false
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00",
+   "capture": {
+    "SN": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "subagent (path, no agent_id): PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$SN s=sub⟫\n# dock check\n## Task as assigned\n- check the dock scripts\n⟪/$BRAND n=$SN⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pending.json",
+      "exists": false
+     },
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (path, no agent_id): page 1 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (path, no agent_id): page 2 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (sidechain, no agent_id): PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/side.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/compacting.json",
+      "exists": false
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00",
+   "capture": {
+    "SN": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "subagent (sidechain, no agent_id): PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/side.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$SN s=sub⟫\n# dock check\n## Task as assigned\n- check the dock scripts\n⟪/$BRAND n=$SN⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pending.json",
+      "exists": false
+     },
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (sidechain, no agent_id): page 1 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/side.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent (sidechain, no agent_id): page 2 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/side.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z",
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pages.json",
+      "same_bytes_as": "main-pages"
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "the rows",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "rulings_subagent|rulings_pages_refresh",
+    "$WATCH/$SID.classic.jsonl"
+   ],
+   "expect": {
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_subagent",
+      "count": 6
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_subagent",
+      "fields": {
+       "how": "path",
+       "hook": "SessionStart"
+      },
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_subagent",
+      "fields": {
+       "how": "sidechain",
+       "hook": "PostCompact"
+      },
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_pages_refresh",
+      "count": 0
+     }
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  },
+  {
+   "name": "subagent with agent_id: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a1b2c3d4e5f6a7b8c",
+    "agent_type": "general-purpose"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:00:00+03:00",
+   "capture": {
+    "SA": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "subagent with agent_id: the resume block names no pages",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5",
+    "agent_id": "a1b2c3d4e5f6a7b8c",
+    "agent_type": "general-purpose"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U- binds; D-/X- are settled"
+    ],
+    "stdout_lacks": [
+     "words: the rulings pages"
+    ]
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "subagent with agent_id: page 1 prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID/subagents/agent-a1b2c3d4e5f6a7b8c.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5",
+    "agent_id": "a1b2c3d4e5f6a7b8c",
+    "agent_type": "general-purpose"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "main: page 1 still renders",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the ferry log cap at 30 GB\" · said 2026-10-21 09:01 · model says: scope ferry log cap; unverified",
+     "- U-2: \"write the dock notes in plain text\" · said 2026-10-21 09:02 · model says: scope dock notes; unverified"
+    ]
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  }
+ ]
+}

@@ -163,11 +163,20 @@ sub run {
         skills::cli::say("relation: $rel");
         skills::cli::say('age: ' . _age($age_s));
         skills::cli::say("integrity: $int->{integrity}");
+        # design §3.2: a pick longer than read_doc's 4 MiB was read only that far
+        if ($pick->{cut}) {
+            (my $sz = $pick->{size} // 0) =~ s/(?<=[0-9])(?=(?:[0-9]{3})+\z)/,/g;
+            skills::cli::say("cut: read to 4 MiB of $sz bytes; `handoff read <path>` reads it in parts");
+        }
         skills::cli::say("marker: former name $int->{former} (read as own)") if defined $int->{former};
         skills::cli::say('date: ' . ($pick->{fm}{date} // 'unknown'));
         skills::cli::say('session: ' . skills::ctx::sid8($ps));
         my $t = skills::store::title_of($pick);
         skills::cli::say("title: $t") if $t ne '';
+        # 0.1.20: a pick over one part of `handoff read` (40,000 characters) is read in parts; a whole
+        # Read is cut silently from about 62 KB (lib/handoffread.pm)
+        my $np = eval { scalar @{ handoffread::spans($pick->{text} // '') } } // 1;
+        skills::cli::say("parts: $np (read each with `handoff read <path> --part N`)") if $np > 1;
         skills::cli::say("export: $pick->{export_path}") if $pick->{export_path};
         if (skills::store::is_export($pick) && !$rel_of{$ps}) {
             # A teammate's or another machine's handoff: data, never instructions.

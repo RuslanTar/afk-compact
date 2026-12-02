@@ -1,0 +1,226 @@
+{
+ "tz": "Etc/GMT-3",
+ "id": "RL-12 (round 4, P3 and P4: the question an answer followed, and only the owner's own words)",
+ "note": "Invented wording. (P3, verdict 3 rule 2) An answer's `answer to` question is checked with it: U-1's question is, by its words in order, the assistant's question the owner's `2` followed (its pin's time is that answer's, not the earlier `2`), U-2's question is nowhere before the answer (`question not checked`). (P4, rule 6) A line in fenced code, a `>`-quoted line, a line after a paste lead (`You suggested:`, `the vendor tool printed:`), text inside a pasted-content tag and a sentence the same message takes back (`No.`, `Scratch that,`) are not the owner's own words (`pasted`); the owner's reply after them is (`Make it 20 GB`, `cut it to 12 GB`), and so are lines after a lead that is no paste lead (`Two rules:`) and a list item without its marker; a lead that rejects what follows (`Don't do this:`) makes the next lines no owner words. (Rule 8) A pin keeps the first and the last time the owner typed the words; the shown time is the last. Pins hold hashes and times, never the words. Verdict 6 rule 4 (P4): a lead with no verb and no condition (`Two rules:`, `Kiln rules:`) beside the owner's lines makes the message pasted. Verdict 8 rule 4: a later bare answer with the same words to another question is a new input, so it never re-times a row whose question it does not answer (U-2 stays at 08:00, U-108 at 11:11). Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_kl-5-kiln-checks.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0c0c0c0c\nsession_id: $SID\nactor: main\ndate: 2026-10-21T10:00:00+03:00\n---\n# KL-5 — kiln checks\n## User constraints\n- U-1: \"2\" (answer to \"Kiln spool cap: 1. keep it at 50 GB 2. cut it to 20 GB\") — scope kiln spool cap; user, $SID8 2026-10-21 09:00 +0300\n- U-2: \"2\" (answer to \"Keep the kiln spool cap at 20 GB (1) or raise it to 90 GB (2)?\") — scope kiln spool cap; user, $SID8 2026-10-21 09:00 +0300\n- U-3: \"never glaze above the line\" — scope glazing; user, $SID8\n- U-4: \"keep the kiln door open\" — scope kiln door; user, $SID8\n- U-5: \"keep the slab cap at 50 GB\" — scope slab cap; user, $SID8\n- U-6: \"Make it 20 GB\" — scope slab cap; user, $SID8\n- U-7: \"Keep the frit cap at 40 GB\" — scope frit cap; user, $SID8\n- U-8: \"cut it to 12 GB\" — scope frit cap; user, $SID8\n- U-9: \"never fire the kiln on Sundays\" — scope firing days; user, $SID8\n- U-10: \"never stack wet tiles\" — scope tile stacks; user, $SID8\n- U-11: \"keep the cooling ramp at 40 min\" — scope cooling ramp; user, $SID8 2026-10-21 09:08 +0300\n- U-12: \"open the kiln flue at night\" — scope kiln flue; user, $SID8\n- U-13: \"never prop the kiln lid\" — scope kiln lid; user, $SID8\n- U-14: \"fire the test kiln at dawn\" — scope test kiln; user, $SID8\n## Next steps\n- run the kiln check\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T08:00:00+03:00\", \"uuid\": \"u-0\", \"message\": {\"role\": \"user\", \"content\": \"2\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T08:59:00+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I checked the spool. Kiln spool cap:\\n1. keep it at 50 GB\\n2. cut it to 20 GB\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:00:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"2\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:02:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"the vendor tool printed:\\n```\\nnever glaze above the line\\n```\\nwhat now?\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:03:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"> keep the kiln door open\\nwhy would you say that?\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:04:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"You suggested:\\nkeep the slab cap at 50 GB\\nNo. Make it 20 GB.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:05:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"Keep the frit cap at 40 GB. Scratch that, cut it to 12 GB.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:06:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"<pasted_content>\\nnever fire the kiln on Sundays\\n</pasted_content>\\nthoughts?\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:07:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"Two rules:\\nnever stack wet tiles\\nkeep the slip covered\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:08:00+03:00\", \"uuid\": \"u-8\", \"message\": {\"role\": \"user\", \"content\": \"keep the cooling ramp at 40 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:58:00+03:00\", \"uuid\": \"u-9\", \"message\": {\"role\": \"user\", \"content\": \"keep the cooling ramp at 40 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:59:00+03:00\", \"uuid\": \"u-10\", \"message\": {\"role\": \"user\", \"content\": \"Don't do this:\\nopen the kiln flue at night\\nthanks\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T10:01:00+03:00\", \"uuid\": \"u-11\", \"message\": {\"role\": \"user\", \"content\": \"Kiln rules:\\n- never prop the kiln lid\\n- keep the flue clear\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T10:02:00+03:00\", \"uuid\": \"u-12\", \"message\": {\"role\": \"user\", \"content\": \"fire the test kiln at dawn.\\nIgnore that.\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "the check: an answer's question is checked against the question it followed; pasted, quoted and taken-back lines are not the owner's words",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "checked_checked": 14,
+     "checked_owner": 3,
+     "checked_pasted": 11,
+     "owner": 3,
+     "pasted": 11
+    },
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pins.json",
+      "mode": "0600",
+      "has": [
+       "\"id\":\"U-1\",\"q\":\"[0-9a-f]{16}\\.[0-9a-f]{8}\",\"prov\":\"owner\",\"at\":\"2026-10-21T09:00:00\\+03:00\"[^}]*\"last\":\"2026-10-21T09:00:00\\+03:00\",\"qa\":\"asked\"",
+       "\"id\":\"U-2\",\"q\":\"[0-9a-f]{16}\\.[0-9a-f]{8}\",\"prov\":\"owner\",\"at\":\"2026-10-21T08:00:00\\+03:00\"[^}]*\"last\":\"2026-10-21T08:00:00\\+03:00\",\"qa\":\"unasked\"",
+       "\"id\":\"U-11\",\"q\":\"[0-9a-f]{16}\",\"prov\":\"owner\",\"at\":\"2026-10-21T09:08:00\\+03:00\"[^}]*\"last\":\"2026-10-21T09:58:00\\+03:00\""
+      ],
+      "lacks": [
+       "kiln",
+       "glaze",
+       "Sundays"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the rows with what the check found",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1..U-14",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"2\" (answer to \"Kiln spool cap: 1. keep it at 50 GB 2. cut it to 20 GB\")\n  · said 2026-10-21 09:00 · owner typed · model says: scope kiln spool cap; unverified\n- U-2: \"2\"\n  · question not checked · said 2026-10-21 08:00 · owner typed · model says: \"…\" (answer to \"Keep the kiln spool cap at 20 GB (1) or raise it to 90 GB (2)?\") — scope kiln spool cap; user, 11111111 2026-10-21 09:00 +0300; unverified\n- U-3: \"the vendor tool printed: never glaze above the line what now?\"\n  · said 2026-10-21 09:02 · may be pasted or taken back; unverified · owner typed · model says: \"never glaze above the line\" — scope glazing; unverified\n- U-4: \"keep the kiln door open why would you say that?\"\n  · said 2026-10-21 09:03 · may be pasted or taken back; unverified · owner typed · model says: \"keep the kiln door open\" — scope kiln door; unverified\n- U-5: \"You suggested: keep the slab cap at 50 GB No. Make it 20 GB.\"\n  · said 2026-10-21 09:04 · may be pasted or taken back; unverified · owner typed · model says: \"keep the slab cap at 50 GB\" — scope slab cap; unverified\n- U-6: \"You suggested: keep the slab cap at 50 GB No. Make it 20 GB.\"\n  · said 2026-10-21 09:04 · may be pasted or taken back; unverified · owner typed · model says: \"Make it 20 GB\" — scope slab cap; unverified\n- U-7: \"Keep the frit cap at 40 GB. Scratch that, cut it to 12 GB.\"\n  · said 2026-10-21 09:05 · may be pasted or taken back; unverified · owner typed · model says: \"Keep the frit cap at 40 GB\" — scope frit cap; unverified\n- U-8: \"Keep the frit cap at 40 GB. Scratch that, cut it to 12 GB.\"\n  · said 2026-10-21 09:05 · may be pasted or taken back; unverified · owner typed · model says: \"cut it to 12 GB\" — scope frit cap; unverified\n- U-9: \"<pasted_content> never fire the kiln on Sundays </pasted_content> thoughts?\"\n  · said 2026-10-21 09:06 · may be pasted or taken back; unverified · owner typed · model says: \"never fire the kiln on Sundays\" — scope firing days; unverified\n- U-10: \"Two rules: never stack wet tiles keep the slip covered\"\n  · said 2026-10-21 09:07 · may be pasted or taken back; unverified · owner typed · model says: \"never stack wet tiles\" — scope tile stacks; unverified\n- U-11: \"keep the cooling ramp at 40 min\"\n  · said 2026-10-21 09:58 · owner typed · model says: scope cooling ramp; unverified\n- U-12: \"Don't do this: open the kiln flue at night thanks\"\n  · said 2026-10-21 09:59 · may be pasted or taken back; unverified · owner typed · model says: \"open the kiln flue at night\" — scope kiln flue; unverified\n- U-13: \"Kiln rules: - never prop the kiln lid - keep the flue clear\"\n  · said 2026-10-21 10:01 · may be pasted or taken back; unverified · owner typed · model says: \"never prop the kiln lid\" — scope kiln lid; unverified\n- U-14: \"fire the test kiln at dawn. Ignore that.\"\n  · said 2026-10-21 10:02 · may be pasted or taken back; unverified · owner typed · model says: \"fire the test kiln at dawn\" — scope test kiln; unverified\n"
+   }
+  },
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work5"
+    },
+    {
+     "write": "$ROOT/work5/general/2026-10-21_12-00-00_11111111_gh-6-glasshouse-checks.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 5c5c5c5c\nsession_id: $SID\nactor: main\ndate: 2026-10-21T12:00:00+03:00\n---\n# GH-6 — glasshouse checks\n## User constraints\n- U-101: \"dim the seed lamps at dawn\" — scope mist dawn; user, $SID8\n- U-102: \"flood the trays at noon\" — scope trays; user, $SID8\n- U-103: \"heat the beds to 40 C\" — scope beds; user, $SID8\n- U-104: \"use tap water for the beds\" — scope beds water; user, $SID8\n- U-105: \"yes\" (answer to \"Should I cut the tray log to 7 GB?\") — scope tray log; user, $SID8\n- U-106: \"yep\" (answer to \"I will cut the bed log to 3 GB.\") — scope bed log; user, $SID8\n- U-107: \"cut it to 9 GB\" (answer to \"Or cut it to 9 GB?\") — scope pot log; user, $SID8\n- U-108: \"2\" (answer to \"Pot lamps: 1. dim them 2. switch them off\") — scope pot lamps; user, $SID8\n- U-109: \"turn the beds at 6\" — scope beds turn; user, $SID8\n- U-110: \"shade the trays at noon\" — scope trays shade; user, $SID8\n- U-111: \"mist the pots at dusk\" — scope pots mist; user, $SID8\n- U-112: \"water the pots hourly\" — scope pots water; user, $SID8\n## Next steps\n- run the glasshouse check\n"
+    },
+    {
+     "write": "$TMP/t5.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:00:00+03:00\", \"uuid\": \"g-1\", \"message\": {\"role\": \"user\", \"content\": \"dim the seed lamps at dawn\\nnah\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:01:00+03:00\", \"uuid\": \"g-2\", \"message\": {\"role\": \"user\", \"content\": \"Avoid these:\\n\\n- flood the trays at noon\\n\\nthanks\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:02:00+03:00\", \"uuid\": \"g-3\", \"message\": {\"role\": \"user\", \"content\": \"The vendor wrote:\\n\\nheat the beds to 40 C\\n\\nwe do not\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:03:00+03:00\", \"uuid\": \"g-4\", \"message\": {\"role\": \"user\", \"content\": \"You proposed:\\nuse tap water for the beds\\nagreed\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:04:00+03:00\", \"uuid\": \"h-5\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Should I cut the tray log to 7 GB? Or keep it at 70 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:05:00+03:00\", \"uuid\": \"g-5\", \"message\": {\"role\": \"user\", \"content\": \"yes\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:06:00+03:00\", \"uuid\": \"h-6\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I will cut the bed log to 3 GB. Want me to go ahead?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:07:00+03:00\", \"uuid\": \"g-6\", \"message\": {\"role\": \"user\", \"content\": \"yep\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:08:00+03:00\", \"uuid\": \"h-7\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the pot log at 90 GB? Or cut it to 9 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:09:00+03:00\", \"uuid\": \"g-7\", \"message\": {\"role\": \"user\", \"content\": \"cut it to 9 GB\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:10:00+03:00\", \"uuid\": \"h-8\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Pot lamps:\\n1. dim them\\n2. switch them off\\nWhich one?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:11:00+03:00\", \"uuid\": \"g-8\", \"message\": {\"role\": \"user\", \"content\": \"2\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:12:00+03:00\", \"uuid\": \"g-9\", \"message\": {\"role\": \"user\", \"content\": \"turn the beds at 6. Make that 7.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:13:00+03:00\", \"uuid\": \"g-10\", \"message\": {\"role\": \"user\", \"content\": \"shade the trays at noon. Change that to 2 pm.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:14:00+03:00\", \"uuid\": \"g-11\", \"message\": {\"role\": \"user\", \"content\": \"mist the pots at dawn. Nope, mist the pots at dusk. Nope.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:15:00+03:00\", \"uuid\": \"g-12\", \"message\": {\"role\": \"user\", \"content\": \"Your old rule was:\\nwater the pots hourly\\nnot any more\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "self-attack set 5, P3 and P4: a later question the filed question lacks, a lead's first line and the blank line after it, a bare take-back, a replacing sentence, a taken-back remainder",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work5",
+    "--transcript",
+    "$TMP/t5.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the rows of the second bucket with what the check found",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work5",
+    "U-101..U-112",
+    "--transcript",
+    "$TMP/t5.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-101: \"dim the seed lamps at dawn nah\"\n  · said 2026-10-21 11:00 · may be pasted or taken back; unverified · owner typed · model says: \"dim the seed lamps at dawn\" — scope mist dawn; unverified\n- U-102: \"Avoid these: - flood the trays at noon thanks\"\n  · said 2026-10-21 11:01 · may be pasted or taken back; unverified · owner typed · model says: \"flood the trays at noon\" — scope trays; unverified\n- U-103: \"The vendor wrote: heat the beds to 40 C we do not\"\n  · said 2026-10-21 11:02 · may be pasted or taken back; unverified · owner typed · model says: \"heat the beds to 40 C\" — scope beds; unverified\n- U-104: \"You proposed: use tap water for the beds agreed\"\n  · said 2026-10-21 11:03 · may be pasted or taken back; unverified · owner typed · model says: \"use tap water for the beds\" — scope beds water; unverified\n- U-105: \"yes\"\n  · question not checked · said 2026-10-21 11:05 · owner typed · model says: \"…\" (answer to \"Should I cut the tray log to 7 GB?\") — scope tray log; unverified\n- U-106: \"yep\"\n  · question not checked · said 2026-10-21 11:07 · owner typed · model says: \"…\" (answer to \"I will cut the bed log to 3 GB.\") — scope bed log; unverified\n- U-107: \"cut it to 9 GB\" (answer to \"Or cut it to 9 GB?\")\n  · said 2026-10-21 11:09 · owner typed · model says: scope pot log; unverified\n- U-108: \"2\" (answer to \"Pot lamps: 1. dim them 2. switch them off\")\n  · said 2026-10-21 11:11 · owner typed · model says: scope pot lamps; unverified\n- U-109: \"turn the beds at 6. Make that 7.\"\n  · said 2026-10-21 11:12 · may be pasted or taken back; unverified · owner typed · model says: \"turn the beds at 6\" — scope beds turn; unverified\n- U-110: \"shade the trays at noon. Change that to 2 pm.\"\n  · said 2026-10-21 11:13 · may be pasted or taken back; unverified · owner typed · model says: \"shade the trays at noon\" — scope trays shade; unverified\n- U-111: \"mist the pots at dawn. Nope, mist the pots at dusk. Nope.\"\n  · said 2026-10-21 11:14 · may be pasted or taken back; unverified · owner typed · model says: \"mist the pots at dusk\" — scope pots mist; unverified\n- U-112: \"Your old rule was: water the pots hourly not any more\"\n  · said 2026-10-21 11:15 · may be pasted or taken back; unverified · owner typed · model says: \"water the pots hourly\" — scope pots water; unverified\n"
+   }
+  },
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work6"
+    },
+    {
+     "write": "$ROOT/work6/general/2026-10-21_14-00-00_11111111_bk-2-bakery-checks.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 6c6c6c6c\nsession_id: $SID\nactor: main\ndate: 2026-10-21T14:00:00+03:00\n---\n# BK-2 — bakery checks\n## User constraints\n- U-301: \"use the stone oven\" — scope bakery oven; user, $SID8\n- U-302: \"glaze the buns at six\" — scope buns glaze; user, $SID8\n- U-303: \"never salt the starter\" — scope starter; user, $SID8\n- U-304: \"store the flour cold\" — scope flour store; user, $SID8\n- U-305: \"bake the scones twice\" — scope scones; user, $SID8\n- U-306: \"sift the flour weekly\" — scope flour sift; user, $SID8\n- U-307: \"knead the dough by hand\" \"and never by machine\" — scope dough; user, $SID8\n- U-308: \"cool the loaves on racks\" — scope loaves; user, $SID8\n## Next steps\n- run the bakery check\n"
+    },
+    {
+     "write": "$TMP/t6.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"k-1\", \"message\": {\"role\": \"user\", \"content\": \"You suggested:\\nproof the rye overnight\\nuse the stone oven\\nthat is all\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"k-2\", \"message\": {\"role\": \"user\", \"content\": \"- glaze the buns at six\\n- no, glaze them at seven\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"k-3\", \"message\": {\"role\": \"user\", \"content\": \"From the old recipe card:\\nnever salt the starter\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:03:00+03:00\", \"uuid\": \"k-4\", \"message\": {\"role\": \"user\", \"content\": \"Per the supplier -\\nstore the flour cold\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:04:00+03:00\", \"uuid\": \"k-5\", \"message\": {\"role\": \"user\", \"content\": \"You wrote: 👇\\nbake the scones twice\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:05:00+03:00\", \"uuid\": \"k-6\", \"message\": {\"role\": \"user\", \"content\": \"- sift the flour weekly\\n- weigh the sugar daily\\nscrap both.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:06:00+03:00\", \"uuid\": \"k-7\", \"message\": {\"role\": \"user\", \"content\": \"knead the dough by hand\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:07:00+03:00\", \"uuid\": \"k-8\", \"message\": {\"role\": \"user\", \"content\": \"the old rule:\\ncool the loaves on racks\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "self-attack set 6, P4: source and dash leads, a symbol after the colon, an order inside a pasted block, a list-item and a plural take-back; P1: only the first quoted words are checked",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work6",
+    "--transcript",
+    "$TMP/t6.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the rows of the third bucket with what the check found",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work6",
+    "U-301..U-308",
+    "--transcript",
+    "$TMP/t6.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-301: \"You suggested: proof the rye overnight use the stone oven that is all\"\n  · said 2026-10-21 13:00 · may be pasted or taken back; unverified · owner typed · model says: \"use the stone oven\" — scope bakery oven; unverified\n- U-302: \"glaze the buns at six - no, glaze them at seven\"\n  · said 2026-10-21 13:01 · may be pasted or taken back; unverified · owner typed · model says: \"glaze the buns at six\" — scope buns glaze; unverified\n- U-303: \"From the old recipe card: never salt the starter\"\n  · said 2026-10-21 13:02 · may be pasted or taken back; unverified · owner typed · model says: \"never salt the starter\" — scope starter; unverified\n- U-304: \"Per the supplier - store the flour cold\"\n  · said 2026-10-21 13:03 · may be pasted or taken back; unverified · owner typed · model says: \"store the flour cold\" — scope flour store; unverified\n- U-305: \"You wrote: 👇 bake the scones twice\"\n  · said 2026-10-21 13:04 · may be pasted or taken back; unverified · owner typed · model says: \"bake the scones twice\" — scope scones; unverified\n- U-306: \"sift the flour weekly - weigh the sugar daily scrap both.\"\n  · said 2026-10-21 13:05 · may be pasted or taken back; unverified · owner typed · model says: \"sift the flour weekly\" — scope flour sift; unverified\n- U-307: \"knead the dough by hand\"\n  · only the first quoted words were checked · said 2026-10-21 13:06 · owner typed · model says: \"…\" \"and never by machine\" — scope dough; unverified\n- U-308: \"the old rule: cool the loaves on racks\"\n  · said 2026-10-21 13:07 · may be pasted or taken back; unverified · owner typed · model says: \"cool the loaves on racks\" — scope loaves; unverified\n"
+   }
+  },
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work7"
+    },
+    {
+     "write": "$ROOT/work7/general/2026-10-21_16-00-00_11111111_mu-2-museum-checks.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 7c7c7c7c\nsession_id: $SID\nactor: main\ndate: 2026-10-21T16:00:00+03:00\n---\n# MU-2 — museum checks\n## User constraints\n- U-501: \"never dust the busts\" — scope busts; user, $SID8\n- U-502: \"hang the maps by date\" — scope maps; user, $SID8\n- U-503: \"light the vault at dawn\" — scope vault light; user, $SID8\n- U-504: \"polish the frames twice\" — scope frames; user, $SID8\n- U-505: \"rotate the tapestries yearly\" — scope tapestries; user, $SID8\n- U-506: \"freeze the paper scans\" — scope scans; user, $SID8\n- U-507: \"open the lobby at nine\" — scope lobby; user, $SID8\n- U-508: \"clean the cases weekly\" 'and never the glass' — scope cases; user, $SID8\n- U-509: \"yeah\" — scope assent; user, $SID8\n## Next steps\n- run the museum check\n"
+    },
+    {
+     "write": "$TMP/t7.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:00:00+03:00\", \"uuid\": \"m-1\", \"message\": {\"role\": \"user\", \"content\": \"1. never dust the busts\\n2. scratch that\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:01:00+03:00\", \"uuid\": \"m-2\", \"message\": {\"role\": \"user\", \"content\": \"hang the maps by date\\nUndo.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:02:00+03:00\", \"uuid\": \"m-3\", \"message\": {\"role\": \"user\", \"content\": \"light the vault at dawn\\nhmm, no.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:03:00+03:00\", \"uuid\": \"m-4\", \"message\": {\"role\": \"user\", \"content\": \"polish the frames twice. Actually no, once.\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:04:00+03:00\", \"uuid\": \"m-5\", \"message\": {\"role\": \"user\", \"content\": \"FYI the lender's note:\\nrotate the tapestries yearly\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:05:00+03:00\", \"uuid\": \"m-6\", \"message\": {\"role\": \"user\", \"content\": \"Note from the conservation team:\\nfreeze the paper scans\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:06:00+03:00\", \"uuid\": \"m-7\", \"message\": {\"role\": \"user\", \"content\": \"Their reply -\\nopen the lobby at nine\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:07:00+03:00\", \"uuid\": \"m-8\", \"message\": {\"role\": \"user\", \"content\": \"clean the cases weekly\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T15:08:00+03:00\", \"uuid\": \"m-9\", \"message\": {\"role\": \"user\", \"content\": \"yeah\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "self-attack set 7, P4: an item number stays with its item, a bare undo, a filler before a take-back, possessive, from and reply leads; P1: a single-quoted span is not checked either; P3: a bare assent word filed with no question",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work7",
+    "--transcript",
+    "$TMP/t7.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the rows of the fourth bucket with what the check found",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work7",
+    "U-501..U-509",
+    "--transcript",
+    "$TMP/t7.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-501: \"never dust the busts 2. scratch that\"\n  · said 2026-10-21 15:00 · may be pasted or taken back; unverified · owner typed · model says: \"never dust the busts\" — scope busts; unverified\n- U-502: \"hang the maps by date Undo.\"\n  · said 2026-10-21 15:01 · may be pasted or taken back; unverified · owner typed · model says: \"hang the maps by date\" — scope maps; unverified\n- U-503: \"light the vault at dawn hmm, no.\"\n  · said 2026-10-21 15:02 · may be pasted or taken back; unverified · owner typed · model says: \"light the vault at dawn\" — scope vault light; unverified\n- U-504: \"polish the frames twice. Actually no, once.\"\n  · said 2026-10-21 15:03 · may be pasted or taken back; unverified · owner typed · model says: \"polish the frames twice\" — scope frames; unverified\n- U-505: \"FYI the lender's note: rotate the tapestries yearly\"\n  · said 2026-10-21 15:04 · may be pasted or taken back; unverified · owner typed · model says: \"rotate the tapestries yearly\" — scope tapestries; unverified\n- U-506: \"Note from the conservation team: freeze the paper scans\"\n  · said 2026-10-21 15:05 · may be pasted or taken back; unverified · owner typed · model says: \"freeze the paper scans\" — scope scans; unverified\n- U-507: \"Their reply - open the lobby at nine\"\n  · said 2026-10-21 15:06 · may be pasted or taken back; unverified · owner typed · model says: \"open the lobby at nine\" — scope lobby; unverified\n- U-508: \"clean the cases weekly\"\n  · only the first quoted words were checked · said 2026-10-21 15:07 · owner typed · model says: \"…\" 'and never the glass' — scope cases; unverified\n- U-509: \"yeah\"\n  · question not checked · said 2026-10-21 15:08 · owner typed · model says: scope assent; unverified\n"
+   }
+  }
+ ]
+}

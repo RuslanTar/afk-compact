@@ -155,10 +155,17 @@ def launcher_rel(name, folder=LAUNCHER_DIR):
     return "plugin/{}/{}-store".format(folder, name)
 
 EVENTS = {"PreCompact": 5, "PostCompact": 15, "SessionStart": 5, "SessionEnd": 5,
-          "Stop": 8, "SubagentStop": 3, "StopFailure": 2, "PermissionDenied": 2}   # the classic events
+          "Stop": 8, "SubagentStop": 3, "StopFailure": 2, "PermissionDenied": 2,
+          "UserPromptSubmit": 5}   # the classic events (0.1.20: UserPromptSubmit carries an owed rulings page)
+# 0.1.20: SessionStart's second group, the rulings pages: `hook SessionStart --page N`, N = 1 to 3
+PAGE_COMMANDS = 3
 SESSION_START_MATCHER = "startup|resume|clear|compact|fork"
 SKILLS_ALL = ["handoff", "resume", "status", "report", "settings", "prune"]   # report: closed beta; settings: 0.1.2 onboarding; prune: 0.1.6
 WATCH_DRIVERS = ["tests/helper/cases/watch/_driver/run-watch.pl"]
+# 0.1.20 (owner-rulings design §6.3-6.4, G1): the synthetic corpus chains each release runs; X-H runs
+# them with the other cases, X-CH fails the gate when one is missing (CH-04, CH-05: the chain on the
+# classic hook path, PostCompact before SessionStart and SessionStart first; verdict 2 rule 9)
+CH_CASES = ["CH-01", "CH-02", "CH-03", "CH-04", "CH-05"]
 DRILL_NAME = "x" * 14
 DRILL_DIR = os.path.join(REPO, "tmp", "rename")
 SELFTEST_DIR = os.path.join(REPO, "tmp", "selftest")
@@ -232,6 +239,14 @@ def x_validate(plugin_dir, root_dir, name, skills_required):
         raise Fail("X-validate: classic events {} != EVENTS".format(sorted(hj.get("hooks", {}))))
     for ev, timeout in EVENTS.items():
         groups = hj["hooks"][ev]
+        pages = [h for g in groups[1:] for h in g.get("hooks", [])] if ev == "SessionStart" else []
+        if ev == "SessionStart":
+            want_p = ['"${{CLAUDE_PLUGIN_ROOT}}/{}/{}-store" hook SessionStart --page {}'.format(LAUNCHER_DIR, name, i)
+                      for i in range(1, PAGE_COMMANDS + 1)]
+            if (len(groups) != 2 or groups[1].get("matcher") != SESSION_START_MATCHER or [h.get("command") for h in pages] != want_p
+                    or any(h.get("type") != "command" or h.get("timeout") != timeout for h in pages)):
+                raise Fail("X-validate: SessionStart's page group is not the {} `--page N` commands".format(PAGE_COMMANDS))
+            groups = groups[:1]
         cmds = [h for g in groups for h in g.get("hooks", [])]
         want = '"${{CLAUDE_PLUGIN_ROOT}}/{}/{}-store" hook {}'.format(LAUNCHER_DIR, name, ev)
         if len(cmds) != 1 or cmds[0].get("type") != "command" or cmds[0].get("command") != want:
@@ -2121,6 +2136,14 @@ def bt02(phase, names):
 VARIANTS_DIR = os.path.join(REPO, "tmp", "variants-{}".format(os.getpid()))
 
 
+def x_ch():
+    d = os.path.join(REPO, "tests", "helper", "cases", "core")
+    have = os.listdir(d) if os.path.isdir(d) else []
+    missing = [c for c in CH_CASES if not any(n.startswith(c + "-") and os.path.exists(os.path.join(d, n, "case.json")) for n in have)]
+    if missing:
+        raise Fail("X-CH: corpus chains missing: " + ", ".join(missing))
+
+
 def x_variants(name):
     """The lab variant arms: tools/build --variant renders both; each must pass
     strict validation; skills-only has no hooks/ or tests/, triggers-off pins triggers false.
@@ -2291,6 +2314,8 @@ def main(argv):
         if phase == "integration":
             steps.append("X-variants")
             x_variants(name)
+            steps.append("X-CH")
+            x_ch()
             steps.append("X-H")
             runners = [f for f in os.listdir(os.path.join(REPO, "tests", "helper"))
                        if f.startswith("run.")] if os.path.isdir(os.path.join(REPO, "tests", "helper")) else []

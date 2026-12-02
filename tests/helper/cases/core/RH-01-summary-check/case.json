@@ -1,0 +1,176 @@
+{
+ "id": "RH-01 (rulings design §2.4, §3.5, §4.2, §6.1: the check of each summary at PostCompact)",
+ "note": "One handoff of invented rulings (a limit the owner lowered from 48 GB to 16 GB through an owner-backed link, two more rulings). PostCompact gets a summary whose opening paragraph states the retired 48 GB as a floor, whose User constraints hold only `U-61 to U-63: unchanged; see handoff`, and whose Live state reports a measured 48 GB (no limit word: no stale line). The health_compaction row counts 3 rulings in force, 0 in full, 3 inside a range, one stale line in the opening, the range form, Step 1 as Next steps item 1, and one unfiled owner message (a short answer and a relay are not counted). Plugin state holds no ruling, summary or message text. The next prompt carries the summary check once. Round 8 (verdict 7 rule 3): the bare `ok` typed right after the owner's own message answers the assistant's last question, which asks for no listed one-time form, so it counts too.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-31-render-cache.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# OPS-31 — render cache\n## User constraints\n- U-61: \"3. drop it to 16\" (answer to \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\") — scope render cache floor; user, $SID8 2026-10-21 09:40 +0300\n- U-62: \"never purge the asset mirror\" — scope asset mirror; user, $SID8\n- U-63: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n## Decisions and do-not-re-raise\n- D-8: render cache floor 48 GB — because the bake step reads every asset (agent)\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n- Superseded: D-8 by D-9 (2026-10-21 09:41 +0300)\n## Next steps\n- bake the assets\n\n⟪/$BRAND n=0b0b0b0b⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the render cache tuning; the render cache floor stays at 48 GB while the bake step runs.\n⟪$BRAND v1 n=7a7a7a7a s=main⟫\n# OPS-31 — render cache\n## Resume here (≤5 lines)\nStatus: working · Acuity: stable · State: tuning\nStep 1: `df -h /cache` — for \"check the cache\"\n## User constraints\n- U-61 to U-63: unchanged; see handoff\n## Decisions and do-not-re-raise\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n## Live state\nLast night's bake used 48 GB of cache.\n## Next steps\n1. `df -h /cache` — done when the floor is checked · todo\n⟪/$BRAND n=7a7a7a7a⟫\n"
+   },
+   "name": "PostCompact checks the summary",
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "in_force": 3,
+       "owner": 3,
+       "full": 0,
+       "range": 3,
+       "pointer": 0,
+       "id_only": 0,
+       "absent": 0,
+       "stale": 1,
+       "stale_places": {
+        "opening": 1
+       },
+       "ranges": 1,
+       "retired": 1,
+       "step1": "same",
+       "unfiled": 4,
+       "page_text": 0,
+       "scratch": 0,
+       "over_ask": false,
+       "opening_over": false,
+       "checked": 3,
+       "owner_quotes": 3
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/sumcheck.json",
+      "mode": "0600",
+      "lacks": [
+       "render",
+       "cache",
+       "floor",
+       "GB",
+       "purge",
+       "retry"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/unfiled.json",
+      "mode": "0600",
+      "has": [
+       "\"count\":4",
+       "\"uuid\":\"u-4\"",
+       "\"uuid\":\"u-5\"",
+       "\"at\":\"2026-10-21T13:00:00\\+03:00\""
+      ],
+      "lacks": [
+       "shader",
+       "tonight",
+       "vendor",
+       "u-6"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/health.json",
+      "mode": "0600",
+      "lacks": [
+       "render",
+       "GB"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/check-owed",
+      "mode": "0600"
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "the next prompt carries the summary check",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "summary check · ",
+     "This summary holds 0 of 3 owner rulings in force in full",
+     "Named only by a range or pointer line, which holds none of their words: U-61–U-63.",
+     "Stale: the opening paragraph (line 1) states 48 GB (render, cache, floor); the owner replaced it: 16 GB (U-61)."
+    ],
+    "context_absent": [
+     "Live state (line",
+     "U-62:",
+     "never purge"
+    ],
+    "context_max_chars": 2500,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "summary_check_shown",
+      "count": 1,
+      "fields": {
+       "in_force": 3,
+       "full": 0,
+       "ranged": 3,
+       "stale": 1
+      }
+     }
+    ],
+    "absent": [
+     "$WATCH/$SID/rulings/check-owed"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "shown once",
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   }
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 import type { SessionCompactInput, SessionCompactResult, SessionMessage } from 'claude-code'
 import type { Deps, PendingResume, RequestUsage } from './deps'
 import { prefixRead, uncoveredInput } from './deps'
-import type { Tag } from './assemble'
+import type { Runtime, Tag } from './assemble'
 import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
@@ -20,7 +20,7 @@ import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
 import { byteLength, sha8 } from './normalize'
 import type { BlockArgs } from './resume'
-import { buildBlockWith, claimedElsewhere, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
+import { buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
 import type { LaneFacts } from './lane'
 import { laneFacts, measuredRunning } from './lane'
 import { armDigest } from './digest'
@@ -192,13 +192,27 @@ export async function writeDispatch(d: Deps, r: DispatchRecord): Promise<void> {
 export type MainText = { text: string; tags: Tag[] }
 
 /**
+ * 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with
+ * `rulings_pages` on, U- limit rows stay in full, and so does every row neither an earlier summary
+ * nor the plugin's handoff holds; the others may be left out (the plugin's pages show them), never
+ * an id range or pointer; off, the 0.1.18 words byte for byte. The same words as the helper's
+ * assemble.pm rulings_main_tokens. Verdict 5 rule 5 (default deny): the pages' words only when the
+ * last check of a saved summary or handoff found every owner message filed (resume.ts `rulingsFiled`).
+ */
+export const U_ROWS = 'U- limit rows'
+export const U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer.'
+export function rulingsMainTokens(on: boolean): Pick<Runtime, 'u_rows' | 'u_rule'> {
+  return on ? { u_rows: U_ROWS, u_rule: U_RULE } : { u_rows: 'U-', u_rule: '' }
+}
+
+/**
  * The main text for a dispatch: `[midturn]` when asked, `[chain]` when `prev-copy` returns a
  * path, `[measured]` when the checkpoint returned a measured block, `[handoff]` with its path
  * when a handoff turn published one just before (mod path only), `[queue]` when
  * `queue_cmd` is set (setting-driven, one text, as the nudge).
  */
 export async function mainText(
-  d: Deps, nonce: string, midturn: boolean, prev: string | undefined, measured: string | null, handoffPath?: string,
+  d: Deps, nonce: string, midturn: boolean, prev: string | undefined, measured: string | null, handoffPath?: string, sid?: string,
 ): Promise<MainText> {
   const tags: Tag[] = []
   if (midturn) tags.push('midturn')
@@ -208,6 +222,9 @@ export async function mainText(
   if (d.cfg.queue_cmd !== '') tags.push('queue')
   const runtime = {
     nonce, previous_copy: prev, measured_at: await stamp(d, await d.now(), false), measured_facts: measured ?? undefined, handoff_path: handoffPath,
+    // verdict 4 rule 10: a fork whose parent is not known keeps the 0.1.18 words (resume.ts forkUnknown);
+    // verdict 5 rule 5: so does a compaction with no checked summary or handoff, or an unfiled owner message
+    ...rulingsMainTokens(d.cfg.rulings_pages !== false && sid !== undefined && !(await forkUnknown(d, sid)) && (await rulingsFiled(d, sid))),
   }
   return { text: assemble(d.name, 'handoff-instructions', tags, runtime), tags }
 }
@@ -282,7 +299,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
       if (wantMeasured && cp) measured = cp.measured_block
       prodConsent = cp?.consent['unattended_prod_reads']
     }
-    const m = await mainText(d, nonce, midturn, prev, measured, after?.path)
+    const m = await mainText(d, nonce, midturn, prev, measured, after?.path, sid)
     text = m.text
     tags = m.tags
   }
