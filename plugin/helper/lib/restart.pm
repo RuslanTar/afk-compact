@@ -65,18 +65,18 @@ our @ST = qw(CLAUDE_CODE_SESSION_KIND CLAUDE_CODE_SESSION_NAME CLAUDE_CODE_RESUM
 our @B6 = qw(job_respawn_kill_unconfirmed cwd_gone crashed_during_spawn in_flight_spawn_failed
              resume_session_live_elsewhere stopped_during_respawn already_alive job_respawn_spawn_failed);
 
-# What a restart of a background job keeps of its respawnFlags (Claude Code 2.1.312, the
-# sanitizer that reads them back, whose warning is "stripped respawnFlags token(s) that a restart
-# does not re-apply"). A flag that takes a value is kept with its value (@KEEP_VAL; @KEEP_VAR
+# What a restart of a background job keeps of its respawnFlags (Claude Code 2.1.333 to 2.1.335,
+# the sanitizer that reads them back, whose warning is "stripped respawnFlags token(s) that a
+# restart does not re-apply"). A flag that takes a value is kept with its value (@KEEP_VAL; @KEEP_VAR
 # takes the following words too); a flag without one is kept by name (@KEEP_BOOL). Every other
 # flag word is dropped, with the words after it up to the next flag. `-m` is dropped too.
 # tools/respawn-keepset checks these lists and the walk against every installed Claude Code.
 # The version that wrote state.json ran the same sanitizer before it stored the flags, so on a
 # version with this keep-set the check refuses nothing; it guards against a later version that
 # keeps less (version skew), which is why the target must be one whose keep-set was checked.
-our @KEEP_VAL = qw(--model -m --permission-mode --inherit-permission-mode --proactivity --agent --agents --routine
-                   --effort --fast-mode --add-dir --mcp-config --settings --setting-sources --managed-settings
-                   --client-data-url --system-prompt --system-prompt-file --append-system-prompt
+our @KEEP_VAL = qw(--model -m --permission-mode --inherit-permission-mode --launch-model-request --proactivity
+                   --agent --agents --routine --effort --fast-mode --add-dir --mcp-config --settings --setting-sources
+                   --managed-settings --client-data-url --system-prompt --system-prompt-file --append-system-prompt
                    --append-system-prompt-file --system-prompt-snapshot --append-subagent-system-prompt
                    --append-subagent-system-prompt-file --fallback-model --advisor --channels --watch-artifact
                    --watch-artifact-no-autoreact --permission-prompt-tool --permission-prompts --allowed-tools
@@ -98,7 +98,7 @@ our @DROP_OK = qw(-c --continue -r --resume --fork-session -m -d --debug --ax-sc
 # The Claude Code versions whose sanitizer tools/respawn-keepset found equal to the lists above
 # (its sets and its walk). A restart onto any other version may keep less: there a job whose
 # respawnFlags hold a flag outside @LOSS_OK refuses `keepset-unverified`.
-our @KEEPSET_CHECKED = qw(2.1.311 2.1.312);
+our @KEEPSET_CHECKED = qw(2.1.333 2.1.334 2.1.335);
 # Flags whose loss can never widen what the session may do: the dropped flags above that restrict
 # nothing, the model and its effort, the name, the session id, debug output, the bypass flags
 # (lost, the session asks more, not less). A --permission-mode counts only with a value other
@@ -438,8 +438,8 @@ sub risky_flags {
 # respawn_drops(respawnFlags) -> the names of the flags a restart of the job would drop that may
 # restrict the session (every dropped flag but @DROP_OK, unknown ones included), in order; an
 # empty list when it keeps every restriction. respawnFlags that are missing or not a list of
-# strings count as one unknown flag (`?`). The walk is Claude Code 2.1.309-2.1.312's (the Sets
-# are 2.1.311's and 2.1.312's): a flag word starting with `-`; `--name=value` keeps a @KEEP_VAL
+# strings count as one unknown flag (`?`). The walk is Claude Code 2.1.309-2.1.312's and
+# 2.1.323-2.1.335's (the Sets are 2.1.333's to 2.1.335's): a flag word starting with `-`; `--name=value` keeps a @KEEP_VAL
 # flag (and only the name of a @KEEP_BOOL one); a @KEEP_VAL flag in its space form takes the next
 # word as its value (a @KEEP_VAR flag every following word up to the next flag) and is dropped
 # when no word follows; a dropped flag takes the following words up to the next flag with it; a

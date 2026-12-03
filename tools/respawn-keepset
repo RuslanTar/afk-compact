@@ -10,7 +10,11 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
   The sanitizer is the function of the Claude Code binary whose warning is "stripped
   respawnFlags token(s) that a restart does not re-apply": its three Sets (read from their
   `<name>=new Set([...])` definitions) and its walk, every name in it made neutral, which must be
-  the walk respawn_drops follows (WALK below). The binary is only read, never run.
+  the walk respawn_drops follows (WALK below). From Claude Code 2.1.333 on the walk reads a word
+  through an index reader imported from another chunk (`M(n,e)` for `n[e]`, READER below); a
+  call of a function that the one chunk exporting it defines as READER reads as the plain index
+  (the reader throws where the index holds nothing, which on a list of strings it never does
+  there). The binary is only read, never run.
   Binaries: every version in ~/.local/share/claude/versions/ (else `claude` on PATH), or the
   --claude ones.
   Findings, one line each:
@@ -33,9 +37,10 @@ WARNING = b"stripped respawnFlags token(s) that a restart does not re-apply: ${"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")  # fullmatch only
 IDENT = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 KEYWORDS = {"let", "const", "var", "for", "if", "else", "continue", "break", "while", "return", "function",
-            "void", "new", "typeof", "of", "in", "true", "false", "null", "undefined"}
-# Claude Code 2.1.309 to 2.1.312: the sanitizer (kAe in 2.1.312) with every name made neutral
-# ($1 its own name, $9 the value Set, $10 the by-name Set, $14 the variadic Set).
+            "void", "new", "typeof", "of", "in", "true", "false", "null", "undefined", "throw"}
+# Claude Code 2.1.309 to 2.1.312 and 2.1.323 to 2.1.335: the sanitizer (kAe in 2.1.312, hrt in
+# 2.1.333) with every name made neutral and READER's calls read as the index ($1 its own name,
+# $9 the value Set, $10 the by-name Set, $14 the variadic Set).
 WALK = (
     "function $1($2){let $3=[],$4=[];for(let $5=0;$5<$2.length;$5++){let $6=$2[$5];"
     "if(!$6.startsWith(\"-\")){$4.push($6);continue}let $7=$6.indexOf(\"=\"),$8=$7===-1?$6:$6.slice(0,$7);"
@@ -47,6 +52,15 @@ WALK = (
     "{level:\"warn\"});return $16($17($3))}"
 )
 ROLES = {"val": "$9", "var": "$14", "bool": "$10"}
+# Claude Code 2.1.333 to 2.1.335: the index reader (M) with every name made neutral: list[index],
+# or an error when that holds nothing.
+READER = (
+    "function $1($2,$3){let $4=$2[$3];if($4===void 0){let $5=$6(\"Read an index that holds nothing\");"
+    "throw $7.captureStackTrace?.($5,$1),$5}return $4}"
+)
+NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
+# A reader call in the walk: a list name and an index name, or the index plus one.
+READER_CALL = r"(?<![A-Za-z0-9_$.]){}\(({}),({}(?:\+1)?)\)"
 
 
 def die(msg):
@@ -220,6 +234,47 @@ def neutral(t):
     return "".join(out), names
 
 
+def readers(mm, head, fn):
+    """The names fn calls as READER_CALL that are an index reader: imported into the sanitizer's
+    chunk (head: its text before fn), exported by one chunk of the binary only, whose one
+    function of that name is READER."""
+    imports = {}
+    for m in re.finditer(r'import\{([^}]*)\}from"[^"]*"', head):
+        for part in m.group(1).split(","):
+            bits = part.strip().split(" as ")
+            imports[bits[-1].strip()] = bits[0].strip()
+    called = {c for c in imports if re.search(READER_CALL.format(re.escape(c), NAME, NAME), fn)}
+    if not called:
+        return set()
+    want = {imports[c] for c in called}
+    exporters = {}
+    for m in re.finditer(rb"\nexport\{([^}]*)\};", mm):
+        for part in m.group(1).decode("latin-1").split(","):
+            bits = part.strip().split(" as ")
+            if bits[-1].strip() in want:
+                exporters.setdefault(bits[-1].strip(), []).append((m.start(), bits[0].strip()))
+    out = set()
+    for c in called:
+        hits = exporters.get(imports[c], [])
+        if len(hits) != 1:
+            continue
+        pos, local = hits[0]
+        ms = mm.rfind(b"// @bun", 0, pos)
+        if ms < 0:
+            continue
+        chunk = mm[ms:pos].decode("latin-1")
+        defs = list(re.finditer(r"(?<![A-Za-z0-9_$.])function " + re.escape(local) + r"\(", chunk))
+        if len(defs) != 1:
+            continue
+        try:
+            body = chunk[defs[0].start():block_end(chunk, chunk.index("{", defs[0].start())) + 1]
+        except ValueError:
+            continue
+        if neutral(body)[0] == READER:
+            out.add(c)
+    return out
+
+
 def sanitizer(path):
     """(neutral walk, {role: [flags]}, error) of the binary's sanitizer."""
     with open(path, "rb") as f:
@@ -233,27 +288,31 @@ def sanitizer(path):
                 return None, None, "the function around the warning"
             lo = max(0, fs - 400000)
             text = mm[lo:min(len(mm), w + 8000)].decode("latin-1")
+            start = fs - lo
+            try:
+                brace = text.index("{", start)
+                end = block_end(text, brace)
+            except ValueError as e:
+                return None, None, "the function's end ({})".format(e)
+            fn = text[start:end + 1]
+            for r in readers(mm, text[max(0, text.rfind("// @bun", 0, start)):start], fn):
+                fn = re.sub(READER_CALL.format(re.escape(r), NAME, NAME), r"\1[\2]", fn)
         finally:
             mm.close()
-    start = fs - lo
-    try:
-        brace = text.index("{", start)
-        end = block_end(text, brace)
-    except ValueError as e:
-        return None, None, "the function's end ({})".format(e)
-    fn = text[start:end + 1]
     walk, names = neutral(fn)
     by = {v: k for k, v in names.items()}
+    # the Sets are found at their places in WALK: when the walk differs, say so with a Set not found
+    off = "" if walk == WALK else "; the sanitizer's walk differs from the one respawn_drops follows"
     sets = {}
     for role, ph in ROLES.items():
         ident = by.get(ph)
         if ident is None:
-            return walk, None, "the {} Set".format(role)
+            return walk, None, "the {} Set{}".format(role, off)
         found = None
         for m in re.finditer(r"(?<![A-Za-z0-9_$])" + re.escape(ident) + r"=new Set\(\[([^\]]*)\]\)", text[:start]):
             found = m
         if found is None:
-            return walk, None, "the {} Set's definition ({})".format(role, ident)
+            return walk, None, "the {} Set's definition ({}){}".format(role, ident, off)
         body = found.group(1)
         items = re.findall(r'"([^"\\]*)"', body)
         if re.sub(r'"[^"\\]*"|,|\s', "", body) != "":

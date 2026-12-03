@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
+
 ## [0.1.20] - 2026-12-02
 
 afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by default: turned on, it shows the model your rulings after each compaction, a resume or a fork, and it can still lose a ruling in the forms listed below. Only your own typing now gives an approval. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.
