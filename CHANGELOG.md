@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
 
+### Fixed
+
+- The limits page, the setting's text and the 0.1.20 notes now name two more ways `rulings_pages` can cut or hide a ruling: past the page budget, a ruling filed as a cut of your sentence shows that cut, and a `/clear` count line is kept from the new session's first page.
+
 ## [0.1.20] - 2026-12-02
 
 afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by default: turned on, it shows the model your rulings after each compaction, a resume or a fork, and it can still lose a ruling in the forms listed below. Only your own typing now gives an approval. Requires Claude Code 2.1.287 or newer; tested against 2.1.325.
@@ -22,7 +26,10 @@ afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by de
 - With it on, your words in a row that also holds a tool result are on no page and not counted, so should Claude Code write such a row, a ruling in it can be lost.
 - With it on, a ruling typed after the last check can still meet the pages' words at the next compaction; if that summary drops it, no page names or counts it: only `status` and the next compaction's words do.
 - With it on, a ruling of yours whose words a later row of yours repeats with a question, a dialog pick or the take-back note shows only by id beside that row, so it reads with that row's question and notes, and its model note.
-- With it on, after a linked `/clear` the count line and `rulings show` rest on the earlier session's last check: a replaced ruling an input after that check keeps in force is not counted and shows as replaced. In a session, `show` prints the last check's outcome.
+- With it on, after a linked `/clear` the count line rests on the earlier session's last check before the new session's first page, and `rulings show` on its last check: a replaced ruling an input after that check keeps in force is not counted and shows as replaced.
+- With it on, that count line is taken once, at the new session's first page: if you go back to the earlier session and type there afterwards, later pages keep the old count, so a replaced ruling your later input keeps in force is neither counted nor named.
+- With it on, `rulings show` within a session prints the last check's outcome, an input since then unread.
+- With it on, past the page budget a ruling of yours that a summary filed as a cut of your sentence shows on the overflow page as that cut, not your whole message, so a `don't`, a condition lead or a question frame can drop out.
 - With it on, a setting turned off at a compaction's SessionStart only leaves that compaction with no pages delivered and none owed, though its PreCompact gave the compaction the pages' words.
 - With it on, a row of yours written after the last reply and before the prompt a hook carries (a courtesy, then a second prompt with no reply between) is taken as that prompt, so its page rests on a check that did not read it (not yet checked on a real transcript).
 - With it on, another session's rows that no other session's rows stand both before and after among a fork's copied rows read as copied history, like a fork of a fork's: their words can show as your ruling or checked answer, re-time one or replace one through a pair.
@@ -47,7 +54,7 @@ afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by de
 - A fork of a fork shows those rulings only when the forks behind it reach, within four sessions back, a session whose rows are its own. A copy of a session's history started as a resume or a new session is read like a fork.
 - A fork whose parent the plugin cannot find keeps the earlier compaction instructions and resume block words, so its summary holds every `U-` row in full, and its pages say in one line that the parent's rulings are only in the summary.
 - So does a fork whose chain does not reach a session whose rows are its own (a fork further back with no known parent, or more than four back), and a session whose own rows predate its first start the plugin recorded: a copy with no marker, or rows from before the plugin ran.
-- After a `/clear` the plugin links, one line counts the rulings the session before it had in force at its last check, with the command that prints them; an input of yours after that check is not read there.
+- After a `/clear` the plugin links, one line counts the rulings the session before it had in force at its last check before the new session's first page, with the command that prints them; an input of yours after that check is not read there.
 - `rulings_pages` reads `true`, `1`, `yes` and `on` as on and `false`, `0`, `no` and `off` as off, in any case, and any other value as the default (off), alike in the mod, the helper and the launcher.
 - The pages after a compaction include the summary it just made, on both hook paths and at a session's first compaction too. Pages shown before that summary reached the plugin say so, and your next prompt carries fresh ones.
 - A fresh page holding the same rulings as a page shown since that compaction goes as one line; a resume in the same window shows the pages again in full.
@@ -118,8 +125,8 @@ afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by de
 - An open question's `Q-n` line, a `Superseded:` pair or a `ledger.md` line that claims you or holds your words, and that no row reads, is counted on `Not read as rows`.
 - When SessionStart runs before PostCompact, a compaction that changed no row no longer makes your next prompt repeat pages an earlier compaction owed.
 - Words filed as an approval are read with the whole message they came from: another part or a sentence that is no listed one-time form beside them makes them a ruling.
-- Words a summary files from part of a message of yours (a sentence, a line, a list item or a piece of one), pasted or quoted too, pin your whole message: the pages show it as the ruling's words, read from the transcript, the filed words only in its `model says` note.
-- So a cut that drops a `never`, a condition, a lead, an opener, a label or a take-back (`Wrong:`, `Bad idea.`), in any words or language, no longer shows as your ruling, and such a row never replaces another ruling.
+- Words a summary files from part of a message of yours (a sentence, a line, a list item or a piece of one), pasted or quoted too, pin your whole message: shown in full, the ruling's words are that message, read from the transcript, the filed words only in its `model says` note.
+- So a cut that drops a `never`, a condition, a lead, an opener, a label or a take-back (`Wrong:`, `Bad idea.`), in any words or language, no longer shows as your ruling in full (quoted past the page budget, it still can), and such a row never replaces another ruling.
 - A one-line message in a speaker, source, stamp or signature form (`Mira: …`, `[09:12] …`, `per Ines: …`, `Mira said …`, `… — Mira`, a whole line in quote marks, behind a list marker too, or one that opens with a tag) is marked as possibly pasted, as a longer one is.
 - So is a one-line message with text before a separator (`Mira → …`, `Runbook | …`, `Mira » …`) that is none of your own labels, conditions, openers, take-backs or hedges, or with a tail in parentheses that is no own form (`… (Mira, yesterday)`).
 - A message with no origin mark that opens with a tag, and a part whose reminder, notification, caveat, command output or interrupt block is never closed, are counted and pinned with the paste mark, no longer dropped.
@@ -171,7 +178,7 @@ afk-compact 0.1.20 adds rulings pages, an experimental setting that is off by de
 - The rows a fork copied from its lineage, which come first, still read as yours, apart from one with another session's rows before and after it: it replaces nothing and stays counted, as every row read as another session's does.
 - A reply of yours copied there is another session's reply too: your answer to it shows `question not checked` and stays counted.
 - A reason you give when you reject a tool call that restates a replaced ruling whole keeps it in force beside its successor.
-- Only words filed as your whole message (a list marker, quote marks or `>` aside) show as a ruling alone; words filed without another sentence, an opener, label or take-back (`Yes.`, `ok,`, `Note:`, `Wrong:`) show the whole message and replace nothing.
+- Only words filed as your whole message (a list marker, quote marks or `>` aside) show as a ruling alone; words filed without another sentence, an opener, label or take-back (`Yes.`, `ok,`, `Note:`, `Wrong:`) show the whole message where shown in full, and replace nothing.
 - A row whose message a row above on the same page already printed names that row instead of printing the message again.
 - A code fence pairs as Markdown pairs it: it closes only with its opener's character, at least as long, with nothing but spaces after it; a message whose fence is left open or holds another fence line reads as possibly pasted, whole.
 - The words after a fence's backticks or tildes on its own line are counted.
