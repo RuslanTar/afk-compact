@@ -5095,7 +5095,11 @@ sub assembly_runtime {
 # (nonce defaults to tests/fixtures/assembly/runtime.json's, the one tools/assemble used)
 # the goldens joined, with the goldens' nonce replaced by the first n=<8 hex> in
 # stdout (the helper draws its own). Exact bytes, so no banner, prefix or trailer
-# can pass.
+# can pass. A golden may spell the brand as the fixture placeholders {{plugin}} and
+# {{marketplace}} (tests/fixtures/README.md), filled here from brand.json: a case's pinned
+# golden (an earlier release's words) then compares the build's own name, also in the BT-02
+# rename drill's renamed copy, whose regenerate steps rewrite the build, not these files.
+# tools/assemble's goldens hold no placeholder (it fills its own tokens).
 sub golden_diff {
     my ($g, $got) = @_;
     my ($n) = $got =~ /\bn=([0-9a-f]{8})\b/;
@@ -5108,6 +5112,8 @@ sub golden_diff {
         $want .= $t;
     }
     return ('stdout_golden: no files') if $want eq '';
+    $want =~ s/\{\{plugin\}\}/$BRAND/g;
+    $want =~ s/\{\{marketplace\}\}/$MARKETPLACE/g;
     # The goldens' nonce is the one tools/assemble used: runtime.json, unless the case names one.
     my $gn = defined $g->{nonce} && $g->{nonce} ne '' ? $g->{nonce} : assembly_runtime()->{nonce};
     $want =~ s/\Q$gn\E/$n/g if defined $gn && $gn ne '';

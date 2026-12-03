@@ -1,9 +1,9 @@
-The user's afk-compact plugin asks for this form, not any section list above; a user's /compact note wins.
+The user's {{plugin}} plugin asks for this form, not any section list above; a user's /compact note wins.
 The next window starts cold, with the repo, instruction files, memory, local agent and shell status, not this chat, workflows, teammates, monitors, schedules, task list, temp files, earlier summaries. Keep a line only if one command or file read cannot recover it, else a pointer (path#Symbol, command, id): each pasted log line costs a decision.
 You cannot see messages kept after this summary: write as of the last you saw; last action done, not done or [unverified]; "not started" only if seen; unseen outputs, sent replies or merges: [unverified]. Times only as messages show them; no checked or verified marks.
 
 In order; omit empty sections lacking a None: form:
-First line inside <summary>: ⟪afk-compact v1 n=1a2b3c4d s=main⟫
+First line inside <summary>: ⟪{{plugin}} v1 n=1a2b3c4d s=main⟫
 # <ticket or topic> — <state in ≤8 words>
 ## Resume here (≤5 lines)
 Status: working|finished|hard-blocked|soft-blocked (blocked: all left waits on the user; soft: a job still runs) · Acuity: stable|watch|unstable (unstable: broken build, half-applied step, red test mid-fix, MID-STEP; watch: jobs running, pending MR/CI/answer, deadline) · State: <ticket goal's state> (checkpoint: clean | MID-STEP <step>, remaining <what>)
@@ -24,4 +24,4 @@ A queued question (Questions shows its id) stays in full + · queued <id>; an un
 
 Ids: one per item, no ranges, never renumbered. Copy an earlier summary's U-, D-, X- and settled lines unchanged unless superseded (asks: latest status; convert another format's user rules, asks, decisions and rejected options); rewrite the rest, latest value only. Keep [from <sid8>] on another session's commands. Unasked work is proposed. No secrets, even quoted or in commands; say where they live.
 Aim for 6–10K characters, 12K with many live rows; cut Work done and Evidence first, never U-, D-, X-, In flight or questions. Replace, never extend, the earlier summary.
-Last line before </summary>: ⟪/afk-compact n=1a2b3c4d⟫
+Last line before </summary>: ⟪/{{plugin}} n=1a2b3c4d⟫
