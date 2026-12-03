@@ -116,6 +116,11 @@
 #     names NTFS and Git for Windows refuse, such as `*` or a newline) skip under a Windows Perl.
 #     "symlinks" and "long-paths" are probed under a Windows Perl only; elsewhere they count as met.
 #     A symlink setup action that makes no link (a copy) ends the case with that reason.
+#     "msys-perl" is the reverse of these: it skips unless the runner runs under Git for Windows'
+#     MSYS Perl ($^O msys; its helper calls run the same /usr/bin/perl), for steps that check what
+#     the helper does only there (cache --bar's ASCII meter outside Windows Terminal, no
+#     WT_SESSION: cache.pl), so on macOS, Linux and a Cygwin or native Windows Perl they are not
+#     run.
 # Step "needs": the skip tokens above for one step: a step whose needs this machine lacks is not
 #   run (no options, setup or call; `#   not run here: <step> (needs ...)` under the case line,
 #   and a `# steps not run here` count), and the steps after it run as they are
@@ -1804,6 +1809,7 @@ sub missing_needs {
                   || ($_ eq 'unix-pid1' && !unix_pid1()) || ($_ eq 'ps-lstart' && !ps_lstart())
                   || ($_ eq 'symlinks' && !symlinks_ok()) || ($_ eq 'exact-modes' && noacl_modes())
                   || ($_ eq 'long-paths' && !long_paths_ok()) || (($_ eq 'unix-os' || $_ eq 'posix-names') && windows_perl())
+                  || ($_ eq 'msys-perl' && $^O ne 'msys')
                   || (/^docker-image:(.+)$/ && !docker_image($1)) || ($_ eq 'nonroot' && $> == 0)
                   || (/^docker-image-any:(.+)$/ && !grep { docker_image($_) } split /\|/, $1)
                   || (/^perl-module:([A-Za-z0-9_:]+)$/ && !perl_module($1))

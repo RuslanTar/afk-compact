@@ -1,6 +1,6 @@
 {
  "id": "CACHE-14-bar-states",
- "note": "0.1.13: `cache --bar` is the status-line meter, one golden per state: 12 cells and a suffix, fill and age from the expiry only (fill = (ttl - seconds_left) / ttl, age = now - (expires_at - ttl)), so a fork's read that moves expires_at but not the last main request reads by the expiry. Unknown and a null TTL print nothing; `~` marks a TTL read from the transcript; keep-warm warming shows n/max and ↻, `…` while a ping is out, ` off` only when keep-warm refused the gap near a usage limit; cold is full with its age or `cold miss`; compacted is empty cells. --color never here; colours are CACHE-15.",
+ "note": "0.1.13: `cache --bar` is the status-line meter, one golden per state: 12 cells and a suffix, fill and age from the expiry only (fill = (ttl - seconds_left) / ttl, age = now - (expires_at - ttl)), so a fork's read that moves expires_at but not the last main request reads by the expiry. Unknown and a null TTL print nothing; `~` marks a TTL read from the transcript; keep-warm warming shows n/max and ↻, `…` while a ping is out, ` off` only when keep-warm refused the gap near a usage limit; cold is full with its age or `cold miss`; compacted is empty cells. --color never here; colours are CACHE-15. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -72,6 +72,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██░░░░░░░░░░ 10m\n"
@@ -92,6 +95,9 @@
      "expires_at": 1794227100,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -114,6 +120,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "███████████░ 56m\n"
@@ -135,6 +144,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "████████████ cold 1h02m\n"
@@ -155,6 +167,9 @@
      "expires_at": 1794227521,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -199,6 +214,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "████████████ ↻9/7\n"
@@ -268,6 +286,9 @@
     "session_id": "$SID",
     "transcript_path": "$TMP/proj/$SID.jsonl"
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "████████████ cold ~1h10m\n"
@@ -328,6 +349,9 @@
    "stdin_json": {
     "session_id": "$SID",
     "transcript_path": "$TMP/proj/$SID.jsonl"
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -393,6 +417,9 @@
      "ttl": "1h",
      "expires_at": 1794228600
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -462,6 +489,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "█████░░░░░░░ ↻3/7\n"
@@ -506,6 +536,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "█████░░░░░░░ ↻3/7…\n"
@@ -550,6 +583,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██████░░░░░░ 30m off\n"
@@ -594,6 +630,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██████░░░░░░ 30m\n"
@@ -642,6 +681,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "████████████ cold miss\n"
@@ -673,6 +715,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ compacted\n"
@@ -694,6 +739,147 @@
    "expect": {
     "exit": 0,
     "stdout": "cache compacted\n"
+   }
+  },
+  {
+   "name": "warm below 50%: 10 minutes into the hour, 2 of 12 cells, the age (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "##---------- 10m\n"
+   }
+  },
+  {
+   "name": "cold, expired 2 minutes ago: full, `cold` and the age since the cache was written (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794225480,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "############ cold 1h02m\n"
+   }
+  },
+  {
+   "name": "a keep-warm ping pending: `…` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228900,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "keep_warm": {
+       "started_at": 1794225000,
+       "gap_start": 1794224700,
+       "hours": 6,
+       "n": 3,
+       "warm_at": 1794225300,
+       "last_at": 1794225570,
+       "result": "warm",
+       "warm_ping": [
+        1794225300,
+        1794225310
+       ],
+       "sent_at": 1794225570
+      }
+     }
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "#####------- kw3/7...\n"
+   }
+  },
+  {
+   "name": "compacted: empty cells, `compacted` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "compacted_at": 1794225540
+     }
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "------------ compacted\n"
    }
   }
  ]

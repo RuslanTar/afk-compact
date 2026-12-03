@@ -1,6 +1,6 @@
 {
  "id": "CACHE-17-shim-downgrade",
- "note": "0.1.13, the downgrade side: 0.1.12's keep_shim reads a shim only in the three-line form (its _shim_target pattern, embedded here verbatim from tag v0.1.12), so the 0.1.13 shim (with the `[ -x … ] || exit 0` check) reads as foreign to it and is left alone, still running the 0.1.13 copy while that copy exists; the docs' downgrade sentence rests on this.",
+ "note": "0.1.13, the downgrade side: 0.1.12's keep_shim reads a shim only in the three-line form (its _shim_target pattern, embedded here verbatim from tag v0.1.12), so the 0.1.13 shim (with the `[ -x … ] || exit 0` check) reads as foreign to it and is left alone, still running the 0.1.13 copy while that copy exists; the docs' downgrade sentence rests on this. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "plugin_at": "$HOME/.claude/plugins/cache/m/$BRAND/9.0.0",
@@ -82,9 +82,41 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██░░░░░░░░░░ 10m\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "the shim it left runs the 0.1.13 copy's meter while that copy exists (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "exec": [
+    "$HOME/.local/state/$BRAND/bin/$BRAND-store",
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "##---------- 10m\n",
     "stderr_empty": true
    }
   }

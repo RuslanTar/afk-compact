@@ -1,6 +1,6 @@
 {
  "id": "CACHE-18-bar-transitions",
- "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted.",
+ "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -71,6 +71,9 @@
      "expires_at": 1794226200,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -219,6 +222,9 @@
      "expires_at": 1794225480,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -438,6 +444,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ compacted\n"
@@ -582,6 +591,9 @@
      "expires_at": 1794225480,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -887,6 +899,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "------------ 0m\n"
@@ -959,6 +974,9 @@
      "expires_at": 1794225480,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -1035,6 +1053,9 @@
      "expires_at": 1794226200,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -1184,6 +1205,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ 0m\n"
@@ -1256,6 +1280,9 @@
      "expires_at": 1794229198,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -1408,6 +1435,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ 0m\n"
@@ -1554,6 +1584,9 @@
      "expires_at": 1794224400,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -1706,6 +1739,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██░░░░░░░░░░ 10m\n"
@@ -1778,6 +1814,9 @@
      "expires_at": 1794225500,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -1852,6 +1891,9 @@
      "ttl": "5m"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "████████████ cold 6m\n"
@@ -1924,6 +1966,9 @@
      "expires_at": 1794226200,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -2015,6 +2060,9 @@
      "expires_at": 1794227400,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -2146,6 +2194,9 @@
      "expires_at": 1794227100,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -2304,6 +2355,9 @@
      "expires_at": 1794224400,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -2471,6 +2525,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ 0m\n"
@@ -2543,6 +2600,9 @@
      "expires_at": 1794225497,
      "ttl": "5m"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -2699,6 +2759,246 @@
       "null": 1
      }
     }
+   }
+  },
+  {
+   "name": "compacted while the cache it leaves is alive: `compacted` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "transcript_path": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794226200,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "compacted_at": 1794223200
+     }
+    },
+    {
+     "write": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "22222222-3333-4444-8555-666666666666",
+       "id": "req-1794222600",
+       "timestamp": "2026-11-09T11:10:00.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "------------ compacted\n"
+   }
+  },
+  {
+   "name": "a prompt sent after the expiry, prompt_cache not yet updated: `0m` at once, not cold (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "transcript_path": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794225480,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "schema_only": 1
+     }
+    },
+    {
+     "write": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "22222222-3333-4444-8555-666666666666",
+       "id": "req-1794225598",
+       "timestamp": "2026-11-09T11:59:58.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "------------ 0m\n"
+   }
+  },
+  {
+   "name": "the same, --color always: the normal warm colour, no `…` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "always"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "transcript_path": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+    "prompt_cache": {
+     "expires_at": 1794225480,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "schema_only": 1
+     }
+    },
+    {
+     "write": "$TMP/proj/22222222-3333-4444-8555-666666666666.jsonl",
+     "jsonl": [
+      {
+       "type": "api-request",
+       "sessionId": "22222222-3333-4444-8555-666666666666",
+       "id": "req-1794225598",
+       "timestamp": "2026-11-09T11:59:58.000Z",
+       "version": "2.1.325",
+       "querySource": "repl_main_thread",
+       "params": {
+        "model": "claude-sonnet-5-5"
+       },
+       "cacheControl": [
+        {
+         "path": [
+          "system",
+          1
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h",
+          "scope": "global"
+         }
+        },
+        {
+         "path": [
+          "messages",
+          20,
+          "content",
+          0
+         ],
+         "value": {
+          "type": "ephemeral",
+          "ttl": "1h"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "\u001b[34m------------ 0m\u001b[0m\n",
+    "stdout_absent": [
+     "..."
+    ]
    }
   }
  ]

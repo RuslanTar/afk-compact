@@ -1,6 +1,6 @@
 {
  "id": "CACHE-15-bar-forms",
- "note": "0.1.13: the meter's forms: --ascii (# and -, kw, ...), also under a locale that names another charset (LC_ALL, else LC_CTYPE, else LANG); --short (`c <suffix>`, `c cold`, `c cmp`), also when COLUMNS is below 60; --left (the time left instead of the age); colour: 16 ANSI colours (blue, yellow from 50%, red from 90%, cyan for keep-warm, magenta cold, none for compacted), reset after the segment, `auto` on unless NO_COLOR is set and not empty or TERM is dumb, `always` over NO_COLOR, `never` off. An unknown --color word is a usage error: stderr, exit 0. --json is unchanged and wins.",
+ "note": "0.1.13: the meter's forms: --ascii (# and -, kw, ...), also under a locale that names another charset (LC_ALL, else LC_CTYPE, else LANG); --short (`c <suffix>`, `c cold`, `c cmp`), also when COLUMNS is below 60; --left (the time left instead of the age); colour: 16 ANSI colours (blue, yellow from 50%, red from 90%, cyan for keep-warm, magenta cold, none for compacted), reset after the segment, `auto` on unless NO_COLOR is set and not empty or TERM is dumb, `always` over NO_COLOR, `never` off. An unknown --color word is a usage error: stderr, exit 0. --json is unchanged and wins. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -20,6 +20,9 @@
      "expires_at": 1794228600,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -66,6 +69,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "#####------- kw3/7...\n"
@@ -87,6 +93,9 @@
      "expires_at": 1794228900,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -110,7 +119,8 @@
     }
    },
    "env": {
-    "LANG": "C"
+    "LANG": "C",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -135,7 +145,8 @@
    },
    "env": {
     "LANG": "C",
-    "LC_ALL": "en_US.UTF-8"
+    "LC_ALL": "en_US.UTF-8",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -245,6 +256,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "██░░░░░░░░░░ 50m left\n"
@@ -266,6 +280,9 @@
      "expires_at": 1794229200,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -336,7 +353,8 @@
     }
    },
    "env": {
-    "COLUMNS": "60"
+    "COLUMNS": "60",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -360,7 +378,8 @@
     }
    },
    "env": {
-    "COLUMNS": "80"
+    "COLUMNS": "80",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -383,6 +402,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "\u001b[34m██░░░░░░░░░░ 10m\u001b[0m\n"
@@ -403,6 +425,9 @@
      "expires_at": 1794227100,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -425,6 +450,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "\u001b[31m███████████░ 56m\u001b[0m\n"
@@ -445,6 +473,9 @@
      "expires_at": 1794227400,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -467,6 +498,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "\u001b[31m██████████░░ 54m\u001b[0m\n"
@@ -488,6 +522,9 @@
      "ttl": "1h"
     }
    },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "\u001b[34m█████░░░░░░░ 29m\u001b[0m\n"
@@ -508,6 +545,9 @@
      "expires_at": 1794225480,
      "ttl": "1h"
     }
+   },
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -540,6 +580,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "░░░░░░░░░░░░ compacted\n"
@@ -583,6 +626,9 @@
      }
     }
    ],
+   "env": {
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
+   },
    "expect": {
     "exit": 0,
     "stdout": "\u001b[36m█████░░░░░░░ ↻3/7\u001b[0m\n"
@@ -603,7 +649,8 @@
     }
    },
    "env": {
-    "TERM": "xterm-256color"
+    "TERM": "xterm-256color",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -626,7 +673,8 @@
    },
    "env": {
     "TERM": "xterm-256color",
-    "NO_COLOR": "1"
+    "NO_COLOR": "1",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -650,7 +698,8 @@
     }
    },
    "env": {
-    "NO_COLOR": ""
+    "NO_COLOR": "",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -672,7 +721,8 @@
     }
    },
    "env": {
-    "TERM": "dumb"
+    "TERM": "dumb",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -696,7 +746,8 @@
     }
    },
    "env": {
-    "NO_COLOR": "1"
+    "NO_COLOR": "1",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "expect": {
     "exit": 0,
@@ -790,6 +841,184 @@
      "state": "warm",
      "keep_warm.n": 3
     }
+   }
+  },
+  {
+   "name": "LC_ALL UTF-8 over a LANG of C: UTF-8 (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228900,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "keep_warm": {
+       "started_at": 1794225000,
+       "gap_start": 1794224700,
+       "hours": 6,
+       "n": 3,
+       "warm_at": 1794225300,
+       "last_at": 1794225570,
+       "result": "warm",
+       "warm_ping": [
+        1794225300,
+        1794225310
+       ],
+       "sent_at": 1794225570
+      }
+     }
+    }
+   ],
+   "env": {
+    "LANG": "C",
+    "LC_ALL": "en_US.UTF-8",
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "#####------- kw3/7...\n"
+   }
+  },
+  {
+   "name": "--short keep-warm: no cells (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--short",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228900,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "keep_warm": {
+       "started_at": 1794225000,
+       "gap_start": 1794224700,
+       "hours": 6,
+       "n": 3,
+       "warm_at": 1794225300,
+       "last_at": 1794225570,
+       "result": "warm",
+       "warm_ping": [
+        1794225300,
+        1794225310
+       ],
+       "sent_at": 1794225570
+      }
+     }
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "c kw3/7...\n"
+   }
+  },
+  {
+   "name": "warm, --left: the time left (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--left",
+    "--color",
+    "never"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "schema_only": 1
+     }
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "##---------- 50m left\n"
+   }
+  },
+  {
+   "name": "--color always, warm below 50%: blue, reset after the segment (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--color",
+    "always"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "write": "$HOME/.local/state/$BRAND/cache/22222222-3333-4444-8555-666666666666.v1.json",
+     "json": {
+      "schema": "$BRAND-cache-state/v1",
+      "sid": "22222222-3333-4444-8555-666666666666",
+      "schema_only": 1
+     }
+    }
+   ],
+   "env": {
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "\u001b[34m##---------- 10m\u001b[0m\n"
    }
   }
  ]

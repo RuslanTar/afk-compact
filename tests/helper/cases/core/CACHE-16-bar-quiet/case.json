@@ -1,6 +1,6 @@
 {
  "id": "CACHE-16-bar-quiet",
- "note": "0.1.13: a status line shows the meter or nothing, never an error: where the helper cannot run (a perl older than 5.28: main.pl's guard; no readable main.pl: the launcher's fallback) or a library cannot load, `cache --bar` prints nothing on stdout or stderr and exits 0, where `cache` without it still prints REFUSED: helper-runtime (exit 3) or exits 70. --bar loads no more of the helper's libraries than `cache` (CACHE-04's set, STORE_TEST_INC_OUT).",
+ "note": "0.1.13: a status line shows the meter or nothing, never an error: where the helper cannot run (a perl older than 5.28: main.pl's guard; no readable main.pl: the launcher's fallback) or a library cannot load, `cache --bar` prints nothing on stdout or stderr and exits 0, where `cache` without it still prints REFUSED: helper-runtime (exit 3) or exits 70. --bar loads no more of the helper's libraries than `cache` (CACHE-04's set, STORE_TEST_INC_OUT). On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "plugin_at": "$TMP/pc",
@@ -14,7 +14,8 @@
     "--note-usage"
    ],
    "env": {
-    "STORE_TEST_INC_OUT": "$TMP/inc.txt"
+    "STORE_TEST_INC_OUT": "$TMP/inc.txt",
+    "WT_SESSION": "6f3c2a1e-0d4b-4c8a-9e5f-7b1d2c3e4f50"
    },
    "stdin_json": {
     "session_id": "$SID",
@@ -263,6 +264,48 @@
     "stdout": "",
     "stderr_has": [
      "cannot load cachestate"
+    ]
+   }
+  },
+  {
+   "name": "--bar loads the same libraries as cache (CACHE-04) (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "needs": [
+    "msys-perl"
+   ],
+   "argv": [
+    "cache",
+    "--stdin",
+    "--bar",
+    "--note-usage"
+   ],
+   "stdin_json": {
+    "session_id": "22222222-3333-4444-8555-666666666666",
+    "prompt_cache": {
+     "expires_at": 1794228600,
+     "ttl": "1h"
+    }
+   },
+   "setup": [
+    {
+     "rename": "$PLUGIN/helper/lib/cachestate.off",
+     "to": "$PLUGIN/helper/lib/cachestate.pm"
+    }
+   ],
+   "env": {
+    "STORE_TEST_INC_OUT": "$TMP/inc-ascii.txt",
+    "WT_SESSION": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "\u001b[34m##---------- 10m\u001b[0m\n",
+    "files": [
+     {
+      "path": "$TMP/inc-ascii.txt",
+      "lines": 1,
+      "has": [
+       "^args cachestate ctx jsonc testgate usagerec util$"
+      ]
+     }
     ]
    }
   }
