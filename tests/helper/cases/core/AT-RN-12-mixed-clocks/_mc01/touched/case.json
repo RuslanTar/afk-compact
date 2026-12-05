@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-12-inner-touched",
+ "note": "run by AT-RN-12 only: a step's fixed now and an age on the case clock (touch + at) run; the file holds that mtime",
+ "steps": [
+  {"setup": [{"write": "$TMP/old.log", "text": "old\n"}, {"touch": "$TMP/old.log", "at": "2026-09-01T10:00:00+03:00"}]},
+  {"now": "2026-11-08T12:00:00+03:00",
+   "exec": ["/usr/bin/perl", "-e", "exit((stat shift)[9] == 1788246000 ? 0 : 1)", "$TMP/old.log"], "expect": {"exit": 0}}
+ ]
+}

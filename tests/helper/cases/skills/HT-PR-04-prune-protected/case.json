@@ -13,16 +13,22 @@
    "setup": [
     {
      "write": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
-     "content": "old run log\n",
-     "mtime_ago_s": 3456000
+     "content": "old run log\n"
+    },
+    {
+     "touch": "$DISP/2026-09-01/2026-09-01_10-00-00_11111111_old-evidence/run.log",
+     "at": "2026-09-01T10:00:00+03:00"
     },
     {
      "mkdir": "$TMP/prot/2026-09-02"
     },
     {
      "write": "$TMP/prot/2026-09-02/x-evidence/a.log",
-     "content": "kept\n",
-     "mtime_ago_s": 3456000
+     "content": "kept\n"
+    },
+    {
+     "touch": "$TMP/prot/2026-09-02/x-evidence/a.log",
+     "at": "2026-09-01T10:00:00+03:00"
     },
     {
      "symlink": "$TMP/via",
@@ -636,8 +642,11 @@
    "setup": [
     {
      "write": "$TMP/café/2026-09-01/x-evidence/a.log",
-     "content": "nfc\n",
-     "mtime_ago_s": 3456000
+     "content": "nfc\n"
+    },
+    {
+     "touch": "$TMP/café/2026-09-01/x-evidence/a.log",
+     "at": "2026-09-01T10:00:00+03:00"
     }
    ]
   },
@@ -949,8 +958,11 @@
    "setup": [
     {
      "write": "$TMP/fl/2026-09-01/y-evidence/b.log",
-     "content": "fl\n",
-     "mtime_ago_s": 3456000
+     "content": "fl\n"
+    },
+    {
+     "touch": "$TMP/fl/2026-09-01/y-evidence/b.log",
+     "at": "2026-09-01T10:00:00+03:00"
     }
    ]
   },

@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-12-inner-opted",
+ "note": "run by AT-RN-12 only: the same mix with mtime_real_clock (why the real clock is right) runs",
+ "now": "2026-11-08T12:00:00+03:00",
+ "mtime_real_clock": "a stand-in lock the helper would age by the real clock",
+ "steps": [
+  {"setup": [{"write": "$TMP/old.log", "text": "old\n", "mtime_ago_s": 3456000}]},
+  {"exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

@@ -11,11 +11,14 @@
     {"mkdir": "$TMP/work"},
     {"write": "$ROOT/.sessions/by-pid/1-1.live-a6a6a6a6.json",
      "json": {"pid": 1, "pid_lstart": "$LSTART1", "host": "$HOST", "session_id": "$A", "cwd": "$TMP/work", "source": "startup", "ts": "2026-09-21T14:00:00+03:00"}},
-    {"write": "$WATCH/$A/pending/h60aaa.post.md", "text": "<summary>\n# LAB-60 OLDBODY\n</summary>", "mode": "0600", "mtime_ago_s": 2592000},
-    {"write": "$WATCH/$A/pending/h60aaa.post.json", "mode": "0600", "mtime_ago_s": 2592000,
+    {"write": "$WATCH/$A/pending/h60aaa.post.md", "text": "<summary>\n# LAB-60 OLDBODY\n</summary>", "mode": "0600"},
+    {"write": "$WATCH/$A/pending/h60aaa.post.json", "mode": "0600",
      "json": {"id6": "h60aaa", "nonce": null, "scope": "unknown", "agent": null, "trigger": "manual", "cwd": "$TMP/work", "transcript": "$TMP/proj/$A.jsonl",
               "tokens": null, "precomputed": false, "ts": "2026-09-21T14:05:00.800+03:00", "dispatch": null, "deferred": null, "scope_deferred": true, "stale": false, "marker": null, "join": null}},
-    {"write": "$WATCH/.orphans/$A", "text": "", "mtime_ago_s": 2592000}
+    {"write": "$WATCH/.orphans/$A", "text": ""},
+    {"touch": "$WATCH/$A/pending/h60aaa.post.md", "at": "2026-09-21T14:20:00+03:00"},
+    {"touch": "$WATCH/$A/pending/h60aaa.post.json", "at": "2026-09-21T14:20:00+03:00"},
+    {"touch": "$WATCH/.orphans/$A", "at": "2026-09-21T14:20:00+03:00"}
    ]},
   {"name": "B: SessionStart(startup)", "now": "2026-10-21T14:20:00+03:00",
    "argv": ["hook", "SessionStart"],

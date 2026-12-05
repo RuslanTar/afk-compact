@@ -3,6 +3,7 @@
  "owner": "core",
  "note": "0.1.2 visible defaults (spec Behaviour 4): `settings reset <key>…|--all` without --apply is a dry run of the settings writer, like `project copy`: it lists exactly the members it would remove as old -> default (never the ticket pattern's or a list's text: built-in or custom, an entry count), names those not saved, and ends with the line that applies it, which carries --plan (the first 12 hex of the file's sha-256) so the apply refuses a file that changed since. The settings file keeps its bytes and mtime; no backup is written. --all leaves out the ten consent and protective keys (OPEN-2, the spec's recommendation) and says which it kept. A consent key named is refused (the writer never writes one), and so is a protective list or resume_proceed whose removal loosens it. An unknown key, no key and a key with --all are usage errors.",
  "now": "2026-10-30T09:00:00+02:00",
+ "mtime_real_clock": "the settings file is set an hour back on the real clock only so same_mtime_as tells it apart from a rewrite, which stamps the real time; the writer reads no file time",
  "tz": "Etc/GMT-2",
  "steps": [
   {"setup": [

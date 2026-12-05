@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-12-inner-mixed",
+ "note": "run by AT-RN-12 only (discovery skips _ folders): a fixed now and a write aged by mtime_ago_s, with no mtime_real_clock: refused before any step runs",
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/old.log", "text": "old\n", "mtime_ago_s": 3456000}]},
+  {"exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}
