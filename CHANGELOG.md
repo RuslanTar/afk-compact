@@ -12,6 +12,7 @@ afk-compact 0.1.21 fixes the rulings check after a compaction, which with many r
 
 ### Changed
 
+- A background session started with `--launch-model-request` is now restarted onto a Claude Code version the plugin has not checked yet, instead of being skipped: losing that flag only changes which model the session picks, never what it may do.
 - Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
 
 ### Fixed

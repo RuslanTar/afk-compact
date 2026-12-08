@@ -100,10 +100,11 @@ our @DROP_OK = qw(-c --continue -r --resume --fork-session -m -d --debug --ax-sc
 # respawnFlags hold a flag outside @LOSS_OK refuses `keepset-unverified`.
 our @KEEPSET_CHECKED = qw(2.1.333 2.1.334 2.1.335);
 # Flags whose loss can never widen what the session may do: the dropped flags above that restrict
-# nothing, the model and its effort, the name, the session id, debug output, the bypass flags
-# (lost, the session asks more, not less). A --permission-mode counts only with a value other
+# nothing, the model and its effort, the launch model request (a model choice made at launch;
+# kept in @KEEP_VAL, and lost it only picks the model), the name, the session id, debug output,
+# the bypass flags (lost, the session asks more, not less). A --permission-mode counts only with a value other
 # than plan or dontAsk (lost, the session starts in default, which is not wider).
-our @LOSS_OK = (@DROP_OK, qw(--model --effort -n --name --session-id --debug-file --verbose --reply-on-resume
+our @LOSS_OK = (@DROP_OK, qw(--model --effort --launch-model-request -n --name --session-id --debug-file --verbose --reply-on-resume
                               --dangerously-skip-permissions --allow-dangerously-skip-permissions));
 my %KEEP_VAL = map { $_ => 1 } @KEEP_VAL;
 my %KEEP_VAR = map { $_ => 1 } @KEEP_VAR;
