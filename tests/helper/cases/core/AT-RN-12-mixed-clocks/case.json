@@ -1,6 +1,6 @@
 {
- "id": "AT-RN-12 (mixed clocks: a fixed now beside a write aged by mtime_ago_s is refused unless the case says why)",
- "note": "A write's mtime_ago_s ages a file from the real clock; a fixed now (the case's, a step's) sets the helper's clock. Mixed, the age the helper reads drifts with the day the suite runs: HT-PR-04's 40-day-old fixture read as newer than its 14-day cutoff on the case clock from 2026-12-04 on. The runner refuses such a case before any step (runner error: mixed clocks, the aged writes named), also when the now is a step's and the write a step-level setup action; \"mtime_real_clock\": \"<why>\" lets it run (a lock the helper ages by the real clock, an mtime set back only so a rewrite shows), and an age on the case clock ({\"touch\": path, \"at\": ISO}) runs with no opt-in and lands that mtime",
+ "id": "AT-RN-12 (mixed clocks: a fixed now beside a write aged by mtime_ago_s or a file aged by the age action is refused unless the case says why)",
+ "note": "A write's mtime_ago_s ages a file from the real clock; a fixed now (the case's, a step's) sets the helper's clock. Mixed, the age the helper reads drifts with the day the suite runs: HT-PR-04's 40-day-old fixture read as newer than its 14-day cutoff on the case clock from 2026-12-04 on. The runner refuses such a case before any step (runner error: mixed clocks, the aged writes and files named), also when the now is a step's and the write a step-level setup action; \"mtime_real_clock\": \"<why>\" lets it run (also for the age action, minutes before the real clock; a lock the helper ages by the real clock, an mtime set back only so a rewrite shows), and an age on the case clock ({\"touch\": path, \"at\": ISO}) runs with no opt-in and lands that mtime",
  "steps": [
   {
    "name": "a case now and an mtime_ago_s write: refused; the same with mtime_real_clock and a touch on the case clock run",
@@ -28,6 +28,21 @@
     "stdout_has": [
      "^not ok 1 - AT-RN-12-inner-step-now\\n#   runner error: mixed clocks: a fixed now \\(2026-11-08T12:00:00\\+03:00\\) and mtime_ago_s ",
      "^# passed 0, failed 1, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a case now and a file aged by the age action: refused, naming the age action; the same with mtime_real_clock runs",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_mc03",
+    "exit": 1,
+    "stdout_has": [
+     "^not ok \\d+ - AT-RN-12-inner-age-mixed\\n#   runner error: mixed clocks: a fixed now \\(2026-11-08T12:00:00\\+03:00\\) and the age action \\(real-clock relative\\) on .TMP/old\\.log; ",
+     "\"mtime_real_clock\": \"<why>\"$",
+     "^ok \\d+ - AT-RN-12-inner-age-opted$",
+     "^# passed 1, failed 1, skipped 0, not run 0$"
     ]
    }
   }

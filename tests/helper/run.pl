@@ -21,7 +21,8 @@
 #   "expect": {...}}
 # Setup actions: write (text|json|parts|bytes|lines; mode; mtime_ago_s: seconds before the real
 #   clock, refused beside a fixed now unless the case says "mtime_real_clock"), touch (+ at: an
-#   ISO mtime on the case clock), copy, mkdir, symlink (+ to),
+#   ISO mtime on the case clock), age (+ minutes: a file's mtime that many minutes before the real
+#   clock; refused beside a fixed now like mtime_ago_s), copy, mkdir, symlink (+ to),
 #   hardlink (+ to: a second name of that file), rename (+ to: a file moved over another),
 #   repo (git recipe), dispatch (record fields + age_s), transcript (rows; boundary/prompt
 #   shortcuts), stub (executable script), bin_mirror (links to a folder's entries, some left
@@ -49,10 +50,11 @@
 #                            real byte size at any path length (begin's 3,072 B fit, the U-04
 #                            long-path twins), where counting $TMP at $TMP_REF_BYTES would
 #                            fail it under a short TMPDIR (/tmp on the Linux rows)
-#   case "mtime_real_clock": "<why>"  the case may age a write by mtime_ago_s (the real clock)
-#                            beside a fixed now (the case clock): without it such a case is
-#                            refused (mixed_clocks), since the age the helper reads would drift
-#                            with the day the suite runs; an age on the case clock is a touch
+#   case "mtime_real_clock": "<why>"  the case may age a file by mtime_ago_s or the age action
+#                            (the real clock) beside a fixed now (the case clock): without it
+#                            such a case is refused (mixed_clocks), since the age the helper
+#                            reads would drift with the day the suite runs; an age on the case
+#                            clock is a touch
 #   step "cwd"               the helper's working directory (default: the case's $TMP)
 #   step "capture"           {VAR: "json:<dotted path>" | "re:<regex, one group>"} from stdout
 #   case / step "options"  {key: value}: plugin options in $HOME/.claude/settings.json
@@ -828,8 +830,8 @@ sub sequence_case {
     return \%c;
 }
 
-# mixed_clocks(case) -> why the case is refused, or undef. A write's mtime_ago_s ages a file from
-# the real clock, while a fixed "now" (the case's, a step's, a sequence's) sets the helper's clock,
+# mixed_clocks(case) -> why the case is refused, or undef. A write's mtime_ago_s and the age action
+# ({"age": path, "minutes": N}) age a file from the real clock, while a fixed "now" (the case's, a step's, a sequence's) sets the helper's clock,
 # so the age the helper reads drifts with the day the suite runs: HT-PR-04's 40-day-old fixture
 # read as newer than 14 days on its case clock from 2026-12-04 on. A case that mixes the two is
 # refused unless "mtime_real_clock" says why the real clock is right (a lock the helper ages by
@@ -840,18 +842,22 @@ sub mixed_clocks {
     return undef if defined $case->{mtime_real_clock} && !ref $case->{mtime_real_clock} && $case->{mtime_real_clock} =~ /\S/;
     my ($now) = grep { defined } $case->{now}, map { ref $_ eq 'HASH' ? $_->{now} : undef } @{ $case->{steps} || [] };
     return undef unless defined $now;
-    my @aged;
+    my (@aged, @aged_act);
     my @q = ($case);
     while (@q) {
         my $x = shift @q;
         if (ref $x eq 'ARRAY') { push @q, @$x; next }
         next unless ref $x eq 'HASH';
         push @aged, $x->{write} if exists $x->{write} && defined $x->{mtime_ago_s};
+        push @aged_act, $x->{age} if defined $x->{age} && !ref $x->{age};
         # file contents and assertions are data, not setup actions
         push @q, map { $x->{$_} } grep { !/\A(?:json|jsonl|jsonl_repeat|jsonl_pad|stdin_json|expect)\z/ } sort keys %$x;
     }
-    return undef unless @aged;
-    return "mixed clocks: a fixed now ($now) and mtime_ago_s (real-clock relative) on " . join(', ', @aged)
+    return undef unless @aged || @aged_act;
+    my @what;
+    push @what, 'mtime_ago_s (real-clock relative) on ' . join(', ', @aged) if @aged;
+    push @what, 'the age action (real-clock relative) on ' . join(', ', @aged_act) if @aged_act;
+    return "mixed clocks: a fixed now ($now) and " . join(' and ', @what)
         . '; give the file an age on the case clock with {"touch": path, "at": ISO} after the write,'
         . ' or say why the real clock is right with "mtime_real_clock": "<why>"';
 }
