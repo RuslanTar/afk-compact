@@ -15,6 +15,15 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
   call of a function that the one chunk exporting it defines as READER reads as the plain index
   (the reader throws where the index holds nothing, which on a list of strings it never does
   there). The binary is only read, never run.
+  From Claude Code 2.1.339 the binary holds no JavaScript for its CLI: the Bun module graph
+  (the one that ends at the last "---- Bun! ----" trailer) has /$bunfs/root/cli as its entry point
+  with neither contents nor bytecode, and the graph holds an ahead-of-time compiled image (its
+  header BUNAOT01); the warning is only a string in that image's pool. Such a build is called an
+  AOT build only after each of those facts is read. Its keep-set cannot be read, so it gets a
+  note, not a finding (`KEEPSET <v>: an AOT build ...`); it is never matched or recorded, and a
+  restart onto it refuses `keepset-unverified` as onto any version not listed. It is a finding
+  only when listed in @KEEPSET_CHECKED. A binary whose sanitizer is not found and that is not a
+  confirmed AOT build stays a finding (`no sanitizer: ...`).
   Binaries: every version in ~/.local/share/claude/versions/ (else `claude` on PATH), or the
   --claude ones.
   Findings, one line each:
@@ -22,23 +31,38 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
     KEEPSET <v> val|var|bool: <flag> in the table, not in Claude Code
     KEEPSET <v> walk: the sanitizer's walk differs from the one respawn_drops follows
     KEEPSET <v> no sanitizer: <what was not found>
-  Findings count for a version listed in @KEEPSET_CHECKED and for the newest one; an older
-  version not listed only gets a note. A listed version that is not installed gets a note.
-  --record  add every installed version that matches to @KEEPSET_CHECKED (restart.pm rewritten).
+    KEEPSET no readable version: every Claude Code here is an AOT build, so nothing was checked
+  Findings count for a version listed in @KEEPSET_CHECKED and for the newest one that is not an
+  AOT build; an older version not listed only gets a note. A listed version that is not
+  installed gets a note.
+  --record  add every installed version that matches to @KEEPSET_CHECKED (restart.pm rewritten);
+            AOT notes do not stop it, any finding does.
   --list    print each version's Sets instead.
   Exit: 0 PASS, 1 a finding, 2 no table or no binary.
 """
-import mmap, os, re, shutil, sys
+import mmap, os, re, shutil, struct, sys
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TABLE = "plugin/helper/lib/restart.pm"
 WARNING = b"stripped respawnFlags token(s) that a restart does not re-apply: ${"
+# Claude Code 2.1.339's Bun module graph: the trailer, the 32 bytes before it (the payload's
+# length; the module list as offset, length; the entry point's index; the exec argv as offset,
+# length; flags), one module per 52 bytes (name, contents, source map, bytecode and two more as
+# offset, length pairs into the payload; four one-byte fields), the CLI's module name and the
+# header of an ahead-of-time compiled image.
+TRAILER = b"\n---- Bun! ----\n"
+OFFSETS = struct.Struct("<QIIIIII")
+MODULE = 52
+CLI = b"/$bunfs/root/cli"
+AOT_IMAGE = b"BUNAOT01"
+AOT = ("an AOT build (its module graph's entry point {} has neither JavaScript nor bytecode, and the "
+       "graph holds a {} image): its keep-set cannot be read").format(CLI.decode(), AOT_IMAGE.decode())
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")  # fullmatch only
 IDENT = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 KEYWORDS = {"let", "const", "var", "for", "if", "else", "continue", "break", "while", "return", "function",
             "void", "new", "typeof", "of", "in", "true", "false", "null", "undefined", "throw"}
-# Claude Code 2.1.309 to 2.1.312 and 2.1.323 to 2.1.335: the sanitizer (kAe in 2.1.312, hrt in
+# Claude Code 2.1.309 to 2.1.312 and 2.1.323 to 2.1.337: the sanitizer (kAe in 2.1.312, hrt in
 # 2.1.333) with every name made neutral and READER's calls read as the index ($1 its own name,
 # $9 the value Set, $10 the by-name Set, $14 the variadic Set).
 WALK = (
@@ -52,7 +76,7 @@ WALK = (
     "{level:\"warn\"});return $16($17($3))}"
 )
 ROLES = {"val": "$9", "var": "$14", "bool": "$10"}
-# Claude Code 2.1.333 to 2.1.335: the index reader (M) with every name made neutral: list[index],
+# Claude Code 2.1.333 to 2.1.337: the index reader (M) with every name made neutral: list[index],
 # or an error when that holds nothing.
 READER = (
     "function $1($2,$3){let $4=$2[$3];if($4===void 0){let $5=$6(\"Read an index that holds nothing\");"
@@ -275,11 +299,43 @@ def readers(mm, head, fn):
     return out
 
 
+def aot_build(mm):
+    """True when the binary is an AOT build (Claude Code 2.1.339): the module graph before the
+    last TRAILER parses (its module list inside the payload, a whole number of MODULEs, every
+    pair of every module inside the payload, every name a /$bunfs/ path, the entry point one of
+    them), its entry point is CLI with no contents and no bytecode, and the payload holds
+    AOT_IMAGE. False when any of that does not hold."""
+    t = mm.rfind(TRAILER)
+    if t < OFFSETS.size:
+        return False
+    o = t - OFFSETS.size
+    size, mods, mods_len, entry = OFFSETS.unpack(mm[o:t])[:4]
+    base = o - size
+    if base < 0 or mods_len == 0 or mods_len % MODULE or mods + mods_len > size or entry >= mods_len // MODULE:
+        return False
+    cli = None
+    for k in range(mods_len // MODULE):
+        at = base + mods + k * MODULE
+        pairs = struct.unpack("<12I", mm[at:at + 48])
+        if any(pairs[i] + pairs[i + 1] > size for i in range(0, 12, 2)):
+            return False
+        name = mm[base + pairs[0]:base + pairs[0] + pairs[1]]
+        if not name.startswith(b"/$bunfs/"):
+            return False
+        if k == entry:
+            cli = (name, pairs[3], pairs[7])
+    if cli != (CLI, 0, 0):
+        return False
+    return mm.find(AOT_IMAGE, base, o) >= 0
+
+
 def sanitizer(path):
     """(neutral walk, {role: [flags]}, error) of the binary's sanitizer."""
     with open(path, "rb") as f:
         mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
         try:
+            if aot_build(mm):
+                return None, None, AOT
             w = mm.find(WARNING)
             if w < 0:
                 return None, None, "the warning text"
@@ -347,13 +403,24 @@ def main(argv):
         i += 1
     table, text, path = read_table()
     bins = binaries(given)
-    newest = bins[-1][0]
+    read = [(v, sanitizer(p)) for v, p in bins]
+    aot = [v for v, (_, _, err) in read if err == AOT]
+    readable = [v for v, _ in bins if v not in aot]
+    newest = readable[-1] if readable else None
     checked = set(table["checked"])
     findings, notes, matching = [], [], []
-    for v, p in bins:
-        walk, sets, err = sanitizer(p)
+    if newest is None:
+        findings.append("KEEPSET no readable version: every Claude Code here is an AOT build, so nothing was checked")
+    for v, (walk, sets, err) in read:
         counts = v in checked or v == newest
         mine = []
+        if err == AOT:
+            if v in checked:
+                findings.append("KEEPSET {} no sanitizer: {}, yet it is listed in @KEEPSET_CHECKED".format(v, err))
+            else:
+                notes.append("KEEPSET {}: {}; not checked, never recorded: a restart onto it refuses "
+                             "keepset-unverified (not a finding)".format(v, err))
+            continue
         if err:
             mine.append("KEEPSET {} no sanitizer: {}".format(v, err))
         else:
@@ -387,7 +454,8 @@ def main(argv):
         record(text, path, list(checked) + matching)
     if findings:
         return 1
-    print("respawn-keepset: PASS ({} checked: {})".format(len(bins), " ".join(v for v, _ in bins)))
+    print("respawn-keepset: PASS ({} checked: {}{})".format(
+        len(readable), " ".join(readable), "; AOT builds not checked: " + " ".join(aot) if aot else ""))
     return 0
 
 
