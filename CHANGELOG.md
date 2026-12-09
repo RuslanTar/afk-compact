@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-09
+
+afk-compact 0.1.21 fixes the rulings check after a compaction, which with many rulings in force could miss its time budget, and checks restart on update against the launch flags of Claude Code 2.1.333 to 2.1.335. Requires Claude Code 2.1.287 or newer; tested against 2.1.335.
+
 ### Changed
 
 - Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
@@ -650,7 +654,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/RuslanTar/afk-compact/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/RuslanTar/afk-compact/compare/v0.1.17...v0.1.18
