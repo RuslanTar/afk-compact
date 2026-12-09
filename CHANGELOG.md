@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - With `rulings_pages` on, a later message of yours that holds a ruling's words inside a longer sentence now counts at the next check: the saved index of your rulings was reused when only that typing's time had changed.
 - The check behind the Claude Code versions restart on update counts as checked reads a call of their index reader as a plain index only when nothing around it can change that call's meaning, so a version that wrapped or shadowed it is never counted.
 - The restart on update page now names every flag a restart onto a Claude Code version not yet checked tolerates, the session selection, model short form, display and `--reply-on-resume` flags among them.
+- The `afk-compact-claude` launcher passes Claude Code 2.1.337's new `accept-program` command straight through to Claude Code, as it does Claude Code's other commands.
+- The installation page names the Claude Code version the newest release was tested against; it still named 2.1.325.
 
 ## [0.1.21] - 2026-12-09
 
