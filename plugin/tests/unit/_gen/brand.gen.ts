@@ -2,6 +2,6 @@
 export const BRAND = {
  "name": "afk-compact",
  "marketplace": "afk-compact",
- "version": "0.1.20",
+ "version": "0.1.21",
  "plugin_id": "afk-compact@afk-compact"
 } as const
