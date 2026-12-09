@@ -52,7 +52,9 @@ goldens.<asset>[.<n>].gen.ts, stray _gen/goldens*.gen.ts files), each byte for b
 X-launcher: tools/launcher-flags (the restart launcher's flag
 table against `claude --help` of the newest installed Claude Code), tools/respawn-keepset (the
 background restart's keep-set in restart.pm against the respawnFlags sanitizer of every
-installed Claude Code, read from the binary, never run), then tests/launcher/run.sh
+installed Claude Code, read from the binary, never run), tests/keepset/run.py (its reader
+scope check on fixture binaries: a well-scoped reader passes, each broken scope fact leaves the
+walk different), then tests/launcher/run.sh
 (its cases with a stub claude under every installed POSIX shell); integration adds
 tests/launcher/docker.sh (the same cases on Linux: debian:bookworm-slim with dash as /bin/sh
 and bash, and the local launcher-test-alpine:1 with busybox ash and zsh; no network, no
@@ -2048,6 +2050,7 @@ def x_launcher(phase, root=REPO):
     network, no credentials); LAUNCHER_DOCKER=skip skips that part and says so."""
     run([os.path.join(root, "tools", "launcher-flags")], "X-launcher flag table", cwd=root)
     run([os.path.join(root, "tools", "respawn-keepset")], "X-launcher respawn keep-set", cwd=root)
+    run([os.path.join(root, "tests", "keepset", "run.py")], "X-launcher keep-set fixtures", cwd=root, capture=True)
     run(["/bin/sh", os.path.join(root, "tests", "launcher", "run.sh")], "X-launcher cases",
         cwd=root, capture=True)
     if phase != "integration":

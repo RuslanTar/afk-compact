@@ -41,6 +41,8 @@ src/hooks.json	build
 tools/{build,assemble,gates,owners-check,typecheck,check,matrix,budget-reasons.json,launcher-flags,respawn-keepset,changelog-lint}	build
 # The changelog gate's probe files (tools/changelog-lint).
 tests/changelog/**	build
+# The keep-set tool's fixture binaries (tools/respawn-keepset).
+tests/keepset/**	build
 src/assets/**	text
 src/skills/**	text
 tests/fixtures/**	fix

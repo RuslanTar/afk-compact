@@ -12,9 +12,14 @@ Usage: tools/respawn-keepset [--claude BIN]... [--record] [--list]
   `<name>=new Set([...])` definitions) and its walk, every name in it made neutral, which must be
   the walk respawn_drops follows (WALK below). From Claude Code 2.1.333 on the walk reads a word
   through an index reader imported from another chunk (`M(n,e)` for `n[e]`, READER below); a
-  call of a function that the one chunk exporting it defines as READER reads as the plain index
-  (the reader throws where the index holds nothing, which on a list of strings it never does
-  there). The binary is only read, never run.
+  call of it reads as the plain index (the reader throws where the index holds nothing, which on
+  a list of strings it never does there) only when the call can mean nothing else: the
+  sanitizer sits at brace depth 0 of its chunk (the module of the Bun module graph whose
+  contents hold it), that chunk binds the name only through its one import and uses it
+  elsewhere only as a callee (no let, const, var, function or class of that name, no parameter
+  or arrow parameter), and the chunk the import's /$bunfs/ path names exports it once, through
+  `export{...}`, bound there only by one function declaration at depth 0 that is READER.
+  Otherwise the call stays as it is, so the walk differs. The binary is only read, never run.
   From Claude Code 2.1.339 the binary holds no JavaScript for its CLI: the Bun module graph
   (the one that ends at the last "---- Bun! ----" trailer) has /$bunfs/root/cli as its entry point
   with neither contents nor bytecode, and the graph holds an ahead-of-time compiled image (its
@@ -85,6 +90,11 @@ READER = (
 NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
 # A reader call in the walk: a list name and an index name, or the index plus one.
 READER_CALL = r"(?<![A-Za-z0-9_$.]){}\(({}),({}(?:\+1)?)\)"
+# Where a `/` starts a regular expression, not a division: after one of these characters or
+# words (or at the start).
+REGEX_AFTER = set("(,=:[!&|?{};+-*%<>~^")
+REGEX_WORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw",
+               "instanceof", "yield", "await"}
 
 
 def die(msg):
@@ -258,73 +268,283 @@ def neutral(t):
     return "".join(out), names
 
 
-def readers(mm, head, fn):
-    """The names fn calls as READER_CALL that are an index reader: imported into the sanitizer's
-    chunk (head: its text before fn), exported by one chunk of the binary only, whose one
-    function of that name is READER."""
-    imports = {}
-    for m in re.finditer(r'import\{([^}]*)\}from"[^"]*"', head):
-        for part in m.group(1).split(","):
-            bits = part.strip().split(" as ")
-            imports[bits[-1].strip()] = bits[0].strip()
-    called = {c for c in imports if re.search(READER_CALL.format(re.escape(c), NAME, NAME), fn)}
+def tokens(t):
+    """The names of JavaScript text t outside strings, template text, comments and regular
+    expressions, as (start, end, word, depth), depth the brace depth (a template's `${` counts).
+    ValueError when one of those does not close."""
+    out = []
+    depth = 0
+    tmpl = []  # the brace depth at which each open `${` sits
+    prev = ""  # the last significant character, or the last word
+    i, n = 0, len(t)
+
+    def text_end(j):
+        """t[j] is in a template's text: the index after its closing backtick, or after `${`."""
+        while j < n:
+            if t[j] == "\\":
+                j += 2
+                continue
+            if t[j] == "`":
+                return j + 1, False
+            if t[j] == "$" and t[j + 1:j + 2] == "{":
+                return j + 2, True
+            j += 1
+        raise ValueError("an open template")
+
+    while i < n:
+        c = t[i]
+        if c in " \t\r\n":
+            i += 1
+            continue
+        if c in "\"'":
+            i = skip_string(t, i)
+            prev = '"'
+            continue
+        if c == "`":
+            i, opened = text_end(i + 1)
+            if opened:
+                tmpl.append(depth)
+                depth += 1
+                prev = "{"
+            else:
+                prev = '"'
+            continue
+        if c == "/" and t[i + 1:i + 2] == "/":
+            j = t.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if c == "/" and t[i + 1:i + 2] == "*":
+            j = t.find("*/", i + 2)
+            if j < 0:
+                raise ValueError("an open comment")
+            i = j + 2
+            continue
+        if c == "/" and (prev == "" or prev in REGEX_AFTER or prev in REGEX_WORDS):
+            j, cls = i + 1, False
+            while True:
+                if j >= n or t[j] == "\n":
+                    raise ValueError("an open regular expression")
+                if t[j] == "\\":
+                    j += 2
+                    continue
+                if t[j] == "[":
+                    cls = True
+                elif t[j] == "]":
+                    cls = False
+                elif t[j] == "/" and not cls:
+                    break
+                j += 1
+            i = j + 1
+            while i < n and re.match(r"[A-Za-z]", t[i]):
+                i += 1
+            prev = '"'
+            continue
+        if c.isdigit() or (c == "." and t[i + 1:i + 2].isdigit()):
+            m = re.compile(r"[0-9A-Za-z_.$]+").match(t, i)
+            i = m.end()
+            prev = "0"
+            continue
+        m = IDENT.match(t, i)
+        if m:
+            out.append((i, m.end(), m.group(0), depth))
+            prev = m.group(0)
+            i = m.end()
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if tmpl and tmpl[-1] == depth:
+                tmpl.pop()
+                i, opened = text_end(i + 1)
+                if opened:
+                    tmpl.append(depth)
+                    depth += 1
+                    prev = "{"
+                else:
+                    prev = '"'
+                continue
+        prev = c
+        i += 1
+    if tmpl or depth:
+        raise ValueError("an open block")
+    return out
+
+
+def bun_graph(mm):
+    """The Bun module graph before the last TRAILER, as (entry, [(name, contents start, contents
+    length, bytecode length)], payload start, payload end), the starts offsets into mm; None
+    unless it parses: its module list inside the payload, a whole number of MODULEs, every pair
+    of every module inside the payload, every name a /$bunfs/ path, the entry point one of them."""
+    t = mm.rfind(TRAILER)
+    if t < OFFSETS.size:
+        return None
+    o = t - OFFSETS.size
+    size, mods, mods_len, entry = OFFSETS.unpack(mm[o:t])[:4]
+    base = o - size
+    if base < 0 or mods_len == 0 or mods_len % MODULE or mods + mods_len > size or entry >= mods_len // MODULE:
+        return None
+    out = []
+    for k in range(mods_len // MODULE):
+        at = base + mods + k * MODULE
+        pairs = struct.unpack("<12I", mm[at:at + 48])
+        if any(pairs[i] + pairs[i + 1] > size for i in range(0, 12, 2)):
+            return None
+        name = bytes(mm[base + pairs[0]:base + pairs[0] + pairs[1]])
+        if not name.startswith(b"/$bunfs/"):
+            return None
+        out.append((name, base + pairs[2], pairs[3], pairs[7]))
+    return entry, out, base, o
+
+
+def callee(t, toks, k):
+    """True when toks[k] is a call's callee in t: `(` follows it, no `.` stands before it and it
+    is not the name of a function or class declaration."""
+    s, e = toks[k][0], toks[k][1]
+    if t[e:e + 1] != "(":
+        return False
+    before = t[max(0, s - 64):s].rstrip()
+    if before.endswith("."):
+        return False
+    if k > 0 and toks[k - 1][2] in ("function", "class") and t[toks[k - 1][1]:s].strip() in ("", "*"):
+        return False
+    return True
+
+
+def inert(t, toks, k):
+    """True when toks[k] names no binding and no value in t: a property name after `.`, or an
+    object literal's key (`{x:` or `,x:`)."""
+    s, e = toks[k][0], toks[k][1]
+    before = t[max(0, s - 64):s].rstrip()[-1:]
+    return before == "." or (before in ("{", ",") and t[e:].lstrip()[:1] == ":")
+
+
+def braces(t, toks, word):
+    """The `word{...}` statements of t (word import or export at depth 0) as (open, close,
+    the text after the close), the brace indices into t."""
+    out = []
+    for s, e, w, d in toks:
+        if w == word and d == 0 and t[e:e + 1] == "{":
+            close = t.find("}", e)
+            if close < 0:
+                raise ValueError("an open " + word)
+            out.append((e, close, t[close + 1:close + 400]))
+    return out
+
+
+def specifiers(t, span):
+    """The `name` or `name as other` parts inside t's braces span, as (name, other)."""
+    out = []
+    for part in t[span[0] + 1:span[1]].split(","):
+        bits = [b.strip() for b in part.strip().split(" as ")]
+        if part.strip():
+            out.append((bits[0], bits[-1]))
+    return out
+
+
+def chunk_of(graph, at):
+    """(name, start, text) of the graph's module whose contents hold mm offset at, or None."""
+    hits = [x for x in graph[1] if x[2] and x[1] <= at < x[1] + x[2]]
+    return hits[0] if len(hits) == 1 else None
+
+
+def reader_import(t, toks, fs, c):
+    """The /$bunfs/ path and exported name of c's one import in the sanitizer's chunk t (fs the
+    sanitizer's index in t) when the scope facts hold: the sanitizer is a function declaration
+    at depth 0, c is bound by one `import{...}from"..."` specifier and used elsewhere only as a
+    callee. None otherwise."""
+    if not any(s == fs and w == "function" and d == 0 for s, _, w, d in toks):
+        return None
+    found = []
+    spans = []
+    for o, cl, after in braces(t, toks, "import"):
+        spans.append((o, cl))
+        for name, local in specifiers(t, (o, cl)):
+            if local == c:
+                m = re.match(r'from"(/\$bunfs/[^"]*)"', after)
+                found.append((m.group(1) if m else None, name))
+    if len(found) != 1 or found[0][0] is None:
+        return None
+    for k, (s, _, w, _) in enumerate(toks):
+        if w == c and not any(o < s < cl for o, cl in spans) and not inert(t, toks, k) and not callee(t, toks, k):
+            return None
+    return found[0]
+
+
+def reader_export(t, name):
+    """The text of the function declaration through which chunk t exports name, when t exports
+    name once, through `export{...}`, and binds its local name only through that one function
+    declaration at depth 0, using it elsewhere outside that function only as a callee. None
+    otherwise."""
+    toks = tokens(t)
+    spans, locals_ = [], []
+    for o, cl, _ in braces(t, toks, "export"):
+        spans.append((o, cl))
+        locals_ += [local for local, exported in specifiers(t, (o, cl)) if exported == name]
+    if len(locals_) != 1:
+        return None
+    local = locals_[0]
+    decls = [k for k, (s, e, w, d) in enumerate(toks)
+             if w == local and k > 0 and toks[k - 1][2] == "function" and t[toks[k - 1][1]:s].strip() == ""]
+    if len(decls) != 1 or toks[decls[0] - 1][3] != 0:
+        return None
+    fs = toks[decls[0] - 1][0]
+    body_end = block_end(t, t.index("{", toks[decls[0]][1])) + 1
+    for k, (s, _, w, _) in enumerate(toks):
+        if w != local or k == decls[0] or fs <= s < body_end or any(o < s < cl for o, cl in spans) or inert(t, toks, k):
+            continue
+        if not callee(t, toks, k):
+            return None
+    return t[fs:body_end]
+
+
+def readers(mm, fs, fn):
+    """The names fn (the sanitizer, at offset fs of mm) calls as READER_CALL that are an index
+    reader: the module graph parses; the sanitizer is a function declaration at depth 0 of its
+    chunk, which binds the name only through one import and uses it elsewhere only as a callee
+    (reader_import); the chunk that import's path names is one module of the graph and exports
+    the name through a function declaration that reader_export finds and that is READER. Any
+    fact that does not hold leaves the name out, so its calls stay and the walk differs."""
+    called = {c for c in set(re.findall(NAME, fn))
+              if re.search(READER_CALL.format(re.escape(c), NAME, NAME), fn)}
     if not called:
         return set()
-    want = {imports[c] for c in called}
-    exporters = {}
-    for m in re.finditer(rb"\nexport\{([^}]*)\};", mm):
-        for part in m.group(1).decode("latin-1").split(","):
-            bits = part.strip().split(" as ")
-            if bits[-1].strip() in want:
-                exporters.setdefault(bits[-1].strip(), []).append((m.start(), bits[0].strip()))
+    graph = bun_graph(mm)
+    if graph is None:
+        return set()
+    home = chunk_of(graph, fs)
+    if home is None:
+        return set()
+    t = mm[home[1]:home[1] + home[2]].decode("latin-1")
     out = set()
-    for c in called:
-        hits = exporters.get(imports[c], [])
-        if len(hits) != 1:
-            continue
-        pos, local = hits[0]
-        ms = mm.rfind(b"// @bun", 0, pos)
-        if ms < 0:
-            continue
-        chunk = mm[ms:pos].decode("latin-1")
-        defs = list(re.finditer(r"(?<![A-Za-z0-9_$.])function " + re.escape(local) + r"\(", chunk))
-        if len(defs) != 1:
-            continue
-        try:
-            body = chunk[defs[0].start():block_end(chunk, chunk.index("{", defs[0].start())) + 1]
-        except ValueError:
-            continue
-        if neutral(body)[0] == READER:
-            out.add(c)
+    try:
+        toks = tokens(t)
+        for c in called:
+            imp = reader_import(t, toks, fs - home[1], c)
+            if imp is None:
+                continue
+            path, name = imp
+            src = [x for x in graph[1] if x[0] == path.encode("latin-1")]
+            if len(src) != 1 or not src[0][2]:
+                continue
+            body = reader_export(mm[src[0][1]:src[0][1] + src[0][2]].decode("latin-1"), name)
+            if body is not None and neutral(body)[0] == READER:
+                out.add(c)
+    except ValueError:
+        return set()
     return out
 
 
 def aot_build(mm):
     """True when the binary is an AOT build (Claude Code 2.1.339): the module graph before the
-    last TRAILER parses (its module list inside the payload, a whole number of MODULEs, every
-    pair of every module inside the payload, every name a /$bunfs/ path, the entry point one of
-    them), its entry point is CLI with no contents and no bytecode, and the payload holds
-    AOT_IMAGE. False when any of that does not hold."""
-    t = mm.rfind(TRAILER)
-    if t < OFFSETS.size:
+    last TRAILER parses (bun_graph), its entry point is CLI with no contents and no bytecode, and
+    the payload holds AOT_IMAGE. False when any of that does not hold."""
+    graph = bun_graph(mm)
+    if graph is None:
         return False
-    o = t - OFFSETS.size
-    size, mods, mods_len, entry = OFFSETS.unpack(mm[o:t])[:4]
-    base = o - size
-    if base < 0 or mods_len == 0 or mods_len % MODULE or mods + mods_len > size or entry >= mods_len // MODULE:
-        return False
-    cli = None
-    for k in range(mods_len // MODULE):
-        at = base + mods + k * MODULE
-        pairs = struct.unpack("<12I", mm[at:at + 48])
-        if any(pairs[i] + pairs[i + 1] > size for i in range(0, 12, 2)):
-            return False
-        name = mm[base + pairs[0]:base + pairs[0] + pairs[1]]
-        if not name.startswith(b"/$bunfs/"):
-            return False
-        if k == entry:
-            cli = (name, pairs[3], pairs[7])
-    if cli != (CLI, 0, 0):
+    entry, mods, base, o = graph
+    name, _, contents, bytecode = mods[entry]
+    if (name, contents, bytecode) != (CLI, 0, 0):
         return False
     return mm.find(AOT_IMAGE, base, o) >= 0
 
@@ -351,7 +571,7 @@ def sanitizer(path):
             except ValueError as e:
                 return None, None, "the function's end ({})".format(e)
             fn = text[start:end + 1]
-            for r in readers(mm, text[max(0, text.rfind("// @bun", 0, start)):start], fn):
+            for r in readers(mm, fs, fn):
                 fn = re.sub(READER_CALL.format(re.escape(r), NAME, NAME), r"\1[\2]", fn)
         finally:
             mm.close()
