@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Fixed
 
 - The limits page, the setting's text and the 0.1.20 notes now name two more ways `rulings_pages` can cut or hide a ruling: past the page budget, a ruling filed as a cut of your sentence shows that cut, and a `/clear` count line is kept from the new session's first page.
+- With `rulings_pages` on, the rulings check after a compaction builds its index of your rulings once, not twice, so with many rulings in force it no longer misses its time budget and skips its health row.
 
 ## [0.1.20] - 2026-12-02
 
