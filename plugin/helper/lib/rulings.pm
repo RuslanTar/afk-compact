@@ -2690,12 +2690,19 @@ sub _digests {
 
 sub _key {
     my ($dig, $pins) = @_;
-    # the marks nb and pm by truth: a pin check just made holds 1, the same pin read back from pins.json a JSON true,
-    # and both must give one key, so the index check caches matches the next reader's
+    # the marks nb, pm and lf by truth: a pin check just made holds 1, the same pin read back from pins.json a JSON
+    # true, and both must give one key, so the index check caches matches the next reader's.
+    # Every pin field the fold or a reader of the index reads is in the key, so a check that changes only one of them
+    # builds the index anew (RL-128c): kl, the keep time (verdict 9 rule 3), is the time an older successor must beat
+    # to replace the row, and a typing that holds the row's words inside a longer unit moves it alone, `at` and `last`
+    # unchanged; lf (VERDICT-14 rule 2) marks a row read as another session's, which covers no input in the unfiled
+    # count (rulingshealth::unfiled reads it from the index rows), and the transcript's growth alone can set it; qo,
+    # the order an asked answer was checked against, is copied to the row the unfiled count reads too. Only checked
+    # (when the pin was checked) stays out: the fold never reads it.
     my $s = join "\n", (map { "$_->{path}\t$_->{sha}" } sort { $a->{path} cmp $b->{path} } @$dig),
                        map { my $p = $pins->{$_};
                              join "\t", (map { $_ // '' } @$p{qw(id q prov qa at last ctx)}), ($p->{nb} ? 1 : ''), ($p->{pm} ? 1 : ''),
-                                        map { $_ // '' } @$p{qw(aq us uo)} } sort keys %$pins;
+                                        (map { $_ // '' } @$p{qw(aq us uo kl qo)}), ($p->{lf} ? 1 : '') } sort keys %$pins;
     return sha::hex256($s);
 }
 
