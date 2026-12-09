@@ -2768,6 +2768,19 @@ sub index_for {
     return (derive($ix), 'built');
 }
 
+# in_force_hint() -> how many of this session's own rulings were in force at the last index: the
+# cached rows (no key check, no fold, no document read) that are U- constraints of no other session,
+# not approvals, in an in-force state; 0 with no readable cache. Only a size hint for a deadline
+# (hook.pl _index_ms): the cache may be older than the documents.
+sub in_force_hint {
+    my $path = cache_path() // return 0;
+    my $raw = util::read_file($path) // return 0;
+    my $j = eval { jsonc::decode($raw) };
+    return 0 unless ref $j eq 'HASH' && ref $j->{rows} eq 'ARRAY';
+    return scalar grep { ref $_ eq 'HASH' && !defined $_->{ns} && ($_->{id} // '') =~ /(?:\A|:)U-[0-9]/ && !$_->{approval}
+                         && ($_->{state} // 'active') =~ /\A(?:active|open|partly)\z/ } @{ $j->{rows} };
+}
+
 # The cache: the fold without text (ids, document names, line numbers and a short line hash).
 sub _cache_obj {
     my ($ix, $dig) = @_;

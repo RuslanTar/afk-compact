@@ -1,6 +1,6 @@
 {
  "id": "RP-43c",
- "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: a PostCompact with no PreCompact before it whose check misses its deadline (test seams: a 60 ms deadline, a 400 ms delay inside an eval that swallows the alarm): the count file holds the stale mark, and the next compaction gets the 0.1.18 words.",
+ "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: a PostCompact with no PreCompact before it whose check misses its deadline (test seams: a 60 ms base of the deadline that scales with the rulings in force, none indexed yet so 60 ms, and a 400 ms delay inside an eval that swallows the alarm): the count file holds the stale mark, and the next compaction gets the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -124,10 +124,13 @@
    },
    "now": "2026-10-21T09:10:00+03:00",
    "expect": {
-    "exit": 0
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 60 ms for 0 rulings"
+    ]
    },
    "env": {
-    "STORE_TEST_RULINGS_CHECK_MS": "60",
+    "STORE_TEST_RULINGS_INDEX_MS": "60",
     "STORE_TEST_RULINGS_CHECK_DELAY_MS": "400"
    }
   },

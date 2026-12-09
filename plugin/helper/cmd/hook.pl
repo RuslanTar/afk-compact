@@ -58,7 +58,15 @@ our $SESSION_COMPACT_MS = 3500;
 # PostCompact's index and quote check (15 s hook timeout; the copy is saved first).
 our $RULINGS_STOP_MS = 600;
 our $RULINGS_STOP_MIN_MS = 300;
+# D-298: PostCompact's check gets RULINGS_INDEX_MS plus RULINGS_PER_RULING_MS for each ruling in force
+# at the last index (about 23 ms each on a slow machine: the fold, the quote check and the health
+# check all grow with them), at most RULINGS_INDEX_CAP_MS, and never past POSTCOMPACT_HOOK_MS (the
+# hook's timeout in hooks.json) less RULINGS_INDEX_RESERVE_MS from the helper's start (_index_ms).
 our $RULINGS_INDEX_MS = 3000;
+our $RULINGS_PER_RULING_MS = 23;
+our $RULINGS_INDEX_CAP_MS = 10000;
+our $POSTCOMPACT_HOOK_MS = 15000;
+our $RULINGS_INDEX_RESERVE_MS = 1000;
 # PreCompact's window check (VERDICT-17 rule 3; the hook's timeout is 5 s, its other work a fallback text and a record)
 our $RULINGS_MARK_MS = 1500;
 # A fork's start: the window check's share of a page command's 2 s rulings deadline (VERDICT-18 rule 1), the render
@@ -920,7 +928,7 @@ sub _rulings_index {
     eval { rulingshealth::unfiled_stale($sid) };
     my $u;
     my $size = -s $tp;
-    my ($row, $err) = rulingspages::deadline(rulingspages::check_ms($RULINGS_INDEX_MS), sub {
+    my ($row, $err) = rulingspages::deadline(_index_ms(), sub {
         # check returns the index it built or read (and, with write, cached): no second fold of the same documents
         my ($ix, $n) = rulings::check($sid, undef, $tp, write => 1);
         # verdict 8 rule 1: the whole units of record, read back from the transcript (in memory only)
@@ -950,6 +958,27 @@ sub _rulings_index {
     eval { rulings::clear_compacting($sid) };
     rc::emit('watch_error', [stage => 'rulings-index', error_class => $err]) if defined $err;
     rc::emit('health_compaction', [@$row, ms => util::clock_ms() - $t0]) if ref $row eq 'ARRAY';
+}
+
+# _index_ms() -> PostCompact's rulings check deadline in ms (D-298): RULINGS_INDEX_MS plus
+# RULINGS_PER_RULING_MS for each ruling in force at the last index (rulings::in_force_hint), at most
+# RULINGS_INDEX_CAP_MS, and at most what is left of POSTCOMPACT_HOOK_MS from the helper's start less
+# RULINGS_INDEX_RESERVE_MS (0 when nothing is: the check then misses at once). Test seams
+# (STORE_TEST_MODE only): STORE_TEST_RULINGS_CHECK_MS is the whole deadline (rulingspages::check_ms),
+# STORE_TEST_RULINGS_INDEX_MS only the base; the trace line `rulings-index-budget <ms> ms for <n> rulings`.
+sub _index_ms {
+    my $whole = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_CHECK_MS} // '') : '';
+    return rulingspages::check_ms($RULINGS_INDEX_MS) if $whole =~ /\A[0-9]{1,5}\z/;
+    my $base = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_INDEX_MS} // '') : '';
+    $base = $base =~ /\A[0-9]{1,5}\z/ ? 0 + $base : $RULINGS_INDEX_MS;
+    my $n = eval { rulings::in_force_hint() } // 0;
+    my $ms = $base + $RULINGS_PER_RULING_MS * $n;
+    $ms = $RULINGS_INDEX_CAP_MS if $ms > $RULINGS_INDEX_CAP_MS;
+    my $left = $POSTCOMPACT_HOOK_MS - $RULINGS_INDEX_RESERVE_MS - (util::clock_ms() - _start_ms());
+    $ms = $left if $left < $ms;
+    $ms = 0 if $ms < 0;
+    util::trace("rulings-index-budget $ms ms for $n rulings");
+    return $ms;
 }
 
 # The summary Claude Code installed: PostCompact's compact_summary, else this session's newest
