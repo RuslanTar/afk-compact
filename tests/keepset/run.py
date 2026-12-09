@@ -9,7 +9,8 @@ Usage: tests/keepset/run.py
   `n[e]`: the tool must leave the calls as they are and report that the walk differs (exit 1).
   The bad ones: the reviewer's wrapped case (the sanitizer moved into a function whose own M
   reads the next word), the sanitizer in a block, M bound again in the sanitizer's chunk (let,
-  const, var, function, class, parameter, arrow parameter, catch), the import naming a chunk that
+  const, var, function, class, parameter, arrow parameter, catch, rest parameter, destructuring),
+  the import naming a chunk that
   does not export M through `export{...}` or a path not in the graph, the exporting chunk
   binding M twice or only inside a block, and no module graph at all.
   Prints `ok` or `not ok` per case, then `KEEPSET-TESTS: PASS|FAIL (...)`. Exit 0 or 1.
@@ -127,6 +128,8 @@ CASES = [
     ("arrow", build(wrapped("let q=M=>1;"), reader_chunk()), False),
     ("arrow-list", build(wrapped("let q=(n,M)=>1;"), reader_chunk()), False),
     ("catch", build(wrapped("try{q()}catch(M){}"), reader_chunk()), False),
+    ("rest", build(wrapped("function q(...M){return 1}"), reader_chunk()), False),
+    ("destructure", build(wrapped("function q(){let{a:x,M}=n;return x}"), reader_chunk()), False),
     ("other-exporter", build(sani_chunk(), reader_chunk(body="export function M(r,t){return r[t+1]}", tail="\n"),
                              decoy=reader_chunk()), False),
     ("path-not-in-graph", build(sani_chunk(reader_path="/$bunfs/root/chunk-none0001.js"), decoy=reader_chunk()), False),

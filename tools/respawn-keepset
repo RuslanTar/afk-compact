@@ -412,11 +412,13 @@ def callee(t, toks, k):
 
 
 def inert(t, toks, k):
-    """True when toks[k] names no binding and no value in t: a property name after `.`, or an
-    object literal's key (`{x:` or `,x:`)."""
+    """True when toks[k] names no binding and no value in t: a property name after `.` (not after
+    a spread or rest `...`, which may bind), or an object literal's key (`{x:` or `,x:`)."""
     s, e = toks[k][0], toks[k][1]
-    before = t[max(0, s - 64):s].rstrip()[-1:]
-    return before == "." or (before in ("{", ",") and t[e:].lstrip()[:1] == ":")
+    before = t[max(0, s - 64):s].rstrip()
+    if before.endswith("..."):
+        return False
+    return before[-1:] == "." or (before[-1:] in ("{", ",") and t[e:].lstrip()[:1] == ":")
 
 
 def braces(t, toks, word):
