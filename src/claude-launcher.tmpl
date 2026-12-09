@@ -166,7 +166,7 @@ flag_info() {
 is_subcommand() {
   case $1 in
   # subcommand table begin
-  agents|attach|auth|auto-mode|doctor|gateway|help|import|install|logs|mcp) return 0 ;;
+  accept-program|agents|attach|auth|auto-mode|doctor|gateway|help|import|install|logs|mcp) return 0 ;;
   plugin|plugins|purge|respawn|rm|setup-token|stop|kill|ultrareview|update|upgrade) return 0 ;;
   # subcommand table end
   esac
