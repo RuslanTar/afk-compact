@@ -6,13 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
-## [0.1.21] - 2026-12-09
-
-afk-compact 0.1.21 fixes the rulings check after a compaction, which with many rulings in force could miss its time budget, and checks restart on update against the launch flags of Claude Code 2.1.333 to 2.1.335. Requires Claude Code 2.1.287 or newer; tested against 2.1.335.
-
 ### Changed
 
-- Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
 - A background session started with `--launch-model-request` is now restarted onto a Claude Code version the plugin has not checked yet, instead of being skipped: losing that flag only changes which model the session picks, never what it may do.
 - Claude Code 2.1.333 and later add `--launch-model-request` to a background session's flags by themselves when its model is set, so that flag alone no longer keeps most background sessions from a restart.
 - Restart on update has checked that Claude Code 2.1.336 and 2.1.337 apply again the same launch flags as 2.1.333 to 2.1.335, so a restart onto them no longer skips a background session started with a tool, permission or settings flag.
@@ -20,12 +15,23 @@ afk-compact 0.1.21 fixes the rulings check after a compaction, which with many r
 
 ### Fixed
 
-- The limits page, the setting's text and the 0.1.20 notes now name two more ways `rulings_pages` can cut or hide a ruling: past the page budget, a ruling filed as a cut of your sentence shows that cut, and a `/clear` count line is kept from the new session's first page.
-- With `rulings_pages` on, the rulings check after a compaction builds its index of your rulings once, not twice, so with many rulings in force it no longer misses its time budget and skips its health row.
 - With `rulings_pages` on, the rulings check after a compaction gets 3 s plus 23 ms for each ruling in force at the last check, at most 10 s and never past that hook's 15 s time limit, instead of a fixed 3 s that a session with many rulings ran out of.
 - With `rulings_pages` on, a later message of yours that holds a ruling's words inside a longer sentence now counts at the next check: the saved index of your rulings was reused when only that typing's time had changed.
 - The check behind the Claude Code versions restart on update counts as checked reads a call of their index reader as a plain index only when nothing around it can change that call's meaning, so a version that wrapped or shadowed it is never counted.
 - The restart on update page now names every flag a restart onto a Claude Code version not yet checked tolerates, the session selection, model short form, display and `--reply-on-resume` flags among them.
+
+## [0.1.21] - 2026-12-09
+
+afk-compact 0.1.21 fixes the rulings check after a compaction, which with many rulings in force could miss its time budget, and checks restart on update against the launch flags of Claude Code 2.1.333 to 2.1.335. Requires Claude Code 2.1.287 or newer; tested against 2.1.335.
+
+### Changed
+
+- Restart on update has checked which launch flags Claude Code 2.1.333 to 2.1.335 apply again when they restart a background session, so in `shadow` a session started with a tool, permission or settings flag no longer reads as one a restart onto them would skip.
+
+### Fixed
+
+- The limits page, the setting's text and the 0.1.20 notes now name two more ways `rulings_pages` can cut or hide a ruling: past the page budget, a ruling filed as a cut of your sentence shows that cut, and a `/clear` count line is kept from the new session's first page.
+- With `rulings_pages` on, the rulings check after a compaction builds its index of your rulings once, not twice, so with many rulings in force it no longer misses its time budget and skips its health row.
 
 ## [0.1.20] - 2026-12-02
 
