@@ -2690,8 +2690,12 @@ sub _digests {
 
 sub _key {
     my ($dig, $pins) = @_;
+    # the marks nb and pm by truth: a pin check just made holds 1, the same pin read back from pins.json a JSON true,
+    # and both must give one key, so the index check caches matches the next reader's
     my $s = join "\n", (map { "$_->{path}\t$_->{sha}" } sort { $a->{path} cmp $b->{path} } @$dig),
-                       map { join "\t", map { $_ // '' } @{ $pins->{$_} }{qw(id q prov qa at last ctx nb pm aq us uo)} } sort keys %$pins;
+                       map { my $p = $pins->{$_};
+                             join "\t", (map { $_ // '' } @$p{qw(id q prov qa at last ctx)}), ($p->{nb} ? 1 : ''), ($p->{pm} ? 1 : ''),
+                                        map { $_ // '' } @$p{qw(aq us uo)} } sort keys %$pins;
     return sha::hex256($s);
 }
 
@@ -2723,9 +2727,13 @@ sub _lsha { my $b = $_[0]; utf8::upgrade($b); utf8::encode($b); return substr(sh
 # index_for(sid, bucket, write => 1) -> (index, 'cached' | 'built'): the cached fold while its key
 # matches the documents' digests and the pins, its lines read back from the documents; else a new
 # build. With write, a new build replaces the cache (0600, no text). Without write nothing is
-# written.
+# written. Test trace (STORE_TEST_MODE only): each pass in this process, built or cached, adds the
+# line `rulings-index N built` or `rulings-index N cached`, so a case sees a hook read the same
+# documents twice.
+my $PASSES = 0;
 sub index_for {
     my ($sid, $bucket, %a) = @_;
+    my $pass = ++$PASSES;
     my ($docs, $behind) = docs_for($sid, $bucket, (defined $a{parent} ? (parent => $a{parent}) : ()));
     my $pins = $a{pins} // pins();
     # a fork's imported rows keep the parent's pins (its transcript is where the owner typed them);
@@ -2746,8 +2754,10 @@ sub index_for {
         $cj->{docs} = scalar @$docs;
         $cj->{behind} = $behind ? 1 : 0;
         $cj->{_pins} = $pins;
+        util::trace("rulings-index $pass cached");
         return (derive($cj), 'cached');
     }
+    util::trace("rulings-index $pass built");
     my @loaded = grep { defined } map { _load($_) } @$docs;
     my $ix = fold_docs(\@loaded, pins => $pins);
     @$ix{qw(sid built_at key)} = ($sid, util::iso(util::now()), $key);
@@ -4210,11 +4220,14 @@ sub check_quotes {
 
 # check(sid, bucket, transcript path, write => 1) -> (index, {checked, owner, dialog, fragment,
 # relayed, not_found}): checks the quotes no pin holds yet, writes their pins (with write) and
-# returns the index rebuilt with them. Rows of a transcript that is gone stay unchecked.
+# returns the index rebuilt with them (with write, every index it builds is cached). Rows of a
+# transcript that is gone stay unchecked.
 sub check {
     my ($sid, $bucket, $tpath, %a) = @_;
     my $pins = pins();
-    my ($ix) = index_for($sid, $bucket, pins => $pins);
+    # with write, a new build is cached here too: a check that pins nothing new returns this index, and its caller
+    # (PostCompact) needs no second fold of the same documents to cache it
+    my ($ix) = index_for($sid, $bucket, pins => $pins, write => $a{write});
     my @todo = @{ $ix->{unpinned} || [] };
     my %n = (checked => 0);
     # verdict 7 rule 2 (P2, P5): a stored pin is rechecked against the owner rows written after it, so

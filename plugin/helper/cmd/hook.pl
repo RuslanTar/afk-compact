@@ -921,9 +921,8 @@ sub _rulings_index {
     my $u;
     my $size = -s $tp;
     my ($row, $err) = rulingspages::deadline(rulingspages::check_ms($RULINGS_INDEX_MS), sub {
-        my (undef, $n) = rulings::check($sid, undef, $tp, write => 1);
-        # check writes the cache only when it pinned something new
-        my ($ix) = rulings::index_for($sid, undef, write => 1);
+        # check returns the index it built or read (and, with write, cached): no second fold of the same documents
+        my ($ix, $n) = rulings::check($sid, undef, $tp, write => 1);
         # verdict 8 rule 1: the whole units of record, read back from the transcript (in memory only)
         eval { rulings::words_of_record($ix, $tp) };
         # SessionStart rendered this compaction's pages before this hook (rule 9): when this summary

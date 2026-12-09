@@ -1,6 +1,6 @@
 {
  "id": "RP-04 (design §4.2, §4.5: the pages through SessionStart on both paths, lineage, and the delivery check)",
- "note": "Classic path: the resume block names the pages and no longer says to skip the saved copy; `--page 1` prints the page, `--page 2` nothing (one page), a subagent nothing. The next main Stop finds the page marker in an attachment row after the render and logs pages_delivered; nothing is owed. Mod path (the compaction asks for prompt.context): the resume command prints nothing, as before, and `--page 1` still prints the page. With no row found, the Stop logs a miss; the next prompt carries page 1 (once), and the Stop after the carried page is found logs it delivered. Resume prints the pages; startup only with a lineage record, /clear with its lineage; a fork renders its parent session's rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 19 (VERDICT-18 rule 2): a compaction start page with no finished window check of its own compaction carries the caveat and owes the next prompt a render on that prompt's own check, which here finds the same rows (one line); the carried page is the prompt's render.",
+ "note": "Classic path: the resume block names the pages and no longer says to skip the saved copy; `--page 1` prints the page, `--page 2` nothing (one page), a subagent nothing. The next main Stop finds the page marker in an attachment row after the render and logs pages_delivered; nothing is owed. Mod path (the compaction asks for prompt.context): the resume command prints nothing, as before, and `--page 1` still prints the page. With no row found, the Stop logs a miss; the next prompt carries page 1 (once), and the Stop after the carried page is found logs it delivered. Resume prints the pages; startup only with a lineage record, /clear with its lineage; a fork renders its parent session's rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 19 (VERDICT-18 rule 2): a compaction start page with no finished window check of its own compaction carries the caveat and owes the next prompt a render on that prompt's own check, which here finds the same rows (one line); the carried page is the prompt's render. 0.1.21: page 1 reads the index the check cached (`index` cached): the cache key now reads a pin's marks the same whether the check just made it or pins.json holds it, so the cache the check wrote matches.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -114,7 +114,7 @@
        "pages": 1,
        "ss": 1,
        "full": 3,
-       "index": "built"
+       "index": "cached"
       }
      }
     ],
