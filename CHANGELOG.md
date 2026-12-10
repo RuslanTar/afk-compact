@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-10
+
+afk-compact 0.1.22 restarts more background sessions on update: one carrying `--launch-model-request` is restarted onto a Claude Code version the plugin has not checked yet, and restart on update knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
+
 ### Changed
 
 - A background session started with `--launch-model-request` is now restarted onto a Claude Code version the plugin has not checked yet, instead of being skipped: losing that flag only changes which model the session picks, never what it may do.
@@ -670,7 +674,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...HEAD
+[0.1.22]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/RuslanTar/afk-compact/compare/v0.1.18...v0.1.19
