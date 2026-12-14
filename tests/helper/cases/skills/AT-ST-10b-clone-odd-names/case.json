@@ -1,12 +1,9 @@
 {
  "id": "AT-ST-10b (odd names)",
- "needs": [
-  "posix-names"
- ],
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
- "note": "AT-ST-10b: AT-ST-10 with the renames into \"x*[y].env\" and a name holding a newline, names NTFS and Git for Windows refuse (git mv exits 128 there: needs posix-names, sitting 4, T6). BD-1 (replaces HT-EV-02's withhold-whole expectation): a commit touching src/a.rb and .netrc gives 0001-<sha8>.partial.patch with src/a.rb only plus one withheld row <clone>#<sha8>:.netrc (rules deny-name, no bytes, no hash); the same for the uncommitted diff (uncommitted.partial.patch, <clone>#uncommitted:.netrc); a commit with only blocked paths (add db.sqlite) and the rename db.sqlite -> notes.txt (both sides withheld, notes.txt rename-from-denied) give withheld rows and no patch file; renames into the names \"a b.txt\", \"x*[y].env\" and one holding a newline are excluded literally: xay.env (which the glob x*[y].env would match) stays in 0005-<sha8>.partial.patch. The MANIFEST meaning and the row label say partial. No blocked text is written anywhere under the root.",
+ "note": "AT-ST-10b: AT-ST-10 with the renames into \"x*[y].env\" and a name holding a newline, names NTFS and Git for Windows refuse: the two renames are made in the index only (git update-index --cacheinfo with core.protectNTFS=false, then --skip-worktree), as the port's AT-ST-10 made them, so the case runs on Windows too (git mv exits 128 there); the withholding reads the commits, not the work tree. BD-1 (replaces HT-EV-02's withhold-whole expectation): a commit touching src/a.rb and .netrc gives 0001-<sha8>.partial.patch with src/a.rb only plus one withheld row <clone>#<sha8>:.netrc (rules deny-name, no bytes, no hash); the same for the uncommitted diff (uncommitted.partial.patch, <clone>#uncommitted:.netrc); a commit with only blocked paths (add db.sqlite) and the rename db.sqlite -> notes.txt (both sides withheld, notes.txt rename-from-denied) give withheld rows and no patch file; renames into the names \"a b.txt\", \"x*[y].env\" and one holding a newline are excluded literally: xay.env (which the glob x*[y].env would match) stays in 0005-<sha8>.partial.patch. The MANIFEST meaning and the row label say partial. No blocked text is written anywhere under the root.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -104,22 +101,6 @@
      "cwd": "$TMP/clone"
     },
     {
-     "git": [
-      "mv",
-      ".npmrc",
-      "x*[y].env"
-     ],
-     "cwd": "$TMP/clone"
-    },
-    {
-     "git": [
-      "mv",
-      "k.pem",
-      "nl\nname.txt"
-     ],
-     "cwd": "$TMP/clone"
-    },
-    {
      "write": "$TMP/clone/xay.env",
      "content": "glob victim = 1\n"
     },
@@ -131,6 +112,71 @@
      "git": [
       "add",
       "-A"
+     ],
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD:.npmrc"
+     ],
+     "var": "NPMRC_BLOB",
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      ".npmrc"
+     ],
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "-c",
+      "core.protectNTFS=false",
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      "100644,$NPMRC_BLOB,x*[y].env"
+     ],
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD:k.pem"
+     ],
+     "var": "PEM_BLOB",
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "k.pem"
+     ],
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "-c",
+      "core.protectNTFS=false",
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      "100644,$PEM_BLOB,nl\nname.txt"
+     ],
+     "cwd": "$TMP/clone"
+    },
+    {
+     "git": [
+      "-c",
+      "core.protectNTFS=false",
+      "update-index",
+      "--skip-worktree",
+      "x*[y].env",
+      "nl\nname.txt"
      ],
      "cwd": "$TMP/clone"
     },

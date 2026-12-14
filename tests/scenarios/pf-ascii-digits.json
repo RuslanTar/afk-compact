@@ -1,0 +1,64 @@
+{
+ "id": "pf-ascii-digits",
+ "note": "port fix PF-4 (fix 3; `receipt` accepting non-ASCII digits counts under it): a getopt form's `\\d` matches ASCII 0-9 only, as in the args parsers. Perl decodes argv first, so `receipt --calls ٣` (ARABIC-INDIC DIGIT THREE) passes `\\d{1,4}`, warns that it is not numeric and logs calls 0; the native helper refuses it: `receipt: usage: --calls N`, exit 64, nothing logged (known red)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "callers": [
+  {
+   "name": "calls",
+   "argv": [
+    "receipt",
+    "--relation",
+    "other",
+    "--tier",
+    "T1",
+    "--calls",
+    "٣",
+    "--questions",
+    "1"
+   ]
+  },
+  {
+   "name": "questions",
+   "argv": [
+    "receipt",
+    "--relation",
+    "other",
+    "--tier",
+    "T1",
+    "--calls",
+    "1",
+    "--questions",
+    "１"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 64,
+  "stderr_empty": false,
+  "callers": {
+   "calls": {
+    "stderr": "receipt: usage: --calls N\n"
+   },
+   "questions": {
+    "stderr": "receipt: usage: --questions N\n"
+   }
+  }
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-4 (cli.json port_fixes): Perl's decoded `\\d` takes U+0663 and U+FF11 (exit 0)",
+   "fails": [
+    "^caller (calls|questions): exit 0, want 64; ",
+    "^caller (calls|questions): stderr b'.*' is not 'receipt: usage: --(calls|questions) N\\\\n'$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-4 (cli.json port_fixes): Perl's decoded `\\d` takes U+0663 and U+FF11 (exit 0) [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^caller (calls|questions): exit 0, want 64; ",
+    "^caller (calls|questions): stderr b'.*' is not 'receipt: usage: --(calls|questions) N\\\\n'$"
+   ]
+  }
+ }
+}

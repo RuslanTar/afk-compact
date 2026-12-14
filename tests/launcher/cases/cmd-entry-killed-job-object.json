@@ -1,0 +1,39 @@
+{
+ "id": "cmd-entry-killed-job-object",
+ "spec": [
+  "CMD-4"
+ ],
+ "covers": [
+  "W-PROC-4"
+ ],
+ "tags": [
+  "windows",
+  "slow"
+ ],
+ "note": "proposed: outside hook mode too, the Windows entry starts the helper in a Job Object with kill-on-close: TerminateProcess on the entry while a command waits on a slow child ends the helper and its child at once",
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status",
+    "STUB_DO": "pid:$WORK/pids slow-child"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "KILL"
+   },
+   "expect": {
+    "pids_gone_ms": 1600
+   }
+  }
+ ]
+}

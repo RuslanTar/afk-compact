@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-setups-var",
+ "note": "run by AT-RN-13 only: a fixture_setup name through a case var: the check fills the var in, reads setups/cm-old.json (a write with mtime_ago_s) and refuses the case as a clock mix, the file named",
+ "vars": {"OLD": "cm-old.json"},
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"fixture_setup": "$OLD"}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

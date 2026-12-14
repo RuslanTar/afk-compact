@@ -1,0 +1,154 @@
+{
+ "id": "targets-from-os",
+ "spec": [
+  "TGT-1"
+ ],
+ "note": "with no STORE_TEST_UNAME the entry finds this machine's own target (the sh shim from uname; the Windows entry from the OS, proposed: the machine's native arch, not PROCESSOR_ARCHITECTURE). The runner's $MACHINE_TARGET is --expect-target, else IsWow64Process2 on Windows, else uname; $OTHER_WINDOWS_TARGET is the other Windows target. Steps 1-2 add a `*` line after the target's own, so they hold under TGT-1's rule for the two Windows rows; the note still shows which target the entry found. Steps 3-6 (windows; TGT-1's rule): the windows-amd64 and windows-arm64 rows are one unit, so on any Windows machine a helper missing from either row (or a row missing) gives no-binary, and both present give native with the machine's own row's helper (step 6: the other row's helper is `broken`, so an entry that ran it fails): the sh shim (whose arch may be the emulated one) and the .exe then never split into Perl and native on one machine",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "$MACHINE_TARGET exe stub$EXE",
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$MACHINE_TARGET"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "$MACHINE_TARGET exe stub$EXE",
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native",
+    "PROCESSOR_ARCHITECTURE": "x86"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$MACHINE_TARGET"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "windows-amd64 exe stub$EXE",
+    "windows-arm64 exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "windows-arm64 exe stub$EXE",
+    "windows-amd64 exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "windows-amd64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": null,
+   "manifest": [
+    "$MACHINE_TARGET exe stub$EXE",
+    "$OTHER_WINDOWS_TARGET exe other$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "other$EXE": "broken"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$MACHINE_TARGET"
+   }
+  }
+ ]
+}

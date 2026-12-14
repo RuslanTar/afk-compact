@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-06-mark-no-step",
+ "known_red": {"windows": {"why": "a known limit", "fails": ["^an old name: the step: exit 1, want 0$"]}},
+ "steps": [
+  {"name": "the step", "exec": ["/usr/bin/false"], "expect": {"exit": 0}}
+ ]
+}

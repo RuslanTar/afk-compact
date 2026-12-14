@@ -100,9 +100,9 @@
      }
     },
     {
-     "write": "$TMP/peers/.sessions/by-pid/999999-100.live-bbbbbbbb.json",
+     "write": "$TMP/peers/.sessions/by-pid/$DEAD_PID{999999}-100.live-bbbbbbbb.json",
      "json": {
-      "pid": 999999,
+      "pid": "$DEAD_PID{999999}",
       "pid_lstart": "Mon Jan  1 00:00:00 2001",
       "session_id": "dead-pid"
      }

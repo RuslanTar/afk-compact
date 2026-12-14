@@ -1,0 +1,52 @@
+{
+ "id": "sel-perl-switch",
+ "spec": [
+  "SEL-1"
+ ],
+ "note": "STORE_HELPER=perl gives Perl for a routed call, with no platform check (the FreeBSD seam gives no reason), in test mode and outside it",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "perl",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_HELPER": "perl"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "stderr_empty": true
+   }
+  }
+ ]
+}

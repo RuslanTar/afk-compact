@@ -1,0 +1,59 @@
+{
+ "id": "perl-env-cleanup",
+ "spec": [
+  "PERL-1"
+ ],
+ "note": "before Perl starts, PERL5LIB and PERLLIB are kept as STORE_ORIG_PERL5LIB and STORE_ORIG_PERLLIB, and every variable that can inject modules or change byte handling is unset; PERL_BADLANG=0 keeps perl quiet about a missing locale (step 2; both entries, the sh shim since the 0.1.11 merge)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "PERL5OPT": "-w",
+    "PERL5LIB": "/x/lib",
+    "PERLLIB": "/y/lib",
+    "PERL5DB": "1",
+    "PERL_UNICODE": "SDA",
+    "PERLIO": ":raw",
+    "STUB_DO": "env:PERL5OPT,PERL5LIB,PERLLIB,PERL5DB,PERL_UNICODE,PERLIO,STORE_ORIG_PERL5LIB,STORE_ORIG_PERLLIB",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=\nenv PERL5OPT unset\nenv PERL5LIB unset\nenv PERLLIB unset\nenv PERL5DB unset\nenv PERL_UNICODE unset\nenv PERLIO unset\nenv STORE_ORIG_PERL5LIB=/x/lib\nenv STORE_ORIG_PERLLIB=/y/lib\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "PERL_BADLANG": "1",
+    "STUB_DO": "env:PERL_BADLANG",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=\nenv PERL_BADLANG=0\n",
+    "note": "helper=perl reason="
+   },
+   "note": "PF-10: the Perl route sets PERL_BADLANG=0 whatever the caller set, so perl prints no locale warning; both entries set it, the sh shim since the 0.1.11 merge (its launcher template, src/launcher.tmpl)"
+  }
+ ]
+}

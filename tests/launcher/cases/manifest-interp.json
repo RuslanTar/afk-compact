@@ -1,0 +1,232 @@
+{
+ "id": "manifest-interp",
+ "spec": [
+  "MAN-3",
+  "MAN-4",
+  "ENT-2"
+ ],
+ "note": "an interp line runs the script with the interpreter from PATH when its --version is at least the minimum (numeric, part by part; a suffix after the number is ignored); a missing or older interpreter gives no-runtime, a missing script no-binary; the script is checked first, so a missing script and a missing interpreter together give no-binary; a --version that fails gives no-runtime; step 11 (windows): a backslash in the script's manifest path separates parts, and the script is passed on as <root>/scripts/native/sub/bundle.js, every separator a / (ENT-2, proposed)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.11.1 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.11 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1-nightly2026",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 9.10 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v18.19.0",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.12.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 missing.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 missing.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "exit:1",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 sub\\bundle.js"
+   ],
+   "native": {
+    "sub/bundle.js": "text"
+   },
+   "node": "v20.11.1",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/sub/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

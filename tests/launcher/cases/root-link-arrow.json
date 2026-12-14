@@ -1,0 +1,34 @@
+{
+ "id": "root-link-arrow",
+ "spec": [
+  "ENT-2"
+ ],
+ "note": "the sh shim through a symlink to it that lies in a folder named `d -> <work>/decoy/scripts`: the shim reads each link's target from `ls -ld` after `<link> -> `, so a ` -> ` inside the target is kept and the root is the plugin's, not the decoy tree an `ls -ld` read up to its last ` -> ` would give. On Windows NTFS refuses `:` and `>` in a name, so the link there is relative, `L -> d -> decoy/scripts/<entry>` (the folder `d -> decoy`, its `>` in MSYS's private-use spelling, tools/lib/launcher_cases.py arrow_plan): a read up to the last ` -> ` takes the decoy beside L; the step runs only when Git Bash's `ls -ld` shows that text. NOT RUN where symlinks cannot be made (Windows without Developer Mode)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "tags": [
+    "sh"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "plugin": {
+    "link": "arrow"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

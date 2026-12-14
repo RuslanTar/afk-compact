@@ -1,0 +1,108 @@
+{
+ "id": "w-fs-7-child-null",
+ "note": "W-FS-7's null-device half for each of the helper's three run routines, with stubs (unix only): util::run (save-copy's git, lib/git.pm), skills::util::run (locate's git) and watch::export's _run_capture (report's `hostname -s`). Each call gets `W-FS-7 CALLER STDIN` on its own stdin, which it never reads; a `git` and a `hostname` stub on PATH log, for every start, whether their stdin and their stderr are the null device (test -ef /dev/null: `<prog>: stdin null|other`, `<prog>: stderr null|other`), keep what stdin holds under $TMP/child-in, write a line to stderr, then run the real program. children.txt must hold all four null lines (git's and hostname's stdin and stderr) and no `: stdin other` or `: stderr other` line, so every child of every routine got the null device for both: one given the caller's stdin, an empty or closed pipe, a closed stdin or a closed stderr logs `other`. No kept stdin may hold the caller's text, and nothing may reach the helper's stderr (stderr_empty). w-fs-7-devices covers the stderr half with the real git on every OS. Runs on unix only (it also needs path_prepend stubs, which have no Windows form yet); on Windows R0b's __test proc_run lines check the child's stdin and stderr on NUL",
+ "round": "R4, when slice E ports report (save-copy is slice B's, locate slice D's)",
+ "runs_on": [
+  "unix"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "covers": [
+  "W-FS-7"
+ ],
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$TMP/child-in"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/bin/git",
+   "mode": "0755",
+   "text": "#!/bin/sh\n# a run child's stdin and stderr (W-FS-7): log whether each is the null device, keep what stdin holds, write to stderr\nif [ /dev/stdin -ef /dev/null ]; then k=null; else k=other; fi\nif [ /dev/stderr -ef /dev/null ]; then e=null; else e=other; fi\nf='$TMP/child-in/git.'$$\ncat > \"$f\"\necho \"git: stdin $k\" >> '$TMP/children.txt'\necho \"git: stderr $e\" >> '$TMP/children.txt'\necho 'W-FS-7 stub: git writes to stderr' >&2\nexec /usr/bin/git \"$@\" < \"$f\"\n"
+  },
+  {
+   "write": "$TMP/bin/hostname",
+   "mode": "0755",
+   "text": "#!/bin/sh\n# a run child's stdin and stderr (W-FS-7): log whether each is the null device, keep what stdin holds, write to stderr\nif [ /dev/stdin -ef /dev/null ]; then k=null; else k=other; fi\nif [ /dev/stderr -ef /dev/null ]; then e=null; else e=other; fi\nf='$TMP/child-in/hostname.'$$\ncat > \"$f\"\necho \"hostname: stdin $k\" >> '$TMP/children.txt'\necho \"hostname: stderr $e\" >> '$TMP/children.txt'\necho 'W-FS-7 stub: hostname writes to stderr' >&2\nexec /bin/hostname \"$@\" < \"$f\"\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "cwd": "$TMP/work",
+   "stdin_text": "W-FS-7 CALLER STDIN\n",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  },
+  {
+   "name": "locate",
+   "after": "save",
+   "cwd": "$TMP/work",
+   "stdin_text": "W-FS-7 CALLER STDIN\n",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ]
+  },
+  {
+   "name": "report",
+   "after": "locate",
+   "cwd": "$TMP/work",
+   "stdin_text": "W-FS-7 CALLER STDIN\n",
+   "argv": [
+    "report"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "files": [
+   {
+    "path": "$TMP/children.txt",
+    "count": 1,
+    "contains": [
+     "git: stdin null",
+     "git: stderr null",
+     "hostname: stdin null",
+     "hostname: stderr null"
+    ],
+    "lacks": [
+     ": stdin other",
+     ": stderr other"
+    ]
+   },
+   {
+    "path": "$TMP/child-in/*",
+    "min": 1,
+    "lacks": [
+     "W-FS-7 CALLER STDIN"
+    ]
+   }
+  ]
+ }
+}

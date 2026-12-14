@@ -1,5 +1,6 @@
-# R-4 probe: run inside a Linux container as `perl - MB STEPS` with the plugin's helper/ at
-# /w/helper (read-only), offline, TZ=UTC, LC_ALL=C (tests/helper/run.pl builtin linux_start_time).
+# R-4 probe: run inside a Linux container as `perl /w/probe.pl MB STEPS` with the plugin's helper/
+# at /w/helper (both unpacked from the runner's tar stream into a tmpfs), offline, TZ=UTC, LC_ALL=C
+# (tests/helper/run.pl builtin linux_start_time).
 # A child (comm with a space and parentheses) allocates MB MiB STEPS times; before each step and
 # after the last, a fresh perl reads identity::start_time(child) (a fresh process each time:
 # identity caches a pid's start time per process). Every reading must be the same, lie within

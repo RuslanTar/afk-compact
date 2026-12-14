@@ -1,0 +1,55 @@
+{
+ "id": "sel-native-forced",
+ "spec": [
+  "SEL-2",
+  "SEAM-1"
+ ],
+ "note": "test mode and STORE_HELPER=native: the native helper runs a command and a hook; the note names it and its target",
+ "steps": [
+  {
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident --sid $SID root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$TARGET"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "stderr_empty": true,
+    "note": "helper=native target=$TARGET"
+   }
+  }
+ ]
+}

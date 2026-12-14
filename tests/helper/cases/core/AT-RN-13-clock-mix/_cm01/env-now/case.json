@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-env-now",
+ "note": "run by AT-RN-13 only: STORE_TEST_NOW in the case env pins the helper clock as a now does; with a write with mtime_ago_s: refused",
+ "env": {"STORE_TEST_NOW": "2026-11-08T12:00:00+03:00"},
+ "steps": [
+  {"setup": [{"write": "$TMP/old/run.log", "content": "old\n", "mtime_ago_s": 3456000}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

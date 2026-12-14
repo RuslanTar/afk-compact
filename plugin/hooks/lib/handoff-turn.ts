@@ -16,6 +16,7 @@ import type { HandoffState } from './helper'
 import { handoffState, handoffTurnClose, handoffTurnOpen } from './helper'
 import { log } from './log'
 import { drawNonce } from './nonce'
+import { underHome } from './platform'
 import { HOUR_MS, clearHalt } from './cont'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
@@ -566,10 +567,10 @@ export async function endHandoffTurn(d: Deps, sid: string, reason: string, answe
   return { kind: 'done' }
 }
 
-/** A path with the home folder as `~` (`@handoff_path@`). */
+/** A path with the home folder as `~` (`@handoff_path@`; on Windows case-insensitive, W-MOD-3, dormant). */
 export async function tilde(d: Deps, path: string): Promise<string> {
   const home = (await d.home())?.replace(/\/+$/, '')
-  if (home && home !== '' && (path === home || path.startsWith(home + '/'))) return '~' + path.slice(home.length)
+  if (home && home !== '' && underHome(path, home)) return '~' + path.slice(home.length)
   return path
 }
 

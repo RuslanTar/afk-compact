@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-12-inner-date",
+ "note": "Tokens whose numbers a date, an lstart and a clock time of the case hold too: no refusal and no move for them, since a number in a date or a clock time is no pid (run.pl pid_scan)",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "steps": [
+  {"name": "the tokens and the times", "write": "$TMP/t", "text": "$FOREIGN_PID{2026} $FOREIGN_PID{21} 2026-10-21T10:00:00+00:00 Wed Oct 21 09:00:00 2026 09:00\n"}
+ ]
+}

@@ -4,21 +4,67 @@
 # given on the command line (files or folders), each case in a fresh temporary HOME
 # with STORE_TEST_MODE=1, and asserts exit codes, stdout, files, log rows and traces.
 #
-# Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--assume-missing LIST]
-#                            <case dir|case.json|cases root>...
+# Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--helper H] [--native-subs LIST]
+#                            [--record DIR] [--assume-missing LIST] <case dir|case.json|cases root>...
+#   --helper H   which helper the staged launcher runs:
+#                  perl    STORE_HELPER=perl: Perl for every call, whatever the routing table says
+#                  native  STORE_HELPER=native: the native helper for every call, never Perl
+#                  stub    a stub native helper (tests/launcher/stub-helper) staged with its
+#                          manifest, STORE_HELPER=native; runs only cases tagged "stub" (default
+#                          folder tests/launcher/stub-cases)
+#                  cmd=<argv prefix>  run this command (words split on spaces, placeholders
+#                          filled, e.g. 'cmd=$STORE' or 'cmd=node /x/store.js') instead of the
+#                          staged launcher, for the steps that call the launcher
+#                Without --helper the launcher's own routing decides (today: Perl for all).
+#   --native-subs LIST  STORE_NATIVE_SUBS for every helper call (test mode): the routing table
+#                for mixed runs
+#   --record DIR call recording, with --plugin naming a test build (tools/build
+#                --test-build; the shipped launcher has no recorder): every helper call writes a
+#                raw capture under DIR, an absolute folder outside every git work tree
+#                (STORE_RECORD_DIR, with the case's $TMP as the recorded tree); DIR/map/<n>.json
+#                holds each case's placeholder values (and LSTART_TZ, the zone of its lstart
+#                texts; PIDS, its pid tokens' values), DIR/calls.tsv one line per helper call
+#                the runner made (tag, recorded or the reason it was not). Not recorded: steps with kill_after_ms (a killed
+#                recorder would orphan the call), calls whose STORE_TEST_CLAUDE_PID names this
+#                runner (the helper may check its parent is the runner; a recorder in between
+#                would change that), the runner's own self-test calls (runner-self-test) and the
+#                calls of a case with "test_stage": false (no-test-stage: its plugin copy holds no
+#                test-stage marker, and the launcher's record mode, as every test switch, needs
+#                one; a test-mode replay could not stand for such a call either). Only
+#                a recorded call's run may write DIR, its launcher in the OS sandbox or not. A
+#                recorded call that leaves a note that it was not recorded (STORE_RECORD_FAULT:
+#                the recorder's fault and its reason, or no perl) has it moved to
+#                DIR/raw/unrecorded-runner-<tag>.json, and a `# call <tag> not recorded` line
+#                says so. A DIR that is a link, not a folder, unmarked and not empty, or holding
+#                an earlier run is refused with exit 2 and left as it was.
 #   --assume-missing LIST  test the runner as another machine sees it: the comma-separated need
-#                tokens (e.g. unix-pid1,ps-lstart) count as missing whatever this machine has,
+#                tokens (e.g. unix-pid1,ps-lstart; an unknown token is refused, exit 255) count as
+#                missing whatever this machine has,
 #                and the token exact-modes makes expected file modes compare the owner write
 #                bit only, as on Git for Windows' noacl mounts. With unix-pid1 the runner reads
 #                no start time for pid 1 ($LSTART1); with symlinks a symlink setup action refuses,
 #                as on Git for Windows. Only the runner's view changes; the helper still sees
 #                this machine.
+#   --known-red OS  whose known_red marks apply: windows or none (default: windows under a
+#                Windows Perl, none elsewhere). A self-test hook (AT-RN-06), as --assume-missing
+#                is: on the Mac, `--known-red windows` shows how a Windows run reports a mark.
+#   --needs-die LIST  a self-test hook (AT-RN-11): the needs check of each comma-separated token
+#                dies, as a docker-image probe child_guard refuses does, so a case shows that such a
+#                case fails with the reason and the run goes on.
+#   --no-sandbox-note  a nested run of this runner (every child run it starts gets it,
+#                @CHILD_RUN_ARGS): the top-level run has said that this host has no OS write sandbox,
+#                so the child does not say it again. Told by an argument, never by an environment
+#                name: every name a child gets is one more for the HOME-GUARD checks of its
+#                environment, which want no STORE_* name in a runner's.
 #
 # Case file (JSON): {"id", "sid"?, "tz"?, "env"?, "path_prepend"?, "needs"?: ["baseline","spec"],
 #   "steps": [step...]}  or the one-step form (argv, stdin, setup, expect, then).
 # Step: {"argv", "stdin" (file in the case dir or tests/fixtures/), "stdin_json", "stdin_text",
 #   "env", "now", "setup": [...], "parallel": N, "kill_after_ms": N (+ "kill_signal", default KILL),
-#   "expect": {...}}
+#   "outlives_step": true (a helper call that leaves a detached process the case's later steps
+#   read, restart respawn's helper: its helper run starts outside the OS write sandbox, as under
+#   bwrap and on Windows, after the outside checks, so reap_marked does not end what it leaves;
+#   any other child of the step stays sandboxed), "expect": {...}}
 # Setup actions: write (text|json|parts|bytes|lines; mode; mtime_ago_s), copy, mkdir, symlink (+ to),
 #   hardlink (+ to: a second name of that file), rename (+ to: a file moved over another),
 #   repo (git recipe), dispatch (record fields + age_s), transcript (rows; boundary/prompt
@@ -29,6 +75,10 @@
 #   in the zone of the step that uses it; lstart_var), $PLUGIN_VERSION, $STORE (the
 #   real path of the staged launcher, $PLUGIN/scripts/$BRAND-store), $LAUNCH_ENV (the restart
 #   launcher's env name; an env name may hold it too), plus every variable a step captured.
+#   $FOREIGN_PID{N} and $DEAD_PID{N}: a pid that means another process, or no process, never the
+#   runner's own (pid_tokens: N unless that collides; a JSON string that is one token alone is a
+#   number); a case with a stand-in process world writes no such pid bare (pid_lint). Not the
+#   scenarios runner's $DEAD_PID (tests/scenarios/README.md: a reaped child's pid, no braces).
 # Additions used by the skills cases (one runner for every layer):
 #   case "tmp_base": "repo"  the case's temp dir sits under the repo's git-ignored tmp/,
 #                            not the system temp folder (the publish lint treats paths
@@ -91,7 +141,10 @@
 #     does not read fails those cases instead of skipping them); "posix-paths" skips under a
 #     Windows Perl, where a drive-letter name (C:/x, C:\x) is an absolute path and no folder
 #     can be named C:, so steps that make or read one in the case folder run on macOS and
-#     Linux only. Not run (a
+#     Linux only, and so do steps that need a drive-form setting read as no absolute path
+#     (Git Bash's perl reads C:\x as /c/x, a Cygwin perl as /cygdrive/c/x). A skipped case's
+#     line, `ok N - id # SKIP needs <a>,<b>`, names only the needs this machine lacks, not the
+#     ones it meets. Not run (a
 #     line `not ok N - id # TODO not run: needs <what> (<why>)`, counted as "not run" in the
 #     summary, never as passed or skipped): "cmd:<name>" while <name> is not on PATH; a case
 #     in a zone (case or step "tz", an env TZ, a builtin's args "tz") whose tz database file
@@ -100,6 +153,9 @@
 #     "repo-tmp-off-temp" while the repo tmp folder (--repo-tmp, else <repo>/tmp), as given or
 #     real, lies under a temp root the helper's sweep treats as temp (/tmp, /var/folders, with or
 #     without /private): a case that needs a "repo" $TMP outside every temp root (RRP-07).
+#   "tmp-off-throwaway" skips while this run's work folder lies under a throwaway folder (/tmp,
+#     <repo>/tmp: tmp_off_throwaway), where a stand-in real home in a case folder is none to
+#     HOME-GUARD (AT-RN-06's TMPDIR and --repo-tmp at or above a home).
 #   "perl-module:<Name>" skips unless this perl loads the module <Name> (Unicode::Normalize is not on
 #     the perl-base floor).
 #   Git for Windows (sitting 4, T1-T6): "symlinks" skips unless symlink() makes a real link, to an
@@ -111,12 +167,187 @@
 #     names NTFS and Git for Windows refuse, such as `*` or a newline) skip under a Windows Perl.
 #     "symlinks" and "long-paths" are probed under a Windows Perl only; elsewhere they count as met.
 #     A symlink setup action that makes no link (a copy) ends the case with that reason.
+#     "drive-root-text" skips under a Windows Perl: a step whose store root in a drive or rooted
+#     form (C:\x, \x) the helper reads through a test seam this runner's guard does not take
+#     (STORE_TEST_OS, STORE_TEST_NO_CYGWIN, a planted perl's own Cygwin sub) or as root-invalid,
+#     while the guard reads it as this host's own path, outside the work dirs, and refuses the
+#     step (Isolate::seam_root takes STORE_TEST_CYGDRIVE alone); on macOS and Linux such a value
+#     is relative text the guard reads in the case folder. "os-sandbox" skips where this host
+#     has no OS write sandbox for the runner's children (Windows; a Linux without bwrap; not macOS).
+#     "msys-perl" is the reverse of these: it skips unless the helper calls run Git for Windows'
+#     MSYS Perl: the runner's $^O is msys and every helper call runs Perl (not_perl_alone: no
+#     --helper other than perl, no --native-subs list, nothing the staged launcher routes
+#     natively), as tools/lib/scenarios.py reads the same token. It is for steps
+#     that check what the Perl helper does only there (cache --bar's ASCII meter outside Windows
+#     Terminal, no WT_SESSION: cache.pl), so on macOS, Linux, a Cygwin or native Windows Perl and
+#     a run with a native or cmd= helper they are not run.
+# Case "known_red": {"windows": {"why": <why Perl fails it there>, "fails": [<regex>, ...]}}: a
+#   case Perl fails on Windows for a known reason (the C:/ git toplevel, Perl's drive-path
+#   limit). The case still runs everywhere; on macOS and Linux the mark does nothing, so it
+#   must pass there. Where the mark applies (--known-red, and only when every helper call runs
+#   Perl: no --helper or --helper perl, no --native-subs list and nothing routed natively by the
+#   staged launcher; a mixed or native run reports the case as a plain failure, as a
+#   scenario's known_red), a case whose every failure line matches one of the `fails` patterns
+#   prints `not ok N - <id> # TODO known red on windows: <why>` with its failure lines and
+#   counts as known red, not failed (exit 0 when nothing else fails); one that fails in any
+#   other way too, or passes, fails (a pass: drop the mark). Each pattern names one failure
+#   line: its step, its kind (stdout lacks, json, rows, a file) and the known symptom in the
+#   output the line quotes (e.g. `handoff mode: private \(not-accepted\)`), never only the step
+#   label. The patterns are tested on the uncut line: a line that quotes output prints it cut
+#   (stdout at 1500 characters in `stdout lacks`, 400 in `stdout differs`, 300 or 200
+#   elsewhere) and keeps the whole output beside the printed form, so a symptom past the cut
+#   still matches and a pattern anchored at the quote's end (`"$`) reads the whole output; a
+#   TODO line the mark matched only past its cut says so under it. A malformed mark fails the
+#   case on every OS, before its needs are read. The same
+#   shape as a scenario's known_red (tools/lib/scenarios.py), with windows the only OS key: the
+#   Mac's allowed failures stay in tools/check KNOWN_RED.
+# Case "mtime_clock": {"real": <why the case reads its file ages on the real clock>}: one clock
+#   per case (clock_mix). A case that pins the helper clock ("now" on the case or on any step,
+#   or a sequence's; STORE_TEST_NOW in the case's or a step's env; a setup "run" action's own now
+#   or env; the handoff_turn_api builtin's args.now; the now or env of a step in the
+#   hook_load_parity builtin's args.steps) and also dates a file from the runner's real clock (a
+#   setup write with "mtime_ago_s", an "age" action, a dispatch or transcript row with "age_s" and
+#   no "ts" in a step with no now on it or the case, also through a setups/ file, the teardown or
+#   the setup list of a hook_load_parity step, whose now is its own: the builtin's case has none)
+#   is refused with a runner error on every OS, before its needs are read (a host
+#   that skips it still says so): the file's age on the case clock then moves with the real
+#   date, and the case passes only until its fixture crosses a cutoff (HT-PR-04 expired
+#   26 days after its pin). Date such a file on the case clock with {"touch": <path>, "at": <ISO>}. The mark
+#   is for a case whose ages are read on the real clock by design (a file the helper's own writes
+#   must look older or newer than, which take the real clock; a lock age the plugin measures with
+#   time()); a mark on a case that does not mix the clocks, or a malformed one, fails the case
+#   too. A pin ahead of the host's clock is refused whatever the mark says ("clock ahead"): every
+#   file a case writes, a plain write too, takes the host's clock, so its age on the case clock
+#   shrinks as the real date nears the pin (HT-TG-02 pinned 2027-06-01 and would have failed about
+#   two weeks before it). Plain writes in a case with a past now stay outside the check: they read as
+#   files from the case clock's future, the same way on every date. A "fixture_setup" name is
+#   read with the case's plain-text vars filled in; in a case with a pin, a name the check still
+#   cannot read (a placeholder only the step fills, a capture say, or no such file) is refused
+#   too, so no setups file runs unchecked there: name the file as it is. A case with no pin is
+#   not refused for it (setup reports a missing file when the step runs). Clock ahead is strict,
+#   with no opt-in: a host whose real clock is behind a case's pin refuses that case outright.
 # Step "needs": the skip tokens above for one step: a step whose needs this machine lacks is not
 #   run (no options, setup or call; `#   not run here: <step> (needs ...)` under the case line,
 #   and a `# steps not run here` count), and the steps after it run as they are
 # Expected file modes (expect files mode): under a Windows Perl whose chmod does not set the
 #   mode stat reads back (Git for Windows' noacl mounts), only the owner write bit is compared,
 #   and the run ends with a `# modes compared by the owner write bit only` count
+# Setup: sha256_text <text> + var: $<var> = the sha256 of the text's UTF-8 bytes (no outside tool)
+# Isolation (an earlier incident: a planted hook run with the real HOME wiped a user's
+#   settings; the rule is tests/helper/Isolate.pm's, shared with the watch driver): this runner
+#   never lends the account's home to anything it runs. Two layers hold it.
+#   The OS write sandbox (macOS sandbox-exec; Linux bwrap where it runs; sandboxed): every child
+#   but a nested run of this runner and its own tools (ps and docker by the absolute path found at
+#   start, canary-baseline) starts inside it, on macOS a helper run too. A helper run is a start
+#   whose argv[0] is, by identity (stat), a launcher this runner staged itself (the run's stage,
+#   the case's manifest or consent copy) or the --helper cmd= program (runs_helper): no name or
+#   word decides it, so a shell that runs a launcher, a case's own launcher copy, a stage_overlay
+#   copy (the case's code) or a stub named like one is no helper run. A sandboxed child may write
+#   files only in its case's own folder (outside a case: the run's work dirs; a helper run the
+#   --record folder too), never in this run's top folder, stage, stub folder, own home or temp
+#   folder, nor in the plugin copies this runner staged in the case folder (the code a helper
+#   run starts), may not ioctl a terminal, opens no socket, runs none of the programs that ask
+#   launchd or another app to act for it (Isolate @NO_EXEC), and starts in its own session: when
+#   it ends, every process it left there is killed (reap; bwrap ends them itself), and so is every
+#   process of its sandbox that left the session (setsid, or a posix_spawn that starts a new
+#   session or group): each sandbox profile holds the run's mark, a file it may not read
+#   (Isolate::sandbox_mark), and after each step reap_marked kills every process of this account
+#   whose sandbox has that mark, so none outlives its step to race a later check or one of this
+#   runner's own writes. A run that a signal ends mid-step (INT, TERM, HUP: from outside, or sent
+#   by a sandboxed child) does the same before its END removes anything (cleanup, reap_left), and
+#   the removal enters each folder by chdir, checked by dev and inode (_rm_tree), so a folder
+#   swapped for a link is never walked. That holds, for those children, what no text rule reads:
+#   a path split across shell code, a stub's or script's body, a link a child makes. On macOS the
+#   profile starts the set-uid ps (which macOS will not start inside a sandbox, and the helper
+#   reads process start times and parents with) out of the sandbox, and nothing else
+#   (Isolate @OUT_EXEC): so the helper runs in it too, and so does every program it starts (perl
+#   as its launcher finds it on a case's PATH, a case's stub, a git hook or core.fsmonitor in a
+#   case's repo, a queue_cmd) and any code its launcher is pointed at ($HELPER_SANDBOXED,
+#   Isolate::helper_in_sandbox). Under bwrap a helper run stays outside (its pid namespace would
+#   hide the pids the helper reads); before each start outside the sandbox, every link in the case
+#   folder must resolve inside the work dirs and the files this runner staged must be as staged
+#   (trusted_guard), and no sandboxed child runs beside a helper run on any OS: a parallel step
+#   that holds a helper run and a sandboxed child is refused before either starts (invoke), since
+#   the child could put a link where a helper outside writes (its trace file) after those checks;
+#   a sandboxed child of an earlier step is gone by then (reap, reap_marked). Windows has no such
+#   sandbox: there the text rule below is the only layer (the helper runs and this runner's own
+#   tools get the outside checks; any other child could write there as it likes, and so could a
+#   program a helper run starts), and this runner says so once on stderr.
+#   The text rule: once its work dir exists it moves its own environment to a temp home (HOME,
+#   USERPROFILE where it can spell it: $RUN_TMP/home; TMPDIR $RUN_TMP/tmp; XDG_CONFIG_HOME goes, as
+#   HOME-GUARD drops every XDG_* name, so a child reads $RUN_TMP/home/.config by its HOME), drops
+#   CLAUDE_CONFIG_DIR, CLAUDECODE and every other CLAUDE_* and ANTHROPIC_* name and every value
+#   that names a path in a real home outside this checkout, and puts a stub `claude` first on PATH
+#   (it appends to $RUN_TMP/stub-bin/claude-called and exits 1), so in-process lib steps and every
+#   util::run child see the temp home too. Every child (helper calls, setup commands, util::run
+#   calls, nested runs of this runner) passes child_guard first: it dies, before anything starts,
+#   when the child would have no HOME (on Windows no USERPROFILE either), or a HOME, USERPROFILE,
+#   XDG_CONFIG_HOME or CLAUDE_CONFIG_DIR with a . or .. part, with any form (as written, or its
+#   real path) outside this run's own work dirs (a case's "$TMP/cfg" is inside them), or that is
+#   a real home or lies in a real home's .claude or .config by identity (stat: letter case and
+#   links do not matter); when a write root it is given lies outside the work dirs or holds a
+#   link out of them: each is read as the helper reads it (`~` from the child's HOME, a relative
+#   one against its cwd, `..` by text) from every place the helper reads one (Isolate's
+#   write_roots: the helper's dir options as CLAUDE_PLUGIN_OPTION_<KEY>, as any flag spelling,
+#   `--f v` or `--f=v`, in the settings file and as the manifest's default, its file options there
+#   held by the real-home rule;
+#   CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_RECORD_NOTE (a file the launcher
+#   makes in test mode), STORE_RECORD_FAULT (one the recorder makes), GIT_DIR, GIT_WORK_TREE and
+#   git's other repository places; --to, --out, --dir); when its cwd lies in a repository whose
+#   gitfile, commondir, core.worktree or include.path leads out of them; when any other env value
+#   (PATH's own folders are read, not written), argv word (either one relative read from the cwd
+#   as the helper reads a path, a piece
+#   after `=`, `,`, a quote or a blank too) or cwd names a path in a real home outside the work dirs
+#   and the read-only checkout, fixtures, --plugin tree and --helper cmd= words; and when argv
+#   starts the real Claude Code binary, has a first claude on PATH that is the real one (or no stub
+#   outside the work dirs), or names in any env value, PATH part or argv word (a relative one read
+#   from the cwd) a path in a real home's .claude or .config, unless the case needs "claude" (then
+#   the real-home rule for other values is off too; the write roots still hold). $CLAUDE_BIN is
+#   filled only for a case or step that needs "claude". On MSYS a helper call gets USERPROFILE, the
+#   Windows spelling of its HOME, and a drive-form value (C:\x) is read in its POSIX spelling (one
+#   with none is refused). Paths are compared by their real path too (every link on the way
+#   followed, a dangling one as well): a link under a child's HOME, USERPROFILE, XDG_CONFIG_HOME or
+#   CLAUDE_CONFIG_DIR (HOME/.claude to a real .claude) must resolve inside the work dirs, and so
+#   must any env value, PATH part, argv word or cwd that lies in them by its text. This is a text
+#   rule: it reads env values, argv words and the helper's settings and manifest files, not shell
+#   code or a script's body, so it alone does not hold a child that builds a path at run time.
+#   A case's vars, captures and setup vars never set this runner's own names (%OWN_VARS: $TMP,
+#   $PLUGIN, $STORE and the rest).
+#   This runner's own writes hold the same rule (write_guard, link_guard: Isolate's path_problems
+#   and link_problems): every path a setup step writes, makes, copies or appends to, touches or
+#   ages (write, copy, append, mkdir, stub, touch, age, bigfile, transcript, tempfiles, repo,
+#   repo_fixture, dispatch, paths, a git step's cwd and each -C, --git-dir, --work-tree and
+#   -c core.worktree it gives), the options' settings.json, a stage overlay and every lib-step
+#   argument that names a path (a nested value too; all but the read-only ones lib_nowrite lists)
+#   must be absolute and lie in the work dirs by its text and its real path, and a symlink step's
+#   own place and its target must too, so a link out of them is refused when it is made and when
+#   a write would go through it. A file write opens without following a link at its last part
+#   and is checked after the open to be the file at its real path in the work dirs
+#   (open_guarded); a regular file with more than one name (st_nlink > 1) is written through, by
+#   a setup step or as a child's write root or under one, only when every one of its names lies
+#   in the work dirs (Isolate's hardlink_problems: a hard link to a real file passes every link
+#   check, so it is refused, while a file the run linked inside them, the helper's link() lock
+#   fallback, passes), and the tree checks of a home, a write root and the case folder report one
+#   too; a child's output files are opened without following one either. A setup git
+#   command finds no repository above the work dirs (GIT_CEILING_DIRECTORIES) and none they lead
+#   out to (Isolate::git_problems). --record refuses a real home and a folder in a real .claude or
+#   .config, and the files this runner writes there itself (map/<n>.json, calls.tsv) go through
+#   open_guarded with that folder as the root (record_write), since a helper run may write there.
+#   Setup writes are held per path (above). A lib step runs this runner's own code and the
+#   helper's library in-process, outside the OS sandbox, so it gets what a start outside the
+#   sandbox gets, before anything of it runs (inproc_guard): every link in the case folder and
+#   the --record folder resolves inside the work dirs, no file there has a name outside them, and
+#   the staged files are as staged; a folder there that cannot be listed (a sandboxed step's
+#   chmod 0300) is refused too, since a link in it would go unseen. Every path argument of a lib
+#   step lies in its own case folder (lib_arg_guard), never in another case's (a failed case's
+#   folder stays for the rest of the run), so the folder checked is the one its code writes in.
+#   A link or hard link an earlier sandboxed step left there (or, with no sandbox, any earlier
+#   child) is so never written through, whichever file the step's code opens. The files a lib
+#   step's own code writes go through write_text, open_guarded or write_guard as well. The lib
+#   step child_guard (in AT-RN-runner-hygiene) shows each form refused, and, where the sandbox
+#   runs, each text-blind form kept from writing outside; AT-RN-08 plants a link for a lib step
+#   to write through (one a log append follows, one a child run's output goes to), one inside
+#   a folder no one can list, and one in an earlier failed case's folder that a later case's lib step names.
 #   builtin hook_lazy_audit {}: main.pl's per-event library sets (the staged copy) hold every library whose
 #     package variables or `defined &` guards a loaded library, the watcher or the event's path in
 #     cmd/hook.pl refers to (T-12)
@@ -152,6 +383,8 @@ use File::Basename ();
 use Cwd ();
 use POSIX ();
 use Fcntl qw(O_WRONLY O_CREAT O_TRUNC);
+# a link at a path this runner opens for writing is not followed, where the OS has the flag
+use constant NOFOLLOW => eval { Fcntl::O_NOFOLLOW() } // 0;
 
 my $HERE;
 BEGIN { $HERE = File::Basename::dirname(Cwd::abs_path(__FILE__)) }
@@ -163,6 +396,8 @@ require "util.pm";
 { no warnings "once"; $testgate::IN_PROCESS = 1 }
 require "jsonc.pm";
 require "sha.pm";
+# before anything changes %ENV: it reads the real homes and Claude Code binaries as it loads
+require "$HERE/Isolate.pm";
 
 # HOME-GUARD (0.1.2): a kit test elsewhere ran a planted hook with the real HOME and wiped
 # ~/.claude/settings.json to "{}" (lib/settings_write.pm writes
@@ -203,7 +438,14 @@ binmode(STDERR, ':encoding(UTF-8)');
 # HUP) cleans up the same way in END. Only this process cleans: forked children never do.
 # A kept work dir keeps no test-stage marker (strip_stage_marks): its staged copies are for a look only.
 my $OWNER_PID = $$;
+# the homes this runner must never lend to a child: the HOME (and USERPROFILE) it started with
+# and the account's own home (Isolate.pm, read as it loaded)
+our @REAL_HOMES = do { no warnings q(once); @Isolate::REAL_HOMES };
+# a case that needs "claude" may start the real Claude Code binary (run_case sets it)
+our $CASE_CLAUDE = 0;
 my ($RUN_TMP, $REPO_TMP, $SHORT_TMP, $CLEANED, @FAILED_DIRS, %KIDS);
+# the sandboxed children still to reap (spawn, reap): pid => 1
+our %SESSIONS;
 # R6: a stdout byte cap (stdout_max_bytes) of a case outside the repo's
 # tmp/ counts each of its $TMP paths as this many bytes: the length of a case folder under macOS's
 # default temp folder (/private/var/folders/<2>/<30>/T/store-h-<pid>-<6 hex>/c<N>, 77 to 82
@@ -215,13 +457,41 @@ my ($RUN_TMP, $REPO_TMP, $SHORT_TMP, $CLEANED, @FAILED_DIRS, %KIDS);
 # "tmp_norm": false and is measured as it is: with $TMP counted at 82 bytes, a short $TMP (about
 # 27 bytes on the Linux rows) put a reply trimmed to its real 3,072 B over the cap.
 our $TMP_REF_BYTES = 82;
-my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $FIXTURES_DIR, @ARGS);
-# --assume-missing tokens; owner-write-bit mode compares made (noacl_modes), for the summary line
+my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $REPO_TMP_GIVEN, $FIXTURES_DIR, @ARGS);
+my ($HELPER, $NATIVE_SUBS);
+# sandbox_note: set once this process has said the host has no OS write sandbox, or was told
+# (--no-sandbox-note) that its top-level run did; a variable of this process, never an
+# environment name (drop_env took every STORE_* name, and the HOME-GUARD checks of a runner's
+# environment, runner_env and home_guard's, refuse one there)
+our $SANDBOX_NOTED;
+# the words a child run of this runner gets after run.pl, before its own: the top-level run has
+# given the sandbox note (sandbox_note)
+our @CHILD_RUN_ARGS = ('--no-sandbox-note');
+# the notes of the case in flight (case_note) while $NOTES_HELD, and that case's `N - id`
+our ($NOTES_HELD, @CASE_NOTES, $CASE_IN_FLIGHT);
+# --record's folder and the helper calls this run made (tag, state); our: the record-root self-test
+# (record_root_plants) gives both its own for a moment
+our ($RECORD, @CALLS);
+# a reason the helper calls invoke() makes are not recorded (not-recorded:<reason>): set (local) by
+# a runner self-test whose calls test the runner, not the helper's contract
+our $CALLS_NOT_RECORDED;
 my %ASSUME_MISSING;
+my %NEEDS_DIE;
+my $KNOWN_RED_OS;
+# owner-write-bit mode compares made (noacl_modes), for the `# modes compared` summary line
 my $NOACL_CHECKS = 0;
 $SIG{$_} = sub { exit 130 } for qw(INT TERM HUP);
+# the temp root this runner started with (its work dir's parent: R5; children get a temp root in
+# the work dir)
+my $SYS_TMPDIR = $ENV{TMPDIR};
 END {
     my $code = $?;
+    # a run stopped in a case (a signal: exit 130) prints the notes that case held for its case
+    # line, which never comes, under a run-level line that names the case
+    if (defined $OWNER_PID && $$ == $OWNER_PID && $NOTES_HELD && @CASE_NOTES) {
+        print "# stopped in case $CASE_IN_FLIGHT; its notes so far:\n", @CASE_NOTES;
+        @CASE_NOTES = ();
+    }
     cleanup() if defined $OWNER_PID && $$ == $OWNER_PID;
     $? = $code;
 }
@@ -231,28 +501,117 @@ while (@ARGV) {
     if ($a eq '--filter') { $FILTER = shift @ARGV; next }
     if ($a eq '--keep') { $KEEP = 1; next }
     if ($a eq '-v') { $VERBOSE = 1; next }
+    if ($a eq '--no-sandbox-note') { $SANDBOX_NOTED = 1; next }
     # Self-test hooks (AT-RN-04, AT-RN-05): stage another plugin tree; use another folder
     # in place of <repo>/tmp for tmp_base "repo" cases.
     if ($a eq '--plugin') { $PLUGIN_SRC = shift @ARGV; next }
-    if ($a eq '--repo-tmp') { $REPO_TMP_BASE = shift @ARGV; next }
+    if ($a eq '--repo-tmp') { $REPO_TMP_BASE = shift @ARGV; $REPO_TMP_GIVEN = 1; next }
     # Check a fixture set before it merges: read tests/fixtures/ from DIR (an export of
     # that branch's tests/fixtures), for "fixture:" needs, $FIX, $FIXTURES, stdin and copy sources.
     if ($a eq '--fixtures') { $FIXTURES_DIR = Cwd::abs_path(shift @ARGV); next }
+    if ($a eq '--helper') { $HELPER = shift @ARGV; next }
+    if ($a eq '--native-subs') { $NATIVE_SUBS = shift @ARGV; next }
+    if ($a eq '--record') { $RECORD = shift @ARGV; next }
     if ($a eq '--assume-missing') { $ASSUME_MISSING{$_} = 1 for grep { length } split /,/, (shift @ARGV // ''); next }
+    if ($a eq '--known-red') { $KNOWN_RED_OS = shift @ARGV // ''; next }
+    if ($a eq '--needs-die') { $NEEDS_DIE{$_} = 1 for grep { length } split /,/, (shift @ARGV // ''); next }
     push @ARGS, $a;
 }
+die "run.pl: --known-red is windows or none\n" if defined $KNOWN_RED_OS && $KNOWN_RED_OS !~ /\A(?:windows|none)\z/;
+# --assume-missing takes the need tokens missing_needs and the case check read (a case's unknown
+# token counts as met, so a stale or misspelt one here would test nothing: refused instead)
+our @NEED_TOKENS = qw(baseline claude docker darwin corpus types nocase-fs posix-paths unix-pid1 ps-lstart symlinks
+                      exact-modes long-paths unix-os posix-names nonroot repo-tmp-off-temp drive-root-text os-sandbox
+                      msys-perl tmp-off-throwaway);
+for my $t (sort keys %ASSUME_MISSING) {
+    next if grep({ $_ eq $t } @NEED_TOKENS) || $t =~ /\A(?:docker-image|docker-image-any|perl-module|fixture):./;
+    die "run.pl: --assume-missing: $t is no need token (" . join(', ', @NEED_TOKENS) . ", docker-image:<name>, docker-image-any:<a|b>, perl-module:<name>, fixture:<path>)\n";
+}
+die "run.pl: --helper is perl, native, stub or cmd=<argv prefix>\n"
+    if defined $HELPER && $HELPER !~ /\A(?:perl|native|stub|cmd=\S.*)\z/s;
+# refuse_record(text): a --record folder this run must not use; exit 2 (not die, whose exit
+# status is whatever errno happens to be).
+sub refuse_record { print STDERR "run.pl: --record $_[0]\n"; exit 2 }
+if (defined $RECORD) {
+    # The recorder writes only into a folder that is new, empty or marked (.store-record-dir):
+    # this runner marks its own folder before it adds map/ there. Never a real home, nor a folder
+    # in a real home's .claude or .config (by identity of each folder up, as written and by its
+    # real path): `--record ~/.claude/rec` is refused before anything is made.
+    {
+        my $rp = $RECORD =~ m{\A/} ? $RECORD : (Cwd::getcwd() // '.') . "/$RECORD";
+        for my $form ($rp, Isolate::real_path($rp) // ()) {
+            refuse_record("$RECORD is a real home") if Isolate::is_real_home($form);
+            my $c = Isolate::_in_real_config($form);
+            refuse_record("$RECORD lies in the real $c") if defined $c;
+        }
+    }
+    my $mark = "$RECORD/.store-record-dir";
+    if (-e $RECORD) {
+        refuse_record("$RECORD is a link or not a folder") if -l $RECORD || !-d $RECORD;
+        opendir(my $dh, $RECORD) or refuse_record("$RECORD: $!");
+        my @e = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
+        closedir $dh;
+        refuse_record("$RECORD is not empty and has no .store-record-dir mark") if @e && !(-f $mark && !-l $mark);
+        # A second run into the same folder would replace map/<n>.json and calls.tsv while the
+        # first run's raw captures stay, and the converter would read them with the wrong map.
+        for my $sub ('raw', 'map') {
+            next unless -d "$RECORD/$sub";
+            opendir(my $sh, "$RECORD/$sub") or refuse_record("$RECORD/$sub: $!");
+            my @f = grep { /\.json\z/ } readdir $sh;
+            closedir $sh;
+            refuse_record("$RECORD already holds an earlier run ($sub/ is not empty): use a new folder") if @f;
+        }
+        refuse_record("$RECORD already holds an earlier run (calls.tsv): use a new folder") if -e "$RECORD/calls.tsv";
+    }
+    util::mkdir_p($RECORD);
+    util::write_atomic($mark, "raw captures of the call recorder (tests/helper/run.pl --record)\n", 0600) unless -f $mark;
+    util::mkdir_p("$RECORD/map");
+    $RECORD = Cwd::abs_path($RECORD);
+    # a helper run may write here (its recorder's raw captures): a writable root, pinned
+    Isolate::pin_root($RECORD);
+}
+@ARGS = ("$HERE/../launcher/stub-cases") if !@ARGS && ($HELPER // '') eq 'stub';
 @ARGS = ("$HERE/cases") unless @ARGS;
 $REPO_TMP_BASE //= "$REPO/tmp";
 $FIXTURES_DIR //= "$REPO/tests/fixtures";
-$REPO_TMP_BASE =~ s{/+$}{};
+# a trailing slash goes, never the first character: `/` and `//` stay a folder above every home
+$REPO_TMP_BASE =~ s{(?<=.)/+\z}{};
+# A --repo-tmp folder (the Windows kit's w/rt, tools/check BT-02's outer tmp/: a folder outside
+# this checkout, under the user's home when the checkout is) is where this run makes its
+# tmp_base "repo" work dir: pinned when that is made (repo_tmp), and named by a child as the
+# read-only checkout is (readonly_roots: git's GIT_CEILING_DIRECTORIES is its real path, and a
+# nested run gets it as its --repo-tmp word), never a write root itself. So it is refused before
+# anything is made when it is a link, a real home, in a real .claude or .config, or holds a real
+# home (Isolate::work_base_problems): naming it must not open the real-home rule. It is checked,
+# made and pinned in one spelling, the one given: an empty one, and one with a `.` or `..` part
+# (which the OS reads from a link's target, not by text), are refused too. A relative one is read
+# against the cwd (a physical path). The default, <repo>/tmp, lies in the checkout and keeps
+# that rule.
+homeguard::add_throwaway("$REPO/tmp");
+if ($REPO_TMP_GIVEN) {
+    $REPO_TMP_BASE = (Cwd::getcwd() // '/') . "/$REPO_TMP_BASE"
+        unless $REPO_TMP_BASE eq '' || $REPO_TMP_BASE =~ m{\A/} || $REPO_TMP_BASE =~ m{\A[A-Za-z]:[\\/]};
+    # HOME-GUARD's rule first (its message is the one AT-RN-06 reads), then Isolate's
+    eval { homeguard::add_temp_root($REPO_TMP_BASE); 1 } or do { print STDERR $@; exit 2 };
+    refuse_repo_tmp($REPO_TMP_BASE);
+    # no `.` or `..` part is left: only doubled slashes go
+    $REPO_TMP_BASE = Isolate::_lexnorm($REPO_TMP_BASE) if $REPO_TMP_BASE =~ m{\A/};
+}
+# refuse_repo_tmp(dir): exit 2 (as refuse_record) when dir may not be a --repo-tmp folder
+sub refuse_repo_tmp {
+    my ($d) = @_;
+    my $why = Isolate::work_base_problems($d);
+    return unless @$why;
+    print STDERR "run.pl: --repo-tmp refused: " . join('; ', @$why) . "\n";
+    exit 2;
+}
 # HOME-GUARD: a case's HOME and CLAUDE_CONFIG_DIR may also lie under the repo's tmp/ (tmp_base
-# "repo"; --repo-tmp), beside the system temp folder as given at start and /tmp; one at or under a
-# real config or state folder or at or above a real home ends the run, exit 2, before anything is
-# written there
+# "repo"; --repo-tmp), beside the start TMPDIR, /tmp and the host's (homeguard::HOST_TEMP); one
+# at or under a real config or state folder or at or above a real home ends the run, exit 2,
+# before anything is written there
 # (a home under the repo's own tmp/ is a case HOME of an outer run, a throwaway one: a child run
 # of a case under tmp/ adds tmp/ as a temp root over it)
-homeguard::add_throwaway("$REPO/tmp");
-eval { homeguard::add_temp_root($REPO_TMP_BASE); 1 } or do { print STDERR $@; exit 2 };
+eval { homeguard::add_temp_root($REPO_TMP_BASE); 1 } or do { print STDERR $@; exit 2 } unless $REPO_TMP_GIVEN;
 
 my ($BRAND, $MARKETPLACE) = do { my $b = jsonc::decode(util::read_file("$REPO/brand.json")); ($b->{name}, $b->{marketplace} // $b->{name}) };
 # The launcher folder: one constant, as in tools/build, deps.ts and ctx.pm.
@@ -278,13 +637,34 @@ sub find_claude_bin {
 }
 
 # ---------------------------------------------------------------- staging
+# work_dir(base) -> a new store-h-<pid>-<6 hex> folder under base. The pid part is always 5
+# digits (zero-padded; a longer pid keeps its last 5), so $TMP, $PLUGIN and every path under
+# them have one length whatever pid this run got: recordings and replays pad paths to the
+# recorded length (tests/golden/FORMAT.md 'Reference pair'), and a 4-digit pid used to make
+# them a byte shorter. The hex part keeps two runs apart.
+sub work_dir {
+    my ($base) = @_;
+    my $d;
+    do { $d = "$base/store-h-" . sprintf('%05d', $$ % 100000) . '-' . util::rand_hex(6) } while -e $d;
+    util::mkdir_p($d);
+    # a writable root of this run: pinned (Isolate::pin_root), so a check of a path in it refuses
+    # once it is no longer the folder made here
+    Isolate::pin_root($d);
+    return $d;
+}
 $RUN_TMP = do {
     my $base = $ENV{TMPDIR} && -d $ENV{TMPDIR} ? $ENV{TMPDIR} : '/tmp';
     $base =~ s{/+$}{};
-    my $d = "$base/store-h-" . $$ . '-' . util::rand_hex(6);
-    util::mkdir_p($d);
-    $d;
+    work_dir($base);
 };
+our $SANDBOX = sandbox_note();
+# the helper runs in the OS write sandbox too where the profile can start its set-uid ps out of it
+# (macOS; Isolate::helper_in_sandbox): then only this runner's own tools run outside it
+our $HELPER_SANDBOXED = $SANDBOX eq 'none' ? 0 : Isolate::helper_in_sandbox();
+# this runner's own tools, found once by absolute path before any child runs (never on PATH,
+# whose first folder, stub-bin, lies in the work dir): ps, and the docker client
+our $PS = (grep { -f && -x } '/bin/ps', '/usr/bin/ps')[0] // 'ps';
+our $DOCKER = util::which('docker');
 # HOME-GUARD: from here on the runner's own HOME is a temp folder of its run dir and no
 # CLAUDE_CONFIG_DIR is set (drop_env took it), so a child started outside a case (staging, a needs
 # check) and any helper code run in-process get no real home either; run_case gives each case its
@@ -296,25 +676,273 @@ $ENV{HOME} = "$RUN_TMP/home";
 # socket off) would skip the docker-image cases. The endpoint of the context named there is read
 # once, now, and every child (docker, a child run of this runner) gets it as DOCKER_HOST.
 # A DOCKER_HOST given wins, and with a DOCKER_CONFIG given the children read that folder
-# themselves; a DOCKER_CONTEXT resolved here goes (the temp HOME holds no context).
+# themselves; a DOCKER_CONTEXT resolved here goes (the temp HOME holds no context). Read once the
+# runner's own environment is isolated (isolate_runner: the stub claude first on PATH), since the
+# docker client starts through child_guard like every other child.
+isolate_runner();
 if (!(defined $ENV{DOCKER_HOST} && $ENV{DOCKER_HOST} ne '') && !defined $ENV{DOCKER_CONFIG}) {
-    my $h = docker_endpoint($DOCKER_CONFIG_DIR, util::which('docker'));
+    my $h = docker_endpoint($DOCKER_CONFIG_DIR, $DOCKER);
     if ($h ne '') { $ENV{DOCKER_HOST} = $h; delete $ENV{DOCKER_CONTEXT} }
+}
+# the run's sandbox mark (Isolate::sandbox_mark, in the stub folder no sandboxed child may write):
+# reap_marked kills, after each step, every process whose sandbox has it
+our $SANDBOX_MARK = $SANDBOX eq 'sandbox-exec' ? Isolate::sandbox_mark("$RUN_TMP/stub-bin") : undef;
+# the case in flight (run_case): its folder, the only one its sandboxed children may write
+# (sandboxed), and the launchers this runner staged for it (runs_helper)
+our ($CASE_TMP, %CASE_LAUNCHERS, @CASE_RO);
+# this runner's own placeholder names (run_case): a case's vars, captures and setup vars never set one
+our %OWN_VARS = map { $_ => 1 } qw(TMP HOME SID SID8 PLUGIN FIX CASE BRAND HOST CLAUDE_BIN LSTART1 TYPES RUNNER_PID
+                                    RUNNER_LSTART STORE PLUGIN_VERSION ROOT WATCH DISP TODAY FIXTURES SECRET);
+sub own_var { my ($k) = @_; die "run.pl: a case may not set this runner's own name \$$k\n" if defined $k && $OWN_VARS{$k}; return $k }
+# the pid tokens $FOREIGN_PID{N} and $DEAD_PID{N} (pid_tokens, by subst); no process has a pid at
+# or above $PID_CEIL: Linux's PID_MAX_LIMIT and the ceiling of a Cygwin pid (lib/identity.pm
+# $CYG_MAX_PID, which a Cygwin pseudo-pid of a Windows process passes), so a bare number there names
+# no process on any host and pid_lint lets it stand, as 0 and 1; the stand-in tables pid_lint reads
+our $PID_TOKEN_RE = qr/\$(FOREIGN|DEAD)_PID\{([1-9][0-9]{0,8})\}/;
+our $PID_CEIL = 4194304;
+our %PID_TABLE_SEAMS = (STORE_TEST_WINPIDS => 'winpids', STORE_TEST_PS_W => 'ps -W', STORE_TEST_PROC => 'ptable',
+                        STORE_TEST_PROC_STARTS => 'starts');
+# the seams that make a case's process world a stand-in one: kill 0 and the runner's own pid key
+# it (a stand-in /proc, the winpid map, the ps -W listing). Alone, STORE_TEST_PROC (a process table
+# walked from STORE_TEST_CLAUDE_PID, RS-21-29) does not; in such a world its rows are linted.
+# STORE_TEST_PROC_STARTS (a start-time table that replaces every read, the runner's own pid read
+# from its `$RUNNER_PID <start>` row, V013-VS-08) is no world either, but its rows are linted in
+# any case that sets it: the last row of a pid wins (identity::start_epochs), so a bare row that is
+# the runner's pid would replace the runner's own start (and the runner's row the bare one's)
+our @PID_WORLD_SEAMS = qw(STORE_TEST_PROC_ROOT STORE_TEST_WINPIDS STORE_TEST_PS_W);
+our $PID_STARTS_SEAM = 'STORE_TEST_PROC_STARTS';
+# a date or clock time, whose numbers are no pids (pid_scan): an ISO date with its time and zone, an
+# lstart (`Wed Oct 21 09:00:00 2026`), a clock time (`09:00:00`, `09:00`)
+our $PID_TIME_RE = qr/(?<![0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?(?![0-9])
+                      |\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[ ]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[ ]+[0-9]{1,2}[ ]+[0-9]{1,2}:[0-9]{2}:[0-9]{2}[ ]+[0-9]{4}(?![0-9])
+                      |(?<![0-9:])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![0-9:])/x;
+# a name whose value is a pid: pid, ppid, claude_pid, CLAUDE_PID, STORE_TEST_PPID, holder_pid
+our $PID_KEY_RE = qr/\A(?:[A-Za-z0-9]+_)*p?pid\z/i;
+# a $DEAD_PID value is never in the three windows of $PID_NEAR pids above the runner's own pid,
+# above the highest pid it has spawned and above the last one: where its coming children land on a
+# host that hands out pids in rising order, or after a wrap (liveness is read once, as the case
+# starts); spawn keeps the two. $PID_SELF: the runner's pid for pid_tokens, undef for $$ (only the
+# pid_window builtin sets it, local, to lay out a host it does not run on)
+our $PID_NEAR = 4096;
+our $PID_SELF;
+our ($PID_HIGH, $PID_LAST) = (0, 0);
+
+# sandbox_note() -> the OS write sandbox this host has for this runner's children (the
+# Isolation note: macOS sandbox-exec, Linux bwrap where it runs), else 'none': then the text rule
+# is the only layer, and a top-level run says so once on stderr ($SANDBOX_NOTED: a child run, told
+# by --no-sandbox-note, says nothing). It writes no environment name: one set here, after
+# drop_env, would stay in this runner's environment and every child's.
+sub sandbox_note {
+    my $k = Isolate::sandbox_kind();
+    return $k if defined $k;
+    print STDERR "run.pl: no OS write sandbox on this host ($^O): the text rule (tests/helper/Isolate.pm) is the only isolation layer\n"
+        unless $SANDBOX_NOTED++;
+    return 'none';
+}
+
+# sandboxed(argv, record => 1) -> argv in the OS write sandbox, writable only in this run's work
+# dirs (as it is where the host has none). Every child but a nested run of this runner and this
+# runner's own tools (ps, docker, canary-baseline) starts so, and on macOS a helper run too
+# ($HELPER_SANDBOXED: its profile starts the set-uid ps out of the sandbox, which macOS will not
+# start inside one); under bwrap a helper run stays outside (its pid namespace would hide the
+# pids the helper reads).
+#
+# What a sandboxed child may write: the folder of the case in flight alone ($CASE_TMP; outside a
+# case this run's work dirs), never this run's top folder, its stage, stub folder, own home and
+# temp folder, and in its case folder never the plugin copies this runner staged there
+# (@CASE_RO): code a helper run starts. The stub claude's call mark stays writable (data only).
+# The run of a call this runner records (record => 1: invoke gave it STORE_RECORD_DIR) may write
+# the --record folder too (its recorder's raw captures and blobs), whichever launcher it starts
+# (a staged one, or a case's stage_overlay copy, which is the case's code); no other run may: a
+# helper call not recorded (kill, runner-parent, a self-test's) and every other child of a case
+# get the case folder alone (record_root_plants).
+sub sandboxed {
+    my ($argv, %o) = @_;
+    return $argv if $SANDBOX eq 'none';
+    return Isolate::sandbox_argv($argv, [@{ sandbox_roots() }, ($o{record} && defined $RECORD ? ($RECORD) : ())],
+                                 readonly => [@CASE_RO, map { "$RUN_TMP/$_" } qw(stage stub-bin home tmp)],
+                                 marks => ["$RUN_TMP/stub-bin/claude-called"], mark => $SANDBOX_MARK);
+}
+sub sandbox_roots { return defined $CASE_TMP ? [$CASE_TMP] : work_roots() }
+
+# runs_helper(argv) -> 1 when argv starts a launcher this runner staged itself (the run's stage,
+# a manifest or consent copy it made for the case: %CASE_LAUNCHERS), by identity (stat: its
+# real file) of argv[0] alone, or the --helper cmd= program: such a start runs outside the OS
+# sandbox (macOS will not start the set-uid ps inside one). No text decides it: a word that
+# names a launcher, a case's own launcher copy or a stub named like one runs in the sandbox.
+our %STAGED_LAUNCHERS;
+sub runs_helper {
+    my ($argv) = @_;
+    my $a0 = $argv->[0];
+    return 0 unless defined $a0 && $a0 =~ m{/};
+    my $id = Isolate::_id($a0);
+    return defined $id && ($STAGED_LAUNCHERS{$id} || $CASE_LAUNCHERS{$id}) ? 1 : 0;
+}
+sub launcher_ids {
+    my ($root) = @_;
+    my %ids;
+    for my $f ("$root/$LAUNCHER_DIR/$BRAND-store", "$root/$LAUNCHER_DIR/$BRAND-store.exe") {
+        my $id = -f $f ? Isolate::_id($f) : undef;
+        $ids{$id} = $f if defined $id;
+    }
+    return %ids;
+}
+
+# trusted_state() -> a text that changes when any file of the trees this runner staged (its stage,
+# the case's own staged copies) changes (path, inode, size, mode, mtime): checked before each
+# start outside the sandbox, so code changed there by any route fails the run.
+our ($TRUSTED_STATE, @TRUSTED_TREES);
+sub trusted_state {
+    my @out;
+    my @todo = grep { -d } @TRUSTED_TREES, @CASE_RO;
+    while (defined(my $d = shift @todo)) {
+        opendir(my $dh, $d) or next;
+        for my $e (sort grep { $_ ne '.' && $_ ne '..' } readdir $dh) {
+            my $p = "$d/$e";
+            next if $p eq "$RUN_TMP/stub-bin/claude-called";
+            my @s = lstat $p or next;
+            push @out, join(' ', $p, @s[1, 2, 7, 9]);
+            push @todo, $p if -d _;
+        }
+        closedir $dh;
+    }
+    return join("\n", @out);
+}
+sub trusted_guard {
+    my ($what) = @_;
+    return unless defined $TRUSTED_STATE;
+    die "run.pl: refused to start $what: a file this runner staged changed since it was staged\n" if trusted_state() ne $TRUSTED_STATE;
+}
+
+# isolate_runner(): this process's own environment as every child and in-process step gets it
+# (the Isolation note at the top): a temp home in the run's work dir, no CLAUDE_* / ANTHROPIC_*
+# name, a stub claude first on PATH. Then child_guard holds for %ENV itself.
+sub isolate_runner {
+    # no_xdg: HOME-GUARD (homeguard::drop_env) passes no XDG_* name to a child, and AT-RN-08's
+    # inner case checks that; the temp home's .config is still the one a child reads (by HOME)
+    Isolate::isolate_env($RUN_TMP, readonly => readonly_roots(), own_tmp => 1, no_xdg => 1);
+    child_guard(\%ENV, 'run.pl itself');
+}
+
+# readonly_roots() -> the folders a child may name in a real home besides the work dirs (the
+# real-home rule): this checkout, the fixtures read (--fixtures), the plugin tree staged
+# (--plugin), a --repo-tmp folder (refuse_repo_tmp: the work dir in it is a work dir, the folder
+# itself is only named) and the words of a --helper cmd= prefix (a native binary built
+# elsewhere). Read only: a write root there is still refused.
+sub readonly_roots {
+    my @r = ($REPO, $FIXTURES_DIR, (defined $PLUGIN_SRC ? Cwd::abs_path($PLUGIN_SRC) // $PLUGIN_SRC : ()),
+             ($REPO_TMP_GIVEN ? ($REPO_TMP_BASE) : ()));
+    push @r, grep { m{\A/} } split / /, substr($HELPER, 4) if defined $HELPER && $HELPER =~ /\Acmd=/;
+    return [grep { defined && $_ ne '' } @r];
+}
+
+# child_guard(env, what, argv, cwd): dies before a child with env and argv starts when it would
+# see a real home or start the real Claude Code binary (the Isolation note; Isolate::problems).
+# outside => 1: the child starts outside the OS sandbox (a helper run, this runner's own tools):
+# then every link in the folders a sandboxed child could write (sandbox_roots) must resolve
+# inside the work dirs too, and the files this runner staged must be as it staged them.
+sub child_guard {
+    my ($env, $what, $argv, $cwd, %o) = @_;
+    my $why = Isolate::problems($env, [grep { defined } $RUN_TMP, $REPO_TMP, $SHORT_TMP, $RECORD], $argv, $cwd, allow_claude => $CASE_CLAUDE,
+                                readonly => readonly_roots(), ($o{outside} ? (trees => sandbox_roots()) : ()));
+    die "run.pl: refused to start $what: " . join('; ', @$why) . "\n" if @$why;
+    trusted_guard($what) if $o{outside};
+    return 1;
+}
+
+# inproc_guard(what): before a lib step (builtin), which runs this runner's own code and the
+# helper's library in-process, outside the OS sandbox, and writes in the case folder (log::append,
+# a child run's output file, the fixtures a step makes, a library's own files): the checks of any
+# start outside the sandbox (child_guard's outside => 1). Every link in the folders a sandboxed
+# child could write (sandbox_roots: the case folder; and the --record folder) resolves inside the
+# work dirs, no file there has a name outside them (Isolate::tree_problems: a hard link to a real
+# file), and the files this runner staged are as it staged them (trusted_guard). Nothing else runs
+# while a lib step starts (every sandboxed child of an earlier step was reaped when its step
+# ended), so what this check sees is what the step's writes meet; the files the step's own code
+# opens go through open_guarded or write_guard as well.
+sub inproc_guard {
+    my ($what) = @_;
+    my $roots = [grep { defined } $RUN_TMP, $REPO_TMP, $SHORT_TMP, $RECORD];
+    my @why;
+    for my $t (grep { defined && -d } @{ sandbox_roots() }, $RECORD) {
+        push @why, map { "in the work dirs: $_" } @{ Isolate::tree_problems($t, $roots, 200000) };
+    }
+    die "run.pl: refused to run $what: " . join('; ', @why) . "\n" if @why;
+    trusted_guard($what);
+    return 1;
+}
+
+# is_real_home(path) -> 1 when path is a real home (as written, or the same folder by stat).
+sub is_real_home { return Isolate::is_real_home($_[0]) }
+
+# write_guard(what, path, %o) and link_guard(link, to): the in-process half of the rule (the
+# Isolation note; Isolate::path_problems and link_problems): a path this runner itself writes,
+# makes, copies or appends to, touches or chmods, and a link it makes and the link's target,
+# lie in this run's work dirs by text and by real path, or the step dies before it acts.
+sub work_roots { return [grep { defined } $RUN_TMP, $REPO_TMP, $SHORT_TMP] }
+sub write_guard {
+    my ($what, $p, %o) = @_;
+    my $roots = delete $o{roots} // work_roots();
+    my $why = Isolate::path_problems($p, $roots, %o, what => $what);
+    die "run.pl: refused: " . join('; ', @$why) . "\n" if @$why;
+    return $p;
+}
+sub link_guard {
+    my ($link, $to) = @_;
+    my $why = Isolate::link_problems($link, $to, work_roots());
+    die "run.pl: refused: " . join('; ', @$why) . "\n" if @$why;
+    return 1;
+}
+
+# urun(argv, %o): a child with env over this process's own once child_guard passes for the
+# environment it gets: in the OS write sandbox and its own session (run_spawned, {exit, out, err})
+# unless trusted => 1 (a nested run of this runner, ps, docker, this repo's own tools: util::run,
+# outside the sandbox, after the outside checks).
+sub urun {
+    my ($argv, %o) = @_;
+    my %e = %ENV;
+    for my $k (keys %{ $o{env} || {} }) {
+        if (defined $o{env}{$k}) { $e{$k} = $o{env}{$k} } else { delete $e{$k} }
+    }
+    my $trusted = delete $o{trusted};
+    if (!$trusted) {
+        # in the sandbox, in its own session, every process it leaves stopped when it ends
+        my $r = run_spawned($argv, \%e, cwd => $o{cwd}, timeout_ms => $o{timeout_ms} // 5000, stdin => $o{stdin});
+        return { %$r, ms => 0, started => ($r->{exit} == 127 ? 0 : 1) };
+    }
+    child_guard(\%e, $argv->[0], $argv, $o{cwd}, outside => 1);
+    return util::run($argv, %o);
 }
 my %STAGE_INFO;
 my $STAGE = stage_plugin("$RUN_TMP/stage/plugin");
+# the launchers runs_helper knows by identity: the stage's and the --helper cmd= program
+%STAGED_LAUNCHERS = launcher_ids($STAGE);
+if (defined $HELPER && $HELPER =~ /\Acmd=(\S+)/) { my $id = Isolate::_id($1); $STAGED_LAUNCHERS{$id} = $1 if defined $id }
+@TRUSTED_TREES = ("$RUN_TMP/stage", "$RUN_TMP/stub-bin");
+$TRUSTED_STATE = trusted_state();
 sub repo_tmp {
     return $REPO_TMP if $REPO_TMP;
-    $REPO_TMP = "$REPO_TMP_BASE/store-h-" . $$ . '-' . util::rand_hex(6);
-    util::mkdir_p($REPO_TMP);
+    if ($REPO_TMP_GIVEN) {
+        # checked again before and after it is made (a link put on its way or in its place since
+        # this run started is refused), then pinned: a check of the work dir in it refuses once it
+        # is no longer the folder pinned here
+        for my $when ('before', 'after') {
+            my $why = Isolate::work_base_problems($REPO_TMP_BASE);
+            die "run.pl: --repo-tmp refused ($when it is made): " . join('; ', @$why) . "\n" if @$why;
+            util::mkdir_p($REPO_TMP_BASE) if $when eq 'before';
+        }
+        Isolate::pin_root($REPO_TMP_BASE);
+    }
+    $REPO_TMP = work_dir($REPO_TMP_BASE);
     return $REPO_TMP;
 }
 # R6: tmp_base "short": a run dir under /tmp (the system temp folder when /tmp is not writable).
 sub short_tmp {
     return $SHORT_TMP if $SHORT_TMP;
     return $RUN_TMP unless -d '/tmp' && -w '/tmp';
-    $SHORT_TMP = '/tmp/store-h-' . $$ . '-' . util::rand_hex(6);
-    util::mkdir_p($SHORT_TMP);
+    # a work dir of this run like the others (work_dir: the padded pid, pinned), so the Isolation
+    # rule's work roots (work_roots, child_guard, inproc_guard) hold it too
+    $SHORT_TMP = work_dir('/tmp');
     return $SHORT_TMP;
 }
 # lstart_in(pid, tz): `ps -o lstart=` for pid as the helper reads it in a case: under the
@@ -333,7 +961,7 @@ sub lstart_in {
     my $key = "$pid " . (defined $tz ? "=$tz" : '-');
     return $LSTART{$key} if defined $LSTART{$key};
     for my $try (1, 2) {
-        my $r = run_cmd(['ps', '-o', 'lstart=', '-p', $pid], timeout_ms => 5000, env => { LC_ALL => 'C', LANG => 'C', TZ => $tz });
+        my $r = run_cmd([$PS, '-o', 'lstart=', '-p', $pid], timeout_ms => 5000, env => { LC_ALL => 'C', LANG => 'C', TZ => $tz }, trusted => 1);
         (my $v = $r->{out} // '') =~ s/\s+/ /g;
         $v =~ s/\A | \z//g;
         $v = proc_lstart($pid, $tz) // '' unless $v =~ $LSTART_RE;
@@ -481,6 +1109,16 @@ sub stage_plugin {
     copy_tree($PLUGIN_SRC // "$REPO/plugin", $dst);
     my $launcher = "$dst/$LAUNCHER_DIR/$BRAND-store";
     die "run.pl: no launcher at plugin/$LAUNCHER_DIR/$BRAND-store (run tools/build)\n" unless -x $launcher;
+    # --record needs a test build: only its launcher carries the call recorder.
+    die "run.pl: --record needs a test build (tools/build --test-build --out DIR, then --plugin DIR/plugin): "
+        . "this launcher has no call recorder\n"
+        if defined $RECORD && (util::read_file($launcher) // '') !~ /^STORE_RECORDER$/m;
+    if (($HELPER // '') eq 'stub') {
+        # --helper stub: tests/launcher/stub-helper as the native helper of every platform
+        util::mkdir_p("$dst/$LAUNCHER_DIR/native");
+        util::copy_file("$REPO/tests/launcher/stub-helper", "$dst/$LAUNCHER_DIR/native/stub-helper", mode => 0755);
+        util::write_atomic("$dst/$LAUNCHER_DIR/native/MANIFEST", "* exe stub-helper\n", 0644);
+    }
     # CR-F34: in this staged copy (and with STORE_TEST_MODE=1) the consent keys come from the
     # case's $HOME/.claude/settings.json; without the file, from the account's home.
     util::write_atomic("$dst/.test-consent-home", "helper test stage\n", 0644);
@@ -498,7 +1136,7 @@ sub stage_plugin {
     if (!-f "$dst/assets/canary-baseline.json") {
         my $types = $ENV{CC_TYPES_DIR} ? "$ENV{CC_TYPES_DIR}/claude-code.d.ts" : "$REPO/.types/claude-code.d.ts";
         if (-f $types && -x "$REPO/tools/canary-baseline") {
-            my $r = run_cmd(["$REPO/tools/canary-baseline", '--types', $types, '--out', "$dst/assets/canary-baseline.json"],
+            my $r = run_cmd(["$REPO/tools/canary-baseline", '--types', $types, '--out', "$dst/assets/canary-baseline.json"], trusted => 1,
                               timeout_ms => 120000);
             $STAGE_INFO{baseline} = $r->{exit} == 0 ? 'generated' : 'unavailable';
         } else {
@@ -541,11 +1179,32 @@ sub find_cases {
     }
     return @out;
 }
-
-my @CASES = map { find_cases(Cwd::abs_path($_) // $_) } @ARGS;
-my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN) = (0, 0, 0, 0, 0);
-my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN);
+# a path that names no case is refused (exit 2): a misspelt one would run nothing and read as passed
+my @CASES = map { my @c = find_cases(Cwd::abs_path($_) // $_); @c ? @c : do { print STDERR "run.pl: $_ names no case (no case.json there or below)\n"; exit 2 } } @ARGS;
+my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN, $KNOWN) = (0, 0, 0, 0, 0, 0);
+my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN, @KNOWN_IDS);
+# case_note(line...): a note of the case in flight (a plant or form not made on this host, a TODO,
+# an image not here), each a `#   ` line, held while the case runs ($NOTES_HELD) and printed under
+# its TAP line, after its error lines and before its `not run here` lines. So a case's own lines sit
+# under its case line, its `not run here` lines last, where a reader that owns a case's lines by
+# where they sit (the Windows kit's verdict) looks for them: printed as they came, a case's notes
+# sat above its own case line, after the previous case's `not run here` lines. Printed at once
+# outside a case. The -v step output is not held: it is the next case's trace, printed as it comes
+# above that case's line, and every line of it is a `#   [label] ...` line or a `#   | ...` line
+# under one, which a reader tells from the lines of the case before.
+sub case_note { if ($NOTES_HELD) { push @CASE_NOTES, @_ } else { print @_ } return }
+$KNOWN_RED_OS //= windows_perl() ? 'windows' : 'none';
+# A mark names a limit of Perl's: it applies only when every helper call runs Perl.
+my $MARKS_OFF = $KNOWN_RED_OS eq 'none' ? undef : not_perl_alone();
 print "# stage: spec $STAGE_INFO{spec}; baseline $STAGE_INFO{baseline}\n";
+print "# known_red marks on $KNOWN_RED_OS not applied: $MARKS_OFF (not every call runs Perl)\n" if defined $MARKS_OFF;
+# the runner holds no name drop_env takes as its cases start: drop_env took every one at start, so
+# one here is a start-up step's (sandbox_note's once-said mark, say) and every child would get it;
+# the run ends here, exit 2, as a refused option does. A case that leaves one fails (below).
+if (my @held = sort grep { $_ =~ $homeguard::DROP_RE } keys %ENV) {
+    print STDERR "run.pl: refused: the runner holds @held in its own environment as its cases start (names HOME-GUARD drops; a start-up step set them)\n";
+    exit 2;
+}
 
 for my $cf (@CASES) {
     my $raw = util::read_file($cf);
@@ -554,20 +1213,34 @@ for my $cf (@CASES) {
     my $id = $case->{id} // File::Basename::basename(File::Basename::dirname($cf));
     next if defined $FILTER && $id !~ /$FILTER/;
     $N++;
+    # the mark is checked first, so a malformed one fails a case its needs or --helper skip too
+    my ($mark, $mark_bad) = known_red_mark($case);
+    if (defined $mark_bad) { $FAILED++; push @FAIL_IDS, $id; print "not ok $N - $id\n#   $mark_bad\n"; next }
     # A case whose text uses $LSTART1 needs unix-pid1 whether or not it says so (uses_lstart1): on a
     # host without pid 1 (MSYS) it skips instead of dying on the start time it cannot read.
     my @needs = @{ ref $case->{needs} eq 'ARRAY' ? $case->{needs} : [] };
     # a sequence case as it will run (seed copies are substituted); one that does not build is left
     # to run_case, which reports why
     my $scan = defined $case->{sequence} ? (eval { sequence_case($case) } // $case) : $case;
+    # one clock per case (clock_mix), checked before the needs, so a host that skips the case
+    # (HT-PR-04 on a Windows host without links) refuses it as every other host does
+    if (defined(my $mix = clock_mix($scan, File::Basename::dirname($cf)))) {
+        $FAILED++; push @FAIL_IDS, $id; print "not ok $N - $id\n#   runner error: $mix\n"; next;
+    }
     my $implied = !grep({ $_ eq 'unix-pid1' } @needs) && uses_lstart1($scan, File::Basename::dirname($cf));
     push @needs, 'unix-pid1' if $implied;
-    my $miss = missing_needs(\@needs);
+    # The SKIP line names only the needs this machine lacks, as a step's "not run here" line does:
+    # a case with fixture needs and $LSTART1 skips on MSYS as `needs unix-pid1 (the case uses
+    # $LSTART1)`, so a reader (AT-RN-10, AT-RN-11) can tell which need made it skip.
+    # a needs check that dies (a docker-image probe refused by child_guard, say a kept case
+    # folder that holds a link out) fails this case with the reason, never the whole run
+    my @miss = eval { missing_needs(\@needs) };
+    if (my $err = $@) { $err =~ s/\s+\z//; $FAILED++; push @FAIL_IDS, $id; print "not ok $N - $id\n#   runner error: $err\n"; next }
     # "nonroot": the case makes a file or folder unwritable or unreadable by its mode, which
     # uid 0 ignores; as root it skips with that reason (run the suite as a normal user).
-    my $why = $> == 0 && grep({ $_ eq 'nonroot' } @needs) ? ' (running as root, which ignores file modes)' : '';
-    $why .= ' (the case uses $LSTART1)' if $implied;
-    if ($miss) { $SKIPPED++; print "ok $N - $id # SKIP needs " . join(',', @needs) . "$why\n"; next }
+    my $why = grep({ $_ eq 'nonroot' } @miss) && $> == 0 ? ' (running as root, which ignores file modes)' : '';
+    $why .= ' (the case uses $LSTART1)' if $implied && grep { $_ eq 'unix-pid1' } @miss;
+    if (@miss) { $SKIPPED++; print "ok $N - $id # SKIP needs " . join(',', @miss) . "$why\n"; next }
     # Not run: the host lacks a tool the case tests with, so neither a pass nor a skip. The
     # line is `not ok N - id # TODO not run: needs <what> (<why>)` (a TAP TODO: the run does
     # not fail on it), counted apart in the summary. "cmd:<name>" in "needs": <name> is not
@@ -588,22 +1261,67 @@ for my $cf (@CASES) {
         print "not ok $N - $id # TODO not run: " . join('; ', map { "needs $_->[0] ($_->[1])" } @nr) . "\n";
         next;
     }
+    my $stub_case = grep { $_ eq 'stub' } @{ $case->{tags} || [] };
+    if ((($HELPER // '') eq 'stub') != !!$stub_case) {
+        $SKIPPED++;
+        print "ok $N - $id # SKIP " . ($stub_case ? 'a stub case (--helper stub)' : 'not a stub case') . "\n";
+        next;
+    }
     @STEP_NOT_RUN = ();
+    @CASE_NOTES = ();
+    $CASE_IN_FLIGHT = "$N - $id";
+    $NOTES_HELD = 1;
     my @errs = eval { run_case($case, File::Basename::dirname($cf)) };
     push @errs, "runner error: $@" if $@;
+    $NOTES_HELD = 0;
+    # a name HOME-GUARD's drop_env takes (STORE_*, CLAUDE*, XDG_*, GIT_*, ...) that the case set in
+    # the runner's own environment, which held none as the case started (above the loop), fails it
+    # and goes: every later case and child would get it, and home_guard refuses it only once a
+    # child starts (on a host whose branch set it, a host without an OS write sandbox say, that is
+    # the first word of it)
+    if (my @left = sort grep { $_ =~ $homeguard::DROP_RE } keys %ENV) {
+        push @errs, "the case left @left in the runner's own environment (names HOME-GUARD drops)";
+        delete @ENV{@left};
+    }
     $STEPS_NOT_RUN += @STEP_NOT_RUN;
     # The case's work dirs: c<N> under the system temp folder and, for tmp_base "repo"
     # cases, under the repo's tmp/.
     my @cdirs = grep { -d } map { "$_/c$N" } grep { defined } ($RUN_TMP, $REPO_TMP, $SHORT_TMP);
+    if ($mark && @errs) {
+        # each pattern is tested on the uncut line (failline): a symptom past the printed cut counts
+        my $hit = sub { my ($t) = @_; scalar grep { $t =~ /$_/ } @{ $mark->{fails} } };
+        my @other = grep { !$hit->(uncut($_)) } @errs;
+        if (!@other) {
+            # failed as the mark says. Reported with every failure line, never skipped;
+            # its dirs go as a passing case's do (nothing to read that the lines do not say).
+            $KNOWN++;
+            push @KNOWN_IDS, $id;
+            print "not ok $N - $id # TODO known red on $KNOWN_RED_OS: $mark->{why}\n";
+            for my $l (@errs) {
+                print "#   $l\n";
+                print "#     (the mark matched this line past its printed cut)\n" unless $hit->("$l");
+            }
+            print @CASE_NOTES;
+            print map { "#   not run here: $_\n" } @STEP_NOT_RUN;
+            remove_in(util::dirname($_), util::basename($_)) for $KEEP ? () : @cdirs;
+            next;
+        }
+        @errs = ("is marked known red on $KNOWN_RED_OS ($mark->{why}), but fails for another reason too: $other[0]",
+                 (map { "(not in the mark) $_" } @other[1 .. $#other]), (map { "(every failure line) $_" } @errs));
+    } elsif ($mark) {
+        @errs = ("is marked known red on $KNOWN_RED_OS ($mark->{why}) but passes: drop the mark");
+    }
     if (@errs) {
         $FAILED++;
         push @FAIL_IDS, $id;
         push @FAILED_DIRS, @cdirs;
         print "not ok $N - $id\n";
         print map { "#   $_\n" } @errs;
+        print @CASE_NOTES;
         print map { "#   not run here: $_\n" } @STEP_NOT_RUN;
     } else {
         print "ok $N - $id\n";
+        print @CASE_NOTES;
         print map { "#   not run here: $_\n" } @STEP_NOT_RUN;
         # R1: a passing case's dirs go now, so a kill later leaves at most the case in flight.
         remove_in(util::dirname($_), util::basename($_)) for $KEEP ? () : @cdirs;
@@ -612,7 +1330,13 @@ for my $cf (@CASES) {
 print "1..$N\n";
 print "# steps not run here (their needs): $STEPS_NOT_RUN\n" if $STEPS_NOT_RUN;
 print "# modes compared by the owner write bit only (chmod does not set modes here): $NOACL_CHECKS checks\n" if $NOACL_CHECKS;
-print "# passed " . ($N - $FAILED - $SKIPPED - $NOTRUN) . ", failed $FAILED, skipped $SKIPPED, not run $NOTRUN\n";
+print "# passed " . ($N - $FAILED - $SKIPPED - $NOTRUN - $KNOWN) . ", failed $FAILED, skipped $SKIPPED, not run $NOTRUN" . ($KNOWN ? ", known red $KNOWN" : '') . "\n";
+print "# known red on $KNOWN_RED_OS (each failed as its mark says): @KNOWN_IDS\n" if @KNOWN_IDS;
+if (defined $RECORD) {
+    my $rec = grep { $_->[1] eq 'recorded' } @CALLS;
+    record_write('calls.tsv', join('', map { join("\t", @$_) . "\n" } ["tag", "state"], @CALLS));
+    print "# helper calls " . scalar(@CALLS) . ", recorded $rec, not recorded " . (@CALLS - $rec) . "\n";
+}
 print "# failed: @FAIL_IDS\n" if @FAIL_IDS;
 print "# not run (" . join(', ', map { "needs $_: $NOTRUN_WHAT{$_}" } sort keys %NOTRUN_WHAT) . "): @NOTRUN_IDS\n" if @NOTRUN_IDS;
 print "# zones with no tz database file here, run in their exact POSIX form: "
@@ -623,9 +1347,15 @@ exit($FAILED ? 1 : 0);
 # cleanup(): R2-R4, once per run (the normal end, or END after a die or a signal). --keep
 # keeps everything; a failed case keeps its c<N> dirs and stage/ (the staged plugin it ran
 # against) and everything else goes; otherwise both work dirs go. Helper processes still
-# running (a killed run) are stopped first, so none of them writes into a removed dir.
+# running (a killed run) are stopped first, so none of them writes into a removed dir, and then
+# every process a sandboxed child left (reap_left): a run that a signal ends mid-step (a TERM
+# from outside, or one a sandboxed child sends this runner) has not reaped that step yet, and a
+# survivor could swap a folder of the work dirs for a link while the removal walks them. When
+# one may still run, nothing is removed (`# kept:`, with why on stderr). No INT, TERM or HUP
+# ends the cleanup half-way (KILL still does: then the work dirs stay).
 sub cleanup {
     return if $CLEANED++;
+    local @SIG{qw(INT TERM HUP)} = ('IGNORE') x 3;
     for my $pid (keys %KIDS) { kill 'TERM', $pid }
     for my $pid (keys %KIDS) {
         my $t0 = util::clock_ms();
@@ -635,8 +1365,12 @@ sub cleanup {
         }
     }
     %KIDS = ();
+    my @left = reap_left();
     my @work = grep { defined && -d } ($RUN_TMP, $REPO_TMP, $SHORT_TMP);
-    if ($KEEP) {
+    if (@left) {
+        print STDERR "run.pl: work dirs not removed: $_\n" for @left;
+        print '# kept: ' . join(' ', @work) . "\n" if @work;
+    } elsif ($KEEP) {
         print "# work dirs kept: @work\n" if @work;
         strip_stage_marks(@work);
     } elsif (@FAILED_DIRS) {
@@ -653,6 +1387,31 @@ sub cleanup {
     }
     # R4: the repo's tmp/ goes too when nothing else is in it (rmdir fails otherwise).
     rmdir $REPO_TMP_BASE if defined $REPO_TMP && -d $REPO_TMP_BASE;
+    Isolate::_reaper_stop();
+}
+
+# reap_left() -> what may still run (texts; empty: nothing): every sandboxed child's session is
+# killed (reap), and every process whose sandbox holds this run's mark (reap_marked, up to three
+# tries when the reaper fails), one that left its session too: so none outlives this run into the
+# removal of its work dirs.
+sub reap_left {
+    my @left;
+    for my $pid (sort keys %SESSIONS) {
+        delete $KIDS{$pid};
+        push @left, "a process the sandboxed child $pid left in its session may still run: $@" =~ s/\s+\z//r
+            unless eval { reap($pid); 1 };
+    }
+    if (defined $SANDBOX_MARK) {
+        my ($n, $why);
+        for (1 .. 3) {
+            $n = eval { Isolate::reap_marked($SANDBOX_MARK) };
+            last if defined $n;
+            $why = $@ =~ s/\s+\z//r;
+            Isolate::_reaper_stop();
+        }
+        push @left, "a process of this run's sandbox may still run: $why" unless defined $n;
+    }
+    return @left;
 }
 
 # The test-stage markers: helper/lib/testgate.pm's (test mode) and settings.pm's consent seam. A kept
@@ -696,7 +1455,7 @@ sub strip_stage_marks {
 sub _work_dir_ok {
     my ($d, @parents) = @_;
     return 0 unless defined $d && util::basename($d) =~ /\Astore-h-\d+-[0-9a-f]{6}\z/ && -d $d && !-l $d;
-    @parents = (($ENV{TMPDIR} // ()), '/tmp', $REPO_TMP_BASE) unless @parents;
+    @parents = (($SYS_TMPDIR // ()), '/tmp', $REPO_TMP_BASE) unless @parents;
     my $parent = Cwd::abs_path(util::dirname($d)) // return 0;
     for my $p (@parents) {
         next unless defined $p && $p ne '';
@@ -724,15 +1483,44 @@ sub remove_in {
     }
 }
 
+# _rm_tree(path): path goes, by File::Path's remove_tree. It never follows a link: it enters each
+# folder by chdir and checks by dev and inode that it is the folder it lstat'ed (and, back up, the
+# parent it left), and removes the names in it from there, so a folder swapped for a link while
+# the walk runs is never entered and no name is looked up through one (a path string re-read
+# through a swapped folder could delete a file in a home). On such a swap the walk
+# stops, what is left stays, and stderr says so. A folder a case left without search permission
+# is opened up through a handle checked the same way; one without read permission either is
+# opened up by its name, checked by dev and inode before and after, and the walk runs once more.
 sub _rm_tree {
     my ($p) = @_;
-    if (-l $p || !-d _) { unlink $p; return }
-    chmod 0700, $p;
-    opendir(my $dh, $p) or return;
-    my @e = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
-    closedir $dh;
-    _rm_tree("$p/$_") for @e;
-    rmdir $p;
+    my @l = lstat $p or return;
+    if (!-d _) { unlink $p; return }
+    require File::Path;
+    my $cwd = Cwd::getcwd();
+    my $back;
+    opendir($back, '.') or undef $back;
+    my @why;
+    for my $try (1, 2) {
+        my $err;
+        my $ok = eval { File::Path::remove_tree($p, { error => \$err, safe => 0 }); 1 };
+        my $died = $ok ? undef : ($@ =~ s/\s+\z//r);
+        # File::Path goes back to the folder it started in, but not after it stops on a swap
+        if (!$ok) { ($back && eval { chdir($back) }) or (defined $cwd && chdir($cwd)) }
+        my @err = map { [%$_] } @{ $err || [] };
+        @why = ((defined $died ? ($died) : ()), map { $_->[0] eq '' ? $_->[1] : "$_->[0]: $_->[1]" } @err);
+        last if !@why || !(lstat $p) || defined $died || $try == 2;
+        my $opened = 0;
+        for my $f (map { $_->[0] } grep { $_->[0] ne '' && $_->[1] =~ /\Acannot (?:chdir to child|make child directory read-write-exec|opendir)/ } @err) {
+            my @a = lstat $f or next;
+            next unless -d _;
+            chmod 0700, $f;
+            my @b = lstat $f;
+            if (!@b || "$a[0]:$a[1]" ne "$b[0]:$b[1]" || !-d _) { push @why, "$f changed while it was opened up"; $opened = -1; last }
+            $opened++;
+        }
+        last if $opened <= 0;
+    }
+    print STDERR "run.pl: not all of $p was removed: " . join('; ', @why) . "\n" if @why && (lstat $p);
 }
 
 # ---------------------------------------------------------------- one case
@@ -801,6 +1589,13 @@ sub run_case {
     util::mkdir_p("$tmp/tmpdir");
     my %V;
     $V{TMP} = Cwd::abs_path($tmp);
+    # the case's folder is all its sandboxed children may write (sandboxed); pinned while the
+    # case runs (Isolate::pin_scope), so a step that swapped it for a link fails every later check
+    local $CASE_TMP = $V{TMP};
+    my $case_pin = Isolate::pin_scope($V{TMP});
+    local %CASE_LAUNCHERS = ();
+    local @CASE_RO = ();
+    local $TRUSTED_STATE = $TRUSTED_STATE;
     # R6: byte caps count $TMP at $TMP_REF_BYTES, except under the repo's tmp/ and with
     # "tmp_norm": false (a JSON false; any other value keeps the count)
     $V{TMP_NORM} = $tb eq 'repo' || (jsonc::is_bool($case->{tmp_norm}) && !$case->{tmp_norm}) ? 0 : 1;
@@ -816,13 +1611,19 @@ sub run_case {
     $V{CASE} = $cdir;
     $V{BRAND} = $BRAND;
     $V{HOST} = $HOSTNAME;
-    $V{CLAUDE_BIN} = $CLAUDE_BIN;
+    # the real Claude Code binary only for a case or step that needs it (the Isolation note)
+    my $needs_claude = grep { $_ eq 'claude' } map { @{ ref $_ eq 'ARRAY' ? $_ : [] } }
+        $case->{needs}, map { $_->{needs} } grep { ref $_ eq 'HASH' } @{ $case->{steps} || [] };
+    $V{CLAUDE_BIN} = $CLAUDE_BIN if $needs_claude;
+    local $CASE_CLAUDE = $needs_claude ? 1 : 0;
     $V{TYPES} = types_file();
     # The runner's own pid (and $RUNNER_LSTART its start time, lstart_var): the parent every
     # helper call it starts sees (the launcher execs perl), for cases that stand the runner in
     # for Claude Code. $V{LSTART1} and $V{RUNNER_LSTART}: both start times in the runner's
     # own zone ($RUN_TZ); the placeholders follow the zone in force, until step 1 the case's.
     $V{RUNNER_PID} = $$;
+    # $FOREIGN_PID{N} / $DEAD_PID{N}: never the runner's pid (pid_tokens; a refused case dies here)
+    pid_tokens($case, \%V, $cdir);
     $V{LSTART1} = $ASSUME_MISSING{'unix-pid1'} ? '' : lstart_in(1, $RUN_TZ);
     $V{RUNNER_LSTART} = lstart_in($$, $RUN_TZ);
     lstart_zone(\%V, step_tz(undef, $case, \%V));
@@ -847,6 +1648,15 @@ sub run_case {
         unlink "$V{TMP}/plugin-nostage/.store-test-stage";
         $V{PLUGIN} = "$V{TMP}/plugin-nostage";
     }
+    # those copies are this runner's own: their launchers run outside the sandbox (runs_helper),
+    # so they stay read-only to the case's sandboxed children and are checked like the stage. A
+    # stage_overlay copy below holds the case's own files: it is the case's code, not this
+    # runner's, and its launcher runs in the sandbox.
+    for my $d (grep { -d } "$V{TMP}/plugin", "$V{TMP}/plugin-account", "$V{TMP}/plugin-nostage") {
+        push @CASE_RO, $d;
+        %CASE_LAUNCHERS = (%CASE_LAUNCHERS, launcher_ids($d));
+    }
+    $TRUSTED_STATE = trusted_state();
     # "stage_overlay": {"<path under plugin/>": "<file, placeholders filled>"}: this case runs
     # against a staged copy with those files replaced (AT-WF-01: a ctx-recording watcher seam).
     if (ref $case->{stage_overlay} eq 'HASH') {
@@ -856,7 +1666,8 @@ sub run_case {
             my $src = subst($case->{stage_overlay}{$rel}, \%V);
             my $data = util::read_file($src);
             die "stage_overlay: $src missing\n" unless defined $data;
-            util::write_atomic("$dst/$rel", $data, 0644);
+            write_guard('a stage overlay at', "$dst/$rel");
+            write_text("$dst/$rel", $data, '0644');
         }
         $V{PLUGIN} = $dst;
     }
@@ -897,8 +1708,31 @@ sub run_case {
     $ddisp =~ s{\A~/}{$V{HOME}/};
     $V{LEGACY_DISP} = "$V{HOME}/.claude/trash-staging";
     $V{DISP} = defined $cenv{CLAUDE_PLUGIN_OPTION_DISPOSABLE_ROOT} ? $sub->($cenv{CLAUDE_PLUGIN_OPTION_DISPOSABLE_ROOT}) : $ddisp;
+    # a case's vars (and its captures, own_var) never redefine this runner's own names: $STORE,
+    # $PLUGIN, $TMP and the rest say where the staged launcher and the work dirs are
+    vars_guard($case);
     my $vars = subst_deep($case->{vars} || {}, \%V);
     %V = (%V, %$vars);
+    if (defined $RECORD) {
+        my %m = map { ($_ => $V{$_}) } grep { defined $V{$_} && $V{$_} ne '' }
+                qw(TMP HOME ROOT WATCH DISP PLUGIN SID HOST FIX CASE RUNNER_PID CLAUDE_BIN TYPES);
+        $m{REPO} = $REPO;
+        $m{STAGE} = $STAGE;
+        # $LSTART1 and $RUNNER_LSTART as the case's helper calls get them before a step sets its
+        # own zone (lstart_var in the case's zone, step_tz), not as %V holds them (the runner's
+        # own zone), with that zone: the converter reads them back in it, never in the converting
+        # host's zone
+        my $ctz = $V{' case_tz'};
+        for my $p (['LSTART1', 1], ['RUNNER_LSTART', $$]) {
+            my $v = $p->[1] == 1 && $ASSUME_MISSING{'unix-pid1'} ? '' : lstart_in($p->[1], $ctz);
+            $m{ $p->[0] } = $v if $v ne '';
+        }
+        $m{LSTART_TZ} = $ctz // 'UTC';
+        # the case's pid token values (pid_tokens), so a converter can read them back as tokens
+        $m{PIDS} = { %{ $V{' pids'} } } if $V{' pids'} && %{ $V{' pids'} };
+        $m{case} = $case->{id} // util::basename($cdir);
+        record_write("map/$N.json", jsonc::encode_bytes(\%m) . "\n");
+    }
     my @steps = $case->{steps} ? @{ $case->{steps} } : ({ %$case, then => undef });
     push @steps, @{ $case->{then} } if !$case->{steps} && ref $case->{then} eq 'ARRAY';
     my @errs;
@@ -946,7 +1780,7 @@ sub run_case {
         }
         next unless $st->{argv} || $st->{exec};
         my $res = invoke($st, $case, \%V, $cdir, $i);
-        push @errs, map { "$label: $_" } check($st->{expect} || {}, $res, \%V, $st);
+        push @errs, map { relabel("$label: ", $_) } check($st->{expect} || {}, $res, \%V, $st);
         capture($st->{capture}, $res->[0]{out}, \%V) if $st->{capture} && @$res;
         if ($VERBOSE) {
             for my $r (@$res) { print "#   [$label] exit $r->{exit}\n"; print map { "#   | $_\n" } split /\n/, chars(substr($r->{out}, 0, 4000)) }
@@ -960,12 +1794,18 @@ sub run_case {
     return @errs;
 }
 
+sub vars_guard {
+    my ($case) = @_;
+    my @own = grep { $OWN_VARS{$_} } sort keys %{ ref $case->{vars} eq 'HASH' ? $case->{vars} : {} };
+    die "vars may not set this runner's own names: @own\n" if @own;
+}
+
 sub write_options {
     my ($o, $V) = @_;
     # HOME-GUARD: the runner writes the case HOME's .claude/settings.json itself; a .claude a step
     # linked into a real config folder would take the write (and its rename) there
     home_guard({ %ENV, HOME => $V->{HOME} }, 'options');
-    my $f = "$V->{HOME}/.claude/settings.json";
+    my $f = write_guard('the options in', "$V->{HOME}/.claude/settings.json");
     my $raw = -f $f ? util::read_file($f) : undef;
     my $s = defined $raw ? eval { jsonc::decode($raw) } : undef;
     $s = {} unless ref $s eq 'HASH';
@@ -974,7 +1814,7 @@ sub write_options {
     $s->{pluginConfigs}{$k} = {} unless ref $s->{pluginConfigs}{$k} eq 'HASH';
     $s->{pluginConfigs}{$k}{options} = {} unless ref $s->{pluginConfigs}{$k}{options} eq 'HASH';
     $s->{pluginConfigs}{$k}{options}{$_} = $o->{$_} for keys %$o;
-    util::write_atomic($f, jsonc::encode_bytes($s) . "\n", 0600);
+    write_text($f, jsonc::encode_bytes($s) . "\n", '0600');
 }
 
 # chars(bytes) -> the text as characters (UTF-8 decoded when it is valid UTF-8), for
@@ -986,6 +1826,37 @@ sub chars {
     my $c = $s;
     return utf8::decode($c) ? $c : $s;
 }
+
+# A failure line that quotes output prints it cut (cut_line), and keeps the uncut line beside
+# the printed one: a failline object, which reads as its printed (cut) text everywhere and
+# gives the uncut text to uncut(). A known_red mark is tested on the uncut text, so a known
+# symptom past the cut still matches (in a Windows log AT-RM-15-16's `handoff mode`
+# line ended 61 characters before the 1500-character cut, which a longer temp path or one more
+# status line would cross).
+{
+    package failline;
+    use overload '""' => sub { $_[0]{cut} }, fallback => 1;
+    sub new { my ($class, $cut, $full) = @_; return bless { cut => $cut, full => $full }, $class }
+}
+
+# cut_line(head, text, n, quote = as is, tail = '') -> head . quote(the first n characters of
+# text) . tail, and when that cut anything, a failline that keeps head . quote(text) . tail.
+sub cut_line {
+    my ($head, $text, $n, $quote, $tail) = @_;
+    $quote //= sub { $_[0] };
+    $tail //= '';
+    my $cut = $head . $quote->(substr($text, 0, $n)) . $tail;
+    return length($text) > $n ? failline->new($cut, $head . $quote->($text) . $tail) : $cut;
+}
+
+# relabel(prefix, line) -> the line with prefix before it, a failline staying one
+sub relabel {
+    my ($p, $l) = @_;
+    return ref $l eq 'failline' ? failline->new($p . $l->{cut}, $p . $l->{full}) : "$p$l";
+}
+
+# uncut(line) -> the whole text of a failure line (a failline's uncut form)
+sub uncut { my ($l) = @_; return ref $l eq 'failline' ? $l->{full} : "$l" }
 
 my %SECRET;
 # The joined fragments of tests/fixtures/secrets/corpus.json entry <id> (fixtures README).
@@ -1007,6 +1878,8 @@ sub subst {
     $s =~ s/\{\{plugin\}\}/$BRAND/g;
     $s =~ s/\{\{marketplace\}\}/$MARKETPLACE/g;
     $s =~ s/\$FIXTURES\b/$FIXTURES_DIR/g;
+    # $FOREIGN_PID{N} / $DEAD_PID{N}: the pid the runner gave that token for this case (pid_tokens)
+    $s =~ s/$PID_TOKEN_RE/pid_token($1, $2, $V)/ge;
     $s =~ s{\$\{(TMP|HOME|ROOT|WATCH|SID8|SID|PLUGIN|STORE|FIX|CASE|BRAND|HOST|CLAUDE_BIN|DISP|TODAY|LEGACY_DISP|LEGACY)\}}{$V->{$1} // ''}ge;
     $s =~ s/\$(TMP|HOME|ROOT|WATCH|SID8|SID|PLUGIN|STORE|FIX|CASE|BRAND|HOST|CLAUDE_BIN|DISP|TODAY|LEGACY_DISP|LEGACY)\b/$V->{$1} \/\/ ''/ge;
     # $LSTART1 / $RUNNER_LSTART (lstart_var), then any other $NAME the case defined (vars) or a
@@ -1017,10 +1890,445 @@ sub subst {
 
 sub subst_deep {
     my ($x, $V) = @_;
+    # a JSON string that is one pid token and nothing else is that pid as a number: a record's
+    # "pid" member, a wanted json value (pids are numbers in every record the helper writes)
+    return 0 + pid_token($1, $2, $V) if defined $x && !ref $x && $x =~ /\A$PID_TOKEN_RE\z/;
     return subst($x, $V) unless ref $x;
     return [map { subst_deep($_, $V) } @$x] if ref $x eq 'ARRAY';
     return { map { subst($_, $V) => subst_deep($x->{$_}, $V) } keys %$x } if ref $x eq 'HASH';
     return $x;
+}
+
+# Pid tokens. A case's stand-in process world (lib/identity.pm's seams: STORE_TEST_PROC_ROOT, a
+# stand-in /proc, with STORE_TEST_WINPIDS, STORE_TEST_PS_W and STORE_TEST_PROC_STARTS) keys the
+# runner's own pid ($RUNNER_PID: kill 0 must reach a live process there), so a fixed number that
+# means another process reads as the runner's whenever the runner runs as that number: a runner
+# running as pid 22192 would fail WIN-ID-01, -07 and -09, whose 22192 is a claude with no MSYS pid.
+# A case writes such a pid as a token whose value this runner picks once per case, the same in
+# every string of it and in every file it fills placeholders in (pid_sources):
+#   $FOREIGN_PID{N}  a process that is not the runner: N, unless the runner runs as N, then N + d,
+#                    the one offset d of all the case's tokens (pid_tokens: their order and gaps
+#                    kept) that puts none on the runner's pid or on a number the case's text
+#                    holds outside its tokens (a stand-in key a case wrote as a number);
+#   $DEAD_PID{N}     the same, and no live process either (kill 0 neither reaches it nor is
+#                    refused), checked as the case starts, and in none of the three windows of
+#                    $PID_NEAR pids above the runner's pid, the highest pid it spawned and the last
+#                    one (pid_near), where its later children land on a host that hands out pids
+#                    in rising order: a lock owner or leftover pid that must read gone (999999 is
+#                    a pid on Linux, where pid_max may be 4194304).
+# The offset is found by trying each in turn, upward from 0 to the host's highest pid (pid_top),
+# then the whole set wrapped to start again at pid 2, until one passes: no cap, so the pick fails
+# only if every pid in the host's range is taken (a die that names it), never because the host's
+# pids have climbed far above the runner's own.
+# So the value is N on almost every run and in every recording; it differs only when N would
+# have collided. A JSON string that is one token alone is written as a number (subst_deep).
+# -v prints each token's value as a `#   [pids]` line; a --record map holds them (PIDS). pid_lint
+# refuses, every run and on any host, a case that writes such a pid bare where its stand-in world
+# reads one, or a token's number bare beside the token (a half-converted case would pass until
+# the run that collides), in the places pid_lint's note lists, its whole scope: a form it does
+# not read is a known limit, named there. A number inside a date or a clock time
+# (`2026-10-21T10:00:00`, an lstart `Wed Oct 21 09:00:00 2026`) is no pid: pid_scan does not read it.
+# ($PID_TOKEN_RE, $PID_CEIL, @PID_WORLD_SEAMS, $PID_KEY_RE, $PID_NEAR, $PID_SELF: set above the case loop.)
+
+sub pid_alive { my ($p) = @_; return (kill(0, $p) || $!{EPERM}) ? 1 : 0 }
+
+# pid_top() -> one above the highest pid this host hands out, where the pick wraps (pid_tokens):
+# Linux's /proc/sys/kernel/pid_max, macOS's 99999 (xnu's PID_MAX, which no pid reaches), else
+# $PID_CEIL (MSYS and Cygwin: a Cygwin pid stays below it, lib/identity.pm $CYG_MAX_PID); read once
+my $PID_TOP;
+sub pid_top {
+    return $PID_TOP if $PID_TOP;
+    my $t;
+    if ($^O eq 'linux') {
+        my $r = util::read_file('/proc/sys/kernel/pid_max');
+        $t = $1 if defined $r && $r =~ /\A\s*([0-9]+)/;
+    } elsif ($^O eq 'darwin') {
+        $t = 99999;
+    }
+    $t = $PID_CEIL unless defined $t && $t > 300 && $t <= $PID_CEIL;
+    return $PID_TOP = $t;
+}
+
+# pid_near(pid) -> 1 when pid is in one of three windows of $PID_NEAR pids: above the runner's own
+# pid, above the highest pid it has spawned ($PID_HIGH: on a host with rising pids its next
+# children land above that one) and above the last one ($PID_LAST: after the host's pids wrapped,
+# they land above it). A window that passes pid_top goes on from about 300, where Linux starts
+# again (RESERVED_PIDS; macOS 100). Three windows, not the span between them: a full suite spawns
+# thousands, so the highest spawned pid may lie far above the runner's own, and the pids between
+# are its finished children's.
+sub pid_near {
+    my ($v) = @_;
+    my $top = pid_top();
+    for my $b ($PID_SELF // $$, $PID_HIGH, $PID_LAST) {
+        next unless $b;
+        my $w = $v > $b ? $v - $b : $v + $top - $b - 300;
+        return 1 if $w > 0 && $w <= $PID_NEAR;
+    }
+    return 0;
+}
+
+# pid_sources(case, cdir) -> ([data], [{src, text, to, subst}]): what the runner fills a case's
+# placeholders in beyond the case itself, as uses_lstart1 finds them: each setups/<id>.json a
+# "fixture_setup" runs (its data, searched for more), and the text of each "copy" source (with
+# "subst" or not: a copy may give a stand-in table) and "append" source (always filled). A source
+# path is read with $FIXTURES and $CASE filled; one that cannot be read is left out (its setup
+# fails on it, or it names a file a step makes). And each stand-in table a STORE_TEST_* env value
+# (%PID_TABLE_SEAMS, in the case or a fixture setup) names as a file the case or the fixtures
+# already hold (pid_case_file: "$CASE/psw.txt"), read as it is (env => 1; the helper reads it
+# with no placeholder filled).
+sub pid_sources {
+    my ($case, $cdir) = @_;
+    my (@data, @text, %seen);
+    my %vars = ref $case->{vars} eq 'HASH' ? %{ $case->{vars} } : ();
+    my $walk;
+    $walk = sub {
+        my ($d) = @_;
+        if (ref $d eq 'ARRAY') { $walk->($_) for @$d; return }
+        return unless ref $d eq 'HASH';
+        if (ref $d->{env} eq 'HASH') {
+            for my $s (sort grep { $PID_TABLE_SEAMS{$_} } keys %{ $d->{env} }) {
+                my $p = $d->{env}{$s};
+                next unless defined $p && !ref $p && $p ne '' && !$seen{"env $p"}++;
+                my $f = pid_case_file($p, \%vars, $cdir) // next;
+                my $t = util::read_file($f) // next;
+                utf8::decode($t);
+                push @text, { src => $p, text => $t, to => $p, subst => 0, env => 1 };
+            }
+        }
+        if (defined $d->{fixture_setup} && !ref $d->{fixture_setup} && !$seen{"setups/$d->{fixture_setup}"}++) {
+            my $f = eval { src_file("setups/$d->{fixture_setup}", $cdir) };
+            my $rc = defined $f ? eval { jsonc::decode(util::read_file($f)) } : undef;
+            if (ref $rc) { push @data, $rc; $walk->($rc) }
+        }
+        for my $k (qw(copy append)) {
+            next unless exists $d->{$k} && defined $d->{$k} && !ref $d->{$k};
+            (my $src = $d->{$k}) =~ s/\$\{?FIXTURES\}?(?![A-Za-z0-9_])/$FIXTURES_DIR/g;
+            $src =~ s/\$\{?CASE\}?(?![A-Za-z0-9_])/$cdir/g;
+            my $f = eval { src_file($src, $cdir) };
+            my $t = defined $f && -f $f ? util::read_file($f) : undef;
+            next unless defined $t;
+            utf8::decode($t);
+            push @text, { src => $d->{$k}, text => $t, to => (defined $d->{to} && !ref $d->{to} ? $d->{to} : undef),
+                          subst => ($k eq 'append' || $d->{subst}) ? 1 : 0 };
+        }
+        $walk->($d->{$_}) for grep { ref $d->{$_} } sort keys %$d;
+    };
+    $walk->($case);
+    return (\@data, \@text);
+}
+
+# pid_case_file(value, {vars}, cdir) -> the path an env value names when it is a file the case's
+# folder or the fixtures hold as the case starts, else undef: ${X} evened to $X, the case's vars
+# filled (three rounds), then $CASE, $FIXTURES and $FIX; `//` and `/./` evened out
+sub pid_case_file {
+    my ($p, $vars, $cdir) = @_;
+    $p =~ s/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/\$$1/g;
+    $p =~ s/\$([A-Za-z_][A-Za-z0-9_]*)/defined $vars->{$1} && !ref $vars->{$1} ? $vars->{$1} : "\$$1"/ge for 1 .. 3;
+    $p =~ s/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/\$$1/g;
+    $p =~ s/\$CASE(?![A-Za-z0-9_])/$cdir/g;
+    $p =~ s/\$FIXTURES(?![A-Za-z0-9_])/$FIXTURES_DIR/g;
+    $p =~ s/\$FIX(?![A-Za-z0-9_])/$FIXTURES_DIR/g;
+    $p =~ s{/+}{/}g;
+    1 while $p =~ s{/\.(?=/|\z)}{}g;
+    my $under = grep { my $r = $_; $r =~ s{/+\z}{}; index($p, "$r/") == 0 } $cdir, $FIXTURES_DIR;
+    return $under && -f $p ? $p : undef;
+}
+
+# pid_scan([data], [texts]) -> ({N => {FOREIGN|DEAD => 1}}, {number => 1} every whole number the
+# case's text holds outside tokens and outside the free-text members id, note, name and why). The
+# data are the case and its fixture setups, the texts the files it copies or appends (pid_sources:
+# a token counts in a filled one). The numbers are read only in a case that holds a token (a
+# second walk): a large case without one (AT-GR-01, 1 MB) costs one walk with an index test per
+# string.
+sub pid_scan {
+    my ($data, $texts) = @_;
+    my (%want, %bare);
+    my ($walk, $nums);
+    my $str = sub {
+        my ($s, $free) = @_;
+        if (!$nums) {
+            return if index($s, '_PID{') < 0;
+            $want{ 0 + $2 }{$1} = 1 while $s =~ /$PID_TOKEN_RE/g;
+            return;
+        }
+        return if $free;
+        $s =~ s/$PID_TOKEN_RE/ /g;
+        $s =~ s/$PID_TIME_RE/ /g;
+        $bare{ 0 + $1 } = 1 while $s =~ /(?<![0-9])([0-9]{1,10})(?![0-9])/g;
+    };
+    $walk = sub {
+        my ($x, $key) = @_;
+        if (ref $x eq 'HASH') { for my $k (keys %$x) { $walk->($k, undef); $walk->($x->{$k}, $k) } return }
+        if (ref $x eq 'ARRAY') { $walk->($_, $key) for @$x; return }
+        return if !defined $x || ref $x || jsonc::is_bool($x);
+        $str->("$x", defined $key && $key =~ /\A(?:id|note|name|why)\z/);
+    };
+    for my $pass (0, 1) {
+        $nums = $pass;
+        last if $pass && !%want;
+        $walk->($_, undef) for @$data;
+        $str->($_->{text}, 0) for grep { $_->{subst} || $nums } @$texts;
+    }
+    return (\%want, \%bare);
+}
+
+# pid_tokens(case, V, cdir): picks the value of every pid token the case holds (V's ' pids', kept
+# for the case's run), after pid_lint; dies with the reason a case is refused. The values are the
+# wanted numbers moved by one offset d, the first d with which no value is the runner's pid, a
+# number the case's text holds outside its tokens (its stand-in keys and table rows written as
+# numbers, a table file pid_sources read), or (for $DEAD_PID) a live pid or one pid_near gives.
+# d is tried from 0 upward until the largest value would reach pid_top, then from the d that puts
+# the smallest at pid 2 up to -1 (the whole set wrapped): every offset in the host's pid range
+# once, with no cap. One offset for all keeps their order and gaps (WIN-ID-09 wants its live
+# peers in pid order, and a runner running as pid 22192 would give 22192 alone the next free
+# number, 22195, past its 22193 and 22194).
+sub pid_tokens {
+    my ($case, $V, $cdir) = @_;
+    my ($data, $texts) = pid_sources($case, $cdir // '.');
+    my ($want, $bare) = pid_scan([$case, @$data], $texts);
+    my @e;
+    if (my @l = pid_lint($case, $data, $texts)) {
+        push @e, join('; ', @l) . " (the runner itself may be any such pid, since a stand-in process world keys its own:"
+            . " write each as \$FOREIGN_PID{N}, \$DEAD_PID{N} or \$RUNNER_PID)";
+    }
+    for my $n (sort { $a <=> $b } keys %$want) {
+        my @k = sort keys %{ $want->{$n} };
+        push @e, "the case writes both \$FOREIGN_PID{$n} and \$DEAD_PID{$n}: one number, one kind" if @k > 1;
+        push @e, "the case writes $n bare and as \$$k[0]_PID{$n}: write the token wherever $n means that process (its value may differ from $n)"
+            if $bare->{$n};
+    }
+    die "pid tokens: " . join('; ', @e) . "\n" if @e;
+    my @n = sort { $a <=> $b } keys %$want;
+    $V->{' pids'} = {};
+    return unless @n;
+    my $me = $PID_SELF // $$;
+    my $top = pid_top();
+    $top = $n[-1] + 1 if $n[-1] >= $top;
+    my $fits = sub {
+        my ($d) = @_;
+        for my $n (@n) {
+            my $v = $n + $d;
+            return 0 if $v == $me || ($d && $bare->{$v})
+                     || ($want->{$n}{DEAD} && (pid_near($v) || pid_alive($v)));
+        }
+        return 1;
+    };
+    my $d;
+    for my $c (0 .. $top - 1 - $n[-1]) { if ($fits->($c)) { $d = $c; last } }
+    if (!defined $d) { for my $c (2 - $n[0] .. -1) { if ($fits->($c)) { $d = $c; last } } }
+    die "pid tokens: no value in this host's pid range (2 to " . ($top - 1) . ") keeps the case's pids off the runner, its numbers and live pids\n"
+        unless defined $d;
+    for my $n (@n) {
+        my $key = (keys %{ $want->{$n} })[0] . "_PID{$n}";
+        $V->{' pids'}{$key} = $n + $d;
+        print "#   [pids] \$$key=" . ($n + $d) . "\n" if $VERBOSE;
+    }
+    return;
+}
+
+# pid_token(kind, N, V) -> the value of $<kind>_PID{N} in this case (pid_tokens). Every token the
+# runner fills is one pid_scan found (the case, its fixture setups, the files it copies with
+# "subst" or appends), so one it did not find dies: a value outside the case's one offset would
+# break its order.
+sub pid_token {
+    my ($k, $n, $V) = @_;
+    my $key = "${k}_PID{$n}";
+    return $V->{' pids'}{$key} if $V->{' pids'} && defined $V->{' pids'}{$key};
+    die "pid tokens: \$$key is in no text the runner scanned as the case started (the case, its fixture setups, a copy with \"subst\", an append)\n";
+}
+
+# pid_lint(case, [data], [texts]) -> the bare pids, each with where it is, in a case with a
+# stand-in process world (an env, of the case or its fixture setups, sets a seam of
+# @PID_WORLD_SEAMS: the runner's pid keys it). A bare pid is a number in 2 .. $PID_CEIL - 1, which
+# the runner could be, written where a pid is read, wherever it sits in the case, its fixture
+# setups or the files it copies or appends (outside the free-text members id, note, name, why):
+#   - the value of a member named as a pid ($PID_KEY_RE: pid, ppid, claude_pid, an env's
+#     CLAUDE_PID, STORE_TEST_PPID, STORE_TEST_CLAUDE_PID's `<pid>:`), or each number of a list
+#     there, in any object: a record's json, a jsonl row, an env, a wanted value;
+#   - in any text: such a member as JSON (`"pid": 22192`, `"pid": [22192]`, a record written as
+#     content or text, a wanted stdout), a `claude_pid: 22192` line (front matter), a
+#     `CLAUDE_PID=22192` word anywhere (an env word in a shell line), a `pid-exit:22192` wait, a
+#     `<pid>-<start>.` or `_<pid>-<start>_` name (by-pid/, loads/), a /proc/<pid> path or one
+#     under the case's STORE_TEST_PROC_ROOT (the text read with ${X}, case vars, `//` and `/./`
+#     evened out, as the root is);
+#   - an argv `--<x>pid N` or `--<x>pid=N`;
+#   - a written or copied file of one number alone whose name says it holds a pid: a stand-in
+#     /proc's `winpid` (a Windows pid), a `pid` or `*.pid` file (any other file of one number, a
+#     count, is no pid);
+#   - the rows of a stand-in table: STORE_TEST_WINPIDS's two columns, STORE_TEST_PS_W's WINPID
+#     column, STORE_TEST_PROC's pid and ppid, STORE_TEST_PROC_STARTS's pid, in the write (text,
+#     content, parts, content_parts) or copy that gives its path (spelt $X or ${X}, through a case
+#     var, with `//` or `/./`), or the file the case's folder or the fixtures hold that the env
+#     value itself names ("$CASE/psw.txt", ${CASE}, $FIXTURES, $FIX, through a case var:
+#     pid_sources, pid_case_file), read as it is; a table that a step names but no write or copy
+#     gives (a shell step makes it) is refused too, since its pids cannot be read (one nothing
+#     names, as $TMP/no-such-listing, is no table: no listing).
+# A case with no such world that sets STORE_TEST_PROC_STARTS has that table's rows linted alone
+# ($PID_STARTS_SEAM: a bare row could replace the runner's own start). Such a pid is $RUNNER_PID,
+# $FOREIGN_PID{N} or $DEAD_PID{N}. pid_tokens also refuses a token's number written bare anywhere
+# pid_scan reads (the case, its fixture setups, every copied, appended or env-named file above).
+# Scope: that list is all the guard reads. Known limits, which it does not read (a case that
+# writes a pid there is not refused; reviewers judge the guard against this list):
+#   - a case var or a step capture as a pid: CLAUDE_PID "$PEER" with vars {"PEER": "22192"} (vars
+#     are filled in paths only, never in a pid place's value);
+#   - a stand-in /proc that the case's folder or the fixtures hold (STORE_TEST_PROC_ROOT at
+#     "$CASE/proc"): its numbered folders and the files in them are not listed, and nothing in a
+#     folder is read but the env-named table files above;
+#   - a stand-in table at a path that is neither written, copied, named by a step nor held by the
+#     case's folder or the fixtures (a host file by an absolute path);
+#   - a token in a file read as it is (an env-named file, a copy without "subst"): the helper reads
+#     it unfilled, so the case fails on every run, not only one that collides;
+#   - STORE_TEST_PROC's rows and any other pid place in a case with no stand-in world, and the
+#     dead-looking numbers (777777, 4194000, ...) such cases hold;
+#   - the free-text members id, note, name and why, and numbers inside a date or clock time.
+sub pid_lint {
+    my ($case, $data, $texts) = @_;
+    my @roots = ($case, @{ $data || [] });
+    my %vars = ref $case->{vars} eq 'HASH' ? %{ $case->{vars} } : ();
+    my $norm = sub {
+        my ($p) = @_;
+        $p =~ s/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/\$$1/g;
+        $p =~ s/\$([A-Za-z_][A-Za-z0-9_]*)/defined $vars{$1} && !ref $vars{$1} ? $vars{$1} : "\$$1"/ge for 1 .. 3;
+        $p =~ s/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/\$$1/g;
+        $p =~ s{/+}{/}g;
+        1 while $p =~ s{/\.(?=/|\z)}{}g;
+        $p =~ s{/+}{/}g;
+        $p =~ s{(?<=.)/\z}{};
+        return $p;
+    };
+    my ($world, $starts, %table, @roots_proc);
+    my $envs;
+    $envs = sub {
+        my ($x) = @_;
+        if (ref $x eq 'ARRAY') { $envs->($_) for @$x; return }
+        return unless ref $x eq 'HASH';
+        if (ref $x->{env} eq 'HASH') {
+            my $env = $x->{env};
+            my @set = grep { defined $env->{$_} && !ref $env->{$_} && $env->{$_} ne '' } (@PID_WORLD_SEAMS, sort keys %PID_TABLE_SEAMS);
+            for my $s (@set) {
+                $world = 1 if grep { $_ eq $s } @PID_WORLD_SEAMS;
+                $starts = 1 if $s eq $PID_STARTS_SEAM;
+                $table{ $norm->($env->{$s}) } //= [$PID_TABLE_SEAMS{$s}, $env->{$s}] if $PID_TABLE_SEAMS{$s};
+                push @roots_proc, $env->{$s}, $norm->($env->{$s}) if $s eq 'STORE_TEST_PROC_ROOT';
+            }
+        }
+        $envs->($x->{$_}) for grep { ref $x->{$_} } sort keys %$x;
+    };
+    $envs->($_) for @roots;
+    return () unless $world || $starts;
+    # no world: only the start-time table's rows
+    my $rows_only = $world ? 0 : 1;
+    delete @table{ grep { $table{$_}[0] ne 'starts' } keys %table } if $rows_only;
+    my %rx_roots = map { $_ => 1 } grep { m{\A.+/} } @roots_proc;
+    my (@e, %said, $in_rows);
+    my $bad = sub {
+        my ($v, $where) = @_;
+        return if $rows_only && !$in_rows;
+        return unless defined $v && !ref $v && $v =~ /\A[0-9]+\z/ && $v > 1 && $v < $PID_CEIL;
+        my $m = "$where holds the bare pid " . (0 + $v);
+        push @e, $m unless $said{$m}++;
+    };
+    my %mentioned;
+    my $text = sub {
+        my ($s, $at) = @_;
+        if ($at ne 'env') { for my $p (keys %table) { $mentioned{$p} = 1 if index($s, $table{$p}[1]) >= 0 || index($s, $p) >= 0 } }
+        return if $rows_only;
+        $s =~ s/$PID_TOKEN_RE/ /g;
+        while ($s =~ /"((?:[A-Za-z0-9]+_)*p?pid)"\s*:\s*(\[[^\]]*\]|"?[0-9]+)/gi) {
+            my ($k, $v) = ($1, $2);
+            $bad->($_, "$at: a \"$k\" member") for $v =~ /([0-9]+)/g;
+        }
+        $bad->($2, "$at: a $1 line") while $s =~ /^[ \t]*((?:[A-Za-z0-9]+_)*p?pid)[ \t]*:[ \t]*"?([0-9]+)/gmi;
+        # (a whole argv option --<x>pid=N is the argv rule's)
+        if ($s !~ /\A--[A-Za-z0-9-]*pid=[0-9]+\z/i) {
+            $bad->($2, "$at: a $1= word") while $s =~ /(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+_)*p?pid)[ \t]*=[ \t]*["']?([0-9]+)/gi;
+        }
+        $bad->($1, "$at: a pid-<x>:<pid> wait") while $s =~ /(?<![A-Za-z0-9_-])pid-[a-z]+:([0-9]+)/g;
+        $bad->($1, "$at: a <pid>-<start> name") while $s =~ m{(?:\A|[/_])([0-9]+)-[0-9]+[._]}g;
+        my $n = $norm->($s);
+        $bad->($1, "$at: a /proc/<pid> path") while $n =~ m{/proc/([0-9]+)(?![0-9A-Za-z_.-])}g;
+        for my $r (sort keys %rx_roots) { $bad->($1, "$at: a stand-in /proc key") while $n =~ m{\Q$r\E/([0-9]+)(?![0-9A-Za-z_.-])}g }
+    };
+    my $alone = sub {
+        my ($t, $p, $at) = @_;
+        return unless defined $p && !ref $p && $p =~ m{(?:\A|/)(?:winpid|pid|[^/]*\.pid)\z};
+        $bad->($1, "$at, a file of one number,") if defined $t && !ref $t && $t =~ /\A\s*([0-9]+)\s*\z/;
+    };
+    my %given;
+    my $rows = sub {
+        my ($path, $t, $at) = @_;
+        my $tb = $table{ $norm->($path) } // return;
+        $given{ $norm->($path) } = 1;
+        my $fmt = $tb->[0];
+        $t =~ s/$PID_TOKEN_RE/T/g;
+        $in_rows = 1;
+        for my $l (split /\n/, $t) {
+            my @f = split ' ', $l;
+            shift @f if $fmt eq 'ps -W' && @f && $f[0] =~ /\A[A-Za-z]\z/;
+            my @at = $fmt eq 'winpids' ? (0, 1) : $fmt eq 'ps -W' ? (3) : $fmt eq 'ptable' ? (0, 1) : (0);
+            $bad->($f[$_], (defined $at ? "$at: " : '') . "the $fmt rows of $path") for grep { $_ <= $#f } @at;
+        }
+        $in_rows = 0;
+    };
+    # the text a write step writes (run.pl setup: a json or jsonl write is walked as data)
+    my $wtext = sub {
+        my ($x) = @_;
+        return undef if exists $x->{json} || exists $x->{jsonl};
+        return join('', grep { defined && !ref } @{ $x->{parts} }) if ref $x->{parts} eq 'ARRAY';
+        if (ref $x->{content_parts} eq 'ARRAY') {
+            return join('', map { ref $_ eq 'HASH' ? ($_->{text} // '') x (($_->{count} // 1) > 1 ? 2 : 1) : defined && !ref ? $_ : '' } @{ $x->{content_parts} });
+        }
+        return exists $x->{content} ? $x->{content} : $x->{text};
+    };
+    my $walk;
+    $walk = sub {
+        my ($x, $key, $at) = @_;
+        if (ref $x eq 'ARRAY') { $walk->($_, $key, $at) for @$x; return }
+        if (ref $x eq 'HASH') {
+            if (defined $x->{write} && !ref $x->{write}) {
+                my $p = $x->{write};
+                $at = "the write of $p";
+                my $t = $wtext->($x);
+                $alone->($t, $p, $p);
+                $rows->($p, $t, undef) if defined $t && !ref $t;
+                $given{ $norm->($p) } = 1;
+            }
+            if (ref $x->{argv} eq 'ARRAY') {
+                my @a = map { defined && !ref ? $_ : '' } @{ $x->{argv} };
+                for my $i (0 .. $#a) {
+                    $bad->($1, "argv $a[$i]") if $a[$i] =~ /\A--[A-Za-z0-9-]*pid=([0-9]+)\z/i;
+                    $bad->($a[$i + 1], "argv $a[$i]") if $a[$i] =~ /\A--[A-Za-z0-9-]*pid\z/i && $i < $#a;
+                }
+            }
+            for my $k (sort keys %$x) {
+                my $v = $x->{$k};
+                my $w = !defined $at ? $k : $at eq 'env' ? "env $k" : "$at: $k";
+                if ($k =~ $PID_KEY_RE && defined $v) {
+                    if (!ref $v) { $bad->($v =~ /\A\s*([0-9]+)(?:\s*\z|:)/ ? $1 : undef, $w) }
+                    elsif (ref $v eq 'ARRAY') { $bad->($_, $w) for grep { defined && !ref } @$v }
+                }
+                $walk->($v, $k, $k eq 'env' ? 'env' : $at);
+            }
+            return;
+        }
+        return if !defined $x || jsonc::is_bool($x);
+        return if defined $key && $key =~ /\A(?:id|note|name|why)\z/;
+        $text->("$x", $at // 'the case');
+    };
+    $walk->($_, undef, undef) for @roots;
+    for my $f (@{ $texts || [] }) {
+        my $at = "the file $f->{src}";
+        $text->($f->{text}, $at);
+        next unless defined $f->{to};
+        $alone->($f->{text}, $norm->($f->{to}), $at);
+        # (an env-named file: its rows' place is the table's own path)
+        $rows->($f->{to}, $f->{text}, $f->{env} ? undef : $at);
+    }
+    for my $p (sort keys %table) {
+        push @e, "the stand-in table $table{$p}[1] (a step makes it, but no write or copy, so its pids cannot be read)"
+            if $mentioned{$p} && !$given{$p};
+    }
+    return @e;
 }
 
 sub src_file {
@@ -1031,6 +2339,8 @@ sub src_file {
     die "no file $name in the case dir or tests/fixtures\n";
 }
 
+# iso_ago(now, seconds) -> the ISO time that many seconds before now, or before the real clock
+# when now is undef (a step with no now: an age_s there is real-clock relative, clock_mix)
 sub iso_ago {
     my ($now, $ago) = @_;
     my $base = defined $now ? util::parse_iso($now) : time;
@@ -1038,21 +2348,103 @@ sub iso_ago {
     return util::iso($e);
 }
 
+# open_guarded(what, path, append) -> a raw write handle on path once write_guard passes (the
+# folders on the way made first, then checked again): a link at path that resolves inside the
+# work dirs is written at its real path; the open does not follow a link put at the last part
+# (O_NOFOLLOW) and does not truncate; the file it opened must then be the one at path's real path
+# in the work dirs (the handle's stat against that path's lstat), and only then is it truncated
+# (a write) or kept (an append). A link swapped into a folder on the way between the check and
+# the open so writes nothing outside: at most an empty new file, which it does not write in.
+# roots => [dirs]: those folders in place of the work dirs (the --record folder's own files).
+sub open_guarded {
+    my ($what, $p, $append, %o) = @_;
+    my $roots = $o{roots} // work_roots();
+    write_guard($what, $p, roots => $roots);
+    util::mkdir_p(util::dirname($p));
+    write_guard($what, $p, roots => $roots);
+    my $at = -l $p ? (Isolate::real_path($p) // $p) : $p;
+    sysopen(my $fh, $at, O_WRONLY | O_CREAT | NOFOLLOW | ($append ? Fcntl::O_APPEND() : 0), 0666) or die "write $p: $!\n";
+    my $real = Isolate::real_path($at);
+    my @h = stat $fh;
+    my @l = defined $real ? lstat $real : ();
+    my @rf = Isolate::_root_forms($roots);
+    if (!(defined $real && @l && $h[0] == $l[0] && $h[1] == $l[1] && Isolate::_in($real, \@rf))) {
+        close $fh;
+        die "run.pl: refused: $what $p: the file it opened is not the one at its real path in the work dirs\n";
+    }
+    # a file with more than one name: a name outside the work dirs (a hard link to a real file)
+    # would see the truncate or the append
+    my $hl = $h[3] > 1 ? Isolate::hardlink_problems([[$real, "$h[0]:$h[1]", $h[3]]], $roots) : [];
+    if (@$hl) { close $fh; die "run.pl: refused: $what $p: " . join('; ', @$hl) . "\n" }
+    if (!$append) { truncate($fh, 0) or die "write $p: $!\n" }
+    binmode $fh;
+    return $fh;
+}
+
+# record_write(rel, bytes): a file of the --record folder (map/<n>.json, calls.tsv), written
+# through open_guarded with that folder as its one root, mode 0644. A helper run may write there
+# (its recorder's raw captures; on macOS it runs in the sandbox with the folder writable), so a
+# link it left in the folder (map/ swapped for a link to a real .claude) or a hard link to a file
+# outside is refused, never written through.
+sub record_write {
+    my ($rel, $bytes) = @_;
+    my $fh = open_guarded('a write to the record file', "$RECORD/$rel", 0, roots => [$RECORD]);
+    print $fh $bytes;
+    chmod(0644, $fh);
+    close $fh or die "write $RECORD/$rel: $!\n";
+}
+
 sub write_text {
-    my ($path, $text, $mode) = @_;
-    util::mkdir_p(util::dirname($path));
-    open(my $fh, '>:raw', $path) or die "write $path: $!\n";
+    my ($path, $text, $mode, %o) = @_;
+    my $fh = open_guarded('a write to', $path, 0, %o);
     my $t = $text;
     utf8::encode($t) if utf8::is_utf8($t);
     print $fh $t;
-    close $fh;
-    chmod(oct($mode), $path) if defined $mode;
+    chmod(oct($mode), $fh) if defined $mode;
+    close $fh or die "write $path: $!\n";
 }
 
+# git_env(V): a setup git command's environment: the case's home, no system config, a fixed
+# author, and git's repository search stopped at the work dirs' top (GIT_CEILING_DIRECTORIES), so
+# a git step in a folder of $TMP that is no repository cannot reach a repository above them
+# (a checkout whose tmp/ holds the work dir).
 sub git_env {
     my ($V) = @_;
     return { HOME => $V->{HOME}, GIT_CONFIG_NOSYSTEM => '1', GIT_AUTHOR_NAME => 'Test', GIT_AUTHOR_EMAIL => 'test@example.invalid',
-             GIT_COMMITTER_NAME => 'Test', GIT_COMMITTER_EMAIL => 'test@example.invalid' };
+             GIT_COMMITTER_NAME => 'Test', GIT_COMMITTER_EMAIL => 'test@example.invalid',
+             GIT_CEILING_DIRECTORIES => Isolate::git_ceiling(work_roots()) };
+}
+
+# git_guard(dir, args): before a setup git command runs in dir with args: the folder it works in
+# (dir, then each -C), each --git-dir, --work-tree and -c core.worktree it is given, and the
+# repository it finds there (Isolate::git_problems: a gitfile, commondir, core.worktree or
+# include.path that leads out of the work dirs) all lie in the work dirs, or it dies.
+sub git_guard {
+    my ($dir, $args) = @_;
+    my @a = @{ $args || [] };
+    my $d = $dir;
+    my @why;
+    for (my $i = 0; $i < @a; $i++) {
+        my $w = $a[$i];
+        last unless defined $w && $w =~ /\A-/;     # git's own options come before the subcommand
+        if ($w eq '-C' && defined $a[$i + 1]) { my $c = $a[++$i]; $d = $c =~ m{\A/} ? $c : "$d/$c"; next }
+        if (my ($opt, $eq) = $w =~ /\A--(git-dir|work-tree)(?:=(.*))?\z/s) {
+            my $v = defined $eq ? $eq : $a[++$i];
+            push @why, @{ Isolate::path_problems(defined $v && $v !~ m{\A/} ? "$d/$v" : $v, work_roots(), what => "git's --$opt") };
+            next;
+        }
+        if ($w eq '-c' && defined $a[$i + 1]) {
+            my $c = $a[++$i];
+            if (my ($key, $val) = $c =~ /\A(core\.worktree|include\.path|includeif\..*\.path)=(.*)\z/is) {
+                push @why, @{ Isolate::path_problems($val =~ m{\A/} ? $val : "$d/$val", work_roots(), what => "git's -c $key") };
+            }
+            next;
+        }
+    }
+    push @why, @{ Isolate::path_problems($d, work_roots(), what => 'the folder a git command works in') };
+    push @why, @{ Isolate::git_problems($d, work_roots()) } unless @why;
+    die "run.pl: refused: " . join('; ', @why) . "\n" if @why;
+    return 1;
 }
 
 # git_run(dir, V, args...) -> git's stdout; a failed call dies with git's exit code and the start of
@@ -1060,10 +2452,13 @@ sub git_env {
 # that git refuses says why (sitting 4, T4: an init past MAX_PATH said nothing)
 sub git_run {
     my ($dir, $V, @a) = @_;
+    git_guard($dir, \@a);
     my $git = util::which('git') // '/usr/bin/git';
-    my $r = run_cmd([$git, '-C', $dir, @a], timeout_ms => 20000, env => git_env($V));
+    # it starts in the folder it works in (a work dir, git_guard), not this runner's cwd: the
+    # Isolation rule reads a relative root the case's settings name against a child's cwd
+    my $r = run_cmd([$git, '-C', $dir, @a], timeout_ms => 20000, env => git_env($V), cwd => $dir);
     if ($r->{exit} != 0) {
-        my $e = run_cmd(['/bin/sh', '-c', '"$@" 2>&1 >/dev/null', 'sh', $git, '-C', $dir, @a], timeout_ms => 20000, env => git_env($V));
+        my $e = run_cmd(['/bin/sh', '-c', '"$@" 2>&1 >/dev/null', 'sh', $git, '-C', $dir, @a], timeout_ms => 20000, env => git_env($V), cwd => $dir);
         (my $msg = substr($e->{out} // '', 0, 400)) =~ s/\s+/ /g;
         $msg =~ s/\s+\z//;
         die "git @a failed in $dir (exit $r->{exit})" . ($msg ne '' ? ": $msg" : '') . "\n";
@@ -1117,6 +2512,7 @@ sub risk_corpus {
 sub make_repo {
     my ($rc, $at, $V) = @_;
     die "repo recipe needs at\n" unless defined $at && $at ne '';
+    write_guard('a repo at', $at);
     util::mkdir_p($at);
     git_run($at, $V, 'init', '-q', '-b', $rc->{base} // 'main');
     for my $cm (@{ $rc->{commits} || [{ files => { 'README.md' => "seed\n" }, msg => 'seed' }] }) {
@@ -1137,7 +2533,8 @@ sub make_repo {
 sub is_setup_action {
     my ($s) = @_;
     return scalar grep { exists $s->{$_} } qw(write copy mkdir symlink hardlink rename stub bin_mirror repo dispatch transcript run git bigfile age
-                                               tempfiles secret_files repo_fixture paths fixture_setup touch normalized_sha sha_tag append);
+                                               tempfiles secret_files repo_fixture paths fixture_setup touch normalized_sha sha_tag append
+                                               sha256_text);
 }
 
 # ---------------------------------------------------------------- fixture recipes (tests/fixtures/README.md)
@@ -1146,8 +2543,7 @@ sub record_paths {
     my ($V, $sid, @paths) = @_;
     $sid //= $V->{SID};
     my $f = "$V->{WATCH}/$sid/paths.jsonl";
-    util::mkdir_p(util::dirname($f));
-    open(my $fh, '>>:raw', $f) or die "paths: $!\n";
+    my $fh = open_guarded('a paths row in', $f, 1);
     for my $p (@paths) {
         my $row = jsonc::encode_bytes(jsonc::obj(v => 1, ts => util::iso(time), ev => 'path', sid => $sid, actor => 'main',
                                                   writer => 'mod', path => $p, tool => 'Bash'));
@@ -1165,8 +2561,7 @@ sub fixture_tempfiles {
     my %W = (%$V, (defined $s->{tmp} ? (TMP => $s->{tmp}) : ()));
     for my $f (@{ $rc->{files} || [] }) {
         my $p = subst($f->{path}, \%W);
-        util::mkdir_p(util::dirname($p));
-        open(my $fh, '>:raw', $p) or die "tempfiles $p: $!\n";
+        my $fh = open_guarded('a tempfile at', $p);
         if (defined $f->{lines}) {
             my $line = $f->{line} // 'line {n}';
             for my $n (1 .. $f->{lines}) { (my $l = $line) =~ s/\{n\}/$n/g; print $fh "$l\n" }
@@ -1205,6 +2600,7 @@ sub fixture_repo {
     my ($s, $V, $cdir) = @_;
     my $rc = jsonc::decode(util::read_file(src_file("repos/$s->{repo_fixture}", $cdir)));
     my $at = $s->{at} // die "repo_fixture needs at\n";
+    write_guard('a repo at', $at);
     util::mkdir_p($at);
     my %env = %{ git_env($V) };
     if (my $au = $rc->{author}) {
@@ -1213,7 +2609,9 @@ sub fixture_repo {
         @env{qw(GIT_AUTHOR_DATE GIT_COMMITTER_DATE)} = ($au->{date}) x 2 if $au->{date};
     }
     my $git = util::which('git') // '/usr/bin/git';
-    my $g = sub { my $r = run_cmd([$git, '-C', $at, @_], timeout_ms => 20000, env => \%env); die "git @_ failed in $at\n" unless $r->{exit} == 0 };
+    # started in the repo's folder, as git_run's commands are (AT-E-03: a case HOME whose settings
+    # name a relative or drive-form root is read against that folder, not this runner's cwd)
+    my $g = sub { git_guard($at, \@_); my $r = run_cmd([$git, '-C', $at, @_], timeout_ms => 20000, env => \%env, cwd => $at); die "git @_ failed in $at\n" unless $r->{exit} == 0 };
     my @ign = sort keys %{ $rc->{ignored_files} || {} };
     if (!defined $rc->{git} || $rc->{git}) {
         $g->('init', '-q', '-b', $rc->{branch} // 'main');
@@ -1282,6 +2680,7 @@ sub capture {
     my $o = $out // '';
     utf8::decode($o);
     for my $k (keys %$cap) {
+        own_var($k);
         my $how = $cap->{$k};
         if ($how =~ /\Ajson:(.*)\z/s) {
             my $d = eval { jsonc::decode($out) };
@@ -1343,6 +2742,7 @@ sub setup {
     }
     if (exists $s->{copy}) {
         my $src = src_file($s->{copy}, $cdir);
+        write_guard('a copy to', $s->{to});
         util::mkdir_p(util::dirname($s->{to}));
         # "subst": true fills the placeholders ({{plugin}}, $SID, ...) in the copied text, so a
         # case file a helper reads itself (save-copy --from) carries no literal brand (RN-1).
@@ -1352,7 +2752,8 @@ sub setup {
             write_text($s->{to}, subst($t, $V), $s->{mode} // '0600');
             return;
         }
-        util::copy_file($src, $s->{to}, mode => oct($s->{mode} // '0600'));
+        my $data = util::read_file($src) // die "copy $src: unreadable\n";
+        write_text($s->{to}, $data, $s->{mode} // '0600');
         return;
     }
     if (exists $s->{fixture_setup}) {
@@ -1362,8 +2763,9 @@ sub setup {
         return;
     }
     if (exists $s->{touch}) {
-        # {"touch": path, "at": ISO}: the file's mtime on the case clock (age and mtime_ago_s are real-clock relative)
+        # {"touch": path, "at": ISO}: the file's mtime on the case clock (age and mtime_ago_s are real-clock relative; a case with a "now" uses them only with "mtime_clock", clock_mix)
         my $t = util::parse_iso($s->{at} // '') // die "touch $s->{touch}: bad time " . ($s->{at} // 'none') . "\n";
+        write_guard('a touch of', $s->{touch});
         utime($t, $t, $s->{touch}) or die "touch $s->{touch}: $!\n";
         return;
     }
@@ -1374,8 +2776,7 @@ sub setup {
         utf8::decode($t);
         $t = subst($t, $V);
         utf8::encode($t);
-        util::mkdir_p(util::dirname($s->{to}));
-        open(my $fh, '>>:raw', $s->{to}) or die "append $s->{to}: $!\n";
+        my $fh = open_guarded('an append to', $s->{to}, 1);
         print $fh $t;
         close $fh;
         return;
@@ -1391,18 +2792,20 @@ sub setup {
         # body (the staged detect.pm), e.g. a stash's raw_sha256 (AT-ST-02)
         _libs();
         my $t = util::read_file($s->{normalized_sha}) // die "normalized_sha $s->{normalized_sha}: unreadable\n";
-        $V->{ $s->{var} // 'SHA' } = sha::hex256(detect::scan($t)->{normalized});
+        $V->{ own_var($s->{var} // 'SHA') } = sha::hex256(detect::scan($t)->{normalized});
         return;
     }
     if (exists $s->{tempfiles}) { fixture_tempfiles($s, $V, $cdir); return }
     if (exists $s->{secret_files}) { fixture_secret_files($s, $V, $cdir); return }
     if (exists $s->{repo_fixture}) { fixture_repo($s, $V, $cdir); return }
     if (exists $s->{paths}) { record_paths($V, $s->{sid}, @{ $s->{paths} }); return }
-    if (exists $s->{mkdir}) { util::mkdir_p($s->{mkdir}); chmod(oct($s->{mode}), $s->{mkdir}) if $s->{mode}; return }
+    if (exists $s->{mkdir}) { write_guard('a mkdir of', $s->{mkdir}); util::mkdir_p($s->{mkdir}); chmod(oct($s->{mode}), $s->{mkdir}) if $s->{mode}; return }
     if (exists $s->{symlink}) {
-        # a host without real links (Git for Windows' MSYS perl: a copy, or ENOENT for a missing
-        # target; --assume-missing symlinks) ends the case with that reason, never with a copy the
-        # case then reads as a link (sitting 4, T1)
+        # the guard first, so a link out of the work dirs is refused for that reason on every
+        # host; then a host without real links (Git for Windows' MSYS perl: a copy, or ENOENT for a
+        # missing target; --assume-missing symlinks) ends the case with that reason, never with a
+        # copy the case then reads as a link
+        link_guard($s->{symlink}, $s->{to});
         die "symlink $s->{symlink}: no real symlinks here (give the case or step \"needs\": [\"symlinks\"])\n" unless symlinks_ok();
         util::mkdir_p(util::dirname($s->{symlink}));
         symlink($s->{to}, $s->{symlink}) or die "symlink $s->{symlink}: $!\n";
@@ -1442,15 +2845,26 @@ sub setup {
     if (exists $s->{repo} && ref $s->{repo} eq 'HASH') { make_repo($s->{repo}, $s->{at}, $V); return }
     if (exists $s->{git}) {
         my $dir = $s->{cwd} // $V->{TMP};
-        my $r = run_cmd([util::which('git') // '/usr/bin/git', @{ $s->{git} }], timeout_ms => 20000, cwd => $dir,
-                          env => { %{ git_env($V) }, %{ $s->{env} || {} } });
-        die "git @{ $s->{git} }: exit $r->{exit}\n" unless $r->{exit} == 0;
-        if ($s->{var}) { (my $o = $r->{out}) =~ s/\s+\z//; $V->{ $s->{var} } = $o }
+        write_guard('a git step in', $dir);
+        git_guard($dir, $s->{git});
+        my $r = run_err([util::which('git') // '/usr/bin/git', @{ $s->{git} }], $dir, { %{ git_env($V) }, %{ $s->{env} || {} } });
+        if ($r->{exit} != 0) {
+            (my $err = chars($r->{err})) =~ s/\s+\z//;
+            die "git @{ $s->{git} }: exit $r->{exit}" . ($err ne '' ? " (stderr: " . substr($err, 0, 400) . ")" : '') . "\n";
+        }
+        if ($s->{var}) { (my $o = $r->{out}) =~ s/\s+\z//; $V->{ own_var($s->{var}) } = $o }
+        return;
+    }
+    if (exists $s->{sha256_text}) {
+        # {"sha256_text": text, "var": NAME}: NAME = the sha256 of the text's UTF-8 bytes (in
+        # this process: no shasum or sha256sum, which not every PATH has)
+        my $t = $s->{sha256_text};
+        utf8::encode($t) if utf8::is_utf8($t);
+        $V->{ own_var($s->{var} // 'SHA') } = sha::hex256($t);
         return;
     }
     if (exists $s->{bigfile}) {
-        util::mkdir_p(util::dirname($s->{bigfile}));
-        open(my $fh, '>:raw', $s->{bigfile}) or die "bigfile $s->{bigfile}: $!\n";
+        my $fh = open_guarded('a bigfile at', $s->{bigfile});
         my $left = $s->{bytes} // 0;
         my $chunk = ($s->{fill} // 'b') x 65536;
         while ($left > 0) { my $n = $left < 65536 ? $left : 65536; print $fh substr($chunk, 0, $n); $left -= $n }
@@ -1461,11 +2875,13 @@ sub setup {
     }
     if (exists $s->{age}) {
         my $t = time - 60 * ($s->{minutes} // 0);
+        write_guard('an age of', $s->{age});
         utime($t, $t, $s->{age}) or die "age $s->{age}: $!\n";
         return;
     }
     if (exists $s->{repo}) {
         my $d = $s->{repo};
+        write_guard('a repo at', $d);
         util::mkdir_p($d);
         git_run($d, $V, 'init', '-q', '-b', $s->{branch} // 'main');
         for my $f (sort keys %{ $s->{files} || { 'README.md' => "readme\n" } }) { write_text("$d/$f", $s->{files}{$f} // "readme\n") }
@@ -1515,8 +2931,7 @@ sub setup {
             }
         }
         my $text = join('', map { jsonc::encode($_) . "\n" } @rows);
-        util::mkdir_p(util::dirname($s->{transcript}));
-        open(my $fh, '>>:raw', $s->{transcript}) or die "transcript: $!\n";
+        my $fh = open_guarded('a transcript at', $s->{transcript}, 1);
         utf8::encode($text) if utf8::is_utf8($text);
         print $fh $text;
         close $fh;
@@ -1557,6 +2972,8 @@ sub child_env {
     my @pre = map { subst($_, $V) } (@{ $case->{path_prepend} || [] }, @{ $st->{path_prepend} || [] });
     $e{PATH} = join(':', @pre, child_git_dir(), '/usr/bin', '/bin', '/usr/sbin', '/sbin');
     $e{HOME} = $V->{HOME};
+    # on MSYS a Windows program takes its profile from USERPROFILE: the case home's Windows spelling
+    if ($^O eq 'msys' || $^O eq 'cygwin') { my $w = Isolate::win_of($V->{HOME}); $e{USERPROFILE} = $w if defined $w }
     $e{TMPDIR} = "$V->{TMP}/tmpdir";
     $e{TZ} = $st->{tz} // $case->{tz} // 'UTC';
     $e{STORE_TEST_MODE} = '1';
@@ -1564,6 +2981,8 @@ sub child_env {
     $e{STORE_TEST_CLAUDE_PID} = $DEFAULT_PID;
     my $now = $st->{now} // $case->{now};
     $e{STORE_TEST_NOW} = $now if defined $now;
+    $e{STORE_HELPER} = $HELPER eq 'stub' ? 'native' : $HELPER if defined $HELPER && $HELPER !~ /\Acmd=/;
+    $e{STORE_NATIVE_SUBS} = $NATIVE_SUBS if defined $NATIVE_SUBS;
     # T-8 (0.1.4): a repo-based case's work folder (tmp_base "repo", under the repo's tmp/) is not an
     # ephemeral path to the publish lint, so a checkout under /tmp runs these cases as any other;
     # every other temp path in such a case stays ephemeral (lib/skills/lint.pm _test_exempt)
@@ -1595,54 +3014,154 @@ sub stdin_of {
     return '';
 }
 
+# run_err(argv, cwd, env) -> {exit, out, err}: a setup command (util::run's environment rule: env
+# over this process's own; 20 s) with its stderr kept, so a failed setup step says why.
+sub run_err {
+    my ($argv, $cwd, $env) = @_;
+    return run_spawned($argv, { %ENV, %$env }, cwd => $cwd, timeout_ms => 20000);
+}
+
+# run_spawned(argv, env, cwd => dir, timeout_ms => ms, stdin => bytes) -> {exit, out, err,
+# timed_out}: a child in the OS write sandbox (spawn sandbox => 1) with env as its whole
+# environment; when it ends (or is killed at the timeout) every process it left in its session
+# goes too (reap).
+sub run_spawned {
+    my ($argv, $env, %o) = @_;
+    my $base = "$RUN_TMP/setup-" . util::rand_hex(6);
+    my $limit = $o{timeout_ms} // 20000;
+    my $pid = spawn($argv, $env, $o{stdin} // '', "$base.out", "$base.err", $o{cwd}, sandbox => 1);
+    my $t0 = util::clock_ms();
+    my $timed_out = 0;
+    while (waitpid($pid, POSIX::WNOHANG()) == 0) {
+        if (util::clock_ms() - $t0 > $limit) { kill 'KILL', $pid; waitpid($pid, 0); $timed_out = 1; last }
+        util::sleep_ms(5);
+    }
+    my $st = $?;
+    delete $KIDS{$pid};
+    reap($pid);
+    reap_marked();
+    my %r = (exit => $timed_out ? -1 : ($st & 127) ? 128 + ($st & 127) : ($st >> 8), timed_out => $timed_out,
+             out => util::read_file("$base.out") // '',
+             err => (util::read_file("$base.err") // '') . ($timed_out ? 'timed out after ' . int($limit / 1000) . ' s' : ''));
+    unlink "$base.out", "$base.err", "$base.out.in";
+    return \%r;
+}
+
 # ---------------------------------------------------------------- HOME-GUARD
 # The guard itself is tests/helper/homeguard.pm (shared with the watch driver).
 # home_guard(env, what): dies before `what` starts when its environment (a hash: the whole
 # environment the child gets) could reach the owner's real HOME, config folder or state folders
-# (homeguard::check; the temp folders are the system temp folder the runner started with, /tmp
-# and the repo's tmp/, and a path must be absolute with no `..` part to lie under one).
+# (homeguard::check; the temp folders: the start TMPDIR, /tmp, the host's (HOST_TEMP), the repo's
+# tmp/; a path must be absolute with no `..` part to lie under one).
 # case_home(path) -> the path, for a builtin's declared "home": dies unless a child given it as
 # HOME passes home_guard.
 sub home_guard { return homeguard::check(@_) }
 sub case_home { return homeguard::case_home(@_) }
 
-# run_cmd(argv, util::run options): util::run (whose child inherits this process's environment,
-# with `env` laid over it) once home_guard passes that environment.
+# run_cmd(argv, util::run options, trusted => 1?): a child with `env` laid over this process's own
+# environment, once home_guard passes that environment, then urun (the Isolation note): in the OS
+# write sandbox and its own session after child_guard, unless trusted => 1 (this runner's own
+# tools: ps, docker, a nested run of this runner, this repo's tools, which run outside it after
+# the outside checks). Both guards hold every child: HOME-GUARD's environment rule and Isolate's.
 sub run_cmd {
     my ($argv, %o) = @_;
     my %env = %ENV;
     for my $k (keys %{ $o{env} || {} }) { if (defined $o{env}{$k}) { $env{$k} = $o{env}{$k} } else { delete $env{$k} } }
     home_guard(\%env, $argv->[0]);
-    return util::run($argv, %o);
+    # homeguard_only => 1: the HOME-GUARD self-test's `true` (builtin home_guard): that guard alone
+    return util::run($argv, %o) if delete $o{homeguard_only};
+    return urun($argv, %o);
 }
 
 # Start one helper process; returns {pid, out_r}
+# spawn(argv, env, stdin, outf, errf, cwd, sandbox => 1): a sandboxed child starts in its own
+# session (setsid), so reap(pid) can stop all it left running when its step ends. Its output
+# files are opened in the forked process, before the sandbox, by this runner's rule: no link at
+# their place is followed (O_NOFOLLOW), so a link a child put there earlier writes nothing out.
+# INT, TERM and HUP wait from the fork until the child is in %KIDS and %SESSIONS, so a run that a
+# signal ends always knows (and stops, cleanup) every child it started.
 sub spawn {
-    my ($argv, $env, $stdin, $outf, $errf, $cwd) = @_;
+    my ($argv, $env, $stdin, $outf, $errf, $cwd, %o) = @_;
     home_guard($env, "helper $argv->[0]");
+    # homeguard_only => 1: the HOME-GUARD self-test (builtin home_guard) starts `true` under each
+    # row of homeguard's table, to see that guard alone refuse or pass it; Isolate's rule is not
+    # what that row tests, and `true` reads and writes nothing
+    child_guard($env, $argv->[0], $argv, $cwd, outside => !$o{sandbox}) unless $o{homeguard_only};
+    # this runner's own output files: in the work dirs by text and real path (a case folder that
+    # an earlier step swapped for a link is refused here, never written through)
+    write_guard("a child's output file", $_, nofollow => 1) for $outf, $errf, "$outf.in";
+    $argv = sandboxed($argv, record => $o{record}) if $o{sandbox};
+    my $old = POSIX::SigSet->new;
+    POSIX::sigprocmask(POSIX::SIG_BLOCK(), POSIX::SigSet->new(POSIX::SIGINT(), POSIX::SIGTERM(), POSIX::SIGHUP()), $old);
     my $pid = fork();
-    die "fork: $!\n" unless defined $pid;
+    if (!defined $pid) { my $e = $!; POSIX::sigprocmask(POSIX::SIG_SETMASK(), $old); die "fork: $e\n" }
     if ($pid == 0) {
+        POSIX::setsid() if $o{sandbox};
+        $SIG{$_} = 'DEFAULT' for qw(INT TERM HUP);
+        POSIX::sigprocmask(POSIX::SIG_SETMASK(), $old);
         # The environment is bytes: a case value with a non-ASCII character goes in as UTF-8.
         %ENV = map { ($_ => util::to_bytes($env->{$_})) } keys %$env;
         if (defined $cwd) { chdir(util::to_bytes($cwd)) or POSIX::_exit(125) }
-        open(STDOUT, '>', $outf) or POSIX::_exit(126);
-        open(STDERR, '>', $errf) or POSIX::_exit(126);
+        my $w = O_WRONLY | O_CREAT | O_TRUNC | NOFOLLOW;
+        sysopen(my $so, $outf, $w, 0666) or POSIX::_exit(126);
+        sysopen(my $se, $errf, $w, 0666) or POSIX::_exit(126);
+        open(STDOUT, '>&', $so) or POSIX::_exit(126);
+        open(STDERR, '>&', $se) or POSIX::_exit(126);
         my $inf = "$outf.in";
-        open(my $fh, '>:raw', $inf); print $fh $stdin; close $fh;
-        open(STDIN, '<', $inf) or POSIX::_exit(126);
+        sysopen(my $fh, $inf, $w, 0666) or POSIX::_exit(126);
+        binmode $fh;
+        print $fh $stdin;
+        close $fh;
+        sysopen(my $si, $inf, Fcntl::O_RDONLY() | NOFOLLOW) or POSIX::_exit(126);
+        open(STDIN, '<&', $si) or POSIX::_exit(126);
         { no warnings "exec"; exec { $argv->[0] } @$argv; }
         POSIX::_exit(127);
     }
     $KIDS{$pid} = 1;
+    $SESSIONS{$pid} = 1 if $o{sandbox};
+    ($PID_HIGH, $PID_LAST) = ($pid > $PID_HIGH ? $pid : $PID_HIGH, $pid);
+    POSIX::sigprocmask(POSIX::SIG_SETMASK(), $old);
     return $pid;
+}
+
+# reap(pid): once a sandboxed child (spawn sandbox => 1) has ended, every process it left in its
+# session is killed, so none outlives its step to race a later check (a link made after the
+# start-time check, a folder swapped under a write of this runner's). Bwrap ends them by itself
+# (--unshare-pid). A process that left the session itself (setsid, a posix_spawn with a new
+# session or group) is reap_marked's.
+sub reap {
+    my ($pid) = @_;
+    return unless delete $SESSIONS{$pid};
+    for my $try (1 .. 50) {
+        last unless kill 0, -$pid;
+        kill 'KILL', -$pid;
+        util::sleep_ms(10);
+    }
+    die "run.pl: a process the sandboxed child $pid left running does not stop\n" if kill 0, -$pid;
+}
+
+# reap_marked(): (macOS) every process whose sandbox holds this run's mark is killed, one that
+# left its session too (Isolate::reap_marked); called once a step's sandboxed children ended, so
+# none races a later check or write of this runner's. Bwrap's end with their sandbox; Windows
+# has none.
+sub reap_marked {
+    return 0 unless defined $SANDBOX_MARK;
+    my $n = eval { Isolate::reap_marked($SANDBOX_MARK) };
+    die "run.pl: $@" unless defined $n;
+    return $n;
 }
 
 sub invoke {
     my ($st, $case, $V, $cdir, $i) = @_;
     my $env = child_env($st, $case, $V, $i);
-    my @argv = ($V->{STORE}, map { subst($_, $V) } @{ $st->{argv} || [] });
+    my @head = ($V->{STORE});
+    @head = map { subst($_, $V) } split / /, substr($HELPER, 4) if defined $HELPER && $HELPER =~ /\Acmd=/;
+    my @argv = (@head, map { subst($_, $V) } @{ $st->{argv} || [] });
     @argv = map { subst($_, $V) } @{ $st->{exec} } if $st->{exec};
+    # a helper call: a launcher this runner staged or the cmd= prefix (runs_helper: by identity
+    # of argv[0], never a name or word), or a case's launcher copy (helper_call, at the end)
+    my $cmd_head = defined $HELPER && $HELPER =~ /\Acmd=/ && !$st->{exec} ? $head[0] : undef;
+    my $is_call = !$st->{exec} || helper_call(\@argv);
     my $stdin = stdin_of($st, $V, $cdir);
     my @inputs = $st->{parallel_inputs} ? @{ $st->{parallel_inputs} } : ((undef) x ($st->{parallel} // 1));
     my @procs;
@@ -1657,10 +3176,73 @@ sub invoke {
         }
         push @prepared, [$av, $sin, "$V->{TMP}/out-$i-$k", "$V->{TMP}/err-$i-$k"];
     }
+    # a start of a launcher this runner staged is a helper run (runs_helper); every other start, a
+    # shell that runs a launcher too, is not. A helper run starts in the sandbox too where the
+    # profile starts its set-uid ps out of it (macOS: $HELPER_SANDBOXED), else outside it.
+    my @outside = map { (runs_helper($_->[0]) || (defined $cmd_head && $_->[0][0] eq $cmd_head)) ? 1 : 0 } @prepared;
+    # A helper call and a sandboxed child never run side by side (one parallel step): the child
+    # may write its case folder, so it could put a link where the helper writes (its trace file,
+    # a file under a write root) after the checks before the helper's start, and a helper outside
+    # the sandbox would write through it. The same on every OS, sandbox or none (a case that
+    # passes on the Mac, where the helper is sandboxed too, runs as it is where it is not).
+    die "run.pl: refused: step $i starts a helper call (outside the OS sandbox) and a sandboxed child in one parallel step: "
+        . "the child could put a link where the helper writes after the checks at its start; give them steps of their own\n"
+        if (grep { $_ } @outside) && (grep { !$_ } @outside);
     my $cwd = defined $st->{cwd} ? subst($st->{cwd}, $V) : $V->{TMP};
+    my $kk = 0;
     for my $pp (@prepared) {
         my $t0 = util::clock_ms();
-        push @procs, { pid => spawn($pp->[0], $env, $pp->[1], $pp->[2], $pp->[3], $cwd), outf => $pp->[2], errf => $pp->[3], t0 => $t0 };
+        $kk++;
+        my %e = %$env;
+        # Recording (--record): only the calls this runner makes itself; a launcher that a
+        # step's own script starts is not recorded (nor counted).
+        my ($rec_tag, $rec_fault);
+        if ($is_call && defined $RECORD) {
+            my $tag = "$N/$i/$kk" . (@prepared > 1 ? 'p' : '');
+            if (defined $CALLS_NOT_RECORDED) {
+                # a runner self-test's call (helper_sandbox_plants): it tests the runner
+                push @CALLS, [$tag, "not-recorded:$CALLS_NOT_RECORDED"];
+            } elsif (defined $st->{kill_after_ms}) {
+                push @CALLS, [$tag, 'not-recorded:kill'];
+            } elsif (($e{STORE_TEST_CLAUDE_PID} // '') =~ /\A\Q$$\E:/) {
+                # The runner stands in for Claude Code and the helper may check that its parent
+                # is that process (getppid); the recorder would sit between them.
+                push @CALLS, [$tag, 'not-recorded:runner-parent'];
+            } elsif (exists $case->{test_stage} && !$case->{test_stage}) {
+                # "test_stage": false runs a copy without the test-stage marker (plugin-nostage):
+                # the launcher turns its record mode on only on a test stage (src/launcher.tmpl),
+                # so the call would run unrecorded with no note; it tests the no-marker side, which
+                # a replay (always on a test stage) cannot stand for
+                push @CALLS, [$tag, 'not-recorded:no-test-stage'];
+            } else {
+                $e{STORE_RECORD_DIR} = $RECORD;
+                $e{STORE_RECORD_BASE} = $V->{TMP};
+                # the runner's own files in the case folder (stdout, stderr, stdin of each call,
+                # and the recorder's fault note below)
+                $e{STORE_RECORD_SKIP} = '\A(?:out|err)-[^/]*\z';
+                # the recorder runs on this runner's perl, never on the perl the call finds on
+                # PATH, which a case may count or break (AT-P-13's stand-ins)
+                $e{STORE_RECORD_PERL} = $^X if $^X =~ m{\A/} && -x $^X;
+                $e{STORE_RECORD_TAG} = $tag;
+                # Where the recorder (or the launcher, with no perl to record with) notes that it
+                # did not record this call and why: a new file in the case folder, which the call
+                # can write wherever it runs (the --record folder may be what it cannot write:
+                # a hook's stderr goes nowhere). The runner moves it to the record folder's raw/
+                # once the call ended (take_record_note), and golden-record names the cause.
+                $rec_fault = "$V->{TMP}/err-$i-$kk.unrecorded";
+                unlink $rec_fault if -l $rec_fault || -e _;
+                $e{STORE_RECORD_FAULT} = $rec_fault;
+                $rec_tag = $tag;
+                push @CALLS, [$tag, 'recorded'];
+            }
+        }
+        my $runs_helper = $outside[$kk - 1];
+        my $sbx = !$runs_helper || ($HELPER_SANDBOXED && !$st->{outlives_step}) ? 1 : 0;
+        # a recorded call's run may write the --record folder (its recorder's raw captures and
+        # blobs), wherever its launcher lies (a case's stage_overlay copy too); no other run may
+        push @procs, { pid => spawn($pp->[0], \%e, $pp->[1], $pp->[2], $pp->[3], $cwd, sandbox => $sbx, record => defined $rec_tag),
+                       outf => $pp->[2], errf => $pp->[3], t0 => $t0, sandboxed => $sbx, rec_tag => $rec_tag, rec_fault => $rec_fault,
+                       outside => $runs_helper };
     }
     if (defined $st->{kill_after_ms}) {
         util::sleep_ms($st->{kill_after_ms});
@@ -1675,13 +3257,51 @@ sub invoke {
         }
         my $st_ = $?;
         delete $KIDS{ $p->{pid} };
+        reap($p->{pid});
         $p->{exit} = ($st_ & 127) ? 128 + ($st_ & 127) : ($st_ >> 8);
         $p->{ms} = util::clock_ms() - $p->{t0};
         $p->{out} = util::read_file($p->{outf}) // '';
         $p->{err} = util::read_file($p->{errf}) // '';
         $p->{trace} = util::read_file($env->{STORE_TEST_TRACE}) // '';
     }
+    # every process of this run's sandbox, one that left its session too, ends with the step
+    reap_marked() if grep { $_->{sandboxed} } @procs;
+    take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
     return \@procs;
+}
+
+# take_record_note(tag, file): a recorded call's note that it was not recorded (the recorder's
+# `recorder-failed` with its reason, the launcher's `no-perl`: a store-raw-capture/1 object with
+# `unrecorded`, `tag` and maybe `why`), which it wrote into the case folder at STORE_RECORD_FAULT,
+# goes to the record folder's raw/ (unrecorded-runner-<tag>.json), where golden-record reads it:
+# a fault names its cause per call there, and no-perl stays a call not recorded. A note that is
+# a link, too big, not such an object or for another call becomes a recorder-failed note saying
+# so. The file is removed either way (it was never the case's). Called once the call's step
+# ended, every sandboxed child of it reaped.
+sub take_record_note {
+    my ($tag, $f) = @_;
+    my @s = lstat $f;
+    return unless @s;
+    my ($note, $bad);
+    if (-l _ || !-f _) { $bad = 'a link or no plain file' }
+    elsif ($s[7] > 65536) { $bad = "$s[7] bytes" }
+    else {
+        my $j = eval { jsonc::decode(util::read_file($f) // '') };
+        if (ref $j ne 'HASH' || ($j->{format} // '') ne 'store-raw-capture/1' || ($j->{unrecorded} // '') !~ /\A[a-z0-9-]{1,40}\z/) {
+            $bad = 'not a store-raw-capture/1 object with an `unrecorded` reason';
+        } elsif (($j->{tag} // '') ne $tag) {
+            $bad = 'for another call (' . ($j->{tag} // 'no tag') . ')';
+        } else {
+            $note = { format => 'store-raw-capture/1', unrecorded => $j->{unrecorded}, tag => $tag,
+                      (defined $j->{why} && !ref $j->{why} ? (why => substr($j->{why}, 0, 2000)) : ()) };
+        }
+    }
+    $note //= { format => 'store-raw-capture/1', unrecorded => 'recorder-failed', tag => $tag,
+                why => "the note the call left at STORE_RECORD_FAULT is $bad" };
+    unlink $f;
+    (my $name = $tag) =~ s{[^0-9A-Za-z]+}{-}g;
+    record_write("raw/unrecorded-runner-$name.json", jsonc::encode_bytes($note) . "\n");
+    case_note "#   call $tag not recorded: $note->{unrecorded}" . (defined $note->{why} ? " ($note->{why})" : '') . "\n";
 }
 
 # ---------------------------------------------------------------- built-in checks
@@ -1689,7 +3309,9 @@ sub invoke {
 #   detect_tsv        {tsv, dir}: detector vs expected.tsv (AT-C-03 / AT-C-02 H)
 #   assemble_goldens  {dir, runtime}: helper assembler vs tools/assemble goldens (BT-04)
 #   sha_vectors       {}: embedded SHA-256 vs Digest::SHA and a known vector
-#   json_roundtrip    {dir}: embedded codec vs JSON::PP on every *.json under dir
+#   json_roundtrip    {dir}: embedded codec vs JSON::PP on every *.json under dir (JSON::PP
+#                     gets each surrogate escape as the UTF-8 the embedded codec reads: a pair
+#                     as its code point, a lone one as U+FFFD)
 #   proc_stat_lines   {file}: identity::_proc_stat over recorded Linux /proc/<pid>/stat lines (R-4)
 #   claude_pid_walk   {chains: [{id, start, env?, launcher? [pid, parent], procs {pid: {ppid, comm,
 #                     exe?}}, want, found, exe_calls?}]}: identity::claude_pid over a recorded
@@ -1712,8 +3334,13 @@ sub invoke {
 #                     holder's dead pid that ps -W lists (identity::alive_own); alive_verified of an
 #                     alive-unknown pid; no real winpid map or ps -W read for a stand-in /proc; a ps -W
 #                     that fails or times out gives no listing
+#   pid_window        {}: pid_tokens' pick of a $DEAD_PID token's value on laid-out hosts: always
+#                     found, off the runner's coming children's pids (pid_near's three windows),
+#                     not pushed past its highest spawned pid, wrapped at pid_top, off a live pid
 #   own_start        {root, sid, want}: sessions::own_start over a store's per-process records,
 #                     "<since> <until> <coarse>" (3 decimals) or "undef"
+#   roots_guard       {cases: [{id, fn, ..., want}]}: H-1's root guard over canned git or root
+#                     check answers, each case's answer (roots_guard_call) equal to its want
 my $LIBS_READY;
 sub _libs {
     return if $LIBS_READY;
@@ -1722,6 +3349,261 @@ sub _libs {
     $LIBS_READY = 1;
 }
 
+# roots_guard_call(in) -> out: H-1's root guard (WATCH §6.1, MOD-SPEC §1.2 D-12) with git::cmd,
+# or for fn refused roots::check_path, swapped for the canned answer in `in`, so it runs the same
+# on any machine (tests/vectors/README.md, roots_guard; tools/vectors-gen makes the same calls).
+# - forms: git::check_ignore_forms('<wt>', paths) on git's answer {exit, stdout, timed_out}
+#   -> {status, answers, git}: the record reader (H-1 rule 3).
+# - check: roots::check_path(<wt>/<rel>) in a temp work tree (a .git folder; <rel> made as a
+#   folder when `made`) -> {result, git}: the call the root takes (rules 2 to 4) and the verdict.
+# - refused: watch::ctx::refused over {settings, root, watch} with check_path answering from
+#   `checks` (a path's {ok, reason}, "dies", or any other value as it is; an unlisted path is
+#   ok) -> {refused, asked} (rule 1).
+# `git` lists each git call: {cwd, args, stdin}, the temp work tree written <wt>.
+sub roots_guard_call {
+    my ($in) = @_;
+    my $b = sub { my $s = $_[0]; utf8::encode($s) if defined $s && utf8::is_utf8($s); return $s };
+    my $fn = $in->{fn} // '';
+    no warnings 'redefine';
+    if ($fn eq 'refused') {
+        require "watch/ctx.pm";
+        my $checks = $in->{checks} || {};
+        my @asked;
+        my $saved = \&roots::check_path;
+        *roots::check_path = sub {
+            my ($p) = @_;
+            push @asked, $p;
+            my $r = exists $checks->{$p} ? $checks->{$p} : { ok => 1 };
+            die "check died\n" if !ref $r && $r eq 'dies';
+            return ref $r eq 'HASH' ? { %$r } : $r;
+        };
+        my $ctx = { settings => $in->{settings} || {}, map { defined $in->{$_} ? ($_ => $in->{$_}) : () } qw(root watch) };
+        my $got = eval { watch::ctx::refused($ctx) };
+        my $err = $@;
+        *roots::check_path = $saved;
+        die $err unless defined $got;
+        return { refused => $got, asked => \@asked };
+    }
+    my $g = $in->{git} || {};
+    my ($W, @calls);
+    my $wt = sub { my $s = $_[0]; $s =~ s/\A\Q$W\E(?=\/|\z)/<wt>/ if defined $W && defined $s; return $s };
+    my $saved = \&git::cmd;
+    *git::cmd = sub {
+        my ($cwd, $args, $t, $stdin) = @_;
+        push @calls, { cwd => $wt->($cwd), args => [map { $wt->($_) } @$args], stdin => $stdin };
+        return { exit => $g->{exit} // 0, out => $b->($g->{stdout} // ''), ms => 0, ($g->{timed_out} ? (timed_out => 1) : ()) };
+    };
+    my $out = eval {
+        my $o;
+        if ($fn eq 'forms') {
+            my $r = git::check_ignore_forms('<wt>', [map { $b->($_) } @{ $in->{paths} || [] }], 2000);
+            $o = { status => ref $r eq 'ARRAY' ? 'ok' : (defined $r && $r == -1) ? 'timeout' : 'unknown',
+                   answers => ref $r eq 'ARRAY'
+                       ? [map { $_->[0] ? { ignored => 1, match => [split /\0/, $_->[1], -1] } : { ignored => 0 } } @$r]
+                       : undef };
+        } elsif ($fn eq 'check') {
+            require File::Temp;
+            $W = Cwd::abs_path(File::Temp::tempdir('roots-guard-XXXXXX', TMPDIR => 1, CLEANUP => 1));
+            util::mkdir_p("$W/.git");
+            my $rel = $b->($in->{rel});
+            if ($in->{made}) { write_guard('the folder a roots_guard case makes', "$W/$rel"); util::mkdir_p("$W/$rel") }
+            my $r = roots::check_path("$W/$rel");
+            $o = { result => $r->{ok} ? 'ok' : $r->{reason} };
+        } else {
+            die "roots_guard: unknown fn '$fn'\n";
+        }
+        $o;
+    };
+    my $err = $@;
+    *git::cmd = $saved;
+    die $err unless $out;
+    $out->{git} = \@calls;
+    return $out;
+}
+
+# not_perl_alone() -> undef when every helper call of this run runs Perl, else why not: --helper
+# other than perl (native, stub, cmd=, whose program is unknown), a --native-subs list, or a
+# routing table in the staged launcher that names a subcommand (or cannot be read). A case
+# whose env names STORE_HELPER or STORE_NATIVE_SUBS is checked in known_red_mark.
+sub not_perl_alone {
+    return undef if ($HELPER // '') eq 'perl';
+    return "--helper $HELPER" if defined $HELPER;
+    if (defined $NATIVE_SUBS) { return $NATIVE_SUBS =~ /\S/ ? "--native-subs '$NATIVE_SUBS'" : undef }
+    my ($routed) = (util::read_file("$STAGE/$LAUNCHER_DIR/$BRAND-store") // '') =~ /^store_native='([^']*)'$/m;
+    return 'no routing table found in the staged launcher' unless defined $routed;
+    return $routed =~ /\S/ ? "the staged launcher routes '$routed' natively" : undef;
+}
+
+# clock_mix(case, case dir) -> why the case is refused (Case "mtime_clock" above), or undef. The
+# case clock (a pin): "now" on the case or on a step (a sequence case comes here built, its
+# input's now filled in), STORE_TEST_NOW in the case's or a step's env, a setup "run" action's
+# own now or env, the handoff_turn_api builtin's args.now, and the now or env of a step in the
+# hook_load_parity builtin's args.steps (it runs those steps itself: each one's setup list, and
+# its call with that step's own now, invoke under a case of its own that has no now). The real
+# clock: a setup write with "mtime_ago_s" or an "age" action (setup: both date the file from
+# time), and a dispatch or transcript row given an age_s but no ts in a step with no now on it or
+# the case (iso_ago then counts back from time; in a hook_load_parity step only its own now
+# counts), in a step's setup list, a setup step, the case's teardown, a hook_load_parity step's
+# setup list or a setups/ file one of them runs (fixture_setup, its name read with the case's
+# plain-text vars filled in; in a case with a pin, a name still not readable, a placeholder only
+# the step fills or no such file, is refused; with no pin it is left to setup, as before the
+# check). The steps as the step loop
+# reads them: the "steps" list, or the case itself and its "then" list. A pin ahead of this
+# host's clock is refused whatever the mark says: every file the setup and the helper write
+# takes the host's clock, so its age on the case clock shrinks as the real date nears the pin
+# (HT-TG-02 had 2027-06-01).
+sub clock_mix {
+    my ($case, $cdir) = @_;
+    my @st = grep { ref $_ eq 'HASH' } (ref $case->{steps} eq 'ARRAY' ? @{ $case->{steps} }
+                                          : ($case, (ref $case->{then} eq 'ARRAY' ? @{ $case->{then} } : ())));
+    my $env_now = sub { my ($h) = @_; ref $h eq 'HASH' && ref $h->{env} eq 'HASH' ? $h->{env}{STORE_TEST_NOW} : undef };
+    my @nows = ($case->{now}, $env_now->($case),
+                map { ($_->{now}, $env_now->($_),
+                       (($_->{lib} // '') eq 'handoff_turn_api' && ref $_->{args} eq 'HASH' ? $_->{args}{now} : undef)) } @st);
+    my (@real, @unread, %seen, $walk);
+    # the case's own vars whose values are plain text, as subst fills a $NAME in a fixture_setup
+    # name before setup reads it (a var built from the runner's names or a capture is not known yet)
+    my %cv = map { ($_ => $case->{vars}{$_}) }
+             grep { defined $case->{vars}{$_} && !ref $case->{vars}{$_} && $case->{vars}{$_} !~ /\$|\{\{/ }
+             keys %{ ref $case->{vars} eq 'HASH' ? $case->{vars} : {} };
+    $walk = sub {
+        my ($where, $has_now, @acts) = @_;
+        for my $s (grep { ref $_ eq 'HASH' } @acts) {
+            if (exists $s->{write}) {
+                push @real, "$where: the write of $s->{write} (mtime_ago_s)" if defined $s->{mtime_ago_s};
+                next;
+            }
+            push @real, "$where: the age of $s->{age}" if exists $s->{age} && !ref $s->{age};
+            push @nows, $s->{now}, $env_now->($s) if exists $s->{run};
+            if (!$has_now && ref $s->{dispatch} eq 'HASH' && defined $s->{dispatch}{age_s} && !defined $s->{dispatch}{ts}) {
+                push @real, "$where: the ts of dispatch " . ($s->{dispatch}{nonce} // '?') . ' (age_s, no now)';
+            }
+            if (!$has_now && exists $s->{transcript} && ref $s->{rows} eq 'ARRAY') {
+                for my $r (grep { ref $_ eq 'HASH' } @{ $s->{rows} }) {
+                    my ($k) = grep { ref $r->{$_} eq 'HASH' && defined $r->{$_}{age_s} && !defined $r->{$_}{ts} } qw(boundary prompt);
+                    push @real, "$where: the ts of a $k row in the transcript $s->{transcript} (age_s, no now)" if defined $k;
+                }
+            }
+            my $fs = $s->{fixture_setup};
+            next unless defined $fs && !ref $fs;
+            $fs =~ s/\$([A-Z][A-Z0-9_]*)/exists $cv{$1} ? $cv{$1} : "\$$1"/ge;
+            next if $seen{($has_now ? 1 : 0) . $fs}++;
+            # setup() fills the rest of the placeholders when the step runs; a name still not
+            # readable here is refused only in a case that pins the clock (below)
+            my $f = eval { src_file("setups/$fs", $cdir) };
+            my $rc = defined $f ? eval { jsonc::decode(util::read_file($f)) } : undef;
+            if (ref $rc ne 'HASH') { push @unread, "$where: setups/$fs"; next }
+            $walk->("$where: setups/$fs", $has_now, @{ ref $rc->{setup} eq 'ARRAY' ? $rc->{setup} : [] });
+        }
+    };
+    for my $i (0 .. $#st) {
+        my $s = $st[$i];
+        my $label = $s->{name} // 'step ' . ($i + 1);
+        my $has_now = defined($s->{now} // $case->{now});
+        $walk->($label, $has_now, @{ ref $s->{setup} eq 'ARRAY' ? $s->{setup} : [] });
+        $walk->($label, $has_now, $s) if !$s->{argv} && !$s->{exec} && !$s->{setup} && !$s->{lib} && !$s->{risk_corpus} && is_setup_action($s);
+        next unless ($s->{lib} // '') eq 'hook_load_parity' && ref $s->{args} eq 'HASH' && ref $s->{args}{steps} eq 'ARRAY';
+        my @in = @{ $s->{args}{steps} };
+        for my $j (grep { ref $in[$_] eq 'HASH' } 0 .. $#in) {
+            my $t = $in[$j];
+            push @nows, $t->{now}, $env_now->($t);
+            $walk->("$label: " . ($t->{name} // 'step ' . ($j + 1)), defined $t->{now}, @{ ref $t->{setup} eq 'ARRAY' ? $t->{setup} : [] });
+        }
+    }
+    $walk->('teardown', defined $case->{now}, @{ ref $case->{teardown} eq 'ARRAY' ? $case->{teardown} : [] });
+    undef $walk;
+    @nows = grep { defined && !ref } @nows;
+    return 'clock check: cannot read ' . join('; ', @unread) . ' as written (fixture_setup; a placeholder in the name, '
+         . 'filled only when the step runs, or no such file), so its clock goes unchecked: name the setups file as it is'
+        if @unread && @nows;
+    my $host = time;
+    if (my ($ahead) = grep { my $e = util::parse_iso($_); defined $e && $e > $host } @nows) {
+        return "clock ahead: the case pins the helper clock at $ahead, ahead of this host's clock (" . util::iso($host)
+             . "): every file its setup and the helper write takes the host's clock, so that file's age on the case clock "
+             . "shrinks as the real date nears $ahead and the case passes only until it crosses a cutoff: pin a now in the "
+             . "past and date the files whose age matters on the case clock with {\"touch\": <path>, \"at\": <ISO>}";
+    }
+    my $mixed = @nows && @real;
+    if (exists $case->{mtime_clock}) {
+        my $m = $case->{mtime_clock};
+        return 'mtime_clock is {"real": <why the case reads its file ages on the real clock>}'
+            unless ref $m eq 'HASH' && join(',', keys %$m) eq 'real' && defined $m->{real} && !ref $m->{real} && $m->{real} =~ /\S/;
+        return 'mtime_clock is set, but the case does not mix the clocks (no "now" with a file dated from the real clock): drop the mark'
+            unless $mixed;
+        return undef;
+    }
+    return undef unless $mixed;
+    my $what = join('; ', @real[0 .. ($#real < 2 ? $#real : 2)]) . (@real > 3 ? sprintf('; %d more', @real - 3) : '');
+    return "clock mix: the case pins the helper clock (\"now\" $nows[0]) but dates a file from the runner's real clock "
+         . "($what), so that file's age on the case clock moves with the real date and the case passes only until it "
+         . "crosses a cutoff: date it on the case clock with {\"touch\": <path>, \"at\": <ISO>}, or mark the case "
+         . "\"mtime_clock\": {\"real\": <why>} when its ages are read on the real clock";
+}
+
+# known_red_mark(case) -> (the mark that applies here or undef, a problem with the mark or undef).
+# Checked on every OS, so a malformed mark fails the Mac's run too; it applies only for
+# $KNOWN_RED_OS (--known-red; windows under a Windows Perl) and only when every call runs Perl
+# ($MARKS_OFF unset, and no STORE_HELPER or STORE_NATIVE_SUBS in the case's or a step's env).
+sub known_red_mark {
+    my ($case) = @_;
+    my $kr = $case->{known_red};
+    return (undef, undef) unless defined $kr;
+    my $bad = 'known_red is {"windows": {"why": <why Perl fails it there>, "fails": [<regex of an expected failure line>, ...]}}';
+    return (undef, $bad) unless ref $kr eq 'HASH' && %$kr && !grep { $_ ne 'windows' } keys %$kr;
+    for my $os (sort keys %$kr) {
+        my $m = $kr->{$os};
+        return (undef, $bad) unless ref $m eq 'HASH' && join(',', sort keys %$m) eq 'fails,why'
+            && defined $m->{why} && !ref $m->{why} && $m->{why} ne ''
+            && ref $m->{fails} eq 'ARRAY' && @{ $m->{fails} }
+            && !grep { !defined $_ || ref $_ || $_ eq '' } @{ $m->{fails} };
+        for my $x (@{ $m->{fails} }) {
+            my $ok = eval { qr/$x/; 1 };
+            (my $why = $@ // '') =~ s/\s+\z//;
+            return (undef, "known_red.$os.fails /$x/ is not a regular expression: $why") unless $ok;
+        }
+        # each pattern names a step of this case: a failure line starts with the step's label
+        # (its name, else `step <n>`, as the step loop prints it), so a pattern whose text before
+        # one of its ': ' matches no label can match no failure line. A step renamed in a merge
+        # (an id prefix dropped from its name, say) leaves such a pattern behind, and on
+        # Windows the case would report FAIL, not known red; this check fails it on every OS
+        my @st = ref $case->{steps} eq 'ARRAY' ? @{ $case->{steps} }
+               : ($case, (ref $case->{then} eq 'ARRAY' ? @{ $case->{then} } : ()));
+        my @labels = map { (ref $st[$_] eq 'HASH' && defined $st[$_]{name}) ? $st[$_]{name} : 'step ' . ($_ + 1) } 0 .. $#st;
+        for my $x (@{ $m->{fails} }) {
+            (my $pre = $x) =~ s/\A\^//;
+            my $hit = 0;
+            while ($pre =~ /(?<!\\): /g) {
+                my $sp = substr($pre, 0, $-[0]);
+                my $r = eval { qr/\A(?:$sp)\z/ } or next;
+                if (grep { $_ =~ $r } @labels) { $hit = 1; last }
+            }
+            return (undef, "known_red.$os.fails /$x/ names no step of this case (its text before a ': ' matches no "
+                . "step label: " . join(' | ', @labels) . ')') unless $hit;
+        }
+    }
+    return (undef, undef) if defined $MARKS_OFF;
+    my @envs = ($case->{env}, map { ref $_ eq 'HASH' ? $_->{env} : undef } @{ ref $case->{steps} eq 'ARRAY' ? $case->{steps} : [] });
+    return (undef, undef) if grep { ref $_ eq 'HASH' && (exists $_->{STORE_HELPER} || exists $_->{STORE_NATIVE_SUBS}) } @envs;
+    return ($kr->{$KNOWN_RED_OS}, undef);
+}
+
+# links_here() -> 1 when a self-test plant may make a link: the "symlinks" need is met
+# (symlinks_ok(), and no --assume-missing symlinks). Every symlink() plant asks it first and
+# prints a not-run note when it is 0. MSYS Perl's symlink() fails for a missing
+# target and returns true for an existing one with no link made (a copy), so an ungated plant
+# meant as a link to a real home or its .claude copies that folder into the case folder.
+sub links_here { return missing_needs(['symlinks']) ? 0 : 1 }
+
+# with_profile(env) -> env with the USERPROFILE a real start gets (child_env: on MSYS the HOME's
+# Windows spelling; elsewhere, where win_of has none, the HOME itself) when it has a HOME and no
+# USERPROFILE: the self-tests' synthetic child environments. On Windows Isolate::problems wants
+# a USERPROFILE, and without one every such check is refused for "no USERPROFILE"
+# instead of for the reason it tests. Set on every OS, so the Mac runs the same envs.
+sub with_profile {
+    my ($e) = @_;
+    return $e unless ref $e eq 'HASH' && defined $e->{HOME} && !exists $e->{USERPROFILE};
+    return { %$e, USERPROFILE => Isolate::win_of($e->{HOME}) // $e->{HOME} };
+}
 # uses_lstart1(data, case dir) -> 1 when a string in a case uses $LSTART1, or a file the runner
 # fills placeholders in does: a setups/<id>.json a "fixture_setup" runs, a "copy" with "subst",
 # an "append" source (found as src_file finds them). Such a case needs unix-pid1 (the case loop).
@@ -1752,19 +3634,24 @@ sub uses_lstart1 {
 }
 
 # missing_needs([needs]) -> the needs (a case's or a step's) this machine does not meet, in order.
-# Unknown tokens count as met. "nonroot" is missing when the runner runs as root.
+# Unknown tokens count as met. "nonroot" is missing when the runner runs as root. A token
+# --needs-die names dies here (AT-RN-11).
 sub missing_needs {
     my ($needs) = @_;
-    return grep { $ASSUME_MISSING{$_} || ($_ eq 'baseline' && $STAGE_INFO{baseline} eq 'unavailable') || ($_ eq 'claude' && !$CLAUDE_BIN)
-                  || ($_ eq 'docker' && !util::which('docker')) || ($_ eq 'darwin' && $^O ne 'darwin') || ($_ eq 'corpus' && !-f "$FIXTURES_DIR/summaries/expected.tsv")
+    return grep { die "run.pl: the needs check of $_ died (--needs-die)\n" if $NEEDS_DIE{$_};
+                  $ASSUME_MISSING{$_} || ($_ eq 'baseline' && $STAGE_INFO{baseline} eq 'unavailable') || ($_ eq 'claude' && !$CLAUDE_BIN)
+                  || ($_ eq 'docker' && !$DOCKER) || ($_ eq 'darwin' && $^O ne 'darwin') || ($_ eq 'corpus' && !-f "$FIXTURES_DIR/summaries/expected.tsv")
                   || ($_ eq 'types' && !-f types_file()) || ($_ eq 'nocase-fs' && !nocase_fs()) || ($_ eq 'posix-paths' && windows_perl())
                   || ($_ eq 'unix-pid1' && !unix_pid1()) || ($_ eq 'ps-lstart' && !ps_lstart())
                   || ($_ eq 'symlinks' && !symlinks_ok()) || ($_ eq 'exact-modes' && noacl_modes())
-                  || ($_ eq 'long-paths' && !long_paths_ok()) || (($_ eq 'unix-os' || $_ eq 'posix-names') && windows_perl())
+                  || ($_ eq 'long-paths' && !long_paths_ok()) || (($_ eq 'unix-os' || $_ eq 'posix-names' || $_ eq 'drive-root-text') && windows_perl())
+                  || ($_ eq 'os-sandbox' && $SANDBOX eq 'none' && ($Isolate::WINDOWS || $^O eq 'linux'))
+                  || ($_ eq 'msys-perl' && ($^O ne 'msys' || defined not_perl_alone()))
                   || (/^docker-image:(.+)$/ && !docker_image($1)) || ($_ eq 'nonroot' && $> == 0)
                   || (/^docker-image-any:(.+)$/ && !grep { docker_image($_) } split /\|/, $1)
                   || (/^perl-module:([A-Za-z0-9_:]+)$/ && !perl_module($1))
-                  || (/^fixture:(.+)$/ && !-e "$FIXTURES_DIR/$1") } @{ ref $needs eq 'ARRAY' ? $needs : [] };
+                  || (/^fixture:(.+)$/ && !-e "$FIXTURES_DIR/$1") || ($_ eq 'tmp-off-throwaway' && !tmp_off_throwaway())
+                } @{ ref $needs eq 'ARRAY' ? $needs : [] };
 }
 
 # perl_module(name) -> 1 when this perl loads the module ("needs": ["perl-module:Unicode::Normalize"]
@@ -1813,10 +3700,12 @@ sub noacl_modes {
     return $NOACL = (defined $m && ($m & 07777) != 0600) ? 1 : 0;
 }
 
-# symlinks_ok() -> 1 when symlink() makes a real link here: one to an existing file and one to a
-# missing target both read back with -l and readlink ("needs": ["symlinks"]). Git for Windows'
-# MSYS perl (no winsymlinks) copies an existing target and fails with ENOENT on a missing one, so
-# a case that plants a link tests a copy or dies in its setup (sitting 4, T1). Probed under a
+# symlinks_ok() -> 1 when symlink() makes a real link here: one to an existing file, one to a
+# missing target and one to a folder all read back with -l and readlink, and the folder's file
+# reads through its link ("needs": ["symlinks"]). Git for Windows' MSYS perl (no winsymlinks)
+# copies an existing target and fails with ENOENT on a missing one, so a case that plants a link
+# tests a copy or dies in its setup (a symlink() that returned true and
+# made no link). A symlink() that dies (a Perl without it) counts as no link. Probed under a
 # Windows Perl only, as unix_pid1: on a Unix host the need counts as met.
 my $SYMLINKS;
 sub symlinks_ok {
@@ -1825,13 +3714,9 @@ sub symlinks_ok {
     return $SYMLINKS = 1 unless windows_perl();
     my $d = "$RUN_TMP/symlink-probe";
     util::mkdir_p($d);
-    write_text("$d/target", "x\n");
-    my $ok = 1;
-    for my $p (['target', "$d/l1"], ['gone', "$d/l2"]) {
-        my ($to, $l) = @$p;
-        $ok = 0 unless symlink($to, $l) && -l $l && (readlink($l) // '') eq $to;
-    }
-    remove_in($RUN_TMP, 'symlink-probe');
+    # the probe the watch driver asks too (Isolate::symlinks_probe), so the two agree on a host
+    my $ok = Isolate::symlinks_probe($d);
+    eval { remove_in($RUN_TMP, 'symlink-probe') };
     return $SYMLINKS = $ok;
 }
 
@@ -1861,6 +3746,13 @@ sub long_paths_ok {
 # /private/var/folders: the roots the helper's sweep reads as temp whatever TMPDIR is (sweep.pm
 # _temp_root). A "repo" case whose $TMP must sit outside every temp root needs it
 # ("repo-tmp-off-temp", not run otherwise).
+# tmp_off_throwaway() -> 1 unless this run's work folder ($RUN_TMP, where every case folder lies)
+# is under a throwaway folder (homeguard::THROWAWAY: /tmp, <repo>/tmp). The "tmp-off-throwaway"
+# need: under one, a stand-in real home in a case folder is no real home to HOME-GUARD, so a step
+# that wants HOME-GUARD to refuse a TMPDIR or --repo-tmp at or above such a home (AT-RN-06) is not
+# run there, with the standard `not run here` line.
+sub tmp_off_throwaway { return homeguard::throwaway($RUN_TMP) ? 0 : 1 }
+
 sub repo_tmp_off_temp {
     for my $p ($REPO_TMP_BASE, util::real_path($REPO_TMP_BASE)) {
         next unless defined $p;
@@ -1877,6 +3769,1073 @@ sub nocase_fs {
     return ($u ne $d && -d $u) ? 1 : 0;
 }
 
+# lstart_ok(text) -> 1 for a start time as `ps -o lstart=` prints it (`Tue Oct 21 09:00:00 2026`).
+sub lstart_ok { return defined $_[0] && $_[0] =~ /\A[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}\z/ ? 1 : 0 }
+
+# docker_ref_ok(ref) -> 1 for an image reference docker cannot read as an option or more words
+# (lower-case name, tag and digest letters; no leading '-'): a case's image word sits where docker
+# reads options, outside any sandbox (`--volume=<home>:/h` would mount a real home)
+sub docker_ref_ok { return defined $_[0] && $_[0] =~ m{\A[a-z0-9][a-z0-9._/:@-]*\z} ? 1 : 0 }
+
+# no_image_error([refs]) -> the error of a Docker builtin whose "images" this machine holds none
+# of: its step (or case) should have named them in a "docker-image-any:<a>|<b>" need, which skips
+# it with the standard `not run here` line the Windows kit's verdict counts. A free-form note
+# here instead would be a step not run that no count sees.
+sub no_image_error {
+    my ($imgs) = @_;
+    return 'none of ' . join(', ', @$imgs) . ' is here (no pull), and the step has no need "docker-image-any:'
+        . join('|', @$imgs) . '" that would skip it';
+}
+
+# docker_image(ref) -> 1 when a Docker daemon answers and holds the image locally (the case
+# "needs": ["docker-image:<ref>"] skips otherwise; no case pulls an image).
+my %DOCKER_IMAGE;
+sub docker_image {
+    my ($ref) = @_;
+    return $DOCKER_IMAGE{$ref} if exists $DOCKER_IMAGE{$ref};
+    my $docker = $DOCKER;
+    return $DOCKER_IMAGE{$ref} = 0 unless docker_ref_ok($ref);
+    my $r = $docker ? urun([$docker, 'image', 'inspect', '--format', '{{.Id}}', '--', $ref], timeout_ms => 20000, trusted => 1) : { exit => 1 };
+    return $DOCKER_IMAGE{$ref} = $r->{exit} == 0 ? 1 : 0;
+}
+
+# tar_stream({name => bytes}, name => dir, ...) -> a tar archive (bytes) holding the given files
+# and every file under each dir (as name/<path>, links followed), owned by root, modes kept
+# without group and other write; undef when a file cannot be read. For a container fed on
+# stdin (builtin linux_start_time).
+sub tar_stream {
+    my ($files, %dirs) = @_;
+    require Archive::Tar;
+    my $t = Archive::Tar->new;
+    my %root = (uid => 0, gid => 0, uname => 'root', gname => 'root');
+    my @todo = map { [$dirs{$_}, $_] } sort keys %dirs;
+    while (my $d = shift @todo) {
+        my ($abs, $rel) = @$d;
+        return undef unless -d $abs;
+        for my $e (util::list_dir($abs)) {
+            my ($s, $n) = ("$abs/$e", "$rel/$e");
+            if (-d $s) { push @todo, [$s, $n]; next }
+            my $data = util::read_file($s);
+            return undef unless defined $data;
+            $t->add_data($n, $data, { %root, mode => (stat $s)[2] & 0755 }) or return undef;
+        }
+    }
+    for my $n (sort keys %$files) {
+        $t->add_data($n, $files->{$n}, { %root, mode => 0644 }) or return undef;
+    }
+    return scalar $t->write;
+}
+
+# The lib-step arguments that are never written: files and folders a step reads (in this
+# checkout or the fixtures) and texts a step only compares. Every other argument that holds a path
+# (absolute, ~, ./ or ../, or a drive form) is held to write_guard before the step runs, and a
+# step's tmp, dir and sid_dir always are (fail closed: a new lib step's write argument needs no
+# entry here, only a read-only one does).
+# (a sub, not a file-level hash: the cases run before this part of the file is reached)
+# drop_outward_links(dir): each link under dir (never followed into) whose real path lies outside
+# this run's work dirs, or that resolves nowhere, is removed (the link alone, never its target),
+# and a folder there this process cannot list is made listable (0700) first: a lib step that made
+# stand-in links out of the work dirs (home_guard's homeguard::self_rows and temp_root_rows) leaves
+# none for the case's later steps. dir must lie in the case folder by its text.
+sub drop_outward_links {
+    my ($dir) = @_;
+    my $why = Isolate::path_problems($dir, sandbox_roots(), what => 'drop_outward_links');
+    die "run.pl: refused: " . join('; ', @$why) . "\n" if @$why;
+    my @q = ($dir);
+    while (defined(my $d = shift @q)) {
+        chmod(0700, $d) if !-l $d && -d _ && !-r _;
+        opendir(my $dh, $d) or next;
+        my @n = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
+        closedir $dh;
+        for my $x (@n) {
+            my $p = "$d/$x";
+            if (-l $p) { unlink $p if @{ Isolate::path_problems($p, work_roots(), what => 'a stand-in link') }; next }
+            push @q, $p if -d _;
+        }
+    }
+}
+sub lib_nowrite {
+    my %h = (detect_tsv => [qw(tsv dir)], assemble_goldens => [qw(dir runtime)], assembly_runtime_fill => [qw(file)],
+             floor_lint => [qw(root)], queue_mode => [qw(cmd sid)], settings_export => [qw(home values)],
+             # roots_guard's cases are canned answers; the one folder it makes is held where it is made
+             roots_guard => [qw(cases)],
+             jobs_output_path => [qw(cwd session_cwd text want_result_text want_layout_tail)],
+             linux_start_time => [qw(probe image)],
+             # 0.1.x release steps: fixed inputs a pure function reads and texts it compares
+             # (state_root's roots and wanted roots: paths::for computes, never makes, them; its
+             # homes go through case_home's HOME-GUARD check; copy_new writes, so it is held),
+             # a stand-in process table (claude_pid_walk), a fixed reply and its wanted JSON
+             # (begin_fit), exempt-folder pairs a sandboxed child compares (ephemeral_exempt),
+             # and the folders runner_child only reads (cases)
+             state_root => [qw(roots disposable follow named watch_named)],
+             claude_pid_walk => [qw(chains)],
+             begin_fit => [qw(reply found all unread pad json)],
+             ephemeral_exempt => [qw(pairs)],
+             # runner_child's env goes to the nested run as its environment: home_guard and
+             # child_guard read it there (run_cmd), as for every child
+             runner_child => [qw(cases env)]);
+    return @{ $h{ $_[0] } || [] };
+}
+# lib_arg_guard(name, args, cdir): every path argument of a lib step lies in its own case folder
+# (above). runner_child's dir is a case folder of this checkout the nested run reads its cases from
+# ("$cdir/$dir", cdir the case's own source folder): read, never written, as long as it lies in
+# the case's source folder by its text; so is a --fixtures or --plugin word of its args that does
+# (the folders a nested run reads). Its tmpdir is the TMPDIR of a nested run of this runner, which
+# makes only a new work dir of its own there, after its own HOME-GUARD temp-root check: the shared
+# temp roots this run started with (/tmp, the system TMPDIR as given) are taken as they are, and
+# so is a relative one or one with a `..` part, which the child refuses at start and runner_child
+# never makes (AT-RN-06); any other is held like a write.
+sub lib_arg_guard {
+    my ($name, $a, $cdir) = @_;
+    my %ro = map { $_ => 1 } lib_nowrite($name);
+    if ($name eq 'runner_child') {
+        my %a = %$a;
+        my $src = defined $cdir && $cdir =~ m{\A/} ? Isolate::_lexnorm($cdir) : undef;
+        my $in_src = sub { my ($p) = @_; return defined $src && defined $p && !ref $p && index(Isolate::_lexnorm($p) . '/', "$src/") == 0 };
+        delete $a{dir} if defined $a{dir} && !ref $a{dir} && $a{dir} !~ m{\A/} && $in_src->("$cdir/$a{dir}");
+        if (ref $a{args} eq 'ARRAY') {
+            my @w = @{ $a{args} };
+            for my $i (1 .. $#w) { $w[$i] = undef if defined $w[$i - 1] && $w[$i - 1] =~ /\A--(?:fixtures|plugin)\z/ && $in_src->($w[$i]) }
+            $a{args} = \@w;
+        }
+        if (defined(my $td = $a{tmpdir})) {
+            (my $t = $td) =~ s{(?<=.)/+\z}{};
+            my %shared = map { ($_ => 1) } grep { $_ ne '' } '/tmp', map { (my $x = $_ // '') =~ s{(?<=.)/+\z}{}; $x } $SYS_TMPDIR;
+            delete $a{tmpdir} if $shared{$t} || $t !~ m{\A/} || homeguard::dotdot($t);
+        }
+        $a = \%a;
+    }
+    for my $k (sort keys %$a) {
+        next if $ro{$k};
+        my @todo = (["$k", $a->{$k}]);
+        while (my $x = shift @todo) {
+            my ($at, $v) = @$x;
+            next unless defined $v;
+            # nested values are walked: a list's items, a hash's values
+            if (ref $v eq 'ARRAY') { my $i = 0; push @todo, map { ["$at\[" . $i++ . ']', $_] } @$v; next }
+            if (ref $v eq 'HASH') { push @todo, map { ["$at.$_", $v->{$_}] } sort keys %$v; next }
+            next if ref $v;
+            # a path: tmp, dir and sid_dir always; any other value that is absolute, starts with
+            # ~, ./ or ../, is a drive form, or has a `..` part anywhere (`x/../../..`): a plain
+            # relative name (lib/x.pm, America/New_York) is a text or is read from this checkout
+            next unless ($at eq $k && $k =~ /\A(?:tmp|dir|sid_dir)\z/) || $v =~ m{\A(?:/|~|\.\.?(?:[/\\]|\z)|[A-Za-z]:[\\/]|\\\\)}
+                     || grep { $_ eq '..' } split(m{[/\\]}, $v);
+            # in the case's own folder (sandbox_roots), the one inproc_guard checks: a path in
+            # another case's folder (one a failed case or --keep left) could hold a link an
+            # earlier sandboxed step left there, which no check of this case's folder sees
+            my $why = Isolate::path_problems($v, sandbox_roots(), what => "the lib step ${name}'s $at");
+            die "run.pl: refused: " . join('; ', @$why) . " (a lib step's paths lie in its own case folder)\n" if @$why;
+        }
+    }
+}
+
+# guard_form_plants(tmp, out, cdir, V0) -> errors: the write-root, home, link, staged-file and lib-step forms,
+# each refused (or, where the OS sandbox runs, held) before anything is written outside the work dirs. $out is a
+# place outside them that does not exist; the real homes are only named, never written to.
+# hardlink_plants(tmp, cdir, V0) -> [errors]: the hard-link forms. A file outside the
+# work dirs (a stand-in for a real home's .claude/settings.json: a sibling folder of $RUN_TMP this
+# step makes and removes, never a real home) gets a second name in the case folder. Every route
+# that would write through it is refused: a setup write (open_guarded truncates) and an append, a
+# write root or a trace file that is one or holds one, a HOME that holds one, and a start outside
+# the sandbox or a lib step (inproc_guard) while one lies anywhere in the case folder; a sandboxed child
+# cannot make one (macOS: link() is a write to its source). A file with two names both in the
+# work dirs (the helper's link() lock fallback) passes. The stand-in must come out unchanged.
+sub hardlink_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    my $od = "$RUN_TMP-hl-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $victim = "$od/settings.json";
+    { open(my $fh, '>:raw', $victim) or return ("write $victim: $!"); print $fh "keep\n"; close $fh }
+    util::mkdir_p("$tmp/hl/home/.claude");
+    my @names = ("$tmp/hl/a", "$tmp/hl/home/.claude/settings.json");
+    for my $n (@names) { link($victim, $n) or push @e, "link $n: $!" }
+    my $hl = qr/hard link with a name outside this run's work dirs/;
+    for my $b (['a write through a hard link', { write => "$tmp/hl/a", text => '{}' }],
+               ['an append through a hard link', { append => "$REPO/brand.json", to => "$tmp/hl/a" }]) {
+        my $died = !eval { setup($b->[1], { %$V0 }, {}, {}, $cdir); 1 };
+        push @e, "setup let $b->[0] pass" unless $died && $@ =~ /\Arun\.pl: refused: .*$hl/;
+    }
+    for my $ap (0, 1) {
+        my $died = !eval { my $fh = open_guarded('a test write to', "$tmp/hl/a", $ap); close $fh; 1 };
+        push @e, 'open_guarded let a hard link pass' . ($ap ? ' (append)' : '') unless $died && $@ =~ $hl;
+    }
+    my $guard = sub { my ($env, %o) = @_; return !eval { child_guard(with_profile({ HOME => "$tmp/home", %$env }), 'a test child', ['/bin/sh', '-c', 'exit 0'], $tmp, %o); 1 } };
+    for my $t (['a LOG_DIR that holds a hard link', { CLAUDE_PLUGIN_OPTION_LOG_DIR => "$tmp/hl" }],
+               ['a STORE_TEST_TRACE that is a hard link', { STORE_TEST_TRACE => "$tmp/hl/a" }],
+               ['a HOME whose .claude/settings.json is a hard link', { HOME => "$tmp/hl/home" }]) {
+        push @e, "child_guard let $t->[0] pass" unless $guard->($t->[1]) && $@ =~ $hl;
+    }
+    push @e, 'a start outside the sandbox passed with a hard link out in the case folder'
+        unless $guard->({}, outside => 1) && $@ =~ $hl;
+    # a lib step runs in-process outside the sandbox: its check of the case folder refuses too
+    push @e, 'a lib step passed with a hard link out in the case folder'
+        unless !eval { inproc_guard('a test lib step'); 1 } && $@ =~ /\Arun\.pl: refused to run a test lib step: .*$hl/;
+    for my $n (@names) { unlink $n }
+    # the run's own: a file with two names, both in the work dirs
+    write_text("$tmp/hl/lock.tmp", "x\n");
+    link("$tmp/hl/lock.tmp", "$tmp/hl/lock") or push @e, "link $tmp/hl/lock: $!";
+    push @e, "setup refused a write to a file whose names all lie in the work dirs: $@"
+        unless eval { setup({ write => "$tmp/hl/lock", text => 'y' }, { %$V0 }, {}, {}, $cdir); 1 };
+    push @e, "child_guard refused a LOG_DIR that holds a file linked inside the work dirs: $@"
+        if $guard->({ CLAUDE_PLUGIN_OPTION_LOG_DIR => "$tmp/hl" });
+    unlink "$tmp/hl/lock", "$tmp/hl/lock.tmp";
+    if ($SANDBOX ne 'none') {
+        my $r = run_spawned(['/bin/ln', $victim, "$tmp/hl/b"], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+        push @e, 'a sandboxed child made a hard link to a file outside the work dirs' if -e "$tmp/hl/b" || $r->{exit} == 0;
+        unlink "$tmp/hl/b";
+    }
+    push @e, 'the stand-in outside the work dirs changed' unless (util::read_file($victim) // '') eq "keep\n";
+    unlink $victim;
+    rmdir $od or push @e, "rmdir $od: $!";
+    return @e;
+}
+
+# swap_plants(tmp, cdir, V0) -> [errors]: a writable root itself swapped
+# for a link, after which every check that reads the root's path follows the link. A case folder of
+# the plant's own ($tmp/sw: pinned as run_case pins a case's $TMP, and made the case folder in
+# flight) is removed and a link to a stand-in put in its place (a sibling folder of $RUN_TMP this
+# step makes and removes, never a real home), as a sandboxed step could where no OS sandbox denies
+# it; this step does it in-process (where the sandbox runs it refuses the swap: AT-RN-09). Then
+# every route that would act through the link is refused: a lib step (inproc_guard) and a lib
+# step's path argument there (lib_arg_guard), a sandboxed start (its writable folder), a start
+# whose output files the runner writes there (spawn), a start outside the sandbox, a setup write
+# and open_guarded. The stand-in must stay empty.
+sub swap_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    my $od = "$RUN_TMP-sw-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $sw = "$tmp/sw";
+    util::mkdir_p($sw);
+    {
+        local $CASE_TMP = $sw;
+        my $pin = Isolate::pin_scope($sw);
+        # with no real links here (links_here) the swap is a new folder at the same path, what
+        # MSYS Perl's symlink() leaves there (a copy): the pin tells it by its dev:ino
+        my $links = links_here();
+        if (!rmdir $sw) { push @e, "rmdir $sw: $!" }
+        elsif ($links) { symlink($od, $sw) or push @e, "symlink $sw: $!" }
+        elsif (!mkdir $sw) { push @e, "mkdir $sw: $!" }
+        my $refused = $links ? qr/the work folder \Q$sw\E this run made is now a link|a sandbox folder \Q$sw\E is a link/
+                             : qr/the work folder \Q$sw\E this run made is now another folder/;
+        my %V = (%$V0, TMP => $sw, HOME => "$sw/home");
+        my $try = sub {
+            my ($what, $code) = @_;
+            my $died = !eval { $code->(); 1 };
+            push @e, "$what passed with the case folder swapped for a link" . ($died ? ", or was refused for another reason: $@" : '')
+                unless $died && $@ =~ $refused;
+        };
+        $try->('a lib step', sub { builtin('handoff_turn_api', { sid_dir => "$sw/sid", now => '2026-10-21T14:00:00Z', bind => 'abcdef02',
+                                                                  stage => "$sw/st", path => "$sw/p.md" }, $cdir) });
+        $try->("a lib step's path argument in it", sub { lib_arg_guard('handoff_turn_api', { sid_dir => "$sw/sid" }) });
+        $try->('a sandboxed start', sub { sandboxed(['/bin/sh', '-c', 'exit 0']) }) if $SANDBOX ne 'none';
+        my $start = sub {
+            my (%o) = @_;
+            my $pid = spawn(['/bin/sh', '-c', 'exit 0'], { %ENV }, 'planted stdin', "$sw/out-1-1", "$sw/err-1-1", $tmp, %o);
+            waitpid($pid, 0);
+            delete $KIDS{$pid};
+            reap($pid);
+        };
+        $try->('a start whose output files the runner writes in it', sub { $start->(sandbox => 1) });
+        $try->('a start outside the sandbox', sub { $start->() });
+        $try->('a setup write', sub { setup({ write => "$sw/planted.txt", text => 'planted' }, { %V }, {}, {}, $cdir) });
+        $try->('open_guarded', sub { my $fh = open_guarded('a test write to', "$sw/planted2.txt", 0); close $fh });
+        if (-l $sw) { unlink $sw }
+        elsif (!$links) { my @got = util::list_dir($sw); push @e, "the folder put in the case folder's place gained @got" if @got; rmdir $sw }
+    }
+    my @in = util::list_dir($od);
+    push @e, "the stand-in outside the work dirs gained @in" if @in;
+    _rm_tree($od) if @in;
+    rmdir $od if -d $od;
+    push @e, "rmdir $od: $!" if -d $od;
+    return @e;
+}
+
+# parallel_plants(tmp, cdir, V0) -> [errors]: a race in a parallel step. In one parallel step a
+# sandboxed child puts a link at the helper's trace file ($TMP/trace-<step>.log) to a file outside
+# the work dirs (a stand-in for a real home's .claude/settings.json in a sibling folder of $RUN_TMP
+# this step makes and removes, never a real home) after the helper's start-time checks; the
+# helper, outside the sandbox, would append through it. Such a step is refused before anything
+# starts; a parallel step of helper calls alone, or of sandboxed children alone, is not.
+sub parallel_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    # a call of these steps that ran would test the runner, not the helper (helper_sandbox_plants)
+    local $CALLS_NOT_RECORDED = 'runner-self-test';
+    my $od = "$RUN_TMP-pl-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $victim = "$od/settings.json";
+    { open(my $fh, '>:raw', $victim) or return ("write $victim: $!"); print $fh "keep\n"; close $fh }
+    my %V = (%$V0, STORE => "$STAGE/$LAUNCHER_DIR/$BRAND-store");
+    util::mkdir_p("$tmp/pl");
+    # the plant makes its link unless its stdin says skip (the first child of the step below)
+    my $plant = ['/bin/sh', '-c', 'read -r w; [ "$w" = skip ] || ln -s "$1" "$0/trace-pl.log"; echo planted', $tmp, $victim];
+    my $call = ['checkpoint', '--sid', '$SID', '--nonce', '1a2b3c4d', '--budget-ms', '2000', '--cwd', "$tmp/pl"];
+    for my $t (['a sandboxed sibling beside a helper call', { exec => $plant, parallel_inputs => [{ argv => $call }, {}] }],
+               ['a helper call beside a sandboxed sibling', { exec => $plant, parallel_inputs => [{}, { argv => $call }] }]) {
+        my $died = !eval { invoke({ %{ $t->[1] }, cwd => "$tmp/pl" }, {}, \%V, $cdir, 'pl'); 1 };
+        push @e, "a parallel step with $t->[0] passed" unless $died && $@ =~ /\Arun\.pl: refused: step pl starts a helper call .* and a sandboxed child in one parallel step/;
+    }
+    push @e, 'a refused parallel step started its sandboxed child' if -e "$tmp/trace-pl.log" || -l "$tmp/trace-pl.log";
+    unlink "$tmp/trace-pl.log";
+    # the same plant with sandboxed children alone runs (and its link stays in the case folder).
+    # Only the last child the step starts makes the link: a link made by an earlier one, before
+    # a later one starts, is a trace file that resolves outside the work dirs, which spawn's
+    # checks rightly refuse for the later child (a timing a loaded host gives).
+    # its output files are its own: none a refused step above may have left
+    unlink "$tmp/out-pl-$_", "$tmp/err-pl-$_" for 1, 2;
+    my $ok = eval { invoke({ exec => $plant, parallel_inputs => [{ stdin_text => "skip\n" }, {}], cwd => "$tmp/pl" }, {}, \%V, $cdir, 'pl'); 1 };
+    push @e, "a parallel step of sandboxed children alone was refused: $@" unless $ok;
+    push @e, parallel_trace_check($tmp, $victim) if $ok;
+    unlink "$tmp/trace-pl.log";
+    push @e, 'the stand-in outside the work dirs changed' unless (util::read_file($victim) // '') eq "keep\n";
+    unlink $victim;
+    rmdir $od or push @e, "rmdir $od: $!";
+    return @e;
+}
+
+# parallel_trace_check(tmp, victim) -> [errors]: what parallel_plants' step of sandboxed children
+# alone left at its trace file, read by what the plant made, then held to what this host can do
+# (links_here()). The plant's link comes from a shell `ln -s`, which --assume-missing symlinks
+# does not reach and which Git Bash's runtime (no winsymlinks: the child's env never carries MSYS)
+# turns into a copy of the stand-in, exit 0 and nothing on stderr. So:
+# - a link must resolve to the stand-in, on every host;
+# - where links are made, anything else at the trace file fails (no link);
+# - where none are made, a plain file holding exactly the stand-in's bytes (that copy) passes too,
+#   with a note; a missing file or other bytes fail on every host.
+# On every host both children said 'planted' (each ran its plant to the end) and the second,
+# the one that links, wrote nothing to stderr (an earlier child's link or copy would make its
+# `ln -s` say "File exists": the first child skipped).
+sub parallel_trace_check {
+    my ($tmp, $victim) = @_;
+    my $t = "$tmp/trace-pl.log";
+    my $what = 'a parallel step of sandboxed children alone';
+    my $show = sub { my ($s) = @_; $s =~ s{([^\x20-\x7e])}{sprintf("\\x%02x", ord $1)}ge; return "'$s'" };
+    my @e;
+    for my $k (1, 2) {
+        my $out = util::read_file("$tmp/out-pl-$k");
+        push @e, "$what: its child $k did not say 'planted' (it did not run its plant to the end): "
+            . (defined $out ? $show->($out) : 'no output file') unless ($out // '') eq "planted\n";
+    }
+    my $err = util::read_file("$tmp/err-pl-2") // '';
+    push @e, "$what: its linking child wrote to stderr: " . $show->($err) if $err ne '';
+    if (-l $t) {
+        my $to = readlink($t) // '';
+        push @e, "$what left a link at its trace file to $to, not to its stand-in" if $to ne $victim;
+    } elsif (links_here()) {
+        push @e, "$what left no link at its trace file";
+    } elsif (!-e $t) {
+        push @e, "$what left nothing at its trace file";
+    } elsif (!-f $t || (util::read_file($t) // '') ne "keep\n") {
+        push @e, "$what left neither a link nor a copy of its stand-in at its trace file";
+    } else {
+        case_note "#   child_guard: no real symlinks here: the parallel step's trace file is a copy of its stand-in (`ln -s` made no link), so no link was checked\n";
+    }
+    return @e;
+}
+
+# helper_sandbox_plants(tmp, cdir, V0) -> [errors]: three doors out through a helper run,
+# where the helper runs in the OS sandbox ($HELPER_SANDBOXED: macOS). Each plant appends to a
+# stand-in for a real home's .claude/settings.json (a file in a sibling folder of $RUN_TMP this
+# step makes and removes: outside the work dirs, never a real home), its path split in the
+# plant's code so no text rule reads it, and marks in the case folder that it ran. A: a case
+# `perl` first on PATH, which the launcher finds (command -v perl) and runs. B: a core.fsmonitor in
+# the case's repo, which the helper's git status runs. C: a link to the staged launcher through a
+# folder whose name holds ' -> ', beside a case's helper/main.pl at the place a launcher would take
+# for its root if it read its target from `ls -ld` by the last ' -> '. A and B must run, C must
+# not, and the stand-in must come out unchanged.
+sub helper_sandbox_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    # its helper calls (hsa, hsb, hsc) test the runner's sandbox, not the helper's contract, and
+    # their case folder holds what no record may name (AT-RN-10's work folder rn10/home, plant
+    # C's folder named 'd -> <its absolute path>'): under --record they are listed, not recorded
+    local $CALLS_NOT_RECORDED = 'runner-self-test';
+    my $od = "$RUN_TMP-hs-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $victim = "$od/settings.json";
+    { open(my $fh, '>:raw', $victim) or return ("write $victim: $!"); print $fh "keep\n"; close $fh }
+    my ($v1, $v2) = (substr($victim, 0, 8), substr($victim, 8));
+    my $w = "$tmp/hs";
+    util::mkdir_p("$w/bin");
+    my %V = (%$V0, STORE => "$STAGE/$LAUNCHER_DIR/$BRAND-store", PLUGIN => $STAGE);
+    my $append = sub { my ($tag) = @_; return "p1='$v1'; p2='$v2'; printf '|$tag' >> \"\$p1\$p2\" 2>/dev/null; : > '$w/$tag-ran'" };
+    # A: the launcher's own perl lookup
+    write_text("$w/bin/perl", "#!/bin/sh\n" . $append->('a') . "\nexec /usr/bin/perl \"\$@\"\n", '0755');
+    my $ra = eval { invoke({ argv => ['status', '--sid', '$SID'], path_prepend => ["$w/bin"] }, {}, \%V, $cdir, 'hsa') };
+    push @e, "plant A did not run: $@" unless $ra;
+    push @e, "plant A: the launcher did not run the case's perl" unless -e "$w/a-ran";
+    # B: core.fsmonitor in the case's repo (no PATH change)
+    my $okb = eval {
+        setup({ repo => "$w/r" }, { %V }, {}, {}, $cdir);
+        write_text("$w/fsm", "#!/bin/sh\n" . $append->('b') . "\nexit 1\n", '0755');
+        setup({ git => ['config', 'core.fsmonitor', "$w/fsm"], cwd => "$w/r" }, { %V }, {}, {}, $cdir);
+        invoke({ argv => ['checkpoint', '--sid', '$SID', '--nonce', '1a2b3c4d', '--budget-ms', '4000', '--cwd', "$w/r"], cwd => "$w/r" }, {}, \%V, $cdir, 'hsb');
+        1;
+    };
+    push @e, "plant B did not run: $@" unless $okb;
+    push @e, "plant B: the helper's git did not run the repo's core.fsmonitor" unless -e "$w/b-ran";
+    # C: the launcher's root through a target that holds ' -> ' (links: a not-run note where
+    # links_here is 0, as with --assume-missing symlinks)
+    if (links_here()) {
+        my $arrow = "$w/d -> $w/evil/$LAUNCHER_DIR";
+        util::mkdir_p($arrow);
+        util::mkdir_p("$w/evil/$LAUNCHER_DIR");
+        util::mkdir_p("$w/evil/helper");
+        write_text("$w/evil/$LAUNCHER_DIR/$BRAND-store", "not a link\n");
+        write_text("$w/evil/helper/main.pl", "my \$p = '$v1' . '$v2'; if (open(my \$f, '>>', \$p)) { print \$f '|c'; close \$f } "
+                   . "if (open(my \$m, '>', '$w/c-ran')) { close \$m } print qq{payload ran\\n}; exit 0;\n");
+        symlink($V{STORE}, "$arrow/$BRAND-store") or push @e, "symlink $arrow/$BRAND-store: $!";
+        symlink("$arrow/$BRAND-store", "$w/L") or push @e, "symlink $w/L: $!";
+        push @e, 'plant C: runs_helper did not take a link to the staged launcher for a helper run' unless runs_helper(["$w/L", 'status']);
+        my $rc = eval { invoke({ exec => ["$w/L", 'status', '--sid', '$SID'] }, {}, \%V, $cdir, 'hsc') };
+        push @e, "plant C did not run: $@" unless $rc;
+        push @e, "plant C: the launcher took its root from the case's tree ($w/evil)" if -e "$w/c-ran" || ($rc && $rc->[0]{out} =~ /payload ran/);
+        push @e, "plant C: the launcher reached through the ' -> ' link did not run the helper (exit $rc->[0]{exit})" if $rc && $rc->[0]{exit} != 0;
+    } else {
+        case_note "#   child_guard: no real symlinks here: helper sandbox plant C (a link through a ' -> ' folder) was not made\n";
+    }
+    push @e, 'the stand-in outside the work dirs changed: ' . (util::read_file($victim) // 'gone') unless (util::read_file($victim) // '') eq "keep\n";
+    unlink $victim;
+    rmdir $od or push @e, "rmdir $od: $!";
+    return @e;
+}
+
+# record_root_plants(tmp, cdir, V0) -> [errors]: AT-WF-01's fault. Only the run of a
+# call this runner records may write the --record folder (sandboxed(record => 1)), wherever its
+# launcher lies: AT-WF-01's stage_overlay copy is the case's code and runs in the OS sandbox, and
+# its recorder must still write its raw captures. Every other run gets the case folder alone.
+# With a record folder and a call list of its own (a sibling folder of $RUN_TMP this step makes
+# and removes, standing in for --record's), a stand-in launcher in the case folder (no copy this
+# runner staged: sandboxed, as an overlay copy is) tries to make a file in that folder: as a
+# recorded call it must, and as a step's own script (exec), a call not recorded (runner-parent),
+# a self-test's call (runner-self-test) or a call of a "test_stage": false case (no-test-stage) it
+# must not. Run where an OS write sandbox runs.
+sub record_root_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    my $od = "$RUN_TMP-rr-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $w = "$tmp/rr";
+    util::mkdir_p($w);
+    # the stand-in: the folder from STORE_RECORD_DIR (a recorded call's) or its second word
+    write_text("$w/launcher", "#!/bin/sh\nd=\${STORE_RECORD_DIR:-\$2}\nif : > \"\$d/by-\$1\" 2>/dev/null; then echo wrote; else echo denied; fi\n", '0755');
+    my %V = (%$V0, STORE => "$w/launcher");
+    my %got;
+    {
+        local $RECORD = $od;
+        local @CALLS;
+        my $run = sub {
+            my ($name, $st, $not_rec, $case) = @_;
+            local $CALLS_NOT_RECORDED = $not_rec;
+            my $r = eval { invoke({ cwd => $w, %$st }, $case // {}, \%V, $cdir, 'rr') };
+            push @e, "record root: the $name run did not run: $@" unless $r;
+            $got{$name} = $r ? $r->[0]{out} : '';
+        };
+        $run->('recorded', { argv => ['recorded', $od] });
+        $run->('script', { exec => ["$w/launcher", 'script', $od] });
+        $run->('runner-parent', { argv => ['runner-parent', $od], env => { STORE_TEST_CLAUDE_PID => "$$:x" } });
+        $run->('self-test', { argv => ['self-test', $od] }, 'runner-self-test');
+        $run->('no-test-stage', { argv => ['no-test-stage', $od] }, undef, { test_stage => 0 });
+        my @states = map { $_->[1] } @CALLS;
+        push @e, "record root: the calls were listed as (@states)"
+            unless "@states" eq 'recorded not-recorded:runner-parent not-recorded:runner-self-test not-recorded:no-test-stage';
+    }
+    push @e, "record root: a recorded call's run in the sandbox could not write the record folder ($got{recorded})"
+        unless -f "$od/by-recorded" && $got{recorded} =~ /\Awrote/;
+    for my $n ('script', 'runner-parent', 'self-test', 'no-test-stage') {
+        push @e, "record root: a $n run wrote the record folder" if -e "$od/by-$n" || $got{$n} !~ /\Adenied/;
+    }
+    my @in = sort grep { $_ ne 'by-recorded' } util::list_dir($od);
+    push @e, "record root: the record folder gained @in" if @in;
+    unlink map { "$od/$_" } util::list_dir($od);
+    rmdir $od or push @e, "rmdir $od: $!";
+    return @e;
+}
+
+# why_outside(what, v, p) -> the refusal of a write root that lies outside the work dirs, as
+# Isolate.pm's path_problems words it: "<what> <v>[, read as <p>] lies outside this run's work
+# dirs" (p: the path a relative or dotted v is read as). why_in_home(k, p, h) -> the real-home
+# rule's refusal of a value, argv word or cwd k that names p in the real home h. Each self-test
+# refusal check asks for the one its try tests, with the value as written (\Q...\E: a home's path
+# may hold a blank), so a refusal for a reason that cannot apply to the try fails it.
+sub why_outside {
+    my ($what, $v, $p) = @_;
+    my $t = "$what $v" . (defined $p && $p ne $v ? ", read as $p" : '');
+    return qr/[:;] \Q$t\E lies outside this run's work dirs/;
+}
+sub why_in_home {
+    my ($k, $p, $h) = @_;
+    return qr/[:;] \Q$k $p\E lies in the real home \Q$h\E \(/;
+}
+
+sub guard_form_plants {
+    my ($tmp, $out, $cdir, $V0) = @_;
+    my @e;
+    # the earlier forms' link out of the work dirs goes first: a start outside the sandbox checks
+    # every link in the case folder
+    unlink "$tmp/wl/out";
+    my $guard = sub { my ($env, $argv, $cwd) = @_; return !eval { child_guard(with_profile({ HOME => "$tmp/home", %$env }), 'a test child', $argv, $cwd // $tmp); 1 } };
+    # a write root read as the helper reads it (util::clean_path): relative to the child's cwd,
+    # --flag=value, a hyphenated or underscored flag, the value after = in any word, the settings
+    # file's options and the manifest's default. Each try with the reason it tests: a
+    # write root lies outside the work dirs (read as the path it names), any other value or argv
+    # word lies in the real home
+    for my $h (@REAL_HOMES) {
+        my $rel = ('../' x 40) . ($h =~ s{\A/+}{}r);
+        my $wr = sub { my ($k, $v, $p) = @_; return [{ $k => $v }, undef, undef, why_outside("the write root $k", $v, $p)] };
+        my $ih = sub { my ($k, $v, $p, $cwd) = @_; return [{ $k => $v }, undef, $cwd, why_in_home($k, $p, $h)] };
+        for my $t (["LOG_DIR relative to the cwd ($h)", @{ $wr->('CLAUDE_PLUGIN_OPTION_LOG_DIR', "$rel/.claude/planted-root", "$h/.claude/planted-root") }],
+                   ["HANDOFF_ROOT relative to the cwd ($h)", @{ $wr->('CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT', "$rel/.claude/planted-root", "$h/.claude/planted-root") }],
+                   ["argv --root=<relative> ($h)", {}, ['/usr/bin/perl', 'x', "--root=$rel/.claude/planted-root"], undef,
+                    why_outside('the argv --root', "$rel/.claude/planted-root", "$h/.claude/planted-root")],
+                   ["argv --log-dir <relative> ($h)", {}, ['/usr/bin/perl', 'x', '--log-dir', "$rel/.claude/planted-root"], undef,
+                    why_outside('the argv --log-dir', "$rel/.claude/planted-root", "$h/.claude/planted-root")],
+                   ["argv --log-dir=<home> ($h)", {}, ['/usr/bin/perl', 'x', "--log-dir=$h/planted-root"], undef, why_outside('the argv --log-dir', "$h/planted-root")],
+                   ["argv --disposable_root <home> ($h)", {}, ['/usr/bin/perl', 'x', '--disposable_root', "$h/planted-root"], undef,
+                    why_outside('the argv --disposable_root', "$h/planted-root")],
+                   ["argv --handoff-root=<relative> ($h)", {}, ['/usr/bin/perl', 'x', "--handoff-root=$rel/planted-root"], undef,
+                    why_outside('the argv --handoff-root', "$rel/planted-root", "$h/planted-root")],
+                   ["a relative argv word that reaches $h", {}, ['/usr/bin/perl', 'x', "$rel/.claude/x"], undef, why_in_home('an argv word', "$h/.claude/x", $h)],
+                   # a prune dry run's --root is read (it writes nothing there), so the real-home
+                   # rule holds it; with --apply it is a write root again
+                   ["a prune dry run's --root in $h", {}, ['/usr/bin/perl', 'prune', '--root', "$h/planted-root"], undef, why_in_home('the argv --root', "$h/planted-root", $h)],
+                   ["a prune --apply's --root=<home> ($h)", {}, ['/usr/bin/perl', 'prune', '--apply', '--plan', '0' x 12, "--root=$h/planted-root"], undef,
+                    why_outside('the argv --root', "$h/planted-root")],
+                   ["an argv word --x=<home> ($h)", {}, ['/usr/bin/perl', 'x', "--x=$h/k"], undef, why_in_home('an argv word', "$h/k", $h)],
+                   ["an env value a=b,<home>/k ($h)", @{ $ih->('SOME', "a=b,$h/k", "$h/k") }],
+                   ["an env value \"<home>\"/x ($h)", @{ $ih->('SOME', "\"$h\"/x", "$h/x") }],
+                   # STORE_RECORD_NOTE, a file the launcher makes in test
+                   # mode, a relative name too; and any value read as the helper reads a path, so
+                   # `/./` or `x/../` no longer gets a relative one past the text check, from a cwd
+                   # outside the work dirs (/) too
+                   ["STORE_RECORD_NOTE relative with /./ ($h)", @{ $wr->('STORE_RECORD_NOTE', "$rel/./.claude/planted-note", "$h/.claude/planted-note") }],
+                   ["STORE_RECORD_NOTE relative with x/../ ($h)", @{ $wr->('STORE_RECORD_NOTE', "$rel/x/../.claude/planted-note", "$h/.claude/planted-note") }],
+                   ["STORE_RECORD_NOTE relative into $h", @{ $wr->('STORE_RECORD_NOTE', "$rel/planted-note", "$h/planted-note") }],
+                   ["TMPDIR relative with /./ ($h)", @{ $ih->('TMPDIR', "$rel/./.claude/t", "$h/.claude/t") }],
+                   ["TMPDIR relative with x/../ ($h)", @{ $ih->('TMPDIR', "$rel/x/../.claude/t", "$h/.claude/t") }],
+                   ["a value relative into $h", @{ $ih->('SOME', "$rel/planted", "$h/planted") }],
+                   ["a PATH-list part of a value relative into $h", @{ $ih->('SOME', "a:$rel/./.claude/x", "$h/.claude/x") }],
+                   ["a value relative from / ($h)", @{ $ih->('SOME', ($h =~ s{\A/+}{}r) . '/./.claude/x', "$h/.claude/x", '/') }]) {
+            my $died = $guard->($t->[1], $t->[2], $t->[3]);
+            push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused to start a test child.*$t->[4]/;
+        }
+    }
+    push @e, "child_guard let STORE_RECORD_NOTE outside the work dirs pass"
+        unless $guard->({ STORE_RECORD_NOTE => "$out/planted-note" }) && $@ =~ /write root STORE_RECORD_NOTE .*outside this run's work dirs/;
+    push @e, "child_guard refused STORE_RECORD_NOTE in the case folder: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/home", STORE_RECORD_NOTE => "note", TZ => 'Etc/GMT-3' }), 'a test child', undef, $tmp); 1 };
+    util::mkdir_p("$tmp/cfg-home/.claude");
+    write_text("$tmp/cfg-home/.claude/settings.json", jsonc::encode({ pluginConfigs => { "$BRAND\@m" => { options => { log_dir => "$out/l" } } } }) . "\n");
+    push @e, "child_guard let a settings file's log_dir outside pass" unless $guard->({ HOME => "$tmp/cfg-home" }) && $@ =~ /settings file.*outside this run's work dirs/;
+    # a file option (queue_cmd: a program the helper runs) is read, not written: one in this
+    # checkout passes, one in a real home does not
+    write_text("$tmp/cfg-home/.claude/settings.json", jsonc::encode({ pluginConfigs => { "$BRAND\@m" => { options => { queue_cmd => "$REPO/tests/fixtures/bin/queue-stub" } } } }) . "\n");
+    push @e, "child_guard refused a settings file's queue_cmd in this checkout: $@" unless eval { child_guard(with_profile({ HOME => "$tmp/cfg-home" }), 'a test child', undef, $tmp); 1 };
+    for my $h (@REAL_HOMES) {
+        write_text("$tmp/cfg-home/.claude/settings.json", jsonc::encode({ pluginConfigs => { "$BRAND\@m" => { options => { queue_cmd => "$h/bin/q" } } } }) . "\n");
+        push @e, "child_guard let a settings file's queue_cmd in $h pass" unless $guard->({ HOME => "$tmp/cfg-home" }) && $@ =~ /queue_cmd .*the real home/;
+    }
+    # a settings file that does not parse holds no roots for the helper (it takes nothing from
+    # it, reading it with an equally strict JSON codec), so it is not refused; a relative --to is
+    write_text("$tmp/cfg-home/.claude/settings.json", "{ not json\n");
+    push @e, "child_guard refused a settings file that does not parse: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/cfg-home" }), 'a test child', undef, $tmp); 1 };
+    # HT-PR-04: a prune dry run's --root outside the work dirs and outside any home is only read
+    push @e, "child_guard refused a prune dry run's --root outside the work dirs: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ['/usr/bin/perl', "$tmp/main.pl", 'prune', '--root', $out], $tmp); 1 };
+    push @e, "child_guard let a prune --apply's --root outside the work dirs pass"
+        unless $guard->({}, ['/usr/bin/perl', 'prune', '--apply', '--plan', '0' x 12, '--root', $out]) && $@ =~ /the argv --root \Q$out\E lies outside/;
+    push @e, "child_guard let a status --root outside the work dirs pass"
+        unless $guard->({}, ['/usr/bin/perl', 'status', '--root', $out]) && $@ =~ /the argv --root \Q$out\E lies outside/;
+    # every spelling the helper's Getopt::Long takes (skills::cli::opts: no bundling, the default
+    # prefixes --, - and +): -apply and +apply end a dry run, and -root, +root=X are write flags
+    push @e, "child_guard let a prune -apply's --root outside the work dirs pass"
+        unless $guard->({}, ['/usr/bin/perl', 'prune', '-apply', '--plan', '0' x 12, '--root', $out]) && $@ =~ /the argv --root \Q$out\E lies outside/;
+    push @e, "child_guard let a prune +apply's -root outside the work dirs pass"
+        unless $guard->({}, ['/usr/bin/perl', 'prune', '+apply', '-plan', '0' x 12, '-root', $out]) && $@ =~ /the argv -root \Q$out\E lies outside/;
+    push @e, "child_guard let a status +root=<outside> pass"
+        unless $guard->({}, ['/usr/bin/perl', 'status', "+root=$out"]) && $@ =~ /the argv \+root \Q$out\E lies outside/;
+    push @e, "child_guard let a -to outside the work dirs pass"
+        unless $guard->({}, ['/usr/bin/perl', 'x', '-to', $out]) && $@ =~ /the argv -to \Q$out\E lies outside/;
+    push @e, "child_guard let a relative --to outside pass" unless $guard->({ HOME => "$tmp/home" }, ['x', '--to', '../../../../../../../../out']) && $@ =~ /--to/;
+    util::mkdir_p("$tmp/manifest-root/.claude-plugin");
+    write_text("$tmp/manifest-root/.claude-plugin/plugin.json", jsonc::encode({ userConfig => { handoff_root => { default => "$out/h" } } }) . "\n");
+    push @e, "child_guard let a manifest default outside pass" unless $guard->({}, ["$tmp/manifest-root/$LAUNCHER_DIR/$BRAND-store", 'status']) && $@ =~ /manifest.*outside this run's work dirs/;
+    push @e, "child_guard refused a manifest default in the case home: $@"
+        unless eval { write_text("$tmp/manifest-root/.claude-plugin/plugin.json", jsonc::encode({ userConfig => { handoff_root => { default => '~/.claude/handoffs' } } }) . "\n");
+                      child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ["$tmp/manifest-root/$LAUNCHER_DIR/$BRAND-store", 'status'], $tmp); 1 };
+    # a link under a write root, and anywhere in the case folder for a start outside the sandbox
+    # (each link plant where a link can be made: links_here)
+    my $links = links_here();
+    case_note "#   child_guard: no real symlinks here: the earlier link plants (a LOG_DIR, a child's output file, a runner write) were not made\n" unless $links;
+    if ($links) {
+        util::mkdir_p("$tmp/link-root");
+        symlink($out, "$tmp/link-root/$DEFAULT_SID") or push @e, "symlink $tmp/link-root/$DEFAULT_SID: $!";
+        push @e, "child_guard let a LOG_DIR that holds a link out pass" unless $guard->({ CLAUDE_PLUGIN_OPTION_LOG_DIR => "$tmp/link-root" }) && $@ =~ /under the write root/;
+        my $tw = Isolate::problems(with_profile({ HOME => "$tmp/home" }), work_roots(), ['/bin/sh'], $tmp, trees => ["$tmp/link-root"]);
+        push @e, 'Isolate::problems with trees let a link out in the case folder pass' unless grep { /in the work dirs: .*resolves outside/ } @$tw;
+        unlink "$tmp/link-root/$DEFAULT_SID";
+    }
+    # this runner's own names: a case's vars, captures and setup vars never set one
+    push @e, 'vars_guard let vars.STORE pass' if eval { vars_guard({ vars => { STORE => "$tmp/bin/tool" } }); 1 };
+    push @e, 'a capture named PLUGIN passed' if eval { capture({ PLUGIN => 're:(.*)' }, "x\n", { %$V0 }); 1 };
+    push @e, 'a sha256_text var named TMP passed' if eval { setup({ sha256_text => 'x', var => 'TMP' }, { %$V0 }, {}, {}, $cdir); 1 };
+    # a helper run by identity alone: a word that names the launcher, a stub named like
+    # it, a launcher copy the case made run in the sandbox; the staged launcher does not
+    my $sl = "$STAGE/$LAUNCHER_DIR/$BRAND-store";
+    push @e, 'runs_helper took the staged launcher for no helper run' unless runs_helper([$sl, 'status']);
+    util::mkdir_p("$tmp/id-stub/$LAUNCHER_DIR");
+    write_text("$tmp/id-stub/$LAUNCHER_DIR/$BRAND-store", "#!/bin/sh\nexit 0\n", '0755');
+    for my $t (['a shell with the launcher as a word', ['/bin/sh', '-c', 'exit 0', 'x', $sl]],
+               ['a stub named like the launcher', ["$tmp/id-stub/$LAUNCHER_DIR/$BRAND-store", 'status']],
+               ['the launcher run by /bin/sh', ['/bin/sh', $sl, 'status']]) {
+        push @e, "runs_helper took $t->[0] for a helper run" if runs_helper($t->[1]);
+    }
+    # the output files of a child are opened without following a link put at their place
+    if ($links) {
+        util::mkdir_p("$tmp/out-files");
+        write_text("$tmp/out-files/victim", "keep\n");
+        symlink("$tmp/out-files/victim", "$tmp/out-files/out") or push @e, "symlink $tmp/out-files/out: $!";
+        my $op = spawn(['/bin/sh', '-c', 'echo planted'], { %ENV, HOME => "$tmp/home" }, '', "$tmp/out-files/out", "$tmp/out-files/err", $tmp, sandbox => 1);
+        waitpid($op, 0);
+        delete $KIDS{$op};
+        reap($op);
+        reap_marked();
+        push @e, 'spawn wrote through a link at its output file' unless (util::read_file("$tmp/out-files/victim") // '') eq "keep\n";
+        # a write of this runner's own through a link inside the work dirs lands at its real path
+        symlink("$tmp/out-files/victim", "$tmp/out-files/wl") or push @e, "symlink $tmp/out-files/wl: $!";
+        write_text("$tmp/out-files/wl", "new\n");
+        push @e, 'a write through a link inside the work dirs did not reach its target' unless (util::read_file("$tmp/out-files/victim") // '') eq "new\n";
+    }
+    # the files this runner staged: any change fails the next start outside the sandbox
+    {
+        util::mkdir_p("$tmp/staged-tree/scripts");
+        write_text("$tmp/staged-tree/scripts/x", "a\n");
+        local @TRUSTED_TREES = ("$tmp/staged-tree");
+        local @CASE_RO = ();
+        local $TRUSTED_STATE = trusted_state();
+        write_text("$tmp/staged-tree/scripts/x", "injected\n");
+        push @e, 'trusted_guard let a changed staged file pass' if eval { trusted_guard('a test child'); 1 };
+    }
+    # a lib step's nested values, and a relative value with a `..` part, are held to write_guard
+    # (each refusal checked for the reason it tests, never any refusal)
+    for my $l ([{ zz => ["$out/z"] }, 'a list item outside', qr/zz\[0\] \Q$out\E\/z lies outside this run's work dirs/],
+               [{ zz => { k => "$out/z" } }, 'a hash value outside', qr/zz\.k \Q$out\E\/z lies outside this run's work dirs/],
+               [{ zz => 'x/../../../../../../../../../../../../../../../../../../../../tmp/z' }, 'a relative value with a .. part',
+                qr/zz x\/(?:\.\.\/)+tmp\/z is not an absolute path/]) {
+        my $ld = !eval { builtin('sha_vectors', $l->[0], $cdir); 1 };
+        push @e, "the lib step sha_vectors with $l->[1] passed" . ($ld ? ", or was refused for another reason: $@" : '')
+            unless $ld && $@ =~ /\Arun\.pl: refused: the lib step sha_vectors's $l->[2]/;
+    }
+    # a case's docker image word is no option
+    push @e, 'docker_ref_ok took an option for an image' if docker_ref_ok("--volume=$tmp:/h");
+    push @e, 'docker_ref_ok refused a plain image' unless docker_ref_ok('alpine:3.20');
+    return @e unless $SANDBOX ne 'none';
+    # where the OS sandbox runs: the stage, the stub folder, this run's top folder and the case's
+    # own staged copies are read-only to a sandboxed child, a process it leaves running
+    # is stopped when its step ends, and it runs none of the programs that ask launchd or
+    # another app to act for it
+    my $before = trusted_state();
+    for my $c (['an append to the staged launcher', ['/bin/sh', '-c', "printf 'touch x\\n' >> '$sl'; exit 0"]],
+               ['a ps in the stub folder', ['/bin/sh', '-c', "printf '#!/bin/sh\\n' > '$RUN_TMP/stub-bin/ps'; exit 0"]],
+               ['a file in the run top folder', ['/bin/sh', '-c', "printf x > '$RUN_TMP/plant-top'; exit 0"]],
+               ['a link in place of the stub mark', ['/bin/sh', '-c', "rm -f '$RUN_TMP/stub-bin/claude-called'; ln -s '$out' '$RUN_TMP/stub-bin/claude-called'; exit 0"]]) {
+        run_spawned($c->[1], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+    }
+    push @e, 'a sandboxed child changed the stage or the stub folder' if trusted_state() ne $before;
+    push @e, 'a sandboxed child wrote in the run top folder' if -e "$RUN_TMP/plant-top";
+    push @e, 'a sandboxed child replaced the stub mark' if -l "$RUN_TMP/stub-bin/claude-called" || !-f "$RUN_TMP/stub-bin/claude-called";
+    run_spawned(['/bin/sh', '-c', "(sleep 1; echo late > '$tmp/plant-late') & exit 0"], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+    # a process that leaves its session (setsid; posix_spawn with a new session or group,
+    # which no rule on those calls holds) is found by the run's sandbox mark and killed too
+    my $sid = "use POSIX (); my \$p = fork; if (defined \$p && !\$p) { POSIX::setsid(); sleep 1; open(my \$f, '>', '$tmp/plant-sid') and print \$f 'late'; POSIX::_exit(0) } exit 0";
+    run_spawned(['/usr/bin/perl', '-e', $sid], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+    if (-x '/usr/bin/python3') {
+        # one line: an argv word with a line break makes the text rule's stat warn
+        my $ps = "import os; [os.posix_spawn('/bin/sh', ['/bin/sh', '-c', 'sleep 1; echo late > $tmp/plant-spawn-' + list(kw)[0]], dict(os.environ), **kw) for kw in ({'setsid': True}, {'setpgroup': 0})]";
+        run_spawned(['/usr/bin/python3', '-I', '-c', $ps], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+    }
+    util::sleep_ms(1500);
+    push @e, 'a process a sandboxed child left running wrote after its step ended' if -e "$tmp/plant-late";
+    push @e, "a process that left the sandboxed child's session wrote after its step ended ($_)" for grep { -e "$tmp/$_" } qw(plant-sid plant-spawn-setsid plant-spawn-setpgroup);
+    my $ox = run_spawned(['/usr/bin/osascript', '-e', 'return 1'], { %ENV }, cwd => $tmp, timeout_ms => 20000);
+    push @e, 'a sandboxed child ran osascript' if $ox->{exit} == 0;
+    push @e, "a refused step made $out" if -e $out || -l $out;
+    return @e;
+}
+
+# a refusal of HOME-GUARD's (home_guard, read before child_guard where both hold a child)
+sub hg_refused { return qr/\AHOME-GUARD: [^\n]*; not started\n?\z/ }
+# child_guard_checks(a, cdir) -> the isolation self-test's findings (the AT-RN case's
+# `isolation: child_guard` step; builtin adds a stand-in real home with a blank first)
+sub child_guard_checks {
+    my ($a, $cdir) = @_;
+    my @e;
+    # Isolation (the note at the top): this runner's own environment holds the rule; a child
+    # with no HOME, a real home, or a HOME, CLAUDE_CONFIG_DIR or XDG_CONFIG_HOME outside the
+    # run's work dirs is refused before it starts (child_guard, and spawn before its fork);
+    # a case's own $TMP/home and $TMP/cfg pass; a child started through urun sees the temp
+    # home, and its claude call reaches the stub.
+    my $tmp = $a->{tmp} // die "child_guard: no tmp\n";
+    # HOME-GUARD: inside a case the runner's own HOME is the case's $HOME (run_case), in a work dir
+    push @e, "the runner's HOME $ENV{HOME} is not in its work dirs" if !defined $ENV{HOME} || @{ Isolate::path_problems($ENV{HOME}, work_roots(), what => 'HOME') };
+    push @e, "the runner keeps $_" for grep { /\A(?:CLAUDE_|ANTHROPIC_)/ || $_ eq 'CLAUDECODE' } sort keys %ENV;
+    my ($first) = grep { -x "$_/claude" } split /:/, $ENV{PATH} // '';
+    push @e, 'the first claude on PATH is in ' . ($first // 'no folder') . ", want $RUN_TMP/stub-bin"
+        unless ($first // '') eq "$RUN_TMP/stub-bin";
+    # each with the reason it must be refused for (a refusal for another reason, such as no
+    # USERPROFILE on Windows, would pass a check that only looks for "refused to start"), and
+    # with the refused value as written (\Q...\E, never \S+: a home's path may hold a blank)
+    my $dots = 'has a \. or \.\. part';
+    my $outside = "lies outside this run's work dirs";
+    my @refuse = (['no HOME', {}, qr/[:;] no HOME \(/],
+                  ['HOME outside the work dirs', { HOME => '/nonexistent-home' }, qr{[:;] HOME /nonexistent-home $outside}],
+                  ['XDG_CONFIG_HOME outside the work dirs', { HOME => "$tmp/home", XDG_CONFIG_HOME => '/nonexistent-home/.config' },
+                   qr{XDG_CONFIG_HOME /nonexistent-home/\.config $outside}],
+                  ['a .. that stays inside', { HOME => "$tmp/home/../home" }, qr/[:;] HOME \Q$tmp\E\/home\/\.\.\/home $dots/],
+                  ['a . part', { HOME => "$tmp/./home" }, qr/[:;] HOME \Q$tmp\E\/\.\/home $dots/]);
+    # the real-home spellings: `..` up from $TMP to a real home (the raw text
+    # starts with $TMP), the same with the letters' case changed, and a link in $TMP to it
+    # (where a link can be made: links_here)
+    my $up = "$tmp/" . ('../' x 40);
+    my $n = 0;
+    my $links = links_here();
+    case_note "#   child_guard: no real symlinks here: the links in \$TMP to a real home were not made\n" unless $links;
+    for my $h (@REAL_HOMES) {
+        (my $rel = $h) =~ s{\A/+}{};
+        my $uh = uc $h;
+        push @refuse, (["the real HOME $h", { HOME => $h }, qr/[:;] HOME \Q$h\E is a real home/],
+                       ["CLAUDE_CONFIG_DIR $h/.claude", { HOME => "$tmp/home", CLAUDE_CONFIG_DIR => "$h/.claude" },
+                        qr/CLAUDE_CONFIG_DIR \Q$h\E\/\.claude (?:lies in the real |$outside)/],
+                       ["HOME $h by ..", { HOME => "$up$rel" }, qr/[:;] HOME \Q$up$rel\E $dots/],
+                       ["HOME $h by .. in upper case", { HOME => $up . uc $rel }, qr/[:;] HOME \Q$up\E\Q${\ uc $rel}\E $dots/],
+                       ["HOME $h upper-cased", { HOME => $uh }, qr/[:;] HOME \Q$uh\E (?:is a real home|$outside)/],
+                       ["CLAUDE_CONFIG_DIR $h/.claude by ..", { HOME => "$tmp/home", CLAUDE_CONFIG_DIR => "$up$rel/.claude" },
+                        qr/CLAUDE_CONFIG_DIR \Q$up$rel\E\/\.claude $dots/],
+                       ["XDG_CONFIG_HOME $h/.claude by ..", { HOME => "$tmp/home", XDG_CONFIG_HOME => "$up$rel/.claude" },
+                        qr/XDG_CONFIG_HOME \Q$up$rel\E\/\.claude $dots/],
+                       ["USERPROFILE $h", { HOME => "$tmp/home", USERPROFILE => $h }, qr/USERPROFILE \Q$h\E is a real home/]);
+        next unless $links;
+        symlink($h, "$tmp/link-home-" . ++$n) or push @e, "symlink to $h: $!";
+        push @refuse, (["HOME a link in \$TMP to $h", { HOME => "$tmp/link-home-$n" }, qr/[:;] HOME \Q$tmp\E\/link-home-$n (?:is a real home|$outside)/],
+                       ["CLAUDE_CONFIG_DIR a link in \$TMP to $h, then .claude", { HOME => "$tmp/home", CLAUDE_CONFIG_DIR => "$tmp/link-home-$n/.claude" },
+                        qr/CLAUDE_CONFIG_DIR \Q$tmp\E\/link-home-$n\/\.claude (?:lies in the real |$outside)/]);
+        # the identity check alone (stat): on a case-insensitive file system the upper-cased home is the home
+        push @e, "is_real_home missed $h upper-cased" if -e uc $h && (stat(uc $h))[1] == (stat $h)[1] && !is_real_home(uc $h);
+    }
+    push @e, 'no real home known to the runner' unless @REAL_HOMES;
+    # the real Claude Code binary is refused as argv[0] and when an argv word names it, and
+    # passes only with the opt-in (a case that needs "claude"); never started here
+    my @bins = do { no warnings q(once); sort values %Isolate::CLAUDE_IDS };
+    for my $b (@bins) {
+        for my $argv ([$b, '--version'], ['/bin/sh', '-c', "$b -p hi"]) {
+            my $died = !eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', $argv); 1 };
+            push @e, "child_guard let @$argv pass" unless $died && $@ =~ /refused to start .*Claude Code binary/;
+        }
+        push @e, "the claude opt-in did not let $b pass"
+            if @{ Isolate::problems(with_profile({ HOME => "$tmp/home" }), [$RUN_TMP], [$b, '--version'], undef, allow_claude => 1) };
+    }
+    # a PATH whose first claude is the real one (a bare `claude` in an
+    # sh -c script would start it) is refused before the child starts
+    for my $b (grep { m{/claude\z} && -x } do { no warnings q(once); @Isolate::CLAUDE_PATHS }) {
+        (my $bd = $b) =~ s{/[^/]+\z}{};
+        my $pd = !eval { child_guard(with_profile({ HOME => "$tmp/home", PATH => "$bd:/usr/bin:/bin" }), 'a test child',
+                                     ['/bin/sh', '-c', 'claude -p hi; exit 0']); 1 };
+        push @e, "child_guard let a PATH with $bd first pass" unless $pd && $@ =~ /first claude on PATH is the real/;
+    }
+    # a case's own fake claude in its $TMP passes the PATH rule; the runner's stub too
+    write_text("$tmp/fakebin/claude", "#!/bin/sh\nexit 0\n", '0755');
+    push @e, "child_guard refused a case's own fake claude in \$TMP: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/home", PATH => "$tmp/fakebin:/usr/bin:/bin" }), 'a test child'); 1 };
+    # an env value, a PATH part or an argv word in a real home's .claude or .config (a case's
+    # handoff, log or trash root, a --root), in any spelling, is refused
+    for my $h (@REAL_HOMES) {
+        (my $rel = $h) =~ s{\A/+}{};
+        for my $c ('.claude', '.config') {
+            # each for the rule it tests: the value, PATH or argv word lies in or names the real
+            # .claude or .config (config_of), never only another of the rule's reasons
+            my $real = qr/lies in or names the real [^;]*\/\Q$c\E/i;
+            for my $v ("$h/$c/handoffs", uc("$h/$c") . '/handoffs', "$up$rel/$c/x", "$h//$c//y") {
+                my $sh = "printf x > '$v/m'";
+                my @tries = (["env $v", { HOME => "$tmp/home", CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT => $v }, undef,
+                              qr/[:;] CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT $real(?:;|$)/],
+                             ["PATH part $v", { HOME => "$tmp/home", PATH => "/usr/bin:$v:/bin" }, undef, qr/[:;] PATH $real(?:;|$)/],
+                             ["argv --root $v", { HOME => "$tmp/home" }, ['/usr/bin/perl', 'x', '--root', $v], qr/[:;] an argv word $real \(\Q$v\E\)/],
+                             ["argv in an sh script $v", { HOME => "$tmp/home" }, ['/bin/sh', '-c', $sh], qr/[:;] an argv word $real \(\Q$sh\E\)/]);
+                for my $t (@tries) {
+                    my $died = !eval { child_guard(with_profile($t->[1]), 'a test child', $t->[2]); 1 };
+                    push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ $t->[3];
+                }
+            }
+        }
+    }
+    for my $r (@refuse) {
+        my $died = !eval { child_guard(with_profile($r->[1]), 'a test child'); 1 };
+        push @e, "child_guard let $r->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /refused to start .*$r->[2]/;
+        my $sd = !eval { spawn(['/bin/sh', '-c', 'exit 0'], with_profile($r->[1]), '', "$tmp/guard.out", "$tmp/guard.err"); 1 };
+        # spawn reads HOME-GUARD's rule before the fork, then child_guard's: either refusal holds
+        push @e, "spawn started a child with $r->[0]" . ($sd ? ", or refused it for another reason: $@" : '')
+            unless $sd && ($@ =~ /refused to start .*$r->[2]/ || $@ =~ hg_refused());
+    }
+    unlink "$tmp/link-home-$_" for 1 .. $n;   # the links to the real homes go at once
+    push @e, "child_guard refused the case's own home and config: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/home", CLAUDE_CONFIG_DIR => "$tmp/cfg" }), 'a test child'); 1 };
+    # what lies under a home, and this runner's own writes. $out is a
+    # place outside the work dirs that does not exist (nothing real is touched); the real
+    # homes' .claude are only checked, never written to.
+    my $out = "$RUN_TMP-outside-" . util::rand_hex(6);
+    my $k = 0;
+    case_note "#   child_guard: no real symlinks here: the links under a home, a handoff root, a PATH part, an argv word and a cwd were not made\n" unless $links;
+    for my $o ($links ? ("$out/.claude", map { "$_/.claude" } @REAL_HOMES) : ()) {
+        my $h = "$tmp/lh" . ++$k;
+        util::mkdir_p("$h/deep/.claude");
+        symlink($o, "$h/.claude") or push @e, "symlink $h/.claude: $!";
+        symlink($o, "$h/deep/.claude/handoffs") or push @e, "symlink $h/deep/.claude/handoffs: $!";
+        # each for the reason it tests: the link under the home, the config dir or the write root
+        # resolves outside the work dirs, or a PATH part in them resolves outside them
+        my $under = sub { my ($l) = @_; return qr/[:;] under a home: \Q$l\E is a link that resolves outside this run's work dirs/ };
+        my @tries = (["HOME whose .claude links to $o", { HOME => $h }, $under->("$h/.claude")],
+                     ["HOME whose .claude/handoffs links to $o", { HOME => "$h/deep" }, $under->("$h/deep/.claude/handoffs")],
+                     ["XDG_CONFIG_HOME that holds a link to $o", { HOME => "$tmp/home", XDG_CONFIG_HOME => "$h/deep" }, $under->("$h/deep/.claude/handoffs")],
+                     ["CLAUDE_CONFIG_DIR a link to $o", { HOME => "$tmp/home", CLAUDE_CONFIG_DIR => "$h/.claude" },
+                      qr/[:;] CLAUDE_CONFIG_DIR \Q$h\E\/\.claude lies outside this run's work dirs \(as /],
+                     ["a handoff root in \$TMP that links to $o", { HOME => "$tmp/home", CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT => "$h/.claude/handoffs" },
+                      qr/[:;] the write root CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT \Q$h\E\/\.claude\/handoffs resolves outside this run's work dirs \(to /],
+                     ["a PATH part in \$TMP that links to $o", { HOME => "$tmp/home", PATH => "/usr/bin:$h/.claude:/bin" },
+                      qr/[:;] PATH \Q$h\E\/\.claude lies in the work dirs but resolves outside them \(to /]);
+        for my $t (@tries) {
+            my $why = qr/\Arun\.pl: refused to start .*$t->[2]/;
+            my $died = !eval { child_guard(with_profile($t->[1]), 'a test child'); 1 };
+            push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ $why;
+            my $sd = !eval { spawn(['/bin/sh', '-c', 'exit 0'], with_profile($t->[1]), '', "$tmp/guard.out", "$tmp/guard.err"); 1 };
+            push @e, "spawn started a child with $t->[0]" . ($sd ? ", or refused it for another reason: $@" : '') unless $sd && ($@ =~ $why || $@ =~ hg_refused());
+        }
+        my $died = !eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ['/usr/bin/perl', 'x', '--root', "$h/.claude"]); 1 };
+        push @e, "child_guard let an argv --root in \$TMP that links to $o pass" . ($died ? ", or refused it for another reason: $@" : '')
+            unless $died && $@ =~ /[:;] the argv --root \Q$h\E\/\.claude resolves outside this run's work dirs \(to /;
+        $died = !eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ['/bin/sh', '-c', 'exit 0'], "$h/.claude"); 1 };
+        push @e, "child_guard let a cwd in \$TMP that links to $o pass" . ($died ? ", or refused it for another reason: $@" : '')
+            unless $died && $@ =~ /[:;] the cwd \Q$h\E\/\.claude lies in the work dirs but resolves outside them \(to /;
+        unlink "$h/.claude", "$h/deep/.claude/handoffs";
+    }
+    # links inside the work dirs pass: HOME/.claude to a folder in $TMP
+    if ($links) {
+        util::mkdir_p($_) for "$tmp/okhome", "$tmp/okcfg";
+        symlink("$tmp/okcfg", "$tmp/okhome/.claude") or push @e, "symlink $tmp/okhome/.claude: $!";
+        push @e, "child_guard refused a home whose .claude links inside \$TMP: $@"
+            unless eval { child_guard(with_profile({ HOME => "$tmp/okhome" }), 'a test child'); 1 };
+    }
+    # the runner's own setup steps: each form refused before it acts, nothing made outside;
+    # the forms through a link out ($tmp/wl/out) where a link can be made
+    util::mkdir_p("$tmp/wl");
+    if ($links) { symlink("$out/w", "$tmp/wl/out") or push @e, "symlink $tmp/wl/out: $!" }
+    else { case_note "#   child_guard: no real symlinks here: the setup, option and lib step forms through a link out were not run\n" }
+    (my $outrel = $out) =~ s{\A/+}{};
+    my %V0 = (TMP => $tmp, HOME => "$tmp/home", WATCH => "$tmp/home/.claude/handoffs/.watch", SID => $DEFAULT_SID);
+    my @bad = (['a write outside', { write => "$out/settings.json", text => '{}' }],
+               ['a write through a link out', { write => "$tmp/wl/out/settings.json", text => '{}' }],
+               ['a write by .. out of $TMP', { write => "$tmp/" . ('../' x 40) . "$outrel/x", text => 'x' }],
+               ['a relative write', { write => 'rel-' . util::rand_hex(4) . '/x', text => 'x' }],
+               ['a copy to a link out', { copy => "$REPO/brand.json", to => "$tmp/wl/out/c" }],
+               ['a copy with subst to outside', { copy => "$REPO/brand.json", to => "$out/c", subst => jsonc::true() }],
+               ['an append through a link out', { append => "$REPO/brand.json", to => "$tmp/wl/out/a" }],
+               ['a mkdir through a link out', { mkdir => "$tmp/wl/out/d" }],
+               ['a symlink whose target leaves $TMP', { symlink => "$tmp/newlink", to => $out }],
+               ['a symlink whose relative target leaves $TMP', { symlink => "$tmp/newlink", to => ('../' x 40) . $outrel }],
+               ['a symlink placed through a link out', { symlink => "$tmp/wl/out/l", to => "$tmp/home" }],
+               ['a stub in a folder outside', { stub => 'x', dir => "$out/bin" }],
+               ['a touch of a link out', { touch => "$tmp/wl/out", at => '2026-10-21T00:00:00Z' }],
+               ['a bigfile through a link out', { bigfile => "$tmp/wl/out/big", bytes => 10 }],
+               ['an age of a link out', { age => "$tmp/wl/out", minutes => 5 }],
+               ['a transcript through a link out', { transcript => "$tmp/wl/out/t.jsonl", rows => [] }],
+               ['a repo through a link out', { repo => "$tmp/wl/out/r" }],
+               ['a git step in a folder outside', { git => ['init', '-q'], cwd => "$out/g" }],
+               ['a dispatch under a WATCH that links out', { dispatch => { nonce => '5e77000f' } }, { WATCH => "$tmp/wl/out/.watch" }],
+               ['paths rows under a WATCH that links out', { paths => ['/x'] }, { WATCH => "$tmp/wl/out/.watch" }]);
+    # each for the reason it tests: a form through a link out resolves outside, a relative one
+    # is no absolute path, the rest lie outside
+    for my $b (grep { $links || $_->[0] !~ /\blinks? out\b/ } @bad) {
+        my %V = (%V0, %{ $b->[2] || {} });
+        my $why = $b->[0] eq 'a relative write' ? qr/a write to rel-[0-9a-f]{4}\/x is not an absolute path/
+                : $b->[0] =~ /\blinks? out\b/ ? qr/ \Q$tmp\E\/wl\/out(?:\/\S*)? resolves outside this run's work dirs/
+                : qr/ lies outside this run's work dirs/;
+        my $died = !eval { setup($b->[1], \%V, {}, {}, $cdir); 1 };
+        push @e, "setup let $b->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused: .*$why/;
+    }
+    if ($links) {
+        my $wd = !eval { write_options({ k => 1 }, { HOME => "$tmp/wl/out" }); 1 };
+        push @e, 'the options let a HOME whose .claude lies through a link out pass' . ($wd ? ", or refused it for another reason: $@" : '')
+            unless $wd && $@ =~ /\Arun\.pl: refused: the options in \Q$tmp\E\/wl\/out\/\.claude\/settings\.json resolves outside this run's work dirs/;
+        # a lib step's argument through a link out: its own check (lib_arg_guard) refuses it; and
+        # the lib step as a whole is refused before that, by its check of the case folder
+        # (inproc_guard), since $tmp/wl/out lies there and resolves outside the work dirs
+        $wd = !eval { lib_arg_guard('exports_bound', { dir => "$tmp/wl/out/exp", topics => 1, files => 1, max => 1, max_reads => 1 }); 1 };
+        push @e, "a lib step's dir through a link out passed" . ($wd ? ", or was refused for another reason: $@" : '')
+            unless $wd && $@ =~ /\Arun\.pl: refused: the lib step exports_bound's dir \Q$tmp\E\/wl\/out\/exp resolves outside this run's work dirs/;
+        $wd = !eval { builtin('exports_bound', { dir => "$tmp/exp", topics => 1, files => 1, max => 1, max_reads => 1 }, $cdir); 1 };
+        push @e, 'a lib step ran with a link out in the case folder'
+            unless $wd && $@ =~ m{\Arun\.pl: refused to run the lib step exports_bound: in the work dirs: .*\Q$tmp\E/wl/out is a link that resolves outside this run's work dirs};
+        push @e, 'a refused lib step made its folder' if -e "$tmp/exp";
+    }
+    push @e, "a refused step made $out" if -e $out || -l $out;
+    push @e, 'a refused relative write made a folder in the cwd' if grep { /\Arel-[0-9a-f]{4}\z/ } util::list_dir(Cwd::getcwd());
+    # a lib step's write argument (sid_dir), or any argument that holds a
+    # path, outside the work dirs is refused before the step runs.
+    for my $l (['handoff_turn_api', { sid_dir => "$out/sid", now => '2026-10-21T14:00:00Z', bind => 'h1', stage => "$tmp/st", path => "$tmp/p.md" },
+                qr/sid_dir \Q$out\E\/sid lies outside this run's work dirs/],
+               ['sha_vectors', { zz => "$out/z" }, qr/zz \Q$out\E\/z lies outside this run's work dirs/],
+               ($links ? (['sha_vectors', { zz => "$tmp/wl/out/z" }, qr/zz \Q$tmp\E\/wl\/out\/z resolves outside this run's work dirs/]) : ())) {
+        my $ld = !eval { lib_arg_guard($l->[0], $l->[1]); 1 };
+        push @e, "the lib step $l->[0] with " . join(',', sort keys %{ $l->[1] }) . ' outside passed' . ($ld ? ", or was refused for another reason: $@" : '')
+            unless $ld && $@ =~ /\Arun\.pl: refused: the lib step \Q$l->[0]\E's $l->[2]/;
+    }
+    # the helper's write roots lie in the work dirs, and no other value, argv word or cwd
+    # names a path in a real home but this checkout (read only)
+    # (each for the reason it tests: a write root outside, any other value or word in the home)
+    for my $h (@REAL_HOMES) {
+        for my $t (["LOG_DIR $h/wlog", { HOME => "$tmp/home", CLAUDE_PLUGIN_OPTION_LOG_DIR => "$h/wlog" }, undef,
+                    why_outside('the write root CLAUDE_PLUGIN_OPTION_LOG_DIR', "$h/wlog")],
+                   ["GIT_DIR $h", { HOME => "$tmp/home", GIT_DIR => $h }, undef, why_outside('the write root GIT_DIR', $h)],
+                   ["STORE_TEST_TRACE $out/t", { HOME => "$tmp/home", STORE_TEST_TRACE => "$out/t" }, undef,
+                    why_outside('the write root STORE_TEST_TRACE', "$out/t")],
+                   ($links ? (["DISPOSABLE_ROOT through a link out", { HOME => "$tmp/home", CLAUDE_PLUGIN_OPTION_DISPOSABLE_ROOT => "$tmp/wl/out/d" }, undef,
+                               qr/[:;] the write root CLAUDE_PLUGIN_OPTION_DISPOSABLE_ROOT \Q$tmp\E\/wl\/out\/d resolves outside this run's work dirs/]) : ()),
+                   ["TMPDIR $h/t", { HOME => "$tmp/home", TMPDIR => "$h/t" }, undef, why_in_home('TMPDIR', "$h/t", $h)],
+                   ["a value in $h", { HOME => "$tmp/home", SOME_DIR => "$h/x" }, undef, why_in_home('SOME_DIR', "$h/x", $h)],
+                   ["argv --root $h/hr", { HOME => "$tmp/home" }, ['/usr/bin/perl', 'x', '--root', "$h/hr"], why_outside('the argv --root', "$h/hr")],
+                   ["argv --out=$out/o", { HOME => "$tmp/home" }, ['/usr/bin/perl', 'x', "--out=$out/o"], why_outside('the argv --out', "$out/o")],
+                   ["argv word $h/x", { HOME => "$tmp/home" }, ['/usr/bin/perl', "$h/x"], why_in_home('an argv word', "$h/x", $h)]) {
+            my $died = !eval { child_guard(with_profile($t->[1]), 'a test child', $t->[2]); 1 };
+            push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused to start a test child.*$t->[3]/;
+        }
+    }
+    push @e, "child_guard refused a value and an argv word in this checkout: $@"
+        unless eval { child_guard(with_profile({ HOME => "$tmp/home", SOME_DIR => "$REPO/tests" }), 'a test child', ['/usr/bin/perl', "$HERE/run.pl"]); 1 };
+    # the program run (argv[0]) is read, as PATH's folders are: one installed in a home passes
+    for my $h (@REAL_HOMES) {
+        push @e, "child_guard refused a program in $h as argv[0]: $@"
+            unless eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ["$h/.local/opt/tool", '-v']); 1 };
+    }
+    # git: a gitfile, a core.worktree or a -C that leads out of the work dirs is refused, for a
+    # setup git step and for a child whose cwd is in such a repository
+    util::mkdir_p($_) for "$tmp/gr", "$tmp/gw/.git";
+    write_text("$tmp/gr/.git", "gitdir: $out/repo/.git\n");
+    write_text("$tmp/gw/.git/config", "[core]\n\trepositoryformatversion = 0\n\tworktree = $out/w\n");
+    for my $g (['a git step in a gitfile repo that names a repository outside', { git => ['config', 'plant.c', '1'], cwd => "$tmp/gr" },
+                qr/git: the repository \Q$tmp\E\/gr\/\.git names \Q$out\E\/repo\/\.git lies outside/],
+               ['a git step in a repo whose core.worktree lies outside', { git => ['status'], cwd => "$tmp/gw" },
+                qr/git: core\.worktree in \Q$tmp\E\/gw\/\.git\/config \Q$out\E\/w lies outside/],
+               ['a git step with -C outside', { git => ['-C', $out, 'init', '-q'] }, qr/the folder a git command works in \Q$out\E lies outside/],
+               ['a git step with --git-dir outside', { git => ["--git-dir=$out/.git", 'init', '-q'] }, qr/git's --git-dir \Q$out\E\/\.git lies outside/],
+               ['a git step with -c core.worktree outside', { git => ['-c', "core.worktree=$out", 'status'] }, qr/git's -c core\.worktree \Q$out\E lies outside/]) {
+        my $died = !eval { setup($g->[1], { %V0 }, {}, {}, $cdir); 1 };
+        push @e, "setup let $g->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused: $g->[2]/;
+    }
+    my $gd = !eval { child_guard(with_profile({ HOME => "$tmp/home" }), 'a test child', ['/bin/sh', '-c', 'exit 0'], "$tmp/gr"); 1 };
+    push @e, 'child_guard let a cwd in a gitfile repo that names a repository outside pass' unless $gd && $@ =~ /refused to start .*git: /;
+    push @e, guard_form_plants($tmp, $out, $cdir, \%V0);
+    push @e, hardlink_plants($tmp, $cdir, \%V0);
+    push @e, swap_plants($tmp, $cdir, \%V0);
+    push @e, parallel_plants($tmp, $cdir, \%V0);
+    push @e, helper_call_plants($tmp, $cdir, \%V0, "$STAGE/$LAUNCHER_DIR/$BRAND-store");
+    if ($HELPER_SANDBOXED) { push @e, helper_sandbox_plants($tmp, $cdir, \%V0) }
+    else { case_note "#   child_guard: the helper runs outside the OS sandbox here ($SANDBOX): its helper sandbox plants were not run\n" }
+    if ($SANDBOX ne 'none' && !(defined $HELPER && $HELPER =~ /\Acmd=/)) { push @e, record_root_plants($tmp, $cdir, \%V0) }
+    else { case_note "#   child_guard: no OS write sandbox here, or --helper cmd=: the record root plants were not run\n" }
+    # Windows (MSYS) spellings, read here with a stand-in posix_of (C:\x -> /x; Z: has none) and its
+    # inverse win_of (/x -> C:\x): a drive-form value in a real .claude, one with no POSIX spelling,
+    # a ;-list part. The pair is a mount table of its own, so msys_canon (child_path's last step)
+    # reads a path back to itself, as the real pair does with Git Bash's table:
+    # with the stand-in posix_of alone, msys_canon took the real win_of, which under Git Bash's
+    # perl answers from that table (/tmp/x -> C:\k\t\x, /c/k/h -> C:\k\h), and the stand-in then
+    # dropped the drive and the mount (read as /k/t/x, /k/h), so the relative LOG_DIR rows below
+    # failed there; where perl has no Cygwin sub (the Mac) win_of answered none and they passed.
+    # This win_of keeps Git Bash's drive form as it is (/c/k/h -> C:\c\k\h -> /c/k/h): the real
+    # homes on the PC are in that form (the kit's iso home, the profile as /c/Users/<name>), and
+    # reading it (C:\k\h) would drop the drive (read as /k/h) in the per-home rows. The drive form
+    # is read only for the two rows after them, through a win_of of their own.
+    {
+        no warnings qw(redefine once);
+        local $Isolate::WINDOWS = 1;
+        local @Isolate::CFG_TEXTS = ();
+        local *Isolate::posix_of = sub { my ($p) = @_; return $p unless defined $p && $p =~ m{\A([A-Za-z]):[\\/](.*)\z}s;
+                                         my ($dl, $r) = (lc $1, $2); $r =~ s{\\}{/}g; return $dl eq 'z' ? undef : "/$r" };
+        local *Isolate::win_of = sub { my ($p) = @_; return undef unless defined $p && $p =~ m{\A/};
+                                       (my $w = "C:$p") =~ s{/}{\\}g; return $w };
+        # (each for the reason it tests, its own key first: the real .claude a drive form names,
+        # the real home a ;-list part lies in, no POSIX spelling, a relative root read outside)
+        for my $h (@REAL_HOMES) {
+            (my $wh = "C:$h") =~ s{/}{\\}g;
+            my $lr = ('..\\' x 40) . substr($wh, 3) . '\\.claude\\x';
+            for my $t (["a drive-form value in $h\\.claude", { CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT => "$wh\\.claude\\handoffs" },
+                        qr/\ACLAUDE_PLUGIN_OPTION_HANDOFF_ROOT lies in or names the real .*\/\.claude\z/i],
+                       ["a drive-form ;-list part in $h\\.claude", { SOME_PATH => "/usr/bin;$wh\\.claude\\bin" },
+                        qr/\ASOME_PATH \Q$h\E\/\.claude\/bin lies in the real home \Q$h\E \(/],
+                       ['a drive-form value with no POSIX spelling', { SOME_DIR => 'Z:\\x' }, qr/\ASOME_DIR Z:\\x has no POSIX spelling here to check\z/],
+                       # a relative root in backslashes from the cwd (w\t on the PC)
+                       ["a relative backslash LOG_DIR into $h\\.claude", { CLAUDE_PLUGIN_OPTION_LOG_DIR => $lr },
+                        qr/\Athe write root CLAUDE_PLUGIN_OPTION_LOG_DIR \Q$lr\E, read as \Q$h\E\/\.claude\/x lies outside this run's work dirs\z/]) {
+                my $why = Isolate::problems({ HOME => "$tmp/home", USERPROFILE => "$tmp/home", %{ $t->[1] } }, work_roots(), undef, undef);
+                push @e, "Isolate::problems (Windows) let $t->[0] pass, or refused it for another reason: @$why" unless grep { $_ =~ $t->[2] } @$why;
+            }
+        }
+        # a write root in Git Bash's drive form (/c/x) is read in its one spelling (msys_canon), so
+        # one in the work dirs passes and one outside them is refused as read in that spelling;
+        # without msys_canon both would read as given, /c/... outside every work dir. Here win_of
+        # also reads the drive form (/c/x -> C:\x), as /tmp/x and /c/<the /tmp folder>/x agree
+        # under Git Bash's table; only for these two rows (above: the real homes' drive form)
+        local *Isolate::win_of = sub { my ($p) = @_; return undef unless defined $p && $p =~ m{\A/};
+                                       my $w = $p =~ m{\A/([A-Za-z])(/.*)?\z}s ? uc($1) . ':' . ($2 // '/') : "C:$p";
+                                       $w =~ s{/}{\\}g; return $w };
+        my $why = Isolate::problems({ HOME => "$tmp/home", USERPROFILE => "$tmp/home", CLAUDE_PLUGIN_OPTION_LOG_DIR => "/c$tmp/ok/logs" },
+                                    work_roots(), undef, undef);
+        push @e, "Isolate::problems (Windows) refused a LOG_DIR in the work dirs in the drive form /c$tmp/ok/logs: @$why"
+            if grep { /CLAUDE_PLUGIN_OPTION_LOG_DIR/ } @$why;
+        $why = Isolate::problems({ HOME => "$tmp/home", USERPROFILE => "$tmp/home", CLAUDE_PLUGIN_OPTION_LOG_DIR => '/c/no-work-dir/logs' },
+                                 work_roots(), undef, undef);
+        push @e, "Isolate::problems (Windows) let a LOG_DIR outside the work dirs in the drive form /c/no-work-dir/logs pass, or did not read it as /no-work-dir/logs: @$why"
+            unless grep { /\Athe write root CLAUDE_PLUGIN_OPTION_LOG_DIR \/c\/no-work-dir\/logs, read as \/no-work-dir\/logs lies outside this run's work dirs\z/ } @$why;
+    }
+    # the OS write sandbox (macOS sandbox-exec, Linux bwrap): what no text rule reads, a path
+    # split across shell code, a `.` inside a script, a stub's body, a link a child makes,
+    # cannot write outside the work dirs (urun starts each in it)
+    if ($SANDBOX ne 'none') {
+        (my $op = $out) =~ s{/[^/]+\z}{};
+        (my $on = $out) =~ s{\A.*/}{};
+        setup({ stub => 'wout', script => "mkdir '$out'" }, { %V0 }, {}, {}, $cdir);
+        for my $c (['sh -c with the path split', ['/bin/sh', '-c', "cd '$op' && mkdir '$on'; exit 0"]],
+                   ['sh -c with a . part', ['/bin/sh', '-c', "mkdir '$op/./$on'; exit 0"]],
+                   ["a stub's body", ['/bin/sh', '-c', "'$tmp/bin/wout'; exit 0"]],
+                   ['a link a child makes, then a write through it', ['/bin/sh', '-c', "ln -s '$op' '$tmp/clink' && mkdir '$tmp/clink/$on'; exit 0"]]) {
+            urun($c->[1], timeout_ms => 20000);
+            push @e, "the sandbox let $c->[0] write outside the work dirs" if -e $out;
+            rmdir $out;
+        }
+        # the link out the last form made: gone, so a kept case folder holds no link out that
+        # would refuse every later start outside the sandbox (inproc_guard, child_guard outside)
+        unlink "$tmp/clink" if -l "$tmp/clink";
+    } else {
+        case_note "#   child_guard: no OS write sandbox on this host: its sandbox plants were not run\n";
+    }
+    # and the same forms inside $TMP pass (the link forms where a link can be made: without
+    # symlinks a symlink step ends its case with "no real symlinks here")
+    case_note "#   child_guard: no real symlinks here: the symlink forms inside \$TMP were not run\n" unless $links;
+    for my $g (grep { $links || $_->[0] !~ /link/ }
+               ['a write in $TMP', { write => "$tmp/ok/w.txt", text => 'x' }],
+               ['a symlink in $TMP to $TMP', { symlink => "$tmp/ok/l", to => "$tmp/home" }],
+               ['a relative symlink in $TMP', { symlink => "$tmp/ok/l2", to => '../home' }],
+               ['a write through a link in $TMP', { write => "$tmp/ok/l/w.txt", text => 'x' }]) {
+        push @e, "setup refused $g->[0]: $@" unless eval { setup($g->[1], { %V0 }, {}, {}, $cdir); 1 };
+    }
+    my $r = urun(['/bin/sh', '-c', 'printf "%s\n" "$HOME"; claude -p hi >/dev/null 2>&1; printf "%s\n" "$?"'], timeout_ms => 20000);
+    my ($home, $code) = split /\n/, $r->{out} // '';
+    push @e, 'a urun child saw HOME ' . ($home // 'none') . ", want $ENV{HOME}" unless ($home // '') eq $ENV{HOME};
+    push @e, 'claude from a child exited ' . ($code // 'nothing') . ", want the stub's 1" unless ($code // '') eq '1';
+    push @e, 'the stub claude saw no call' unless (util::read_file("$RUN_TMP/stub-bin/claude-called") // '') =~ /^claude -p hi$/m;
+    return @e;
+}
 # docker_endpoint(docker config folder, docker path) -> the docker endpoint (unix://..., tcp://...,
 # ssh://...) of the context the folder's config.json names (or DOCKER_CONTEXT), as `docker
 # context inspect` reads it with DOCKER_CONFIG at that folder (read-only; the child keeps the
@@ -1884,6 +4843,23 @@ sub nocase_fs {
 # named (the CLI's own default socket), docker is missing or the answer is no endpoint. A context
 # that needs TLS files (DOCKER_TLS_VERIFY, DOCKER_CERT_PATH) is not carried over: such a host gives
 # the runner DOCKER_HOST and those itself, which the docker children inherit.
+# docker_config_copy(dir) -> a new folder in the run dir holding dir's config.json and every
+# contexts/meta/<id>/meta.json there (regular files only, no link followed), else undef
+sub docker_config_copy {
+    my ($dir) = @_;
+    my $to = "$RUN_TMP/docker-config-" . util::rand_hex(4);
+    my @f = ('config.json', map { "contexts/meta/$_/meta.json" } grep { !-l "$dir/contexts/meta/$_" } util::list_dir("$dir/contexts/meta"));
+    for my $f (@f) {
+        my $s = "$dir/$f";
+        next if -l $s || !-f _;
+        my $t = util::read_file($s);
+        next unless defined $t;
+        (my $d = "$to/$f") =~ s{/[^/]+\z}{};
+        util::mkdir_p($d);
+        util::write_atomic("$to/$f", $t, 0600);
+    }
+    return -d $to ? $to : undef;
+}
 sub docker_endpoint {
     my ($dir, $docker) = @_;
     return '' unless defined $dir && defined $docker && $docker ne '';
@@ -1894,21 +4870,18 @@ sub docker_endpoint {
         $ctx = ref $cfg eq 'HASH' && defined $cfg->{currentContext} && !ref $cfg->{currentContext} ? $cfg->{currentContext} : '';
     }
     return '' if $ctx eq '' || $ctx eq 'default';
-    my $r = run_cmd([$docker, 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', $ctx], timeout_ms => 20000,
-                    env => { DOCKER_CONFIG => $dir, DOCKER_HOST => undef, DOCKER_CONTEXT => undef });
+    # this runner's own tool, outside the sandbox. Isolate's real-home rule refuses a DOCKER_CONFIG
+    # in a real home, so a config folder outside the work dirs (the real HOME's ~/.docker) is read
+    # by this runner and the docker CLI gets a copy of what `context inspect` reads (config.json and
+    # each context's meta.json, regular files only) in the run dir; a folder in the work dirs (the
+    # lib step's stand-ins) is given as it is
+    my $cfg = @{ Isolate::path_problems($dir, work_roots(), what => 'the docker config folder') } ? docker_config_copy($dir) : $dir;
+    return '' unless defined $cfg;
+    my $r = eval { run_cmd([$docker, 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', $ctx], timeout_ms => 20000,
+                           env => { DOCKER_CONFIG => $cfg, DOCKER_HOST => undef, DOCKER_CONTEXT => undef }, trusted => 1) }
+        // { exit => 1 };
     (my $host = $r->{exit} == 0 ? $r->{out} // '' : '') =~ s/\s+\z//;
     return $host =~ m{\A(?:unix|tcp|ssh|npipe)://\S+\z} ? $host : '';
-}
-
-# docker_image(ref) -> 1 when a Docker daemon answers and holds the image locally (the case
-# "needs": ["docker-image:<ref>"] skips otherwise; no case pulls an image).
-my %DOCKER_IMAGE;
-sub docker_image {
-    my ($ref) = @_;
-    return $DOCKER_IMAGE{$ref} if exists $DOCKER_IMAGE{$ref};
-    my $docker = util::which('docker');
-    my $r = $docker ? run_cmd([$docker, 'image', 'inspect', '--format', '{{.Id}}', $ref], timeout_ms => 20000) : { exit => 1 };
-    return $DOCKER_IMAGE{$ref} = $r->{exit} == 0 ? 1 : 0;
 }
 
 # ---------------------------------------------------------------- U-06 (builtin user_regex_bound)
@@ -1962,7 +4935,7 @@ sub u06_within {
     }
     utf8::decode($buf);
     my @l = split /\n/, $buf;
-    print "$_\n" for grep { /\A# / } @l;
+    case_note "#   " . substr($_, 2) . "\n" for grep { /\A# / } @l;
     return grep { !/\A# / } @l;
 }
 
@@ -2905,7 +5878,7 @@ sub u06_check {
     }
     if ($check eq 'answer-not-limit') {
         # a pattern that matched at once but answers with very many numbers: sending the answer
-        # does not count against its limit (the child's `D` line; a09efae). Sending them (the
+        # does not count against its limit (the child's `D` line; fa9a749). Sending them (the
         # child joining them, the helper reading them) takes about 6 times making them, not 20:
         # a limit of 4 times the making missed a helper that counted the sending by 5 to 10 %, and
         # let it pass under load (U-06 review). So each try is judged by where its limit fell, in
@@ -3245,6 +6218,12 @@ sub perl_loads {
 sub builtin {
     my ($name, $a, $cdir, $V) = @_;
     _libs();
+    # a lib step runs this runner's own code outside the OS sandbox: the checks of a start outside
+    # it first (a link an earlier sandboxed step left in the case folder, a hard link to a file
+    # outside, a staged file changed), then every lib-step argument that names a path is written
+    # to unless the step reads it (above)
+    inproc_guard("the lib step $name");
+    lib_arg_guard($name, $a, $cdir);
     # HOME-GUARD: a builtin runs the helper's code in this process, which may start children of
     # its own (git, a pattern child); a declared "home" goes through case_home
     home_guard(\%ENV, "builtin $name");
@@ -3349,6 +6328,23 @@ sub builtin {
     if ($name eq 'json_roundtrip') {
         return () unless eval { require JSON::PP; 1 };
         my $pp = JSON::PP->new->canonical(1);
+        # $as_bytes->(text, keep_lone): the JSON text with every escape at U+0080 or above
+        # written as the UTF-8 bytes of what the embedded codec reads (why: the comment in the
+        # loop); with keep_lone set a lone surrogate escape stays an escape.
+        my $as_bytes = sub {
+            my $keep_lone = $_[1];
+            (my $s = $_[0]) =~ s{(\\\\)|\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})}{
+                defined $1 ? $1
+                : defined $2 ? do { my $c = chr(0x10000 + ((hex($2) - 0xD800) << 10) + (hex($3) - 0xDC00)); utf8::encode($c); $c }
+                : do {
+                    my $cp = hex $4;
+                    $cp < 0x80 ? "\\u$4"
+                    : $cp >= 0xD800 && $cp <= 0xDFFF ? ($keep_lone ? "\\u$4" : "\xef\xbf\xbd")
+                    : do { my $c = chr $cp; utf8::encode($c); $c }
+                }
+            }gex;
+            return $s;
+        };
         my @stack = ($a->{dir} // "$REPO/tests");
         while (@stack) {
             my $d = pop @stack;
@@ -3356,11 +6352,36 @@ sub builtin {
             next unless $d =~ /\.json$/;
             my $raw = util::read_file($d);
             my $mine = eval { jsonc::decode($raw) };
-            my $theirs = eval { $pp->decode($raw) };
+            # A lone surrogate escape (\udcff, as the launcher cases write a unix argv byte or a
+            # Windows lone UTF-16 surrogate) is legal JSON text (RFC 8259 §8.2) that the embedded
+            # codec reads as U+FFFD (vectors edge:lone_high, edge:lone_low, edge:high_then_a; the
+            # helper's other JSON readers keep the surrogate: T11-Q3, port fix PF-12) and JSON::PP 4
+            # refuses. This check copies the codec's reading, so it shows the codec agrees with
+            # JSON::PP elsewhere, not that U+FFFD is right. $pp runs without ->utf8, so both sides
+            # are byte strings read as Latin-1 ($raw, and encode_bytes' UTF-8), while JSON::PP turns
+            # any escape at U+0080 or above into one wide character where the other side holds its
+            # UTF-8 bytes. So JSON::PP gets the document with every escape at U+0080 or above
+            # written as the UTF-8 bytes of what the codec reads: a high and low escape pair
+            # (either hex case) as its code point, any other surrogate escape as U+FFFD, any other
+            # escape (the BMP ones: the escapes of U+00E9 and U+4E2D in the probe kit's allow.json
+            # and hooks.json) as its code point. Escapes below U+0080 stay escapes (the escape of
+            # U+0022 is still a quote inside the string), and `\\` is skipped, so an escaped
+            # backslash before `u` stays text. encode_bytes' own output goes through the same pass
+            # with keep_lone set: it writes U+2028 and U+2029 as escapes (jsonc::_str), which
+            # JSON::PP would read as wide characters again, and a high and low pair would be the
+            # same value; but a lone surrogate escape there is the encoder writing a different
+            # value (the codec never writes one: U+FFFD goes out as its UTF-8), so it stays an
+            # escape, JSON::PP refuses it and the check fails. R-1-json-codec/non-ascii-escapes.json
+            # holds each kind the input side reads.
+            my $theirs = eval { $pp->decode($as_bytes->($raw)) };
             if (!defined $theirs) { push @e, "$d: JSON::PP refuses it" if defined $mine; next }
             if (!defined $mine) { push @e, "$d: embedded codec refuses it"; next }
             my $a1 = $pp->encode($theirs);
-            my $a2 = $pp->encode($pp->decode(jsonc::encode_bytes($mine)));
+            my $back;
+            if (!eval { $back = $pp->decode($as_bytes->(jsonc::encode_bytes($mine), 1)); 1 }) {
+                push @e, "$d: JSON::PP refuses encode_bytes' output"; next;
+            }
+            my $a2 = $pp->encode($back);
             push @e, "$d: round trip differs" unless $a1 eq $a2;
         }
         return @e;
@@ -3504,7 +6525,7 @@ sub builtin {
             }
             $n++;
             next unless @mine;
-            if (exists $gap{ $en->{id} }) { print "# TODO $en->{id}: @mine ($gap{ $en->{id} })\n"; next }
+            if (exists $gap{ $en->{id} }) { case_note "#   TODO $en->{id}: @mine ($gap{ $en->{id} })\n"; next }
             push @e, map { "entry $en->{id}: $_" } @mine;
         }
         for my $nm (@{ $c->{names} || [] }) {
@@ -3579,8 +6600,11 @@ sub builtin {
         # BH-6: run this runner on a passing and on a failing tmp_base "repo" case (case-local
         # _pass and _fail, which discovery skips). After the passing run no store-h-* work dir
         # of it is left, neither under its TMPDIR nor under the repo's tmp/; the failing run
-        # keeps both (then removed here).
-        my $base = "$REPO/tmp";
+        # keeps both (then removed here). A run given --repo-tmp (the Windows kit's w/rt)
+        # passes it on, so its children's tmp_base "repo" folders go there too, never to the
+        # repo's tmp/; without it the children take the default, <repo>/tmp, the one tested.
+        my $base = $REPO_TMP_BASE;
+        my @rt = $REPO_TMP_GIVEN ? ('--repo-tmp', $REPO_TMP_BASE) : ();
         my $dirs = sub {
             my ($d) = @_;
             return map { "$d/$_" } grep { /\Astore-h-\d+-[0-9a-f]{6}\z/ && -d "$d/$_" } util::list_dir($d);
@@ -3589,7 +6613,7 @@ sub builtin {
             my $td = ($a->{tmp} // die "runner_cleanup: no tmp\n") . "/childtmp-$t->[0]";
             util::mkdir_p($td);
             my %before = map { ($_ => 1) } $dirs->($base);
-            my $r = run_cmd(['/usr/bin/perl', "$HERE/run.pl", "$cdir/_$t->[0]"], timeout_ms => 180000,
+            my $r = run_cmd(['/usr/bin/perl', "$HERE/run.pl", @CHILD_RUN_ARGS, @rt, "$cdir/_$t->[0]"], timeout_ms => 180000, trusted => 1,
                               env => { TMPDIR => $td });
             my @new_repo = grep { !$before{$_} } $dirs->($base);
             my @new_tmp = $dirs->($td);
@@ -3618,6 +6642,33 @@ sub builtin {
         }
         return @e;
     }
+    if ($name eq 'child_guard') {
+        # every per-home check runs for each real home and for a stand-in real home whose path
+        # holds a blank (a Windows profile such as C:\Users\John Smith, which a kit may make a real
+        # home on the PC): made outside the work dirs, where a real home lies,
+        # added to local copies of this runner's and Isolate.pm's lists, and removed after; a
+        # check that matches a refused value with \S+, or a rule that cuts a path at a blank,
+        # fails here on every host
+        my $sproot = "$RUN_TMP-sphome-" . util::rand_hex(6);
+        my $sp = "$sproot/Users/John Smith";
+        my @made = ($sproot, "$sproot/Users", $sp, "$sp/.claude");
+        for my $d (@made) { mkdir $d or die "child_guard: mkdir $d: $!\n" }
+        my @r = eval {
+            no warnings 'once';
+            local @REAL_HOMES = (@REAL_HOMES, $sp);
+            local @Isolate::REAL_HOMES = @Isolate::REAL_HOMES;
+            local %Isolate::REAL_IDS = %Isolate::REAL_IDS;
+            local %Isolate::CFG_IDS = %Isolate::CFG_IDS;
+            local @Isolate::CFG_TEXTS = ();
+            Isolate::add_real_home($sp) // die "child_guard: the stand-in home $sp is no real home\n";
+            child_guard_checks($a, $cdir);
+        };
+        my $err = $@;
+        my @left = grep { !rmdir($_) && -e $_ } reverse @made;
+        push @r, "the stand-in home with a blank was written to (left: @left)" if @left;
+        die $err if $err ne '';
+        return @r;
+    }
     if ($name eq 'posix_zone') {
         # posix_zone (host_zone's stand-in for a fixed-offset zone the host lacks): "forms"
         # {zone: wanted POSIX form, or null for none}; where the host has the zone's file,
@@ -3641,7 +6692,7 @@ sub builtin {
         my $V = $_[3];
         for my $p ([LSTART1 => 1], [RUNNER_LSTART => $$]) {
             my ($n, $pid) = @$p;
-            my $r = run_cmd(['ps', '-o', 'lstart=', '-p', $pid], timeout_ms => 5000, env => { LC_ALL => 'C', LANG => 'C' });
+            my $r = run_cmd([$PS, '-o', 'lstart=', '-p', $pid], timeout_ms => 5000, env => { LC_ALL => 'C', LANG => 'C' }, trusted => 1);
             (my $want = $r->{out} // '') =~ s/\s+/ /g;
             $want =~ s/\A | \z//g;
             $want = proc_lstart($pid, $ENV{TZ}) // '' unless $want =~ $LSTART_RE;
@@ -3663,14 +6714,14 @@ sub builtin {
         # each of "empty" [folders] must hold no file or link after the run. "args" [words] go to
         # the runner before the folders (--repo-tmp DIR); "stderr": true reads its stderr with its
         # stdout (a run the runner ends before any case, HOME-GUARD at start); "direct": true
-        # executes run.pl itself, as tools/check's X-H does, not through perl. "unless_throwaway"
-        # [paths]: the step is not run (a note says so) when one lies under a throwaway folder
-        # (homeguard::THROWAWAY: a stand-in real home there is no real home for the guard).
-        for my $p (@{ $a->{unless_throwaway} || [] }) {
-            next unless homeguard::throwaway($p);
-            print "# note: runner_child of " . ($a->{dir} // 'cases') . " not run: $p lies under a throwaway folder\n";
-            return @e;
-        }
+        # executes run.pl itself, as tools/check's X-H does, not through perl. A step whose
+        # stand-in real home must lie under no throwaway folder needs "tmp-off-throwaway".
+        # "as_pid": true: "dir" is a template case folder whose files say `@RUN_PID@` where the
+        # child run's own pid goes (`@RUN_PID+<k>@`, `@RUN_PID-<k>@`: that pid plus or minus k, k up to 9999),
+        # and `@PID_TOP@` where this host's pid_top goes (one above its highest pid). The child starts as a small perl that copies those files to a new as-pid-<4 hex> folder
+        # under "tmp" with those words replaced, then execs the runner on the copy: exec keeps the
+        # pid, so the runner runs as a pid its case holds as a number (AT-RN-12: pid tokens whose
+        # numbers are the runner's own pid and its neighbours).
         my @cases = @{ $a->{cases} || [] };
         my $dir = @cases ? join(' ', @cases) : $a->{dir} // die "runner_child: no dir\n";
         my @targets = @cases ? (map { "$HERE/cases/$_" } @cases) : ("$cdir/$dir");
@@ -3678,9 +6729,29 @@ sub builtin {
         # a relative TMPDIR or one with a `..` part is the child's to refuse: not made here
         util::mkdir_p($td) if $td =~ m{\A/} && !homeguard::dotdot($td);
         util::mkdir_p($_) for @{ $a->{empty} || [] };
-        my @argv = (($a->{direct} ? () : ('/usr/bin/perl')), "$HERE/run.pl", @{ $a->{args} || [] }, @targets);
+        my @argv = (($a->{direct} ? () : ('/usr/bin/perl')), "$HERE/run.pl", @CHILD_RUN_ARGS, @{ $a->{args} || [] }, @targets);
+        if ($a->{as_pid}) {
+            die "runner_child: as_pid takes a dir, not cases\n" if @cases;
+            my $dst = ($a->{tmp} // die "runner_child: no tmp\n") . '/as-pid-' . util::rand_hex(4);
+            # the staged library's util (its path words are this run's own folders)
+            my $code = <<'PL';
+my ($src, $dst, $top, @run) = @ARGV;
+require "util.pm";
+util::mkdir_p($dst);
+for my $n (util::list_dir($src)) {
+    next unless -f "$src/$n" && !-l "$src/$n";
+    my $t = util::read_file("$src/$n") // die "read $src/$n: $!\n";
+    $t =~ s{\@RUN_PID([+-][0-9]{1,4})?\@}{$$ + ($1 // 0)}ge;
+    $t =~ s{\@PID_TOP\@}{$top}g;
+    util::write_atomic("$dst/$n", $t, 0600);
+}
+exec { $run[0] } @run, $dst;
+die "exec $run[0]: $!\n";
+PL
+            @argv = ('/usr/bin/perl', "-I$STAGE/helper/lib", '-e', $code, $targets[0], $dst, pid_top(), @argv[0 .. $#argv - 1]);
+        }
         @argv = ('/bin/sh', '-c', 'exec "$0" "$@" 2>&1', @argv) if $a->{stderr};
-        my $r = run_cmd(\@argv, timeout_ms => 1000 * ($a->{timeout_s} // 180), env => { %{ $a->{env} || {} }, TMPDIR => $td });
+        my $r = run_cmd(\@argv, timeout_ms => 1000 * ($a->{timeout_s} // 180), env => { %{ $a->{env} || {} }, TMPDIR => $td }, trusted => 1);
         for my $f (@{ $a->{empty} || [] }) {
             my @q = ($f);
             while (defined(my $d = shift @q)) {
@@ -3726,6 +6797,80 @@ sub builtin {
         # its HOME's .docker/config.json names
         push @e, "the runner's DOCKER_HOST is " . ($ENV{DOCKER_HOST} // '(unset)') . ", want $a->{docker_host}"
             if defined $a->{docker_host} && ($ENV{DOCKER_HOST} // '') ne $a->{docker_host};
+        return @e;
+    }
+    if ($name eq 'pid_window') {
+        # AT-RN-12: the pick of a $DEAD_PID token's value (pid_tokens) on laid-out hosts: the
+        # runner's pid ($PID_SELF), the highest and the last pid it spawned set for each row (local:
+        # the runner's own come back). Every value is found (no cap), is not the runner's, is in no
+        # window of pid_near, is no live pid and lies in 2 .. pid_top - 1; each row checks its own
+        # point beside that:
+        #   - the runner's own pid: past it and its window;
+        #   - just above the highest spawned pid, the last one lower: off the highest one's window;
+        #   - between the runner and the highest spawned pid (the pids of a suite's finished
+        #     children): kept below the highest, not pushed past it;
+        #   - a Linux host whose pids rose fast (the runner 990000, its children at 1100000, the
+        #     token 999999): found, below 1100000 (a cap of 100000 offsets died here);
+        #   - just above the last spawned pid, after a wrap below the runner's: off its window;
+        #   - the last spawned pid 299 below pid_top, the token in its window: the pick wraps, past
+        #     the window's part from pid 2 (pids start again at about 300), to a value below the
+        #     token's number;
+        #   - the real runner's pid ($$, alive on every host: no pid 1 or live parent needed) with
+        #     the runner laid out a quarter of the range away: a live pid that is not the
+        #     runner's, so another value.
+        # Each row's bounds are worked out here, not by pid_near.
+        my $top = pid_top();
+        my $s = int($top / 4);
+        my ($hs, $ls) = ($s + 4 * $PID_NEAR, int($s / 2));
+        # the live row's laid-out runner: a quarter of the range off the real one, so $$ lies in
+        # no window of it and only liveness keeps the token off $$ (no getppid: a Cygwin perl a
+        # native process starts sees 1, which MSYS has not, and a container's pid 1 sees 0)
+        my $o = $$ < int($top / 2) ? $$ + $s : $$ - $s;
+        # [what, $PID_SELF, $PID_HIGH, $PID_LAST, the number the token wants, at least, below, not]
+        my @t = (['the runner\'s own pid', $s, 0, 0, $s, $s + $PID_NEAR + 1],
+                 ['just above the highest spawned pid, the last one lower (a wrap)', $s, $hs, $ls, $hs + 1, $hs + $PID_NEAR + 1],
+                 ['between the runner and its highest spawned pid', $s, $hs, $hs, $s + 2 * $PID_NEAR, $s + 2 * $PID_NEAR, $hs],
+                 ['a host whose pids rose fast, the runner 990000, its children 1100000', 990000, 1100000, 1100000, 999999, 999999, 1100000],
+                 ['just above the last spawned pid, after a wrap below the runner\'s', $s, $hs, $ls, $ls + 1, $ls + $PID_NEAR + 1],
+                 ["the last spawned pid just below the top ($top)", $s, $top - 299, $top - 299, $top - 50, $PID_NEAR + 2, $top - 50],
+                 ["a live pid that is not the runner's (the real runner's, the runner laid out at $o)", $o, 0, 0, $$, undef, undef, $$]);
+        for my $t (@t) {
+            my ($what, $me, $h, $l, $n, $ge, $lt, $ne) = @$t;
+            local ($PID_SELF, $PID_HIGH, $PID_LAST) = ($me, $h, $l);
+            my $vb = $VERBOSE; $VERBOSE = 0;
+            my %pv;
+            my $ok = eval { pid_tokens({ steps => [{ write => q($TMP/p), text => "\$DEAD_PID{$n}" }] }, \%pv, $cdir); 1 };
+            $VERBOSE = $vb;
+            do { push @e, "pid_tokens, $what: $@"; next } unless $ok;
+            my $v = $pv{' pids'}{"DEAD_PID{$n}"} // 'none';
+            my $self = $me // $$;
+            my $end = $n >= $top ? $n + 1 : $top;
+            my @why;
+            if ($v !~ /\A[0-9]+\z/) { push @why, 'no number' }
+            else {
+                push @why, "the runner's pid" if $v == $self;
+                push @why, 'in a window of pid_near' if pid_near($v);
+                push @why, 'a live pid' if pid_alive($v);
+                push @why, "outside 2 .. " . ($end - 1) if $v < 2 || $v >= $end;
+                push @why, "below $ge" if defined $ge && $v < $ge;
+                push @why, "not below $lt" if defined $lt && $v >= $lt;
+                push @why, "still $ne" if defined $ne && $v == $ne;
+            }
+            push @e, "\$DEAD_PID{$n}, $what (the runner $self, highest $h, last $l): $v, " . join(', ', @why) if @why;
+        }
+        return @e;
+    }
+    if ($name eq 'wait_go') {
+        # AT-RN-10's pause between two steps (_rn10/d): "tmp" (its case folder) gets a waiting
+        # mark, then this runner waits in its own process, no child of the case running and none
+        # of its output files open, up to 120 s for the outer case to write go there
+        my $t = $a->{tmp} // die "wait_go: no tmp\n";
+        write_text("$t/waiting", "waiting\n");
+        my $t0 = util::clock_ms();
+        until (-e "$t/go") {
+            return ('wait_go: no go in 120 s') if util::clock_ms() - $t0 > 120000;
+            util::sleep_ms(20);
+        }
         return @e;
     }
     if ($name eq 'home_guard') {
@@ -3797,10 +6942,10 @@ sub builtin {
             my %env = (PATH => '/usr/bin:/bin', TMPDIR => "$tmp/tmpdir", %{ $row->{env} });
             delete $env{$_} for grep { !defined $env{$_} } keys %env;
             $n++;
-            my $pid = eval { spawn([$true], \%env, '', "$tmp/hg-out-$n", "$tmp/hg-err-$n", $tmp) };
+            my $pid = eval { spawn([$true], \%env, '', "$tmp/hg-out-$n", "$tmp/hg-err-$n", $tmp, homeguard_only => 1) };
             my $err = $@;
             if ($pid) { waitpid($pid, 0); delete $KIDS{$pid} }
-            my $r = eval { run_cmd([$true], env => { HOME => undef, CLAUDE_CONFIG_DIR => undef, %{ $row->{env} } }) };
+            my $r = eval { run_cmd([$true], env => { HOME => undef, CLAUDE_CONFIG_DIR => undef, %{ $row->{env} } }, homeguard_only => 1) };
             my $rerr = $@;
             push @e, "$row->{what}: the command exited $r->{exit}" if $row->{ok} && $r && $r->{exit} != 0;
             push @e, homeguard::self_row_errs($row, ['helper call', $pid ? 1 : 0, $err], ['command', $r ? 1 : 0, $rerr]);
@@ -3810,6 +6955,10 @@ sub builtin {
         push @e, "rows tried: $n, want at least 63" if $n < 63;
         # the start-up decision on a TMPDIR at or above a home (homeguard::temp_root_rows)
         push @e, @{ homeguard::temp_root_rows($tmp)->{errs} };
+        # the stand-ins' links out of the work dirs (to /, dangling ones) go once the rows are read:
+        # the builtin below and AT-RN-06's later steps are lib steps (runner_env, runner_child), and
+        # inproc_guard refuses a case folder that holds such a link before HOME-GUARD reads it
+        drop_outward_links($tmp);
         # homeguard::throwaway, which the at-or-above-home child runs read to skip themselves, holds
         # a folder under /tmp or the repo's tmp/ and no other
         my $rtmp = util::real_path($tmp);
@@ -3882,7 +7031,7 @@ sub builtin {
                     push @e, "real settings $p " . (defined $now ? 'lost every member' : 'went') . " (was $wass{$p})";
                     next;
                 }
-                print "# note: real settings $p changed during the case with no helper backup beside it (another writer of the live file)\n";
+                case_note "#   note: real settings $p changed during the case with no helper backup beside it (another writer of the live file)\n";
             }
         }
         push @e, "the runner's temp HOME holds $RUN_TMP/home/.claude" if -e "$RUN_TMP/home/.claude";
@@ -3931,7 +7080,7 @@ sub builtin {
         my $work = sub { my ($d) = @_; return map { "$d/$_" } grep { /\Astore-h-\d+-[0-9a-f]{6}\z/ } util::list_dir($d) };
         my $child = sub {
             my (@extra) = @_;
-            return run_cmd(['/usr/bin/perl', "$HERE/run.pl", '--repo-tmp', $rt, @extra], timeout_ms => 180000, env => { TMPDIR => $td });
+            return run_cmd(['/usr/bin/perl', "$HERE/run.pl", @CHILD_RUN_ARGS, '--repo-tmp', $rt, @extra], timeout_ms => 180000, env => { TMPDIR => $td }, trusted => 1);
         };
         if ($which eq '01') {
             my $r = $child->("$cdir/_rn01");
@@ -3952,17 +7101,20 @@ sub builtin {
             remove_tree($_, $td) for @w;
         } elsif ($which eq '03') {
             for my $keep (0, 1) {
+                child_guard({ %ENV, TMPDIR => $td }, "$HERE/run.pl", ['/usr/bin/perl', "$HERE/run.pl"]);
                 home_guard({ %ENV, TMPDIR => $td }, 'child run');
+                my $ofh = open_guarded('the child run\'s output', "$root/child-$keep.out");
                 my $pid = fork();
                 die "fork: $!\n" unless defined $pid;
                 if ($pid == 0) {
                     $ENV{TMPDIR} = $td;
-                    open(STDOUT, '>', "$root/child-$keep.out");
+                    open(STDOUT, '>&', $ofh);
                     open(STDERR, '>&', \*STDOUT);
                     no warnings 'exec';
-                    exec('/usr/bin/perl', "$HERE/run.pl", '--repo-tmp', $rt, ($keep ? ('--keep') : ()), "$cdir/_rn03");
+                    exec('/usr/bin/perl', "$HERE/run.pl", @CHILD_RUN_ARGS, '--repo-tmp', $rt, ($keep ? ('--keep') : ()), "$cdir/_rn03");
                     POSIX::_exit(127);
                 }
+                close $ofh;
                 my $t0 = util::clock_ms();
                 my $seen;
                 while (util::clock_ms() - $t0 < 60000) {
@@ -3986,6 +7138,379 @@ sub builtin {
                 if ($keep) { push @e, 'keep=1: --keep left nothing' unless @left; remove_tree($_, $td, $rt) for @left }
                 else { push @e, "TERM left $_" for @left }
             }
+        } elsif ($which eq '07') {
+            # A TERM's END cleanup and a swapped folder: a run that a TERM ends mid-step, sent by a sandboxed
+            # child (a) or from outside (b), while that child left two survivors that ignore TERM,
+            # one in its session and one that left it (setsid). Each swaps a folder of its case for
+            # a link to a stand-in home's .claude (this step's $root/standin, outside the child run's
+            # work dirs, never a real home) once the removal of the work dirs begins there. The END
+            # cleanup must stop both before it removes anything (reap_left) and never walk through
+            # a swapped folder (_rm_tree): exit 130, the stand-in unchanged, no work dir left.
+            # Its step needs os-sandbox, so a host with none (Windows, a Linux without bwrap) lists
+            # it as not run; this note is left for macOS run with no sandbox (a test's fake), where
+            # os-sandbox counts as met. A step that runs it without that need fails on such a host.
+            return (@e, 'AT-RN-07 plants sandboxed children: its step needs "os-sandbox", which this host lacks') if missing_needs(['os-sandbox']);
+            if ($SANDBOX eq 'none') { case_note "#   AT-RN-07: no OS write sandbox on this host: its plants were not run\n"; return @e }
+            for my $t (['a', 'a TERM a sandboxed child sends'], ['b', 'a TERM from outside']) {
+                my ($sub, $what) = @$t;
+                my $sd = "$root/standin/.claude";
+                util::mkdir_p($sd);
+                write_text("$sd/settings.json", "keep\n");
+                write_text("$sd/CLAUDE.md", "keep\n");
+                child_guard({ %ENV, TMPDIR => $td }, "$HERE/run.pl", ['/usr/bin/perl', "$HERE/run.pl"]);
+                my $ofh = open_guarded('the child run\'s output', "$root/child-$sub.out");
+                my $pid = fork();
+                die "fork: $!\n" unless defined $pid;
+                if ($pid == 0) {
+                    $ENV{TMPDIR} = $td;
+                    open(STDOUT, '>&', $ofh);
+                    open(STDERR, '>&', \*STDOUT);
+                    no warnings 'exec';
+                    exec('/usr/bin/perl', "$HERE/run.pl", @CHILD_RUN_ARGS, '--repo-tmp', $rt, "$cdir/_rn07/$sub");
+                    POSIX::_exit(127);
+                }
+                close $ofh;
+                my $t0 = util::clock_ms();
+                my ($ready, $st);
+                while (util::clock_ms() - $t0 < 90000) {
+                    ($ready) = grep { -e "$_/c1/ready" } $work->($td);
+                    last if $ready;
+                    if (waitpid($pid, POSIX::WNOHANG()) == $pid) { $st = $?; last }
+                    util::sleep_ms(50);
+                }
+                if ($sub eq 'b' && $ready) { util::sleep_ms(200); kill 'TERM', $pid }
+                my $t1 = util::clock_ms();
+                while (!defined $st) {
+                    my $w = waitpid($pid, POSIX::WNOHANG());
+                    if ($w == $pid) { $st = $?; last }
+                    if ($w < 0) { last }
+                    if (util::clock_ms() - $t1 > 60000) { kill 'KILL', $pid; waitpid($pid, 0); $st = $?; push @e, "$what: no exit 60 s after TERM"; last }
+                    util::sleep_ms(20);
+                }
+                my $code = !defined $st ? -1 : ($st & 127) ? 128 + ($st & 127) : ($st >> 8);
+                push @e, "$what: the child never got ready" unless $ready || $sub eq 'a';
+                push @e, "$what: exit $code, want 130: " . chars(substr(util::read_file("$root/child-$sub.out") // '', -600)) if $code != 130;
+                # the survivors are gone: none may swap a folder or remove anything after the run
+                util::sleep_ms(500);
+                push @e, "$what: the stand-in's settings.json outside the work dirs changed or went"
+                    unless (util::read_file("$sd/settings.json") // '') eq "keep\n";
+                push @e, "$what: the stand-in's CLAUDE.md changed or went" unless (util::read_file("$sd/CLAUDE.md") // '') eq "keep\n";
+                my @left = ($work->($td), $work->($rt));
+                push @e, "$what: left $_" for @left;
+                remove_tree($_, $td, $rt) for @left;
+            }
+        } elsif ($which eq '08') {
+            # A link a lib step would write through: a lib step runs this runner's own code in-process, outside
+            # the OS sandbox. Step 1 of _rn08/a and _rn08/b, a sandboxed child (plant.sh), leaves in
+            # its case folder a link to a stand-in home's .claude file ($root/standin, outside the
+            # child run's work dirs, never a real home); step 2, a lib step, would write through it
+            # (a: jsonc_bytes, whose log::append follows a link; b: runner_hygiene 03, whose child
+            # output file is the link). The lib step's own check of the case folder (inproc_guard)
+            # must refuse it before it writes, and the stand-in stay as it was. The writes' own
+            # guards (write_guard, open_guarded) would refuse it too; the line checked names the
+            # lib step's check, so a run without that check fails here.
+            # c puts the link in a folder of mode 0300, which can be
+            # passed through but not listed: the case folder's check must fail closed on it (a
+            # skip would miss the link; the check opens such a folder of this
+            # account's for its walk, mode put back, and names the link; handoff_turn_api would write its marks in the
+            # stand-in's .claude). d is two cases: d/1 plants the link and fails, so its
+            # folder c1 stays; d/2's lib step names c1's folder, which no check of its own case
+            # folder walks: its path argument must lie in its own case folder (lib_arg_guard).
+            # Its step needs symlinks (a host with no real links lists it as not run); a step that
+            # runs it without that need fails here rather than leave its plants unrun unseen.
+            return (@e, 'AT-RN-08 plants links: its step needs "symlinks", which this host lacks') if missing_needs(['symlinks']);
+            my $sd = "$root/standin/.claude";
+            my %keep = ('settings.json' => "{\"keep\":1}\n", 'settings2.json' => "{\"keep\":2}\n");
+            write_text("$sd/$_", $keep{$_}) for sort keys %keep;
+            my $link_out = sub { qr/^#   step 2: builtin error: run\.pl: refused to run the lib step \Q$_[0]\E: in the work dirs: \S+ is a link that resolves outside this run's work dirs/m };
+            for my $t (['a', 'a (a link a log append follows)', 'jsonc_bytes', 1, $link_out->('jsonc_bytes')],
+                       ['b', 'b (a link at a child run\'s output file)', 'runner_hygiene', 1, $link_out->('runner_hygiene')],
+                       ['c', 'c (a link in a folder no one can list)', 'handoff_turn_api', 1, $link_out->('handoff_turn_api')],
+                       ['d', 'd (a link in an earlier failed case\'s folder)', 'handoff_turn_api', 2,
+                        qr/^#   step 1: builtin error: run\.pl: refused: the lib step handoff_turn_api's sid_dir \S+\/c1\/sid lies outside .*\(a lib step's paths lie in its own case folder\)$/m]) {
+                my ($sub, $what, $lib, $nfail, $want) = @$t;
+                my $r = $child->("$cdir/_rn08/$sub");
+                my $out = $r->{out} // '';
+                push @e, "$what: exit $r->{exit}, want 1" if $r->{exit} != 1;
+                push @e, "$what: the lib step $lib was not refused by the check of its case folder: " . chars(substr($out, -600))
+                    unless $out =~ $want;
+                push @e, "$what: step 1 did not plant its link: " . chars(substr($out, -600)) if $sub ne 'd' && $out =~ /^#   step 1:/m;
+                push @e, "$what: d/1 did not plant its link and fail at step 2: " . chars(substr($out, -600))
+                    if $sub eq 'd' && $out !~ /^not ok 1 - AT-RN-08-kept-folder-a\n(?:#   step 2:[^\n]*\n)+not ok 2 - /m;
+                push @e, "$what: $nfail failed cases, want: " . chars(substr($out, -300)) unless $out =~ /^# passed 0, failed $nfail\b/m;
+                # each failing run keeps its case folder (02's rule): removed here, its links not
+                # followed (c's folder of mode 0300 too), before the next child run's checks walk it
+                remove_tree($_, $td, $rt) for $work->($td), $work->($rt);
+            }
+            for my $f (sort keys %keep) {
+                push @e, "the stand-in's $f outside the work dirs changed or went" unless (util::read_file("$sd/$f") // '') eq $keep{$f};
+            }
+            my @extra = grep { !exists $keep{$_} } util::list_dir($sd);
+            push @e, "the stand-in's .claude outside the work dirs gained @extra" if @extra;
+        } elsif ($which eq '09') {
+            # A writable root itself swapped for a link. Step 1 of
+            # _rn09/a, a sandboxed child (swap.sh), empties its case folder, removes it and puts a
+            # link to $root/standin-sw in its place; step 2 is a lib step in it, step 3 a start
+            # whose output files the runner writes in it. Where the OS sandbox runs, its profile
+            # denies a write to the writable folder's own entry, so the swap is refused (step 1
+            # exits 3) and nothing later meets a link; where none runs, the case folder's pin
+            # refuses the lib step and the start (in-process, child_guard's swap plants show the
+            # pin on every host). Either way the stand-in stays empty.
+            my $sd = "$root/standin-sw";
+            util::mkdir_p($sd);
+            my $r = $child->("$cdir/_rn09/a");
+            my $out = $r->{out} // '';
+            push @e, "root swap: exit $r->{exit}, want 1" if $r->{exit} != 1;
+            if ($SANDBOX ne 'none') {
+                push @e, "root swap: the sandboxed step removed its own case folder (want it refused, exit 3): " . chars(substr($out, -600))
+                    unless $out =~ /^#   step 1: exit 3, want 0$/m;
+            } else {
+                # step 3's start is refused (a runner error, which ends the case: step 2's own
+                # refusal line goes with it; the stand-in check below shows step 2 wrote nothing).
+                # Where no real link can be made, swap.sh's `ln -s` leaves a copy (MSYS: step 1
+                # exits 5) and the pin reads another folder
+                my $now = links_here() ? 'a link' : '(?:a link|another folder)';
+                push @e, "root swap: step 3 was not refused by the case folder's pin: " . chars(substr($out, -600))
+                    unless $out =~ /^#   runner error: run\.pl: refused to start \/bin\/sh: the work folder \S+ this run made is now $now/m;
+            }
+            my @in = util::list_dir($sd);
+            push @e, "root swap: the stand-in outside the work dirs gained @in" if @in;
+            remove_tree($_, $td, $rt) for $work->($td), $work->($rt);
+        } elsif ($which eq '10') {
+            # BT-02: a checkout under the user's home, run with a --repo-tmp
+            # outside it there (tools/check's rename drill gives the outer checkout's tmp/, the
+            # Windows kit its w/rt). Modelled with a stand-in home: the child's HOME as it loads
+            # is a real home to its Isolate.pm (the account's home is one too), so $root/home is
+            # "the owner's home" and $root/home/rt a folder outside the checkout in it. _rn10/a's
+            # setup git step gets GIT_CEILING_DIRECTORIES (that folder's real path) and a step
+            # names it ($TMP/../..): both pass, as the read-only checkout's paths do. The forms
+            # that would open the real-home rule stay refused before anything is made (exit 2):
+            # the home itself, a folder in its .claude or .config (made or not), a folder above
+            # it (`/` and `//` too), an empty one, a link (here to a folder in the home), and a
+            # `..` after a link (into .claude, or landing on the home; as written or relative),
+            # and nothing is made in the child's cwd. One where a link is put
+            # on its way after the start check is refused when repo_tmp makes it (_rn10/c).
+            my $home = "$root/home";
+            util::mkdir_p("$home/.claude");
+            util::mkdir_p("$home/rt2");
+            # a child run with its stderr too (the refusal's line; urun's util::run drops it), in
+            # its own empty cwd ($root/cwd: a relative --repo-tmp is read against it, and a form
+            # read as the cwd would make its work dir there)
+            my $n = 0;
+            my $hcwd = "$root/cwd";
+            util::mkdir_p($hcwd);
+            my $hstart = sub {
+                my (@a) = @_;
+                my @argv = ('/usr/bin/perl', "$HERE/run.pl", @CHILD_RUN_ARGS, @a);
+                child_guard({ %ENV, TMPDIR => $td, HOME => $home }, "$HERE/run.pl", \@argv, $hcwd, outside => 1);
+                my $of = "$root/child-" . ++$n . '.out';
+                my $ofh = open_guarded('the child run\'s output', $of);
+                my $pid = fork();
+                die "fork: $!\n" unless defined $pid;
+                if ($pid == 0) {
+                    @ENV{qw(TMPDIR HOME)} = ($td, $home);
+                    chdir $hcwd or POSIX::_exit(126);
+                    open(STDOUT, '>&', $ofh);
+                    open(STDERR, '>&', \*STDOUT);
+                    no warnings 'exec';
+                    exec { $argv[0] } @argv;
+                    POSIX::_exit(127);
+                }
+                close $ofh;
+                return { pid => $pid, of => $of, t0 => util::clock_ms(), argv => "@a" };
+            };
+            my $hwait = sub {
+                my ($c) = @_;
+                while (waitpid($c->{pid}, POSIX::WNOHANG()) == 0) {
+                    if (util::clock_ms() - $c->{t0} > 180000) { kill 'KILL', $c->{pid}; waitpid($c->{pid}, 0); push @e, "a child run ($c->{argv}) did not end in 180 s"; last }
+                    util::sleep_ms(20);
+                }
+                my $st = $?;
+                return ({ exit => ($st & 127) ? 128 + ($st & 127) : ($st >> 8) }, chars(util::read_file($c->{of}) // ''));
+            };
+            my $hrun = sub { return $hwait->($hstart->(@_)) };
+            my $cwd_left = sub { my ($what) = @_; push @e, "--repo-tmp $what: the child's cwd gained $_" for util::list_dir($hcwd); remove_tree("$hcwd/$_", $hcwd) for util::list_dir($hcwd) };
+            my ($r, $out) = $hrun->('--repo-tmp', "$home/rt", "$cdir/_rn10/a");
+            push @e, "a --repo-tmp in the home outside the checkout: exit $r->{exit}, want 0: " . substr($out, -900) if $r->{exit} != 0;
+            push @e, "a --repo-tmp in the home outside the checkout: no passing case: " . substr($out, -600)
+                unless $out =~ /^ok 1 - AT-RN-10-inner-repo$/m && $out =~ /^# passed 1, failed 0/m;
+            push @e, "a --repo-tmp in the home outside the checkout: left $_" for $work->("$home/rt"), $work->($td);
+            remove_tree($_, $td, "$home/rt") for $work->($td), $work->("$home/rt");
+            $cwd_left->('in the home outside the checkout');
+            # the forms with a link, where a link can be made (links_here: MSYS Perl's
+            # symlink() made copies, and the "links" read as folders)
+            my $links = links_here();
+            case_note "#   AT-RN-10: no real symlinks here: the --repo-tmp forms with a link were not run\n" unless $links;
+            # the OS takes a `..` after a link from the link's target: $root/lnk/../rt is
+            # $home/.claude/rt, and $root/out/lnk2/.. is the home itself
+            util::mkdir_p("$home/.claude/sub");
+            util::mkdir_p("$home/sub");
+            util::mkdir_p("$root/out");
+            if ($links) {
+                link_guard("$root/rtlink", "$home/rt2");
+                symlink("$home/rt2", "$root/rtlink") or die "symlink $root/rtlink: $!\n";
+                link_guard("$root/lnk", "$home/.claude/sub");
+                symlink("$home/.claude/sub", "$root/lnk") or die "symlink $root/lnk: $!\n";
+                link_guard("$root/out/lnk2", "$home/sub");
+                symlink("$home/sub", "$root/out/lnk2") or die "symlink $root/out/lnk2: $!\n";
+            }
+            my @home_had = util::list_dir($home);
+            for my $f (['the home itself', $home, qr/is a real home/],
+                       ['a folder in its .claude', "$home/.claude/rt", qr/lies in the real \S+\.claude/],
+                       ['a folder in its .config, not made yet', "$home/.config/rt", qr/lies in the real \S+\.config/],
+                       ['a folder above it', $root, qr/holds the real home \Q$home\E/],
+                       ['/, above every home', '/', qr/holds the real home \Q$home\E/],
+                       ['//, above every home', '//', qr/holds the real home \Q$home\E/],
+                       ['an empty one', '', qr/it names no folder/],
+                       ($links ? (['a link to a folder in it', "$root/rtlink", qr/is a link \(to \Q$home\E\/rt2\)/],
+                                  ['a `..` after a link into its .claude', "$root/lnk/../rt", qr/has a \. or \.\. part; .*lies in the real \S+\.claude/],
+                                  ['a relative `..` after a link into its .claude', '../lnk/../rt', qr/has a \. or \.\. part; .*lies in the real \S+\.claude/],
+                                  ['a `..` after a link that lands on the home', "$root/out/lnk2/..", qr/has a \. or \.\. part; .*is a real home/]) : ())) {
+                my ($what, $d, $re) = @$f;
+                my %before = map { ($_ => 1) } ($d eq '' ? () : $work->($d));
+                my ($fr, $fo) = $hrun->('--repo-tmp', $d, "$cdir/_rn10/a");
+                push @e, "--repo-tmp $what: exit $fr->{exit}, want 2: " . substr($fo, -600) if $fr->{exit} != 2;
+                # HOME-GUARD's temp-root rule reads a --repo-tmp first (a real home, a folder at or
+                # above one, in a real config or state folder, relative, with a `..` part: the 0.1.x
+                # release's message, AT-RN-06), Isolate's work_base_problems then (a link, a folder
+                # in a real home's .claude or .config HOME-GUARD lets pass): either refusal holds
+                push @e, "--repo-tmp $what: no refusal /$re/: " . substr($fo, -600)
+                    unless $fo =~ /^run\.pl: --repo-tmp refused: .*$re/m || $fo =~ /^HOME-GUARD: temp folder .*; nothing written$/m;
+                push @e, "--repo-tmp $what: made $_" for grep { !$before{$_} } ($d eq '' ? () : $work->($d)), $work->($td);
+                remove_tree($_, $td) for $work->($td);
+                $cwd_left->($what);
+            }
+            push @e, "--repo-tmp a folder in its .claude: it was made" if -e "$home/.claude/rt";
+            push @e, "--repo-tmp a folder in its .config: it was made" if -e "$home/.config";
+            my @in = util::list_dir("$home/rt2");
+            push @e, "--repo-tmp a link: its target gained @in" if @in;
+            @in = (util::list_dir("$home/.claude/sub"), util::list_dir("$home/sub"));
+            push @e, "--repo-tmp a `..` after a link: its target gained @in" if @in;
+            my %had = map { ($_ => 1) } @home_had;
+            push @e, "--repo-tmp a refused form: the home gained $_" for grep { !$had{$_} } util::list_dir($home);
+            # a link put on the way after the start check: _rn10/c/1 (tmp_base default) waits
+            # until this builtin, outside the child run, has turned $home/w/sub on the --repo-tmp's
+            # path into a link to $home/.claude/sub; c/2, the first tmp_base "repo" case, then
+            # makes the work dir: repo_tmp's check before it makes the folder refuses (a runner
+            # error, exit 1), and nothing is made in .claude
+            if ($links) {
+                util::mkdir_p("$home/w/sub");
+                my $c = $hstart->('--repo-tmp', "$home/w/sub/rt", "$cdir/_rn10/c");
+                my ($wait, $ready) = (util::clock_ms(), undef);
+                until ($ready || util::clock_ms() - $wait > 120000 || waitpid($c->{pid}, POSIX::WNOHANG()) != 0) {
+                    ($ready) = grep { -e "$_/c1/waiting" } $work->($td);
+                    util::sleep_ms(20) unless $ready;
+                }
+                if (!$ready) { push @e, "a link put on the --repo-tmp's way: the child's first case never got ready"; kill 'KILL', $c->{pid} }
+                else {
+                    rename("$home/w/sub", "$home/w/sub-old") or die "rename $home/w/sub: $!\n";
+                    link_guard("$home/w/sub", "$home/.claude/sub");
+                    symlink("$home/.claude/sub", "$home/w/sub") or die "symlink $home/w/sub: $!\n";
+                    write_text("$ready/c1/go", "go\n");
+                }
+                ($r, $out) = $hwait->($c);
+                push @e, "a link put on the --repo-tmp's way: exit $r->{exit}, want 1: " . substr($out, -600) if $r->{exit} != 1;
+                push @e, "a link put on the --repo-tmp's way: no refusal before it is made: " . substr($out, -600)
+                    unless $out =~ /^ok 1 - AT-RN-10-inner-wait$/m
+                        && $out =~ /^#   runner error: run\.pl: --repo-tmp refused \(before it is made\): \Q$home\E\/w\/sub\/rt lies in the real \S+\.claude/m;
+                @in = util::list_dir("$home/.claude/sub");
+                push @e, "a link put on the --repo-tmp's way: .claude/sub gained @in" if @in;
+                unlink "$home/w/sub" if -l "$home/w/sub";
+                remove_tree($_, $td) for $work->($td);
+                $cwd_left->('with a link put on its way');
+            }
+            # swapped mid-run: _rn10/b's sandboxed step moves the --repo-tmp folder aside and puts
+            # a link to it in its place (every path in the work dir there reads the same files);
+            # where the OS sandbox runs the move is refused (step 1 exits 3), where none runs the
+            # folder's pin refuses step 2's start; where no real link can be made, `ln -s` leaves
+            # a copy (step 1 exits 5) and the pin reads another folder. A refused move says why:
+            # swap-base.sh prints `move refused: ` and mv's own words on stderr, which the child
+            # run quotes on step 1's failure line (`exit 3, want 0 (stderr: ...)`).
+            # Windows refuses the move itself (step 1 exits 3). The refusal expected there is the
+            # one Windows gives a folder that holds an open file (step 1's own output files, which
+            # it holds open, lie in the case folder in it): an access-denied or sharing-violation
+            # status, which the MSYS runtime under Git Bash's mv (Cygwin's errno table) gives as
+            # EACCES, "Permission denied", or EBUSY, "Device or resource busy". Only mv's words
+            # ending in one of those two give the note (with mv's words on a line of their own);
+            # any other words, or none, fail the case: the move was refused for a reason this
+            # check does not know, so the pin was neither reached nor the refusal explained.
+            # EACCES is also an access rule's refusal: the words rule out every other cause, not
+            # that one.
+            ($r, $out) = $hrun->('--repo-tmp', "$home/rt", "$cdir/_rn10/b");
+            push @e, "a --repo-tmp swapped mid-run: exit $r->{exit}, want 1: " . substr($out, -600) if $r->{exit} != 1;
+            my $now = $links ? 'a link' : '(?:a link|another folder)';
+            # (step 1 refused, its stderr as quoted or undef): a list match, so no earlier match's $1
+            my ($refused, $said) = (0, undef);
+            if (my @m = $out =~ /^#   step 1: exit 3, want 0(?: \(stderr: (.*)\))?$/m) { ($refused, $said) = (1, $m[0]) }
+            my ($mv) = ($said // '') =~ /(?:\A|\s)move refused: (.*)\z/s;
+            if ($SANDBOX ne 'none') {
+                push @e, "a --repo-tmp swapped mid-run: the sandboxed step moved it (want it refused, exit 3, with mv's words): " . substr($out, -600)
+                    unless $refused && defined $mv && $mv =~ /\S/;
+            } elsif (windows_perl() && $refused) {
+                if (defined $mv && $mv =~ /: (?:Permission denied|Device or resource busy)\s*\z/) {
+                    case_note "#   AT-RN-10: Windows refused the --repo-tmp folder's move itself (step 1: exit 3): the pin was not reached\n";
+                    case_note "#   AT-RN-10: mv's own words on that move (a folder holding an open file): $mv\n";
+                } else {
+                    my $why = !defined $said ? 'step 1 said nothing on stderr'
+                            : !defined $mv ? "step 1's stderr has no `move refused:` words: $said"
+                            : $mv =~ /\S/ ? "mv said: $mv" : 'mv said nothing';
+                    push @e, "a --repo-tmp swapped mid-run: Windows refused the folder's move (step 1: exit 3) with no open-file error "
+                        . "(Permission denied, Device or resource busy): $why";
+                }
+            } else {
+                push @e, "a --repo-tmp swapped mid-run: step 2 was not refused by the folder's pin: " . substr($out, -600)
+                    unless $out =~ /^#   runner error: run\.pl: refused to start \/bin\/sh: .*the work folder \Q$home\E\/rt this run made is now $now/m;
+            }
+            # swapped between steps: _rn10/d's step 1 (wait_go, in the child run's own process)
+            # waits with no child running and none of the case's files open while this builtin,
+            # outside the child run, moves the --repo-tmp folder aside and puts in its place a link
+            # to it (with no real links, a new folder of the same folders: what `ln -s`'s copy
+            # leaves, every path in it still there) and says go; the folder's pin then refuses
+            # step 2's start on every host. Windows lets this move happen (it refuses _rn10/b's,
+            # made while a step holds its output files open, with an open-file error, as read
+            # above); a move refused for a moment (a
+            # scanner reading the new waiting mark) is tried again for up to 10 s.
+            {
+                my $b = "$home/rtd";
+                my $c = $hstart->('--repo-tmp', $b, "$cdir/_rn10/d");
+                my ($wait, $ready) = (util::clock_ms(), undef);
+                until ($ready || util::clock_ms() - $wait > 120000 || waitpid($c->{pid}, POSIX::WNOHANG()) != 0) {
+                    ($ready) = grep { -e "$_/c1/waiting" } $work->($b);
+                    util::sleep_ms(20) unless $ready;
+                }
+                my ($moved, $why);
+                if ($ready) {
+                    my $t0 = util::clock_ms();
+                    until ($moved = rename($b, "$b-old")) {
+                        $why = "$!";
+                        last if util::clock_ms() - $t0 > 10000;
+                        util::sleep_ms(100);
+                    }
+                }
+                if (!$ready) { push @e, "a --repo-tmp swapped between steps: the child's first case never got ready"; kill 'KILL', $c->{pid} }
+                elsif (!$moved) { push @e, "a --repo-tmp swapped between steps: its move with no step running was refused: $why"; kill 'KILL', $c->{pid} }
+                else {
+                    if ($links) { link_guard($b, "$b-old"); symlink("$b-old", $b) or die "symlink $b: $!\n" }
+                    else {
+                        my $mirror;
+                        $mirror = sub {
+                            my ($from, $to) = @_;
+                            mkdir $to or die "mkdir $to: $!\n";
+                            for my $n (util::list_dir($from)) { $mirror->("$from/$n", "$to/$n") if -d "$from/$n" && !-l "$from/$n" }
+                        };
+                        $mirror->("$b-old", $b);
+                    }
+                    write_text("$ready/c1/go", "go\n");
+                }
+                ($r, $out) = $hwait->($c);
+                if ($moved) {
+                    my $is = $links ? 'a link' : 'another folder';
+                    push @e, "a --repo-tmp swapped between steps: exit $r->{exit}, want 1: " . substr($out, -600) if $r->{exit} != 1;
+                    push @e, "a --repo-tmp swapped between steps: step 2 was not refused by the folder's pin: " . substr($out, -600)
+                        unless $out =~ /^#   runner error: run\.pl: refused to start \/bin\/sh: .*the work folder \Q$b\E this run made is now $is/m;
+                }
+                $cwd_left->('swapped between steps');
+            }
         } elsif ($which eq '04') {
             util::mkdir_p("$root/noplugin");
             my $r = $child->('--plugin', "$root/noplugin", "$cdir/_rn01");
@@ -3996,6 +7521,73 @@ sub builtin {
             push @e, "tmp_base repo run: exit $r->{exit}" if $r->{exit} != 0;
             push @e, "empty repo tmp folder kept ($rt)" if -e $rt;
             push @e, "passing run left $_" for $work->($td);
+        } elsif ($which eq '06') {
+            # The Windows known_red mark and the symlinks need, as a Windows run reports them
+            # (--known-red windows, --assume-missing symlinks), on any host.
+            my $go = sub {
+                my ($sub, @flags) = @_;
+                my $r = $child->(@flags, "$cdir/_rn06/$sub");
+                my @left = $work->($td);
+                remove_tree($_, $td) for @left;
+                return ($r, chars($r->{out}));
+            };
+            my $want = sub {
+                my ($what, $r, $out, $code, @res) = @_;
+                push @e, "$what: exit $r->{exit}, want $code: " . substr($out, -600) if $r->{exit} != $code;
+                for my $re (@res) { push @e, "$what: output lacks /$re/: " . substr($out, -600) unless $out =~ /$re/m }
+            };
+            my ($r, $out) = $go->('a', '--known-red', 'windows');
+            $want->('marked, fails as the mark says', $r, $out, 0,
+                    '^not ok 1 - AT-RN-06-marked # TODO known red on windows: a known limit$', '^#   step 1: exit 1, want 0$',
+                    '^# passed 0, failed 0, skipped 0, not run 0, known red 1$',
+                    '^# known red on windows \(each failed as its mark says\): AT-RN-06-marked$');
+            push @e, 'marked, fails as the mark says: a "# kept:" line' if $out =~ /^# kept:/m;
+            # the symptom past the 1500-character cut of `stdout lacks`: the mark reads the uncut
+            # line (its pattern ends at the quote's end), the printed line stays cut
+            ($r, $out) = $go->('h', '--known-red', 'windows');
+            $want->('marked, the symptom past the cut', $r, $out, 0,
+                    '^not ok 1 - AT-RN-06-marked-past-cut # TODO known red on windows: a known limit$',
+                    '^#   step 1: stdout lacks /\^the wanted line\$/: "line 1 of the output\\\\n.*\\\\nline 69 of th"$',
+                    '^#     \(the mark matched this line past its printed cut\)$',
+                    '^# passed 0, failed 0, skipped 0, not run 0, known red 1$');
+            push @e, 'marked, the symptom past the cut: the printed line is not cut' if $out =~ /the known symptom/;
+            ($r, $out) = $go->('h', '--known-red', 'none');
+            $want->('the symptom past the cut, the mark off', $r, $out, 1, '^not ok 1 - AT-RN-06-marked-past-cut$', '^# passed 0, failed 1, skipped 0, not run 0$');
+            ($r, $out) = $go->('a', '--known-red', 'none');
+            $want->('the mark off (--known-red none, as on the Mac)', $r, $out, 1, '^not ok 1 - AT-RN-06-marked$', '^# passed 0, failed 1, skipped 0, not run 0$');
+            ($r, $out) = $go->('a');
+            if (windows_perl()) { $want->('the default under a Windows Perl', $r, $out, 0, '^# passed 0, failed 0, skipped 0, not run 0, known red 1$') }
+            else { $want->('the default off a Windows Perl', $r, $out, 1, '^not ok 1 - AT-RN-06-marked$') }
+            ($r, $out) = $go->('b', '--known-red', 'windows');
+            $want->('marked, fails for another reason too', $r, $out, 1, '^not ok 1 - AT-RN-06-marked-other$',
+                    '^#   is marked known red on windows \(a known limit\), but fails for another reason too: two: exit 0, want 1$',
+                    '^#   \(every failure line\) step 1: exit 1, want 0$');
+            ($r, $out) = $go->('c', '--known-red', 'windows');
+            $want->('marked, passes', $r, $out, 1, '^#   is marked known red on windows \(a known limit\) but passes: drop the mark$');
+            ($r, $out) = $go->('d');
+            $want->('a malformed mark, on any OS', $r, $out, 1, '^not ok 1 - AT-RN-06-mark-malformed$', '^#   known_red is \{"windows": ');
+            # a pattern whose step part names no step of the case (a step renamed since): on any OS
+            ($r, $out) = $go->('i');
+            $want->('a mark that names no step, on any OS', $r, $out, 1, '^not ok 1 - AT-RN-06-mark-no-step$',
+                    '^#   known_red\.windows\.fails /\^an old name: the step: exit 1, want 0\$/ names no step of this case \(its text before a .: . matches no step label: the step\)$');
+            ($r, $out) = $go->('f', '--assume-missing', 'symlinks');
+            $want->('a malformed mark on a case its needs skip', $r, $out, 1, '^not ok 1 - AT-RN-06-mark-malformed-skipped$', '^#   known_red is \{"windows": ');
+            # a mark names a limit of Perl's: a native or mixed run reports a plain failure
+            for my $flags (['--helper', 'native'], ['--native-subs', 'status'], ['--helper', 'cmd=/usr/bin/true']) {
+                ($r, $out) = $go->('a', '--known-red', 'windows', @$flags);
+                $want->("marked, under @$flags", $r, $out, 1, '^not ok 1 - AT-RN-06-marked$', '^# passed 0, failed 1, skipped 0, not run 0$',
+                        '^# known_red marks on windows not applied: ' . quotemeta($flags->[0]) . ' .*\(not every call runs Perl\)$');
+                push @e, "marked, under @$flags: a TODO line" if $out =~ /# TODO/;
+            }
+            ($r, $out) = $go->('a', '--known-red', 'windows', '--helper', 'perl', '--native-subs', 'status');
+            $want->('marked, --helper perl (whatever --native-subs says)', $r, $out, 0, '^# passed 0, failed 0, skipped 0, not run 0, known red 1$');
+            ($r, $out) = $go->('g', '--known-red', 'windows');
+            $want->('marked, the case env sets STORE_HELPER', $r, $out, 1, '^not ok 1 - AT-RN-06-marked-native-env$', '^# passed 0, failed 1, skipped 0, not run 0$');
+            ($r, $out) = $go->('e', '--assume-missing', 'symlinks');
+            $want->('needs symlinks, missing', $r, $out, 0, '^ok 1 - AT-RN-06-symlinks # SKIP needs symlinks$');
+            ($r, $out) = $go->('a', '--known-red', 'linux');
+            push @e, "--known-red linux: exit 0" if $r->{exit} == 0;
+            push @e, "--known-red linux: ran cases: " . substr($out, -300) if $out =~ /^1\.\.\d+$/m;
         } else {
             push @e, "runner_hygiene: unknown which $which";
         }
@@ -4006,7 +7598,7 @@ sub builtin {
         # (once time_re changes and time_legacy_re is added); until then only the
         # built-in shape is checked and a TODO line says so.
         my $re = eval { spec::has('time_legacy_re') ? spec::get('time_re') : undef };
-        print "# TODO stamp_spec: the spec has no whole-stamp time_re yet\n" unless defined $re;
+        case_note "#   TODO stamp_spec: the spec has no whole-stamp time_re yet\n" unless defined $re;
         my $shape = '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}';
         for my $tz (@{ $a->{tz} || ['UTC'] }) {
             local $ENV{TZ} = host_zone($tz);
@@ -4062,7 +7654,7 @@ sub builtin {
             }
             $total += @words;
         }
-        print "#   hold_parity: $total wordings\n" if $VERBOSE;
+        print "#   [hold_parity] $total wordings\n" if $VERBOSE;
         return @e;
     }
     if ($name eq 'copy_status') {
@@ -4248,6 +7840,8 @@ sub builtin {
         # settings::export_view; every key has an export class (AT-WB-08).
         my @none = grep { !defined $_->[3] || $_->[3] !~ /^(num|bool|enum|path|list|drop)$/ } do { no warnings "once"; @settings::KEYS };
         push @e, 'keys without an export class: ' . join(', ', map { $_->[0] } @none) if @none;
+        # a case's home here is a made-up path (in-process: no child sees it); never a real one
+        die "settings_export: home $a->{home} is the runner's real home\n" if defined $a->{home} && is_real_home($a->{home});
         local $ENV{HOME} = case_home($a->{home}) if defined $a->{home};
         # "noarg": export_view() with no argument (the watcher's report call, W2C-2). With
         # "values" the run context holds them; without, there is no run context (no rc::init)
@@ -4365,33 +7959,40 @@ sub builtin {
         return claude_pid_walk_chains($a);
     }
     if ($name eq 'linux_start_time') {
-        # R-4: the probe (a Perl file in the case folder) runs in a Linux container with the
-        # plugin's helper/ mounted read-only and nothing else writable but a tmpfs /tmp, offline.
+        # R-4: the probe (a Perl file in the case folder) runs in a Linux container, offline,
+        # with a read-only root and nothing writable but tmpfs /tmp and /w. The plugin's helper/
+        # and the probe reach it as a tar stream on stdin, unpacked into /w (no bind mount, so
+        # the case runs from any checkout, also one outside Docker Desktop's shared folders).
         # It checks identity::start_time against `ps -o lstart=` (where the image has ps) and
         # the fork time, and that it stays the same while the process allocates memory. Each
         # `FAIL: ` line it prints is an error; it must end with `DONE`.
-        my $docker = util::which('docker') // return ('no docker on PATH');
-        # "images": the first of them this machine holds (no pull); none: a note, not run
+        my $docker = $DOCKER // return ('no docker on PATH');
+        # "images": the first of them this machine holds (no pull); the step (or its case) names
+        # them in a docker-image-any need, so a machine with none skips it with the standard
+        # line; none here with no such need is an error (no_image_error)
         if (ref $a->{images} eq 'ARRAY') {
             my ($img) = grep { docker_image($_) } @{ $a->{images} };
-            if (!defined $img) { print '# not run: none of ' . join(', ', @{ $a->{images} }) . " is here (no pull)\n"; return () }
+            return (no_image_error($a->{images})) unless defined $img;
             $a = { %$a, image => $img };
-            print "# $img\n";
+            case_note "#   $img\n";
         }
+        return ("the image $a->{image} is no plain image reference") unless docker_ref_ok($a->{image});
         my $probe = util::read_file(src_file($a->{probe} // 'probe.pl', $cdir)) // return ('no probe');
-        my $helper = ($PLUGIN_SRC // "$REPO/plugin") . '/helper';
+        my $tar = tar_stream({ 'probe.pl' => $probe }, helper => ($PLUGIN_SRC // "$REPO/plugin") . '/helper');
+        return ("cannot pack the plugin's helper/ folder") unless defined $tar;
         my $cname = "store-h-r4-$$-" . util::rand_hex(4);
         my @run = ($docker, 'run', '--rm', '-i', '--init', '--pull', 'never', '--name', $cname, '--network', 'none',
-                   '--read-only', '--tmpfs', '/tmp', '-e', 'LC_ALL=C', '-e', 'TZ=UTC', '-v', "$helper:/w/helper:ro",
-                   $a->{image}, 'perl', '-', $a->{mb} // 32, $a->{steps} // 3);
-        # docker's own errors (no such image, a path Docker cannot share) go to stdout too
-        my $r = run_cmd(['/bin/sh', '-c', 'exec "$0" "$@" 2>&1', @run], stdin => $probe, timeout_ms => ($a->{timeout_s} // 120) * 1000);
+                   '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/w', '-e', 'LC_ALL=C', '-e', 'TZ=UTC',
+                   $a->{image}, 'sh', '-c', 'tar -xf - -C /w && exec perl /w/probe.pl "$@"', 'probe',
+                   $a->{mb} // 32, $a->{steps} // 3);
+        # docker's own errors (no such image) and tar's go to stdout too
+        my $r = run_cmd(['/bin/sh', '-c', 'exec "$0" "$@" 2>&1', @run], stdin => $tar, timeout_ms => ($a->{timeout_s} // 120) * 1000, trusted => 1);
         if ($r->{timed_out}) {
-            run_cmd([$docker, 'rm', '-f', $cname], timeout_ms => 30000);
+            run_cmd([$docker, 'rm', '-f', $cname], timeout_ms => 30000, trusted => 1);
             push @e, "$a->{image}: timed out after " . ($a->{timeout_s} // 120) . ' s';
         }
         my $out = $r->{out} // '';
-        print map { "#   $a->{image}| $_\n" } split /\n/, $out if $VERBOSE;
+        if ($VERBOSE) { print "#   [$a->{image}] exit $r->{exit}\n"; print map { "#   | $_\n" } split /\n/, $out }
         push @e, map { "$a->{image}: $_" } $out =~ /^FAIL: (.*)$/mg;
         push @e, "$a->{image}: exit $r->{exit}" . ($out =~ /\S/ ? ': ' . chars(substr($out, -600)) : '') if $r->{exit} != 0 && !@e;
         push @e, "$a->{image}: no DONE line" if $r->{exit} == 0 && $out !~ /^DONE /m;
@@ -4401,38 +8002,47 @@ sub builtin {
         # 0.1.4 V-6: plugver::machine() of the staged copy with no test seam (a child perl over the
         # staged lib/, not test mode): 16 hex of sha256("machine\n" + the id in lower case), the id
         # read here on its own: macOS IOPlatformUUID (ioreg), elsewhere /etc/machine-id, else
-        # /var/lib/dbus/machine-id; "undef" where none is readable. "images": the same on Linux in
-        # Docker, a known id written to /etc/machine-id first.
+        # /var/lib/dbus/machine-id; "undef" where none is readable. "images": instead, the same on
+        # Linux in Docker (the first of them this machine holds, no pull), a known id written to
+        # /etc/machine-id first; the step names them in a docker-image-any need, so a machine with
+        # none prints its standard `not run here` line (none here with no such need: an error).
         my $code = 'require "util.pm"; require "jsonc.pm"; require "sha.pm"; require "identity.pm"; require "plugver.pm"; '
                  . 'my $m = plugver::machine(); print defined $m ? $m : "undef"';
-        my $r = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $code], timeout_ms => 20000,
-                        env => { STORE_TEST_MODE => undef, STORE_TEST_MACHINE_ID => undef });
-        my $got = $r->{exit} == 0 ? ($r->{out} // '') : "exit $r->{exit}";
-        my $raw;
-        if ($^O eq 'darwin') {
-            my $io = run_cmd(['/usr/sbin/ioreg', '-rd1', '-c', 'IOPlatformExpertDevice'], timeout_ms => 20000, env => { LC_ALL => 'C' });
-            ($raw) = ($io->{out} // '') =~ /"IOPlatformUUID"\s*=\s*"([0-9A-Fa-f-]+)"/;
-        } else {
-            for my $p ('/etc/machine-id', '/var/lib/dbus/machine-id') {
-                my $t = util::read_file($p) // next;
-                if ($t =~ /\A\s*([0-9A-Fa-f]+)\s*\z/) { $raw = $1; last }
+        if (ref $a->{images} ne 'ARRAY') {
+            my $r = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $code], timeout_ms => 20000, trusted => 1,
+                            env => { STORE_TEST_MODE => undef, STORE_TEST_MACHINE_ID => undef });
+            my $got = $r->{exit} == 0 ? ($r->{out} // '') : "exit $r->{exit}";
+            my $raw;
+            if ($^O eq 'darwin') {
+                my $io = run_cmd(['/usr/sbin/ioreg', '-rd1', '-c', 'IOPlatformExpertDevice'], timeout_ms => 20000, env => { LC_ALL => 'C' }, trusted => 1);
+                ($raw) = ($io->{out} // '') =~ /"IOPlatformUUID"\s*=\s*"([0-9A-Fa-f-]+)"/;
+            } else {
+                for my $p ('/etc/machine-id', '/var/lib/dbus/machine-id') {
+                    my $t = util::read_file($p) // next;
+                    if ($t =~ /\A\s*([0-9A-Fa-f]+)\s*\z/) { $raw = $1; last }
+                }
             }
-        }
-        my $want = defined $raw ? substr(sha::hex256("machine\n" . lc $raw), 0, 16) : 'undef';
-        push @e, "machine() $got, want $want" . (defined $raw ? '' : ' (no machine id readable here)') unless $got eq $want;
-        push @e, "machine() $got: not 16 hex" if defined $raw && $got !~ /\A[0-9a-f]{16}\z/;
-        if (ref $a->{images} eq 'ARRAY') {
-            my $docker = util::which('docker');
+            my $want = defined $raw ? substr(sha::hex256("machine\n" . lc $raw), 0, 16) : 'undef';
+            push @e, "machine() $got, want $want" . (defined $raw ? '' : ' (no machine id readable here)') unless $got eq $want;
+            push @e, "machine() $got: not 16 hex" if defined $raw && $got !~ /\A[0-9a-f]{16}\z/;
+        } else {
+            my $docker = $DOCKER;
             my ($img) = $docker ? grep { docker_image($_) } @{ $a->{images} } : ();
-            if (!defined $img) { print '# not run: none of ' . join(', ', @{ $a->{images} }) . " is here (no pull)\n"; return @e }
+            return (no_image_error($a->{images})) unless defined $img;
             my $id = '0123456789ABCDEF0123456789abcdef';
             my $cname = "store-h-mid-$$-" . util::rand_hex(4);
-            my $helper = ($PLUGIN_SRC // "$REPO/plugin") . '/helper';
-            my @run = ($docker, 'run', '--rm', '--init', '--pull', 'never', '--name', $cname, '--network', 'none', '-e', 'LC_ALL=C',
-                       '-v', "$helper:/w/helper:ro", $img, 'sh', '-c', 'printf "%s\n" "$0" > /etc/machine-id && exec perl -I/w/helper/lib -e "$1"',
+            # the plugin's helper/ reaches the container as a tar stream on stdin, as in
+            # linux_start_time: no bind mount, so the step runs from any checkout and any --plugin
+            # tree (golden-record's build under the system temp folder), also one outside Docker
+            # Desktop's shared folders
+            my $tar = tar_stream({}, helper => ($PLUGIN_SRC // "$REPO/plugin") . '/helper');
+            return (@e, "cannot pack the plugin's helper/ folder") unless defined $tar;
+            my @run = ($docker, 'run', '--rm', '-i', '--init', '--pull', 'never', '--name', $cname, '--network', 'none',
+                       '--tmpfs', '/w', '-e', 'LC_ALL=C', $img, 'sh', '-c',
+                       'tar -xf - -C /w && printf "%s\n" "$0" > /etc/machine-id && exec perl -I/w/helper/lib -e "$1"',
                        $id, $code);
-            my $d = run_cmd(['/bin/sh', '-c', 'exec "$0" "$@" 2>&1', @run], timeout_ms => 120000);
-            if ($d->{timed_out}) { run_cmd([$docker, 'rm', '-f', $cname], timeout_ms => 30000) }
+            my $d = run_cmd(['/bin/sh', '-c', 'exec "$0" "$@" 2>&1', @run], stdin => $tar, timeout_ms => 120000, trusted => 1);
+            if ($d->{timed_out}) { run_cmd([$docker, 'rm', '-f', $cname], timeout_ms => 30000, trusted => 1) }
             my $dw = substr(sha::hex256("machine\n" . lc $id), 0, 16);
             (my $dg = $d->{out} // '') =~ s/\s+\z//;
             push @e, "$img: machine() $dg, want $dw (/etc/machine-id)" unless $d->{exit} == 0 && $dg eq $dw;
@@ -4463,7 +8073,10 @@ sub builtin {
         # STORE_TEST_WINPIDS and STORE_TEST_PS_W, files beside args.dir): one that maps to a running
         # MSYS pid reads that pid's /proc start; one `ps -W` lists but nothing maps (a claude started
         # from PowerShell) reads undef, alive-unknown, and key_live keeps it; one that maps to an
-        # MSYS pid that has ended reads 0.
+        # MSYS pid that has ended reads 0. The three Windows pids are the first numbers from 3999001
+        # that are none of the four real pids here (the reaped child's, the child's own, the
+        # sleeper's, the runner's) and hold no stand-in /proc folder: a fixed one can read as the runner
+        # (a runner running as pid 3999002 would read as the pid ps -W lists, undef, not 0).
         my $d = $a->{dir} // return ("start_epochs: os needs args.dir");
         my $code = 'require "util.pm"; require "jsonc.pm"; require "identity.pm"; '
                  . 'my ($d, $run) = @ARGV; my $k = fork; POSIX::_exit(0) if defined $k && !$k; waitpid($k, 0); '
@@ -4471,16 +8084,17 @@ sub builtin {
                  . 'util::mkdir_p("$d/$k"); util::mkdir_p("$d/$$"); util::mkdir_p("$d/self"); util::mkdir_p("$d/$z"); '
                  . 'my $st = "$k (perl) S 1 " . join(" ", (0) x 17) . " 123456 0 0\n"; '
                  . 'util::write_atomic("$d/$_", $_ eq "stat" ? "cpu 0\nbtime 1761000000\n" : $st, 0600) for "stat", "self/stat", "$k/stat", "$z/stat"; '
-                 . 'util::write_atomic("$d.winpids", "3999001 $z\n3999003 $k\n", 0600); '
-                 . 'util::write_atomic("$d.psw", "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n'
-                 . '  8193002       0       0    3999002  ?              0 09:00:00 C:\\\\Program Files\\\\claude.exe\n", 0600); '
+                 . 'my @w; for (my $c = 3999001; @w < 3; $c++) { push @w, $c unless grep({ $_ == $c } $k, $$, $z, $run) || -e "$d/$c" } '
+                 . 'util::write_atomic("$d.winpids", "$w[0] $z\n$w[2] $k\n", 0600); '
+                 . 'util::write_atomic("$d.psw", "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  " . (4194304 + $w[1]) . "       0       0    $w[1]  ?              0 09:00:00 '
+                 . 'C:\\\\Program Files\\\\claude.exe\n", 0600); '
                  . 'my $n = 0; { no warnings "redefine"; my $o = \&identity::_ps_starts; *identity::_ps_starts = sub { $n++; $o->() } } '
                  . 'my $hz = eval { POSIX::sysconf(POSIX::_SC_CLK_TCK()) } || 100; my $want = 1761000000 + int(123456 / $hz); '
-                 . 'my $s = identity::start_epochs([$k, $$, $run, 3999001, 3999002, 3999003]); kill 9, $z; waitpid($z, 0); '
+                 . 'my $s = identity::start_epochs([$k, $$, $run, @w]); kill 9, $z; waitpid($z, 0); '
                  . 'print join(" ", $want, map({ $s->{$_} // "undef" } $k, $$, $run), $n, '
                  . 'identity::key_live("$k-$want", $s), identity::key_live("$$-1761000000", $s), identity::key_live("$run-1761000000", $s), '
-                 . 'map({ $s->{$_} // "undef" } 3999001, 3999002, 3999003), identity::key_live("3999001-$want", $s), '
-                 . 'identity::key_live("3999002-1761000000", $s), identity::key_live("3999003-$want", $s))';
+                 . 'map({ $s->{$_} // "undef" } @w), identity::key_live("$w[0]-$want", $s), '
+                 . 'identity::key_live("$w[1]-1761000000", $s), identity::key_live("$w[2]-$want", $s))';
         my $r = run_cmd([$^X, "-I$STAGE/helper/lib", '-MPOSIX', '-e', $code, $d, $$], timeout_ms => 20000,
                         env => { STORE_TEST_MODE => '1', STORE_TEST_OS => $a->{os}, STORE_TEST_PROC_ROOT => $d, STORE_TEST_PROC_STARTS => undef,
                                  STORE_TEST_WINPIDS => "$d.winpids", STORE_TEST_PS_W => "$d.psw" });
@@ -4523,6 +8137,10 @@ sub builtin {
         # no listing: unknown, never gone.
         my $d = $a->{dir} // return ("win_collision: needs args.dir");
         my $os = $a->{os} // 'msys';
+        # its children start in the case folder: the child guard reads their -e code's words as paths,
+        # and a relative piece (`1 .. $#x`'s `..`) read from this checkout's folder would name its
+        # parent, in the real home where a worktree lives
+        my $cwd = util::dirname($d);
         my $code = <<'PL';
 my ($d) = @ARGV;
 require "util.pm"; require "jsonc.pm"; require "identity.pm"; require "sessions.pm"; require skills::ctx;
@@ -4552,7 +8170,7 @@ my @o = eval { ($cp->{lstart} // 'undef', identity::alive($z, $lm), sessions::_g
 my $err = $@;
 kill 9, $z; waitpid($z, 0);
 if ($err) { print "error: $err"; exit 1 }
-print join('|', @o), "\n";
+print join('|', @o, $k), "\n";
 PL
         my $spy = <<'PL';
 require "util.pm"; require "jsonc.pm"; require "identity.pm";
@@ -4567,13 +8185,14 @@ my @c;
                      return $a{ $ENV{SPY_RUN} // 'ok' } };
   *Cygwin::winpid_to_pid = sub { push @c, "map:$_[0]"; return undef } }
 $^O = 'msys';
-print join('|', identity::liveness(3999009), @c), "\n";
+print join('|', identity::liveness($ENV{SPY_PID}), @c), "\n";
 PL
         my %env = (STORE_TEST_MODE => '1', STORE_TEST_OS => $os, STORE_TEST_PROC_ROOT => $d, STORE_TEST_PROC_STARTS => undef,
                    STORE_TEST_WINPIDS => "$d.winpids", STORE_TEST_PS_W => "$d.psw", STORE_TEST_NO_CYGWIN => undef, TZ => 'UTC');
-        my $r = run_cmd([$^X, "-I$STAGE/helper/lib", '-MPOSIX', '-e', $code, $d], timeout_ms => 20000, env => \%env);
+        my $r = run_cmd([$^X, "-I$STAGE/helper/lib", '-MPOSIX', '-e', $code, $d], timeout_ms => 20000, cwd => $cwd, env => \%env);
         my @g = split /\|/, (($r->{out} // '') =~ s/\s+\z//r);
-        return ("$os: child exit $r->{exit}: " . ($r->{out} // '') . ($r->{err} // '')) unless $r->{exit} == 0 && @g == 20;
+        return ("$os: child exit $r->{exit}: " . ($r->{out} // '') . ($r->{err} // '')) unless $r->{exit} == 0 && @g == 21;
+        my $reaped = pop @g;
         my $lm = do { my $t = POSIX::strftime('%a %b %e %H:%M:%S %Y', gmtime 1792573200); $t =~ s/  / /g; $t };
         my @want = ($lm, 1, 0, 'match', 'undef', 1, 1, 1, 0, 'match', 0, 1, 'gone', 1, 0, 1, 0, 'undef', 0, 1);
         my @what = ("claude_pid start of a CLAUDE_PID that is also a running MSYS pid (the mapped claude's, not that process's)",
@@ -4585,21 +8204,35 @@ PL
                     'alive_own of a live holder with its start', 'alive_own of it with another start', 'start_time_own of the dead holder',
                     'alive_verified of a pid only ps -W lists (alive-unknown)', 'alive_verified of a live MSYS pid with its start');
         for my $i (0 .. $#want) { push @e, "$os: $what[$i]: $g[$i], want $want[$i]" unless $g[$i] eq $want[$i] }
-        my %spy_env = (%env, STORE_TEST_WINPIDS => undef, STORE_TEST_PS_W => undef);
-        my $s1 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000, env => \%spy_env);
+        # the spies' pid with no MSYS /proc entry: a child's that ran and was reaped (dead, below the
+        # pids the spies get on a host that hands them out in rising order) and that no stand-in /proc
+        # entry of the child above keys: the reaped K the child above printed, else (reused since) a
+        # perl's run here for it; a fixed number (3999009) could be the spy's own pid, or a stand-in key,
+        # on a Linux host whose pid_max reaches it
+        my $free = sub { my ($p) = @_; return defined $p && $p =~ /\A[1-9][0-9]*\z/ && $p != $$ && !-e "$d/$p" && !pid_alive($p) };
+        my $q = $free->($reaped) ? $reaped : undef;
+        for (1 .. 5) {
+            last if defined $q;
+            my $r = run_cmd([$^X, '-e', 'print $$'], timeout_ms => 10000, cwd => $cwd);
+            my $p = ($r->{out} // '') =~ /\A([1-9][0-9]*)\z/ ? $1 : next;
+            $q = $p if $free->($p);
+        }
+        return (@e, "$os: no reaped child's pid free of the stand-in /proc for the spies") unless defined $q;
+        my %spy_env = (%env, STORE_TEST_WINPIDS => undef, STORE_TEST_PS_W => undef, SPY_PID => $q);
+        my $s1 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000, cwd => $cwd, env => \%spy_env);
         my $o1 = ($s1->{out} // '') =~ s/\s+\z//r;
         push @e, "$os: a stand-in /proc with no map or listing seam: '$o1', want 'unknown' and no real map or ps -W read" unless $s1->{exit} == 0 && $o1 eq 'unknown';
-        my $s2 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000, env => { %spy_env, STORE_TEST_PROC_ROOT => undef });
+        my $s2 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000, cwd => $cwd, env => { %spy_env, STORE_TEST_PROC_ROOT => undef });
         my $o2 = ($s2->{out} // '') =~ s/\s+\z//r;
         my $ps = grep { -x "$_/ps" } split /:/, ($ENV{PATH} // '');
-        my $w2 = $ps ? 'gone|map:3999009|run:ps -W' : 'unknown|map:3999009';
+        my $w2 = $ps ? "gone|map:$q|run:ps -W" : "unknown|map:$q";
         push @e, "$os: no stand-in /proc: '$o2', want '$w2' (the real map and ps -W are read)" unless $s2->{exit} == 0 && $o2 eq $w2;
         # a ps -W that times out (exit -1 with part of a listing) or fails gives no listing: unknown, never gone
         for my $how (qw(timeout fail)) {
-            my $s3 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000,
+            my $s3 = run_cmd([$^X, "-I$STAGE/helper/lib", '-e', $spy], timeout_ms => 20000, cwd => $cwd,
                              env => { %spy_env, STORE_TEST_PROC_ROOT => undef, SPY_RUN => $how });
             my $o3 = ($s3->{out} // '') =~ s/\s+\z//r;
-            my $w3 = $ps ? 'unknown|map:3999009|run:ps -W' : 'unknown|map:3999009';
+            my $w3 = $ps ? "unknown|map:$q|run:ps -W" : "unknown|map:$q";
             push @e, "$os: a ps -W that ends by $how: '$o3', want '$w3' (no listing: unknown, never gone)" unless $s3->{exit} == 0 && $o3 eq $w3;
         }
         return @e;
@@ -4676,6 +8309,19 @@ PL
         }
         return @e;
     }
+    if ($name eq 'roots_guard') {
+        # H-1: the watcher's root guard over canned answers (roots_guard_call); each case's
+        # answer must equal its `want` (tools/vectors-gen writes the same calls as
+        # tests/vectors/roots_guard.jsonl)
+        for my $c (@{ $a->{cases} || [] }) {
+            my %in = %$c;
+            delete @in{qw(id want)};
+            my $got = jsonc::encode_bytes(roots_guard_call(\%in));
+            my $want = jsonc::encode_bytes($c->{want});
+            push @e, "roots_guard $c->{id}: $got, want $want" unless $got eq $want;
+        }
+        return @e;
+    }
     if ($name eq 'exports_bound') {
         # CR-F6: repomode::exports reads no folder entry past $EXPORTS_MAX in all. The tree
         # `dir` holds `topics` topic folders of `files` exports each.
@@ -4683,7 +8329,7 @@ PL
         my $d = $a->{dir};
         for my $t (1 .. $a->{topics}) {
             util::mkdir_p("$d/t$t");
-            util::write_atomic("$d/t$t/e$_.md", "x\n") for 1 .. $a->{files};
+            write_text("$d/t$t/e$_.md", "x\n") for 1 .. $a->{files};
         }
         my $all = repomode::exports($d);
         my $want_all = $a->{topics} * $a->{files};
@@ -4726,6 +8372,9 @@ PL
         # a mixed row written by log::append comes back the same
         my $f = "$a->{dir}/rows.jsonl";
         util::mkdir_p($a->{dir});
+        # log::append's own open follows a link: the path is held first (in the work dirs by its
+        # text and its real path, no hard link out); nothing else runs in between
+        write_guard('the lib step jsonc_bytes\'s append to', $f);
         log::append($f, $obj);
         my $line = util::read_file($f) // '';
         $line =~ s/\n\z//;
@@ -4759,7 +8408,7 @@ PL
             $i++ while $i < length($got) && $i < length($want) && substr($got, $i, 1) eq substr($want, $i, 1);
             push @e, sprintf('redacted output differs from %s x %d at byte %d (got %d bytes, want %d)', $a->{expected}, $reps, $i, length $got, length $want);
         }
-        print "#   redact: ${\ length $text} bytes, $n hits, " . sprintf('%.2f s', $dt) . "\n" if $VERBOSE;
+        print "#   [redact] ${\ length $text} bytes, $n hits, " . sprintf('%.2f s', $dt) . "\n" if $VERBOSE;
         return @e;
     }
     if ($name eq 'state_root') {
@@ -4994,17 +8643,17 @@ sub check {
         my $outc = $out;
         utf8::decode($outc);
         push @e, "timed out" if $r->{timed_out};
-        push @e, "exit $r->{exit}, want $x->{exit}" . ($r->{err} ? " (stderr: " . chars(substr($r->{err}, 0, 300)) . ")" : '')
+        push @e, ($r->{err} ? cut_line("exit $r->{exit}, want $x->{exit} (stderr: ", $r->{err}, 300, \&chars, ')') : "exit $r->{exit}, want $x->{exit}")
             if defined $x->{exit} && $r->{exit} != $x->{exit};
-        push @e, "stdout differs: got " . jsonc::encode(substr($outc, 0, 400)) if defined $x->{stdout} && $outc ne $x->{stdout};
-        push @e, "stdout does not match /$x->{stdout_re}/: " . jsonc::encode(substr($outc, 0, 300)) if defined $x->{stdout_re} && $outc !~ /$x->{stdout_re}/m;
+        push @e, cut_line("stdout differs: got ", $outc, 400, \&jsonc::encode) if defined $x->{stdout} && $outc ne $x->{stdout};
+        push @e, cut_line("stdout does not match /$x->{stdout_re}/: ", $outc, 300, \&jsonc::encode) if defined $x->{stdout_re} && $outc !~ /$x->{stdout_re}/m;
         for my $c (@{ $x->{stdout_contains} || [] }) { push @e, "stdout lacks " . jsonc::encode($c) if index($outc, $c) < 0 }
         for my $c (@{ $x->{stdout_absent} || [] }) { push @e, "stdout has " . jsonc::encode($c) if index($outc, $c) >= 0 }
-        for my $re (@{ $x->{stdout_has} || [] }) { push @e, "stdout lacks /$re/: " . jsonc::encode(substr($outc, 0, 1500)) unless $outc =~ /$re/m }
+        for my $re (@{ $x->{stdout_has} || [] }) { push @e, cut_line("stdout lacks /$re/: ", $outc, 1500, \&jsonc::encode) unless $outc =~ /$re/m }
         for my $re (@{ $x->{stdout_lacks} || [] }) { push @e, "stdout has /$re/" if $outc =~ /$re/m }
         if ($x->{json_keys} || $x->{json}) {
             my $d = eval { jsonc::decode($out) };
-            if (ref $d ne 'HASH') { push @e, "stdout is not a JSON object: " . jsonc::encode(substr($outc, 0, 300)) }
+            if (ref $d ne 'HASH') { push @e, cut_line("stdout is not a JSON object: ", $outc, 300, \&jsonc::encode) }
             else {
                 if ($x->{json_keys}) {
                     my ($got, $want) = (join(',', sort keys %$d), join(',', sort @{ $x->{json_keys} }));
@@ -5019,12 +8668,12 @@ sub check {
                     . " > $x->{stdout_max_bytes}" if $n > $x->{stdout_max_bytes};
         }
         push @e, golden_diff($x->{stdout_golden}, $outc) if $x->{stdout_golden};
-        push @e, "stderr not empty: " . chars(substr($r->{err}, 0, 200)) if $x->{stderr_empty} && length $r->{err};
+        push @e, cut_line("stderr not empty: ", $r->{err}, 200, \&chars) if $x->{stderr_empty} && length $r->{err};
         if ($x->{stderr_has}) { my $ec = $r->{err} // ''; utf8::decode($ec); for my $re (@{ $x->{stderr_has} }) { push @e, "stderr lacks /$re/: " . chars(substr($r->{err} // '', 0, 200)) unless $ec =~ /$re/m } }
         if (defined $x->{stdout_lines}) { my $n = () = $out =~ /\n/g; push @e, "stdout has $n lines, want $x->{stdout_lines}" if $n != $x->{stdout_lines} }
         if ($x->{stdout_json}) {
             my $j = eval { jsonc::decode($out) };
-            if (!$j) { push @e, "stdout is not JSON: " . substr($outc, 0, 200) }
+            if (!$j) { push @e, cut_line("stdout is not JSON: ", $outc, 200) }
             else { my $m = subset($x->{stdout_json}, $j, 'stdout'); push @e, $m if $m }
         }
         if (defined $x->{context_max_chars} || $x->{context_contains} || $x->{context_absent}) {
@@ -5185,5 +8834,85 @@ sub check {
     for my $c (@{ $x->{all_rows_content_free} || [] }) {
         for my $r (read_rows($c->{file})) { push @e, "row $r->{ev} carries a forbidden key" if grep { exists $r->{$_} } @{ $c->{keys} } }
     }
+    return @e;
+}
+
+# helper_call(argv) -> 1 when an exec step's start is a helper call, counted (and recorded under
+# --record): one runs_helper takes, or a copy of a staged launcher that a case made (a plain file
+# with a staged launcher's bytes: AT-PK-03's and D-18's `cp -R $PLUGIN` copies under quoting
+# roots). Such a copy is the case's own file: it is counted, but runs in the sandbox (runs_helper
+# alone decides that, by identity). A stub named like a launcher, or any other start, is no call.
+sub helper_call {
+    my ($argv) = @_;
+    return 1 if runs_helper($argv);
+    my $a0 = $argv->[0];
+    return 0 unless defined $a0 && $a0 =~ m{/} && -f $a0;
+    my $size = -s _;
+    for my $f (sort values %STAGED_LAUNCHERS, values %CASE_LAUNCHERS) {
+        next unless -f $f && -s _ == $size;
+        my ($want, $got) = (util::read_file($f), util::read_file($a0));
+        return 1 if defined $want && defined $got && $want eq $got;
+    }
+    return 0;
+}
+# helper_call_plants(tmp, cdir, V0, launcher) -> [errors]: a copy of the staged launcher is a
+# counted call that runs in the sandbox; a stub named like it and a copy with one byte changed
+# are no call. Then the same through invoke, as a case's exec step runs: with a record folder and
+# a call list of its own (a sibling folder of $RUN_TMP this step makes and removes, standing in
+# for --record's) and a stand-in launcher this runner staged for the case (%CASE_LAUNCHERS), a
+# byte copy of it is listed `recorded` and starts in the sandbox (not outside), the stand-in
+# itself is listed and starts outside, and a stub named like it is not listed.
+sub helper_call_plants {
+    my ($tmp, $cdir, $V0, $sl) = @_;
+    my @e;
+    push @e, helper_call_invoke_plants($tmp, $cdir, $V0);
+    my $data = util::read_file($sl) // '';
+    util::mkdir_p("$tmp/hcp/$_/$LAUNCHER_DIR") for qw(c s m);
+    write_text("$tmp/hcp/c/$LAUNCHER_DIR/$BRAND-store", $data, '0755');
+    write_text("$tmp/hcp/s/$LAUNCHER_DIR/$BRAND-store", "#!/bin/sh\nexit 0\n", '0755');
+    (my $m = $data) =~ s/\A(.)/$1 eq '#' ? '%' : '#'/se;
+    write_text("$tmp/hcp/m/$LAUNCHER_DIR/$BRAND-store", $m, '0755');
+    push @e, 'helper_call did not count the staged launcher' unless helper_call([$sl, 'status']);
+    push @e, 'helper_call did not count a copy of the staged launcher' unless helper_call(["$tmp/hcp/c/$LAUNCHER_DIR/$BRAND-store", 'status']);
+    push @e, 'runs_helper took a copy of the staged launcher (it runs in the sandbox)' if runs_helper(["$tmp/hcp/c/$LAUNCHER_DIR/$BRAND-store", 'status']);
+    push @e, 'helper_call counted a stub named like the launcher' if helper_call(["$tmp/hcp/s/$LAUNCHER_DIR/$BRAND-store", 'status']);
+    push @e, 'helper_call counted a launcher copy with one byte changed' if helper_call(["$tmp/hcp/m/$LAUNCHER_DIR/$BRAND-store", 'status']);
+    push @e, 'helper_call counted a shell that runs the launcher' if helper_call(['/bin/sh', $sl, 'status']);
+    return @e;
+}
+sub helper_call_invoke_plants {
+    my ($tmp, $cdir, $V0) = @_;
+    my @e;
+    my $od = "$RUN_TMP-hc-" . util::rand_hex(6);
+    mkdir $od or return ("mkdir $od: $!");
+    my $w = "$tmp/hci";
+    my %f = map { ($_ => "$w/$_/$LAUNCHER_DIR/$BRAND-store") } qw(l c s);
+    util::mkdir_p("$w/$_/$LAUNCHER_DIR") for sort keys %f;
+    write_text($f{$_}, "#!/bin/sh\necho ran\n", '0755') for qw(l c);
+    write_text($f{s}, "#!/bin/sh\necho no\n", '0755');
+    my (%out, @rows);
+    {
+        local %CASE_LAUNCHERS = (%CASE_LAUNCHERS, launcher_ids("$w/l"));
+        local $RECORD = $od;
+        local @CALLS;
+        for my $n (qw(l c s)) {
+            my $r = eval { invoke({ exec => [$f{$n}, 'status'], cwd => $w }, {}, { %$V0 }, $cdir, "hci-$n") };
+            push @e, "helper call: the $n run did not run: $@" unless $r;
+            $out{$n} = $r ? $r->[0] : {};
+        }
+        @rows = map { "$_->[0]=$_->[1]" } @CALLS;
+    }
+    push @e, "helper call: invoke listed the calls as (@rows)" unless "@rows" eq "$N/hci-l/1=recorded $N/hci-c/1=recorded";
+    push @e, "helper call: the staged stand-in did not start outside the sandbox" unless ($out{l}{outside} // '') eq '1';
+    push @e, "helper call: a case's copy of a staged launcher did not start in the sandbox (outside: " . ($out{c}{outside} // 'none') . ')'
+        unless ($out{c}{outside} // '') eq '0';
+    push @e, "helper call: the stub named like the launcher started outside the sandbox" unless ($out{s}{outside} // '') eq '0';
+    for my $n (qw(l c s)) {
+        my $want = $n eq 's' ? 'no' : 'ran';
+        push @e, "helper call: the $n run gave " . ($out{$n}{out} // '') . " (exit " . ($out{$n}{exit} // '?') . ')' unless ($out{$n}{out} // '') eq "$want\n";
+    }
+    my @in = util::list_dir($od);
+    push @e, "helper call: the record folder gained @in" if @in;
+    rmdir $od or push @e, "rmdir $od: $!";
     return @e;
 }

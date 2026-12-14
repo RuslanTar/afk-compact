@@ -36,8 +36,7 @@
    "stdin_json": {"kind": "job", "task_id": "b 4", "command": "x"},
    "expect": {"exit": 64, "files": [{"path": "$WATCH/$SID/jobs.jsonl", "lines": 4}]}},
   {"name": "--json is refused for jobs", "argv": ["log", "--sid", "$SID", "--stream", "jobs", "--json", "{}"], "expect": {"exit": 64}},
-  {"name": "sha of the relaunch line", "exec": ["/bin/sh", "-c", "printf %s \"$1\" | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi", "x", "cd '/w' && make test"],
-   "capture": {"SHA": "re:^([0-9a-f]{64})"}, "expect": {"exit": 0}},
+  {"name": "sha of the relaunch line", "setup": [{"sha256_text": "cd '/w' && make test", "var": "SHA"}]},
   {"setup": [{"write": "$WATCH/$SID/jobs-pending.jsonl", "jsonl": [
       {"v": 1, "ts": "2026-10-21T14:05:01.000+03:00", "ev": "relaunch_pending", "sid": "$SID", "sha256": "$SHA", "origin_sid": "aaaaaaaa-0000-4000-8000-000000000001", "task_id": "b0", "epoch": 1},
       {"v": 1, "ts": "2026-10-21T14:05:02.000+03:00", "ev": "relaunch_pending", "sid": "$SID", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "origin_sid": "aaaaaaaa-0000-4000-8000-000000000001", "task_id": "b9", "epoch": 1}]}]},
@@ -97,8 +96,7 @@
   {"name": "DP-24 (a): no cwd at all", "lib": "jobs_output_path",
    "args": {"sid": "$SID", "task": "b9", "text": "Output is being written to: $TBASE/-w/$SID/tasks/b9.output.",
             "want_result_text": "$TBASE/-w/$SID/tasks/b9.output", "want_check": "no-layout"}},
-  {"name": "sha of a second relaunch line", "exec": ["/bin/sh", "-c", "printf %s \"$1\" | if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi", "x", "make lint"],
-   "capture": {"SHA2": "re:^([0-9a-f]{64})"}, "expect": {"exit": 0}},
+  {"name": "sha of a second relaunch line", "setup": [{"sha256_text": "make lint", "var": "SHA2"}]},
   {"setup": [{"write": "$WATCH/$SID/jobs-pending.jsonl", "jsonl": [
       {"v": 1, "ts": "2026-10-21T14:05:01.000+03:00", "ev": "relaunch_pending", "sid": "$SID", "sha256": "$SHA", "origin_sid": "aaaaaaaa-0000-4000-8000-000000000001", "task_id": "b0", "epoch": 1},
       {"v": 1, "ts": "2026-10-21T14:05:02.000+03:00", "ev": "relaunch_pending", "sid": "$SID", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "origin_sid": "aaaaaaaa-0000-4000-8000-000000000001", "task_id": "b9", "epoch": 1},

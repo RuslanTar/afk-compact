@@ -1,0 +1,12 @@
+{
+  "id": "STUB-03-hook-guard",
+  "tags": ["stub"],
+  "note": "a hook exits 0 with empty stderr and the helper's stdout, whatever the helper does (exit 2, stderr, death by a signal); the payload reaches it",
+  "steps": [
+    {"argv": ["hook", "Stop"], "stdin_json": {"session_id": "$SID"}, "env": {"STUB_DO": "stderr exit:2"},
+     "expect": {"exit": 0, "stderr_empty": true, "stdout_re": "^stub hook Stop .*\\nstdin=\\{\"session_id\":\"$SID\"\\}$"}},
+    {"argv": ["hook", "PreCompact"], "stdin_json": {"session_id": "$SID"}, "env": {"STUB_DO": "sigpipe"}, "expect": {"exit": 0, "stderr_empty": true}},
+    {"argv": ["hook", "PostCompact"], "stdin_json": {"session_id": "$SID"}, "env": {"STUB_DO": "term"}, "expect": {"exit": 0, "stderr_empty": true}},
+    {"argv": ["hook", "SessionEnd"], "stdin_json": {"session_id": "$SID"}, "env": {"STUB_DO": "kill"}, "expect": {"exit": 0, "stderr_empty": true}}
+  ]
+}

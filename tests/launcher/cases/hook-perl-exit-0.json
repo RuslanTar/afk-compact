@@ -1,0 +1,59 @@
+{
+ "id": "hook-perl-exit-0",
+ "spec": [
+  "HOOK-8",
+  "CMD-1"
+ ],
+ "note": "a hook that runs in the real Perl exits 0 with empty stderr whatever main.pl does (exit 2 after a stderr line, die); a command passes main.pl's exit code and stderr through",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "perl": "real",
+   "plugin": {
+    "main_pl": "print qq(out\\n); print STDERR qq(boom\\n); exit 2;\n"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "out\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "perl": "real",
+   "plugin": {
+    "main_pl": "die qq(boom\\n);\n"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "real",
+   "plugin": {
+    "main_pl": "print qq(out\\n); print STDERR qq(boom\\n); exit 2;\n"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "out\n",
+    "stderr": "boom\n"
+   }
+  }
+ ]
+}

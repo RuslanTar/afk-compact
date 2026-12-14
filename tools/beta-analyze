@@ -29,10 +29,14 @@ forget  Prints the files of one install (its zips in INBOX, its folders and the 
         mention it under INBOX/../beta-analysis/) for the owner to remove. Removes nothing.
 
 No model and no network: an audit hook refuses every socket and URL event, any process but the
-store launcher, any delete or rename, and any write outside DIR.
+store launcher, any delete or rename, and any write outside DIR. On Windows, where CreateProcess
+cannot start a script, a `#!` launcher runs through the sh (or bash) its first line names: its .exe
+in a PATH folder or in the Git for Windows beside git.exe; the guard then allows only that
+interpreter with the launcher (in `/` form) as its first argument.
 
-Exit: 0 done (also when bundles were refused or quarantined), 64 usage, 69 no store launcher,
-70 internal error, 73 DIR not fresh, not writable, or inside a git work tree.
+Exit: 0 done (also when bundles were refused or quarantined), 64 usage, 69 no store launcher (on
+Windows also: no sh or bash to run a `#!` one), 70 internal error, 73 DIR not fresh, not writable,
+or inside a git work tree.
 """
 import sys
 
@@ -106,7 +110,13 @@ class Refuse(Exception):
 
 # --- the guard: no network, no other process, no delete, writes only under DIR ---------------
 
-GUARD = {"exec": set(), "write_root": None}
+# exec: the launchers that run directly; via: (interpreter, argument) pairs, a `#!` launcher on
+# Windows run through the interpreter allow_store resolved for it (its real path), with the
+# launcher's real path in `/` form as its first argument (the text the guard compares).
+GUARD = {"exec": set(), "via": set(), "write_root": None}
+# How run_store starts a launcher: {launcher: [interpreter, argument]} for a `via` one; any other
+# launcher is started as itself.
+LAUNCH = {}
 _NET_EVENTS = ("socket.", "urllib.", "http.", "ftplib.", "smtplib.", "imaplib.", "poplib.", "nntplib.",
                "telnetlib.", "webbrowser.", "ssl.")
 _DELETE_EVENTS = {"os.remove", "os.unlink", "os.rmdir", "os.rename", "os.replace", "os.truncate",
@@ -119,6 +129,41 @@ def _real(p):
     if isinstance(p, bytes):
         p = os.fsdecode(p)
     return os.path.realpath(os.fspath(p))
+
+
+# The null device in the Windows forms CPython gives, after ntpath.normcase (lower case, `\`):
+# os.devnull is 'nul', ntpath.realpath('nul') is '\\.\NUL' (bpo-38081), and \\?\NUL names it too.
+_NT_NULL = ("nul", "\\\\.\\nul", "\\\\?\\nul")
+
+
+def _null_device(p):
+    """True when p names the platform's null device. POSIX: a path whose realpath is os.devnull
+    (/dev/null) or its realpath; a file named nul is an ordinary file there. Windows: one of
+    _NT_NULL in any case and with either slash, as given or after realpath."""
+    if isinstance(p, bytes):
+        p = os.fsdecode(p)
+    p = os.fspath(p)
+    if os.name == "nt":
+        return os.path.normcase(p) in _NT_NULL or os.path.normcase(_real(p)) in _NT_NULL
+    return _real(p) in (os.devnull, _real(os.devnull))
+
+
+def _via(exe, argv):
+    """True when a Popen runs a `via` launcher as the Windows Popen audits it: executable=
+    exactly its interpreter's text (the program CreateProcess starts) and the command line
+    subprocess.list2cmdline([interpreter, argument, ...]). Any other program, a bare name, any
+    other first argument, and an argv list (Windows audits only the command line) are not."""
+    if isinstance(exe, bytes):
+        exe = os.fsdecode(exe)
+    if not isinstance(exe, str) or not isinstance(argv, str):
+        return False
+    for interp, arg in GUARD["via"]:
+        if exe != interp:
+            continue
+        head = subprocess.list2cmdline([interp, arg])
+        if argv == head or argv.startswith(head + " "):
+            return True
+    return False
 
 
 def _under_root(p, allow_ancestor=False):
@@ -140,20 +185,25 @@ def _audit(event, args):
         raise PermissionError("beta-analyze: runs no command (%s)" % event)
     if event in ("subprocess.Popen", "os.posix_spawn"):
         exe = args[0]
-        if exe is None or _real(exe) not in GUARD["exec"]:
+        if exe is None or (_real(exe) not in GUARD["exec"] and not (event == "subprocess.Popen" and _via(exe, args[1]))):
             raise PermissionError("beta-analyze: runs only the store launcher")
     elif event == "open":
+        # builtins.open, io.open and os.open (subprocess.DEVNULL too) all raise this event; writes
+        # to the null device change nothing, so it passes here. The branches below do not let it
+        # through: a mkdir, chmod, chown, utime or link on the device node is a real change.
         path, _mode, flags = args
         if isinstance(path, int) or path is None:
             return
-        if isinstance(flags, int) and flags & _WRITE_FLAGS and _real(path) != os.devnull and not _under_root(path):
+        if isinstance(flags, int) and flags & _WRITE_FLAGS and not _null_device(path) and not _under_root(path):
             raise PermissionError("beta-analyze: writes only under DIR (%s)" % clean(path, 200))
     elif event == "os.mkdir":
         if not _under_root(args[0], allow_ancestor=True):
             raise PermissionError("beta-analyze: writes only under DIR (%s)" % clean(args[0], 200))
     elif event in ("os.chmod", "os.chown", "os.utime", "os.symlink", "os.link"):
-        if not isinstance(args[0], int) and not _under_root(args[0]):
-            raise PermissionError("beta-analyze: writes only under DIR (%s)" % clean(args[0], 200))
+        # a link is made at its destination (args[1]): both of its paths must be under DIR
+        for p in args[:2] if event in ("os.symlink", "os.link") else args[:1]:
+            if not isinstance(p, int) and not _under_root(p):
+                raise PermissionError("beta-analyze: writes only under DIR (%s)" % clean(p, 200))
 
 
 sys.addaudithook(_audit)
@@ -323,9 +373,94 @@ def intake(path):
 
 # --- 2. verify ---------------------------------------------------------------------------------
 
+_SHELLS = ("sh", "bash")
+
+
+def shebang_shell(store):
+    """-> None when the launcher is not a `#!` script; else the shell its first line names
+    (`#!/bin/sh`, `#!/usr/bin/env sh`, the same with bash), or '' for any other `#!` line (another
+    interpreter, or arguments after it). OSError when the launcher cannot be read."""
+    with open(store, "rb") as fh:
+        head = fh.read(256)
+    if not head.startswith(b"#!"):
+        return None
+    words = head[2:].split(b"\n", 1)[0].decode("utf-8", "replace").split()
+    if len(words) == 2 and re.split(r"[\\/]", words[0])[-1] == "env":
+        words = words[1:]
+    name = re.split(r"[\\/]", words[0])[-1] if len(words) == 1 else ""
+    return name if name in _SHELLS else ""
+
+
+def _on_path(filename):
+    """Windows: the first <PATH folder>\\filename that is a file, in the PATH folders that are
+    absolute paths (the current folder, which shutil.which tries first there, and a relative PATH
+    entry never count). Only this exact name: no PATHEXT, so a .cmd or .bat (which cmd.exe would
+    parse again) is never picked. None when there is none."""
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        if d and os.path.isabs(d):
+            c = os.path.join(d, filename)
+            if os.path.isfile(c):
+                return c
+    return None
+
+
+def shell_for(name):
+    """Windows: the absolute real path of the shell `name`: <name>.exe in a PATH folder (_on_path),
+    else Git for Windows' bin\\<name>.exe or usr\\bin\\<name>.exe in the install whose git.exe is in
+    a PATH folder (in its cmd\\, bin\\ or mingw64\\bin\\). None when there is none."""
+    p = _on_path(name + ".exe")
+    if p:
+        return _real(p)
+    git = _on_path("git.exe")
+    if not git:
+        return None
+    d = os.path.dirname(git)
+    roots = [os.path.dirname(d)]
+    if os.path.basename(d).lower() == "bin" and os.path.basename(roots[0]).lower() in ("mingw64", "mingw32", "clangarm64", "usr"):
+        roots.append(os.path.dirname(roots[0]))
+    for root in roots:
+        for sub in ("bin", os.path.join("usr", "bin")):
+            c = os.path.join(root, sub, name + ".exe")
+            if os.path.isfile(c):
+                return _real(c)
+    return None
+
+
+def allow_store(store):
+    """Lets the guard run the launcher `store` (a real path) and records how run_store starts
+    it. POSIX, or a launcher that is not a `#!` script: the launcher itself, as before. Windows and
+    a `#!` launcher (CreateProcess cannot start one): through its shell, resolved once here, with
+    the launcher in `/` form as the shell's first argument (the store finds its plugin root from
+    $0's last `/`; a `\\` path has none). -> None, or the refusal line."""
+    if os.name == "nt":
+        try:
+            name = shebang_shell(store)
+        except OSError as e:
+            return "the store launcher %s cannot be read (%s)" % (clean(store, 200), clean(e.strerror or e, 80))
+        if name is not None:
+            interp = shell_for(name) if name else None
+            if not interp:
+                if not name:
+                    return ("the store launcher %s is a #! script whose first line names no sh or bash, and Windows"
+                            " cannot start a script; pass --store with a launcher this tool can run" % clean(store, 200))
+                return ("the store launcher %s is a #! script, Windows cannot start one, and no %s.exe was found"
+                        " to run it (in a PATH folder or beside git.exe); install Git for Windows or put its usr\\bin"
+                        " on PATH" % (clean(store, 200), name))
+            arg = store.replace("\\", "/")
+            GUARD["via"].add((interp, arg))
+            LAUNCH[store] = [interp, arg]
+            return None
+    GUARD["exec"].add(store)
+    return None
+
+
 def run_store(store, argv, timeout=120):
+    # executable= names the program to the guard on Windows too: there subprocess audits the
+    # executable as given (None without it), on POSIX it falls back to args[0], the same path.
+    # The program is the launcher itself, or for a `via` launcher its interpreter (LAUNCH).
+    cmd = LAUNCH.get(store, [store])
     try:
-        p = subprocess.run([store] + argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        p = subprocess.run(cmd + argv, executable=cmd[0], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=timeout, cwd="/")
     except subprocess.TimeoutExpired:
         return (None, b"", b"timeout")
@@ -503,7 +638,10 @@ def cmd_run(argv):
         say("beta-analyze: no store launcher at %s (run tools/build, or pass --store)" % clean(store, 200))
         return 69
     store = _real(store)
-    GUARD["exec"].add(store)
+    why = allow_store(store)
+    if why:
+        say("beta-analyze: %s" % why)
+        return 69
     if out is None:
         out = os.path.join(os.path.dirname(inbox), "beta-analysis", time.strftime("%Y-%m-%d_%H-%M-%S"))
     out = os.path.abspath(out)

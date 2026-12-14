@@ -1,0 +1,1396 @@
+#!/usr/bin/perl
+# tools/vectors-gen: the pure-function vectors of the helper port.
+#
+# Usage:
+#   tools/vectors-gen --write [--out DIR]   write tests/vectors/<builtin>.jsonl and INDEX.tsv (or
+#                                           the same files under DIR; the repo is not written)
+#   tools/vectors-gen --check               regenerate in memory and compare byte for byte with
+#                                           tests/vectors; assert the counts; run tools/lib/vectors_check.py
+#                                           (the line shapes); exit 1 on any problem
+#
+# Dev only: it loads plugin/helper/lib, as tests/helper/run.pl does, and Perl's results are the
+# expected values. One file per pure-function builtin of run.pl (json_roundtrip, jsonc_bytes,
+# sha_vectors, stamp_spec, secret_corpus, detect_tsv, settings_prod, repo_check, roots_guard, bd2_pins,
+# assemble_goldens, handoff_turn_api, assembly_runtime_fill). The inputs come from the cases that
+# call the builtin (tests/helper/cases/**/case.json `lib` steps) and the fixtures they name, plus
+# the extra edge inputs written below. tests/vectors/README.md holds the line format and the
+# `__test <builtin>` contract.
+#
+# Each line's `out` is computed from its own `in`, after `in` went through the JSON codec (see
+# canon()), so a line holds everything an implementation needs. The hand-written spec files
+# (w_proc_1, w_path_1, w_fs_5, w_path_3, w_proc_4, w_fs_2, w_enc_paths, w_enc, w_root_check,
+# w_proc_2: no Perl reference) are not written here; they are counted in INDEX.tsv and their shapes are
+# checked by tools/lib/vectors_check.py.
+#
+# Counts (acceptance 2): every file has at least as many cases as its builtin checks, and a line
+# for each check. The unit of a check, per builtin, is in INDEX.tsv (`check_unit`). The checks
+# are counted by %COUNT, which shares no code with the generators: it walks the cases as run.pl
+# does and follows each builtin's loop over its case args and fixtures (jsonc_bytes and
+# sha_vectors: the comparisons and the length list read from run.pl's own block).
+use strict;
+use warnings;
+use File::Basename ();
+use Cwd ();
+use POSIX ();
+use File::Temp ();
+use MIME::Base64 ();
+
+my $REPO;
+BEGIN { $REPO = Cwd::abs_path(File::Basename::dirname(Cwd::abs_path(__FILE__)) . '/..') }
+use lib "$REPO/plugin/helper/lib";
+# the helper's libraries run in this process, which has no staged root: the in-process stand-in
+# for the test-stage marker (lib/testgate.pm, 0.1.17), so with_clock's STORE_TEST_MODE=1 counts
+require "testgate.pm";
+{ no warnings 'once'; $testgate::IN_PROCESS = 1 }
+require "util.pm";
+require "jsonc.pm";
+require "sha.pm";
+# run.pl _libs() order, plus the two modules handoff_turn_api requires
+for my $l (qw(ctx spec settings paths roots log rc identity lock nonce git detect assemble secrets dispatch bucket handoff_turn)) {
+    require "$l.pm";
+}
+
+binmode(STDOUT, ':encoding(UTF-8)');
+binmode(STDERR, ':encoding(UTF-8)');
+# A warning while the vectors are made is a fault, except the codec's own deep recursion on the
+# nesting-depth edges.
+$SIG{__WARN__} = sub { return if $_[0] =~ /^Deep recursion on subroutine "jsonc::/; print STDERR "vectors-gen: warning: $_[0]"; exit 2 };
+
+# The generator's own clock and locale never reach an output: each answer that reads the time
+# zone sets it from its input.
+$ENV{TZ} = 'UTC';
+$ENV{LC_ALL} = 'C';
+POSIX::tzset();
+
+ctx::init("$REPO/plugin/helper");
+my $BRAND = ctx::brand();
+my $VDIR = "$REPO/tests/vectors";
+my $FIX = "$REPO/tests/fixtures";
+my $CASES = "$REPO/tests/helper/cases";
+my $RUN_PL = "$REPO/tests/helper/run.pl";
+my $TEXT_MAX = 1024;    # longer outputs are written as {"$sha256", "$length"}
+
+my @BUILTINS = qw(json_roundtrip jsonc_bytes sha_vectors stamp_spec secret_corpus detect_tsv settings_prod
+                  repo_check roots_guard bd2_pins assemble_goldens handoff_turn_api assembly_runtime_fill);
+# Files whose `out` strings spell the brand {{plugin}} (README "Brand").
+my %FILL = map { $_ => 1 } qw(detect_tsv assemble_goldens assembly_runtime_fill);
+my %UNIT = (
+    json_roundtrip        => 'a *.json file under tests/ that the builtin decodes',
+    jsonc_bytes           => "a comparison in run.pl's jsonc_bytes block",
+    sha_vectors           => 'an input hashed (2 known vectors and the lengths of the run.pl block)',
+    stamp_spec            => 'a (tz, epoch) pair',
+    secret_corpus         => 'a scan, a redaction or a name of the corpus',
+    detect_tsv            => 'a TSV row',
+    settings_prod         => 'a prod() or prod_class() call',
+    repo_check            => 'a root checked',
+    roots_guard           => 'a case of the step (fn forms, check or refused)',
+    bd2_pins              => 'a corpus entry redacted',
+    assemble_goldens      => 'a golden compared',
+    handoff_turn_api      => 'a seam call (open_for_begin, bind_stage, mark_published)',
+    assembly_runtime_fill => 'a runtime key compared',
+);
+# Builtins that test the runner's own code, not the helper's: no native `__test` twin (INDEX.tsv
+# `twin` = no). assembly_runtime_fill checks run.pl's assembly_runtime(), which lays a runtime
+# file over the runner's defaults and fills {{plugin}} (the helper has no {{plugin}} fill).
+my %RUNNER_ONLY = (assembly_runtime_fill => "run.pl's assembly_runtime(), no helper code");
+# Hand-written, "source": "spec" (the Windows items); not generated here.
+my @SPEC = (
+    [w_proc_1 => 'W-PROC-1 creation time to start-time string'],
+    [w_path_1 => 'W-PATH-1 path forms'],
+    [w_fs_5   => 'W-FS-5 file-name escaping'],
+    [w_path_3 => 'W-PATH-2, W-PATH-3 and W-PATH-5 absolute, same, inside and resolve checks'],
+    [w_proc_4 => 'W-PROC-4 executable program (queue_cmd) by OS'],
+    [w_fs_2   => 'W-FS-2 the watch cache rows file rewritten in place (its mtime on a no-op save)'],
+    [w_enc_paths => 'W-ENC non-ASCII path names through a real-path resolution'],
+    [w_enc    => 'W-ENC Windows command line to argv (MSVC rules), checked by starting a process', 'process'],
+    [w_root_check => "W-PATH-3 the root check (D-17) of a root under a temp work tree, git's answer canned"],
+    [w_proc_2 => 'W-PROC-2 the parent walk to the Claude Code process on canned process tables (P-W6 chains, E-5)'],
+);
+
+# ---------------------------------------------------------------- helpers
+
+sub fail { print STDERR "vectors-gen: $_[0]\n"; exit 2 }
+
+sub rel {
+    my ($p) = @_;
+    return substr($p, length("$REPO/")) if index($p, "$REPO/") == 0;
+    fail("$p is outside the repo");
+}
+
+sub raw {
+    my ($p) = @_;
+    my $r = util::read_file($p);
+    fail("cannot read $p") unless defined $r;
+    return $r;
+}
+
+sub enc { my ($s) = @_; utf8::encode($s) if utf8::is_utf8($s); return $s }
+
+# chars(bytes or characters) -> a character string, or undef when the bytes are not UTF-8
+sub chars {
+    my ($s) = @_;
+    return $s if utf8::is_utf8($s);
+    my $c = $s;
+    return utf8::decode($c) ? $c : undef;
+}
+
+sub fill_brand { (my $s = $_[0]) =~ s/\{\{plugin\}\}/$BRAND/g; return $s }
+
+# A byte value (README): a string (its UTF-8 bytes), {"$b64"} or {"$file", "sha256"?, "fill"?}.
+sub bytes_of {
+    my ($v) = @_;
+    fail('a byte value is undefined') unless defined $v;
+    return enc($v) unless ref $v;
+    if (ref $v eq 'HASH' && defined $v->{'$b64'}) { return MIME::Base64::decode_base64($v->{'$b64'}) }
+    if (ref $v eq 'HASH' && defined $v->{'$file'}) {
+        my $b = raw("$REPO/$v->{'$file'}");
+        fail("$v->{'$file'} changed since its sha256 was taken") if defined $v->{sha256} && sha::hex256($b) ne $v->{sha256};
+        if ($v->{fill}) {
+            my $t = chars($b) // fail("$v->{'$file'}: fill on a file that is not UTF-8");
+            $b = enc(fill_brand($t));
+        }
+        return $b;
+    }
+    fail('not a byte value: ' . jsonc::encode($v));
+}
+
+sub text_of { my $b = bytes_of($_[0]); return chars($b) // fail('a text value is not UTF-8') }
+
+sub file_ref {
+    my ($p, %o) = @_;
+    return { '$file' => rel($p), sha256 => sha::hex256(raw($p)), %o };
+}
+
+sub b64 { return { '$b64' => MIME::Base64::encode_base64($_[0], '') } }
+sub digest { my ($b) = @_; $b = enc($b); return { '$sha256' => sha::hex256($b), '$length' => length $b } }
+
+# Well-formed UTF-8 (RFC 3629: no surrogates, nothing past U+10FFFF, no overlong form). Perl's
+# utf8::decode also takes the surrogate forms (ED A0 80), which a JSON line must not hold.
+sub strict_utf8 {
+    return $_[0] =~ /\A(?:[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}
+                       |\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2})*\z/x ? 1 : 0;
+}
+
+# An output text or bytes as written (README "Values"): a string when it is UTF-8 and short, its
+# bytes as {"$b64"} when short but not UTF-8, else {"$sha256", "$length"}.
+# A text that names a local folder (tools/lib/vectors_check.py LOCAL: a home, a temp root; a
+# fixture's own note may quote one, as F2-11-sweep-private's /private/var/folders/ does) goes as
+# its digest too: no vector line names a machine's folders, and the digest compares as exactly.
+my $LOCAL_RE = qr{(?<![A-Za-z]:)/Users/|/home/|/var/folders/|/private/tmp/|~/\.claude};
+# local_split(fragments) -> [parts]: the corpus fragments, each one that names a local folder
+# ($LOCAL_RE: 0.1.12's file-path entries, such as a macOS temp folder) cut after the third
+# character of each such name, so no vector line names a machine's folders; the parts join to
+# the same text.
+sub local_split {
+    my @out;
+    for my $p (@_) {
+        my $rest = $p;
+        while ($rest =~ $LOCAL_RE) {
+            my $at = $-[0] + 3;
+            push @out, substr($rest, 0, $at);
+            $rest = substr($rest, $at);
+        }
+        push @out, $rest if length $rest;
+    }
+    return \@out;
+}
+
+sub text_or_digest {
+    my ($s) = @_;
+    my $b = enc($s);
+    return digest($b) if length($b) > $TEXT_MAX || $b =~ $LOCAL_RE;
+    return b64($b) unless strict_utf8($b);
+    return chars($b);
+}
+
+# Bytes written in full (file contents of a snapshot): a string when UTF-8, else {"$b64"}.
+sub bytes_value { my $b = enc($_[0]); return strict_utf8($b) ? chars($b) : b64($b) }
+
+# The brand written back as {{plugin}} (files in %FILL); refused when the text holds the
+# placeholder itself, which the comparison could not tell from a filled brand.
+sub tmpl {
+    my ($s) = @_;
+    return $s unless defined $s && !ref $s;
+    fail("an output holds {{plugin}} itself: $s") if index($s, '{{plugin}}') >= 0;
+    $s =~ s/\Q$BRAND\E/{{plugin}}/g;
+    return $s;
+}
+
+# A value through the JSON codec: what an implementation reads from the line.
+sub canon { return jsonc::decode(jsonc::encode_bytes($_[0])) }
+
+sub int_or_null { return defined $_[0] ? 0 + $_[0] : undef }
+
+# ---------------------------------------------------------------- the cases that call a builtin
+
+my @CASE_FILES;
+sub case_files {
+    return @CASE_FILES if @CASE_FILES;
+    my @stack = ($CASES);
+    while (@stack) {
+        my $d = pop @stack;
+        for my $f (util::list_dir($d)) {
+            next if $f =~ /^[_.]/;    # run.pl find_cases skips these
+            my $p = "$d/$f";
+            if (-d $p) { push @stack, $p; next }
+            push @CASE_FILES, $p if $f eq 'case.json';
+        }
+    }
+    @CASE_FILES = sort @CASE_FILES;
+    return @CASE_FILES;
+}
+
+my %CASE_JSON;
+sub case_json { my ($f) = @_; return $CASE_JSON{$f} //= jsonc::decode(raw($f)) }
+
+# lib_steps(name) -> [{case, file, dir, rel, index, step}] in case-file order; `index` is the
+# step's number as run.pl counts it (from 1: run.pl labels an unnamed step "step <n>")
+sub lib_steps {
+    my ($name) = @_;
+    my @r;
+    for my $cf (case_files()) {
+        my $c = case_json($cf);
+        my $i = 0;
+        for my $st (@{ $c->{steps} || [] }) {
+            $i++;
+            push @r, { case => $c, file => $cf, dir => util::dirname($cf), rel => rel(util::dirname($cf)), index => $i, step => $st }
+                if ($st->{lib} // '') eq $name;
+        }
+    }
+    return @r;
+}
+
+sub from_of { my ($s) = @_; return "$s->{rel} step $s->{index}" }
+
+# run.pl src_file: the case dir first, then tests/fixtures
+sub src_file {
+    my ($name, $cdir) = @_;
+    $name =~ s/^\$CASE\//$cdir\//;
+    return $name if $name =~ m{^/} && -e $name;
+    return "$cdir/$name" if -e "$cdir/$name";
+    return "$FIX/$name" if -e "$FIX/$name";
+    fail("no file $name in $cdir or tests/fixtures");
+}
+
+# ---------------------------------------------------------------- generators: [cases]
+# Each returns ([ [id, from, in], ... ]); the checks are counted apart (%COUNT, below).
+
+my %GEN;
+my %ANSWER;
+
+# ---- json_roundtrip: jsonc::decode, then encode_bytes, on every *.json under tests/ (as the
+# builtin walks it) and on edge inputs.
+my @JSON_EDGES = (
+    [empty => ''], [space => ' '], [obj => '{}'], [arr => '[]'], [ws => " \t\r\n[ 1 , 2 ]\n"],
+    [true => 'true'], [false => 'false'], [null => 'null'], [lits => '[true,false,null]'], [empty_key => '{"":0}'],
+    [sorted => '{"b":1,"a":2}'], [dup_key => '{"a":1,"a":2}'], [nested => '[1,[2,[3]]]'],
+    [int => '1'], [neg_zero => '-0'], [neg_zero_frac => '-0.0'], [tenth => '0.1'], [one_point_zero => '1.0'],
+    [e21 => '1e21'], [e_upper => '1E+2'], [small => '-1.25e-7'], [big30 => '123456789012345678901234567890'],
+    [two53p1 => '9007199254740993'], [u64max => '18446744073709551615'], [u64max_p1 => '18446744073709551616'],
+    [i64min => '-9223372036854775808'], [i64min_m1 => '-9223372036854775809'],
+    [inf => '1e400'], [neg_inf => '-1e400'], [fifteen => '0.123456789012345678'], [third => '[0.3333333333333333]'],
+    [esc_e => '"a\\u00e9b"'], [pair => '"\\ud83d\\ude00"'], [pair_upper => '"\\uD83D\\uDE00"'],
+    [lone_high => '"\\ud800"'], [lone_low => '"\\udc00x"'],
+    # the D800/DBFF/DC00/DFFF bounds and an upper-case low half whose last digits are not 00
+    [pair_min => '"\\ud800\\udc00"'], [pair_max => '"\\uDBFF\\uDFFF"'], [pair_upper_low_digits => '"\\uD83D\\uDE0A"'],
+    [lone_low_max => '"\\udfff"'], [lone_keys_merge => '{"\\ud800":1,"\\udfff":2}'],
+    [high_then_a => '"\\ud800\\u0041"'], [ls_ps => '"\\u2028\\u2029"'], [ctl => '"\\u0001\\u001f\\u007f"'],
+    [slash => '"\\/"'], [short_esc => '"\\b\\f\\n\\r\\t\\"\\\\"'], [upper_hex => '"\\u00C9"'],
+    [utf8_raw => "\"\x{e9}\x{414}\x{1F600}\""], [del_raw => "\"\x7f\""], [ls_raw => "\"\x{2028}\""],
+    [err_trailing_comma => '[1,]'], [err_key_only => '{"a"}'], [err_no_value => '{"a":}'], [err_no_comma => '[1 2]'],
+    [err_leading_zero => '01'], [err_dot_end => '1.'], [err_dot_start => '.5'], [err_plus => '+1'],
+    [err_tru => 'tru'], [err_nul => 'nul'], [err_open_string => '"abc'], [err_bad_escape => '"a\\x"'],
+    [err_short_u => '"\\u12"'], [err_raw_ctl => "\"a\x01b\""], [err_trailing => '{"a":1}x'], [err_extra_close => '[1]]'],
+    [err_nan => 'NaN'], [err_num_key => '{1:2}'], [err_single_quote => "'a'"],
+    [depth_512 => ('[' x 512) . (']' x 512)], [depth_513 => ('[' x 513) . (']' x 513)], [depth_514 => ('[' x 514) . (']' x 514)],
+    # the refusal names the byte offset of the 514th value, not the depth (ROOT 3): spaces and objects move it
+    [depth_514_spaced => ('[ ' x 514) . (']' x 514)], [depth_514_objects => ('{"a":' x 514) . '1' . ('}' x 514)],
+);
+my @JSON_BYTE_EDGES = (
+    [latin1 => "\"caf\xe9\""], [ff_fe => "[\"\xff\xfe\"]"], [cut_utf8 => "\"\xc3\""],
+    [cesu_surrogate => "\"\xed\xa0\x80\""], [overlong => "\"\xc0\xaf\""], [bom => "\xef\xbb\xbf{}"],
+    [mixed => "{\"k\":\"\xc3\xa9\",\"l\":\"\\u00e9\"}"], [nul_byte => "[\"a\",\x00]"],
+    # a document that is not UTF-8 as a whole: each string, keys included, is read as UTF-8 when
+    # its own bytes are, else as Latin-1 (a whole-document fallback gives other answers)
+    [mixed_values => "[\"\xc3\xa9\",\"\xe9\"]"], [mixed_values_rev => "[\"\xe9\",\"\xc3\xa9\"]"],
+    [latin1_key_utf8_value => "{\"\xe9\":\"\xc3\xa9\"}"], [utf8_key_latin1_value => "{\"\xc3\xa9\":\"\xe9\"}"],
+    # the same with an escape at U+0080 or above in the UTF-8 string: Perl reads its raw bytes as
+    # Latin-1 there; the native helper keeps the per-string rule (cli.json port_fixes PF-13)
+    [escape_keeps_utf8 => "[\"\xe9\",\"\xc3\xa9\\udcff\"]"], [escape_keeps_utf8_e9 => "[\"\xe9\",\"\xc3\xa9\\u00e9\"]"],
+    # a valid escape past U+00FF, beside an escape below U+0080 and after the raw bytes (the R0b
+    # jsonc lane's case): the same rule, a wide character in the string
+    [wide_beside_raw_valid_escape => "[\"\xff\",\"\\u2603\\n\xc3\xa9x\"]"],
+);
+
+# Lines that pin Perl behaviour not yet ruled on (copy it or fix it): each carries
+# `"ruling": "<question id>"` (README "Open rulings"), and a runner reports them apart.
+# None is open now. T11-Q3 (a lone surrogate escape) is settled (U+FFFD in
+# every reader): its lines (edge:lone_*, edge:high_then_a, the lone-surrogates.json file) bind
+# the native helper to jsonc's U+FFFD reading (cli.json port_fixes PF-12). T11-Q1 (lax UTF-8,
+# edge:cesu_surrogate) and T11-Q2 (infinity, edge:inf, edge:neg_inf) are settled as copy:
+# their lines bind the native helper to Perl's answer. README "Settled rulings".
+my %RULING = (
+);
+
+# Lines where a ruling has the native helper differ from Perl (tests/contract/cli.json
+# port_fixes): each carries `"port_fix": "PF-<n>"`, its `out` is the native answer written here, and
+# `perl_out` is Perl's answer (generated, so a Perl change that lands the fix shows as a diff).
+my %PORT_FIX = (
+    json_roundtrip => {
+        'edge:escape_keeps_utf8' => ['PF-13', { encoded => "[\"\xc3\xa9\",\"\xc3\xa9\xef\xbf\xbd\"]" }],
+        'edge:escape_keeps_utf8_e9' => ['PF-13', { encoded => "[\"\xc3\xa9\",\"\xc3\xa9\xc3\xa9\"]" }],
+        'edge:wide_beside_raw_valid_escape' => ['PF-13', { encoded => "[\"\xc3\xbf\",\"\xe2\x98\x83\\n\xc3\xa9x\"]" }],
+    },
+);
+
+$GEN{json_roundtrip} = sub {
+    my @cases;
+    for my $s (lib_steps('json_roundtrip')) {
+        my $root = $s->{step}{args}{dir} // "$REPO/tests";
+        my @files;
+        my @stack = ($root);
+        while (@stack) {
+            my $d = pop @stack;
+            if (-d $d) { push @stack, map { "$d/$_" } util::list_dir($d); next }
+            push @files, $d if $d =~ /\.json$/;
+        }
+        push @cases, map { ["file:" . rel($_), from_of($s), { input => file_ref($_) }] } sort @files;
+    }
+    for my $e (@JSON_EDGES) { push @cases, ["edge:$e->[0]", 'tools/vectors-gen', { input => $e->[1] }] }
+    for my $e (@JSON_BYTE_EDGES) { push @cases, ["edge:$e->[0]", 'tools/vectors-gen', { input => b64($e->[1]) }] }
+    return (\@cases);
+};
+
+$ANSWER{json_roundtrip} = sub {
+    my ($in) = @_;
+    my $raw = bytes_of($in->{input});
+    my $v;
+    if (!eval { $v = jsonc::decode($raw); 1 }) { (my $e = $@) =~ s/\n\z//; return { error => $e } }
+    return { encoded => text_or_digest(jsonc::encode_bytes($v)) };
+};
+
+# ---- jsonc_bytes: encode_bytes over an ordered object whose strings are Perl character or
+# byte strings (`perl`), the decode of that line, and the line log::append writes. The
+# builtin's own object comes first (its path made neutral), then each field alone, then edges.
+my @JB_OBJECT = (
+    { key => 'm', value => "a \x{b7} b", perl => 'bytes' },
+    { key => 'c', value => "\x{414}ok", perl => 'chars' },
+    { key => 'p', value => "/u/r/\x{414}ok/h", perl => 'bytes' },
+    { key => 'l', value => b64("caf\xe9"), perl => 'bytes' },
+    { key => 'n', value => 42 },
+    { key => 'u', value => "\x{2028}", perl => 'chars' },
+    { key => "k\x{414}", value => 1 },
+);
+my @JB_EDGES = (
+    [ls_as_bytes => [{ key => 'b', value => b64("\xe2\x80\xa8"), perl => 'bytes' }]],
+    [ps_as_chars => [{ key => 'c', value => "\x{2029}", perl => 'chars' }]],
+    [controls => [{ key => 'b', value => "\x00\x01\x1f\x7f", perl => 'bytes' }, { key => 'c', value => "\x00\x7f", perl => 'chars' }]],
+    [c1_bytes => [{ key => 'b', value => b64("\x80\x9f\xa0"), perl => 'bytes' }]],
+    [overlong => [{ key => 'b', value => b64("\xc0\xaf"), perl => 'bytes' }]],
+    [utf8_then_latin1 => [{ key => 'b', value => b64("\xc3\xa9\xe9"), perl => 'bytes' }]],
+    [emoji_chars => [{ key => 'c', value => "\x{1F600}", perl => 'chars' }]],
+    [emoji_bytes => [{ key => 'b', value => "\x{1F600}", perl => 'bytes' }]],
+    [digits_string => [{ key => 's', value => '42', perl => 'chars' }, { key => 'n', value => 42 }]],
+    [numbers => [{ key => 'a', value => 1.5 }, { key => 'b', value => -0.25 }, { key => 'c', value => 1e21 }, { key => 'd', value => 0 }]],
+    [literals => [{ key => 't', value => jsonc::true() }, { key => 'f', value => jsonc::false() }, { key => 'z', value => undef }]],
+    [escapes => [{ key => 'q', value => "\"\\/\x08\x0c\n\r\t", perl => 'chars' }]],
+    [key_order => [{ key => 'z', value => 1 }, { key => 'a', value => 2 }, { key => 'm', value => 3 }]],
+    [empty => [{ key => 'e', value => '', perl => 'bytes' }, { key => 'f', value => '', perl => 'chars' }]],
+);
+
+$GEN{jsonc_bytes} = sub {
+    my @cases;
+    my @s = lib_steps('jsonc_bytes');
+    my $from = @s ? from_of($s[0]) : 'tools/vectors-gen';
+    push @cases, ['builtin-object', $from, { fields => [@JB_OBJECT] }];
+    for my $f (@JB_OBJECT) { push @cases, ["field:" . $f->{key}, $from, { fields => [$f] }] }
+    for my $e (@JB_EDGES) { push @cases, ["edge:$e->[0]", 'tools/vectors-gen', { fields => $e->[1] }] }
+    return (\@cases);
+};
+
+$ANSWER{jsonc_bytes} = sub {
+    my ($in) = @_;
+    my @kv;
+    for my $f (@{ $in->{fields} }) {
+        my $v = $f->{value};
+        my $how = $f->{perl} // '';
+        if ($how eq 'bytes') { $v = bytes_of($v) }
+        elsif ($how eq 'chars') { $v = text_of($v); utf8::upgrade($v) }
+        push @kv, $f->{key}, $v;
+    }
+    my $obj = jsonc::obj(@kv);
+    my $out = jsonc::encode_bytes($obj);
+    fail('encode_bytes returned a character string') if utf8::is_utf8($out);
+    my $back = jsonc::decode($out);
+    my $tmp = File::Temp::tempdir('vectors-gen-XXXXXX', TMPDIR => 1, CLEANUP => 1);
+    log::append("$tmp/rows.jsonl", $obj);
+    (my $line = raw("$tmp/rows.jsonl")) =~ s/\n\z//;
+    return { encoded => text_or_digest($out), decoded => $back, log_line => text_or_digest($line) };
+};
+
+# ---- sha_vectors: sha::pure_hex256 (the embedded SHA-256), checked against Digest::SHA here.
+$GEN{sha_vectors} = sub {
+    my @s = lib_steps('sha_vectors');
+    my $from = @s ? from_of($s[0]) : 'tools/vectors-gen';
+    my $src = raw($RUN_PL);
+    my ($block) = $src =~ /if \(\$name eq 'sha_vectors'\) \{(.*?)\n    \}\n/s;
+    fail("run.pl: no sha_vectors block") unless defined $block;
+    my ($list) = $block =~ /for my \$n \(([0-9, ]+)\)/;
+    fail("run.pl sha_vectors: no length list") unless defined $list;
+    my @lens = split /\s*,\s*/, $list;
+    my ($mul) = $block =~ /chr\(\(\$_ \* (\d+) \+ \$n\) % 256\)/;
+    fail("run.pl sha_vectors: no fill rule") unless defined $mul;
+    my @cases = (['known:abc', $from, { input => 'abc' }], ['known:empty', $from, { input => '' }]);
+    push @cases, map { ["length:$_", $from, { fill => { len => 0 + $_, mul => 0 + $mul, add => 0 + $_ } }] } @lens;
+    push @cases, ['edge:chars', 'tools/vectors-gen', { input => "\x{414}\x{1F600}" }],
+                 ['edge:bytes', 'tools/vectors-gen', { input => b64("\x00\xff\x80") }],
+                 map { ["edge:length:$_", 'tools/vectors-gen', { fill => { len => $_, mul => 7, add => 3 } }] } (111, 112, 127, 128, 4096);
+    return (\@cases);
+};
+
+$ANSWER{sha_vectors} = sub {
+    my ($in) = @_;
+    my $b;
+    if (my $f = $in->{fill}) { $b = join '', map { chr(($_ * $f->{mul} + $f->{add}) % 256) } 0 .. $f->{len} - 1 }
+    else { $b = bytes_of($in->{input}) }
+    my $h = sha::pure_hex256($b);
+    fail("pure_hex256 differs from Digest::SHA") if eval { require Digest::SHA; 1 } && $h ne Digest::SHA::sha256_hex($b);
+    return { hex => $h };
+};
+
+# ---- stamp_spec: util::stamp(epoch) in a time zone (local date, time and that instant's offset).
+my @STAMP_EDGES = (
+    # America/New_York 2026: EST->EDT at 1772953200, EDT->EST at 1793512800
+    (map { ['America/New_York', $_] } 1772953199, 1772953200, 1793509200, 1793512799, 1793512800, 1793516399),
+    # Europe/Berlin 2026: 1774746000, 1792890000
+    (map { ['Europe/Berlin', $_] } 1774745999, 1774746000, 1792889999, 1792890000),
+    # Australia/Lord_Howe (a 30-minute change): 1775314800, 1791041400
+    (map { ['Australia/Lord_Howe', $_] } 1775314799, 1775314800, 1791041399, 1791041400),
+    # America/St_Johns (-0330/-0230): 1772947800, 1793507400
+    (map { ['America/St_Johns', $_] } 1772947799, 1772947800, 1793507399, 1793507400),
+    (map { ['Asia/Kathmandu', $_] } 1772951400),
+    # Etc/GMT-3, the default case zone: its POSIX-inverted name means UTC+3 (W-TIME)
+    (map { ['Etc/GMT-3', $_] } 1792580712),
+    (map { ['Asia/Kolkata', $_] } 0, 951782400, 2147483647, 2147483648),
+    (map { ['UTC', $_] } -1, 0, 59, 60, 951782400, 4102444800),
+);
+
+$GEN{stamp_spec} = sub {
+    my @cases;
+    for my $s (lib_steps('stamp_spec')) {
+        my $a = $s->{step}{args};
+        for my $tz (@{ $a->{tz} || ['UTC'] }) {
+            for my $e (@{ $a->{epochs} || [] }) { push @cases, ["$tz:$e", from_of($s), { tz => $tz, epoch => 0 + $e }] }
+        }
+    }
+    push @cases, map { ["edge:$_->[0]:$_->[1]", 'tools/vectors-gen', { tz => $_->[0], epoch => $_->[1] }] } @STAMP_EDGES;
+    return (\@cases);
+};
+
+$ANSWER{stamp_spec} = sub {
+    my ($in) = @_;
+    my $s = do { local $ENV{TZ} = $in->{tz}; POSIX::tzset(); util::stamp($in->{epoch}) };
+    POSIX::tzset();
+    return { stamp => $s };
+};
+
+# ---- secret_corpus and bd2_pins: the shipped secret gate over the corpus. The joined value is
+# never written: `in` holds the fragments, and an `out` text that still holds one of them (8
+# characters or more), the whole value, or anything a secret rule hits is written as a digest.
+sub corpus { return jsonc::decode(raw("$FIX/secrets/corpus.json")) }
+
+sub hits_of { return [map { { rule => $_->{rule}, class => $_->{class}, count => 0 + $_->{count} } } @{ $_[0] || [] }] }
+
+sub safe_text {
+    my ($t, $parts) = @_;
+    my $joined = join '', @$parts;
+    my $leak = (length($joined) >= 8 && index($t, $joined) >= 0) || grep { length($_) >= 8 && index($t, $_) >= 0 } @$parts;
+    $leak ||= @{ secrets::scan($t) };
+    return $leak ? digest($t) : text_or_digest($t);
+}
+
+$GEN{secret_corpus} = sub {
+    my @cases;
+    my $c = corpus();
+    for my $s (lib_steps('secret_corpus')) {
+        my $from = from_of($s);
+        for my $en (@{ $c->{entries} || [] }) {
+            my $cls = $en->{class} // 'none';
+            my $parts = local_split(@{ $en->{fragments} || [] });
+            push @cases, ["scan:$en->{id}", $from, { fn => 'scan', parts => $parts, prefix => '', suffix => '' }];
+            next if $cls eq 'none';
+            push @cases, ["redact:$en->{id}", $from, { fn => 'redact', parts => $parts, prefix => 'x ', suffix => ' x', classes => undef }];
+            push @cases, ["redact-hard:$en->{id}", $from, { fn => 'redact', parts => $parts, prefix => 'x ', suffix => ' x', classes => ['HARD'] }]
+                if $cls eq 'HARD';
+        }
+        push @cases, map { ["name:$_->{name}", $from, { fn => 'denied_name', name => $_->{name} }] } @{ $c->{names} || [] };
+    }
+    return (\@cases);
+};
+
+$ANSWER{secret_corpus} = sub {
+    my ($in) = @_;
+    if ($in->{fn} eq 'denied_name') { return { denied => jsonc::bool(secrets::denied_name("/tmp/corpus/$in->{name}")) } }
+    my $text = $in->{prefix} . join('', @{ $in->{parts} }) . $in->{suffix};
+    if ($in->{fn} eq 'scan') {
+        my $h = secrets::scan($text);
+        return { hits => hits_of($h), hard => jsonc::bool(secrets::has_hard($h)) };
+    }
+    if ($in->{fn} eq 'redact') {
+        my ($r, $h) = secrets::redact($text, $in->{classes});
+        return { text => safe_text($r, $in->{parts}), hits => hits_of($h) };
+    }
+    fail("secret_corpus: unknown fn $in->{fn}");
+};
+
+$GEN{bd2_pins} = sub {
+    my @cases;
+    my $c = corpus();
+    for my $s (lib_steps('bd2_pins')) {
+        push @cases, map { ["entry:$_->{id}", from_of($s), { parts => local_split(@{ $_->{fragments} || [] }) }] } @{ $c->{entries} || [] };
+    }
+    return (\@cases);
+};
+
+$ANSWER{bd2_pins} = sub {
+    my ($in) = @_;
+    my ($out) = secrets::redact(join('', @{ $in->{parts} }));
+    my $k = () = $out =~ /\[redacted:/g;
+    return { text => safe_text($out, $in->{parts}), markers => $k,
+             touch => jsonc::bool($out =~ /\]\[redacted:|\][ \t]+\[redacted:/) };
+};
+
+# ---- detect_tsv: detect::summary(text, ctx) per row of each table a case names; ctx is what the
+# builtin derives from the row's dispatch and proof columns, trailers the copy_trailers.json
+# beside the table. `normalized` is the body with the brand written back as {{plugin}}.
+$GEN{detect_tsv} = sub {
+    my @cases;
+    for my $s (lib_steps('detect_tsv')) {
+        my $a = $s->{step}{args};
+        my $tsv = src_file($a->{tsv}, $s->{dir});
+        my $dir = $a->{dir} ? src_file($a->{dir}, $s->{dir}) : util::dirname($tsv);
+        my @trailers;
+        if (-f "$dir/copy_trailers.json") {
+            my $xt = jsonc::decode(raw("$dir/copy_trailers.json"));
+            @trailers = @{ ref $xt eq 'HASH' ? $xt->{copy_trailers} || [] : [] };
+        }
+        my @lines = split /\n/, raw($tsv);
+        my @cols = split /\t/, shift @lines;
+        for my $l (@lines) {
+            next if $l =~ /^\s*(#|$)/;
+            my %r;
+            @r{@cols} = split /\t/, $l, -1;
+            my $file = "$dir/$r{file}";
+            fail("$file holds the brand $BRAND as text, so its body cannot be written with {{plugin}}")
+                if index(chars(raw($file)) // '', $BRAND) >= 0;
+            my %vc;
+            my $d = $r{dispatch} // '';
+            if ($d eq 'none') { $vc{marker_has_record} = 0 }
+            elsif ($d =~ /^[0-9a-f]{8}$/) { $vc{dispatch_nonce} = $d }
+            elsif ($d ne '') {
+                my $rec = jsonc::decode(raw(src_file($d, $s->{dir})));
+                $vc{dispatch_nonce} = $rec->{nonce};
+                $vc{scope} = defined $rec->{agent_id} ? 'sub' : ($rec->{channel} // '') =~ /^mod-(hook|self)$/ ? 'main' : 'unknown';
+            }
+            $vc{scope} = $r{proof} if defined $r{proof} && $r{proof} =~ /^(main|sub|unknown)$/;
+            push @cases, [rel($tsv) . ":$r{file}", from_of($s), { text => file_ref($file, fill => jsonc::true()), ctx => \%vc, trailers => [@trailers] }];
+        }
+    }
+    return (\@cases);
+};
+
+$ANSWER{detect_tsv} = sub {
+    my ($in) = @_;
+    my $text = text_of($in->{text});
+    no warnings 'once';
+    local @detect::TRAILERS = (detect::_trailers(), map { qr/$_/ } @{ $in->{trailers} || [] });
+    my $s = detect::summary($text, { %{ $in->{ctx} || {} } });
+    return { verdict => $s->{verdict}, marker_line => int_or_null($s->{marker_line}),
+             sentinel_from_end => int_or_null($s->{sentinel_from_end}), nonce => $s->{nonce}, scope => $s->{scope},
+             sentinel_place => $s->{sentinel_place}, normalized => tmpl(chars(enc($s->{normalized}))) };
+};
+
+# ---- settings_prod: settings::prod({values}) and prod_class(text, prod) per step.
+$GEN{settings_prod} = sub {
+    my @cases;
+    for my $s (lib_steps('settings_prod')) {
+        my $a = $s->{step}{args};
+        my $v = $a->{values} || {};
+        push @cases, [from_of($s) . ' prod', from_of($s), { fn => 'prod', values => $v }];
+        my $k = 0;
+        for my $t (sort keys %{ $a->{matches} || {} }) {
+            $k++;
+            push @cases, [from_of($s) . " class $k", from_of($s), { fn => 'prod_class', values => $v, text => $t }];
+        }
+    }
+    return (\@cases);
+};
+
+$ANSWER{settings_prod} = sub {
+    my ($in) = @_;
+    my $p = settings::prod({ values => $in->{values} || {} });
+    return { class => settings::prod_class($in->{text}, $p) } if $in->{fn} eq 'prod_class';
+    return { reads => $p->{reads}, user => 0 + $p->{user},
+             invalid => [map { $_->{key} . (defined $_->{index} ? ":$_->{index}" : '') } @{ $p->{invalid} }] };
+};
+
+# ---- repo_check: roots::repo_check(top, root) on a tree made from the case's setup actions
+# (repo, mkdir, symlink; paths below the case's $TMP). The step's roots first, then each other
+# repository of the same case with the root its .claude/handoffs.json declares.
+sub tmp_rel { my ($p) = @_; return undef unless defined $p && $p =~ s{^\$TMP/}{}; return $p }
+
+# run.pl's repo setup also honours branch, planning_state and dirty (run.pl `exists $s->{repo}`),
+# and builds recipe repos (`repo` as an object, `repo_fixture`); the tree written here would
+# differ from the one the case runs, so a repo_check case that uses them is refused.
+my %TREE_REPO_KEYS = map { ($_ => 1) } qw(repo files ignore);
+
+sub tree_actions {
+    my ($case, $where) = @_;
+    my @acts;
+    for my $st (@{ $case->{steps} || [] }) {
+        # a step's setup list, or a step that is itself one setup action (run.pl runs it when
+        # it has no lib, argv, exec or setup)
+        my @xs = ref $st->{setup} eq 'ARRAY' ? @{ $st->{setup} }
+               : (!$st->{lib} && !$st->{argv} && !$st->{exec} && !$st->{setup}) ? ($st) : ();
+        for my $x (@xs) {
+            fail("$where: a recipe repo (repo_fixture) in a repo_check case; tools/vectors-gen cannot write its tree")
+                if exists $x->{repo_fixture};
+            if (exists $x->{repo}) {
+                fail("$where: a recipe repo (repo as an object) in a repo_check case; tools/vectors-gen cannot write its tree")
+                    if ref $x->{repo};
+                my @other = sort grep { !$TREE_REPO_KEYS{$_} } keys %$x;
+                fail("$where: repo setup key(s) @other in a repo_check case; tools/vectors-gen writes only repo, files and ignore")
+                    if @other;
+            }
+            if (defined $x->{repo} && !ref $x->{repo}) {
+                my $r = tmp_rel($x->{repo}) // next;
+                push @acts, { repo => $r, files => $x->{files} || { 'README.md' => "readme\n" }, ($x->{ignore} ? (ignore => $x->{ignore}) : ()) };
+            } elsif (defined $x->{mkdir}) {
+                my $r = tmp_rel($x->{mkdir}) // next;
+                push @acts, { mkdir => $r };
+            } elsif (defined $x->{symlink}) {
+                my ($l, $t) = (tmp_rel($x->{symlink}), tmp_rel($x->{to}));
+                push @acts, { symlink => $l, to => $t } if defined $l && defined $t;
+            }
+        }
+    }
+    return @acts;
+}
+
+# the actions one top needs: its repo, links inside it and the folders they point at
+sub tree_for {
+    my ($top, @acts) = @_;
+    my @links = grep { defined $_->{symlink} && index("$_->{symlink}/", "$top/") == 0 } @acts;
+    my %targets = map { ($_->{to} => 1) } @links;
+    return [ (grep { defined $_->{mkdir} && $targets{ $_->{mkdir} } } @acts), (grep { ($_->{repo} // '') eq $top } @acts), @links ];
+}
+
+$GEN{repo_check} = sub {
+    my @cases;
+    for my $s (lib_steps('repo_check')) {
+        my $a = $s->{step}{args};
+        my @acts = tree_actions($s->{case}, rel($s->{file}));
+        my $top = tmp_rel($a->{top}) // fail(from_of($s) . ': top is not under $TMP');
+        for my $root (sort keys %{ $a->{cases} || {} }) {
+            my $in = { tree => tree_for($top, @acts), top => $top, root => $root };
+            # the rebuilt tree must give what the case expects of its own tree
+            my $got = $ANSWER{repo_check}->(canon($in))->{result};
+            fail(from_of($s) . " $top $root: the rebuilt tree gives $got, the case expects $a->{cases}{$root}")
+                unless $got eq $a->{cases}{$root};
+            push @cases, [from_of($s) . " $top $root", from_of($s), $in];
+        }
+        for my $r (grep { defined $_->{repo} && $_->{repo} ne $top } @acts) {
+            my $decl = $r->{files}{'.claude/handoffs.json'} // next;
+            my $j = eval { jsonc::decode($decl) };
+            next unless ref $j eq 'HASH';
+            my $root = $j->{root} // '.claude/handoffs';
+            push @cases, [from_of($s) . " extra $r->{repo} $root", rel($s->{file}) . ' setup', { tree => tree_for($r->{repo}, @acts), top => $r->{repo}, root => $root }];
+        }
+    }
+    return (\@cases);
+};
+
+sub git_in {
+    my ($d, @a) = @_;
+    my $r = util::run([util::which('git') // '/usr/bin/git', '-C', $d, @a], timeout_ms => 20000);
+    fail("git @a in $d: exit $r->{exit}") unless $r->{exit} == 0;
+}
+
+sub write_rel {
+    my ($w, $rel, $data) = @_;
+    util::mkdir_p(util::dirname("$w/$rel"));
+    open(my $fh, '>:raw', "$w/$rel") or fail("write $rel: $!");
+    print $fh enc($data);
+    close $fh;
+}
+
+# README "Trees": the actions in order, under a new empty folder W
+sub make_tree {
+    my ($w, $acts) = @_;
+    for my $x (@$acts) {
+        if (defined $x->{mkdir}) { util::mkdir_p("$w/$x->{mkdir}") }
+        elsif (defined $x->{symlink}) { util::mkdir_p(util::dirname("$w/$x->{symlink}")); symlink("$w/$x->{to}", "$w/$x->{symlink}") or fail("symlink: $!") }
+        elsif (defined $x->{repo}) {
+            my $d = "$w/$x->{repo}";
+            util::mkdir_p($d);
+            git_in($d, 'init', '-q', '-b', 'main');
+            write_rel($d, $_, $x->{files}{$_}) for sort keys %{ $x->{files} || {} };
+            write_rel($d, '.gitignore', join("\n", @{ $x->{ignore} }) . "\n") if $x->{ignore};
+            git_in($d, 'add', '-A');
+            git_in($d, 'commit', '-q', '-m', 'fixture');
+        }
+    }
+}
+
+$ANSWER{repo_check} = sub {
+    my ($in) = @_;
+    my $w = Cwd::abs_path(File::Temp::tempdir('vectors-gen-XXXXXX', TMPDIR => 1, CLEANUP => 1));
+    # git reads no configuration of this machine's user (a global excludes file would change
+    # the ignore test)
+    local $ENV{HOME} = $w;
+    local $ENV{XDG_CONFIG_HOME} = "$w/.config";
+    local $ENV{GIT_CONFIG_NOSYSTEM} = '1';
+    local @ENV{qw(GIT_AUTHOR_NAME GIT_COMMITTER_NAME)} = ('Test', 'Test');
+    local @ENV{qw(GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL)} = ('test@example.invalid', 'test@example.invalid');
+    make_tree($w, $in->{tree});
+    my $r = roots::repo_check("$w/$in->{top}", $in->{root});
+    return $r->{ok} ? { result => 'ok', ignored => 0 + ($r->{ignored} // 0) } : { result => $r->{reason} };
+};
+
+# ---- roots_guard: H-1's root guard (WATCH §6.1, MOD-SPEC §1.2 D-12) over canned answers, one line
+# per case of the step (fn forms, check, refused; README "The files"). Perl's answer on the line's
+# own input must be the case's `want`, which run.pl's builtin checks too.
+$GEN{roots_guard} = sub {
+    my @cases;
+    for my $s (lib_steps('roots_guard')) {
+        for my $c (@{ $s->{step}{args}{cases} || [] }) {
+            my %in = %$c;
+            delete @in{qw(id want)};
+            my $got = jsonc::encode_bytes($ANSWER{roots_guard}->(canon(\%in)));
+            fail(from_of($s) . " $c->{id}: Perl answers $got, the case wants " . jsonc::encode_bytes($c->{want}))
+                unless $got eq jsonc::encode_bytes($c->{want});
+            push @cases, [$c->{id}, from_of($s), \%in];
+        }
+    }
+    return (\@cases);
+};
+
+# The swap of git::cmd (fn forms, check) or roots::check_path (fn refused) for the input's canned
+# answer, as run.pl's roots_guard_call does; `git` lists each git call, the temp work tree as <wt>.
+$ANSWER{roots_guard} = sub {
+    my ($in) = @_;
+    my $fn = $in->{fn} // '';
+    no warnings 'redefine';
+    if ($fn eq 'refused') {
+        require "watch/ctx.pm";
+        my $checks = $in->{checks} || {};
+        my @asked;
+        my $saved = \&roots::check_path;
+        *roots::check_path = sub {
+            my ($p) = @_;
+            push @asked, $p;
+            my $r = exists $checks->{$p} ? $checks->{$p} : { ok => 1 };
+            die "check died\n" if !ref $r && $r eq 'dies';
+            return ref $r eq 'HASH' ? { %$r } : $r;
+        };
+        my $ctx = { settings => $in->{settings} || {}, map { defined $in->{$_} ? ($_ => $in->{$_}) : () } qw(root watch) };
+        my $got = eval { watch::ctx::refused($ctx) };
+        my $err = $@;
+        *roots::check_path = $saved;
+        fail("roots_guard refused: $err") unless defined $got;
+        return { refused => $got, asked => \@asked };
+    }
+    my $g = $in->{git} || {};
+    my ($w, @calls);
+    my $wt = sub { my $s = $_[0]; $s =~ s/\A\Q$w\E(?=\/|\z)/<wt>/ if defined $w && defined $s; return $s };
+    my $saved = \&git::cmd;
+    *git::cmd = sub {
+        my ($cwd, $args, $t, $stdin) = @_;
+        push @calls, { cwd => $wt->($cwd), args => [map { $wt->($_) } @$args], stdin => $stdin };
+        return { exit => $g->{exit} // 0, out => enc($g->{stdout} // ''), ms => 0, ($g->{timed_out} ? (timed_out => 1) : ()) };
+    };
+    my $out = eval {
+        my $o;
+        if ($fn eq 'forms') {
+            my $r = git::check_ignore_forms('<wt>', [map { enc($_) } @{ $in->{paths} || [] }], 2000);
+            $o = { status => ref $r eq 'ARRAY' ? 'ok' : (defined $r && $r == -1) ? 'timeout' : 'unknown',
+                   answers => ref $r eq 'ARRAY'
+                       ? [map { $_->[0] ? { ignored => 1, match => [split /\0/, $_->[1], -1] } : { ignored => 0 } } @$r]
+                       : undef };
+        } elsif ($fn eq 'check') {
+            $w = Cwd::abs_path(File::Temp::tempdir('vectors-gen-XXXXXX', TMPDIR => 1, CLEANUP => 1));
+            util::mkdir_p("$w/.git");
+            my $rel = enc($in->{rel});
+            util::mkdir_p("$w/$rel") if $in->{made};
+            my $r = roots::check_path("$w/$rel");
+            $o = { result => $r->{ok} ? 'ok' : $r->{reason} };
+        } else {
+            die "unknown fn '$fn'\n";
+        }
+        $o;
+    };
+    my $err = $@;
+    *git::cmd = $saved;
+    fail("roots_guard $fn: $err") unless $out;
+    # each git call's stdin and argv as text (the NULs written \u0000)
+    $out->{git} = [map { { cwd => $_->{cwd}, args => [map { chars($_) // fail('a git argument is not UTF-8') } @{ $_->{args} }],
+                           stdin => defined $_->{stdin} ? (chars($_->{stdin}) // fail('git stdin is not UTF-8')) : undef } } @calls];
+    return $out;
+};
+
+# ---- assemble_goldens: assemble::asset(asset, tags, runtime) for every golden; the expected text
+# is the golden file itself, which this generator first checks Perl's output equals.
+my @RUNNER_DEFAULT_KEYS = qw(nonce previous_copy measured_at session_id saved_copy tokens queue_add measured_facts
+                             remeasure halt_reason max_calls handoff_path draft_state handoff_finish);
+
+sub runtime_of {
+    my ($v) = @_;
+    my $j = jsonc::decode(bytes_of({ %$v, fill => undef }));
+    fail('a runtime file is not a JSON object') unless ref $j eq 'HASH';
+    if ($v->{fill}) { for my $k (keys %$j) { $j->{$k} =~ s/\{\{plugin\}\}/$BRAND/g if defined $j->{$k} && !ref $j->{$k} } }
+    return $j;
+}
+
+$GEN{assemble_goldens} = sub {
+    my @cases;
+    for my $s (lib_steps('assemble_goldens')) {
+        my $a = $s->{step}{args};
+        my $dir = $a->{dir} // "$FIX/assembly/expected";
+        my $rf = $a->{runtime} // "$FIX/assembly/runtime.json";
+        my $rt = jsonc::decode(raw($rf));
+        # run.pl's assembly_runtime() lays the file over its defaults: every default key must be in
+        # the file, so the file alone is the runtime
+        for my $k (@RUNNER_DEFAULT_KEYS) { fail(rel($rf) . " lacks $k (run.pl's default would apply)") unless exists $rt->{$k} }
+        my %stem = map { (my $f = $assemble::FILES{$_}) =~ s/\.txt$//; ($f => $_) } keys %assemble::FILES;
+        for my $f (util::list_dir($dir)) {
+            next unless $f =~ /^(.+?)__(.+)\.txt$/;
+            my ($st, $t) = ($1, $2);
+            my $asset = $stem{$st} // fail("$f: unknown asset");
+            push @cases, ["golden:$f", from_of($s), { asset => $asset, tags => [$t eq 'base' ? () : split /\+/, $t],
+                                                      runtime => file_ref($rf, fill => jsonc::true()) }, { text => "$dir/$f" }];
+        }
+    }
+    return (\@cases);
+};
+
+$ANSWER{assemble_goldens} = sub {
+    my ($in) = @_;
+    return { text => assemble::asset($in->{asset}, $in->{tags}, runtime_of($in->{runtime})) };
+};
+
+# ---- handoff_turn_api: the seams begin and publish call, each call on a snapshot of the
+# handoff-turn folder. The snapshots replay tests/helper/cases/core/D-18-handoff-turn-store: its
+# writes into that folder, its handoff-turn open/close/supersede calls that succeed (through
+# the same lib calls), and each lib step's own calls, in order. Then edge snapshots.
+my $HT_SID = '5e55a001-0c0f-4f1e-9a00-00000000a001';
+
+sub ht_subst {
+    my ($s) = @_;
+    return $s unless defined $s && !ref $s;
+    $s =~ s/\$ROOT/\/r/g;
+    $s =~ s/\$WATCH/\/w/g;
+    $s =~ s/\$SID/$HT_SID/g;
+    $s =~ s/\$BRAND/{{plugin}}/g;
+    return $s;
+}
+
+sub ht_snapshot {
+    my ($hd) = @_;
+    return { map { ($_ => bytes_value(raw("$hd/$_"))) } util::list_dir($hd) };
+}
+
+sub with_clock {
+    my ($tz, $now, $code) = @_;
+    my @r = do {
+        local $ENV{TZ} = $tz;
+        local $ENV{STORE_TEST_MODE} = '1';
+        local $ENV{STORE_TEST_NOW} = $now;
+        POSIX::tzset();
+        $code->();
+    };
+    POSIX::tzset();
+    return @r;
+}
+
+sub ht_call {
+    my ($d, $in) = @_;
+    my $op = $in->{op};
+    if ($op eq 'open_for_begin') { my $o = handoff_turn::open_for_begin($d); return { ht => $o ? $o->{ht} : undef } }
+    if ($op eq 'bind_stage') { my ($s, $r) = handoff_turn::bind_stage($d, $in->{ht}, $in->{arg}); return { stage => $s, resumed => 0 + $r } }
+    if ($op eq 'mark_published') { my ($ok, $p) = handoff_turn::mark_published($d, $in->{ht}, $in->{arg}); return { created => 0 + $ok, path => $p } }
+    fail("handoff_turn_api: unknown op $op");
+}
+
+sub ht_record {
+    my ($ht, $reason, $at) = @_;
+    return jsonc::encode_bytes(jsonc::obj(v => 1, ht => $ht, session_id => $HT_SID, reason => $reason, max_calls => 34,
+                                          max_tokens => 64000, opened_at => $at)) . "\n";
+}
+
+$GEN{handoff_turn_api} = sub {
+    my @cases;
+    my @steps = lib_steps('handoff_turn_api');
+    my %done;
+    for my $s (@steps) {
+        next if $done{ $s->{file} }++;
+        my $case = $s->{case};
+        my ($tz, $cnow) = ($case->{tz} // 'UTC', $case->{now});
+        my $w = File::Temp::tempdir('vectors-gen-XXXXXX', TMPDIR => 1, CLEANUP => 1);
+        my $d = "$w/sid";
+        my $hd = "$d/handoff-turn";
+        util::mkdir_p($hd);
+        my $i = 0;    # run.pl's step number, from 1
+        for my $st (@{ $case->{steps} || [] }) {
+            $i++;
+            for my $x (@{ ref $st->{setup} eq 'ARRAY' ? $st->{setup} : [] }) {
+                next unless defined $x->{write} && $x->{write} =~ m{^\$WATCH/\$SID/handoff-turn/([^/]+)\z};
+                my $name = $1;
+                my $data = exists $x->{json} ? jsonc::encode_bytes(canon(ht_deep($x->{json}))) . "\n" : ht_subst($x->{text});
+                write_rel($hd, $name, $data);
+            }
+            my $av = $st->{argv} || [];
+            if (@$av >= 2 && $av->[0] eq 'handoff-turn' && ($st->{expect}{exit} // 0) == 0 && ($st->{expect}{stdout} // '') eq "ok\n") {
+                my %f = map { (my $k = $av->[$_]) =~ s/^--//; ($k => ht_subst($av->[$_ + 1])) } grep { $av->[$_] =~ /^--/ } 2 .. $#$av - 1;
+                with_clock($tz, $st->{now} // $cnow, sub {
+                    if ($av->[1] eq 'open') { handoff_turn::open_ht($d, $HT_SID, $f{ht}, $f{reason}, $f{'max-calls'}, $f{'max-tokens'}) }
+                    elsif ($av->[1] eq 'close') { handoff_turn::close_ht($d, $f{ht}, $f{why}) }
+                    elsif ($av->[1] eq 'supersede') { handoff_turn::supersede($d, $f{ht}, $f{nonce}) }
+                    return ();
+                });
+            }
+            next unless ($st->{lib} // '') eq 'handoff_turn_api';
+            my $a = $st->{args};
+            my $from = rel(util::dirname($s->{file})) . " step $i";
+            my @ops = ({ op => 'open_for_begin' });
+            if (my $ht = $a->{bind}) {
+                push @ops, { op => 'bind_stage', ht => $ht, arg => ht_subst($a->{stage}) },
+                           { op => 'bind_stage', ht => $ht, arg => ht_subst($a->{stage}) . '-other' },
+                           { op => 'mark_published', ht => $ht, arg => ht_subst($a->{path}) },
+                           { op => 'mark_published', ht => $ht, arg => ht_subst($a->{path}) . '.other' },
+                           { op => 'open_for_begin' };
+            }
+            my $k = 0;
+            for my $op (@ops) {
+                $k++;
+                my $in = { tz => $tz, now => $a->{now}, files => ht_snapshot($hd), %$op };
+                push @cases, ["$from call $k", $from, $in];
+                with_clock($tz, $a->{now}, sub { ht_call($d, $op); return () });
+            }
+        }
+    }
+    # edges: the 60-minute bound both ways, the clock skew allowance, a record that does not
+    # parse, the closed and published twins, two records opened at the same second
+    my $now = '2026-10-21T14:05:12+03:00';
+    my @edges = (
+        [age_3600 => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T13:05:12+03:00') }],
+        [age_3601 => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T13:05:11+03:00') }],
+        [ahead_60 => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T14:06:12+03:00') }],
+        [ahead_61 => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T14:06:13+03:00') }],
+        [other_zone => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T11:05:00Z') }],
+        [bad_record => { 'a0000001.json' => "{\"v\":1,\n", 'b0000002.json' => ht_record('b0000002', 'cap', '2026-10-21T13:30:00+03:00') }],
+        [closed => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T14:00:00+03:00'), 'a0000001.closed' => "ended\n" }],
+        [published => { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T14:00:00+03:00'), 'a0000001.published' => "/r/h.md\n" }],
+        [same_second => { 'b0000002.json' => ht_record('b0000002', 'cap', '2026-10-21T14:00:00+03:00'),
+                          'a0000001.json' => ht_record('a0000001', 'thrash', '2026-10-21T14:00:00+03:00') }],
+        [bad_name => { 'A0000001.json' => ht_record('A0000001', 'cap', '2026-10-21T14:00:00+03:00') }],
+        [none => {}],
+    );
+    push @cases, map { ["edge:$_->[0]", 'tools/vectors-gen', { tz => 'Etc/GMT-3', now => $now, files => $_->[1], op => 'open_for_begin' }] } @edges;
+    my $bound = { 'a0000001.json' => ht_record('a0000001', 'cap', '2026-10-21T14:00:00+03:00'), 'a0000001.stage' => "/r/s1\n",
+                  'a0000001.published' => "/r/h1.md\n" };
+    push @cases, ['edge:bind_bound', 'tools/vectors-gen', { tz => 'Etc/GMT-3', now => $now, files => $bound, op => 'bind_stage', ht => 'a0000001', arg => '/r/s2' }],
+                 ['edge:publish_published', 'tools/vectors-gen', { tz => 'Etc/GMT-3', now => $now, files => $bound, op => 'mark_published', ht => 'a0000001', arg => '/r/h2.md' }],
+                 ['edge:bind_fresh', 'tools/vectors-gen', { tz => 'Etc/GMT-3', now => $now, files => {}, op => 'bind_stage', ht => 'c0000003', arg => '/r/s3' }];
+    return (\@cases);
+};
+
+sub ht_deep {
+    my ($v) = @_;
+    return { map { ($_ => ht_deep($v->{$_})) } keys %$v } if ref $v eq 'HASH';
+    return [map { ht_deep($_) } @$v] if ref $v eq 'ARRAY';
+    return ht_subst($v);
+}
+
+$ANSWER{handoff_turn_api} = sub {
+    my ($in) = @_;
+    my $w = File::Temp::tempdir('vectors-gen-XXXXXX', TMPDIR => 1, CLEANUP => 1);
+    my $d = "$w/sid";
+    my $hd = "$d/handoff-turn";
+    util::mkdir_p($hd);
+    write_rel($hd, $_, $in->{files}{$_}) for sort keys %{ $in->{files} || {} };
+    my ($out) = with_clock($in->{tz}, $in->{now}, sub { return ht_call($d, $in) });
+    $out->{files} = ht_snapshot($hd);
+    return $out;
+};
+
+# ---- assembly_runtime_fill: run.pl's assembly_runtime() fill: a string value of a runtime file
+# that spells the brand {{plugin}} is filled with the brand.
+$GEN{assembly_runtime_fill} = sub {
+    my (@cases, %seen);
+    for my $s (lib_steps('assembly_runtime_fill')) {
+        my $a = $s->{step}{args};
+        my $f = src_file($a->{file} // "$FIX/assembly/runtime.json", $s->{dir});
+        # every key of the case's file (tests/fixtures/assembly/runtime.json is not added: its
+        # example paths would put home-folder paths into the vectors; assemble_goldens reads it)
+        next if $seen{$f}++;
+        my $j = jsonc::decode(raw($f));
+        push @cases, map { [rel($f) . ":$_", from_of($s), { file => file_ref($f), key => $_ }] } sort keys %$j;
+    }
+    return (\@cases);
+};
+
+$ANSWER{assembly_runtime_fill} = sub {
+    my ($in) = @_;
+    my $v = runtime_of({ %{ $in->{file} }, fill => jsonc::true() })->{ $in->{key} };
+    return { value => (defined $v && !ref $v && index($v, $BRAND) >= 0) ? tmpl($v) : $v };
+};
+
+# ---------------------------------------------------------------- the checks each builtin makes
+# Acceptance 2. Counted apart from the generators above, sharing none of their code: the case
+# walk follows run.pl's find_cases and step numbering, and each counter follows run.pl's own
+# loop over its case args and fixtures (or reads run.pl's block, for the lists written there).
+# A counter returns one [what, id] per check: the check and the id of the vector line that
+# covers it. render() then needs at least as many lines as checks and a line for every id.
+
+sub cnt_case_files {
+    my ($d) = @_;
+    return ("$d/case.json") if -f "$d/case.json";
+    opendir(my $dh, $d) or return ();
+    my @e = sort grep { !/^[_.]/ } readdir $dh;
+    closedir $dh;
+    return map { -d "$d/$_" ? cnt_case_files("$d/$_") : () } @e;
+}
+
+# cnt_steps(name) -> [{rel, cdir, n, args, case}]: run.pl's steps that call builtin `name`
+sub cnt_steps {
+    my ($name) = @_;
+    my @r;
+    for my $cf (cnt_case_files($CASES)) {
+        my $c = jsonc::decode(util::read_file($cf) // fail("cannot read $cf"));
+        my @st = $c->{steps} ? @{ $c->{steps} } : ({ %$c });
+        push @st, @{ $c->{then} } if !$c->{steps} && ref $c->{then} eq 'ARRAY';
+        my $n = 0;
+        for my $s (@st) {
+            $n++;
+            next unless ($s->{lib} // '') eq $name;
+            (my $cdir = $cf) =~ s{/case\.json\z}{};
+            push @r, { rel => substr($cdir, length("$REPO/")), cdir => $cdir, n => $n, args => $s->{args} || {}, case => $c };
+        }
+    }
+    return @r;
+}
+
+# run.pl's src_file, after its $CASE substitution
+sub cnt_src {
+    my ($name, $cdir) = @_;
+    $name =~ s/^\$CASE\//$cdir\//;
+    fail("cannot count: $name holds a run-time variable") if $name =~ /\$[A-Z]/;
+    return $name if $name =~ m{^/} && -e $name;
+    return "$cdir/$name" if -e "$cdir/$name";
+    return "$FIX/$name" if -e "$FIX/$name";
+    fail("cannot count: no file $name");
+}
+
+sub cnt_block {
+    my ($name) = @_;
+    my $src = util::read_file($RUN_PL) // fail('cannot read run.pl');
+    my ($b) = $src =~ /\n    if \(\$name eq '\Q$name\E'\) \{\n(.*?)\n    \}\n/s;
+    return $b // fail("run.pl: no $name block");
+}
+
+sub cnt_rel { my ($p) = @_; $p =~ s{^\Q$REPO\E/}{} or fail("cannot count: $p is outside the repo"); return $p }
+
+sub cnt_corpus { return jsonc::decode(util::read_file("$FIX/secrets/corpus.json") // fail('cannot read the corpus')) }
+
+my %COUNT;
+
+# run.pl: every *.json under args.dir // tests/ is decoded and compared
+$COUNT{json_roundtrip} = sub {
+    my @c;
+    for my $s (cnt_steps('json_roundtrip')) {
+        my @stack = (defined $s->{args}{dir} ? cnt_src($s->{args}{dir}, $s->{cdir}) : "$REPO/tests");
+        while (@stack) {
+            my $d = pop @stack;
+            if (-d $d) {
+                opendir(my $dh, $d) or fail("cannot count: $d");
+                push @stack, map { "$d/$_" } grep { $_ ne '.' && $_ ne '..' } readdir $dh;
+                closedir $dh;
+                next;
+            }
+            push @c, ["decode " . cnt_rel($d), 'file:' . cnt_rel($d)] if $d =~ /\.json$/;
+        }
+    }
+    return @c;
+};
+
+# run.pl's block: each `push @e` / `return (@e, ...)` outside the %want loop is a check of the
+# whole object; the loop's push is one check per %want key (that field alone)
+$COUNT{jsonc_bytes} = sub {
+    my $b = cnt_block('jsonc_bytes');
+    my ($loop) = $b =~ /(for my \$k \(sort keys %want\) \{.*?\n        \})/s;
+    fail('run.pl jsonc_bytes: no %want loop') unless defined $loop;
+    my ($wl) = $b =~ /my %want = \((.*?)\);/s;
+    my @keys = sort $wl =~ /(?:\A|,)\s*(\w+)\s*=>/g;
+    (my $rest = $b) =~ s/\Q$loop\E//;
+    my $outer = () = $rest =~ /push \@e\b|return \(\@e,/g;
+    my $inner = () = $loop =~ /push \@e\b/g;
+    fail("run.pl jsonc_bytes: $inner pushes in the %want loop, want 1") unless $inner == 1;
+    my @c;
+    for my $s (cnt_steps('jsonc_bytes')) {
+        push @c, map { ["object comparison $_", 'builtin-object'] } 1 .. $outer;
+        push @c, map { ["field $_", "field:$_"] } @keys;
+    }
+    return @c;
+};
+
+# run.pl's block: the known vectors, then one comparison per length of its list
+$COUNT{sha_vectors} = sub {
+    my $b = cnt_block('sha_vectors');
+    my @known = $b =~ /sha::pure_hex256\('([^']*)'\) eq '[0-9a-f]{64}'/g;
+    my ($list) = $b =~ /for my \$n \(([0-9][0-9, ]*)\)/;
+    fail('run.pl sha_vectors: no known vectors or no length list') unless @known && defined $list;
+    my @c;
+    for my $s (cnt_steps('sha_vectors')) {
+        push @c, map { ["known '$_'", 'known:' . ($_ eq '' ? 'empty' : $_)] } @known;
+        push @c, map { ["length $_", "length:$_"] } split /\s*,\s*/, $list;
+    }
+    return @c;
+};
+
+$COUNT{stamp_spec} = sub {
+    my @c;
+    for my $s (cnt_steps('stamp_spec')) {
+        for my $tz (@{ $s->{args}{tz} || ['UTC'] }) { push @c, map { ["$tz $_", "$tz:$_"] } @{ $s->{args}{epochs} || [] } }
+    }
+    return @c;
+};
+
+# run.pl: per entry a scan, per entry with a class a redaction with every rule, per HARD entry a
+# redaction with the HARD rules; per name the name test
+$COUNT{secret_corpus} = sub {
+    my $k = cnt_corpus();
+    my @c;
+    for my $s (cnt_steps('secret_corpus')) {
+        for my $en (@{ $k->{entries} || [] }) {
+            my $cls = $en->{class} // 'none';
+            push @c, ["scan $en->{id}", "scan:$en->{id}"];
+            push @c, ["redact $en->{id}", "redact:$en->{id}"] if $cls ne 'none';
+            push @c, ["redact HARD $en->{id}", "redact-hard:$en->{id}"] if $cls eq 'HARD';
+        }
+        push @c, map { ["name $_->{name}", "name:$_->{name}"] } @{ $k->{names} || [] };
+    }
+    return @c;
+};
+
+$COUNT{bd2_pins} = sub {
+    my $k = cnt_corpus();
+    return map { my $s = $_; map { ["entry $_->{id}", "entry:$_->{id}"] } @{ $k->{entries} || [] } } cnt_steps('bd2_pins');
+};
+
+# run.pl: every row of the table that is not blank or a comment
+$COUNT{detect_tsv} = sub {
+    my @c;
+    for my $s (cnt_steps('detect_tsv')) {
+        my $tsv = cnt_src($s->{args}{tsv}, $s->{cdir});
+        my @rows = split /\n/, util::read_file($tsv) // fail("cannot read $tsv");
+        my @cols = split /\t/, shift @rows;
+        my ($fc) = grep { $cols[$_] eq 'file' } 0 .. $#cols;
+        fail("cannot count: $tsv has no file column") unless defined $fc;
+        for my $l (grep { !/^\s*(#|$)/ } @rows) {
+            my $f = (split /\t/, $l, -1)[$fc];
+            push @c, ["row $f", cnt_rel($tsv) . ":$f"];
+        }
+    }
+    return @c;
+};
+
+# a prod() call per step, a prod_class() call per `matches` text
+$COUNT{settings_prod} = sub {
+    my @c;
+    for my $s (cnt_steps('settings_prod')) {
+        my $from = "$s->{rel} step $s->{n}";
+        push @c, ["$from prod()", "$from prod"];
+        my @t = sort keys %{ $s->{args}{matches} || {} };
+        push @c, map { ["$from prod_class '$t[$_ - 1]'", "$from class $_"] } 1 .. @t;
+    }
+    return @c;
+};
+
+$COUNT{repo_check} = sub {
+    my @c;
+    for my $s (cnt_steps('repo_check')) {
+        (my $top = $s->{args}{top} // '') =~ s{^\$TMP/}{} or fail("cannot count: $s->{rel} step $s->{n}: top is not under \$TMP");
+        push @c, map { ["$top $_", "$s->{rel} step $s->{n} $top $_"] } sort keys %{ $s->{args}{cases} || {} };
+    }
+    return @c;
+};
+
+# run.pl: every entry of the step's `cases`, by its id
+$COUNT{roots_guard} = sub {
+    my @c;
+    for my $s (cnt_steps('roots_guard')) {
+        push @c, map { ["$s->{rel} step $s->{n} case $_->{id}", $_->{id}] } @{ $s->{args}{cases} || [] };
+    }
+    return @c;
+};
+
+# run.pl: every <asset>__<tags>.txt of the folder
+$COUNT{assemble_goldens} = sub {
+    my @c;
+    for my $s (cnt_steps('assemble_goldens')) {
+        my $d = defined $s->{args}{dir} ? cnt_src($s->{args}{dir}, $s->{cdir}) : "$FIX/assembly/expected";
+        opendir(my $dh, $d) or fail("cannot count: $d");
+        push @c, map { ["golden $_", "golden:$_"] } sort grep { /^(.+?)__(.+)\.txt$/ } readdir $dh;
+        closedir $dh;
+    }
+    return @c;
+};
+
+# run.pl: the open check, and with `bind` two binds, two publishes and the open check after
+$COUNT{handoff_turn_api} = sub {
+    my @c;
+    for my $s (cnt_steps('handoff_turn_api')) {
+        my $k = $s->{args}{bind} ? 6 : 1;
+        push @c, map { ["$s->{rel} step $s->{n} call $_", "$s->{rel} step $s->{n} call $_"] } 1 .. $k;
+    }
+    return @c;
+};
+
+# run.pl: every `want` key of the runtime file
+$COUNT{assembly_runtime_fill} = sub {
+    my @c;
+    for my $s (cnt_steps('assembly_runtime_fill')) {
+        my $f = cnt_rel(cnt_src($s->{args}{file} // "$FIX/assembly/runtime.json", $s->{cdir}));
+        push @c, map { ["$f $_", "$f:$_"] } sort keys %{ $s->{args}{want} || {} };
+    }
+    return @c;
+};
+
+# ---------------------------------------------------------------- render, write, check
+
+sub render {
+    my %files;
+    my @index = (join("\t", qw(file builtin source cases checks fill twin check_unit)));
+    my @problems;
+    for my $b (@BUILTINS) {
+        my ($cases) = $GEN{$b}->();
+        my @want = $COUNT{$b}->();
+        my $checks = @want;
+        my (%ids, $text);
+        for my $c (@$cases) {
+            my ($id, $from, $in, $files_out) = @$c;
+            fail("$b: id $id twice") if $ids{$id}++;
+            $in = canon($in);
+            my $out = $ANSWER{$b}->($in);
+            # an expected text that is a repo file (assemble_goldens): Perl's output must equal it
+            for my $k (sort keys %{ $files_out || {} }) {
+                my $p = $files_out->{$k};
+                fail("$b $id: Perl's $k differs from " . rel($p)) unless enc($out->{$k}) eq raw($p);
+                $out->{$k} = { '$file' => rel($p) };
+            }
+            my $ruling = $RULING{$b}{$id};
+            my $pf = $PORT_FIX{$b}{$id};
+            my @out = (out => $out);
+            if ($pf) {
+                my %native = map { $_ => text_or_digest($pf->[1]{$_}) } keys %{ $pf->[1] };
+                fail("$b $id: the port fix's answer equals Perl's: drop the port_fix mark")
+                    if jsonc::encode_bytes(\%native) eq jsonc::encode_bytes($out);
+                @out = (out => \%native, perl_out => $out);
+            }
+            my $line = jsonc::encode_bytes(jsonc::obj(id => $id, source => 'perl', from => $from, (defined $ruling ? (ruling => $ruling) : ()),
+                                                      ($pf ? (port_fix => $pf->[0]) : ()), in => $in, @out));
+            fail("$b $id: the line is not well-formed UTF-8") unless strict_utf8($line);
+            $text .= "$line\n";
+        }
+        fail("$b: ruling mark on $_, which is not a line") for grep { !$ids{$_} } sort keys %{ $RULING{$b} || {} };
+        fail("$b: port_fix mark on $_, which is not a line") for grep { !$ids{$_} } sort keys %{ $PORT_FIX{$b} || {} };
+        my $n = @$cases;
+        push @problems, "COUNT $b: $n cases, fewer than the $checks checks of the builtin" if $n < $checks;
+        push @problems, "COUNT $b: no case calls the builtin" unless $checks;
+        my %miss;
+        for my $w (@want) { push @{ $miss{ $w->[1] } }, $w->[0] unless $ids{ $w->[1] } }
+        push @problems, map { "COUNT $b: no line $_ for the check " . join('; ', @{ $miss{$_} }) } sort keys %miss;
+        $files{"$b.jsonl"} = $text // '';
+        push @index, join("\t", "$b.jsonl", $b, 'perl', $n, $checks, $FILL{$b} ? 'yes' : 'no',
+                          $RUNNER_ONLY{$b} ? 'no' : 'yes', $UNIT{$b} . ($RUNNER_ONLY{$b} ? "; runner-only: $RUNNER_ONLY{$b}" : ''));
+    }
+    for my $sp (@SPEC) {
+        my $p = "$VDIR/$sp->[0].jsonl";
+        my $n = -f $p ? scalar(() = raw($p) =~ /\n/g) : 0;
+        push @problems, "MISSING tests/vectors/$sp->[0].jsonl: the hand-written $sp->[1] vectors" unless -f $p;
+        push @index, join("\t", "$sp->[0].jsonl", '-', 'spec', $n, '-', 'no', $sp->[2] // 'yes', "$sp->[1] (no Perl reference)");
+    }
+    $files{'INDEX.tsv'} = join("\n", @index) . "\n";
+    return (\%files, \@problems);
+}
+
+sub first_diff {
+    my ($a, $b) = @_;
+    my @x = split /\n/, $a, -1;
+    my @y = split /\n/, $b, -1;
+    for my $i (0 .. ($#x > $#y ? $#x : $#y)) {
+        next if defined $x[$i] && defined $y[$i] && $x[$i] eq $y[$i];
+        my ($id) = (($x[$i] // $y[$i] // '') =~ /^\{"id":"((?:[^"\\]|\\.)*)"/);
+        return 'line ' . ($i + 1) . (defined $id ? " (id $id)" : '');
+    }
+    return 'line ?';
+}
+
+sub main {
+    my @argv = @_;
+    my ($mode, $out);
+    while (@argv) {
+        my $a = shift @argv;
+        if ($a eq '--write' || $a eq '--check') { $mode = $a }
+        elsif ($a eq '--out') { $out = shift @argv // fail('--out needs a folder') }
+        else { $mode = undef; last }
+    }
+    if (!$mode || (defined $out && $mode ne '--write')) {
+        print STDERR "usage: tools/vectors-gen --write [--out DIR] | --check\n";
+        return 2;
+    }
+    my ($files, $problems) = render();
+    if ($mode eq '--write') {
+        my $dir = $out // $VDIR;
+        util::mkdir_p($dir);
+        for my $f (sort keys %$files) {
+            my $p = "$dir/$f";
+            next if -f $p && raw($p) eq $files->{$f};
+            open(my $fh, '>:raw', $p) or fail("write $p: $!");
+            print $fh $files->{$f};
+            close $fh or fail("close $p: $!");
+            print "wrote " . (defined $out ? $p : "tests/vectors/$f") . "\n";
+        }
+        print "$_\n" for @$problems;
+        return @$problems ? 1 : 0;
+    }
+    my @bad = @$problems;
+    my %known = map { ($_ => 1) } keys %$files, map { "$_->[0].jsonl" } @SPEC;
+    for my $f (sort keys %$files) {
+        my $p = "$VDIR/$f";
+        if (!-f $p) { push @bad, "MISSING tests/vectors/$f: run tools/vectors-gen --write"; next }
+        my $have = raw($p);
+        push @bad, "STALE tests/vectors/$f: not what --write makes (first difference at " . first_diff($have, $files->{$f})
+                   . '); run tools/vectors-gen --write' if $have ne $files->{$f};
+    }
+    for my $f (util::list_dir($VDIR)) {
+        next unless $f =~ /\.jsonl\z/;
+        push @bad, "EXTRA tests/vectors/$f: neither generated nor a listed spec file" unless $known{$f};
+    }
+    print "$_\n" for @bad;
+    my $vc = util::run(['/usr/bin/python3', '-B', "$REPO/tools/lib/vectors_check.py"], timeout_ms => 120000);
+    print $vc->{out};
+    push @bad, "SHAPES: tools/lib/vectors_check.py exit $vc->{exit}" if $vc->{exit} != 0;
+    my ($ncase, $nspec) = (0, 0);
+    for my $l (split /\n/, $files->{'INDEX.tsv'}) {
+        my @c = split /\t/, $l;
+        next if $c[0] eq 'file';
+        if ($c[2] eq 'perl') { $ncase += $c[3] } else { $nspec += $c[3] }
+    }
+    my $sum = sprintf('%d files from Perl, %d cases; %d spec files, %d cases', scalar(@BUILTINS), $ncase, scalar(@SPEC), $nspec);
+    if (@bad) { print "VECTORS: FAIL ($sum; " . scalar(@bad) . " problems)\n"; return 1 }
+    print "VECTORS: PASS ($sum)\n";
+    return 0;
+}
+
+exit main(@ARGV);

@@ -1,0 +1,135 @@
+{
+ "id": "sel-forced-cannot-run",
+ "spec": [
+  "SEL-2",
+  "MAN-5"
+ ],
+ "note": "forced native that cannot run: a command refuses with the reason (exit 3), a hook reads its stdin, prints nothing and exits 0; never Perl (SEL-2). Step 4: a forced native hook whose start fails (126/127) is not rerun in Perl (SEL-2 (a)): at windows_routed 1 it prints nothing and the note stays the native one; at 0 it also admits today's sh shim, which reruns it in Perl with exec-failed (the template change is due with the flip); step 6 (windows) is the same step for the .exe, which follows the rule from the start. Step 5 sends the hook's stdin through a pipe, more than a pipe buffer holds: the entry must read it to the end (a writer that gets a broken pipe FAILs the step)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native platform\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true
+   },
+   "flag_expect": {
+    "0": {
+     "stdout_re": "^(perl $PLUGIN/helper/main\\.pl hook Stop fallback=exec-failed\\nstdin=\\{\"session_id\":\"$SID\"\\}\\n)?$"
+    },
+    "1": {
+     "stdout": "",
+     "note": "helper=native target=$TARGET"
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "",
+    "note": "helper=native target=$TARGET"
+   },
+   "tags": [
+    "windows"
+   ]
+  }
+ ]
+}

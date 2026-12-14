@@ -1,0 +1,126 @@
+{
+ "id": "pf-strict-forms",
+ "note": "port fix PF-3 (fix 3): an args subcommand refuses a positional word it does not read (`usage: unexpected argument <word>`, exit 64; a single-dash word is a positional too) and an empty value given with `=` (`--root=`: `usage: --root needs a value`, exit 64, as Getopt::Long refuses it). Callers: ident (stray word, `-x`, `--root=`, `--root ''`) and dispatch (a stray word: refused, and no dispatch file written). `hook` is the exception: it never refuses (rule hook-quiet). `queue-add` refuses a stray word its own way, which never fails the model's Bash call: `NOT QUEUED (invalid): usage queue-add ...; keep it in Questions` on stdout, exit 0 (caller queue_add_stray; Perl runs on, here `NOT QUEUED (off)`). The forms callers send are unchanged: `--key value`, `--key=value`, `--idle=true`, a value that starts with `-`, and an empty value given as its own word (`--root ''`, unset). Perl ignores the stray words and takes `--root=` as unset (known red)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "callers": [
+  {
+   "name": "stray",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID",
+    "extra"
+   ]
+  },
+  {
+   "name": "dash",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID",
+    "-x"
+   ]
+  },
+  {
+   "name": "empty_eq",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID",
+    "--root="
+   ]
+  },
+  {
+   "name": "empty_word",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID",
+    "--root",
+    ""
+   ]
+  },
+  {
+   "name": "dispatch_stray",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f1000002",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "classic",
+    "later"
+   ]
+  },
+  {
+   "name": "queue_add_stray",
+   "argv": [
+    "queue-add",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f1000001",
+    "later"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 64,
+  "stderr_empty": false,
+  "callers": {
+   "stray": {
+    "stderr": "usage: unexpected argument extra\n"
+   },
+   "dash": {
+    "stderr": "usage: unexpected argument -x\n"
+   },
+   "empty_eq": {
+    "stderr": "usage: --root needs a value\n"
+   },
+   "empty_word": {
+    "exit": 0,
+    "stderr_empty": true
+   },
+   "dispatch_stray": {
+    "stderr": "usage: unexpected argument later\n"
+   },
+   "queue_add_stray": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "NOT QUEUED (invalid): usage queue-add --sid S --nonce N [--file F]; keep it in Questions\n"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID/dispatch/*",
+    "count": 0
+   }
+  ]
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-3 (cli.json port_fixes): Perl ignores stray positionals and takes `--root=` as unset (exit 0)",
+   "fails": [
+    "^caller (stray|dash|empty_eq|dispatch_stray): exit 0, want 64; ",
+    "^caller (stray|dash|empty_eq|dispatch_stray): stderr b'' is not 'usage: (unexpected argument|--root needs a value)",
+    "^caller queue_add_stray: stdout b'NOT QUEUED \\(off\\): keep it in Questions\\\\n' is not 'NOT QUEUED \\(invalid\\)",
+    "^files \\$WATCH/[0-9a-f-]+/dispatch/\\*: 1 found, want 0$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-3 (cli.json port_fixes): Perl ignores stray positionals and takes `--root=` as unset (exit 0) [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^caller (stray|dash|empty_eq|dispatch_stray): exit 0, want 64; ",
+    "^caller (stray|dash|empty_eq|dispatch_stray): stderr b'' is not 'usage: (unexpected argument|--root needs a value)",
+    "^caller queue_add_stray: stdout b'NOT QUEUED \\(off\\): keep it in Questions\\\\n' is not 'NOT QUEUED \\(invalid\\)",
+    "^files \\$WATCH/[0-9a-f-]+/dispatch/\\*: 1 found, want 0$"
+   ]
+  }
+ }
+}

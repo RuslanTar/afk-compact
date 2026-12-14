@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-touch",
+ "note": "run by AT-RN-13 only: a case now and a file dated by touch on the case clock: one clock, it runs",
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n"}, {"touch": "$TMP/f", "at": "2026-09-01T10:00:00+03:00"}]},
+  {"name": "dated on the case clock", "exec": ["find", "$TMP/f", "-mmin", "+1440"], "expect": {"exit": 0, "stdout_has": ["/f$"]}}
+ ]
+}

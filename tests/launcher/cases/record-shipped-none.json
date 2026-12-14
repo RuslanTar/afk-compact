@@ -1,0 +1,77 @@
+{
+ "id": "record-shipped-none",
+ "spec": [
+  "REC-1"
+ ],
+ "note": "a shipped entry records nothing: with test mode, a marked STORE_RECORD_DIR and the record-calls switch file, neither the folder nor HOME changes; outside test mode a shipped entry writes no record note either, even at the name the test build's recorder makes (STORE_RECORD_INNER=1 and <folder>/raw/.note-<hex>: step 3)",
+ "env": {
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_RECORD_DIR": "$WORK/rec"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "files": {
+    "$WORK/rec/.store-record-dir": "",
+    "$HOME/.local/state/$NAME/handoffs/.watch/record-calls": ""
+   },
+   "expect": {
+    "exit": 0,
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_RECORD_DIR": "$WORK/rec"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "files": {
+    "$WORK/rec/.store-record-dir": "",
+    "$HOME/.local/state/$NAME/handoffs/.watch/record-calls": ""
+   },
+   "expect": {
+    "exit": 0,
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "STORE_RECORD_INNER": "1",
+    "STORE_RECORD_NOTE": "$WORK/rec/raw/.note-0a1b"
+   },
+   "files": {
+    "$WORK/rec/.store-record-dir": "",
+    "$WORK/rec/raw/.keep": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "glob_count": {
+     "$WORK/rec/raw/.note-*": 0
+    }
+   }
+  }
+ ]
+}

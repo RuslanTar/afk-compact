@@ -1,0 +1,1158 @@
+{
+ "format": "store-platform-contract/1",
+ "about": "The Windows contract items of the helper port as checkable entries: per item what the Perl helper does today (src, each line range with a text it must hold), the Windows facts as the base text (the item as first written, before probe answers and reviews) states them, with its evidence tag, the proposed rule, the base text's own test text (`plan_test`, null where the base text gives none), its status, the probes it waits for and its test ids. Where a field's content is this file's own and not the base text's (a round, a probe link, a today line read from the Perl source, a note in `also`), `origin` says so; every item with `also` has an origin.also saying which entries are this file's own; where a test covers only part of an item's rule, `test_notes` says which part and whether it runs on Windows. A fact measured on a Windows PC carries tag M and names its record (windows_runs); nothing else in this file was run on Windows. tools/contract-platform --check validates it against platform.schema.json and resolves every test id.",
+ "plan": "the helper port's Windows items (W-LOCK, W-PROC, W-PATH, W-FS, W-HOOK, W-MOD, W-TEXT, W-TIME, W-ENC, W-DIST) and their probe list P-W1a..P-W10",
+ "tags": {
+  "D": "read from docs or panel reports",
+  "I": "an inference from code or docs that no run has confirmed",
+  "M": "measured (or read in the repo)",
+  "U": "not measured or not checked",
+  "proposed": "a rule the base text proposes, not a fact",
+  "none": "the base text states it without a marker"
+ },
+ "test_kinds": {
+  "scenario": "tests/scenarios/<id>.json; its covers list names the item",
+  "vector": "tests/vectors/<file>, optionally #<line id>",
+  "case": "tests/launcher/cases/<id>.json, a conformance case shared by the sh shim and the Windows entry; pending while that folder does not exist",
+  "probe": "a probe of the list below, written up in tests/windows/probes/PROBES.md; pending while that file does not exist"
+ },
+ "windows_runs": "runs on a Windows 11 x64 PC: a replay run and a probe session (test kit fa8b75ac at commit 5bebe640: the main run 20261101T013126Z, the extra checks 20261101T024458Z and the probe run 20261101T120035Z, which answered P-W1b to P-W7 and P-W9 in part and P-W10 for the PC's state only). A fact tagged M names its record in from (the probe run's as <variant>/<file>:<line>, the variant git-bash or no-git-bash); a rule clause resting on a probe names its row in PROBES.md. That probe session is not R0b's Windows proof (that needs a run with the W-TIME pin), and no test here that needs a ported subcommand of the native helper has run on Windows",
+ "probes": [
+  {"id": "P-W1a", "where": "this-mac", "question": "Does an exec-form hook whose command is the extensionless sh shim run, through its #! line?"},
+  {
+   "id": "P-W1b",
+   "where": "windows-route",
+   "question": "Does Claude Code on Windows resolve an extensionless exec-form command to <path>.exe? With and without Git Bash."
+  },
+  {
+   "id": "P-W2",
+   "where": "windows-route",
+   "question": "H4: with two entries per event, how many run on Windows with Git Bash, on Windows without it, and on macOS with and without pwsh?"
+  },
+  {
+   "id": "P-W3",
+   "where": "windows-route",
+   "question": "What reaches the helper (argv, cwd, env HOME/USERPROFILE/TEMP, stdin bytes) for each hook form, for $.process.run, and for a Bash-tool call under Git Bash?"
+  },
+  {
+   "id": "P-W4",
+   "where": "windows-route",
+   "question": "Cold and warm start time for each form, PowerShell's start included; the first run of a new .exe with Defender on."
+  },
+  {
+   "id": "P-W5",
+   "where": "windows-route",
+   "question": "Can $.process.run start an .exe given with and without its extension? What are $.plugin.root, $.env.get('OS') and HOME?"
+  },
+  {"id": "P-W6", "where": "windows-route", "question": "The real parent chain for each hook form, and for the mod."},
+  {
+   "id": "P-W7",
+   "where": "windows-route",
+   "question": "Do an MSYS-Perl flock and a native LockFileEx exclude each other? Is MSYS $$ the Windows pid? Does MSYS ps -o lstart work?"
+  },
+  {"id": "P-W8", "where": "windows-route", "question": "Where does Claude Code on Windows write background-task output files?"},
+  {
+   "id": "P-W9",
+   "where": "windows-route",
+   "question": "How does Claude Code end a hook that times out on Windows: TerminateProcess on the pid, or the whole tree?"
+  },
+  {
+   "id": "P-W10",
+   "where": "windows-route",
+   "question": "Smart App Control (on a fresh Windows 11 client) and Defender with the unsigned helper, from a git-cloned plugin."
+  }
+ ],
+ "items": [
+  {
+   "id": "W-LOCK-1",
+   "title": "Lock primitive",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": [
+    "scenario:lock-contention-2",
+    "scenario:lock-contention-8",
+    "scenario:lock-held-no-record",
+    "scenario:lock-holder-live",
+    "scenario:lock-holder-killed",
+    "scenario:lock-helper-killed",
+    "scenario:w-lock-1-failure-split"
+   ],
+   "pending": {
+    "scenario:w-lock-1-failure-split": "RW: on the route, a LockFileEx failure other than a byte another process holds switches to records-only mode, and a held byte is polled to wait_ms, then lock-timeout; which error codes mean held is R0b's code"
+   },
+   "today": "flock(LOCK_EX|LOCK_NB) polled every 10 ms up to wait_ms (5 s); the owner record {sid, actor, pid, pid_lstart, host, ts} lives inside the lock file. A flock error other than EWOULDBLOCK or EAGAIN (a file system without flock) switches to records-only mode, where the record loop alone keeps callers apart (lock.pm:47)",
+   "src": [
+    {"at": "plugin/helper/lib/lock.pm:36-78", "has": ["sub with"]},
+    {"at": "plugin/helper/lib/lock.pm:47", "has": ["records only", "!$!{EWOULDBLOCK} && !$!{EAGAIN}", "$have_flock = 0"]}
+   ],
+   "windows": [
+    {
+     "fact": "LockFileEx locks byte ranges, and the lock is mandatory: a range locked by one process cannot be read by another",
+     "tag": "D",
+     "from": "panel go.md:69"
+    }
+   ],
+   "rule": "lock one byte at a fixed offset far past any record (for example 2^62), with fail-immediately and the same polling; open with read, write and delete sharing, so other processes can still read the record and rename or delete files. A failed lock call means held only when another process holds the byte: keep polling up to wait_ms, then lock-timeout; any other failure switches to records-only mode, where the record loop alone keeps callers apart, as lock.pm:47 does today; on Windows a fail-immediately lock call that another holder's lock refuses returns ERROR_LOCK_VIOLATION (33), which means held (the P-W7 row of PROBES.md: a second handle on a held byte at 2^62 was refused with inner HRESULT 0x80070021 (ERROR_LOCK_VIOLATION; the outer one 0x80131501); two handles of one process through .NET's FileStream.Lock, so LockFileEx's own code there is inferred); which other codes mean held stays R0b's",
+   "plan_test": "a second process reads the record while the first holds the lock; contention between 2 and 8 callers",
+   "round": "R0b; the failure split checked in RW",
+   "also": [
+    "R0b: not verified here: whether Rust std's File::lock on Windows locks the whole file from offset 0, which would hide the record from readers; check it before using it, else LockFileEx through windows-sys on the one byte of this rule",
+    "tests/contract/files.json summary.read_unlocked lists the files read without their lock: those readers must still read while a holder has the lock, which is why the rule locks one byte far past the record and not the whole file",
+    "decided from lock.pm:47: held = another process holds the byte; any other failure of the lock call = records only, and records-only mode stays on Windows. The base text names no Windows error codes, and this file asserts none: which codes the native helper reads as held is R0b's code, and the split is checked on the route in RW (scenario:w-lock-1-failure-split, pending RW)"
+   ],
+   "origin": {
+    "today": "this file's, not the base text's: the records-only sentence is read from lock.pm:47; the rest is the base text's line",
+    "rule": "this file's, not the base text's: the failure split is decided here, read from lock.pm:47; the ERROR_LOCK_VIOLATION clause is the P-W7 answer; the rest is the base text's rule",
+    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3 (the Rust std note is a review note, not checked; the files.json link is that file's list; the failure split is decided here, from lock.pm:47)",
+    "round": "this file's, not the base text's: the base text's round is R0b; the RW check of the failure split is decided here"
+   },
+   "test_notes": {
+    "scenario:w-lock-1-failure-split": "the failure split only; written in RW with the route's runner support (a lock call that fails for a reason other than a held byte has to be provoked on Windows)"
+   }
+  },
+  {
+   "id": "W-LOCK-2",
+   "title": "Appends",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:append-interleave"],
+   "today": "one O_APPEND write under flock (util::append): the flock blocks (LOCK_EX with no LOCK_NB and no timeout), and when flock fails, on a file system without it, the row is written without the lock (util.pm:452-454)",
+   "src": [{"at": "plugin/helper/lib/util.pm:446-515", "has": ["O_APPEND"]}, {"at": "plugin/helper/lib/util.pm:452-454", "has": ["flock($fh, LOCK_EX)", "if $locked"]}],
+   "windows": [{"fact": "Rust's lock fails on a handle opened for append only", "tag": "D", "from": "rust.md:76"}],
+   "rule": "open for read+append, lock as in W-LOCK-1 except that the lock call blocks with no timeout (LockFileEx without LOCKFILE_FAIL_IMMEDIATELY), as flock does today, and the row is written without the lock when locking fails, as util.pm:452-454 does; one write per row",
+   "plan_test": "N writers × M rows give no torn or merged rows",
+   "round": "R0b",
+   "also": [
+    "decided for parity with util::append: \"lock as in W-LOCK-1\" read literally (fail at once and poll up to wait_ms) would give an append a timeout it does not have today and leave open what the append does then; so an append blocks, and a failed lock call writes the row unlocked rather than dropping it or failing; the status stays proposed because the rule's primitive, \"lock as in W-LOCK-1\" (one byte at 2^62, with sharing), is W-LOCK-1's rule, which is still proposed"
+   ],
+   "origin": {
+    "today": "this file's, not the base text's: the base text's line is \"one O_APPEND write under flock\"; the blocking lock and the unlocked fallback are read from util.pm",
+    "rule": "this file's, not the base text's: the exception after \"lock as in W-LOCK-1\" is decided here, read from util.pm:452-454; the rest is the base text's rule",
+    "also": "this file's, not the base text's: entry 1 of 1, the decision and its reason"
+   }
+  },
+  {
+   "id": "W-LOCK-3",
+   "title": "Release when the holder dies",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:lock-holder-killed", "scenario:lock-helper-killed", "scenario:lock-record-live", "scenario:lock-stale-start-time"],
+   "today": "flock is released by the kernel when a holder dies; a record left by a holder whose pid is dead, or whose start time differs, is stale and taken over with one lock_stale row; a live holder's record is never broken; another host's record is never stale (lock.pm:58)",
+   "src": [
+    {"at": "plugin/helper/lib/lock.pm:4-7", "has": ["released by the kernel"]},
+    {"at": "plugin/helper/lib/lock.pm:58-64", "has": ["cannot check another host", "lock_stale"]},
+    {"at": "plugin/helper/lib/lock.pm:58", "has": ["cannot check another host"]}
+   ],
+   "windows": [
+    {
+     "fact": "Windows releases a dead holder's locks, but the delay depends upon available system resources (Microsoft's LockFileEx documentation, quoted from memory, not re-checked)",
+     "tag": "D"
+    }
+   ],
+   "rule": "keep the pid plus start-time stale check on the record; never assume immediate release",
+   "plan_test": "TerminateProcess on a holder; a contender takes over within wait_ms or gets lock-timeout; record the delay distribution",
+   "round": "R0b, with numbers in RW",
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives no today line; read from lock.pm",
+    "src": "this file's, not the base text's: read from lock.pm"
+   }
+  },
+  {
+   "id": "W-LOCK-4",
+   "title": "An MSYS Perl and a native helper on one Windows machine",
+   "status": "probed",
+   "review_gate": "the security and correctness review in RW of the foreign-age rule (W-LOCK-4)",
+   "waits_for": ["P-W7"],
+   "tests": [
+    "scenario:w-lock-4-native-meets-perl-record",
+    "scenario:w-lock-4-native-foreign-age",
+    "scenario:w-lock-4-perl-meets-native-record",
+    "scenario:w-lock-4-perl-killed-native-waits",
+    "scenario:w-lock-4-native-killed-perl-waits",
+    "probe:P-W7",
+    "case:targets-table",
+    "case:targets-windows-rows"
+   ],
+   "today": "the Perl helper's flock, $$ and ps -o lstart start time; a record whose host differs counts as cannot-check and is never broken (lock.pm:58), the behaviour rule (c) extends to a record without impl",
+   "src": [
+    {"at": "plugin/helper/lib/lock.pm:36-78", "has": ["sub with"]},
+    {"at": "plugin/helper/lib/lock.pm:58", "has": ["cannot check another host"]},
+    {"at": "plugin/helper/lib/identity.pm:218-363", "has": ["sub start_time"]},
+    {"at": "plugin/helper/lib/identity.pm:216", "has": ["lstart="]},
+    {"at": "plugin/helper/lib/lock.pm:51", "has": ["pid => $$"]},
+    {"at": "plugin/helper/lib/reconcile.pm:83", "has": ["my $ino = \"$s[0]:$s[1]\";"]},
+    {"at": "plugin/helper/lib/repomode.pm:89", "has": ["\"$s[0]:$s[1]\""]},
+    {"at": "plugin/helper/lib/skills/wait.pm:265", "has": ["\"$st[0]:$st[1]\""]},
+    {"at": "plugin/helper/lib/skills/prune.pm:436", "has": ["return (@s && $s[1]) ? \"$s[0]:$s[1]\" : undef;"]},
+    {"at": "plugin/helper/lib/repomode.pm:93-99", "has": ["sub same_dir", "$ix eq $iy"]},
+    {"at": "plugin/helper/lib/repomode.pm:189-190", "has": ["dir_id($_)", "dir_id($p)"]},
+    {"at": "plugin/helper/lib/reconcile.pm:383,431", "has": ["path => $tp", "$st->{subs}{ $f->{path} }"]}
+   ],
+   "windows": [
+    {
+     "fact": "under Git Bash the MSYS Perl's flock and a native byte-range lock do not exclude each other, in either order, at offset 2^62 and at byte 0, while Perl against Perl blocks (EAGAIN); the native side was .NET's FileStream.Lock, so LockFileEx itself is inferred",
+     "tag": "M",
+     "from": "probe run 20261101T120035Z: git-bash/facts.txt:51-56 (P-W7)"
+    },
+    {"fact": "MSYS $$ is an MSYS pid, not the Windows pid", "tag": "M", "from": "probe run 20261101T120035Z: git-bash/pw7/pids.txt:1-6 (P-W7)"},
+    {
+     "fact": "MSYS ps has no -o (ps -o lstart exits 1, unknown option -- o), so the Perl helper writes no start time there",
+     "tag": "M",
+     "from": "probe run 20261101T120035Z: git-bash/pw7/pids.txt:7-10 (P-W7)"
+    },
+    {
+     "fact": "after a plugin update an older session can keep running the old version for up to 14 days of cache life, so an old Perl and a new native helper can overlap",
+     "tag": "I",
+     "from": "plugins_loading.md:201-203"
+    }
+   ],
+   "rule": "(a) Windows routing is all-or-nothing, never per slice. (b) Each native Windows record carries \"impl\":\"native-win\"; a Perl change, shipped with R1 through the ledger and so at least one release before RW flips routing, makes Perl never break a record that carries it. (c) The native helper treats a record without impl on Windows as cannot-check, as it treats another host's record today: it waits, then gives lock-timeout; a record whose own ts is older than 15 minutes is stale, reason foreign-age. The age rule reads the record's ts, not a file time (AT-ST-06 holds), and needs the security and correctness review in RW. (a), (b) and (c) hold together, or an install runs one helper kind only: MSYS Perl's flock and a native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper wrote under MSYS holds an MSYS pid (lock.pm:51) and no start time (P-W7), so the native helper never reads that pid as a Windows pid: (c) treats the record as cannot-check",
+   "plan_test": "rule (c) against a Perl record, native helper alone: in R0b through the native lock test surface with a fixture record, and from R2 (slice B ports save-copy) end to end with scenario w-lock-4-native-meets-perl-record (tools/helper-replay --scenarios --helper cmd=<the .exe> --helper-kind native); the rest in RW: the two killed-holder scenarios need a live MSYS Perl beside the native helper, the reverse needs the R1 Perl rule, and foreign-age waits on RW's review of the age rule",
+   "round": "R0a writes the rule and the scenarios; R0b builds the native record rules ((b)'s impl marker, (c)'s wait) and checks them through the lock test surface; R1 ships the Perl half; RW ships the native half (Windows routing on), after its review of the foreign-age rule",
+   "also": [
+    "R0b's Windows exit checks rule (c) against a Perl holder's record through the native lock test surface (store __test lock_with) with a fixture record: no impl, no start time, an ended pid, a fresh ts; want lock-timeout and no stale (R0b ports no subcommand). From R2 on, when slice B makes save-copy native, scenario:w-lock-4-native-meets-perl-record checks it end to end, the native helper alone: the runner runs it with --helper cmd=<the .exe> --helper-kind native (the kit's scenarios-native step and CI give that), and prints NOT RUN under a Perl helper (--helper-kind perl), which breaks its dead-pid record by design. The other four stay RW, as the base text's test says: the two killed-holder scenarios need a live MSYS Perl and the native helper side by side; perl-meets-native-record needs an MSYS Perl with R1's impl rule (no native helper); foreign-age needs only the native helper, but its age rule waits on RW's review. The runner leaves those four NOT RUN by their round (RW) unless --round RW is given; their needs say what each needs (foreign-age native, perl-meets-native-record msys-perl, the killed-holder pair both). The port's R0b exit line (\"the W-LOCK-4 rule against an MSYS Perl holder\") means rule (c) through the lock test surface",
+    "File identity shared by the two helpers (H-5): Perl's \"$s[0]:$s[1]\" of a stat (reconcile.pm:83, a stream's key; repomode.pm:89; skills/wait.pm:265; since 0.1.17 skills/prune.pm:436, the identity of a protected path's folders, which prune takes as none on MSWin32 and for an inode of 0, so it falls back to the folder's text there) is, on Windows, <dwVolumeSerialNumber>:<id>. The id is the file's 128-bit FILE_ID_INFO FileId (GetFileInformationByHandleEx FileIdInfo): in decimal when its high 64 bits are zero (NTFS: its 64-bit file reference number, nFileIndexHigh << 32 | nFileIndexLow, the number Cygwin's stat gives MSYS Perl [I], so a key either helper wrote there reads the same in the other), else x and its 32 lowercase hex digits (ReFS, Windows 11's Dev Drive), and nFileIndexHigh << 32 | nFileIndexLow in decimal where FileIdInfo is refused (FAT). On ReFS the 64-bit file index is not unique, so a key built from it alone can give two files or folders one key: a false match, which in repomode's same_dir and accepted-roots listing (repomode.pm:93-99, :189-190, the Q-D12-1 boundary) would take a folder nobody accepted for an accepted one. R1's port keys on the native id, unique on both; a ReFS key the Perl helper wrote (Cygwin's ReFS rule [I]) never equals an x key, so it costs one re-read, never a false match. On unix st_dev:st_ino as Perl prints them (macOS's dev_t signed 32-bit, Linux's unsigned 64-bit). [I], not run: the sign of a serial of 2^31 or more (Cygwin's dev_t unsigned). Not Python's st_dev from 3.12 on (FILE_ID_INFO's 64-bit serial; before 3.12 it is the 32-bit serial and st_ino the 64-bit file index): a tool that compares file identities with either helper (the replay's restore and walk, FX-03) must map Python's st_dev to the 32-bit volume serial and, from 3.12 on, st_ino to the id's form above (decimal below 2^64, else x and 32 hex digits) for every Windows helper kind; tools/helper-replay maps the device for an MSYS helper only (FX-03's native half is not done: a precondition of any Windows run where replay-native keeps records, R1). Only the streams reconcile.pm keys by role (classic, rolls) carry over on dev:ino alone; the main and sub-agent streams are keyed on path strings too (reconcile.pm:383, :431), so R1's reconcile port compares stored paths in W-PATH-1's form, case-folded per W-PATH-3. Tests: native plat/fs.rs dev_ino_matches_perl_stat (unix) and h_5_win_key (the key's form, every OS), and the kit's native-test step: tools/native-test-check dev-ino-python (the .exe's key against Python's stat and GetVolumeInformationW's serial) and dev-ino-perl (the .exe against MSYS Perl's stat of the same file, git-bash variant)",
+    "P-W7's gaps: native against native ran as two handles in one PowerShell process, at 2^62 only; a true LockFileEx call between two processes did not run; no-git-bash did not run P-W7 by design; whether MSYS /proc/<pid>/stat gives a usable start time is open"
+   ],
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives no today line; read from lock.pm and identity.pm",
+    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3, the decision on the R0b row and the reading of the exit line it gives (1), the file identity the R0b native helper shares with the Perl helper (2), and the P-W7 gaps (3)",
+    "rule": "this file's, not the base text's: the last two sentences (the clauses together, the MSYS record) are the P-W7 answer; the rest is the base text's rule"
+   },
+   "test_notes": {
+    "case:targets-table": "rule (a) only: a Windows target goes native only through the generated windows_routed flag, all or nothing; runs against both entries",
+    "scenario:w-lock-4-native-meets-perl-record": "rule (c) with one helper: the Perl holder is only a fixture record (no impl, no start time, a pid that has ended) held by a stand-in, so it needs no MSYS Perl; it runs native from R2 on (its contender is save-copy, slice B; R0b checks rule (c) through the native lock test surface), with --helper-kind native, and is NOT RUN under a Perl helper. The other four w-lock-4 scenarios stay RW, each for its reason in also",
+    "case:targets-windows-rows": "rule (a) on one machine: the windows-amd64 and windows-arm64 manifest rows count as one unit (launcher SPEC TGT-1), so the x64 sh shim under Git Bash on ARM64 Windows and the .exe never split into Perl and native; its steps follow the entry's windows_routed flag"
+   }
+  },
+  {
+   "id": "W-PROC-1",
+   "title": "Start time",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:w_proc_1.jsonl"],
+   "today": "macOS: ps -o lstart= in the C locale. Linux: /proc/<pid>/stat field 22 (starttime) plus btime from /proc/stat, as the header comment (identity.pm:6) and the base text say: the identity.pm:38 pattern skips 17 fields after the ppid and :201 uses that capture (main's bfaccb3, which the port carries; before it the pattern skipped 18 and read field 23, vsize, so the start time was btime + vsize/HZ and moved with the process's memory). By ruling, which replaced the earlier \"fix after E-1\" pick, the native helper reads field 22 too. The Linux branch also formats with POSIX::strftime in the inherited locale, not C (identity.pm:202; files.json lists it); the native helper does not copy that (see also). In the C locale both give the shape Tue Oct 21 14:05:12 2026, local time, 1 s resolution; lstart_epoch parses it back (identity.pm:356-363)",
+   "src": [
+    {"at": "plugin/helper/lib/identity.pm:6", "has": ["field 22"]},
+    {"at": "plugin/helper/lib/identity.pm:38", "has": ["{17} (\\d+)"]},
+    {"at": "plugin/helper/lib/identity.pm:201", "has": ["$ticks"]},
+    {"at": "plugin/helper/lib/identity.pm:202", "has": ["POSIX::strftime"]},
+    {"at": "plugin/helper/lib/identity.pm:218-363", "has": ["sub start_time", "sub lstart_epoch"]},
+    {"at": "plugin/helper/lib/lock.pm:59", "has": ["identity::alive"]},
+    {"at": "plugin/helper/lib/identity.pm:356-363", "has": ["sub lstart_epoch", "POSIX::mktime("]},
+    {"at": "plugin/helper/lib/identity.pm:539", "has": ["btime + vsize/HZ"]},
+    {"at": "plugin/helper/lib/identity.pm:559-561", "has": ["my $now = start_time($pid);", "return 1 if $now eq $lstart;"]}
+   ],
+   "windows": [{"fact": "GetProcessTimes gives the creation time in 100 ns UTC units", "tag": "D"}],
+   "rule": "format it in the same shape (%a %b %e %H:%M:%S %Y, C locale, local time, collapsed spaces), so every consumer and the mod, which treats pid_lstart as an opaque string, keep one format; collisions need the same pid reused within the same second, as on unix",
+   "plan_test": "vectors (creation time to string) in 3 time zones with DST edges, and the round trip through lstart_epoch",
+   "round": "R0a vectors; R0b implementation",
+   "also": [
+    "the round trip through lstart_epoch is part of each w_proc_1 line (out.roundtrip)",
+    "the port formats in the C locale (this rule), not in the inherited locale: files.json lists the Linux locale form as a deviation the port must not copy. So on Linux under a non-C LC_TIME a mixed Perl and native run writes two start-time forms, and each side reads the other's live holder as stale, reason start-time (lock.pm:59 through identity::alive_own, which off MSYS and Cygwin is identity::alive, which compares the texts, identity.pm:559-561): unix per-slice routing on Linux needs the Perl fix (a C locale) first, or a C locale in its tests; a call still to be made",
+    "a Linux record written by a Perl helper from before bfaccb3 holds btime + vsize/HZ in place of the start time: Perl since the fix and the native helper both read field 22, so both judge such a record as another process's (ended, S-17; identity.pm:539), as the old code itself did once that process's size changed. The native helper must read field 22, never copy field 23: a reader of field 23 next to Perl reading field 22 would read every live lock holder of the other as stale (lock.pm:59 through identity::alive_own, which off MSYS and Cygwin is identity::alive, which compares the start-time texts, identity.pm:559-561) and take its lock"
+   ],
+   "origin": {
+    "today": "this file's, not the base text's: the base text's line says field 22, which identity.pm reads since bfaccb3 (taken from main); the native helper reads field 22 too by ruling",
+    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3 (the w_proc_1 round trip, files.json's locale deviation and the note on records written before bfaccb3)"
+   }
+  },
+  {
+   "id": "W-PROC-2",
+   "title": "Finding the Claude Code process",
+   "status": "probed",
+   "waits_for": ["P-W6"],
+   "tests": ["probe:P-W6", "vector:w_proc_2.jsonl"],
+   "today": "walk up to 12 parents with ps -o ppid=,comm= or /proc, matching claude, claude.exe or .../claude/versions/<v>; the pattern matches / separators only",
+   "src": [{"at": "plugin/helper/lib/identity.pm:20-28", "has": ["sub _is_claude"]}, {"at": "plugin/helper/lib/identity.pm:493-531", "has": ["sub claude_pid"]}],
+   "windows": [
+    {
+     "fact": "the parent walk uses a Toolhelp32 snapshot; a parent pid can be stale, because Windows reuses pids, so each parent must have been created before its child",
+     "tag": "D",
+     "from": "general Windows behaviour"
+    }
+   ],
+   "rule": "match claude.exe and the versions path with either separator; on Windows the walk finds claude.exe 1, 2 or 3 parents above the hook form's own program (exec, powershell and mod forms: its direct parent; a powershell form that starts powershell: two; a shell form under Git Bash: three, claude.exe, Git's bin\\bash.exe, usr\\bin\\bash.exe, measured for a native program that bash -c starts; the sh shim's chain, with an MSYS sh between bash and the helper, and the Bash-tool chain that skill commands use are not measured), plus the Windows entry where it sits between (CMD-2), within today's 12 parents (the P-W6 row of PROBES.md); it reads Windows parent pids only, never MSYS $$ or $PPID (an MSYS logger saw ppid 1 and no Windows parent); CLAUDE_PID (E-5, as the release's 0.1.11 identity.pm _walk rules it): Claude Code sets it to its own pid for hooks (the release's E-5 record: a Git Bash hook's CLAUDE_PID named the claude.EXE process; absent from mod-started programs); a walk that starts at pid 1 or below anchors on it only where util::os is msys or cygwin (Git Bash's perl sees getppid() = 1 in a hook, so it has no parent chain to read), and anywhere else stays degraded as before (a unix orphan's CLAUDE_PID may name a process that has ended); the native helper's util::os is MSWin32, darwin or linux, so it reads the Windows parent chain and never anchors on CLAUDE_PID (w_proc_2's e5-* lines check both sides of the OS test)",
+   "plan_test": "P-W6 logs the real chain for each hook form (claude.exe -> bash.exe -> sh -> helper; claude.exe -> powershell.exe -> helper; claude.exe -> helper), which becomes test vectors",
+   "round": "R0b, checked in RW",
+   "origin": {"rule": "this file's, not the base text's: the Windows walk after the first semicolon is the P-W6 answer; the rest is the base text's rule"},
+   "test_notes": {
+    "vector:w_proc_2.jsonl": "the walk on canned tables only; the real chains on the PC stay P-W6's, the sh-shim and Bash-tool chains included (not measured yet)"
+   }
+  },
+  {
+   "id": "W-PROC-3",
+   "title": "alive(pid, lstart)",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:lock-record-live", "scenario:lock-stale-start-time"],
+   "test_notes": {
+    "scenario:lock-record-live": "runs_on unix, Linux included since identity.pm reads /proc field 22 (bfaccb3, W-PROC-1): today's record rule, not OpenProcess; it does not run on Windows",
+    "scenario:lock-stale-start-time": "the start-time comparison; it would run on Windows, not run there yet"
+   },
+   "today": "alive when kill(0) succeeds or gives EPERM, and the process's start time equals the recorded one; a record without a start time counts as alive, and since 0.1.11 (RF-3) so does a start time that cannot be read now (identity.pm:559-560: alive-unknown, so a live holder's lock is kept until lock-timeout), as the rule's access-denied-counts-as-alive; before 0.1.11 it counted as not alive",
+   "src": [
+    {"at": "plugin/helper/lib/identity.pm:549-618", "has": ["sub alive"]},
+    {"at": "plugin/helper/lib/identity.pm:582-582", "has": ["return 1 unless defined $now"]},
+    {"at": "plugin/helper/lib/identity.pm:559-560", "has": ["my $now = start_time($pid);", "return 1 unless defined $now;"]}
+   ],
+   "windows": [],
+   "rule": "OpenProcess with limited query rights, plus the exit code still active, plus the start-time comparison; access denied counts as alive (as EPERM does today)",
+   "plan_test": null,
+   "round": "R0b",
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives only \"as EPERM does today\"; read from identity.pm",
+    "also": "this file's, not the base text's: entry 1 of 1, the MSYS record note (P-W7)"
+   },
+   "also": [
+    "a lock record a Perl helper wrote under MSYS holds an MSYS pid and no start time (P-W7): the native helper does not test that pid with OpenProcess; W-LOCK-4 (c) reads such a record as cannot-check. The Perl side (alive() resting on kill 0 alone when start_time is undef, so a reused pid passes) is the release's to fix, not a port rule"
+   ]
+  },
+  {
+   "id": "W-PROC-4",
+   "title": "Child processes, timeouts, signals",
+   "status": "probed",
+   "waits_for": ["P-W9"],
+   "tests": [
+    "scenario:slow-child-term",
+    "scenario:slow-child-hup",
+    "scenario:checkpoint-queue-term",
+    "scenario:wait-term",
+    "scenario:wait-int",
+    "scenario:wait-hup",
+    "scenario:skills-run-int",
+    "probe:P-W9",
+    "case:hook-entry-killed-job-object",
+    "case:cmd-entry-killed-job-object",
+    "vector:w_proc_4.jsonl"
+   ],
+   "test_notes": {
+    "scenario:slow-child-term": "on Windows it checks only that no child is left (expect_on.windows); NOT RUN there until the Windows sleeper stub exists (a scenarios follow-up)",
+    "scenario:checkpoint-queue-term": "on Windows it checks only that no child is left (expect_on.windows); NOT RUN there until the Windows sleeper stub exists (a scenarios follow-up)",
+    "scenario:slow-child-hup": "HUP: NOT RUN on Windows",
+    "scenario:wait-term": "needs console-signals: NOT RUN on Windows",
+    "scenario:wait-int": "needs console-signals: NOT RUN on Windows; the console-event-to-code mapping behind the Windows exit codes (143 inside util::run, 130 or 143 in wait and anywhere else) is unit-tested on unix (r0b exit.rs console_events_give_w_proc_4_codes, tests/guard.rs console_events_follow_w_proc_4, tools/native-console-check in X-native); the Windows exit path itself is first checked at R0b's Windows run by tools/native-console-check (the kit step native-console, in steps.json and in the runbook's run.cmd table: the seam's events through the registered handler, and a real Ctrl-Break to the helper's own process group, also during a slow child), and Ctrl-C, Ctrl-Break and close at the console, which reach a slow child too, with the runner's Windows signals (RW)",
+    "scenario:wait-hup": "unix only: pins today's death by HUP in wait (129), so a native unix port gives no 143 there; NOT RUN on Windows (no HUP)",
+    "scenario:skills-run-int": "unix only: pins today's skills::util::run (no process group, no handler): INT while it waits on a slow git kills the helper by the signal (130) and the child runs on, so a native port with one run routine (143, the group taken along) fails it; NOT RUN on Windows (no INT the helper can catch, no Windows sleeper stub)",
+    "case:hook-entry-killed-job-object": "the Windows entry's Job Object only (a killed entry leaves no helper); tagged windows, so it runs only against the Windows entry",
+    "case:cmd-entry-killed-job-object": "the same Job Object outside hook mode (a killed entry leaves neither the helper nor its slow child; CMD-4, proposed); tagged windows, so it runs only against the Windows entry",
+    "vector:w_proc_4.jsonl": "the executable clause: Windows by the last extension of an absolute path (a relative path, bare name, drive-relative or rooted path naming a real file is not executable: win-relative-cmd, win-bare-name-cwd, win-drive-relative, win-rooted-no-drive), unix by the execute bit, each line with the file the start runs; the beside and on_path lines hold the trap files a start that adds .exe or searches PATH would run; win-no-ext-shebang is the Windows form of the not-executable cases; the batch refusal is not in it (R0b __test proc_run); no Windows run yet"
+   },
+   "today": "setpgrp plus kill TERM -pgid; TERM, HUP or INT inside util::run give exit 143 (util.pm:601,620-623); wait gives 130 on INT and 143 on TERM (skills/wait.pm:67-68; the base text cites lines 72-73, lines of an earlier wait.pm) and does not catch HUP, so HUP kills it (129 as a shell reads it; scenario:wait-hup); the skills' own run routine, skills::util::run (skills/util.pm:529-589; git for gitfacts and evidence, ps for core), sets no process group and no handler, so a signal while it waits kills the helper by the signal (130, 143 or 129) and its child runs on (scenario:skills-run-int); anywhere else no handler is set (main.pl sets only __WARN__ and PIPE, for hooks), so the helper dies by the signal: 130 for INT, 143 for TERM, 129 for HUP. A KILL to the helper leaves the child running: the child sits in its own group and util::run reaps the group only on TERM, HUP or INT (the scenarios' slow-child finding)",
+   "src": [
+    {
+     "at": "plugin/helper/lib/util.pm:601,620-623",
+     "has": ["setpgrp", "kill 'TERM', -$pid", "POSIX::_exit(128 + 15)", "local $SIG{HUP} = $reap", "local $SIG{INT} = $reap"]
+    },
+    {"at": "plugin/helper/lib/skills/wait.pm:67-68", "has": ["$SIG{INT}  = sub { POSIX::_exit(128 + 2) }", "$SIG{TERM} = sub { POSIX::_exit(128 + 15) }"]},
+    {"at": "plugin/helper/lib/skills/util.pm:529-589", "has": ["sub run {", "my $pid = fork;", "waitpid($pid, 0);"]},
+    {"at": "plugin/helper/lib/queue.pm:48,128", "has": ["-f $cmd && -x _"]},
+    {"at": "plugin/helper/lib/util.pm:613", "has": ["exec { $argv->[0] } @$argv;"]},
+    {"at": "plugin/helper/lib/settings.pm:186-189", "has": ["an injected flag would run a program", "unattended_prod_reads queue_cmd restart_on_update);"]},
+    {"at": "plugin/helper/lib/settings.pm:189", "has": ["our %FILE_ONLY", "queue_cmd"]},
+    {"at": "plugin/helper/lib/settings.pm:30,268", "has": ["'path'", "util::expand_tilde"]},
+    {"at": "plugin/helper/lib/queue.pm:28,214", "has": ["util::run("]}
+   ],
+   "windows": [
+    {"fact": "there are no process groups and no TERM or HUP; console Ctrl-C and Ctrl-Break events exist", "tag": "none"},
+    {"fact": "a process killed from outside gets no handler, and the mod sees a killed child read as an exit code", "tag": "none", "from": "d.ts 2.1.304:8320"},
+    {"fact": "how Claude Code kills a hook on timeout on Windows", "tag": "U", "from": "P-W9"},
+    {
+     "fact": "a hook held past its 5 s timeout ended about at the timeout in every form, with no handler of its own; the powershell forms' children were gone by the session's end, while a shell-form hook's MSYS grandchild outlived claude.exe",
+     "tag": "M",
+     "from": "probe run 20261101T120035Z: git-bash and no-git-bash pw9.txt, hooks/exec-hold-, ps-hold- and sh-hold- records (P-W9)"
+    }
+   ],
+   "rule": "each run child goes into a Job Object with kill-on-close, created suspended, assigned, then resumed; a timeout kills the job; the console events give these exit codes: while util::run (lib/util.pm) waits on a child, Ctrl-C, Ctrl-Break and close all give 143, as TERM, HUP and INT do there on unix; in wait, Ctrl-C gives 130 as INT does today, and Ctrl-Break or close 143 (the base text's choice: today's wait has no HUP handler); anywhere else, Ctrl-C gives 130 and Ctrl-Break or close 143, as death by INT or TERM reads on unix; a console shutdown counts as Ctrl-Break (143), and a logoff is left to the system's default handler (it reaches only services and does not say which user logs off); each util::run child also starts in a console process group of its own (CREATE_NEW_PROCESS_GROUP, as setpgrp), and a console-wide event (keyboard Ctrl-Break, close) that ends the child first still gives 143 while util::run waits; when the helper itself is killed, the closed job handle kills its children; skills::util::run, the skills' own run routine, counts as anywhere else: on Windows its child goes into a Job Object too, and on unix the native helper keeps today's run there, with no process group and no handler; on Windows every child the helper starts, whatever routine starts it (util::run's, queue_cmd's included, skills::util::run's and watch::export's _run_capture, which runs git remote -v and hostname -s), starts with NoDefaultCurrentDirectoryInExePath=1 in its environment, whatever the helper's own environment holds or a caller gives for that name (in any letter case) in the routine's env option, and with the cwd it has today, so neither the child nor a program it starts, where that program reads the variable when it looks up a bare name (above all cmd.exe running a .bat or .cmd queue_cmd), takes a program it names by a bare name from the current folder, which is the project folder: a powershell.exe, bash.exe or .bat file a repository planted there does not run in place of the one on PATH; a program the helper starts from a configured path (queue_cmd) is executable on Windows only when the path, after ~ expansion, is absolute as W-PATH-3 reads it (X:/ or //, the verbatim forms included) and names a regular file whose last extension, in any letter case, is .exe or .com (started directly) or .bat or .cmd (started through cmd.exe with the runtime's batch-argument quoting); a relative path, a bare name, a drive-relative path (C:queue.exe) and a rooted path with no drive are not executable (not-executable), whatever the cwd or PATH holds, so neither the project folder nor a PATH folder picks the program; no extension is added and nothing is searched: the file checked is the file started, never <path>.exe beside it or a file of that name on PATH; an argument the batch quoting refuses (a CR or LF) ends that call as a start that failed, as util::run's exit 127 for a failed exec, with nothing started and no quoting of the helper's own; any other file is not executable (not-executable), whatever its content (#!, MZ) or PATHEXT says; on unix it stays a regular file with execute permission for the caller (queue.pm -f and -x); the helper and its entry are built on the assumption that no handler of theirs runs when Claude Code ends a hook at its timeout (the P-W9 row of PROBES.md: each held hook ended about at its timeout and the kill method is not shown), so the kill-on-close Job Object is what ends their children; no hook entry or mod call starts the helper through Git Bash (a shell-form hook or a bash.exe argv), because a shell-form hook's MSYS grandchild outlived claude.exe there (P-W9) and could keep a lock or a file open",
+   "plan_test": "in R0b through the native process test surface (__test proc_run: a timeout kills the job, and a kill of store __test proc_run running a slow child leaves no child; on Windows through the R0b __test kit step on the PC); from R2 (slice B ports save-copy and checkpoint), scenarios slow-child-term and checkpoint-queue-term, on Windows once the Windows sleeper stub exists; the executable clause through tests/vectors/w_proc_4.jsonl; the child environment through __test proc_run's planted-name line on Windows",
+   "round": "R0b; RW for the hook kill path",
+   "also": [
+    "decided for parity with unix: the base text's flat \"Ctrl-C maps to 130 and Ctrl-Break or close to 143\" gives way to today's split where today has one: inside util::run, TERM, HUP and INT all give 143 (util.pm:620-623; tests/contract/cli.json says the same); wait gives 130 on INT and 143 on TERM (skills/wait.pm:67-68). Today's wait has no HUP handler (HUP kills it: 129, scenario:wait-hup), so Ctrl-Break or close giving 143 in wait is the base text's code, not parity; on unix the native helper keeps 129 there. Outside both, today's helper dies by the signal, and the rule keeps the base text's 130 and 143",
+    "the Windows sleeper stub that slow-child-term and checkpoint-queue-term need (tools/lib/scenarios.py stub(), which says NOT RUN on Windows until it exists) is a scenarios follow-up; it lets slow-child-term and checkpoint-queue-term run on Windows from slice B (R2: save-copy and checkpoint) on, before RW; R0b's Windows run checks the Job Object rule through the native process test surface (store __test proc_run); the stub is not written yet",
+    "the executable clause is a decision on the W-PROC question (H-6: decide the long-term option); widening the set later stays compatible. The absolute-path part: queue_cmd is a settings-file key so that a project cannot choose the program it runs (settings.pm:189 %FILE_ONLY, QA-B1), and its 'path' type does not require an absolute path (settings.pm:30, :268 expands only ~); hooks and skills run in the project folder, so a relative or bare-name queue_cmd read against the cwd would run a file a repository planted there. Rust std's Command (1.58) and Go's os/exec (1.19, exec.ErrDot) stopped running a program from the cwd for the same reason, and a rule that starts narrow can widen later while a wide one cannot narrow without breaking configs that rely on it. Unix keeps today's rule for now, which splits a bare name: queue.pm checks <cwd>/<name> (-f, -x) while util::run's exec (util.pm:613, execvp) searches PATH for a name with no slash, so it can start another file than the one it checked; whether the native unix helper narrows that too is a port-fix question for the root (no unix bare-name vector until then). PATHEXT alone would count .vbs, .js, .wsf and the like, which CreateProcess cannot start without a file association, and native/src/proc/run.rs's proposal (any file a path names) would report on for a #! script that every call then fails to start (ERROR_BAD_EXE_FORMAT), so the setting-only mode check (queue.pm mode, no exec) would no longer predict a start. The not-executable cases (AT-Q-03, AT-QA-02 and AT-QA-03's not-exec steps, AT-QA-02-04-skills steps 6-8) keep their answer on Windows with the same extensionless #! file, mode bits aside; their executable stubs need a .cmd or .exe form there. Under Git Bash's MSYS Perl a #! file reads as executable by its content (noacl mounts), so for the Perl leg these cases are an accepted MSYS limit (replay-perl R8, perl-suite P4). queue-add.pl reports a not-executable queue_cmd as off where the other sites say degraded (not-executable); the port copies that. The cost: on today's Windows route (Git Bash's MSYS Perl, H-3) an extensionless #! queue_cmd starts (replay run B: `queue: on`), and under the native helper the same setting reads degraded (not-executable); the user wraps a .sh or .ps1 in a .cmd that names each program by its full path. Starting a #! file through Claude Code's Git Bash was weighed and left out: it would tie the native helper to a bash it does not otherwise need, read the #! line itself and quote for a second shell. The user docs' queue_cmd row (\"An executable of your own\") gains what executable means on Windows with the native Windows release. The read-as-given clause is pinned by w_proc_4.jsonl's beside and on_path lines (a <path>.exe beside, the name on PATH), which a start that adds .exe or searches PATH fails; Rust std's Command does both for a path it is given (as recalled: <path>.exe first for a path with a separator not ending in .exe; for a bare name the helper's folder, the system folders and PATH, not the cwd), so the native start cannot hand it the configured path as is. The batch refusal has no test until the native start exists: today's queue argv holds only ids the helper checks first (session id, ck- client id, lane id, kebab lane name), so R0b's __test proc_run gives a .cmd program a CR or LF argument",
+    "the child environment clause comes from a review finding that the executable clause alone leaves the planting hole open one step later: queue.pm:28 and :214 call util::run with no cwd, so the queue_cmd child inherits the hook's cwd, the project folder, and a .bat or .cmd queue_cmd runs through cmd.exe, which looks for a bare command in the current folder before PATH unless NoDefaultCurrentDirectoryInExePath is in its environment (Microsoft's NeedCurrentDirectoryForExePathW documentation, read from memory; no Windows run backs it); the usual wrapper (`powershell -File C:\\tools\\q.ps1`, `bash q.sh`) would run a powershell.exe, bash.exe or .bat a repository planted in its root. The variable is chosen over a cwd outside the project because it keeps every child's cwd as today (unix parity: git children and a queue program may read the project folder) and because it is inherited, so it also covers each program the child starts in turn; every child gets it, whatever routine starts it (util::run, skills::util::run, watch::export's _run_capture; tests/contract/inventory/process.tsv lists their exec rows), not only queue_cmd's, so no start site can miss it. It does not cover a name written with a folder (`.\\q.bat`) or a PATH entry that is `.` or relative: those are the user's own choice, and the user docs ask for full paths inside the wrapper. Nor does it cover a program that looks up a bare name its own way without reading the variable: what it searches is its own. The helper's own starts by a bare name (git, hostname, ps) are not cwd lookups: the native start searches PATH, and Rust std's Command does not read the cwd for a bare name (as recalled, also entry 3). Unix is unchanged (execvp searches the cwd only when PATH names it). Test: r0b's run-cwd-exe line of tools/native-test-check (r0b 332606ea, be1f1791), one __test proc_run line: a wrapper script (a .cmd on Windows) in a folder outside the cwd, named by its absolute path, runs through util::run with its cwd set to a folder holding a planted afkprobe, a folder holding another afkprobe first on the child's PATH, and NoDefaultCurrentDirectoryInExePath=0 in util::run's env option; the wrapper prints the variable as the child sees it and then names the bare afkprobe on its last line (cmd.exe hands control to a batch file started by its bare name without call and never comes back, so nothing may follow it); it passes on exit 0 with the output var=1 then path-copy on Windows (var=0 then path-copy on unix, where the variable is left as given). On Windows a control run of the same wrapper by Python, with the variable removed, must run the planted file, else the line fails as one that cannot show the rule (a cmd.exe that never searched the cwd would pass it vacuously). The PC runs it in the kit's native-test step; no Windows run yet"
+   ],
+   "origin": {
+    "today": "the base text's line, corrected and extended: the wait.pm lines (the base text cites lines 72-73, one line early), HUP in wait, skills::util::run, the default action elsewhere and the scenarios' KILL finding are this file's",
+    "rule": "this file's, not the base text's: the exit-code clause is decided here inside util::run and for Ctrl-C in wait, read from util.pm and skills/wait.pm; Ctrl-Break or close in wait and the codes anywhere else keep the base text's \"Ctrl-C maps to 130 and Ctrl-Break or close to 143\"; the skills::util::run clause keeps unix parity, as the port does by default (read from skills/util.pm); the executable clause is a decision on the W-PROC question (H-6); the child environment clause (NoDefaultCurrentDirectoryInExePath) comes from a review finding; the last clause (no handler at a timeout, no start through Git Bash) is the P-W9 answer; the rest is the base text's rule",
+    "also": "this file's, not the base text's: entries 1, 2, 3 and 4 of 4 (the decisions on the exit codes and on the sleeper stub, on the executable clause and on the child environment)"
+   }
+  },
+  {
+   "id": "W-PROC-5",
+   "title": "Host",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:w-proc-5-host", "scenario:w-proc-5-host-written"],
+   "today": "POSIX::uname() node name",
+   "src": [{"at": "plugin/helper/lib/identity.pm:620", "has": ["sub host"]}],
+   "windows": [],
+   "rule": "the computer name as hostname.exe prints it",
+   "plan_test": "compare with hostname.exe",
+   "round": "R0b",
+   "origin": {"round": "this file's, not the base text's: the base text gives no round"},
+   "test_notes": {
+    "scenario:w-proc-5-host": "the helper's host against the runner's $HOSTNAME (the line hostname.exe prints on Windows, uname's node name elsewhere) through two stand-in records of a holder that has ended: this host's is taken over (lock_stale dead), another host's never: the compare side; runs native from R2 (save-copy, slice B); on Windows meanwhile through the R0b __test kit step (a __test proc_ident line: host against hostname.exe) [I: the scenario has not run on Windows]",
+    "scenario:w-proc-5-host-written": "the write side: the host the helper writes into hook SessionStart's live record ($ROOT/.sessions/by-pid/*.live-<sid8>.json, sessions.pm write_live) is the runner's $HOSTNAME, so a port whose written host differs from its compared host fails it or w-proc-5-host; runs native from R3 (hook, slice C); on Windows meanwhile through the same __test proc_ident line [I: the scenario has not run on Windows]"
+   }
+  },
+  {
+   "id": "W-PATH-1",
+   "title": "One output form",
+   "status": "probed",
+   "waits_for": ["P-W3"],
+   "tests": ["vector:w_path_1.jsonl", "case:plugin-root-drive-form"],
+   "today": null,
+   "src": [],
+   "windows": [
+    {
+     "fact": "Claude Code 2.1.316 gave ${CLAUDE_PLUGIN_ROOT} as C:/... to shell-form hooks under Git Bash, and as C:\\... in exec-form args and env, in the powershell form's env and as the mod's root (the plugin folder was given as C:\\...; whether a folder given as C:/ stays C:/ is not probed); the payload's cwd is C:\\...",
+     "tag": "M",
+     "from": "probe run 20261101T120035Z: git-bash/hooks/sh-SessionStart-354.txt (env_CLAUDE_PLUGIN_ROOT), exec-exe-SessionStart-10236.txt:14, mod-exe-session.start-6348.txt:14 (P-W1b, P-W3)"
+    },
+    {"fact": "Bash, PowerShell and native programs accept that form", "tag": "D"}
+   ],
+   "rule": "absolute Windows paths are written with forward slashes and an upper-case drive letter (C:/work/proj/handoffs), never with a \\\\?\\ prefix; UNC paths are written as //server/share/...; this applies to stdout, records, rows and every model-visible string",
+   "plan_test": "vectors from C:\\x, c:/x, \\\\?\\C:\\x, \\\\srv\\share\\x, and /c/x, kept as given (W-PATH-2 reads no MSYS /c/: decided)",
+   "round": "R0a vectors; R0b plat",
+   "also": ["tools/helper-replay matches an expected $HOME/x with an actual C:/.../x"],
+   "origin": {"also": "this file's, not the base text's: entry 1 of 1, the replay's match"},
+   "test_notes": {"case:plugin-root-drive-form": "STORE_PLUGIN_ROOT as the Windows entry writes it only; tagged windows"}
+  },
+  {
+   "id": "W-PATH-2",
+   "title": "Inputs",
+   "status": "probed",
+   "waits_for": ["P-W3"],
+   "tests": ["vector:w_path_1.jsonl", "vector:w_path_3.jsonl", "probe:P-W3"],
+   "test_notes": {
+    "vector:w_path_1.jsonl": "the absolute input forms (W-PATH-1's); relative paths against the call's cwd are w_path_3.jsonl's resolve lines",
+    "vector:w_path_3.jsonl": "the same and resolve lines: C:\\ against C:/, letter case, a trailing separator, a verbatim prefix, and relative inputs read against the cwd, `.` and `..` folded as util::clean_path folds them (never above the root, a drive's X:/ or a UNC share), also before same and inside; MSYS /c/ spellings are never read (decided: Windows runs logged no /c/ reaching a native program), so abs-msys-drive is not absolute and w_path_1.jsonl's msys-drive keeps the spelling as given; resolve refuses (null) a rooted path with no drive (\\x, /x, the MSYS /c/x) and a drive-relative one (C:x): neither is a W-PATH-1 form nor relative to the cwd, and reading them (the cwd's drive, that drive's own current folder, or the cwd joined as a name) would put a Git Bash-style setting in another folder in silence; accepting one later stays compatible"
+   },
+   "today": null,
+   "src": [
+    {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
+    {"at": "plugin/helper/lib/util.pm:300", "has": ["if ($p !~ m{^/}) {"]},
+    {"at": "plugin/helper/lib/sweep.pm:18,37", "has": ["$p =~ m{^/};"]},
+    {"at": "plugin/helper/lib/measure.pm:168-169", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
+    {"at": "plugin/helper/lib/git.pm:147,152", "has": ["util::posix_form($_)", "$top = $t if defined $t && $t =~ m{^/};"]},
+    {"at": "plugin/helper/lib/settings.pm:924-925", "has": ["util::root_form(util::to_bytes($x))"]},
+    {"at": "plugin/helper/lib/skills/wait.pm:139,150", "has": ["$W->{cond_res}{$kind}", "$W->{guard_res}"]}
+   ],
+   "windows": [
+    {
+     "fact": "Git Bash's MSYS layer rewrites arguments that look like paths when it starts a native program",
+     "tag": "D",
+     "from": "general MSYS behaviour, not checked here"
+    }
+   ],
+   "rule": "accept all of the W-PATH-1 forms, plus relative paths against the call's cwd; P-W3 records what arrives through each route (hook, mod, Bash tool); C:\\ and C:/ both arrive in one session (the P-W3 row of PROBES.md: the shell form's CLAUDE_PLUGIN_ROOT and CLAUDE_PROJECT_DIR as C:/..., exec-form args and env, the powershell form's env, the mod's root and the payload's cwd as C:\\...), and the helper writes one form (W-PATH-1); no MSYS /c/ spelling reached a native program in the logged values (a native child of Git Bash got HOME and TEMP in Windows form), which supports the decision that W-PATH-2 reads no /c/ (a later probe run logged /c/ only in the MSYS shells' own values, never in a native program's)",
+   "plan_test": null,
+   "round": "R0b",
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entries 1 and 2 of 2 (the Perl-on-Windows class, a decision; the wait grammar's drive forms, FX-04)",
+    "rule": "this file's, not the base text's: the clause after the semicolon is the P-W3 answer; the rest is the base text's rule"
+   },
+   "also": [
+    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:300 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:178 was those lines; measure.pm:168-169 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:924-925)",
+    "the wait grammar (tests/contract/cli.json, wait.pm:139 and :150; FX-04) reads a drive path in every W-PATH-1 form: `X:` then `/` or `\\`, the verbatim `\\\\?\\X:` included (file:\\\\?\\C:\\x is a file condition, not a bad one), and a UNC path, which holds no colon, as any other path; one alternation and no lookahead, so the native helper reads it with a linear regex engine"
+   ]
+  },
+  {
+   "id": "W-PATH-3",
+   "title": "Absolute and inside-root checks",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:w_path_3.jsonl", "vector:w_root_check.jsonl", "scenario:w-path-3-prune-protected"],
+   "today": "letter case is folded on every OS, for case-insensitive file systems such as macOS's default: a .planning component is a case-folded equality (roots.pm:104 root-in-planning, :140 repo-root-in-planning), and the .git check refuses any component that starts with .git in any case, so .github and .gitX are refused too (roots.pm:139 repo-root-in-git-dir; vector repo_check.jsonl's root docs/.gitX/h pins it); the other prefix checks compare bytes; absoluteness is a leading / in every Perl test (77 lines match m{^/} or m{\\A/} under plugin/helper at 0.1.18, and sweep.pm:22's m{^/.+}, the test of TMPDIR itself in _temp_root, so a drive-spelled TMPDIR is no temp root at all; among them skills/util.pm:506 abs_path, util.pm:300 clean_path, sweep.pm:18 and :37, and git.pm:152, which keeps git's toplevel only when it starts with /; since 0.1.12 git.pm:147 first reads it through util::posix_form, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:924-925), so a drive-form entry is read in its /c/ form under MSYS or Cygwin perl), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling (an accepted Perl-on-Windows limit, W-PATH-2's also); prune's protected-path compare (skills::prune::_text_parts) folds letter case only where the platform's file system folds it by default, darwin, msys, cygwin and MSWin32, as $^O says and never an environment value (_fold_os, skills/prune.pm:398, used at skills/prune.pm:413), so on Linux a protected /Data does not protect /data; it compares folders by device and inode, and a native Windows perl (MSWin32, whose stat gives inode 0) by text alone (_id, skills/prune.pm:434)",
+   "src": [
+    {"at": "plugin/helper/lib/roots.pm:104-104,140", "has": ["'.planning'"]},
+    {"at": "plugin/helper/lib/roots.pm:139", "has": ["/^\\.git/i"]},
+    {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
+    {"at": "plugin/helper/lib/util.pm:300", "has": ["if ($p !~ m{^/}) {"]},
+    {"at": "plugin/helper/lib/settings.pm:924-925", "has": ["my $p = util::root_form(util::to_bytes($x));", "if (!defined $p) { push @invalid, $x; next }"]},
+    {
+     "at": "plugin/helper/lib/sweep.pm:18,22,37",
+     "has": ["return 0 unless defined $p && $p =~ m{^/};", "if (defined $t && $t =~ m{^/.+}) {", "return 0 unless defined $p && !ref $p && $p =~ m{^/};"]
+    },
+    {"at": "plugin/helper/lib/git.pm:152", "has": ["$top = $t if defined $t && $t =~ m{^/};"]},
+    {"at": "plugin/helper/lib/measure.pm:168-176", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "$wt //= git::where($cwd, $left->(2000))->{toplevel}"]},
+    {"at": "plugin/helper/lib/git.pm:147", "has": ["util::posix_form($_)"]},
+    {"at": "plugin/helper/lib/sweep.pm:16-44", "has": ["sub _temp_root"]},
+    {"at": "plugin/helper/lib/skills/prune.pm:398", "has": ["sub _fold_os", "$^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32'"]},
+    {"at": "plugin/helper/lib/skills/prune.pm:413", "has": ["$r = lc $r if _fold_os();"]},
+    {"at": "plugin/helper/lib/skills/prune.pm:434", "has": ["return undef if $^O eq 'MSWin32';"]}
+   ],
+   "windows": [
+    {"fact": "NTFS is case-insensitive by default", "tag": "none"},
+    {
+     "fact": "a native Windows perl's stat reports inode 0, so prune has no folder identity there and compares the protected paths by text; MSYS and Cygwin perls report a file id as the inode",
+     "tag": "D",
+     "from": "perlport (stat on Win32); the _id comment in skills/prune.pm; to verify on the route"
+    }
+   ],
+   "rule": "absolute means /... on unix, and X:/... or //... on Windows after W-PATH-1; prefix checks (unsafe roots, inside-repo, private-path classes) compare case-insensitively on Windows; a root check (root-in-git, inside-repo) reads the root in its W-PATH-2 form first: a drive-form root is never joined to the cwd, and a root that W-PATH-2 cannot read (/c/x, \\x, /x, C:x) makes the check refuse with root-invalid, never pass, and asks no git (seen in AT-E-03#14/3/1, where the Perl helper failed open on a drive-form disposable root inside a work tree); prune's protected-path compare decides by the platform as the Perl helper does: letter case folded on Windows and macOS, bytes elsewhere, and on Windows the text compare where no folder identity is read (the identity source for the native helper on Windows is RW's call, with its security review)",
+   "plan_test": "C:/Users/X/.claude against c:/users/x/.CLAUDE/x",
+   "round": "R0b (the pure path checks, w_path_3); R1 (the root check, w_root_check: slice A ports roots); RW (prune's protected-path compare on Windows: letter case and the identity fallback)",
+   "also": [
+    "macOS needs the same care today: the runner has a nocase-fs case tag",
+    "tests/helper/cases/skills/HT-PR-04-prune-protected (a helper case, no test kind of this file): the text-only compare with _id replaced in a test process (compare.pl's no-ino stub), as a native Windows perl leaves it",
+    "tools/lib/test_contract_platform.py PerlOsBranches (no test kind of this file) runs Perl's own _fold_os, _text_parts and _id (skills/prune.pm:398, :413, :434) under each $^O on this Mac: letter case folded on darwin, msys, cygwin and MSWin32 and kept on linux, and no folder identity on MSWin32 only"
+   ],
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives no today line; read from roots.pm, and the leading-/ tests from skills/util.pm, util.pm, settings.pm, sweep.pm, git.pm and measure.pm (FX-25); prune's compare from skills/prune.pm _fold_os and _id",
+    "round": "this file's, not the base text's: the base text gives no round; the R1 part follows from the rule (a vector that needs a module of a later slice moves to that slice); the RW part is prune's Windows compare",
+    "also": "this file's, not the base text's: entries 2 and 3 of 3 (the HT-PR-04 link and the Perl branch test, each added in a review); entry 1 is the base text's own line",
+    "rule": "this file's, not the base text's: the root-check clause is added here; the rest is the base text's rule; the prune clause keeps the Perl helper's platform split"
+   },
+   "test_notes": {
+    "vector:w_path_3.jsonl": "the absolute and inside lines (inside-base-test is the base text's test); drive and UNC paths are absolute, MSYS /c/ and rooted paths with no drive are not; prefix checks fold letter case on Windows, each character by its one-to-one upper-case form (`ß` stays `ß`, same-sharp-s), and compare bytes on unix; the inside-sweep-* lines are the sweep's temp scope (sweep.pm:16-44): a paths.jsonl entry in W-PATH-1 form under the drive-spelled TMPDIR the replay's env gives is in scope, a sibling and a `..` escape are not (12 empty-sweep R1 records from a Windows replay-perl run, 04-replay-perl-git-bash.log:81-3393, which today's Perl, testing a leading /, sweeps nothing in; the Perl stays as it is, the release's); pure path functions, plat's (R0b's exit; the native __test w_path_3 answers them)",
+    "vector:w_root_check.jsonl": "the guard itself, the root check's refusal: roots.pm check_path on a root under a real temp work tree, spelled C:\\ and C:/, with git's answer canned and its call pinned as roots_guard's check pins it (root-in-git when git says not ignored, ok when ignored, root-unchecked on a timeout, git asked about the root in W-PATH-1 form below the work tree, so a guard that finds no work tree and passes, or hands git another spelling, fails them), and the /c/, rooted and drive-relative spellings refused as root-invalid with no git call; answered by the module that answers roots_guard's check (core's roots, slice A, R1), not by plat, so it is no R0b exit item"
+   },
+   "pending": {
+    "scenario:w-path-3-prune-protected": "RW: a route scenario: prune --protect C:\\Data refuses a root spelled c:\\data\\x, and a protected folder reached by another spelling still refuses with no folder identity; on unix the helper case HT-PR-04 holds the identity fallback (its no-ino steps replace _id in a test process)"
+   }
+  },
+  {
+   "id": "W-PATH-4",
+   "title": "Home",
+   "status": "probed",
+   "waits_for": ["P-W3", "P-W5"],
+   "tests": ["probe:P-W3", "probe:P-W5", "case:missing-home-userprofile"],
+   "today": "util::home is $HOME, else getpwuid; settings use the account home from getpwuid on purpose",
+   "src": [
+    {"at": "plugin/helper/lib/util.pm:140", "has": ["sub home", "$ENV{HOME} // (getpwuid($<))[7]"]},
+    {"at": "plugin/helper/lib/settings.pm:275,292", "has": ["getpwuid"]},
+    {"at": "plugin/hooks/lib/platform.ts:85-88", "has": ["export function windowsHome", "home !== undefined && home !== ''"]}
+   ],
+   "windows": [],
+   "rule": "Windows home = HOME if set and not empty (normalised), else USERPROFILE, as the mod's windowsHome does (plugin/hooks/lib/platform.ts:85-88) and tests/contract/env.json's HOME notes say; the account home for settings = the profile folder from the OS, not an environment variable, keeping today's intent; the mod follows the same rule (W-MOD-3)",
+   "plan_test": null,
+   "round": "R0b",
+   "also": [
+    "unix today keeps an empty HOME as the home (util.pm:140: `$ENV{HOME} // ...` falls through only when HOME is unset); the Windows rule differs from it on purpose: an empty HOME falls through to USERPROFILE, as in the mod",
+    "P-W3 and P-W5: HOME was unset for exec-form, powershell-form and mod-started programs, with USERPROFILE set in Windows form; a native program that Git Bash started got HOME equal to USERPROFILE in Windows form; the MSYS shell's own HOME was /c/... and reached no native program in the logged values; so HOME-else-USERPROFILE gives the profile folder in every form seen"
+   ],
+   "origin": {
+    "waits_for": "this file's, not the base text's: the base text ties no probe to W-PATH-4; P-W3 and P-W5 ask what HOME and USERPROFILE are",
+    "round": "this file's, not the base text's: the base text gives no round",
+    "rule": "this file's, not the base text's: \"and not empty\" is added to the base text's \"HOME if set\", from the mod (platform.ts:85-88) and tests/contract/env.json",
+    "also": "this file's, not the base text's: entries 1 and 2 of 2, unix's empty-HOME behaviour read from util.pm:140; entry 2 is the HOME answer (P-W3 and P-W5)"
+   },
+   "test_notes": {"case:missing-home-userprofile": "the launcher's own use of the home folder (the helper-missing row) only; tagged windows"}
+  },
+  {
+   "id": "W-PATH-5",
+   "title": "Temp folder",
+   "status": "proposed",
+   "waits_for": ["P-W8"],
+   "tests": ["probe:P-W8", "vector:w_path_3.jsonl"],
+   "today": "jobrec.pm hard-codes /private/tmp or /tmp as the base of Claude Code's background-task output files",
+   "src": [{"at": "plugin/helper/lib/jobrec.pm:107", "has": ["/private/tmp"]}],
+   "windows": [
+    {"fact": "Claude Code saves temporary files under %TEMP% on Windows", "tag": "D", "from": "TECH-FACTS.md:936, quoting the docs"},
+    {"fact": "where task output files land on Windows", "tag": "U", "from": "P-W8"}
+   ],
+   "rule": "the base of the task output files on Windows follows P-W8's answer",
+   "plan_test": null,
+   "round": "R0b, checked in RW",
+   "origin": {
+    "rule": "this file's, not the base text's: the base text gives no rule, only the open question P-W8",
+    "round": "this file's, not the base text's: the base text gives no round"
+   },
+   "test_notes": {
+    "vector:w_path_3.jsonl": "the temp-* lines: the prefix check of a task output under %TEMP% spelled another way (W-PATH-3's rule), each pending P-W8, which names the base; today's unix base keys on /tmp/ (jobrec.pm, sweep.pm)"
+   }
+  },
+  {
+   "id": "W-PATH-6",
+   "title": "Long paths",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:w_path_1.jsonl#long", "scenario:w-path-6-long-path"],
+   "test_notes": {
+    "vector:w_path_1.jsonl#long": "the output form only (a long input path written back without \\\\?\\); whether paths over 260 characters work is the scenario's",
+    "scenario:w-path-6-long-path": "a save under a 300-character path (a pinned bucket 24 folders deep), its printed path in the output form, and prev-copy reading it back; runs native from R2 (save-copy, slice B); on Windows meanwhile through the R0b __test kit step (a __test lock_with line whose lock path is over 260 characters); the lock file itself stays short here [I: the scenario has not run on Windows]"
+   },
+   "today": null,
+   "src": [],
+   "windows": [],
+   "rule": "paths over 260 characters must work: use the runtime's long-path support or \\\\?\\ internally, never in output",
+   "plan_test": "a 300-character path",
+   "round": "R0b",
+   "origin": {"round": "this file's, not the base text's: the base text gives no round"}
+  },
+  {
+   "id": "W-PATH-7",
+   "title": "Path patterns in shipped text",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": [
+    "vector:regex-spans/patterns.jsonl#clutter_classes.tmp-path",
+    "vector:regex-spans/patterns.jsonl#private_path_classes.claude-projects",
+    "vector:regex-spans/patterns.jsonl#private_path_classes.other-home",
+    "vector:regex-spans/patterns.jsonl#private_path_classes.probe-tmp"
+   ],
+   "today": "the handoff spec's private-path classes (spec.gen.ts:595-607: claude-projects and claude-jsonl under ~ or $HOME, other-home, probe-tmp) and its tmp-path clutter class (:878: /tmp/, /private/tmp/, /var/folders/, $TMPDIR, scratchpad/, tasks/*.output) are unix forms, except that other-home also matches a backslash Windows home (X:\\Users\\<name>\\, one or two backslashes, upper-case U only)",
+   "src": [{"at": "plugin/hooks/lib/spec.gen.ts:595-607,878", "has": ["/\\\\.claude/projects/", "[U]sers", "/tmp/claude-", "/var/folders/"]}],
+   "windows": [],
+   "rule": "Windows equivalents change the spec, which is model-visible and under F-c; handled with W-TEXT",
+   "plan_test": null,
+   "round": "after the timing call",
+   "owner": "W-TEXT timing call",
+   "origin": {
+    "today": "the base text's line, corrected: other-home also has a backslash Windows form",
+    "round": "this file's, not the base text's: follows W-TEXT (the base text: handled with W-TEXT)"
+   }
+  },
+  {
+   "id": "W-FS-1",
+   "title": "Private files",
+   "status": "proposed",
+   "review_gate": "the security review in RW (W-FS-1)",
+   "waits_for": [],
+   "tests": ["scenario:w-fs-1-acl"],
+   "pending": {
+    "scenario:w-fs-1-acl": "RW: a route-only scenario, written with RW's runner support; the base text's test is icacls output on the route for a fresh root inside and outside the profile, and the ACL rule is RW's"
+   },
+   "today": "umask 077 (17 umask lines and 16 chmod lines in all) gives modes 0600 and 0700",
+   "src": [{"at": "plugin/helper/main.pl:63", "has": ["umask 077"]}],
+   "windows": [
+    {"fact": "modes mean nothing there; access comes from ACLs", "tag": "none"},
+    {
+     "fact": "files under the user profile normally inherit an ACL for the owner, SYSTEM and Administrators only",
+     "tag": "D",
+     "from": "general Windows behaviour; to verify on the route"
+    }
+   ],
+   "rule": "once per root, check that the effective ACL of .watch and the evidence folders gives nothing to Everyone, Users or Authenticated Users; if it does, set an inheritable owner-only ACL and write one row. Security-relevant (evidence copies hold redacted session data): it gets the security review in RW",
+   "plan_test": "icacls output on the route for a fresh root inside and outside the profile",
+   "round": "RW",
+   "also": ["tests/contract/inventory/modes.tsv lists the umask and chmod sites"],
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round; RW from its security review in RW",
+    "also": "this file's, not the base text's: entry 1 of 1, the link to the inventory"
+   }
+  },
+  {
+   "id": "W-FS-2",
+   "title": "Atomic replace",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:w-fs-2-replace-while-open", "scenario:w-fs-2-foreign-reader", "vector:w_fs_2.jsonl"],
+   "test_notes": {
+    "vector:w_fs_2.jsonl": "not a replace: the watch cache's rows.jsonl save rewrites the file in place (cut to the vouched length, new rows appended) and keeps it the same file; when the save changes nothing its mtime may move or not by file system (macOS moves it, NTFS keeps it, inferred and not probed on the PC), which the replay's noop-truncate-mtime rule sets aside; pure of the OS, so it runs on Windows as on unix; answered by the native watch cache's save (watch/cache.pm save today), which slice C (R3) ports, so it is no R0b exit item"
+   },
+   "today": "a temp file (O_EXCL) then rename() over the target: util::write_atomic (util.pm:432-444), watch/io.pm:194 and skills/util.pm:410; watch/export.pm's _write_new (since 0.1.11, RF-10) claims the name by an exclusive create of the target itself, then renames a temp file over that claimed name, so a name that exists (a dangling link too) is refused with `REFUSED: output file exists` (exit 73), never replaced",
+   "src": [
+    {"at": "plugin/helper/lib/util.pm:432-444", "has": ["sub write_atomic"]},
+    {"at": "plugin/helper/lib/watch/io.pm:194", "has": ["rename($tmp, $path)"]},
+    {"at": "plugin/helper/lib/skills/util.pm:410", "has": ["rename($tmp, $path)"]},
+    {"at": "plugin/helper/lib/watch/export.pm:1358-1372", "has": ["O_WRONLY | O_CREAT | O_EXCL", "rename($tmp, $path)"]}
+   ],
+   "windows": [
+    {"fact": "renaming over a file fails while another process has it open without delete sharing", "tag": "D"},
+    {"fact": "Go's os.Rename uses MoveFileEx(REPLACE_EXISTING)", "tag": "D", "from": "panel go.md:38"},
+    {"fact": "a POSIX-semantics rename exists on Windows 10 1607+ NTFS", "tag": "D", "from": "rust.md:54"}
+   ],
+   "rule": "replace with MoveFileEx(REPLACE_EXISTING) or the POSIX-semantics rename; retry on a sharing violation for up to 500 ms; readers open with delete sharing",
+   "plan_test": "replace while a reader holds the file open",
+   "round": "R0b (the replace rule, plat); R3 (w_fs_2: slice C ports the watch cache's save)",
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives no today line; read from util.pm, watch/io.pm, skills/util.pm and watch/export.pm",
+    "round": "this file's, not the base text's: the base text gives no round; the R3 part follows from the rule (a vector that needs a module of a later slice moves to that slice)"
+   }
+  },
+  {
+   "id": "W-FS-3",
+   "title": "Hard links",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:w-fs-3-link-fallback"],
+   "pending": {
+    "scenario:w-fs-3-link-fallback": "RW: a route-only scenario, written with RW's runner support; the base text's test is each link() site's fallback on NTFS and on a FAT-formatted virtual disk on the route"
+   },
+   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:141 has no fallback (the try loop ends, no mismatch copy is kept, settle_mismatch returns undef); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:546 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
+   "src": [
+    {"at": "plugin/helper/lib/copies.pm:141-142", "has": ["link($tmp", "last unless $!{EEXIST}"]},
+    {"at": "plugin/helper/lib/skills/publish.pm:539,546", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
+    {"at": "plugin/helper/lib/skills/export.pm:114,118", "has": ["link($tmp", "die \"export link"]},
+    {"at": "plugin/helper/lib/copies.pm:141", "has": ["link($tmp, $cand)"]}
+   ],
+   "windows": [{"fact": "NTFS supports hard links within one volume; FAT, exFAT and some network shares do not", "tag": "D"}],
+   "rule": "keep each site's existing fallback when the link fails",
+   "plan_test": "on NTFS, and on a FAT-formatted virtual disk on the route",
+   "round": "R0b, checked in RW",
+   "also": [
+    "tests/contract/inventory/links.tsv records each site's fallback",
+    "for RW to decide knowingly: with the rule as written, on FAT, exFAT or a share without hard links the two sites with no fallback silently keep no mismatch copy (copies.pm:141) and fail the export (skills/export.pm:114)"
+   ],
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round",
+    "today": "this file's, not the base text's: the base text's line is \"link() as a no-clobber create\"; the fallbacks are from links.tsv",
+    "also": "this file's, not the base text's: entries 1 and 2 of 2 (the links.tsv link and the note for RW)"
+   }
+  },
+  {
+   "id": "W-FS-4",
+   "title": "Symlinks and junctions",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:w-fs-4-junction"],
+   "pending": {
+    "scenario:w-fs-4-junction": "RW: a route-only scenario, written with RW's runner support; the base text's test is a junction under the handoff root refused where a symlink is refused today"
+   },
+   "today": null,
+   "src": [],
+   "windows": [
+    {"fact": "making symlinks needs Developer Mode or admin rights", "tag": "none"},
+    {"fact": "Go's Lstat does not resolve reparse points", "tag": "D", "from": "panel go.md:72"}
+   ],
+   "rule": "the link checks behind the 46 lstat/-l sites treat both symlinks and junctions (reparse points) as links",
+   "plan_test": "a junction under the handoff root is refused where a symlink is refused today",
+   "round": "R0b, checked in RW",
+   "also": ["tests/contract/inventory/stat.tsv lists the lstat, -l and stat sites"],
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entry 1 of 1, the link to the inventory"
+   }
+  },
+  {
+   "id": "W-FS-5",
+   "title": "File names",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:w_fs_5.jsonl"],
+   "today": "timestamps in file names already avoid colons (%Y-%m-%d_%H-%M-%S)",
+   "src": [{"at": "plugin/helper/lib/util.pm:79", "has": ["%Y-%m-%d_%H-%M-%S"]}],
+   "windows": [
+    {
+     "fact": "Windows forbids < > : \" / \\ | ? *, control characters, a trailing dot or space, and the device names CON, PRN, AUX, NUL, COM1-9 and LPT1-9, with or without an extension",
+     "tag": "D"
+    }
+   ],
+   "rule": "every site that builds a file name from user data (ticket, branch, lane, bucket, handoff stem) escapes these on Windows only, using a reversible percent form (%3A), so unix names do not change",
+   "plan_test": "vectors",
+   "round": "R0a vectors; R0b",
+   "also": ["tests/contract/inventory/names.tsv lists the sites"],
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entry 1 of 1, in part: the base text says the inventory lists the sites; the file name is this file's"
+   }
+  },
+  {
+   "id": "W-FS-6",
+   "title": "Line endings",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:detect_tsv.jsonl#tests/fixtures/summaries/expected.tsv:05-post-main-crlf.txt", "vector:regex-spans/inputs.jsonl#class/abs-path~crlf"],
+   "today": "the helper writes LF only; CRLF inputs behave as with the CRLF fixtures (tests/fixtures/.gitattributes)",
+   "src": [
+    {"at": "tests/fixtures/.gitattributes:3", "has": ["* -text"]},
+    {"at": ".gitattributes:4", "has": ["* text=auto eol=lf"]},
+    {"at": "tools/check:1810-1811", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
+    {"at": "tools/gates:666-668", "has": ["[\"*.exe\", \"binary\"]"]}
+   ],
+   "windows": [
+    {
+     "fact": "the repo's * text=auto eol=lf keeps plugin files LF in a Windows clone, and tools/check tests a core.autocrlf=true clone",
+     "tag": "M",
+     "from": "read in the repo"
+    }
+   ],
+   "rule": "the helper writes LF only; CRLF inputs (handoff files edited on Windows) behave as the Perl helper does with the CRLF fixtures; add *.exe binary to .gitattributes",
+   "plan_test": null,
+   "round": "R0b; the .gitattributes line before the first .exe ships",
+   "also": [
+    "tools/check selftest's autocrlf probe (BH-2)",
+    "the *.exe binary line is not in .gitattributes yet; tools/gates' launcher gate (AT-PK-01) fails when an .exe ships without it"
+   ],
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entries 1 and 2 of 2 (the gate checked in tools/gates)"
+   }
+  },
+  {
+   "id": "W-FS-7",
+   "title": "Devices",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["scenario:w-fs-7-devices", "scenario:w-fs-7-child-null"],
+   "today": "/dev/urandom for random bytes, getpwuid for the account name, and /dev/null for the hook's stderr and stdout (main.pl:91, lib/watchcall.pm:42) and for run children's stderr and stdin (util.pm:604,606, skills/util.pm:543,546, watch/export.pm:345-346)",
+   "src": [
+    {"at": "plugin/helper/lib/util.pm:683", "has": ["/dev/urandom"]},
+    {"at": "plugin/helper/lib/skills/util.pm:616", "has": ["/dev/urandom"]},
+    {"at": "plugin/helper/lib/watch/export.pm:937", "has": ["/dev/urandom"]},
+    {"at": "plugin/helper/lib/nonce.pm:3", "has": ["/dev/urandom"]},
+    {"at": "plugin/helper/lib/watch/export.pm:368", "has": ["getpwuid"]},
+    {"at": "plugin/helper/main.pl:91", "has": ["/dev/null"]},
+    {"at": "plugin/helper/lib/watchcall.pm:42", "has": ["/dev/null"]},
+    {"at": "plugin/helper/lib/util.pm:604,606", "has": ["$devnull"]},
+    {"at": "plugin/helper/lib/skills/util.pm:543,546", "has": ["$devnull"]},
+    {"at": "plugin/helper/lib/watch/export.pm:345-346", "has": ["$devnull"]}
+   ],
+   "windows": [],
+   "rule": "/dev/null and /dev/urandom become NUL and the OS random source; getpwuid becomes the account name from the OS",
+   "plan_test": null,
+   "round": "R0b",
+   "also": ["tests/contract/inventory/devices.tsv lists the /dev/* and getpwuid sites"],
+   "origin": {
+    "today": "this file's, not the base text's: the base text lists the sites but gives no today line; the /dev/null sites read from the code",
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entry 1 of 1, the link to the inventory"
+   },
+   "test_notes": {
+    "scenario:w-fs-7-devices": "every OS: nonce draws distinct (the random source, though Perl's rand() fallback cannot be told apart from outside), the real git's stderr kept off the helper's (util::run, skills::util::run), and the account name from the OS found by the export's identity scan, which withholds that one rows file and only that one (exactly one WITHHELD line, one FILES line naming the five fixed files and rows/ of 1 session, so the other session's rows reach the zip, and one report_withheld row, file_kind rows, reason identity, one zip in $WATCH/reports; the runner's own account check FAILs naming the file for any other identity withholding, a manifest refused for identity, a file of a report zip, the one the REPORT line names or any in $WATCH/reports, that holds a name the OS gives, such a name in the zip's file name, its comment or a member's comment or extra field, or a report that exits 0 with no zip it can read); NOT RUN, decided before the run by the runner's own words alone (tools/lib/export_words.txt: the export's vocabulary and the words of the scenario's reference export, made from the repo's plugin/helper by tools/lib/export_words.py with a stand-in for every name the OS gives, tools/lib/export_names.pm; it writes nothing when that export holds a stand-in, a name the OS gives or a word the repo's text lacks, so no name the OS gives reaches the list), never by the staged plugin and never after the run, where the account name is no word the export keeps (needs account-word: not a word of 4 to 32 characters, or one of the export's own vocabulary words, such as root), is made of hex digits and 8 or fewer long, or is part of a word this scenario's export writes whatever the OS names are (mark of marker_line, sess of the README's session, chain and tags, the hook's dispatch fields the schema drops into the manifest), or a real-name word or the host name is, since the identity scan is a case-folded substring search; runs native from R4 (report, slice E); the null-device half on Windows meanwhile through the R0b __test kit step's __test proc_run lines; on the PC the random source (ProcessPrng) first runs with slice C's nonce draw (hook, R3) and the account name (GetUserNameW) with slice E's export (R4); not reached by either W-FS-7 scenario: the hook's own stderr and stdout redirects to the null device (main.pl:91, stderr; lib/watchcall.pm:42, stdout while the watcher runs), since no call gives them anything to write, and W-HOOK-1's case:hook-exit-0-empty-stderr checks only that a hook's stderr comes out empty at the launcher, so they stay uncovered [I: the scenario has not run on Windows]",
+    "scenario:w-fs-7-child-null": "runs on unix only (it also needs path_prepend stubs): every child of each run routine (util::run, skills::util::run and the export's _run_capture) gets the null device for stdin and stderr: git and hostname stubs log, at each start, whether each is the null device (test -ef /dev/null), and $TMP/children.txt must hold git: stdin null, git: stderr null, hostname: stdin null and hostname: stderr null and no ': stdin other' or ': stderr other' line, so an inherited, empty-pipe or closed stdin and an inherited or closed stderr fail it; no kept stdin may hold the caller's text; runs native from R4 (report, slice E)"
+   }
+  },
+  {
+   "id": "W-HOOK-1",
+   "title": "Exit 0 and empty stderr on every event",
+   "status": "probed",
+   "waits_for": ["P-W1a", "P-W1b"],
+   "tests": ["case:hook-exit-0-empty-stderr", "probe:P-W1a", "probe:P-W1b"],
+   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:142-153, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:337, :344, :387)",
+   "src": [
+    {"at": "src/launcher.tmpl:142-153", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
+    {"at": "src/launcher.tmpl:337-337,344,387", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
+   ],
+   "windows": [],
+   "rule": "exit 0 and empty stderr on every event, whatever the helper does; covered by the shim (Git Bash) or the Windows entry; the hook form is one exec-form entry per event (H2): command ${CLAUDE_PLUGIN_ROOT}/scripts/<name>-store with args [hook, <Event>], the Windows entry <name>-store.exe beside the sh shim: on Windows an extensionless exec command resolved to the .exe beside it, with and without Git on PATH, and no shell sat between claude.exe and the program (the P-W1b row of PROBES.md); on macOS the same entry ran the extensionless sh shim through its #! line as an exec command, with ${CLAUDE_PLUGIN_ROOT} replaced inside command and both args intact (P-W1a, tests/windows/probes/PROBES.md); still open, for the Windows entry's run: a check that Claude Code on Windows replaces ${CLAUDE_PLUGIN_ROOT} inside an exec command (P-W1b showed it replaced in args, and ${CLAUDE_PROJECT_DIR} inside the command)",
+   "plan_test": null,
+   "round": "R0a (sh shim); RW (Windows entry)",
+   "also": [
+    "tests/launcher/shim-suite.sh's crash cases for the sh shim",
+    "the hook forms and their facts are in this item's rule and in PROBES.md",
+    "P-W1a proved on macOS (PROBES.md), so the earlier open question, which fallback if macOS did not run the extensionless shim as an exec command (H1, H4 with an sh-side stand-down, or a require-Git-Bash fallback), does not arise and the spec names no fallback. One point stays open for the Windows entry's run (RW): whether Claude Code on Windows replaces ${CLAUDE_PLUGIN_ROOT} inside an exec command; P-W1b showed it in args only, and PROBES.md's P-W1b Limit gives the entry that would test it (command ${CLAUDE_PLUGIN_ROOT}/ and the kit's stub path)"
+   ],
+   "origin": {
+    "waits_for": "this file's, not the base text's: the base text ties neither P-W1a nor P-W1b to an item; both ask whether a hook form runs at all, which is what W-HOOK-1 needs",
+    "today": "this file's, not the base text's: the base text gives no today line; read from src/launcher.tmpl",
+    "round": "this file's, not the base text's: the base text gives W-HOOK no rounds; the sh shim and launcher cases and RW's Windows entry",
+    "also": "this file's, not the base text's: entries 1 and 3 of 3, the run.sh crash cases and the fallback question, closed by P-W1a with the one Windows point left open; entry 2, the pointer to the hook forms, is the base text's",
+    "rule": "this file's, not the base text's: the hook form clause rests on the P-W1b answer and P-W1a's Mac answer; the rest is the base text's rule"
+   }
+  },
+  {
+   "id": "W-HOOK-2",
+   "title": "Stdin payload unchanged",
+   "status": "probed",
+   "waits_for": ["P-W3"],
+   "tests": ["case:hook-stdin-bytes", "probe:P-W3"],
+   "today": null,
+   "src": [],
+   "windows": [{"fact": "Windows PowerShell 5.1 re-encodes text piped into native programs", "tag": "D", "from": "general PowerShell behaviour; not checked here"}],
+   "rule": "stdin payload bytes reach the helper unchanged, including non-ASCII and payloads up to the largest seen in recordings; a PowerShell form must not pipe the payload",
+   "plan_test": null,
+   "round": "RW",
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives W-HOOK no rounds",
+    "also": "this file's, not the base text's: entry 1 of 1, the stdin answer (P-W3)"
+   },
+   "also": [
+    "P-W3: all 59 stdin files (30 git-bash, 29 no-git-bash) are valid UTF-8 with no 3f; each forms and mod payload holds the bytes c3 a9 e4 b8 ad once; the powershell form's own read and a native child it started got the same bytes; so the entry and the helper read stdin as raw bytes and decode UTF-8 themselves: no console code page, no CRLF translation, no Ctrl-Z end (case:hook-stdin-bytes, tests/launcher/SPEC.md HOOK-3)"
+   ]
+  },
+  {
+   "id": "W-HOOK-3",
+   "title": "Start-up within budget",
+   "status": "probed",
+   "waits_for": ["P-W4"],
+   "tests": ["probe:P-W4"],
+   "today": "the tightest hooks are StopFailure and PermissionDenied (2 s) and SubagentStop (3 s); the others allow 5 s (PreCompact, SessionStart, SessionEnd), 8 s (Stop) and 15 s (PostCompact)",
+   "src": [
+    {
+     "at": "src/hooks.json:7,14,22,29,36,43,50,57",
+     "has": [
+      "hook PreCompact\", \"timeout\": 5",
+      "hook PostCompact\", \"timeout\": 15",
+      "hook SessionStart\", \"timeout\": 5",
+      "hook SessionEnd\", \"timeout\": 5",
+      "hook Stop\", \"timeout\": 8",
+      "hook SubagentStop\", \"timeout\": 3",
+      "hook StopFailure\", \"timeout\": 2",
+      "hook PermissionDenied\", \"timeout\": 2"
+     ]
+    }
+   ],
+   "windows": [],
+   "rule": "start-up within each hook's budget; on the route, measure cold start (first run after install, with Defender) and warm start for each form, PowerShell's own start included",
+   "plan_test": null,
+   "round": "RW",
+   "origin": {
+    "today": "this file's, not the base text's: the base text gives no today line; all eight timeouts read from src/hooks.json",
+    "round": "this file's, not the base text's: the base text gives W-HOOK no rounds",
+    "also": "this file's, not the base text's: entry 1 of 1, the start times (P-W4)"
+   },
+   "also": [
+    "P-W4 (a fast PC with antivirus, Smart App Control and Mark-of-the-Web off): PowerShell -File reached its first script line in about 116-125 ms; -Command with a preamble like the probes' in about 155 ms alone and 183-210 ms with 6-7 hooks at once; PowerShell starting PowerShell about 266-313 ms; the x64 helper exe 12-15 ms around a PowerShell & call; Git Bash adds about 35 ms before its child. The first run with Defender on and a fresh kit is not measured (P-W10)"
+   ]
+  },
+  {
+   "id": "W-HOOK-4",
+   "title": "One run per event",
+   "status": "decided",
+   "waits_for": ["P-W2"],
+   "tests": ["probe:P-W2"],
+   "today": null,
+   "src": [],
+   "windows": [],
+   "rule": "no form may run twice on any platform; H4's pair (a shell-form and a powershell-form entry per event) is refused: on Windows with Git for Windows in its default folder both entries ran, with Git on PATH and off it, so the helper would run twice per event (the P-W2 row of PROBES.md); no PATH change and no $env:OS -eq 'Windows_NT' guard can be the stand-down, because Claude Code ran the shell form under Git Bash with Git off PATH and $env:OS is Windows_NT on every Windows run; the one entry per event is H2 (W-HOOK-1, which P-W1a confirmed on macOS)",
+   "plan_test": null,
+   "round": "RW",
+   "origin": {
+    "round": "this file's, not the base text's: the base text gives W-HOOK no rounds",
+    "rule": "this file's, not the base text's: the H4 clause rests on the P-W2 answer; the first sentence is the base text's rule"
+   },
+   "decided_by": "on P-W2 (probe run 20261101T120035Z): H4's pair is refused; the H2 entry it picks is W-HOOK-1's, which P-W1a confirmed on macOS"
+  },
+  {
+   "id": "W-HOOK-5",
+   "title": "How ${CLAUDE_PLUGIN_ROOT} arrives",
+   "status": "probed",
+   "waits_for": ["P-W3"],
+   "tests": ["case:plugin-root-drive-form", "vector:w_path_1.jsonl", "probe:P-W3"],
+   "test_notes": {"vector:w_path_1.jsonl": "the helper's normalisation of C:/... input; it does not show how ${CLAUDE_PLUGIN_ROOT} arrives"},
+   "today": null,
+   "src": [],
+   "windows": [
+    {
+     "fact": "Claude Code 2.1.316 gave ${CLAUDE_PLUGIN_ROOT} as C:/... to shell-form hooks under Git Bash, and as C:\\... in exec-form args and env, in the powershell form's env and as the mod's root (the plugin folder was given as C:\\...; whether a folder given as C:/ stays C:/ is not probed); the payload's cwd is C:\\...",
+     "tag": "M",
+     "from": "probe run 20261101T120035Z: git-bash/hooks/sh-SessionStart-354.txt (env_CLAUDE_PLUGIN_ROOT), exec-exe-SessionStart-10236.txt:14, mod-exe-session.start-6348.txt:14 (P-W1b, P-W3)"
+    }
+   ],
+   "rule": "the helper accepts it (W-PATH-2); a powershell-form hook line (only a fallback form, W-HOOK-1) names the root as $env:CLAUDE_PLUGIN_ROOT outside single quotes (bare or in double quotes), never '${CLAUDE_PLUGIN_ROOT}' inside single quotes: Claude Code rewrote ${CLAUDE_PLUGIN_ROOT} in a powershell-form hook command to ${env:CLAUDE_PLUGIN_ROOT}, which single quotes kept literal, while a double-quoted $env: value expanded (the P-W3 row of PROBES.md; hook records only, so it says nothing of skill text, W-TEXT)",
+   "plan_test": null,
+   "round": "RW",
+   "origin": {
+    "waits_for": "this file's, not the base text's: the base text names no probe for W-HOOK-5; P-W3 records what arrives",
+    "round": "this file's, not the base text's: the base text gives W-HOOK no rounds",
+    "rule": "this file's, not the base text's: the powershell-form clause is the P-W3 answer; the first part is the base text's rule"
+   }
+  },
+  {
+   "id": "W-MOD-1",
+   "title": "Helper argv",
+   "status": "probed",
+   "waits_for": ["P-W5"],
+   "tests": ["probe:P-W5"],
+   "today": "launcherPath(root, name) = root + '/scripts/' + name + '-store', passed as argv[0] to $.process.run, which uses no shell",
+   "src": [
+    {"at": "plugin/hooks/lib/deps.ts:194-195", "has": ["launcherPath", "'-store'"]},
+    {"at": "plugin/hooks/lib/platform.ts:91", "has": ["export async function gitBash"]},
+    {"at": "plugin/hooks/lib/platform.ts:104", "has": ["export async function helperArgv"]},
+    {"at": "plugin/hooks/lib/helper.ts:15-20", "has": ["if (WINDOWS_ROUTING)", "d.run([d.helper, ...args]"]}
+   ],
+   "windows": [{"fact": "the mod API types have no platform field", "tag": "none", "from": "d.ts 2.1.304"}],
+   "rule": "unix unchanged; Windows: [<root>/scripts/<name>-store.exe, ...]: P-W5 showed $.process.run starting a program named with and without .exe (the P-W5 row of PROBES.md), and the mod names the .exe; the mod never starts the helper through Git Bash (no [bash.exe, <shim>, ...] argv: W-PROC-4), so on Windows a start is the .exe or the existing helper-missing path; Windows is detected from $.env.get('OS') === 'Windows_NT' or a drive-letter $.plugin.root; a start that fails throws a HooksError, which the mod catches and reads as the helper-missing path",
+   "plan_test": "U-layer cases with fake env for 6 platform cases; the macOS and Linux argv stay byte-identical to launcherPath",
+   "round": "R0a writes and tests the code with the Windows branches off (the mod's unit cases); RW turns them on after P-W5",
+   "also": [
+    "plan_test's cases are in plugin/tests/unit/platform.test.ts (W-MOD-1 helperArgv), built dormant behind WINDOWS_ROUTING (plugin/hooks/lib/platform.ts)",
+    "the mod names the .exe though P-W5 started a program named without it too: which image an extensionless path resolves to when a text file of that name sits beside the .exe is inferred, not logged (the P-W5 row of PROBES.md), and the mod already knows it is on Windows",
+    "the dormant code predates P-W5: plugin/hooks/lib/platform.ts's helperArgv (platform.ts:104) still returns [<bash>, <launcher>] while EXE_STARTS is false, through gitBash() (platform.ts:91), and plugin/tests/unit/platform.test.ts has a case for it; when RW turns WINDOWS_ROUTING on, EXE_STARTS is on with it and that branch and its case go (the rule above). Where a mod call ever has to start bash itself (none does), it names it by its full path (CLAUDE_CODE_GIT_BASH_PATH, then C:/Program Files/Git/bin/bash.exe): $.process.run refused a bare bash.exe with Git off PATH (ENOENT, not found or in an unsafe location, the P-W5 row), and Git's bin\\bash.exe is a wrapper that starts a separate usr\\bin\\bash.exe (shps-SessionStart-1852.txt:105-106), so a pid recorded for it is the wrapper's"
+   ],
+   "origin": {
+    "windows": "this file's, not the base text's: the source d.ts 2.1.304 is this file's; the base text states the fact without one",
+    "also": "this file's, not the base text's: entries 1, 2 and 3 of 3, where the unit cases are; entry 2 is the .exe choice; entry 3 is the dormant bash branch and the full-path rule for bash (from the P-W5 row)",
+    "rule": "this file's, not the base text's: the Windows argv is the P-W5 answer: the base text's \"once P-W5 shows\" and its Git Bash fallback give way to the .exe alone (W-PROC-4); the rest is the base text's rule"
+   }
+  },
+  {
+   "id": "W-MOD-2",
+   "title": "Absolute paths",
+   "status": "proposed",
+   "waits_for": ["P-W5"],
+   "tests": ["vector:w_path_1.jsonl", "probe:P-W5"],
+   "test_notes": {
+    "vector:w_path_1.jsonl": "the helper's output forms, which the mod must accept; the mod's own check (helper.ts:77, isAbsolute in platform.ts) is tested by the mod's unit cases (plugin/tests/unit/platform.test.ts, W-MOD-2), not by this file"
+   },
+   "today": "helper.ts keeps watch only if it starts with /",
+   "src": [{"at": "plugin/hooks/lib/helper.ts:77", "has": ["isAbsolute(j.watch)"]}, {"at": "plugin/hooks/lib/platform.ts:68", "has": ["startsWith('/')"]}],
+   "windows": [],
+   "rule": "accept the W-PATH-1 Windows form too",
+   "plan_test": null,
+   "round": "R0a (branch off); RW",
+   "also": ["the mod's unit cases in plugin/tests/unit/platform.test.ts (W-MOD-2)"],
+   "origin": {"also": "this file's, not the base text's: entry 1 of 1, where the unit cases are"}
+  },
+  {
+   "id": "W-MOD-3",
+   "title": "Home",
+   "status": "probed",
+   "waits_for": ["P-W5"],
+   "tests": ["probe:P-W5"],
+   "today": "deps.ts reads HOME only, and config.ts and handoff-turn.ts expand and abbreviate ~ with it",
+   "src": [
+    {"at": "plugin/hooks/lib/deps.ts:928,930,1151", "has": ["$.env.get('HOME')"]},
+    {"at": "plugin/hooks/lib/platform.ts:85", "has": ["export function windowsHome"]},
+    {"at": "plugin/hooks/lib/platform.ts:77", "has": ["export function underHome"]},
+    {"at": "plugin/hooks/lib/config.ts:462", "has": ["'~'"]},
+    {"at": "plugin/hooks/lib/handoff-turn.ts:573", "has": ["'~' + path.slice"]}
+   ],
+   "windows": [],
+   "rule": "W-PATH-4 (HOME when set and not empty, else USERPROFILE), with the ~ prefix compared case-insensitively on Windows",
+   "plan_test": null,
+   "round": "R0a (branch off); RW",
+   "also": ["the mod's unit cases in plugin/tests/unit/platform.test.ts (W-MOD-3)"],
+   "origin": {
+    "also": "this file's, not the base text's: entry 1 of 1, where the unit cases are",
+    "rule": "this file's, not the base text's: the bracket restates W-PATH-4's rule as the mod's windowsHome has it (platform.ts:85); the base text's rule is \"W-PATH-4\" plus the ~ prefix"
+   }
+  },
+  {
+   "id": "W-TEXT",
+   "title": "Model-visible text on Windows without Git Bash",
+   "status": "proposed",
+   "waits_for": ["P-W3"],
+   "tests": ["probe:P-W3"],
+   "today": "the four skills that call the helper (resume, report, handoff, status) tell the model to type \"${CLAUDE_PLUGIN_ROOT}/scripts/<name>-store\" as the first word of a Bash command; ctx::store_cmd() and deps.ts storeWord build the same word for resume blocks",
+   "src": [
+    {"at": "src/skills/resume/SKILL.md:11", "has": ["\"${CLAUDE_PLUGIN_ROOT}/scripts/{{plugin}}-store\""]},
+    {"at": "src/skills/report/SKILL.md:10", "has": ["\"${CLAUDE_PLUGIN_ROOT}/scripts/{{plugin}}-store\""]},
+    {"at": "src/skills/handoff/SKILL.md:11", "has": ["\"${CLAUDE_PLUGIN_ROOT}/scripts/{{plugin}}-store\""]},
+    {"at": "src/skills/status/SKILL.md:8", "has": ["\"${CLAUDE_PLUGIN_ROOT}/scripts/{{plugin}}-store\""]},
+    {"at": "plugin/helper/lib/ctx.pm:51", "has": ["sub store_cmd"]},
+    {"at": "plugin/hooks/lib/deps.ts:204", "has": ["export function storeWord"]}
+   ],
+   "windows": [
+    {
+     "fact": "without Git Bash the model has only the PowerShell tool, where this line is a parse error (PowerShell needs & \"...\"), and the sh shim cannot run",
+     "tag": "I"
+    }
+   ],
+   "rule": "a Windows form such as & \"<root>/scripts/<name>-store.exe\" ..., plus a way for the text to say which form to use for the tool the model has; W-PATH-7's path patterns belong to the same change. Until the timing call, Windows without Git Bash gets working hooks and mod calls after RW, but skill commands that work only through the Bash tool; two things a Windows form of these texts rests on are not probed: how ${CLAUDE_PLUGIN_ROOT} reaches skill text on Windows (Claude Code substitutes it there, tests/contract/env.json; no skill or Bash-tool session ran in the probe session, the bashtool row of P-W3 is open) and whether the model's PowerShell tool has CLAUDE_PLUGIN_ROOT in its environment at all, so W-TEXT names no PowerShell spelling of the root yet (pending P-W3's bashtool row and a PowerShell-tool session, which the probe list does not hold yet); the $env: rule of W-HOOK-5 comes from hook records and does not carry over to model-visible text",
+   "plan_test": null,
+   "round": "after the timing call",
+   "owner": "shipped texts under the F-c freeze: the change waits for the timing call",
+   "also": ["tools/gates' call-form gate (AT-PK-02) checks today's command word"],
+   "origin": {
+    "waits_for": "this file's, not the base text's: the base text names no probe for W-TEXT; P-W3 covers the Bash-tool route",
+    "also": "this file's, not the base text's: entry 1 of 1, the gate link (AT-PK-02 in tools/gates)",
+    "rule": "this file's, not the base text's: the clause after the semicolon (what is not probed for skill text) is from the P-W3 row; the rest is the base text's rule"
+   }
+  },
+  {
+   "id": "W-TIME",
+   "title": "Time zones",
+   "status": "proposed",
+   "waits_for": [],
+   "tests": ["vector:stamp_spec.jsonl", "vector:w_proc_1.jsonl", "vector:w_proc_1.jsonl#gmt-3:case-zone", "vector:stamp_spec.jsonl#edge:Etc/GMT-3:1792580712"],
+   "today": "the per-case tz tests set TZ to IANA names (New York, Kolkata, UTC; AT-TS-03-core-stamp); almost every other helper case runs under Etc/GMT-3, the IANA Etc zone whose name has the POSIX-inverted sign (UTC+3): run.pl passes a case's tz to the helper as TZ, UTC when the case names none",
+   "src": [
+    {"at": "tests/helper/cases/core/AT-TS-03-core-stamp/case.json:18", "has": ["\"America/New_York\", \"Asia/Kolkata\", \"UTC\""]},
+    {"at": "tests/helper/run.pl:2978", "has": ["$e{TZ} = $st->{tz} // $case->{tz} // 'UTC'"]}
+   ],
+   "windows": [
+    {"fact": "Windows' own TZ format differs", "tag": "none"},
+    {"fact": "Go embeds the time-zone data for about 450 KB", "tag": "D", "from": "panel go.md:37"},
+    {"fact": "jiff bundles the time-zone data on Windows", "tag": "D", "from": "rust.md:29"}
+   ],
+   "rule": "the native helper honours an IANA TZ on every OS, with time-zone data built in on Windows; otherwise it uses the OS zone",
+   "plan_test": "the 3 zones plus DST edges on the route",
+   "round": "R0b; the 3 zones plus DST edges on the route in RW",
+   "also": [
+    "golden records carry TZ=Etc/GMT-3 (the default case zone), so the native helper's built-in zone data must read Etc/GMT-3 with its inverted sign: w_proc_1.jsonl#gmt-3:case-zone and stamp_spec.jsonl's edge:Etc/GMT-3:1792580712 pin it; both are checked against Perl here",
+    "The probe session left stamp_spec and w_proc_1 out on Windows, as the W-TIME pin is not set, so it is not R0b's Windows proof; it measured H-9: MSYS Perl writes +0000 under an IANA zone (replay-perl's three AT-TS-03 records, perl-suite case 109)"
+   ],
+   "origin": {
+    "today": "the base text's line, extended: AT-TS-03's case and the Etc/GMT-3 default are this file's, read from tests/helper",
+    "round": "this file's, not the base text's: the base text gives no round",
+    "also": "this file's, not the base text's: entries 1 and 2 of 2, the Etc/GMT-3 lines, read from tests/helper and tests/vectors; entry 2 is the W-TIME note"
+   },
+   "test_notes": {
+    "vector:w_proc_1.jsonl#gmt-3:case-zone": "Etc/GMT-3, the default case zone, whose POSIX-inverted name means UTC+3: the start-time text at the golden scenarios' now; vector:stamp_spec.jsonl#edge:Etc/GMT-3:1792580712 gives the same instant as util::stamp prints it, +0300",
+    "vector:stamp_spec.jsonl#edge:Etc/GMT-3:1792580712": "Etc/GMT-3 as util::stamp prints it: the same instant as w_proc_1.jsonl#gmt-3:case-zone, +0300 (the inverted sign); checked against Perl by tools/vectors-gen --check"
+   }
+  },
+  {
+   "id": "W-ENC",
+   "title": "Argv, environment and stdout encoding",
+   "status": "probed",
+   "waits_for": ["P-W3"],
+   "tests": [
+    "case:argv-non-ascii",
+    "case:hook-stdin-bytes",
+    "probe:P-W3",
+    "case:hook-stdout-bytes",
+    "vector:w_enc_paths.jsonl",
+    "vector:w_enc.jsonl",
+    "scenario:w-enc-cache-bar-ascii"
+   ],
+   "today": "unix, by parser (tests/contract/cli.json): a getopt-parser subcommand (one that runs through skills::cli::main) decodes each argument from UTF-8 once (skills::util::text) and keeps it as its bytes when it is not UTF-8 (skills/util.pm:25-30, cli.pm:37); an args-parser subcommand (args::parse, run by args::main, args.pm:43-55) and the event and manual parsers (hook; watch, report) decode no argument on entry: argv stays raw bytes, so lengths and substr count bytes (cmd/sweep.pl:20 cuts the sid's first 8 bytes); environment values are used as bytes, or decoded the same way through skills::util::env (skills/util.pm:57); nothing is ever replaced by U+FFFD; cache --bar draws its meter in ASCII with --ascii, under a locale that names no UTF-8 (the first set of LC_ALL, LC_CTYPE and LANG) and under an MSYS perl outside Windows Terminal (no WT_SESSION), cache.pl:51-52",
+   "src": [
+    {"at": "plugin/helper/lib/skills/util.pm:25-30", "has": ["sub text", "utf8::decode($c) ? $c : $s"]},
+    {"at": "plugin/helper/lib/skills/cli.pm:37", "has": ["skills::util::text($_)"]},
+    {"at": "plugin/helper/lib/args.pm:43-45", "has": ["sub main", "my $code = eval { $run->(@argv) }"]},
+    {"at": "plugin/helper/cmd/sweep.pl:20", "has": ["substr($sid, 0, 8)"]},
+    {"at": "plugin/helper/lib/skills/util.pm:57", "has": ["sub env", "text($ENV{$k})"]},
+    {"at": "plugin/helper/lib/args.pm:43-55", "has": ["sub main", "return $code;"]},
+    {"at": "plugin/helper/cmd/cache.pl:51-52", "has": ["@ENV{qw(LC_ALL LC_CTYPE LANG)}", "$^O eq 'msys' && !defined $ENV{WT_SESSION}"]}
+   ],
+   "windows": [
+    {"fact": "Windows argv and environment are UTF-16, and the runtime converts them to UTF-8", "tag": "none"},
+    {
+     "fact": "Windows Terminal sets WT_SESSION in the shells it starts; the console host sets nothing, and its default fonts may lack the meter's block characters",
+     "tag": "D",
+     "from": "Windows Terminal documentation; to verify on the route"
+    }
+   ],
+   "rule": "Windows: argv and the environment are read as OS strings and converted to UTF-8 lossily, a lone surrogate becoming U+FFFD; no argument or variable ever makes the helper fail; stdout is written as bytes: no CRLF translation, no console code page. unix: argv and environment values are bytes and are never converted lossily, per parser as tests/contract/cli.json gives it: a getopt-parser subcommand decodes an argument as UTF-8 where it is valid (laxly, as Perl's decoder is) and keeps its bytes where it is not (cli.json's parser getopt decode fact); an args-, event- or manual-parser subcommand keeps every argument as its bytes, with no decode (cli.json gives parser args no decode fact), as the Perl helper does today; a path from the environment (HOME, TMPDIR, STORE_*) is used as the bytes it is; on Windows the command line is split by the MSVC 2008-and-later rules, as Rust's std splits GetCommandLineW (tests/vectors/w_enc.jsonl), argv[0] with no escapes, and argv[0] is the command as the caller wrote it, which under H2 has no .exe (the P-W1b row of PROBES.md): a program takes its own path from the OS, never from argv[0]; cache --bar on Windows draws ASCII unless WT_SESSION is set, as MSYS Perl decides it, the --ascii and locale rules as on unix",
+   "plan_test": "non-ASCII and emoji argv; a non-ASCII hook payload",
+   "round": "R0b; R3 (w_enc_paths: slice D ports the skills resolution); RW",
+   "also": [
+    "tests/contract/cli.json, parser getopt: an argument that is not UTF-8 is kept as its bytes (C0 AF and FF stay two and one bytes); tests/launcher/SPEC.md CMD-3 passes such bytes through the entry on unix",
+    "Rust: read both with std::env::args_os and var_os on every OS, never args, vars or var: args() and vars() panic on a value that is not valid Unicode (a lone surrogate on Windows, bytes that are not UTF-8 on unix) and var() returns an error; then convert lossily on Windows only. From the Rust std documentation, not run on Windows",
+    "the base text's \"the runtime converts them to UTF-8\" describes Go's runtime; Rust's std does not convert by itself (the entry above)",
+    "a panic there would also break W-HOOK-1 (exit 0, empty stderr)",
+    "Paths are bytes inside the helper on every OS (W-ENC's byte-path form, native plat::fs::path): on unix the OS's bytes both ways, never converted; on Windows a byte path is decoded as UTF-8 (an invalid sequence U+FFFD, the same lossy rule as argv and the environment) and each / is written \\, and an OS path's text comes back as UTF-8 in W-PATH-1's form, with no \\\\?\\ prefix (std adds it itself past MAX_PATH, W-PATH-6). No byte path makes the conversion fail: path() passes such names through, and W-FS-5's call sites escape names built from user data. Win32 then reads a device name (NUL, CON, COM1...) as the device, a : as a stream, and drops a trailing dot or space; the other characters W-FS-5 forbids fail at the file call with the OS's error. MSYS Perl maps them instead (Cygwin's private-use characters [I]), so the two helpers can name different files there. Tests: native plat/fs.rs w_enc_windows_os_text (every OS), and the kit's native-test step, tools/native-test-check non-ascii-path and argv-non-ascii",
+    "tools/lib/test_contract_platform.py PerlOsBranches (no test kind of this file) runs cache.pl's own bar_opts (cache.pl:51-52) under each $^O on this Mac: under a UTF-8 locale the meter is ASCII on msys with no WT_SESSION, and only there"
+   ],
+   "origin": {
+    "waits_for": "this file's, not the base text's: the base text names no probe for W-ENC; P-W3 records argv and stdin bytes",
+    "round": "this file's, not the base text's: the base text gives no round; the R3 part follows from the rule (a vector that needs a module of a later slice moves to that slice)",
+    "rule": "this file's, not the base text's: the scoping: the base text's [proposed] U+FFFD line and its stdout line are Windows rules; the unix half is read from the Perl helper and tests/contract/cli.json; the command-line clause is the P-W1b answer and the MSVC rules; the cache --bar clause keeps MSYS Perl's WT_SESSION test",
+    "today": "this file's, not the base text's: the base text gives no today line; read from skills/util.pm, skills/cli.pm, args.pm and the cmd/*.pl entries; cache --bar's ASCII choice from cmd/cache.pl",
+    "also": "this file's, not the base text's: entries 1, 2, 3, 4, 5 and 6 of 6 (the Rust std note from its documentation; the cli.json and SPEC.md links; the byte-path form the native code builds; the Perl branch test, a review fix)"
+   },
+   "test_notes": {
+    "case:hook-stdout-bytes": "stdout bytes through the entry (no CRLF translation); runs against both entries",
+    "vector:w_enc_paths.jsonl": "path names keep their bytes through a real-path resolution (the one inventory and the other skills subcommands use): case 170 on Windows, where skills::util::abs_path hands Cwd::abs_path characters, which Cwd's pure-Perl fast_abs_path encodes twice (reproduced on the Mac; that MSYS Perl uses fast_abs_path is [I] until the PC one-off prints `fast`); on the Mac's XS Cwd Perl gives the lines' answers; answered by the native resolution of the skills subcommands (skills::util::abs_path today: ~ expanded, a relative path joined to the cwd, then the real path, the path as given when that fails), which slice D (R3) ports, so it is no R0b exit item; the byte-path form under it is plat's (R0b)",
+    "vector:w_enc.jsonl": "the command-line reading on Windows only: the runner starts the program with the line's text as its command line (INDEX.tsv twin process, tests/vectors/README.md); no Windows run yet"
+   },
+   "pending": {
+    "scenario:w-enc-cache-bar-ascii": "RW: a route scenario: cache --bar --sid S with no WT_SESSION prints the ASCII meter and with WT_SESSION set the block one, both under a UTF-8 locale"
+   }
+  },
+  {
+   "id": "W-DIST",
+   "title": "Shipping on Windows",
+   "status": "proposed",
+   "waits_for": ["P-W4", "P-W10"],
+   "tests": ["probe:P-W10", "probe:P-W4"],
+   "today": null,
+   "src": [],
+   "windows": [
+    {
+     "fact": "Smart App Control may block unsigned programs, with no way to bypass it for individual apps",
+     "tag": "D",
+     "from": "support.microsoft.com/kb/5008908, via panel distribution.md:77"
+    },
+    {"fact": "whether files from a git clone, which carry no Mark-of-the-Web, are checked", "tag": "U", "from": "P-W10"},
+    {"fact": "Windows antivirus flagging Go binaries is a common occurrence and almost always a false positive, per Go's FAQ", "tag": "D"}
+   ],
+   "rule": "targets windows-amd64 and windows-arm64 (store-windows-<arch>.exe), plus the Windows entry scripts/<name>-store.exe; a machine runs its own arch's helper: on the x64 PC the arm64 build failed at once (not a valid application for this OS platform) while the amd64 build started in 12-15 ms (the P-W4 and P-W10 rows of PROBES.md); an amd64 build on ARM64 Windows would run under emulation (slower, not measured: no ARM64 PC was probed), so a wrong pick is not always a start failure, and the kit, a test build and a release carry the machine's native arch, which the entry picks (TGT-1)",
+   "plan_test": null,
+   "round": "RW",
+   "owner": "Authenticode signing is a decision to make before the first release with Windows binaries",
+   "origin": {
+    "waits_for": "this file's, not the base text's: P-W4 (the base text ties P-W10 only); it measures the first run with Defender",
+    "round": "this file's, not the base text's: the base text gives no round",
+    "rule": "this file's, not the base text's: the arch clause is the P-W4 and P-W10 answer; the rest is the base text's rule"
+   }
+  }
+ ]
+}

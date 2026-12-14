@@ -1,0 +1,33 @@
+{
+ "id": "targets-seam-needs-test-mode",
+ "spec": [
+  "TGT-2",
+  "SEAM-1"
+ ],
+ "tags": [
+  "sh",
+  "native-target"
+ ],
+ "note": "without test mode the seam is ignored: a copy of the sh shim whose generated table routes ident runs the native helper for this machine's real platform (a FreeBSD seam would give platform); this machine must be a native target (tag native-target: NOT RUN elsewhere, as run.sh's targets-seam-ignored skips)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_UNAME": "FreeBSD 14.1-RELEASE amd64"
+   },
+   "routing": "ident",
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

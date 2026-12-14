@@ -1,0 +1,70 @@
+{
+ "id": "pf-unset-values",
+ "note": "port fix PF-8 (small flaw 4; port-only): one rule for a value that counts as not given, in every parser: '' or a value that starts with `${` (an unfilled placeholder), which is the getopt rule (skills::util::unset_value). Perl's args parsers take only '' and `${user_config.` as unset (settings.pm _unset), so `status --keep-days '${foo}'` reads `${foo}` as a value and notes `disposable_keep_days: not a number, default used`; the native helper takes the flag as unset and prints no such note (known red). `log --log-dir '${foo}'` writes under the default log folder on both sides since 0.1.11's RF-2 (46a803dd: a relative root is root-invalid and never joined to the cwd), so that caller no longer tells the two rules apart",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  }
+ ],
+ "callers": [
+  {
+   "name": "log",
+   "cwd": "$TMP/work",
+   "argv": [
+    "log",
+    "--sid",
+    "$SID",
+    "--log-dir",
+    "${foo}",
+    "--json",
+    "{\"ev\":\"pf_unset_probe\"}"
+   ]
+  },
+  {
+   "name": "status",
+   "cwd": "$TMP/work",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID",
+    "--keep-days",
+    "${foo}"
+   ]
+  }
+ ],
+ "expect": {
+  "files": [
+   {
+    "path": "$TMP/work/${foo}",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID.jsonl",
+    "contains": [
+     "pf_unset_probe"
+    ]
+   }
+  ],
+  "callers": {
+   "status": {
+    "stdout_lacks_re": "disposable_keep_days: not a number"
+   }
+  }
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-8 (cli.json port_fixes; port-only): Perl's args rule takes `${foo}` as a --keep-days value and notes it is not a number",
+   "fails": [
+    "^caller status: stdout b'.*' matches 'disposable_keep_days: not a number', which it must not$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-8 (cli.json port_fixes; port-only): Perl's args rule takes `${foo}` as a --keep-days value and notes it is not a number [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^caller status: stdout b'.*' matches 'disposable_keep_days: not a number', which it must not$"
+   ]
+  }
+ }
+}

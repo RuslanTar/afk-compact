@@ -1,0 +1,65 @@
+{
+ "id": "pf-cw1-skills-no-sid",
+ "note": "port fix PF-11 (CW-1), the skills' side (ship-cw1's ctx.pm placeholder_sid and resolve_sid): begin, locate and pin take an unset --sid ('' or `${...}`), a placeholder id (`anon-*`, `unknown`, `smoke`) or a bare `CLAUDE_*` name as no --sid. With no per-process record (none here), begin uses a fresh `anon-<16 hex>` token marked `degraded (no-session-id)`, never the given placeholder, and pin refuses `REFUSED: no-session` (exit 3). Before the 0.1.11 merge R0a's Perl took a given `anon-<16 hex>` as the session id; it passes under Perl since the merge (PF-11 perl_has 2150935b)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$ROOT/work/general/x.md",
+   "text": "# x\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "begin_empty",
+   "argv": [
+    "begin",
+    "--sid",
+    "",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work"
+  },
+  {
+   "name": "begin_placeholder",
+   "argv": [
+    "begin",
+    "--sid",
+    "anon-0123456789abcdef",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work"
+  },
+  {
+   "name": "pin_empty",
+   "argv": [
+    "pin",
+    "--sid",
+    "",
+    "--resumed-from",
+    "$ROOT/work/general/x.md"
+   ],
+   "cwd": "$TMP/work"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "begin_empty": {
+    "stdout_re": "(?=[\\s\\S]*\"id\":\"anon-[0-9a-f]{16}\")(?=[\\s\\S]*\"identity\":\"degraded \\(no-session-id\\)\")"
+   },
+   "begin_placeholder": {
+    "stdout_re": "(?=[\\s\\S]*\"id\":\"anon-[0-9a-f]{16}\")(?=[\\s\\S]*\"identity\":\"degraded \\(no-session-id\\)\")",
+    "stdout_lacks_re": "anon-0123456789abcdef"
+   },
+   "pin_empty": {
+    "exit": 3,
+    "stdout": "REFUSED: no-session\n"
+   }
+  }
+ }
+}

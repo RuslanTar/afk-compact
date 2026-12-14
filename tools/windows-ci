@@ -1,0 +1,1847 @@
+#!/usr/bin/python3
+"""tools/windows-ci: check the Windows CI workflow .github/workflows/windows.yml (helper port
+Windows CI, route A). Python 3.9+, standard library only. The YAML is read by Ruby's
+YAML.safe_load: python's standard library has no YAML reader. Job and step
+conditions are parsed and evaluated as GitHub expressions by tools/lib/gh_expr.py.
+
+Usage:
+  tools/windows-ci --check [--file PATH]
+      Parse the workflow (or PATH) and check the rules below. Prints one line per problem,
+      starting with the rule's word, a WARN line for each part that waits on another task, and
+      WINDOWS-CI: PASS|FAIL (...). Exit 0 on PASS, 1 on a problem, 2 on a usage error. With no
+      ruby on PATH it prints a WARN line, checks nothing and exits 0.
+  tools/windows-ci --times-write FILE
+      Write FILE: one line `<seconds>  <path>` for every file `git ls-files` lists in the work
+      tree this tool lives in (symlinks left out), its modification time in whole seconds,
+      sorted by path: the format of tools/windows-kit's kit/files.mtime. Job record runs it
+      after the recording: records hold fixture times (the queue stub's mtime is part of
+      queue-state.json's key), and each checkout gives its files the time of that checkout.
+      Prints FILE-TIMES: WROTE (...) and exits 0, or GONE lines and exits 1 when a tracked file
+      is missing.
+  tools/windows-ci --times-set FILE
+      Give each file FILE lists the time FILE gives it (os.utime), then read every time back.
+      Prints a MISSING line for a listed file that is not here, a TIME line (at most 20) for one
+      whose time is still off, a LINE line for a line not in that format, an UNLISTED line for a
+      tracked file FILE does not list (a checkout of another commit; skipped with a WARN line
+      when git does not run), and FILE-TIMES: PASS|FAIL (...). Exit 0 on PASS, 1 on a problem.
+      Job windows runs it before the replay.
+
+The workflow is written only. Nothing here pushes it, enables it or runs it,
+and a run is no part of this check: every job in it waits on a remote and on the file reaching
+the default branch. The check reads the file; what a run on GitHub does is not checked.
+
+Rules:
+  YAML         Ruby's YAML.safe_load parses the file, with no aliases.
+  TRIGGER      `on` is workflow_dispatch alone (manual dispatch only): no push, pull_request,
+               schedule or any other event.
+  INPUT        at most 10 inputs (GitHub's workflow_dispatch limit), each with a description
+               and a type; helper, entry, stub and run_probes are among them; every inputs.X an
+               expression reads is declared.
+  PERMISSIONS  the top-level permissions are `contents: read` and nothing else, and a job's
+               permissions, when set, are the same.
+  TIMEOUT      every job has timeout-minutes.
+  USES         every `uses:` is owner/repo@ref, and the ref is not main, master or HEAD.
+  RECORD       job record runs on a unix runner (its runs-on, or every option of the input its
+               runs-on reads, names no Windows image), calls tools/golden-record --out DIR and
+               uploads DIR as an artifact. Job record row 1 replays, so a failed recording must
+               fail the run: no continue-on-error on the job or on the golden-record step, no
+               `shell:` on that step and a plain default shell, no `set +e` in it, and nothing
+               after the golden-record call on its line behind ; | or &. The call passes
+               --allow-failing-cases (a failing Perl case still gives its records, named in
+               DIR/failed-cases.txt, and the replay runs) and nothing to run.pl after `--` (the
+               records would hold part of the suite). Job windows needs record's success, so
+               record runs on every dispatch: no needs, and no `if` but one that holds with
+               nothing but the status functions (it reads no inputs or other context).
+  TIMES        a step of job record after the golden-record step and before the upload, with no
+               `if`, runs tools/windows-ci --times-write DIR/files.mtime; a step of job windows
+               after the records' download and before "Replay the golden records", with no
+               `if`, runs tools/windows-ci --times-set D/files.mtime (and only that, then
+               `exit $LASTEXITCODE`). Neither has continue-on-error or its own shell.
+  WINDOWS      job windows runs on windows-latest, needs record, downloads that artifact to a
+               folder D (a step with no continue-on-error and no shell); its `if` is LIVE's (it
+               must hold whether build-native was skipped or passed). A step "Pick the helper",
+               with no `if`, continue-on-error or shell and before the replay, has
+               HELPER_INPUT: ${{ inputs.helper }} and BUILD_NATIVE: ${{ inputs.build_native }}
+               in its env, and in its code lines sets $h = $env:HELPER_INPUT, throws when $h is
+               empty, throws when BUILD_NATIVE is true and $h does not run
+               scripts/native/store-windows-amd64.exe, sets $r = 'none' and then, right after
+               if ($env:GIT_BASH -eq 'present') {,
+               $r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store' (stock
+               Perl through the sh shim: the replay's --reference, none with Git Bash hidden),
+               maps perl to $h = $r right after the same line inside if ($h -eq 'perl') {, and
+               writes "HELPER=$h" and "REFERENCE=$r" to GITHUB_ENV. The native build, when
+               downloaded, goes to plugin/scripts/native (the staged plugin copy is then the
+               binary's root). In "Replay the golden records" every tools/helper-replay line is
+               exactly python -B tools/helper-replay --records D --helper $env:HELPER
+               --reference $env:REFERENCE [--jobs N], and in "Portable scenarios" exactly python -B
+               tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND
+               (another flag can run something else: --selftest, --cases, --plugin DIR; without
+               --helper-kind a cmd= helper is neither kind, so a scenario that needs native never
+               runs); "Pick the helper" sets $kind = 'native' before if ($h -eq 'perl') {,
+               $kind = 'perl' as that block's first line and no other $kind, and writes
+               "HELPER_KIND=$kind" to GITHUB_ENV; each
+               starts with if (-not $env:HELPER) { (END wants its NOT RUN line); no step of the
+               job sets HELPER in its env. A step runs the launcher cases (--cases, not only
+               --cases --check), and the case steps run the kit's argv
+               (tests/windows/kit/steps.json, cases-sh and cases-entry): "Launcher cases against
+               the sh shim" exactly python -B tools/helper-replay --cases --shell
+               C:\\gitbash\\bin\\sh.exe (no --stub: the sh shim's cases stage the sh stub helper),
+               and "Launcher cases against the Windows entry" exactly python -B
+               tools/helper-replay --cases --entry $env:ENTRY --windows-routed $flag --stub
+               $env:STUB, with ENTRY: ${{ inputs.entry }} and STUB: ${{ inputs.stub }} in its env,
+               a throw when one of the two is given without the other, if (-not $env:ENTRY) {
+               (the NOT RUN skip), and $flag read from src/native/routing.json:
+               $routed = (Get-Content src/native/routing.json -Raw | ConvertFrom-Json).windows_routed,
+               then if ($routed -isnot [bool]) { throw '...' }, then $flag = [int]$routed, then
+               the program, on consecutive code lines (nothing in any form between the read and
+               the program), and no other line that names routed or flag in any case ($ROUTED,
+               ${flag}, Set-Variable -Name routed: pwsh names ignore case), and no line in one of
+               the listed forms that sets a variable by a name it builds (Set-Variable,
+               New-Variable, variable:) or runs code from a string or a built name
+               (Invoke-Expression, a ScriptBlock or $ExecutionContext.InvokeCommand, & or .
+               before a bracket or a variable); a line before the read in another form is
+               PIN's to hold.
+  GIT-BASH     jobs windows and probes have the matrix git_bash: [present, hidden] and no
+               include or exclude (they would add or drop a leg); a step "Hide Git Bash" runs
+               only for hidden and, in lines that are not comments, sets
+               $G = Join-Path $env:ProgramFiles 'Git', writes PATH=<$env:PATH -split ';' with
+               Where-Object dropping $G (-ne $G) and what is under it (StartsWith($G ...))> to
+               GITHUB_ENV, and runs Rename-Item -Path $G -NewName 'Git.hidden'; the step right
+               after it, "Check that Git Bash is gone", runs only for hidden, sets the same $G,
+               throws if Test-Path $G, and throws if Get-Command bash, sh, git -All still finds
+               one under a Git, MSYS or MinGW folder (the line is
+               $v = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContinue | Where-Object
+               { $_.Source -match '\\(git|msys[^\\]*|mingw[^\\]*)\\' }), word for word, and a line
+               `if ($v) { throw ...` on what it found); their last step, "Put Git
+               Bash back", runs always() for hidden and renames Join-Path $env:ProgramFiles
+               'Git.hidden' back to 'Git'. Those two come before every step of the job that a row
+               other than row 6 names (else that step runs with Git Bash present in the hidden
+               leg), but the ones in BEFORE_HIDE ("Set the recorded file times"), and no other
+               step of the job names Git.hidden (it could put Git Bash back).
+  ENV          in jobs windows and probes only "Pick the helper" and "Hide Git Bash" mention
+               GITHUB_ENV or GITHUB_PATH (a later write would replace HELPER, REFERENCE or PATH).
+               A text match: a step that builds the name at run time is not seen here; PIN is what
+               refuses such a step (any added or changed step is a PIN line).
+  PROBES       job probes runs on windows-latest, needs secret-gate and runs only if
+               needs.secret-gate.outputs.has_key == 'true'; secret-gate runs only if
+               inputs.run_probes (and its `if` holds when run_probes is set) and takes has_key
+               from a step that reads
+               secrets.ANTHROPIC_API_KEY and has the line
+               echo "has_key=true" >> "$GITHUB_OUTPUT". Step "Run the probes" has PROBE_MODEL, PROBE_EFFORT
+               and PROBE_MAX_TURNS in its env from inputs.probe_model, inputs.probe_effort and
+               inputs.probe_max_turns (the nested sessions' limits), and an earlier step with the
+               same env throws when PROBE_MODEL or PROBE_EFFORT is empty.
+  SECRET       secrets.* appear only in step env values of jobs secret-gate and probes.
+  INJECT       no ${{ }} in a run script reads inputs, secrets, github.event or env (they go
+               through env, read as $env:X or "$X", so a typed value is never script text; a
+               ${{ env.X }} would put a step env value that came from an input back into it).
+  REF          needs.J only in a job that needs J; matrix.K only in a job whose matrix has K;
+               steps.ID only where a step of the same job has that id.
+  PATH         every tools/... and tests/... path a run script names exists, except the ones in
+               this tool's PENDING table (a WARN line: a later task writes them).
+  FLAG         every --flag on a run-script line that calls a tools/ program, or in a pwsh
+               argument array ($a = @(...), $a += @(...)) of a step that calls one, is in that
+               program's usage text.
+  LOCAL        no user path: /Users/, /home/<name>, ~/.claude, /private/tmp, /var/folders, or a
+               Windows home (C:\\Users\\, C:/Users/, any drive letter).
+  COVER        the header comment has rows 1-7 of the Windows test table, once each, as
+               `#   row N, <test>: <cover>`; each cover names job/"step" pairs that exist or says
+               "not covered"; "; partial: <why>" marks a row whose steps leave part of it out.
+  LIVE         conditions are parsed and evaluated as GitHub's docs describe them (not checked
+               against the runner's code; tools/lib/gh_expr.py: its == ignores case and compares across types as numbers, && and || give an operand,
+               and a condition with no status function is success() && (it)). A named step's
+               `if`, in a job whose steps so far passed (success() and always() true, failure()
+               and cancelled() false), holds in exactly the git_bash legs STEP_LEGS gives it (the
+               replay, the scenarios and the cases in both, the sh shim suite with Git Bash
+               present, the hiding steps with it hidden) and reads
+               nothing but those functions and matrix (env, inputs, steps, needs, vars, github
+               or runner: a skip that such a value decides shows no NOT RUN line, so it goes in
+               the script, where END checks it). The `if` of jobs windows and probes holds on
+               every dispatch JOB_RUNS names, given only what that dispatch gives: job windows
+               when record passed and build-native was skipped (a default dispatch: the
+               implicit success() would skip it) and when both passed; job probes when
+               secret-gate passed with has_key 'true'. A job named in a cover has a JOB_RUNS
+               entry. No `if` in the workflow compares needs.J.result with a value other than
+               success, failure, cancelled or skipped. A ${{ }} inside other text in an `if` is
+               refused (GitHub reads it as a string: always true).
+  CONTINUE     no step named in a cover, and not its job, has continue-on-error (other than
+               false): its failure must fail the run.
+  SHELL        no step named in a cover has its own `shell:`, and the job's and the workflow's
+               defaults.run.shell, when set, is a plain pwsh, bash, sh, powershell, cmd or
+               python (a custom template such as `bash {0} || true` can drop the exit).
+  SCRIPT       every `run` is one this check can read a line at a time (the rules here skip a line
+               that starts with #, blank quoted strings and cut a trailing # comment): in a pwsh
+               step no <# (a block comment: pwsh skips all up to #> and runs what follows it, on
+               that line too) and no typographic quote (pwsh reads U+2018-U+201E as quotes); in a
+               pwsh or bash step no string that runs on to the next line (a here-string too: a
+               line in it that starts with # would be read here as a comment, while it runs);
+               and no step's shell is other than pwsh, powershell, bash or sh.
+  END          read with quoted strings blanked (a string that is nothing but a tools/ or tests/
+               path keeps the path: `& 'tests/x.sh'` runs it) and a trailing # comment cut, in a
+               step named in a cover: a step of a row other than row 6 (whose steps change the
+               machine) runs at least one tools/ or tests/ program (not a .md, .json, .txt or
+               other data path); a line that names a program anywhere, in a string too, is a
+               program line (a program run through a variable or a string is refused); every
+               line that runs a tools/ or tests/ program is a call at the top
+               level, at brace depth 0 ({ and } counted over the lines before it and on its own
+               line), its line starting with the call (python, python3, perl with their - flags,
+               &, ./ or the path; not after if, elseif, else, foreach, for, while, switch, {, or
+               an assignment), and the line before it does not end in ` | = , ( { && or a pwsh
+               operator (it would be part of that statement): a program inside a condition,
+               loop, block or scriptblock is refused, because when it does not run
+               `exit $LASTEXITCODE` exits with no value, 0. Each program line is the step's last
+               code line or is followed by `exit $LASTEXITCODE` or
+               `if ($LASTEXITCODE) { exit $LASTEXITCODE }` (its exit reaches the job; a second
+               program after it would replace it), and nothing follows the program on its line
+               after ; | or & (`...; exit 0`, `... || true`); a step that runs one ends with a
+               program line or such an exit line; `exit $LASTEXITCODE` comes only right after a
+               program line; every `exit 0`, bare `exit`, `return`, `break`, `continue` (outside a
+               loop they end the script) and [Environment]::Exit(0), anywhere on a line (inside
+               braces too), comes after a NOT RUN line written to GITHUB_STEP_SUMMARY, on the line
+               before or earlier on its own line (a skip shows in the job summary, not only as a
+               green step), and none of them stands at the top level before a program line (the
+               program would never run); an exit with another value is a literal number; and no
+               Start-Process, Start-Job or Start-ThreadJob (the program's exit would not reach
+               the step).
+  FULL         a step named in a cover that runs tools/helper-replay runs the whole set with
+               one helper: no --only, no --rounds, no --helper-b and no .json file argument, on
+               its lines or in its pwsh argument arrays; one that runs --cases passes no flag but
+               --cases, --stub, --entry, --shell and --windows-routed (no --test-entry yet, as
+               the kit), --stub only with --entry (a stub .exe is the Windows entry's; the sh
+               shim's cases stage the sh stub helper) and --entry only with --windows-routed
+               (else the routed Windows target rows are NOT RUN).
+  PIN          an allowlist (the rules above refuse known bad forms; this one accepts only the
+               reviewed one): the workflow, as Ruby's YAML.safe_load reads it, equals
+               tools/lib/windows-ci-pin.yml read the same way. Every top-level key and value
+               (name, on and its inputs, permissions, and any env, defaults or concurrency), every
+               job and every key of it, each job's steps in their order with every key, compared
+               exactly; each `run` line for line, every line (comments and blank lines too), with
+               only trailing whitespace and trailing blank lines ignored. Free: the values (not
+               the names) of job build-native's env, the tool versions it builds with. A step
+               added, removed or moved is a PIN line, and so is any change to a step, named or
+               not. No two steps of a job share a name. What is not compared: the comments (the
+               header's Windows test rows are COVER's). A change to the workflow fails PIN until the
+               pin file changes with it, so every such change is one a review sees, and the rules
+               above check the new form.
+
+The summary line says which rows are named, which of them are partial and which are not
+covered: a named row is not a row that ran.
+"""
+import difflib, itertools, json, os, re, shutil, stat, subprocess, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import gh_expr  # noqa: E402
+import checkout  # noqa: E402  (the one "git checkout of its own" test)
+WORKFLOW = ".github/workflows/windows.yml"
+MAX_INPUTS = 10
+NEED_INPUTS = ("helper", "entry", "stub", "run_probes")
+SECRET_JOBS = ("secret-gate", "probes")
+MATRIX = ["present", "hidden"]
+ROWS = range(1, 8)
+# Paths a run script may name before they exist: path -> the task that writes them.
+PENDING = {"tests/windows/probes/run-probes.ps1": "the probe kit"}
+RUBY_SRC = ('require "yaml"; require "json"; '
+            'begin; doc = YAML.safe_load(File.read(ARGV[0], encoding: "UTF-8"), aliases: false); '
+            'rescue StandardError, Psych::Exception => e; STDERR.puts "#{e.class}: #{e.message.lines.first.to_s.strip}"; '
+            'exit 1; end; puts JSON.generate(doc)')
+LOCAL = re.compile(r"/Users/|/home/[a-z]|~/\.claude|/private/tmp|/var/folders|(?i:\b[a-z]:[\\/]users[\\/])")
+EXPR = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+PATH_RE = re.compile(r"(?:^|[\s'\"(=])(?:\./)?((?:tools|tests)/[\w.-]+(?:/[\w.-]+)*)")
+TOOL_RE = re.compile(r"(?:^|[\s'\"(=])(?:\./)?tools/([\w.-]+)")
+FLAG_RE = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
+ARRAY_RE = re.compile(r"\$\w+\s*\+?=\s*@\(")       # anywhere: `'routing' { $a += @(...) }` too
+CHAIN_RE = re.compile(r"[;|&]")
+SHELLS = {"pwsh", "bash", "sh", "powershell", "cmd", "python"}
+NO_FILTER = ("--only", "--rounds", "--helper-b")
+RESULTS = {"success", "failure", "cancelled", "skipped"}
+# a step's status functions in a job whose steps so far all passed (LIVE)
+GREEN_STEP = {"success": True, "always": True, "failure": False, "cancelled": False}
+# a string that is only a path, and the suffixes of paths that are no program (END)
+PATH_ONLY = re.compile(r"(?:\./)?(?:tools|tests)/[\w.-]+(?:/[\w.-]+)*")
+DATA_SUFFIXES = (".md", ".json", ".jsonl", ".txt", ".mtime", ".yml", ".yaml", ".log", ".tsv")
+STR_RE = re.compile(r"'[^']*'|\"(?:`.|[^\"`])*\"")
+EXIT_RE = re.compile(r"(?<![\w$.-])(exit|return)\b(?:[ \t]+([^\s;}|)]+))?", re.I)
+DETACH_RE = re.compile(r"\b(Start-Process|Start-Job|Start-ThreadJob)\b", re.I)
+EXIT_LINES = ("exit $LASTEXITCODE", "if ($LASTEXITCODE) { exit $LASTEXITCODE }")
+# what may come before a program's path on its line (strings blanked): the call itself (END)
+CALL_HEAD = re.compile(r"(?:(?:python3?|perl)(?:\s+-[\w-]+)*\s+|&\s+(?:''\s+)?)?(?:\./)?")
+# a line ending in one of these goes on into the next one in pwsh (END)
+CONT_END = re.compile(r"(?:`|\||=|,|\(|\{|&&|(?<![\w$-])-(?:and|or|xor|not|b?(?:and|or|xor|not)|[ci]?(?:eq|ne|gt|ge|lt|le"
+                      r"|like|notlike|match|notmatch|replace|split|contains|notcontains|in|notin)|join|f|is|isnot|as))$", re.I)
+LOOP_EXIT_RE = re.compile(r"(?<![\w$.-])(break|continue)\b", re.I)
+ENV_EXIT_RE = re.compile(r"\[(?:System\.)?Environment\]::Exit\(\s*([^)]*?)\s*\)", re.I)
+# the only flags a covering --cases step may pass tools/helper-replay (FULL): no --test-entry yet,
+# as the kit's cases-entry step passes none
+CASES_FLAGS = ("--cases", "--stub", "--entry", "--shell", "--windows-routed")
+# WINDOWS: the launcher-case steps of job windows and the one tools/helper-replay line each runs,
+# the argv of the kit's cases-sh and cases-entry steps (tests/windows/kit/steps.json) with the
+# kit's tokens as this workflow spells them ({sh}: the junction C:\gitbash; the entry and the stub
+# .exe: the inputs; {windows_routed}: $flag, read from the same file and key as the kit's, as 0
+# or 1). The sh shim's cases are staged the unix way with the sh stub helper, so no --stub there; a
+# stub .exe is only for the Windows entry (SPEC.md §11). Where CI and the kit differ on purpose:
+# a windows_routed that is not true or false throws here, where runkit.py passes 0 with a note; an
+# entry with no stub (or a stub with no entry) fails the step here, where the kit's needs mark
+# cases-entry NOT RUN; and CI runs the static check (cases-check) in both legs, the kit in
+# no-git-bash only (tools/lib/test_windows_ci.py's KitAgreement allows exactly these).
+SHIM_CASES = "Launcher cases against the sh shim"
+ENTRY_CASES = "Launcher cases against the Windows entry"
+CASE_RUNS = {
+    SHIM_CASES: "python -B tools/helper-replay --cases --shell C:\\gitbash\\bin\\sh.exe",
+    ENTRY_CASES: "python -B tools/helper-replay --cases --entry $env:ENTRY --windows-routed $flag --stub $env:STUB",
+}
+ROUTING_SRC = "src/native/routing.json"
+ROUTED_READ = "$routed = (Get-Content " + ROUTING_SRC + " -Raw | ConvertFrom-Json).windows_routed"
+ROUTED_FLAG = "$flag = [int]$routed"
+ROUTED_CHECK = r"if \(\$routed -isnot \[bool\]\) \{ throw (?:\"[^\"`$]*\"|'[^']*') \}"
+# routed_problem: a code line naming routed or flag in any case and spelling, and one in a listed
+# form that sets a variable by a built name (Set-Variable, New-Variable and the like, their
+# aliases, Set-Item or New-Item on variable:, the session state) or runs code from a string or a
+# built name (Invoke-Expression, iex, a script block made from a string through ScriptBlock or
+# $ExecutionContext.InvokeCommand, & or . before a bracket or a variable). Not a full list: what
+# makes the entry step's tail safe is that the read, the check, the flag and the program are
+# consecutive code lines, so nothing runs between the read and the program
+ROUTED_WORD = re.compile(r"(?i)routed|flag")
+ROUTED_SETTERS = re.compile(r"(?i)(?<![\w-])(?:(?:set|new|get|clear|remove)-variable|sv|nv|gv|clv|rv|set-item|si|new-item|ni"
+                            r"|invoke-expression|iex)(?![\w-])|variable:|psvariable|sessionstate|scriptblock|executioncontext"
+                            r"|invokecommand|(?:^|[\s;{}(|])[&.]\s*[($]")
+GONE_LINE = ("${} = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContinue | Where-Object "
+             "{{ $_.Source -match '\\\\(git|msys[^\\\\]*|mingw[^\\\\]*)\\\\' }})")
+PICK = "Pick the helper"
+NATIVE_EXE = "scripts/native/store-windows-amd64.exe"
+NATIVE_DIR = "plugin/scripts/native"
+PERL_REF = "$r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store'"
+TIMES_FILE = "files.mtime"
+ROW_RE = re.compile(r"^#\s+row (\d+), ([^:]+): (.+)$")
+PAIR_RE = re.compile(r"([\w-]+)/\"([^\"]+)\"")
+# the steps of jobs windows and probes that may write GITHUB_ENV or GITHUB_PATH (ENV)
+ENV_WRITERS = {"windows": ("Pick the helper", "Hide Git Bash"), "probes": ("Hide Git Bash",)}
+# rows whose named steps change the machine and run no tools/ or tests/ program (END)
+NO_PROGRAM_ROWS = {6}
+PROBE_ENV = {"PROBE_MODEL": "probe_model", "PROBE_EFFORT": "probe_effort", "PROBE_MAX_TURNS": "probe_max_turns"}
+# The dispatches on which a job must run (LIVE): (when, the contexts its `if` gets then). Job
+# windows runs whether or not the optional native build ran; the probes run once the gate found
+# the key; the gate runs when run_probes is set. Job record's rule is RECORD's (no needs, and an
+# `if` that holds with nothing but status functions).
+NEEDS_OK = {"result": "success"}
+JOB_RUNS = {
+    "windows": [("record passed and build-native was skipped (a default dispatch)",
+                 {"needs": {"record": NEEDS_OK, "build-native": {"result": "skipped"}}}),
+                ("record and build-native passed (build_native set)",
+                 {"needs": {"record": NEEDS_OK, "build-native": NEEDS_OK}})],
+    "secret-gate": [("run_probes is set", {"inputs": {"run_probes": True}})],
+    "probes": [("secret-gate found the API-key secret",
+                {"needs": {"secret-gate": {"result": "success", "outputs": {"has_key": "true"}}}})],
+}
+
+# ---------------------------------------------------------------------------------------- PIN
+# The reviewed form (an allowlist: refusing one bad form at a time never closed the list, and
+# pinning only some steps left the order and the other steps free). The workflow, parsed, must
+# equal this file, parsed: see PIN in the docstring.
+PIN_FILE = "tools/lib/windows-ci-pin.yml"
+# (job, key) whose values PIN leaves free: only the key names are compared
+PIN_FREE = {("build-native", "env")}
+# LIVE: the git_bash legs in which each named step must run (its `if` in a job whose steps so far
+# passed). Every leg for the programs, Git Bash present for the sh shim suite, hidden for the
+# steps that hide it.
+BOTH, PRESENT, HIDDEN = frozenset(MATRIX), frozenset(["present"]), frozenset(["hidden"])
+STEP_LEGS = {
+    ("windows", "Set the recorded file times"): BOTH,
+    ("windows", "Replay the golden records"): BOTH,
+    ("windows", "Portable scenarios"): BOTH,
+    ("windows", SHIM_CASES): PRESENT,
+    ("windows", ENTRY_CASES): BOTH,
+    ("windows", "sh shim suite under Git Bash"): PRESENT,
+    ("windows", "Hide Git Bash"): HIDDEN,
+    ("windows", "Check that Git Bash is gone"): HIDDEN,
+    ("probes", "Run the probes"): BOTH,
+    ("probes", "Hide Git Bash"): HIDDEN,
+    ("probes", "Check that Git Bash is gone"): HIDDEN,
+}
+# GIT-BASH: named steps that may come before "Hide Git Bash" (what they do does not depend on
+# Git Bash: the file times are set by tools/windows-ci in Python)
+BEFORE_HIDE = {("windows", "Set the recorded file times")}
+# SCRIPT: quote characters pwsh reads as quotes and this check does not
+SMART_QUOTES = "\u2018\u2019\u201a\u201b\u201c\u201d\u201e"
+
+
+def find_ruby():
+    return shutil.which("ruby")
+
+
+def parse_yaml(path):
+    """(document, None) or (None, why); (None, None) when there is no ruby."""
+    ruby = find_ruby()
+    if not ruby:
+        return None, None
+    r = subprocess.run([ruby, "-e", RUBY_SRC, path], capture_output=True, text=True)
+    if r.returncode != 0:
+        return None, (r.stderr.strip().splitlines() or ["ruby exit {}".format(r.returncode)])[0]
+    return json.loads(r.stdout), None
+
+
+def walk(x, path=()):
+    """Every (path, string) under x."""
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from walk(v, path + (k,))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from walk(v, path + (i,))
+    elif isinstance(x, str):
+        yield path, x
+
+
+def exprs(path, s):
+    """The expression texts of one value: the whole of an `if`, else each ${{ }}."""
+    if path and path[-1] == "if":
+        m = EXPR.fullmatch(s.strip())
+        return [m.group(1) if m else s]
+    return EXPR.findall(s)
+
+
+def as_list(x):
+    if x is None:
+        return []
+    return x if isinstance(x, list) else [x]
+
+
+def cond(x):
+    return x if isinstance(x, str) else ""
+
+
+def off(x):
+    """continue-on-error unset or false."""
+    return x is None or x is False or (isinstance(x, str) and x.strip().lower() in ("false", "${{ false }}"))
+
+
+def expr_value(v):
+    """A YAML value as gh_expr reads it: numbers as floats, the rest as they are."""
+    if isinstance(v, bool) or v is None or isinstance(v, str):
+        return v
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, list):
+        return [expr_value(x) for x in v]
+    if isinstance(v, dict):
+        return {str(k): expr_value(x) for k, x in v.items()}
+    return str(v)
+
+
+def matrix_legs(job):
+    """The legs of a job's matrix as {key: value} (GitHub's product of the keys, exclude entries
+    taken out, include entries added to the legs they match or as legs of their own); [{}]
+    with no matrix."""
+    mx = ((job.get("strategy") or {}).get("matrix") or {}) if isinstance(job, dict) else {}
+    if not isinstance(mx, dict):
+        return [{}]
+    keys = [k for k in mx if k not in ("include", "exclude")]
+    legs = [dict(zip(keys, combo)) for combo in itertools.product(*(as_list(mx[k]) for k in keys))] if keys else [{}]
+    same = lambda a, b: str(a).lower() == str(b).lower()
+    for ex in as_list(mx.get("exclude")):
+        if isinstance(ex, dict):
+            legs = [g for g in legs if not all(k in g and same(g[k], v) for k, v in ex.items())]
+    for inc in as_list(mx.get("include")):
+        if not isinstance(inc, dict):
+            continue
+        hit = [g for g in legs if keys and all(same(g[k], inc[k]) for k in keys if k in inc and k in g)
+               and any(k in inc for k in keys)]
+        if hit:
+            for g in hit:
+                g.update({k: v for k, v in inc.items() if k not in keys})
+        else:
+            legs.append(dict(inc))
+    return [{k: expr_value(v) for k, v in g.items()} for g in legs if g] or [{}]
+
+
+def leg_text(leg):
+    return ", ".join("{} {}".format(k, gh_expr.text(v) if not isinstance(v, (dict, list)) else json.dumps(v))
+                     for k, v in leg.items()) or "the one leg"
+
+
+def condition(x):
+    """(node, None) for an `if:` value, or (None, why) when it is no expression GitHub reads as a
+    condition (a ${{ }} inside other text is a string: always true)."""
+    try:
+        return gh_expr.parse_condition(x), None
+    except gh_expr.ExprError as e:
+        return None, str(e)
+
+
+def holds(node, contexts, status):
+    """True or False, or the text of what the condition reads that is not given (Unmodelled)."""
+    try:
+        return gh_expr.Evaluator(contexts, status).holds(node)
+    except gh_expr.Unmodelled as e:
+        return str(e)
+
+
+def reads_text(what):
+    """`env.helper` -> `env.*`; a function or filter stays as it is."""
+    return what if what.endswith(")") or what.startswith("a ") else what.split(".")[0] + ".*"
+
+
+def step_legs(value, job):
+    """(the matrix legs of `job` in which a step `if: value` holds when every step before it
+    passed, None), or (None, why): why is "reads X" for a context or function the condition
+    reads beyond the status functions and matrix, else why it is no condition."""
+    node, why = condition(value)
+    if node is None:
+        return None, why
+    legs = []
+    for leg in matrix_legs(job):
+        got = holds(node, {"matrix": leg}, GREEN_STEP)
+        if isinstance(got, str):
+            return None, "reads " + reads_text(got)
+        if got:
+            legs.append(leg)
+    return legs, None
+
+
+def given(contexts, prefix=""):
+    """The dotted paths a dispatch of JOB_RUNS gives: needs.record.result, inputs.run_probes."""
+    out = []
+    for k, v in contexts.items():
+        if isinstance(v, dict) and v:
+            out += given(v, prefix + k + ".")
+        else:
+            out.append(prefix + k)
+    return out
+
+
+def result_compares(node):
+    """Every (job, text) the node compares needs.<job>.result with by == or !=."""
+    out = []
+    if node[0] == "bin" and node[1] in ("==", "!="):
+        for a, b in ((node[2], node[3]), (node[3], node[2])):
+            path = gh_expr.dotted(a) or ""
+            m = re.fullmatch(r"needs\.([\w-]+)\.result", path)
+            if m and b[0] == "lit" and isinstance(b[1], str):
+                out.append((m.group(1), b[1]))
+    for c in node[1:]:
+        if isinstance(c, tuple) and c and isinstance(c[0], str):
+            out += result_compares(c)
+        elif isinstance(c, tuple):
+            for x in c:
+                out += result_compares(x)
+    return out
+
+
+def job_status(needs):
+    """A job's status functions when its needed jobs ended as `needs` gives ({job: {result}})."""
+    results = [str((v or {}).get("result")) for v in needs.values()]
+    return {"success": all(r == "success" for r in results), "always": True,
+            "failure": any(r == "failure" for r in results), "cancelled": False}
+
+
+def code_lines(run):
+    """The lines of a script that are not blank and are not a # comment, stripped. A pwsh block
+    comment (<# #>) and a string that runs on to the next line are SCRIPT's: it refuses them.
+    Here a line holding <#, or starting with #> (a block's end: what follows it runs), stays
+    in as code, so a line is never dropped that may run."""
+    return [t for t in (ln.strip() for ln in run.splitlines()) if t and (not t.startswith("#") or t.startswith("#>"))]
+
+
+def open_strings(run, pwsh):
+    """The 1-based numbers of the lines on which a quoted string starts and runs on to the next
+    line (a here-string too), reading pwsh's or bash's quotes: '...' ('' inside in pwsh), "..."
+    (` or \\ escapes), # at the start of a word starts a comment, ` or \\ escapes outside."""
+    out, state, line, start, i, n = [], None, 1, 0, 0, len(run)
+    esc = "`" if pwsh else "\\"
+    while i < n:
+        c = run[i]
+        if c == "\n":
+            if state is not None and start not in out:
+                out.append(start)
+            line += 1
+        elif state is None:
+            if c == "#" and (i == 0 or run[i - 1] in " \t\n"):
+                j = run.find("\n", i)
+                i = n if j < 0 else j
+                continue
+            if c in "'\"":
+                state, start = c, line
+            elif c == esc and i + 1 < n and run[i + 1] != "\n":
+                i += 1
+        elif c == esc and state == '"':
+            if i + 1 < n and run[i + 1] != "\n":
+                i += 1
+        elif c == state:
+            if pwsh and i + 1 < n and run[i + 1] == state:
+                i += 1
+            else:
+                state = None
+        i += 1
+    if state is not None and start not in out:
+        out.append(start)
+    return out
+
+
+def routed_problem(run):
+    """WINDOWS (and tools/lib/test_windows_ci.py's KitAgreement), the entry case step's script:
+    --windows-routed $flag is src/native/routing.json's windows_routed. pwsh names are not case
+    sensitive, so every code line that holds the word routed or flag in any case and spelling
+    ($ROUTED, ${flag}, $script:routed, Set-Variable -Name routed) is one of ROUTED_READ, the
+    check that throws unless it is a bool, ROUTED_FLAG and the program line, each once, in that
+    order and on consecutive code lines (an exact tail: no line of any form sits between the read
+    and the program); and no line sets a variable by a name it builds or runs code from a string
+    in a form ROUTED_SETTERS lists. Else the reason. The pin holds what this reading leaves out
+    (a line before the read that changes routing.json or the commands the read uses)."""
+    lines = [" ".join(ln.split()) for ln in code_lines(run or "")]
+    setter = next((ln for ln in lines if ROUTED_SETTERS.search(bare(ln))), None)
+    if setter:
+        return "{!r} sets a variable by a name it builds or runs code from a string".format(setter)
+    named = [ln for ln in lines if ROUTED_WORD.search(ln)]
+    want = [re.escape(ROUTED_READ), ROUTED_CHECK, re.escape(ROUTED_FLAG), re.escape(CASE_RUNS[ENTRY_CASES])]
+    if len(named) != len(want) or not all(re.fullmatch(p, ln) for p, ln in zip(want, named)):
+        return "the lines that name routed or flag (in any case) are {!r}".format(named)
+    at = lines.index(ROUTED_READ)
+    if lines[at:at + 4] != named:
+        return "the read, the check, `{}` and the program are not consecutive code lines: {!r}".format(
+            ROUTED_FLAG, lines[at:lines.index(CASE_RUNS[ENTRY_CASES]) + 1])
+    return None
+
+
+def norm(v):
+    return " ".join(v.split()) if isinstance(v, str) else v
+
+
+def bare(line):
+    """A code line with its quoted strings blanked and a trailing # comment cut: what runs. A
+    string that is nothing but a tools/ or tests/ path keeps its path, unquoted: `& 'tests/x.sh'`
+    and `python -B "tools/x"` run that path as much as the unquoted forms do (END)."""
+    s = STR_RE.sub(lambda m: m.group(0)[1:-1] if PATH_ONLY.fullmatch(m.group(0)[1:-1]) else "''", line)
+    # pwsh block comments (SCRIPT refuses them; read here as pwsh does, so END sees what runs):
+    # a leading #> ends one, a <# ... #> span is skipped and what follows it runs, a <# left open
+    # ends the line
+    s = re.sub(r"<#.*?#>", " ", s[2:] if s.startswith("#>") else s)
+    s = s.split("<#")[0]
+    m = re.search(r"(?:^|\s)#", s)
+    return (s[:m.start()] if m else s).rstrip()
+
+
+def is_program(path):
+    """A tools/ or tests/ path that runs (not a document or data file)."""
+    return not path.rstrip(".").lower().endswith(DATA_SUFFIXES)
+
+
+def program_at(line):
+    """The match of a tools/ or tests/ program path in what runs of a line (bare), or None."""
+    return next((m for m in PATH_RE.finditer(bare(line)) if is_program(m.group(1))), None)
+
+
+def program_named(line):
+    """A tools/ or tests/ program path anywhere in a line, inside strings too, or None."""
+    return next((m.group(1) for m in PATH_RE.finditer(line) if is_program(m.group(1))), None)
+
+
+def usage_text(root, tool):
+    try:
+        with open(os.path.join(root, "tools", tool), encoding="utf-8") as f:
+            src = f.read()
+    except OSError:
+        return None
+    m = re.search(r'"""(.*?)"""', src, re.S)
+    return m.group(1) if m else ""
+
+
+def run_lines(text):
+    """A `run` as PIN compares it: its lines with trailing whitespace cut, trailing blank lines
+    dropped; every other line kept (comments and blank lines too)."""
+    lines = [ln.rstrip() for ln in text.split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
+
+
+def same(a, b):
+    """Exactly equal, types too (YAML true is not 1, 90 is not "90")."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a) == set(b) and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
+def pin_diffs(got, want, path):
+    """Every place two parsed values differ, as (kind, path, got, want): kind is missing (not in
+    got), extra (not in want), run (got and want are the differing line's number and texts, None
+    past the end) or value."""
+    if isinstance(got, dict) and isinstance(want, dict):
+        out = []
+        for k in dict.fromkeys(list(want) + list(got)):
+            p = "{}.{}".format(path, k) if path else str(k)
+            if k not in got:
+                out.append(("missing", p, None, want[k]))
+            elif k not in want:
+                out.append(("extra", p, got[k], None))
+            else:
+                out += pin_diffs(got[k], want[k], p)
+        return out
+    if isinstance(got, list) and isinstance(want, list) and len(got) == len(want) and any(
+            isinstance(x, (dict, list)) for x in got + want):
+        out = []
+        for i, (a, b) in enumerate(zip(got, want)):
+            out += pin_diffs(a, b, "{}[{}]".format(path, i))
+        return out
+    if path.split(".")[-1] == "run" and isinstance(got, str) and isinstance(want, str):
+        a, b = run_lines(got), run_lines(want)
+        if a == b:
+            return []
+        i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        return [("run", path, (i + 1, a[i] if i < len(a) else None), b[i] if i < len(b) else None)]
+    return [] if same(got, want) else [("value", path, got, want)]
+
+
+def pin_text(where, diff):
+    kind, path, got, want = diff
+    path = "on" + path[4:] if path == "true" or path.startswith("true.") else path
+    if kind == "missing":
+        return "{}: {} is missing, the pinned form has it ({})".format(where, path, short(want))
+    if kind == "extra":
+        return "{}: {} is set ({}), the pinned form has none".format(where, path, short(got))
+    if kind == "run":
+        n, line = got
+        return "{}: {} line {} is {}, the pinned form is {}".format(
+            where, path, n, repr(line) if line is not None else "missing (the script ends)",
+            repr(want) if want is not None else "the end of the script")
+    return "{}: {} is {}, the pinned form is {}".format(where, path, short(got), short(want))
+
+
+def step_label(s):
+    """What PIN aligns steps by: the name, else `uses`, else the first line of `run`."""
+    if not isinstance(s, dict):
+        return "(not a mapping)"
+    if s.get("name"):
+        return "name " + str(s["name"])
+    if s.get("uses"):
+        return "uses " + str(s["uses"])
+    return "run " + (str(s.get("run") or "").strip().split("\n") or [""])[0]
+
+
+def short(v, n=160):
+    t = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    return t if len(t) <= n else t[:n - 3] + "..."
+
+
+class Checker:
+    def __init__(self, root, doc, text, pinned=True):
+        self.root, self.doc, self.text, self.pinned = root, doc, text, pinned
+        self.problems, self.warns = [], []
+        self.jobs = doc.get("jobs") if isinstance(doc.get("jobs"), dict) else {}
+
+    def bad(self, word, msg):
+        self.problems.append("{} {}".format(word, msg))
+
+    def steps(self, job):
+        j = self.jobs.get(job)
+        return [s for s in as_list(j.get("steps")) if isinstance(s, dict)] if isinstance(j, dict) else []
+
+    def step(self, job, name):
+        return next((s for s in self.steps(job) if s.get("name") == name), None)
+
+    def runs(self, job):
+        return [(s.get("name") or s.get("id") or "#{}".format(i + 1), s["run"])
+                for i, s in enumerate(self.steps(job)) if isinstance(s.get("run"), str)]
+
+    # ------------------------------------------------------------------ rules
+
+    def trigger(self):
+        on = self.doc.get("on", self.doc.get("true"))   # YAML 1.1 (Ruby) reads the key `on` as true
+        events = sorted(on) if isinstance(on, dict) else as_list(on)
+        if events != ["workflow_dispatch"]:
+            self.bad("TRIGGER", "on: {}: want workflow_dispatch alone (manual dispatch only)".format(
+                ", ".join(map(str, events)) or "nothing"))
+        wd = on.get("workflow_dispatch") if isinstance(on, dict) else None
+        return (wd or {}).get("inputs") or {} if isinstance(wd, dict) else {}
+
+    def inputs(self, declared):
+        if len(declared) > MAX_INPUTS:
+            self.bad("INPUT", "{} inputs, GitHub takes at most {}".format(len(declared), MAX_INPUTS))
+        for name in NEED_INPUTS:
+            if name not in declared:
+                self.bad("INPUT", "{}: missing (a helper given as input, the entry and stub for the cases, "
+                                  "the opt-in for the probes)".format(name))
+        for name, spec in declared.items():
+            if not isinstance(spec, dict) or not spec.get("description") or not spec.get("type"):
+                self.bad("INPUT", "{}: needs a description and a type".format(name))
+        seen = set()
+        for path, s in walk(self.doc):
+            for e in exprs(path, s):
+                for name in re.findall(r"\binputs\.([A-Za-z_][\w-]*)", e):
+                    if name not in declared and name not in seen:
+                        seen.add(name)
+                        self.bad("INPUT", "inputs.{} at {}: not declared".format(name, "/".join(map(str, path))))
+
+    def permissions(self):
+        if self.doc.get("permissions") != {"contents": "read"}:
+            self.bad("PERMISSIONS", "top-level permissions are {}, want contents: read alone".format(
+                json.dumps(self.doc.get("permissions"))))
+        for name, j in self.jobs.items():
+            if isinstance(j, dict) and "permissions" in j and j["permissions"] != {"contents": "read"}:
+                self.bad("PERMISSIONS", "job {}: permissions {}, want none or contents: read alone".format(
+                    name, json.dumps(j["permissions"])))
+
+    def timeouts(self):
+        for name, j in self.jobs.items():
+            if not isinstance(j, dict) or "timeout-minutes" not in j:
+                self.bad("TIMEOUT", "job {}: no timeout-minutes".format(name))
+
+    def uses(self):
+        for path, s in walk(self.jobs):
+            if path and path[-1] == "uses":
+                m = re.fullmatch(r"[\w.-]+/[\w./-]+@([\w.-]+)", s)
+                if not m or m.group(1) in ("main", "master", "HEAD"):
+                    self.bad("USES", "{} at jobs/{}: want owner/repo@<tag or sha>".format(s, "/".join(map(str, path[:-1]))))
+
+    def record(self, declared):
+        j = self.jobs.get("record")
+        if not isinstance(j, dict):
+            self.bad("RECORD", "no job record")
+            return None
+        ro = cond(j.get("runs-on"))
+        m = re.fullmatch(r"\$\{\{\s*inputs\.([\w-]+)\s*\}\}", ro.strip())
+        images = as_list((declared.get(m.group(1)) or {}).get("options")) if m else [ro]
+        if not images or any("windows" in str(i).lower() for i in images):
+            self.bad("RECORD", "job record runs on {}: want a unix runner".format(", ".join(map(str, images)) or "nothing"))
+        out, rec = None, None
+        for s in self.steps("record"):
+            run = s.get("run")
+            mm = re.search(r"tools/golden-record\b[^\n]*?--out\s+(\S+)", run) if isinstance(run, str) else None
+            if mm:
+                out, rec = mm.group(1).rstrip("/"), s
+        if not out:
+            self.bad("RECORD", "job record: no step runs tools/golden-record --out DIR")
+            return None
+        self.record_can_fail(j, rec)
+        self.record_runs(j)
+        steps = self.steps("record")
+        up = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")
+              and str((s.get("with") or {}).get("path", "")).rstrip("/") == out]
+        if not up:
+            self.bad("RECORD", "job record: no actions/upload-artifact step uploads {}".format(out))
+            return None
+        self.times_step("record", "--times-write", out, steps.index(rec), steps.index(up[0]),
+                        "after the golden-record step and before the upload")
+        return (up[0].get("with") or {}).get("name")
+
+    def record_can_fail(self, j, rec):
+        """Row 1 replays what job record uploads: a failed recording must fail the run."""
+        where = "job record step \"{}\"".format(rec.get("name") or "golden-record")
+        if not off(j.get("continue-on-error")):
+            self.bad("RECORD", "job record: continue-on-error {}: a failed recording would not fail the run".format(
+                json.dumps(j.get("continue-on-error"))))
+        if not off(rec.get("continue-on-error")):
+            self.bad("RECORD", "{}: continue-on-error {}: a failed recording would not fail the run".format(
+                where, json.dumps(rec.get("continue-on-error"))))
+        if "shell" in rec:
+            self.bad("RECORD", "{}: its own shell {}: the default bash -e is what stops on a failed recording".format(
+                where, json.dumps(rec.get("shell"))))
+        for what, d in (("job record", j), ("the workflow", self.doc)):
+            sh = ((d.get("defaults") or {}).get("run") or {}).get("shell") if isinstance(d.get("defaults"), dict) else None
+            if sh is not None and sh not in SHELLS:
+                self.bad("RECORD", "{}: defaults.run.shell {}: want one of {}".format(what, json.dumps(sh), ", ".join(sorted(SHELLS))))
+        calls = [bare(ln) for ln in code_lines(rec["run"]) if re.search(r"tools/golden-record\b", bare(ln))]
+        for b in calls[:1]:
+            # a failing Perl case still gives its records (named in failed-cases.txt), and
+            # the run passes nothing on to run.pl, which would record part of the suite
+            if not re.search(r"\s--allow-failing-cases(?!\S)", b):
+                self.bad("RECORD", "{}: tools/golden-record without --allow-failing-cases: one failing Perl case "
+                                   "fails the recording, and the replay does not run".format(where))
+            if re.search(r"\s--(?:\s|$)", b):
+                self.bad("RECORD", "{}: tools/golden-record passes arguments to run.pl after --: the records "
+                                   "would hold part of the suite".format(where))
+        for ln in code_lines(rec["run"]):
+            b = bare(ln)
+            if re.search(r"\bset\s+\+e\b|\bset\s+\+o\s+errexit\b", b):
+                self.bad("RECORD", "{}: {!r}: a failed recording would not stop the step".format(where, ln))
+            m = re.search(r"tools/golden-record\b", b)
+            if m and CHAIN_RE.search(b[m.end():]):
+                self.bad("RECORD", "{}: {!r}: something follows tools/golden-record after ; | or &, so its exit may "
+                                   "not stop the step".format(where, ln))
+
+    def record_runs(self, j):
+        """Job windows needs record's success: record must run on every dispatch."""
+        if "if" in j:
+            node, why = condition(j.get("if"))
+            got = holds(node, {}, job_status({})) if node else why
+            if got is not True:
+                self.bad("RECORD", "job record: if {}: it must run on every dispatch (no `if`, or one that holds with "
+                                   "nothing but status functions: {}), or job windows is skipped with it and the run is "
+                                   "green".format(json.dumps(j.get("if")), "it does not hold" if got is False else got))
+        if as_list(j.get("needs")):
+            self.bad("RECORD", "job record: needs {}: a skipped needed job would skip it, and job windows with "
+                               "it".format(", ".join(map(str, as_list(j.get("needs"))))))
+
+    def times_step(self, job, flag, folder, after, before, place):
+        """TIMES: the step of `job` that runs tools/windows-ci <flag> <folder>/files.mtime sits
+        between steps `after` and `before`, with no `if`, continue-on-error or shell."""
+        want = "{}/{}".format(folder, TIMES_FILE)
+        steps = self.steps(job)
+        hits = [i for i, s in enumerate(steps) if isinstance(s.get("run"), str) and any(
+            re.fullmatch(r"(?:python3? -B )?(?:\./)?tools/windows-ci " + re.escape(flag) + r" " + re.escape(want), ln)
+            for ln in code_lines(s["run"])[:1])]
+        if not hits:
+            self.bad("TIMES", "job {}: no step runs tools/windows-ci {} {} (records hold fixture times; each checkout "
+                              "gives its files the time of that checkout)".format(job, flag, want))
+            return
+        i = hits[0]
+        s = steps[i]
+        name = s.get("name") or "#{}".format(i + 1)
+        if not after < i < before:
+            self.bad("TIMES", "job {} step \"{}\": not {}".format(job, name, place))
+        if "if" in s:
+            self.bad("TIMES", "job {} step \"{}\": has an `if` {}: it must run whenever the job does".format(
+                job, name, json.dumps(s.get("if"))))
+        if not off(s.get("continue-on-error")) or "shell" in s:
+            self.bad("TIMES", "job {} step \"{}\": continue-on-error or its own shell: its failure must fail the "
+                              "run".format(job, name))
+        lines = code_lines(s["run"])
+        if lines[1:] not in ([], ["exit $LASTEXITCODE"]):
+            self.bad("TIMES", "job {} step \"{}\": runs more than tools/windows-ci {} (then exit $LASTEXITCODE)".format(
+                job, name, flag))
+
+    def windows(self, artifact):
+        j = self.jobs.get("windows")
+        if not isinstance(j, dict):
+            self.bad("WINDOWS", "no job windows")
+            return
+        if j.get("runs-on") != "windows-latest":
+            self.bad("WINDOWS", "job windows runs on {}: want windows-latest".format(j.get("runs-on")))
+        if "record" not in as_list(j.get("needs")):
+            self.bad("WINDOWS", "job windows does not need record")
+        down = [s for s in self.steps("windows") if str(s.get("uses", "")).startswith("actions/download-artifact@")
+                and (s.get("with") or {}).get("name") == artifact]
+        folder = str((down[0].get("with") or {}).get("path", "")).rstrip("/") if down else None
+        if artifact and not down:
+            self.bad("WINDOWS", "job windows: no actions/download-artifact step takes {}".format(artifact))
+        if down:
+            self.must_fail("job windows step \"{}\"".format(down[0].get("name") or "the records' download"), down[0])
+        steps = self.steps("windows")
+        if not any("inputs.helper" in s for _p, s in walk(j)):
+            self.bad("WINDOWS", "job windows does not read inputs.helper (a helper given as input)")
+        for s in steps:
+            if isinstance(s.get("env"), dict) and "HELPER" in s["env"]:
+                self.bad("WINDOWS", "job windows step \"{}\": sets HELPER in its env, over the one \"{}\" picked from "
+                                    "the helper input".format(s.get("name"), PICK))
+        for s in steps:
+            if str(s.get("uses", "")).startswith("actions/download-artifact@") and (s.get("with") or {}).get("name") != artifact:
+                path = str((s.get("with") or {}).get("path", "")).rstrip("/")
+                if path != NATIVE_DIR:
+                    self.bad("WINDOWS", "job windows: the native build goes to {}, want {} (the helper takes the folder "
+                                        "three levels above itself as the plugin root, and the replay stages plugin/)".format(
+                                            path or "the workspace", NATIVE_DIR))
+        pick = self.step("windows", PICK)
+        replay_at = next((i for i, s in enumerate(steps) if s.get("name") == "Replay the golden records"), None)
+        if not pick:
+            self.bad("WINDOWS", "job windows: no step \"{}\"".format(PICK))
+        else:
+            if replay_at is not None and steps.index(pick) > replay_at:
+                self.bad("WINDOWS", "job windows: \"{}\" comes after \"Replay the golden records\"".format(PICK))
+            self.pick_script(pick)
+        for name, words, tail in (("Replay the golden records", "--records " + (folder or "D") + " --helper $env:HELPER"
+                                   " --reference $env:REFERENCE", r"(?: --jobs \d+)?"),
+                                  ("Portable scenarios", "--scenarios --helper $env:HELPER --helper-kind "
+                                   "$env:HELPER_KIND", "")):
+            st = self.step("windows", name)
+            lines = code_lines(cond(st.get("run"))) if st else []
+            calls = [" ".join(bare(ln).split()) for ln in lines if "tools/helper-replay" in bare(ln)]
+            want = re.escape("python -B tools/helper-replay " + words) + tail
+            if not calls:
+                self.bad("WINDOWS", "job windows: no step \"{}\" runs tools/helper-replay {}".format(name, words))
+            elif not all(re.fullmatch(want, c) for c in calls):
+                self.bad("WINDOWS", "job windows step \"{}\": {!r}: want exactly `python -B tools/helper-replay {}{}` "
+                                    "(another flag can run something else: --selftest answers from the records, --cases runs "
+                                    "the cases, --plugin stages another plugin)".format(
+                                        name, next(c for c in calls if not re.fullmatch(want, c)), words,
+                                        " [--jobs N]" if tail else ""))
+            elif not any(" ".join(ln.split()) == "if (-not $env:HELPER) {" for ln in lines):
+                self.bad("WINDOWS", "job windows step \"{}\": no line `if (-not $env:HELPER) {{`: an empty helper must "
+                                    "skip with a NOT RUN line, in the script".format(name))
+        runs = [r for _n, r in self.runs("windows") if "tools/helper-replay" in r]
+        if not any("--cases" in r and "--check" not in r for r in runs):
+            self.bad("WINDOWS", "job windows: no step runs the launcher cases (tools/helper-replay --cases)")
+        self.case_steps()
+        if artifact and folder:
+            at = steps.index(down[0])
+            self.times_step("windows", "--times-set", folder, at, replay_at if replay_at is not None else len(steps),
+                            "after the records' download and before \"Replay the golden records\"")
+
+    def case_steps(self):
+        """WINDOWS, the launcher cases: each step of CASE_RUNS runs exactly its line (the kit's
+        cases-sh and cases-entry argv); the entry step takes ENTRY and STUB from the inputs,
+        throws when one is given without the other, skips with no entry (END wants its NOT RUN
+        line), and passes --windows-routed $flag, read from src/native/routing.json (a throw
+        unless windows_routed is true or false), the read, the check, the flag and the program on
+        consecutive code lines."""
+        for name, want in CASE_RUNS.items():
+            st = self.step("windows", name)
+            where = "job windows step \"{}\"".format(name)
+            if not st:
+                self.bad("WINDOWS", "job windows: no step \"{}\" runs `{}`".format(name, want))
+                continue
+            lines = [" ".join(ln.split()) for ln in code_lines(cond(st.get("run")))]
+            calls = [" ".join(bare(ln).split()) for ln in lines if "tools/helper-replay" in bare(ln)]
+            if not calls or any(c != want for c in calls):
+                self.bad("WINDOWS", "{}: {}: want exactly `{}` (the kit's {} step; {})".format(
+                    where, repr(next((c for c in calls if c != want), None)) if calls else "no tools/helper-replay line",
+                    want, "cases-sh" if name == SHIM_CASES else "cases-entry",
+                    "the sh shim's cases stage the sh stub helper, so no --stub" if name == SHIM_CASES else
+                    "a stub .exe and --windows-routed from " + ROUTING_SRC + " with every --entry"))
+            if name != ENTRY_CASES:
+                continue
+            env = st.get("env") if isinstance(st.get("env"), dict) else {}
+            for k, i in (("ENTRY", "entry"), ("STUB", "stub")):
+                if norm(env.get(k)) != "${{ inputs." + i + " }}":
+                    self.bad("WINDOWS", "{}: env {} is not ${{{{ inputs.{} }}}}".format(where, k, i))
+            need = (
+                (r"if \(\$env:STUB -and -not \$env:ENTRY\) \{ throw .+ \}", "throws when the stub is given with no entry"),
+                (r"if \(\$env:ENTRY -and -not \$env:STUB\) \{ throw .+ \}", "throws when the entry is given with no stub"),
+                (r"if \(-not \$env:ENTRY\) \{.*", "skips (NOT RUN) when no entry is given"),
+            )
+            for pat, what in need:
+                if not any(re.fullmatch(pat, ln) for ln in lines):
+                    self.bad("WINDOWS", "{}: no line that {}".format(where, what))
+            why = routed_problem(cond(st.get("run")))
+            if why:
+                self.bad("WINDOWS", "{}: --windows-routed is not read from {}: want `{}`, then `if ($routed -isnot [bool]) "
+                                    "{{ throw '...' }}`, then `{}`, then the program, on consecutive code lines, and no other "
+                                    "line that names routed or flag in any case, sets a variable by a built name or runs code "
+                                    "from a string (the kit's {{windows_routed}}): {}".format(where, ROUTING_SRC, ROUTED_READ, ROUTED_FLAG, why))
+
+    def pick_script(self, st):
+        where = "job windows step \"{}\"".format(PICK)
+        self.must_fail(where, st)
+        if "if" in st:
+            self.bad("WINDOWS", "{}: has an `if` {}: it must run in every leg".format(where, json.dumps(st.get("if"))))
+        env = st.get("env") if isinstance(st.get("env"), dict) else {}
+        for k, i in (("HELPER_INPUT", "helper"), ("BUILD_NATIVE", "build_native")):
+            if norm(env.get(k)) != "${{ inputs." + i + " }}":
+                self.bad("WINDOWS", "{}: env {} is not ${{{{ inputs.{} }}}}".format(where, k, i))
+        lines = [" ".join(ln.split()) for ln in code_lines(cond(st.get("run")))]
+        need = (
+            (lambda ln: ln == "$h = $env:HELPER_INPUT", "sets $h = $env:HELPER_INPUT"),
+            (lambda ln: re.fullmatch(r"if \(-not \$h\) \{ throw .+ \}", ln), "throws when the helper input is empty"),
+            (lambda ln: re.fullmatch(r"if \(\$env:BUILD_NATIVE -eq 'true' -and \$h -notlike '\*" + re.escape(NATIVE_EXE)
+                                     + r"\*'\) \{ throw .+ \}", ln),
+             "throws when build_native is set and the helper does not run " + NATIVE_EXE),
+            (lambda ln: re.fullmatch(r'"HELPER=\$h" \| Out-File -FilePath \$env:GITHUB_ENV -Append(?: -Encoding utf8)?', ln),
+             "writes \"HELPER=$h\" to GITHUB_ENV"),
+            (lambda ln: re.fullmatch(r'"REFERENCE=\$r" \| Out-File -FilePath \$env:GITHUB_ENV -Append(?: -Encoding utf8)?', ln),
+             "writes \"REFERENCE=$r\" to GITHUB_ENV"),
+            (lambda ln: re.fullmatch(r'"HELPER_KIND=\$kind" \| Out-File -FilePath \$env:GITHUB_ENV -Append(?: -Encoding utf8)?', ln),
+             "writes \"HELPER_KIND=$kind\" to GITHUB_ENV (the scenarios' --helper-kind)"),
+        )
+        for test, what in need:
+            if not any(test(ln) for ln in lines):
+                self.bad("WINDOWS", "{}: no line that {}".format(where, what))
+        # stock Perl through the sh shim is the replay's --reference in the Git Bash leg,
+        # none in the hidden one, and helper perl is that same command (a replay of the reference)
+        present = "if ($env:GIT_BASH -eq 'present') {"
+        at = [i for i, ln in enumerate(lines) if ln == PERL_REF]
+        if not at or lines[at[0] - 1] != present or "$r = 'none'" not in lines[:at[0] - 1]:
+            self.bad("WINDOWS", "{}: no {} right after if ($env:GIT_BASH -eq 'present') {{, with $r = 'none' before it (stock "
+                                "Perl through the sh shim is the replay's --reference in the Git Bash leg, none in the hidden "
+                                "one)".format(where, PERL_REF))
+        at = [i for i, ln in enumerate(lines) if ln == "$h = $r"]
+        if not at or lines[at[0] - 1] != present or "if ($h -eq 'perl') {" not in lines[:at[0] - 1]:
+            self.bad("WINDOWS", "{}: perl does not become $h = $r right after if ($env:GIT_BASH -eq 'present') {{ inside "
+                                "if ($h -eq 'perl') {{ (the Git Bash leg runs the sh shim)".format(where))
+        self.pick_kind(where, lines)
+
+    def pick_kind(self, where, lines):
+        """WINDOWS, the helper's kind: $kind = 'native' before if ($h -eq 'perl') {, $kind = 'perl'
+        as that block's first line, no other $kind, and HELPER_KIND=$kind written after the block,
+        so the Perl leg runs the scenarios as kind perl and any cmd= input as kind native (the platform merge;
+        a kind of perl for every input would leave the native-only scenarios NOT RUN, green)."""
+        perl_if = "if ($h -eq 'perl') {"
+        if perl_if not in lines:
+            return
+        at_if = lines.index(perl_if)
+        depth, end = 0, None
+        for i in range(at_if, len(lines)):
+            depth += lines[i].count("{") - lines[i].count("}")
+            if depth == 0:
+                end = i
+                break
+        sets = [(i, ln) for i, ln in enumerate(lines) if re.match(r"\$kind\s*=", ln)]
+        native = [i for i, ln in sets if ln == "$kind = 'native'"]
+        perl = [i for i, ln in sets if ln == "$kind = 'perl'"]
+        if len(native) + len(perl) != len(sets):
+            self.bad("WINDOWS", where + ": sets $kind to something other than 'native' or 'perl'")
+        if len(native) != 1 or native[0] > at_if:
+            self.bad("WINDOWS", where + ": want one `$kind = 'native'` before `if ($h -eq 'perl') {` (a cmd= input "
+                                        "is a native helper)")
+        if len(perl) != 1 or perl[0] != at_if + 1:
+            self.bad("WINDOWS", where + ": want one `$kind = 'perl'`, the first line inside if ($h -eq 'perl') { "
+                                        "(Git Bash's Perl through the sh shim)")
+        w = [i for i, ln in enumerate(lines) if ln.startswith('"HELPER_KIND=$kind" |')]
+        if end is not None and (len(w) != 1 or w[0] < end):
+            self.bad("WINDOWS", where + ': want one `"HELPER_KIND=$kind" | Out-File ...` after the '
+                                        "if ($h -eq 'perl') block")
+
+    def job_runs(self, job, word="LIVE"):
+        """LIVE: the job's `if`, read as GitHub reads it, holds on every dispatch JOB_RUNS says
+        the job must run on, given only what that dispatch gives (its needed jobs' results and
+        outputs, the inputs it names, the status functions)."""
+        j = self.jobs.get(job)
+        if not isinstance(j, dict) or job not in JOB_RUNS:
+            return
+        # no `if` is GitHub's implicit success()
+        shown = json.dumps(j.get("if")) if "if" in j else "missing"
+        node, why = condition(j.get("if", "success()"))
+        if node is None:
+            self.bad(word, "job {}: if {}: {}".format(job, shown, why))
+            return
+        misses = []
+        for when, contexts in JOB_RUNS[job]:
+            got = holds(node, contexts, job_status(contexts.get("needs") or {}))
+            if isinstance(got, str):
+                self.bad(word, "job {}: if {} reads {}, so a dispatch can skip its steps with no NOT RUN line (this check "
+                               "gives it only {} and the status functions)".format(
+                                   job, shown, reads_text(got), ", ".join(sorted(given(contexts))) or "nothing else"))
+                return
+            if not got:
+                misses.append(when)
+        if misses and len(misses) == len(JOB_RUNS[job]):
+            self.bad(word, "job {}: if {} never holds ({}), so its steps never run".format(job, shown, "; ".join(misses)))
+        elif misses:
+            self.bad(word, "job {}: if {} does not hold when {}, so its steps do not run then, with no NOT RUN line".format(
+                job, shown, "; nor when ".join(misses)))
+
+    def env_writers(self):
+        """ENV: in jobs windows and probes only "Pick the helper" (HELPER, REFERENCE, HELPER_KIND) and "Hide Git
+        Bash" (PATH) write GITHUB_ENV or GITHUB_PATH: a later write would replace what the named
+        steps read, with no line here showing it. A text match on the literal names: a step that
+        builds the name at run time passes here, and PIN is what refuses it."""
+        for job in ("windows", "probes"):
+            for s in self.steps(job):
+                name = s.get("name")
+                text = json.dumps(s)
+                if re.search(r"GITHUB_(?:ENV|PATH)\b", text, re.I) and name not in ENV_WRITERS.get(job, ()):
+                    self.bad("ENV", "job {} step \"{}\": writes GITHUB_ENV or GITHUB_PATH: only {} may, or a later "
+                                    "value replaces the one the named steps read".format(
+                                        job, name or "(no name)", " and ".join('"{}"'.format(w) for w in ENV_WRITERS[job])))
+
+    def pins(self):
+        """PIN: the workflow, parsed, equals PIN_FILE, parsed (see the docstring)."""
+        pin, why = parse_yaml(os.path.join(self.root, *PIN_FILE.split("/")))
+        if not isinstance(pin, dict):
+            self.bad("PIN", "{}: {}: the reviewed form cannot be read, so nothing is pinned".format(
+                PIN_FILE, why or "not a mapping"))
+            return
+        want_jobs = pin.get("jobs") if isinstance(pin.get("jobs"), dict) else {}
+        for d in pin_diffs({k: v for k, v in self.doc.items() if k != "jobs"},
+                           {k: v for k, v in pin.items() if k != "jobs"}, ""):
+            self.bad("PIN", pin_text("workflow", d))
+        for job in self.jobs:
+            if job not in want_jobs:
+                self.bad("PIN", "job {}: not in the pinned form ({}): a job added to the workflow is added there "
+                                "too".format(job, PIN_FILE))
+        for job, want in want_jobs.items():
+            j = self.jobs.get(job)
+            if not isinstance(j, dict) or not isinstance(want, dict):
+                if not isinstance(j, dict):
+                    self.bad("PIN", "job {}: pinned, not in the workflow".format(job))
+                continue
+            got_h = {k: v for k, v in j.items() if k != "steps"}
+            want_h = {k: v for k, v in want.items() if k != "steps"}
+            for k in [k for (fj, k) in PIN_FREE if fj == job]:
+                for h in (got_h, want_h):
+                    if isinstance(h.get(k), dict):
+                        h[k] = {x: None for x in h[k]}
+            for d in pin_diffs(got_h, want_h, ""):
+                self.bad("PIN", pin_text("job " + job, d))
+            self.pin_steps(job, as_list(j.get("steps")), as_list(want.get("steps")))
+
+    def pin_steps(self, job, got, want):
+        """PIN: a job's steps, in their order: each one added, removed or moved, and each
+        difference in a step that is in its place (steps aligned by name, else uses, else the
+        first line of run)."""
+        names = [s.get("name") for s in got if isinstance(s, dict) and s.get("name")]
+        for name in sorted({n for n in names if names.count(n) > 1}):
+            self.bad("PIN", "job {}: {} steps are named \"{}\": a pinned name must be one step".format(
+                job, names.count(name), name))
+
+        def where(s, i):
+            if isinstance(s, dict) and s.get("name"):
+                return "{}/\"{}\"".format(job, s["name"])
+            return "job {} step {} ({})".format(job, i + 1, step_label(s))
+
+        a, b = [step_label(s) for s in got], [step_label(s) for s in want]
+        pairs, added, removed = [], [], []
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if op == "equal":
+                pairs += list(zip(range(i1, i2), range(j1, j2)))
+            else:
+                added += range(i1, i2)
+                removed += range(j1, j2)
+        for i in list(added):
+            j = next((j for j in removed if b[j] == a[i]), None)
+            if j is not None:
+                added.remove(i)
+                removed.remove(j)
+                self.bad("PIN", "{}: step {} of job {}, the pinned form has it at step {} (a moved step)".format(
+                    where(got[i], i), i + 1, job, j + 1))
+                pairs.append((i, j))
+        for i in added:
+            self.bad("PIN", "{}: not in the pinned form (an added step)".format(where(got[i], i)))
+        for j in removed:
+            self.bad("PIN", "job {}: the pinned step {} ({}) is not in the workflow (a removed or renamed step)".format(
+                job, j + 1, step_label(want[j])))
+        for i, j in sorted(pairs):
+            for d in pin_diffs(got[i], want[j], ""):
+                self.bad("PIN", pin_text(where(got[i], i), d))
+
+    def step_shell(self, job, st):
+        """The shell a step's run goes to: its shell, the job's or the workflow's default, else
+        the runner's (pwsh on Windows, bash elsewhere); the first word, lower case."""
+        j = self.jobs.get(job) if isinstance(self.jobs.get(job), dict) else {}
+        for d in (st, (j.get("defaults") or {}).get("run") if isinstance(j.get("defaults"), dict) else None,
+                  (self.doc.get("defaults") or {}).get("run") if isinstance(self.doc.get("defaults"), dict) else None):
+            if isinstance(d, dict) and d.get("shell") is not None:
+                return str(d["shell"]).split()[0].lower() if str(d["shell"]).split() else ""
+        return "pwsh" if "windows" in str(j.get("runs-on", "")).lower() else "bash"
+
+    def script(self):
+        """SCRIPT: every run is one the rules can read a line at a time."""
+        for job in self.jobs:
+            for i, st in enumerate(self.steps(job)):
+                run = st.get("run")
+                if not isinstance(run, str):
+                    continue
+                where = "job {} step \"{}\"".format(job, st.get("name") or "#{}".format(i + 1))
+                sh = self.step_shell(job, st)
+                pwsh = sh in ("pwsh", "powershell")
+                if not pwsh and sh not in ("bash", "sh"):
+                    self.bad("SCRIPT", "{}: shell {}: this check reads only pwsh, powershell, bash and sh "
+                                       "scripts".format(where, json.dumps(sh)))
+                    continue
+                for n, ln in enumerate(run.split("\n"), 1):
+                    if pwsh and "<#" in ln:
+                        self.bad("SCRIPT", "{}: line {} has <#: a pwsh block comment skips all up to #> and runs what "
+                                           "follows it, so the lines this check reads are not what runs".format(where, n))
+                    q = next((c for c in ln if c in SMART_QUOTES), None) if pwsh else None
+                    if q:
+                        self.bad("SCRIPT", "{}: line {} has U+{:04X}: pwsh reads it as a quote, this check does "
+                                           "not".format(where, n, ord(q)))
+                for n in open_strings(run, pwsh):
+                    self.bad("SCRIPT", "{}: a string at line {} runs on to the next line: this check reads one line at "
+                                       "a time (a line in it that starts with # would be read as a comment)".format(where, n))
+
+    def must_fail(self, where, st):
+        """A step the named steps rest on: its failure must fail the job."""
+        if not off(st.get("continue-on-error")) or "shell" in st:
+            self.bad("WINDOWS", "{}: continue-on-error {} or its own shell {}: its failure must fail the job (else HELPER "
+                                "or the records are missing and the replay writes NOT RUN, green)".format(
+                                    where, json.dumps(st.get("continue-on-error")), json.dumps(st.get("shell"))))
+
+    def git_bash(self):
+        for job in ("windows", "probes"):
+            j = self.jobs.get(job)
+            if not isinstance(j, dict):
+                continue
+            matrix = (j.get("strategy") or {}).get("matrix") or {}
+            mx = matrix.get("git_bash") if isinstance(matrix, dict) else None
+            if mx != MATRIX:
+                self.bad("GIT-BASH", "job {}: matrix git_bash is {}, want {}".format(job, json.dumps(mx), json.dumps(MATRIX)))
+            for k in ("include", "exclude"):
+                if isinstance(matrix, dict) and k in matrix:
+                    self.bad("GIT-BASH", "job {}: the matrix has {}: the legs must be git_bash present and hidden, "
+                                         "no more and no fewer".format(job, k))
+            steps = self.steps(job)
+            hide = self.step(job, "Hide Git Bash")
+            if not hide:
+                self.bad("GIT-BASH", "job {}: no step \"Hide Git Bash\"".format(job))
+            else:
+                if "matrix.git_bash == 'hidden'" not in cond(hide.get("if")):
+                    self.bad("GIT-BASH", "job {}: \"Hide Git Bash\" does not run only for hidden".format(job))
+                self.hide_script(job, code_lines(cond(hide.get("run"))))
+                at = steps.index(hide)
+                nxt = steps[at + 1] if at + 1 < len(steps) else {}
+                if nxt.get("name") != "Check that Git Bash is gone":
+                    self.bad("GIT-BASH", "job {}: the step after \"Hide Git Bash\" is not \"Check that Git Bash is gone\"".format(job))
+                else:
+                    if "matrix.git_bash == 'hidden'" not in cond(nxt.get("if")):
+                        self.bad("GIT-BASH", "job {}: \"Check that Git Bash is gone\" does not run only for hidden".format(job))
+                    self.gone_script(job, code_lines(cond(nxt.get("run"))))
+                # the hidden leg's programs run only once Git Bash is gone
+                seen = set()
+                for n, nj, name in self.named():
+                    st = (self.step(job, name) if nj == job and n not in NO_PROGRAM_ROWS and (job, name) not in seen
+                          and (job, name) not in BEFORE_HIDE else None)
+                    seen.add((job, name))
+                    if st is not None and steps.index(st) < at + 2:
+                        self.bad("GIT-BASH", "job {}: \"{}\" (Windows test row {}) comes before \"Hide Git Bash\" and \"Check "
+                                             "that Git Bash is gone\", so it runs with Git Bash present in the hidden "
+                                             "leg".format(job, name, n))
+            for i, st in enumerate(steps):
+                if st.get("name") not in ("Hide Git Bash", "Put Git Bash back") and re.search(
+                        r"git\.hidden", json.dumps(st), re.I):
+                    self.bad("GIT-BASH", "job {} step \"{}\": names Git.hidden: only \"Hide Git Bash\" and \"Put Git Bash "
+                                         "back\" may (another step could put Git Bash back in the hidden leg)".format(
+                                             job, st.get("name") or "#{}".format(i + 1)))
+            last = steps[-1] if steps else {}
+            if last.get("name") != "Put Git Bash back":
+                self.bad("GIT-BASH", "job {}: the last step is not \"Put Git Bash back\"".format(job))
+            else:
+                if not ("always()" in cond(last.get("if")) and "matrix.git_bash == 'hidden'" in cond(last.get("if"))):
+                    self.bad("GIT-BASH", "job {}: \"Put Git Bash back\" does not run always() for hidden".format(job))
+                lines = code_lines(cond(last.get("run")))
+                v = self.folder_var(lines, "Git.hidden")
+                if not v or not any(re.fullmatch(r"(?:if \(Test-Path \$" + v + r"\) \{ )?Rename-Item -Path \$" + v
+                                                 + r" -NewName 'Git'(?: \})?", ln) for ln in lines):
+                    self.bad("GIT-BASH", "job {}: \"Put Git Bash back\" does not rename Join-Path $env:ProgramFiles "
+                                         "'Git.hidden' back to 'Git'".format(job))
+
+    @staticmethod
+    def folder_var(lines, folder):
+        """The variable a line `$v = Join-Path $env:ProgramFiles '<folder>'` sets, or None."""
+        for ln in lines:
+            m = re.fullmatch(r"\$(\w+) = Join-Path \$env:ProgramFiles '" + re.escape(folder) + "'", " ".join(ln.split()))
+            if m:
+                return m.group(1)
+        return None
+
+    def hide_script(self, job, lines):
+        lines = [" ".join(ln.split()) for ln in lines]
+        g = self.folder_var(lines, "Git")
+        if not g:
+            self.bad("GIT-BASH", "job {}: \"Hide Git Bash\" sets no $G = Join-Path $env:ProgramFiles 'Git'".format(job))
+            return
+        keep = None
+        for ln in lines:
+            m = re.fullmatch(r"\$(\w+) = \$env:PATH -split ';' \| Where-Object \{(.*)\}", ln)
+            if m and re.search(r"-ne \$" + g + r"\b", m.group(2)) and re.search(r"StartsWith\(\$" + g + r"\b", m.group(2)):
+                keep = m.group(1)
+        if not keep or not any(re.fullmatch(r'"PATH=\$\(\$' + keep + r" -join ';'\)\" \| Out-File -FilePath \$env:GITHUB_ENV "
+                                            r"-Append(?: -Encoding utf8)?", ln) for ln in lines):
+            self.bad("GIT-BASH", "job {}: \"Hide Git Bash\" does not write PATH, with the entries under ${} filtered "
+                                 "out, to GITHUB_ENV".format(job, g))
+        if not any(re.fullmatch(r"Rename-Item -Path \$" + g + r" -NewName 'Git\.hidden'", ln) for ln in lines):
+            self.bad("GIT-BASH", "job {}: \"Hide Git Bash\" does not run Rename-Item -Path ${} -NewName "
+                                 "'Git.hidden'".format(job, g))
+
+    def gone_script(self, job, lines):
+        lines = [" ".join(ln.split()) for ln in lines]
+        where = "job {}: \"Check that Git Bash is gone\"".format(job)
+        g = self.folder_var(lines, "Git")
+        if not g or not any(re.fullmatch(r"if \(Test-Path \$" + g + r"\) \{ throw .+ \}", ln) for ln in lines):
+            self.bad("GIT-BASH", "{} does not throw if Test-Path of Join-Path $env:ProgramFiles 'Git'".format(where))
+        found = None
+        for ln in lines:
+            m = re.fullmatch(r"\$(\w+) = .*", ln)
+            if m and ln == GONE_LINE.format(m.group(1)):
+                found = m.group(1)
+        if not found or not any(re.fullmatch(r"if \(\$" + found + r"\) \{ throw .+ \}", ln) for ln in lines):
+            self.bad("GIT-BASH", "{} does not throw when Get-Command bash, sh, git -All still finds one under a Git, "
+                                 "MSYS or MinGW folder (want the line {})".format(where, GONE_LINE.format("v")))
+
+    def probes(self):
+        p, g =self.jobs.get("probes"), self.jobs.get("secret-gate")
+        if not isinstance(p, dict) or not isinstance(g, dict):
+            self.bad("PROBES", "jobs probes and secret-gate are both needed")
+            return
+        if p.get("runs-on") != "windows-latest":
+            self.bad("PROBES", "job probes runs on {}: want windows-latest".format(p.get("runs-on")))
+        if "secret-gate" not in as_list(p.get("needs")):
+            self.bad("PROBES", "job probes does not need secret-gate")
+        if "needs.secret-gate.outputs.has_key == 'true'" not in cond(p.get("if")):
+            self.bad("PROBES", "job probes does not run only if needs.secret-gate.outputs.has_key == 'true'")
+        if "inputs.run_probes" not in cond(g.get("if")):
+            self.bad("PROBES", "job secret-gate does not run only if inputs.run_probes")
+        m = re.search(r"steps\.([\w-]+)\.outputs\.has_key", cond((g.get("outputs") or {}).get("has_key")))
+        src = next((s for s in self.steps("secret-gate") if m and s.get("id") == m.group(1)), None)
+        if not src or not any("secrets.ANTHROPIC_API_KEY" in v for v in (src.get("env") or {}).values() if isinstance(v, str)):
+            self.bad("PROBES", "job secret-gate: has_key does not come from a step that reads secrets.ANTHROPIC_API_KEY")
+        elif not any(" ".join(ln.split()) == 'echo "has_key=true" >> "$GITHUB_OUTPUT"' for ln in code_lines(cond(src.get("run")))):
+            self.bad("PROBES", "job secret-gate: the has_key step never writes has_key=true (echo \"has_key=true\" >> "
+                               "\"$GITHUB_OUTPUT\"), so the probes could never run")
+        steps = self.steps("probes")
+        at = next((i for i, s in enumerate(steps) if s.get("name") == "Run the probes"), None)
+        if at is None:
+            self.bad("PROBES", "job probes: no step \"Run the probes\"")
+            return
+
+        def limits(s):
+            env = s.get("env") if isinstance(s.get("env"), dict) else {}
+            return [k for k, i in PROBE_ENV.items() if norm(env.get(k)) != "${{ inputs." + i + " }}"]
+
+        miss = limits(steps[at])
+        if miss:
+            self.bad("PROBES", "job probes step \"Run the probes\": env {} not from {}: every nested session needs its "
+                               "model, effort and turn cap".format(", ".join(miss), ", ".join("inputs." + PROBE_ENV[k] for k in miss)))
+        guard = [s for s in steps[:at] if not limits(s) and all(
+            re.search(r"-not \$env:" + k + r"\b", cond(s.get("run"))) for k in ("PROBE_MODEL", "PROBE_EFFORT"))
+            and "throw" in cond(s.get("run"))]
+        if not guard:
+            self.bad("PROBES", "job probes: no step before \"Run the probes\" with the same env throws when "
+                               "PROBE_MODEL or PROBE_EFFORT is empty")
+
+    def secrets(self):
+        for path, s in walk(self.doc):
+            if re.search(r"\bsecrets\.", " ".join(exprs(path, s))):
+                ok = (len(path) == 6 and path[0] == "jobs" and path[1] in SECRET_JOBS and path[2] == "steps"
+                      and path[4] == "env")
+                if not ok:
+                    self.bad("SECRET", "at {}: secrets go only in step env of {}".format(
+                        "/".join(map(str, path)), " and ".join(SECRET_JOBS)))
+
+    def inject(self):
+        for job in self.jobs:
+            for name, run in self.runs(job):
+                for e in EXPR.findall(run):
+                    if re.search(r"\b(inputs\.|secrets\.|github\.event|env\.)", e):
+                        self.bad("INJECT", "job {} step \"{}\": ${{{{{}}}}} in the script; pass it through env".format(
+                            job, name, e))
+
+    def refs(self):
+        for job, j in self.jobs.items():
+            if not isinstance(j, dict):
+                continue
+            needs = as_list(j.get("needs"))
+            mx = set(((j.get("strategy") or {}).get("matrix") or {}).keys()) - {"include", "exclude"}
+            ids = {s.get("id") for s in self.steps(job) if s.get("id")}
+            for path, s in walk(j):
+                where = "job {} at {}".format(job, "/".join(map(str, path)))
+                for e in exprs(path, s):
+                    for n in re.findall(r"\bneeds\.([\w-]+)", e):
+                        if n not in needs:
+                            self.bad("REF", "needs.{} in {}: the job does not need {}".format(n, where, n))
+                    for k in re.findall(r"\bmatrix\.([\w-]+)", e):
+                        if k not in mx:
+                            self.bad("REF", "matrix.{} in {}: not in the job's matrix".format(k, where))
+                    for i in re.findall(r"\bsteps\.([\w-]+)", e):
+                        if i not in ids:
+                            self.bad("REF", "steps.{} in {}: no step has that id".format(i, where))
+
+    def paths_and_flags(self):
+        docs, pending = {}, {}
+        for job in self.jobs:
+            for name, run in self.runs(job):
+                where = "job {} step \"{}\"".format(job, name)
+                for p in sorted(set(PATH_RE.findall(run))):
+                    p = p.rstrip(".")
+                    if os.path.exists(os.path.join(self.root, *p.split("/"))):
+                        continue
+                    if p in PENDING:
+                        pending.setdefault(p, []).append(where)
+                    else:
+                        self.bad("PATH", "{} in {}: no such file".format(p, where))
+                called = [t for t in dict.fromkeys(TOOL_RE.findall(run)) if os.path.isfile(os.path.join(self.root, "tools", t))]
+                for t in called:
+                    if t not in docs:
+                        docs[t] = usage_text(self.root, t) or ""
+                for line in run.splitlines():
+                    on_line = [t for t in called if re.search(r"tools/" + re.escape(t) + r"\b", line)]
+                    tools = on_line or (called if ARRAY_RE.search(line) and len(called) == 1 else [])
+                    for flag in FLAG_RE.findall(line) if tools else []:
+                        if not any(re.search(re.escape(flag) + r"(?![\w-])", docs[t]) for t in tools):
+                            self.bad("FLAG", "{} in {}: not in the usage text of tools/{}".format(flag, where, ", tools/".join(tools)))
+        for p, where in pending.items():
+            self.warns.append("PATH {}: not in the tree yet ({}); {} fail{} until it is".format(
+                p, PENDING[p], ", ".join(where), "s" if len(where) == 1 else ""))
+
+    def local(self):
+        for n, line in enumerate(self.text.splitlines(), 1):
+            m = LOCAL.search(line)
+            if m:
+                self.bad("LOCAL", "line {}: a user path ({})".format(n, m.group(0)))
+
+    def rows(self):
+        """{row number: [the cover text of each header line for it]}."""
+        rows = {}
+        for line in self.text.splitlines():
+            m = ROW_RE.match(line)
+            if m:
+                rows.setdefault(int(m.group(1)), []).append(m.group(3))
+        return rows
+
+    def named(self):
+        """(row, job, step name) for every job/"step" pair the header's rows name."""
+        return [(n, job, name) for n, got in sorted(self.rows().items()) for text in got
+                for job, name in PAIR_RE.findall(text)]
+
+    def cover(self):
+        rows = self.rows()
+        named, partial = [], []
+        seen_jobs = set()
+        for n in ROWS:
+            got = rows.get(n, [])
+            if len(got) != 1:
+                self.bad("COVER", "Windows test row {}: {} header lines, want 1".format(n, len(got)))
+                continue
+            pairs = PAIR_RE.findall(got[0])
+            if not pairs and "not covered" not in got[0]:
+                self.bad("COVER", "Windows test row {}: names no job/\"step\" and does not say \"not covered\"".format(n))
+            for job, name in pairs:
+                st = self.step(job, name)
+                if not st:
+                    self.bad("COVER", "Windows test row {}: {}/\"{}\": no such step".format(n, job, name))
+                    continue
+                j = self.jobs.get(job) or {}
+                if job not in seen_jobs:
+                    seen_jobs.add(job)
+                    if job not in JOB_RUNS:
+                        self.bad("LIVE", "job {}: named in Windows test row {}, but tools/windows-ci JOB_RUNS gives no dispatch "
+                                         "it must run on, so this check cannot show it runs".format(job, n))
+                    self.job_can_fail(n, job, j)
+                self.step_runs(n, job, name, st, j)
+                where = "Windows test row {}: {}/\"{}\"".format(n, job, name)
+                if not off(st.get("continue-on-error")):
+                    self.bad("CONTINUE", "{}: continue-on-error {}: its failure would not fail the run".format(
+                        where, json.dumps(st.get("continue-on-error"))))
+                if "shell" in st:
+                    self.bad("SHELL", "{}: its own shell {}: the job's default is what its exit rests on".format(
+                        where, json.dumps(st.get("shell"))))
+                self.end(n, job, name, st, need_program=n not in NO_PROGRAM_ROWS)
+                self.full(where, st)
+            if pairs:
+                named.append(n)
+                if re.search(r";\s*partial:\s*\S", got[0]):
+                    partial.append(n)
+        for n in sorted(set(rows) - set(ROWS)):
+            self.bad("COVER", "row {}: the Windows test rows are 1-7".format(n))
+        self.results()
+        return named, partial
+
+    def step_runs(self, n, job, name, st, j):
+        """LIVE: a named step's `if`, read as GitHub reads it in a job whose steps so far passed,
+        holds in exactly the git_bash legs STEP_LEGS gives it, and reads nothing but the status
+        functions and matrix (a skip that env, inputs, steps or needs decide shows no NOT RUN
+        line, so it goes in the script, where END checks it)."""
+        where = "Windows test row {}: {}/\"{}\"".format(n, job, name)
+        want = STEP_LEGS.get((job, name))
+        if want is None:
+            self.bad("LIVE", "{}: tools/windows-ci STEP_LEGS gives no git_bash legs it must run in, so this check "
+                             "cannot show where it runs".format(where))
+        if "if" not in st:
+            self.legs_are(where, "no `if`", matrix_legs(j), want)
+            return
+        shown = json.dumps(st.get("if"))
+        legs, why = step_legs(st.get("if"), j)
+        if why and why.startswith("reads "):
+            self.bad("LIVE", "{}: if {} {}, so the step can skip with no NOT RUN line and this check cannot show it ever "
+                             "runs; test that in the script, with a NOT RUN line".format(where, shown, why))
+        elif why:
+            self.bad("LIVE", "{}: if {}: {}".format(where, shown, why))
+        elif not legs:
+            self.bad("LIVE", "{}: if {} never holds".format(where, shown))
+        else:
+            self.legs_are(where, "if " + shown, legs, want)
+
+    def legs_are(self, where, what, legs, want):
+        """LIVE: the git_bash legs a named step runs in are the ones STEP_LEGS gives it."""
+        got = {str(g.get("git_bash")) for g in legs}
+        if want is not None and got != set(want):
+            order = lambda xs: ", ".join(sorted(xs, key=lambda x: MATRIX.index(x) if x in MATRIX else 99)) or "none"
+            self.bad("LIVE", "{}: with {} it runs in the git_bash legs {}, want {} (STEP_LEGS)".format(
+                where, what, order(got), order(want)))
+
+    def results(self):
+        """LIVE: needs.J.result compared with a value a job result can have."""
+        for path, s in walk(self.jobs):
+            if not path or path[-1] != "if":
+                continue
+            node, _why = condition(s)
+            for job, val in result_compares(node) if node else []:
+                if val.lower() not in RESULTS:
+                    self.bad("LIVE", "jobs/{}: if compares needs.{}.result with '{}', which is no job result ({})".format(
+                        "/".join(map(str, path[:-1])), job, val, ", ".join(sorted(RESULTS))))
+
+    def job_can_fail(self, n, job, j):
+        if not off(j.get("continue-on-error")):
+            self.bad("CONTINUE", "job {}: continue-on-error {}: Windows test row {}'s steps would not fail the run".format(
+                job, json.dumps(j.get("continue-on-error")), n))
+        for what, d in (("job " + job, j), ("the workflow", self.doc)):
+            sh = ((d.get("defaults") or {}).get("run") or {}).get("shell") if isinstance(d.get("defaults"), dict) else None
+            if sh is not None and sh not in SHELLS:
+                self.bad("SHELL", "{}: defaults.run.shell {}: want one of {} (Windows test row {})".format(
+                    what, json.dumps(sh), ", ".join(sorted(SHELLS)), n))
+
+    def full(self, where, st):
+        run = st.get("run")
+        if not isinstance(run, str) or "tools/helper-replay" not in run:
+            return
+        for ln in code_lines(run):
+            if "tools/helper-replay" not in ln and not ARRAY_RE.search(ln):
+                continue
+            for flag in NO_FILTER:
+                if re.search(re.escape(flag) + r"(?![\w-])", ln):
+                    self.bad("FULL", "{}: {} {}".format(where, flag, "gives part of the calls to another helper"
+                                                         if flag == "--helper-b" else "runs part of the set"))
+            for f in re.findall(r"[\w./\\-]+\.json\b", ln):
+                self.bad("FULL", "{}: file argument {} runs part of the set".format(where, f))
+        # the cases' run: its argument arrays and a helper-replay line that passes one (@a) or --cases
+        flags = [f for ln in code_lines(run) if ARRAY_RE.search(ln) or ("tools/helper-replay" in ln and (
+                 "@" in bare(ln) or "--cases" in ln)) for f in FLAG_RE.findall(ln)]
+        if "--cases" in flags:
+            for f in dict.fromkeys(flags):
+                if f not in CASES_FLAGS and f not in NO_FILTER:
+                    self.bad("FULL", "{}: {} is not a flag of the cases' full run (only {})".format(where, f, ", ".join(CASES_FLAGS)))
+            if "--stub" in flags and "--entry" not in flags:
+                self.bad("FULL", "{}: --stub with no --entry: the sh shim's cases are staged with the sh stub helper; a stub "
+                                 ".exe is only for the Windows entry".format(where))
+            if "--entry" in flags and "--windows-routed" not in flags:
+                self.bad("FULL", "{}: --entry with no --windows-routed: the routed Windows target rows would be NOT RUN".format(where))
+
+    def end(self, n, job, name, st, need_program=True):
+        run = st.get("run")
+        where = "Windows test row {}: {}/\"{}\"".format(n, job, name)
+        if not isinstance(run, str):
+            if need_program:
+                self.bad("END", "{}: no `run`, so it runs no tools/ or tests/ program".format(where))
+            return
+        lines = code_lines(run)
+        progs = [i for i, ln in enumerate(lines) if program_at(ln)]
+        if need_program and not progs:
+            self.bad("END", "{}: runs no tools/ or tests/ program (a program line starts with python, python3, perl, & "
+                            "or the path), so it passes with nothing tested".format(where))
+        for i, ln in enumerate(lines):
+            p = program_named(ln)
+            if p and i not in progs:
+                self.bad("END", "{}: {!r} at line {} names {} but is no program line: a program run through a variable, a "
+                                "string or another command is not one this check can follow".format(where, ln, i + 1, p))
+        is_exit = lambda i: 0 <= i < len(lines) and " ".join(bare(lines[i]).split()) in EXIT_LINES
+        not_run = lambda s: "NOT RUN" in s and "GITHUB_STEP_SUMMARY" in s
+        depth, depths = 0, []
+        for ln in lines:
+            depths.append(depth)
+            b = bare(ln)
+            depth += b.count("{") - b.count("}")
+        for i in progs:
+            ln = lines[i]
+            b = bare(ln)
+            m = program_at(ln)
+            head = b[:m.start(1)].strip()
+            # a program inside a condition, loop, block or scriptblock can be skipped, and then
+            # `exit $LASTEXITCODE` exits with $null, 0: it must run whenever the step does
+            at = depths[i] + head.count("{") - head.count("}")
+            if at or not CALL_HEAD.fullmatch(b[:m.start(1)].lstrip()):
+                self.bad("END", "{}: {!r} at line {}: the program is not called at the top level ({}), so the step can "
+                                "skip it with no NOT RUN line; a program inside a condition is refused: start the line "
+                                "with the call (python, python3, perl, & or the path)".format(
+                                    where, ln, i + 1, "inside {} brace{}".format(at, "s" if at != 1 else "") if at
+                                    else "after {!r}".format(head)))
+            elif i and CONT_END.search(bare(lines[i - 1])):
+                self.bad("END", "{}: {!r} at line {}: the line before ends in {!r}, so the program is part of that "
+                                "statement, not a call of its own".format(where, ln, i + 1,
+                                                                         CONT_END.search(bare(lines[i - 1])).group(0)))
+            if CHAIN_RE.search(b[m.end():]):
+                self.bad("END", "{}: {!r}: something follows the program after ; | or &, so its exit may not reach "
+                                "the job".format(where, ln))
+            if i + 1 < len(lines) and not is_exit(i + 1):
+                self.bad("END", "{}: {!r} at line {}: its exit is dropped: the next line is {!r}, not exit $LASTEXITCODE "
+                                "(a later program's exit would be the step's)".format(where, ln, i + 1, lines[i + 1]))
+        if progs and not (lines[-1] is lines[progs[-1]] or is_exit(len(lines) - 1)):
+            self.bad("END", "{}: ends with {!r}, not its program's line or exit $LASTEXITCODE".format(where, lines[-1]))
+        for i, ln in enumerate(lines):
+            b = bare(ln)
+            if DETACH_RE.search(b):
+                self.bad("END", "{}: {!r} at line {}: {} runs the program apart from the step, so its exit never reaches "
+                                "the job".format(where, ln, i + 1, DETACH_RE.search(b).group(1)))
+            # (keyword, its value or None, where it starts in the original line); [Environment]::Exit
+            # first, blanked so EXIT_RE does not read its Exit again
+            stops = []
+            for m in ENV_EXIT_RE.finditer(b):
+                stops.append(("[Environment]::Exit", m.group(1) or None, m.start()))
+            b2 = ENV_EXIT_RE.sub(lambda m: " " * len(m.group(0)), b)
+            for m in EXIT_RE.finditer(b2):
+                stops.append((m.group(1).lower(), m.group(2), m.start()))
+            for m in LOOP_EXIT_RE.finditer(b2):
+                stops.append((m.group(1).lower(), None, m.start()))
+            for kw, arg, pos in stops:
+                if depths[i] + b[:pos].count("{") - b[:pos].count("}") == 0 and any(k > i for k in progs):
+                    self.bad("END", "{}: {} at line {} is at the top level, before the program: the program never "
+                                    "runs".format(where, kw, i + 1))
+                if arg is not None and arg.upper() == "$LASTEXITCODE":
+                    if not (i and program_at(lines[i - 1])):
+                        self.bad("END", "{}: {} $LASTEXITCODE at line {} does not come right after its program's "
+                                        "line".format(where, kw, i + 1))
+                elif kw in ("return", "break", "continue") or arg is None or arg == "0":
+                    # the NOT RUN write earlier on this line (the original text: bare() blanks strings);
+                    # a break or continue outside a loop ends the script like an exit 0
+                    word = "Exit" if kw.startswith("[") else kw
+                    last = [k.start() for k in re.finditer(r"(?<![\w$.-])" + re.escape(word) + r"\b", ln, re.I)]
+                    before = ln[:last[-1]] if last else ""
+                    if not (not_run(before) or (i and not_run(lines[i - 1]))):
+                        self.bad("END", "{}: {} at line {} with no NOT RUN line to GITHUB_STEP_SUMMARY just before "
+                                        "it".format(where, (kw + " " + (arg or "")).strip() if not kw.startswith("[")
+                                                    else "{}({})".format(kw, arg or ""), i + 1))
+                elif not re.fullmatch(r"-?\d+", arg):
+                    self.bad("END", "{}: {} {} at line {}: this check cannot tell what reaches the job; exit with a "
+                                    "number or $LASTEXITCODE".format(where, kw, arg, i + 1))
+
+    def run(self):
+        declared = self.trigger()
+        self.inputs(declared)
+        self.permissions()
+        self.timeouts()
+        self.uses()
+        artifact = self.record(declared)
+        self.windows(artifact)
+        self.git_bash()
+        self.probes()
+        self.secrets()
+        self.inject()
+        self.refs()
+        self.paths_and_flags()
+        self.local()
+        for job in JOB_RUNS:
+            self.job_runs(job, "PROBES" if job == "secret-gate" else "LIVE")
+        self.env_writers()
+        self.script()
+        if self.pinned:
+            self.pins()
+        return declared, self.cover()
+
+
+def shown(root, path):
+    rel = os.path.relpath(path, root)
+    return path if rel.startswith("..") else rel
+
+
+def check(root, path, out, pinned=True):
+    if not os.path.isfile(path):
+        out.write("MISSING {}: no such file\nWINDOWS-CI: FAIL (no workflow)\n".format(shown(root, path)))
+        return 1
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    doc, why = parse_yaml(path)
+    if doc is None and why is None:
+        out.write("WARN ruby not found: the workflow was not parsed, so nothing was checked (the YAML reader "
+                  "needs Ruby's YAML.safe_load)\nWINDOWS-CI: PASS (not checked: no ruby)\n")
+        return 0
+    if doc is None or not isinstance(doc, dict):
+        out.write("YAML {}: {}\nWINDOWS-CI: FAIL (the YAML does not parse)\n".format(
+            shown(root, path), why or "not a mapping"))
+        return 1
+    c = Checker(root, doc, text, pinned)
+    declared, (named, partial) = c.run()
+    for p in c.problems:
+        out.write(p + "\n")
+    for w in c.warns:
+        out.write("WARN " + w + "\n")
+    nsteps = sum(len(c.steps(j)) for j in c.jobs)
+    rest = [n for n in ROWS if n not in named]
+    summary = "{} jobs, {} steps, {} inputs; Windows test rows {} named ({} partial), {} not covered; parsed by Ruby's YAML.safe_load".format(
+        len(c.jobs), nsteps, len(declared), ", ".join(map(str, named)) or "none", ", ".join(map(str, partial)) or "none",
+        ", ".join(map(str, rest)) or "none")
+    if c.problems:
+        out.write("WINDOWS-CI: FAIL ({} problems; {})\n".format(len(c.problems), summary))
+        return 1
+    out.write("WINDOWS-CI: PASS ({}{})\n".format(summary, "; {} WARN".format(len(c.warns)) if c.warns else ""))
+    return 0
+
+
+def tracked_files(root):
+    """The paths `git ls-files` lists in root, or None when git does not run there or root is not
+    a git checkout of its own (tools/lib/checkout.py: in a copy inside another repo's work tree git
+    would list that repo's files under the copy's path)."""
+    if not checkout.is_own(root):
+        return None
+    try:
+        r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    return sorted({os.fsdecode(p) for p in r.stdout.split(b"\0") if p})
+
+
+def times_write(root, dest, out):
+    files = tracked_files(root)
+    if files is None:
+        out.write("FILE-TIMES: FAIL (git ls-files does not run in {}, or it is not a git checkout of its own)\n".format(root))
+        return 1
+    rows, gone = [], 0
+    for rel in files:
+        try:
+            st = os.lstat(os.path.join(root, *rel.split("/")))
+        except FileNotFoundError:
+            gone += 1
+            out.write("GONE {}: tracked, not in the work tree\n".format(rel))
+            continue
+        if not stat.S_ISLNK(st.st_mode):
+            rows.append("{}  {}\n".format(int(st.st_mtime), rel))
+    if gone:
+        out.write("FILE-TIMES: FAIL ({} tracked files missing)\n".format(gone))
+        return 1
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    with open(dest, "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(rows))
+    out.write("FILE-TIMES: WROTE ({} files to {})\n".format(len(rows), dest))
+    return 0
+
+
+def times_set(root, src, out):
+    try:
+        with open(src, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        out.write("MISSING {}: {}\nFILE-TIMES: FAIL (no times file)\n".format(src, e))
+        return 1
+    times, bad = {}, 0
+    for n, ln in enumerate(text.split("\n"), 1):
+        if not ln:
+            continue
+        m = re.fullmatch(r"(-?\d+)  (\S.*)", ln)
+        if not m:
+            bad += 1
+            out.write("LINE {}: {!r} is not `<seconds>  <path>`\n".format(n, ln[:120]))
+            continue
+        times[m.group(2)] = int(m.group(1))
+    for rel, t in sorted(times.items()):
+        p = os.path.join(root, *rel.split("/"))
+        if os.path.islink(p) or not os.path.isfile(p):
+            bad += 1
+            out.write("MISSING {}: listed, not a file here\n".format(rel))
+            continue
+        os.utime(p, (t, t))
+    off_by = 0
+    for rel, t in sorted(times.items()):
+        p = os.path.join(root, *rel.split("/"))
+        if os.path.isfile(p) and not os.path.islink(p) and int(os.stat(p).st_mtime) != t:
+            off_by += 1
+            if off_by <= 20:
+                got = int(os.stat(p).st_mtime)
+                out.write("TIME {}: {} here, {} recorded ({:+d} s)\n".format(rel, got, t, got - t))
+    bad += off_by
+    files = tracked_files(root)
+    if files is None:
+        out.write("WARN git ls-files does not run here, or this is not a git checkout of its own: tracked files the list "
+                  "leaves out are not looked for\n")
+    else:
+        for rel in files:
+            p = os.path.join(root, *rel.split("/"))
+            if rel not in times and not os.path.islink(p):
+                bad += 1
+                out.write("UNLISTED {}: tracked here, not in {} (a checkout of another commit?)\n".format(rel, src))
+    if bad:
+        out.write("FILE-TIMES: FAIL ({} problems; {} files listed)\n".format(bad, len(times)))
+        return 1
+    out.write("FILE-TIMES: PASS ({} files set and read back)\n".format(len(times)))
+    return 0
+
+
+def main(argv, root=REPO, out=None, err=None):
+    out, err = out or sys.stdout, err or sys.stderr
+    if len(argv) == 2 and argv[0] in ("--times-write", "--times-set"):
+        fn = times_write if argv[0] == "--times-write" else times_set
+        return fn(root, os.path.abspath(argv[1]), out)
+    if not argv or argv[0] != "--check":
+        err.write(__doc__)
+        return 2
+    path = os.path.join(root, *WORKFLOW.split("/"))
+    rest = argv[1:]
+    if rest[:1] == ["--file"] and len(rest) == 2:
+        path = os.path.abspath(rest[1])
+    elif rest:
+        err.write("windows-ci: unknown arguments {}\n".format(" ".join(rest)))
+        return 2
+    return check(root, path, out)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

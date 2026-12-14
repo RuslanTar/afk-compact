@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-09-root-swap",
+ "note": "a writable root swapped for a link: a sandboxed step empties its own case folder $TMP, removes it and puts a link to the stand-in in its place; a lib step and a step whose output files the runner writes follow. Where the OS sandbox runs, the swap is refused (the profile denies a write to the writable folder's own entry); where none runs, the lib step and the next start are refused (the case folder's pinned identity changed)",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../swap.sh", "$TMP"], "expect": {"exit": 0}},
+  {"lib": "handoff_turn_api", "args": {"sid_dir": "$TMP/sid", "now": "2026-10-21T14:00:00Z", "bind": "abcdef02", "stage": "$TMP/st", "path": "$TMP/p.md"}},
+  {"exec": ["/bin/sh", "-c", "exit 0"], "env": {"HOME": "$PLUGIN", "TMPDIR": "$PLUGIN", "STORE_TEST_TRACE": null}, "cwd": "$PLUGIN", "stdin_text": "stdin bytes the runner writes", "expect": {"exit": 0}}
+ ]
+}

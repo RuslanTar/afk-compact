@@ -1,0 +1,3270 @@
+#!/usr/bin/python3
+r"""tools/contract-files: the helper's on-disk contract, tests/contract/files.json (the helper port's
+on-disk part).
+
+Usage: tools/contract-files --check [--records DIR]... [--all-recordings]
+           check files.json against the helper source and against the post-state of every golden
+           call record under each DIR/records (default: tmp/golden when it holds records; without
+           records only the static part is checked, and a WARN line says so).
+           --all-recordings adds every folder tmp/golden* that tools/golden-record made (its
+           .golden-record-out mark) and that holds records/ (a --keep-raw work folder such as
+           tmp/golden-d3-r1.raw holds raw/ only and is skipped), and, with no --records,
+           tmp/golden as plain --check reads it; a tmp/golden* folder that holds records/ but
+           not the mark (made by hand) is skipped with a NOTE line. tools/check X-port passes
+           it (ROOT 51), so acceptance 1 is held by the gate in a checkout that holds a
+           tools/golden-record recording under tmp/golden*; with none (a fresh clone, CI) the
+           written-path check does not run and X-port passes with the WARN that says so. A
+           recording shows the helper as it was when recorded: a helper change that writes a new
+           path is covered only once it is recorded again, and a recording made before a change
+           to the helper or to files.json fails until it is recorded again or removed.
+           COVERAGE (below) is judged over the marked recordings checked together, so an older
+           recording that lacks a newer case may stay beside the newer one; a filtered recording
+           (run.pl --filter) alone fails it, so make filtered recordings outside tmp/golden*
+       tools/contract-files --write
+           rewrite files.json in its --write form: the derived `summary` from the entries, the
+           writers a folder entry lacks (those of the entries below it, sorted in), the layout
+           of tests/contract/*.json; every other hand-written field is kept as it is
+
+files.json lists every file and folder the helper writes, and the files the mod writes that the
+helper reads, as path patterns under the roots the helper finds them in (`roots`: the handoff
+root, the log folder `<handoff root>/.watch` or log_dir, the disposable root, a git work tree and
+its repository-mode handoff root, and the few given by a flag or the environment). Per entry: the
+root and the pattern, the kind (file or dir), the mode the helper creates it with (null for a
+file another process writes; `keep` for a file the helper only rewrites, giving the new file
+the old one's mode, and never makes), how it is written (`write`: mkdir, excl, atomic, append, rdwr,
+copy, link, lockfile, or foreign for another process), what it holds (`form`; a form that starts
+with `rows` is JSON lines in the row envelope), the subcommands that write it (`writers`;
+`removers` for the ones that delete it; a helper-made folder's writers are every subcommand
+that writes anything below it, since each helper write makes the missing folders above it), the lock that guards it (`lock`: null, `self` for an
+append or an open under flock on the file itself, or the id of a lock entry), whether some
+reader reads it without that lock (`read_unlocked`, with `unlocked_readers`: who, and the
+reading line as src and anchor), which process writes it (`process`: the helper itself, git run
+by the helper, a test fixture's stub or stage overlay run by the helper, the mod, or the
+launcher, the plugin's shell launcher; the mod's and the launcher's entries may have no
+writers, and so may a test_only file only a seam writes) and the
+source line (`src`, `<path>:<line>`, whose text holds `anchor`). Optional: `readers` (who reads
+a file that has no lock, with src and anchor), `co_writers` (another process that writes the
+same path: process, write, form, src, anchor), `cases` (a test fixture's file: the case ids,
+each with the case.json line that holds it, whose records may write it; other records may not),
+`also` (more source lines: {src, anchor}), `keys` (a JSON object file's keys, or each line's of
+a JSON lines file: `list` of {key, types, optional}, the building line as src and anchor,
+`extract` when that anchor ends at the opening bracket of the Perl list of `key =>` pairs,
+`spread` the flattened items (`%h`) such a list may hold, `open` {src, anchor} when a
+read-modify-write keeps keys it does not know (the line that reads the old object back), `mod`
+{src, anchor} when the mod writes the same object (the anchor ends at the opening brace of its
+TypeScript object literal), `also`, `note`), `order` (a JSON object or JSON lines form's key
+order on disk: `sorted`, or `listed`: the order of keys.list), `seam_writers` (a subcommand
+that writes the path only through a STORE_TEST_ seam in test mode: writer, env, write, what,
+src, anchor; not a production writer), `lock_src` (an entry guarded by a lock entry: the
+lock::with, with_lock or flock line that takes it), `lock_sites` (a lock file entry: every
+call that takes it, {src, anchor, wait_ms, log, actor}) and `write_src` ({src, anchor}: the
+line that makes the write call, for a helper entry whose src and also anchors name only the
+path; WRITE below) and `writes_by` (a writer that writes the entry its own way: {writer, write,
+src, anchor} with optional `order` and its order_src {src, anchor}, `mode` and `why`; the
+records hold that writer's writes to its method, order and mode, and a writer whose write call
+makes no folder above its path adds nothing to the folders above: prune's MANIFEST rewrite by
+write_replace, migrate's copies linked into place by util::copy_new, pin's sorted lineage
+file) and `move` (a list of {src, anchor}: the rename( lines that move a file or folder of the
+entry here from another path; in the records, a new file of the entry that holds the bytes and
+mode of another pre-state file, and a new folder of the entry, must keep the inode (and device)
+of a pre-state path the call removed or replaced: a copy that keeps the source's bytes and mtime
+and unlinks it is no rename. 0.1.11 relies on the one rename: the prune's folder move that keeps
+SessionStart O(1), restart's claim only one claimer can win, the resume arm).
+Also `reads` (inputs the helper only reads: what, form, who, src and anchor; from the source,
+not checked against records), the row envelope (its keys and JSON types, its two `layouts`,
+the `repeats`: events whose rows hold an envelope key twice, and per-writer `notes`), the lock owner record
+(its keys in written order, each with `types_as`)
+with its `pid_lstart` form and that form's `deviations` (what the Perl helper does that the form
+does not describe, the port does not copy: id, what, port, src, anchor), and `deviations`:
+writes the Perl helper makes that no entry should
+describe (a known bug, listed so the port does not copy it), each matched in a named form
+(utf8-as-latin1: a root's UTF-8 bytes encoded a second time) in the records of its case only.
+
+Pattern form: a path relative to the entry's root, `/`-separated, `.` for the root itself. A part
+is literal text with `<token>`s (each a regex in `tokens`, matched within one part); a part `**`
+is zero or more parts of any text. A path several entries match belongs to the most specific one:
+an entry of any root before an `ancestor` folder, then the one under the longest root (a handoff
+root inside a work tree before the work tree), then the one with the most literal characters
+(`<sid>.alerts.jsonl` before `<sid>.jsonl`), then the first.
+
+Checked:
+  - shape: every entry has the keys above with known values; ids are unique; every root, token,
+    write method, process and lock reference is known; every writer and remover is a subcommand
+    of tests/contract/cli.json (`hook <Event>` for the hook events);
+  - every `src` names an existing line that holds its `anchor` (entries, roots, tokens, the
+    envelope and the lock record), so a moved line is reported (STALE SRC);
+  - every helper entry with a mode and writers has `mode_src` {src, anchor}, the line that gives
+    its mode (the octal literal, no stat; a `umask NNN` line gives 0666 masked to a file and 0777
+    masked to a folder) or, for mode keep, reads the mode it keeps (stat or lstat), or `mode_from`
+    <entry id>, the entry whose file or folder it is renamed or linked from (same mode, a pinned
+    line that renames or links). A mode_src line is tied to the entry's own code (code_reach): one
+    of its pinned lines (src, write_src, also, writes_by), in a sub that holds one, in a sub they
+    call or in a sub that calls them, three calls deep at most; a file whose write line passes its
+    own octal mode is held to that line. Every remover has a `removers_src` {<remover>: {src,
+    anchor}}, one per remover and no other: a removal (a file's unlink, remove_tree, rmtree, rename,
+    File::Copy move or shell rm or mv, a folder's rmdir, remove_tree, rmtree, rename, move or shell
+    rm, rmdir or mv) in the code that remover runs (code_reach from
+    cmd/<name>.pl, cmd/hook.pl for a hook verb; a list of such pins, sorted by src, where its code
+    removes the entry at several lines). So a mode or remover changed by a text edit, in one place
+    or in both, fails without a recording;
+  - removal coverage (removal_problems()): `removals` {<src>: row} classifies every line of the
+    helper's code that removes or may remove a path (unlink, rmdir, remove_tree, rmtree, rename, a
+    File::Copy move, a shell rm, rmdir or mv by system, exec, qx or backticks; every .pm and .pl
+    under plugin/helper read with tools/lib/perllex, so comments, POD, strings and regexes are left
+    out and `$#a` starts no comment), as `reach` (entries by id, or every entry of a kind below a
+    folder entry; an `except` is a reason for a path that lives inside one call, else {why, keep
+    {src, anchor}}, the helper line that keeps the entry: another line than the removal, itself no
+    removal, naming the deepest literal part of the entry's path beside a `/` (a file entry's name
+    also as a whole quoted string, a folder entry's name only beside a `/`; a text check, not data
+    flow), run by the removal's subcommands; a src is <path>:<line> spelled one way, no leading
+    zero, no empty, `.` or `..` part, and each part spelled as the file is, letter case included),
+    `own` (the call's own temp file or claim) or `replaces` (a path the call writes again), each
+    naming one or more entries of a kind the line removes, with a writer that runs the line and a
+    pinned line in the same sub (for own, above the removal); there is no row kind for a
+    removal word that is no call, so every removal in code is one of the three (a sub or a key named
+    so is renamed); each entry a reach row holds cites the line in its removers_src and each removers_src
+    line is a reach row holding its entry, so dropping an entry's removers and removers_src together
+    fails, and so does a removal line no row classifies;
+  - every helper line citation in the prose (`sweep.pm:131`, `skills/prune.pm:233-235, :735`) is held
+    by the object whose text it is in (an entry, a writes_by or reader element, a section), by its
+    own {src, anchor} pairs (src, also, keys, mode_src, ...) or its own `cites` list [{at, has}],
+    never by a neighbour's (a bare `:N` is read against the file citation before it, CITE BARE for
+    one with none); the top-level `cites` holds the top-level texts only (CITE:
+    tools/lib/contract_cite.py, the rule of every tests/contract file; the derived summary is not
+    read); a top-level key files.json has none of is reported (TOP, the same module's);
+  - the envelope keys are those of log::row (lib/log.pm, every rc::emit row), in that order, and
+    the same set as lib/watch/ctx.pm's row and the mod's makeRow (plugin/hooks/lib/log.ts); every
+    envelope key has an export class in lib/watch/export_schema.pm %ENVELOPE, and every
+    %ENVELOPE key is an envelope key or a listed optional key;
+    log::row's list ends with the call's fields (`@f`); each layout, repeat and note has its
+    source lines, and a repeat's anchors name its key;
+  - the lock record keys are lib/lock.pm's owner record (`my $me = {...}`), listed in the sorted
+    order jsonc::encode_bytes writes, each key's types those of the same key where `types_as`
+    points (an entry's keys, held to the records, or the row envelope); each pid_lstart
+    deviation's src holds its anchor; the
+    pid_lstart `re` matches its examples and C-locale renderings of `%a %b %e %H:%M:%S %Y`
+    (double spaces collapsed) across 2026, and identity::lstart_epoch's pattern reads every text
+    of those the re takes;
+  - every lock::with and skills::core::with_lock call in plugin/helper is a lock_sites item of
+    a lock entry, whose wait_ms and log are the call's (`wait_ms => N`, `log => 0`, else
+    lock.pm's default) (LOCK SITE); an entry with a lock entry id has a lock_src that takes a
+    lock (one of that lock entry's lock_sites when it is a lock::with or with_lock line);
+  - a Perl list's keys are its outermost `key =>` items, the key a bareword (any letter case) or
+    quoted; the keys of a conditional item `(cond ? (k => v) : ())` are optional; any other item
+    (a key in comma form, `'k', 1`, a flattened `@f` or `%h`, another parenthesized item) shows
+    as `?<item>`, so it differs;
+  - a helper-made folder's writers hold the writers of every helper-made entry below it: the
+    same root with the folder's parts a prefix of the entry's (`.` holds them all), the handoff
+    root's `.` the log folder's entries (default <handoff root>/.watch), a work tree's .claude
+    the repository root's (default .claude/handoffs), `ancestor` every root it is taken from
+    (FOLDER WRITERS);
+  - `keys`: known types, the src lines, and with `extract` the outermost keys of the list at
+    the anchor are the required keys and its conditional items' keys the optional ones, both
+    ways; without `extract` every listed key is built in the src or an `also` anchor (`{key}`,
+    `key =>` outside a nested hash, `qw(... key ...)` or `"key":`); `open` names a line that
+    reads the old object back; with `mod` the mod's object literal has the required keys in the
+    list's order and spreads the optional ones, and an entry with keys has `mod` exactly when it
+    has a co_writers item of process mod (KEYS); a helper-written JSON object entry has an `order`, and `listed` needs
+    `keys`; seam_writers name a STORE_TEST_ variable within 30 lines above their line (a
+    production writer may have a seam item only for another write method: in a call that sets
+    the seam's variable either method passes); writes_by items: a writer of the entry, once
+    each, a helper write method whose call the anchor holds, an order with an order_src that is
+    a sorting encoder (sorted) or a jsonc::obj list (listed); the token `brand` is plugin.json's
+    name;
+  - the write method against the source (WRITE): when a helper entry's src or also anchors
+    hold a write call (write_excl, excl_create or O_EXCL; write_atomic, write_replace or a
+    rename; an append or O_APPEND; O_RDWR or watch::io::open_locked; lock::with or with_lock;
+    copy_file; link), one is of the entry's `write` method; and every helper entry names a
+    line that makes its write: a src or also anchor with a call of its own method, else a
+    `write_src` whose anchor holds one (its src line must hold its anchor; only the method is
+    checked, not that the call writes this entry's path: README OCG-13). For a mkdir entry
+    that call is a mkdir or mkdir_p, or a write call that makes the missing folders above its
+    path (util::write_excl, write_atomic, append and copy_file, log::append, and
+    watch::io::append_row, excl_create, write_atomic and open_locked; skills::util's write
+    calls make none), so a folder's other anchors are not compared. write_src on an entry the
+    helper does not write itself (process git, fixture or mod; write foreign) is refused;
+  - `summary` is what --write makes: every entry read without its lock is listed (W-LOCK-1;
+    the reader lists themselves come from a pass over the source, not from this check);
+  - files.json is in --write form, byte for byte;
+  - records (acceptance 1): every path in a record's post-state (`changed`, and `removed`)
+    matches an entry under one of that call's roots (UNMATCHED otherwise; an entry with `cases`
+    only in the records of those cases); the entry's kind is the
+    entry's kind (KIND); a path the call created (or replaced: a new inode) has the entry's mode
+    (MODE); the call's subcommand is one of the entry's writers, or removers for a removed path
+    (WRITER, REMOVER; a seam writer counts in a call whose environment sets its variable and
+    STORE_TEST_MODE=1, and its write's content is not held to the form); a file that was there
+    keeps its inode under append, rdwr and lockfile, gets a new one under an atomic write that
+    changes it, and is never written again under excl or link (WRITE; the writer's writes_by
+    method when it has one; a file renamed over another, the same inode as a path the call
+    removed, keeps that file's bytes and mode, so only its write is checked); every row a call appended to a
+    `rows` file, read as key/value pairs, is in one of the two layouts, holds a key twice only
+    where `repeats` lists its event and key, and carries the envelope keys with their JSON types
+    (ROW); a written file (each appended line of a JSON lines file) of an entry with `keys` is a
+    JSON object with every required key, each listed key of a listed type, no key twice, and no
+    other key, except, when the list is `open`, a key the object at that path in the call's
+    pre-state already held (KEYS); its keys are in its `order` (ORDER); a pid_lstart value
+    (not a `$` placeholder) matches the lock record's pid_lstart re.
+    Over the recordings tools/golden-record made (its .golden-record-out mark) that one run
+    checks, coverage.source_only is the set of cli.json subcommands no record of any of them
+    calls (COVERAGE; one recording alone: the ones its records do not call). A filtered
+    recording (golden-record -- --filter RE) checked alone calls fewer subcommands, so it fails
+    COVERAGE: accepted, since acceptance 1 is judged on full recordings (ROOT 50); its other
+    problems still count. Records whose recorder kept no inode compare the mode of a changed
+    path that is new, changed kind or changed mode (one that kept both may be the same file,
+    so its mode is not compared). A path no entry matches, but a deviation does in a record of the deviation's
+    `case`, is printed as DEVIATION (not a problem); a deviation the records of its `case` no
+    longer show is one (DEVIATION UNSEEN).
+  - WARN lines (not problems, but an acceptance that does not hold; tools/check X-port repeats
+    them in its summary): no records were given or found, so acceptance 1 did not run; or a
+    subcommand of cli.json has no call in a recording's records (named by an entry or not), so
+    its writes are described from the source only. NOTE lines (facts to keep in view; X-port
+    prints them but leaves them out of its summary): SOURCE ONLY: each writer and remover of a
+    helper-made file entry that no record shows writing or removing it (claims read from the
+    source); KEYS: an optional key every recorded object of its entry holds; ROW: a `repeats`
+    item no record shows; and a tmp/golden* folder --all-recordings skipped for lacking the mark.
+
+How a call's roots are found (from the record: its argv, environment and pre-state files):
+handoff_root, log_dir and disposable_root take every value the settings order could give
+(lib/settings.pm: the flag, CLAUDE_PLUGIN_OPTION_<KEY>, the options of every pluginConfigs entry
+in ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json, the default), with `~` read as $HOME; the
+log folder is log_dir or `<handoff root>/.watch`; a git work tree is every folder whose `.git`
+the pre- or post-state lists; its repository-mode handoff root is `<work tree>/<root>` for the
+`root` of each `.claude/handoffs.json` the pre- or post-state holds (a valid relative path, as
+repomode::valid_root), else `<work tree>/<repomode::DEFAULT_ROOT>`; the stub logs are the files
+QUEUE_STUB_LOG and GIT_NOEXCLUDE_LOG name; report_out is `report`'s --out folder and
+$HOME/Downloads (always: the record cannot say whether it was usable), or the folder of `watch
+report`'s --out file (a relative value under the call's cwd), below which that call may write
+the file and its .tmp-<n> temp only; the config folder is CLAUDE_CONFIG_DIR, else
+<home>/.claude, and settings_target the file a link <config folder>/settings.json names in the
+pre-state; stage is the --stage folder, launch restart's --launch folder (absolute only) and
+launch_runtime its parent and ${XDG_CACHE_HOME:-$HOME/.cache}/<plugin>; plugin_data is the
+plugins/data folder that holds a well-formed CLAUDE_PLUGIN_DATA (cmd/hook.pl own_data_dir);
+inc_out is STORE_TEST_INC_OUT in test mode, perl_inc_out STORE_TEST_PERL_INC_OUT in test mode
+(both written by main.pl's END, in any call: a hook call whose event cli.json's hook verbs do not
+list, such as UserPromptSubmit, is the writer `hook <other event>`); legacy the old default roots of lib/paths.pm; a
+handoff_root, log_dir or disposable_root value in a drive form (C:\x) is a root under MSYS or
+Cygwin perl only (STORE_TEST_OS), read as util::root_form reads it (drive_form); the others
+come from their flag or variable. The log folder also
+takes the default <userConfig handoff_root default>/.watch (lib/rc.pm: used when log_dir is
+unsafe). `ancestor` is a folder above one of those roots (not report_out, the stub logs, the
+case's temp folder or the other roots of NO_ANCESTOR, which the helper never creates),
+placeholders read through the record's
+`vars` (util::mkdir_p makes every missing parent with 0700). A value from any source counts, so a
+path can match under a root the call did not pick: the check proves each written path has a
+described form under a root the call could have used, not which one it used.
+
+Exit 0 when every check holds, 1 otherwise (each problem on its own line), 2 on a usage error.
+"""
+import json, os, posixpath, re, sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import contract_cite  # noqa: E402
+import perllex  # noqa: E402
+REPO =os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+CONTRACT = "tests/contract/files.json"
+CLI = "tests/contract/cli.json"
+FORMAT = "store-files-contract/1"
+DEFAULT_RECORDS = os.path.join("tmp", "golden")
+
+KINDS = ("file", "dir")
+WRITES = ("mkdir", "excl", "atomic", "append", "rdwr", "copy", "link", "lockfile", "foreign")
+# launcher: the plugin's own shell launcher (scripts/<plugin>-claude), which writes the runtime
+# folder's last-refusal-<token> files the helper reads and removes
+PROCESSES = ("helper", "git", "fixture", "mod", "launcher")
+ENTRY_KEYS = ("id", "root", "path", "kind", "mode", "write", "form", "writers", "lock", "read_unlocked", "process",
+              "src", "anchor")
+ENTRY_OPTIONAL = ("removers", "unlocked_readers", "readers", "co_writers", "cases", "note", "test_only", "also", "keys",
+                  "order", "seam_writers", "lock_src", "lock_sites", "write_src", "writes_by", "move", "cites",
+                  "mode_src", "mode_from", "removers_src")
+READ_KEYS = ("id", "what", "form", "who", "src", "anchor")
+KEY_TYPES = ("int", "number", "string", "bool", "null", "array", "object")
+# forms whose written text is JSON: one object, or JSON lines (`rows` are JSON lines in the
+# row envelope)
+JSON_FORMS = ("JSON object", "JSON lines", "rows")
+# the key order a JSON object file is written in: `sorted` (an encoder that sorts a hash's
+# keys: jsonc::encode, watch::json::encode, skills::util::json_encode), `listed` (an ordered
+# list, jsonc::obj or a literal text: the order of `keys.list`, keys a call leaves out skipped)
+ORDERS = ("sorted", "listed")
+# a line that reads an old object back (keys `open`): a decode, a *_read or *_load call, %$h
+RMW_RX = r"decode\(|_read\(|_load\(|%\$\w+"
+# a line that takes a lock (lock_src): lib/lock.pm's lock::with, the skills' with_lock, a flock
+LOCK_CALL_RX = r"lock::with\(|with_lock\(|flock\("
+# every lock::with call: lock_sites must list each (the skills' wrapper passes its caller's
+# arguments through and is listed by its callers' with_lock lines instead)
+LOCK_SITE_RX = r"(?<![\w:])(?:lock::with|skills::core::with_lock)\("
+LOCK_WRAPPER = "lock::with($path, $owner, $fn)"
+# the write calls an anchor can hold, by write method: when an entry's src or also anchors hold
+# any of them, one is the entry's own method (a folder's anchor often names a write below it,
+# so mkdir entries are not compared). A rename is the step of an atomic write that replaces the
+# target (watch::export::_write_new, skills::util::write_replace); watch::io::open_locked opens
+# O_RDWR | O_CREAT under flock
+WRITE_CALLS = {"excl": r"write_excl\(|excl_create\(|O_EXCL",
+               "atomic": r"write_atomic\(|write_replace\(|(?<![\w:])rename\(",
+               "append": r"(?<![\w])(?:log::append|append_line|append_row|util::append|io::append)\(|O_APPEND"
+                         r"|open\(my \$\w+, '>>'",
+               "rdwr": r"O_RDWR|open_locked\(", "lockfile": r"lock::with\(|with_lock\(", "copy": r"copy_file\(",
+               "link": r"(?<![\w])link\(|copy_new\("}
+# the call of a `move` site: one rename of the path (a file or folder keeps its inode)
+MOVE_CALL = r"(?<![\w:])rename\("
+# the calls that make a folder (a mkdir entry's write): an explicit mkdir, or a write call that
+# makes the missing folders above its path (lib/util.pm write_excl, write_atomic, append and
+# copy_file, and log::append through it; lib/watch/io.pm append_row, excl_create, write_atomic
+# and open_locked). skills::util's write_excl and write_replace make no folder
+MKDIR_CALLS = (r"mkdir_p\(|(?<![\w:])mkdir\(|(?<!skills::)(?<![\w])util::(?:write_excl|write_atomic|append|copy_file|copy_new)\("
+               r"|log::append\(|watch::io::(?:append_row|excl_create|write_atomic|open_locked)\(")
+# The resolvers this tool implements; files.json's `roots` must describe exactly these.
+ROOTS = ("watch", "handoff_root", "disposable_root", "repo", "repo_root", "plugin_data", "test_trace", "restore_to",
+         "report_out", "stub_log", "case_tmp", "state_base", "trial", "config_dir", "settings_target", "stage", "launch",
+         "launch_runtime", "inc_out", "perl_inc_out", "legacy", "ancestor")
+# Roots whose folders the helper never creates (a caller's folder that must exist, the stub
+# logs, a case's temp folder): no `ancestor` folder is taken from them. The test trace and the
+# library lists (STORE_TEST_TRACE, STORE_TEST_INC_OUT, STORE_TEST_PERL_INC_OUT) name files in the
+# case's temp folder or a folder the case's setup makes there (tests/helper/run.pl), which is
+# there before any call (main.pl's END opens the file '>>' and makes no folder); the config folder's settings.json and
+# a link's target must exist to be written (settings_write.pm apply: not-file); a stage must be
+# a folder (skills::stage open_stage: -d); the launch folder is private and the launcher's
+# (restart::launcher: private_dir), its runtime folder too; the legacy roots are only read,
+# apart from one test seam's append to a file there.
+NO_ANCESTOR = ("ancestor", "case_tmp", "stub_log", "report_out", "test_trace", "inc_out", "perl_inc_out", "config_dir",
+               "settings_target", "stage", "launch", "launch_runtime", "legacy")
+# A hook call whose event cli.json's hook verbs do not list (cmd/hook.pl %EVENTS; UserPromptSubmit,
+# which the mod handles, in HOOK-LAZY-02) returns at once in cmd/hook.pl, and main.pl's END still
+# appends the test-mode library lists: its writer name, one for every such event
+OTHER_EVENT = "hook <other event>"
+DECL = ".claude/handoffs.json"     # lib/repomode.pm $DECL
+STUB_LOG_VARS = ("QUEUE_STUB_LOG", "GIT_NOEXCLUDE_LOG")
+SETTING_KEYS = ("handoff_root", "log_dir", "disposable_root")
+# lib/settings.pm %FLAG_ALIAS plus the --<key with dashes> spelling
+SETTING_FLAGS = {"handoff_root": ("root", "handoff-root"), "log_dir": ("log-dir",),
+                 "disposable_root": ("disposable-root",)}
+SETTING_DEFAULTS = {"handoff_root": "$ROOT", "disposable_root": "$DISP"}
+TOKEN_PLACEHOLDERS = ("SID", "RUNNER_PID", "HOST")
+# an entry's mode: the mode the helper creates it with, or `keep`: the helper rewrites a file it
+# never creates and gives the new file the old one's mode (settings_write.pm apply, prune.pm's
+# MANIFEST rewrite), so a written file keeps the mode its pre-state had
+MODE_RX = r"0[0-7]{3}|keep"
+MAX_SHOWN = 60
+
+
+class Fail(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- small helpers
+
+def read_text(root, rel):
+    with open(os.path.join(root, *rel.split("/")), encoding="utf-8", errors="surrogateescape", newline="") as f:
+        return f.read()
+
+
+def dump(v, indent=0, width=140):
+    """JSON with short arrays and objects on one line, so the file reads as a table (the form of
+    tests/contract/*.json)."""
+    one = json.dumps(v, ensure_ascii=False)
+    if not isinstance(v, (dict, list)) or len(one) + indent <= width or not v:
+        return one
+    pad = " " * (indent + 2)
+    if isinstance(v, list):
+        return "[\n" + ",\n".join(pad + dump(x, indent + 2, width) for x in v) + "\n" + " " * indent + "]"
+    return "{\n" + ",\n".join(pad + json.dumps(k, ensure_ascii=False) + ": " + dump(x, indent + 2, width)
+                              for k, x in v.items()) + "\n" + " " * indent + "}"
+
+
+def summary_of(doc):
+    entries = doc.get("entries") or []
+    # a reader's `cites` (its prose's line anchors, CITE) stays in the entry, not in the summary
+    unl = [{"id": e.get("id"), "lock": e.get("lock"),
+            "readers": [{k: v for k, v in r.items() if k != "cites"} if isinstance(r, dict) else r
+                        for r in e["unlocked_readers"]] if isinstance(e.get("unlocked_readers"), list)
+            else e.get("unlocked_readers")}
+           for e in entries if e.get("read_unlocked") is True]
+    by_root = {}
+    for e in entries:
+        by_root[e.get("root")] = by_root.get(e.get("root"), 0) + 1
+    return {"entries": len(entries),
+            "by_process": {p: sum(1 for e in entries if e.get("process") == p) for p in PROCESSES},
+            "by_root": {r: by_root[r] for r in ROOTS if r in by_root},
+            "locks": [e.get("id") for e in entries
+                      if e.get("write") == "lockfile" or any(x.get("lock") == e.get("id") for x in entries)],
+            "read_unlocked": unl,
+            "co_written": [{"id": e.get("id"), "processes": [e.get("process")] + [c.get("process") for c in e["co_writers"]
+                                                                                 if isinstance(c, dict)]}
+                           for e in entries if isinstance(e.get("co_writers"), list) and e["co_writers"]],
+            "reads": len(doc.get("reads") or [])}
+
+
+def below(d, e):
+    """True when entry e's path lies below folder entry d's: the same root and d's parts a
+    proper prefix of e's (compared as text, so a `**` part matches only `**`), or d the root
+    folder `.`; or across roots: the handoff root's `.` holds the default log folder
+    (<handoff root>/.watch), a work tree's .claude holds the default repository root
+    (.claude/handoffs), and an `ancestor` folder holds everything under the roots it is taken
+    from."""
+    if d.get("root") == "ancestor":
+        return e.get("root") not in NO_ANCESTOR
+    if d.get("root") == "handoff_root" and d.get("path") == "." and e.get("root") == "watch":
+        return True
+    if d.get("root") == "repo" and d.get("path") == ".claude" and e.get("root") == "repo_root":
+        return True
+    if d.get("root") != e.get("root") or d is e:
+        return False
+    if d.get("path") == ".":
+        return e.get("path") != "."
+    dp, ep = (d.get("path") or "").split("/"), (e.get("path") or "").split("/")
+    return len(ep) > len(dp) and ep[:len(dp)] == dp
+
+
+def folder_writers(entries):
+    """{folder entry id: the writers its writers list must hold}: a helper-made folder's
+    writers are every subcommand that writes anything below it (each helper write makes the
+    missing folders above it: util::write_excl/write_atomic/append and watch::io call mkdir_p
+    on the parent, and the skills call mkdir_p before they write), the writers of the
+    helper-made entries below it."""
+    es = [e for e in entries if isinstance(e, dict)]
+    out = {}
+    for d in es:
+        if d.get("kind") != "dir" or d.get("process") != "helper" or not isinstance(d.get("id"), str):
+            continue
+        need = set()
+        for e in es:
+            if e is not d and e.get("process") == "helper" and below(d, e):
+                flat = set(w for w in e.get("writers") or [] if isinstance(w, str))
+                need |= flat - no_folder_writers(e)
+        out[d["id"]] = need
+    return out
+
+
+def writes_by_of(e, w):
+    """The writes_by item of writer w on entry e, or None."""
+    for x in e.get("writes_by") or []:
+        if isinstance(x, dict) and x.get("writer") == w:
+            return x
+    return None
+
+
+def no_folder_writers(e):
+    """The writers of entry e whose own write (writes_by) is a call that makes no folder above
+    its path (skills::util's write_excl and write_replace, a plain rename): they add nothing to
+    the folders above e (FOLDER WRITERS)."""
+    return set(x.get("writer") for x in e.get("writes_by") or [] if isinstance(x, dict)
+               and isinstance(x.get("anchor"), str) and not re.search(MKDIR_CALLS, x["anchor"]))
+
+
+def write_form(doc):
+    d = dict(doc)
+    need = folder_writers(doc.get("entries") or [])
+    ents = []
+    for e in doc.get("entries") or []:
+        if isinstance(e, dict) and e.get("id") in need and isinstance(e.get("writers"), list) \
+                and not need[e["id"]] <= set(e["writers"]):
+            e = dict(e)
+            e["writers"] = sorted(set(e["writers"]) | need[e["id"]])
+        ents.append(e)
+    d["entries"] = ents
+    d["summary"] = summary_of(d)
+    return dump(d) + "\n"
+
+
+# ---------------------------------------------------------------- patterns
+
+class Pattern:
+    """An entry's path pattern compiled against the tokens."""
+
+    def __init__(self, text, tokens):
+        self.text = text
+        self.parts = []
+        # specificity: the literal characters of the pattern (a path that several entries match
+        # belongs to the most specific one: `<sid>.alerts.jsonl` before `<sid>.jsonl`)
+        parts = [x for x in text.split("/") if x not in ("**", ".")]
+        self.literal = sum(len(re.sub(r"<[a-z0-9_]+>", "", x)) + 1 for x in parts)
+        if text == ".":
+            return
+        for part in text.split("/"):
+            if part == "**":
+                self.parts.append(None)
+                continue
+            if part in ("", ".", ".."):
+                raise Fail("pattern {!r}: empty, . or .. part".format(text))
+            rx, pos = "", 0
+            for m in re.finditer(r"<([a-z0-9_]+)>", part):
+                rx += re.escape(part[pos:m.start()])
+                if m.group(1) not in tokens:
+                    raise Fail("pattern {!r}: unknown token <{}>".format(text, m.group(1)))
+                rx += "(?:" + tokens[m.group(1)] + ")"
+                pos = m.end()
+            rx += re.escape(part[pos:])
+            self.parts.append(re.compile(r"\A(?:" + rx + r")\Z", re.S))
+
+    def match(self, rel):
+        """rel: a list of path parts ([] for the root itself)."""
+        return self._m(self.parts, rel)
+
+    def _m(self, pats, parts):
+        if not pats:
+            return not parts
+        p = pats[0]
+        if p is None:
+            return any(self._m(pats[1:], parts[k:]) for k in range(0, len(parts) + 1))
+        return bool(parts) and bool(p.match(parts[0])) and self._m(pats[1:], parts[1:])
+
+
+# ---------------------------------------------------------------- record side
+
+def path_text(v):
+    """A record byte string as text (invalid UTF-8 kept as surrogate escapes)."""
+    if isinstance(v, dict) and "hex" in v:
+        return bytes.fromhex(v["hex"]).decode("utf-8", "surrogateescape")
+    return v if isinstance(v, str) else None
+
+
+def clean(v, home="$HOME"):
+    """A settings value in a record's placeholder form, like util::clean_path: `~` as the call's
+    home (util::home: its HOME, $HOME unless a lib step gave it its own), no trailing or doubled
+    slash. None when unset (empty, or a `${user_config.` value)."""
+    if not isinstance(v, str) or v == "" or v.startswith("${user_config."):
+        return None
+    if v == "~" or v.startswith("~/"):
+        v = home + v[1:]
+    v = re.sub(r"/{2,}", "/", v)
+    while len(v) > 1 and v.endswith("/"):
+        v = v[:-1]
+    return v
+
+
+def flag_values(call, names):
+    out = []
+    for i, a in enumerate(call):
+        if not isinstance(a, str):
+            continue
+        for n in names:
+            if a == "--" + n and i + 1 < len(call) and isinstance(call[i + 1], str):
+                out.append(call[i + 1])
+            elif a.startswith("--" + n + "="):
+                out.append(a[len(n) + 3:])
+    return out
+
+
+def writer_of(rec, verbs=None):
+    """The record's writer: its subcommand, `hook <event>` for a hook call, OTHER_EVENT for a hook
+    event `verbs` (cli.json's hook verbs, when given) does not list."""
+    call = rec.get("call") or []
+    if not call or not isinstance(call[0], str):
+        return "?"
+    if call[0] == "hook" and len(call) > 1 and isinstance(call[1], str):
+        return "hook " + call[1] if verbs is None or call[1] in verbs else OTHER_EVENT
+    return call[0]
+
+
+class Blobs:
+    def __init__(self, root):
+        self.root = os.path.join(root, "blobs")
+
+    def get(self, sha):
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            return None
+        p = os.path.join(self.root, sha)
+        try:
+            with open(p, "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+
+def call_home(rec):
+    """The call's home as util::home reads it: its HOME (a record's $HOME, or a lib step's own,
+    HOOK-LAZY-01's $TMP/lazy/home), else $HOME."""
+    h = (rec.get("env") or {}).get("HOME")
+    c = clean(h) if isinstance(h, str) and h.startswith(("$", "/")) else None
+    return c or "$HOME"
+
+
+def state_default(d, rec, home):
+    """lib/paths.pm state_default for the manifest default d (`~/.local/state/<plugin>/...`):
+    under the call's XDG_STATE_HOME when that is an absolute path, else d with ~ as its home."""
+    x = (rec.get("env") or {}).get("XDG_STATE_HOME")
+    if isinstance(x, str) and x.startswith(("/", "$")) and isinstance(d, str) and d.startswith("~/.local/state/"):
+        return clean(x + d[len("~/.local/state"):], home)
+    return clean(d, home)
+
+
+def settings_values(rec, blobs, key, manifest=None):
+    """Every value the settings order could give `key` for this call (manifest: plugin.json's
+    userConfig defaults, {key: default})."""
+    home = call_home(rec)
+    env = rec.get("env") or {}
+    vals = list(flag_values(rec.get("call") or [], SETTING_FLAGS[key]))
+    e = env.get("CLAUDE_PLUGIN_OPTION_" + key.upper())
+    if isinstance(e, str):
+        vals.append(e)
+    files = [home + "/.claude/settings.json"]
+    cd = clean(env.get("CLAUDE_CONFIG_DIR"), home) if isinstance(env.get("CLAUDE_CONFIG_DIR"), str) else None
+    if cd:
+        files.append(cd + "/settings.json")
+    pre = {path_text(x.get("path")): x for x in rec.get("pre") or []}
+    for f in files:
+        x = pre.get(f)
+        data = blobs.get(x.get("sha")) if x and x.get("kind") == "file" else None
+        if data is None:
+            continue
+        try:
+            doc = json.loads(data.decode("utf-8", "surrogateescape"))
+        except ValueError:
+            continue
+        # a settings file a case wrote malformed (pluginConfigs a list: AT-ON-01's step 9)
+        # names no value
+        pcs = doc.get("pluginConfigs") if isinstance(doc, dict) else None
+        for pc in pcs.values() if isinstance(pcs, dict) else ():
+            opts = pc.get("options") if isinstance(pc, dict) else None
+            if isinstance(opts, dict) and isinstance(opts.get(key), str):
+                vals.append(opts[key])
+    if key in SETTING_DEFAULTS:
+        vals.append(SETTING_DEFAULTS[key])
+    # the manifest's default as this call reads it (its own home, XDG_STATE_HOME), not only the
+    # case's: a lib step's call with its own HOME (HOOK-LAZY-01), a case that sets
+    # XDG_STATE_HOME (CACHE-05's $TMP/xdg)
+    d = (manifest or {}).get(key)
+    if isinstance(d, str) and d:
+        sd = state_default(d, rec, home)
+        if sd:
+            vals.append(sd)
+    out = []
+    for v in vals:
+        c = drive_form(v, env) if isinstance(v, str) and DRIVE_RX.match(v) else clean(v, home)
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+DRIVE_RX = re.compile(r"[A-Za-z]:[/\\]")
+
+
+def drive_form(v, env):
+    """lib/util.pm root_form for a store root given in a drive form (C:\\x or C:/x): only under
+    MSYS or Cygwin perl (util::os, STORE_TEST_OS in test mode; a record made elsewhere: none). In
+    test mode STORE_TEST_CYGDRIVE=<dir> reads it as <dir>/<drive>/<rest> (util::_win_to_posix),
+    and STORE_TEST_NO_CYGWIN=1 hides Cygwin::win_to_posix_path, so the root is refused (none).
+    Else that sub's form, <cygdrive prefix>/<drive>/<rest>, whose prefix the mount table sets
+    (/ under MSYS, /cygdrive under Cygwin, a case's own stand-in module under its temp folder):
+    written `*/<drive>/<rest>`, a root at any folder whose last parts are those (match)."""
+    m = re.fullmatch(r"([A-Za-z]):[/\\](.*)", v, re.S)
+    test = env.get("STORE_TEST_MODE") == "1"
+    os_name = env.get("STORE_TEST_OS") if test else None
+    if not m or os_name not in ("msys", "cygwin"):
+        return None
+    tail = clean("/" + m.group(1).lower() + "/" + m.group(2).replace("\\", "/"))
+    top = env.get("STORE_TEST_CYGDRIVE")
+    if test and isinstance(top, str) and top.startswith(("/", "$")):
+        return clean(top + tail)
+    if test and env.get("STORE_TEST_NO_CYGWIN") == "1":
+        return None
+    return "*" + tail
+
+
+def root_at(path, r):
+    """The folder of path that root candidate r names: r itself, or for a `*/<parts>` candidate
+    (drive_form) the shortest leading part of path that ends in those parts; else None."""
+    if not r.startswith("*/"):
+        return r
+    want = r[2:].split("/")
+    parts = path.split("/")
+    for k in range(1, len(parts) - len(want) + 1):
+        if parts[k:k + len(want)] == want:
+            return "/".join(parts[:k + len(want)])
+    return None
+
+
+def plugin_data_folder(pd):
+    """cmd/hook.pl own_data_dir: when CLAUDE_PLUGIN_DATA is an absolute .../plugins/data/<folder>
+    path with no `.` or `..` part, the plugins/data folder that holds it: the helper writes only
+    its own data folder there (<plugin>-<marketplace>, that path itself or the folder of that
+    name beside it). Any other value: None (no record is kept)."""
+    if not isinstance(pd, str) or not pd.startswith(("/", "$")):
+        return None
+    p = re.sub(r"(?<=.)/+$", "", pd)
+    seg = re.split(r"/+", p)
+    if len(seg) < 4 or any(x in (".", "..") for x in seg) or seg[-3] != "plugins" or seg[-2] != "data":
+        return None
+    return "/".join(seg[:-1])
+
+
+def link_targets(rec, files):
+    """The files the given paths name through symbolic links of the call's pre-state, each link
+    followed (up to 8 deep; a relative target read beside its link): settings_write.pm _real
+    (Cwd::abs_path) writes the link's target, never the link."""
+    pre = {path_text(x.get("path")): x for x in rec.get("pre") or []}
+    out = []
+    for f in files:
+        p = f
+        for _ in range(8):
+            x = pre.get(p)
+            t = path_text(x.get("target")) if x and x.get("kind") == "link" else None
+            if not t:
+                break
+            if not t.startswith(("/", "$")):
+                t = p.rsplit("/", 1)[0] + "/" + t
+            p = posixpath.normpath(t)
+        if p != f and p not in out:
+            out.append(p)
+    return out
+
+
+def under_cwd(v, cwd):
+    """A flag's path value as the call reads it: a relative one under the call's cwd."""
+    c = clean(v)
+    if c and not c.startswith(("/", "$")) and isinstance(cwd, str):
+        c = clean(cwd + "/" + c)
+    return c
+
+
+def legacy_defaults(root):
+    """lib/paths.pm $LEGACY_ROOT and $LEGACY_DISPOSABLE: the old defaults of the handoff and
+    disposable roots (before 0.1.2), read, never written."""
+    try:
+        text = read_text(root, "plugin/helper/lib/paths.pm")
+    except OSError:
+        text = ""
+    return [m.group(1) for m in re.finditer(r"^our \$LEGACY_(?:ROOT|DISPOSABLE) = '([^']+)';", text, re.M)]
+
+
+def manifest_defaults(root):
+    """plugin.json's userConfig defaults ({key: default}) and its name, from this checkout."""
+    try:
+        with open(os.path.join(root, "plugin", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for k, v in ((m.get("userConfig") or {}) if isinstance(m, dict) else {}).items():
+        if isinstance(v, dict) and isinstance(v.get("default"), str):
+            out[k] = v["default"]
+    if isinstance(m, dict) and isinstance(m.get("name"), str):
+        out["<name>"] = m["name"]
+    return out
+
+
+def expand(p, var_exprs):
+    """p with a leading placeholder replaced by its recorded expression while there is one
+    (`$ROOT/x` -> `$HOME/.claude/handoffs/x`), so the folders above a root are known."""
+    for _ in range(8):
+        m = re.match(r"\$([A-Z_][A-Z0-9_]*)(?=/|$)", p)
+        v = var_exprs.get(m.group(1)) if m else None
+        if not isinstance(v, str) or not v.startswith("$") or v == "external":
+            return p
+        p = v + p[m.end():]
+    return p
+
+
+def mojibake(p):
+    """p's UTF-8 bytes read as Latin-1 and encoded again (a double encoding)."""
+    try:
+        return p.encode("utf-8", "surrogateescape").decode("latin-1")
+    except UnicodeError:
+        return p
+
+
+def ancestors_of(paths, var_exprs):
+    out = []
+    for c in paths:
+        for form in (c, expand(c, var_exprs)):
+            parts = form.split("/")
+            for k in range(1, len(parts)):
+                a = "/".join(parts[:k])
+                if a.startswith("$") and a not in out:
+                    out.append(a)
+    return out
+
+
+def valid_decl_root(r):
+    """lib/repomode.pm valid_root: a relative path of 1 to 4 parts, each [A-Za-z0-9._-]+, none `.`
+    or `..`, none starting with `.git`, none `.planning` (letter case ignored)."""
+    if not isinstance(r, str) or r == "" or r.startswith("/") or r.endswith("/"):
+        return False
+    parts = r.split("/")
+    return 1 <= len(parts) <= 4 and all(
+        re.fullmatch(r"[A-Za-z0-9._-]+", c) and c not in (".", "..") and not c.lower().startswith(".git")
+        and c.lower() != ".planning" for c in parts)
+
+
+def repo_roots(rec, blobs, tops, decl_default):
+    """Each work tree's repository-mode handoff root: the `root` of every .claude/handoffs.json
+    the pre- or post-state holds (repomode::declaration), else the default root."""
+    files = {}
+    for x in list(rec.get("pre") or []) + list((rec.get("post") or {}).get("changed") or []):
+        p = path_text(x.get("path"))
+        if p and x.get("kind") == "file":
+            files.setdefault(p, []).append(x.get("sha"))
+    out = []
+    for t in tops:
+        found = []
+        for sha in files.get(t + "/" + DECL, []):
+            data = blobs.get(sha)
+            try:
+                j = json.loads(data.decode("utf-8", "surrogateescape")) if data is not None else None
+            except ValueError:
+                j = None
+            if isinstance(j, dict):
+                r = j["root"] if "root" in j else decl_default
+                if valid_decl_root(r):
+                    found.append(t + "/" + r)
+        for c in found or [t + "/" + decl_default]:
+            if c not in out:
+                out.append(c)
+    return out
+
+
+def decl_default_root(root):
+    """lib/repomode.pm's $DEFAULT_ROOT."""
+    try:
+        m = re.search(r"^our \$DEFAULT_ROOT = '([^']+)';", read_text(root, "plugin/helper/lib/repomode.pm"), re.M)
+    except OSError:
+        m = None
+    return m.group(1) if m else ".claude/handoffs"
+
+
+def record_roots(rec, blobs, watch_default="$HOME/.claude/handoffs/.watch", deviant=(), decl_default=".claude/handoffs",
+                 manifest=None):
+    """{root name: [candidate folder or file, in placeholder form]} for one call. deviant: the
+    root names whose candidates are given in their double-encoded form instead (a deviation)."""
+    env = rec.get("env") or {}
+    call = rec.get("call") or []
+    home = call_home(rec)
+    r = {k: [] for k in ROOTS}
+    hr = settings_values(rec, blobs, "handoff_root", manifest)
+    r["handoff_root"] = hr
+    watch = settings_values(rec, blobs, "log_dir", manifest) + [h + "/.watch" for h in hr]
+    # rc::init: when log_dir is unsafe, the default <userConfig handoff_root>/.watch is used
+    for w in ("$WATCH", watch_default):
+        if w not in watch:
+            watch.append(w)
+    r["watch"] = list(dict.fromkeys(watch))
+    r["disposable_root"] = settings_values(rec, blobs, "disposable_root", manifest)
+    # the plugin's own state folder (cachestate::base, usagerec): ${XDG_STATE_HOME:-~/.local/state}/<plugin>,
+    # and the trial's folder (trial::dir): <home>/.cache/<plugin>-trial
+    name = (manifest or {}).get("<name>")
+    if isinstance(name, str) and name:
+        r["state_base"] = [state_default("~/.local/state/" + name, rec, home)]
+        r["trial"] = [home + "/.cache/" + name + "-trial"]
+    tops = []
+    for x in list(rec.get("pre") or []) + list((rec.get("post") or {}).get("changed") or []):
+        p = path_text(x.get("path"))
+        if p and p.endswith("/.git"):
+            tops.append(p[:-5])
+    r["repo"] = list(dict.fromkeys(tops))
+    r["repo_root"] = repo_roots(rec, blobs, r["repo"], decl_default)
+    pd = plugin_data_folder(env.get("CLAUDE_PLUGIN_DATA"))
+    r["plugin_data"] = [pd] if pd else []
+    c = clean(env.get("STORE_TEST_TRACE")) if isinstance(env.get("STORE_TEST_TRACE"), str) else None
+    r["test_trace"] = [c] if c else []
+    # main.pl's END: STORE_TEST_INC_OUT and STORE_TEST_PERL_INC_OUT, each an absolute path, in
+    # test mode only
+    for root_, var in (("inc_out", "STORE_TEST_INC_OUT"), ("perl_inc_out", "STORE_TEST_PERL_INC_OUT")):
+        io_ = env.get(var)
+        r[root_] = [clean(io_)] if env.get("STORE_TEST_MODE") == "1" and isinstance(io_, str) \
+            and io_.startswith(("/", "$")) else []
+    # settings::config_dir (lib/settings.pm): CLAUDE_CONFIG_DIR when set, else <home>/.claude;
+    # and the file a linked settings.json there names (settings_write.pm _real)
+    cd = env.get("CLAUDE_CONFIG_DIR")
+    cfg = clean(cd, home) if isinstance(cd, str) and cd != "" else None
+    r["config_dir"] = [cfg or home + "/.claude"]
+    r["settings_target"] = link_targets(rec, [x + "/settings.json" for x in r["config_dir"]])
+    # a stage (lib/skills/stage.pm open_stage): the --stage folder of evidence, publish, stamp
+    r["stage"] = [c for c in (under_cwd(v, rec.get("cwd")) for v in flag_values(call, ("stage",))) if c]
+    # restart's --launch folder (restart::launcher: absolute only) and the runtime folder of the
+    # launcher's last-refusal files (restart::refusals: the launch folder's parent, else
+    # restart::runtime_dir, ${XDG_CACHE_HOME:-$HOME/.cache}/<plugin>)
+    r["launch"] = [c for c in (clean(v) for v in flag_values(call, ("launch",))) if c and c.startswith(("/", "$"))]
+    xc = env.get("XDG_CACHE_HOME")
+    base = clean(xc) if isinstance(xc, str) and xc.startswith(("/", "$")) else home + "/.cache"
+    rt = [x.rsplit("/", 1)[0] for x in r["launch"] if "/" in x]
+    if isinstance(name, str) and name and base:
+        rt.append(base + "/" + name)
+    r["launch_runtime"] = list(dict.fromkeys(rt))
+    r["legacy"] = [c for c in (clean(v, home) for v in (manifest or {}).get("<legacy>") or []) if c]
+    r["stub_log"] = [c for c in (clean(env.get(v)) if isinstance(env.get(v), str) else None for v in STUB_LOG_VARS) if c]
+    r["restore_to"] = [c for c in (clean(v) for v in flag_values(call, ("to",))) if c] \
+        if call and call[0] == "restore-evidence" else []
+    r["report_out"] = report_out(call, rec.get("cwd"))
+    r["case_tmp"] = ["$TMP"]
+    if deviant:
+        r = {k: ([m for m in (mojibake(c) for c in v) if m not in v] if k in deviant else []) for k, v in r.items()}
+    r["ancestor"] = ancestors_of([c for k in ROOTS if k not in NO_ANCESTOR for c in r[k]], rec.get("vars") or {})
+    return r
+
+
+def report_out(call, cwd=None):
+    """The folders a report call may write its output to, outside the log folder
+    (lib/watch/export.pm out_dir, lib/watch/report.pm report_cli): `report`'s --out DIR, else
+    $HOME/Downloads (when it is a writable folder, not a link and not in a git work tree; the
+    record does not say, so it always counts); `watch report --out FILE`'s folder. A relative
+    value is read under the call's cwd. The fallback <log folder>/reports is under `watch`."""
+    if not call or not isinstance(call[0], str):
+        return []
+    sub = call[1] if len(call) > 1 and isinstance(call[1], str) else None
+
+    def full(v):
+        c = clean(v)
+        if c and not c.startswith(("/", "$")) and isinstance(cwd, str):
+            c = clean(cwd + "/" + c)
+        return c
+    out = []
+    if call[0] == "report" and sub != "verify":
+        out = [c for c in (full(v) for v in flag_values(call, ("out",))) if c] + ["$HOME/Downloads"]
+    elif call[0] == "watch" and sub == "report":
+        out = list(report_out_files(call, cwd))
+    return list(dict.fromkeys(out))
+
+
+def report_out_files(call, cwd=None):
+    """{folder: file name} for `watch report --out FILE`: below that report_out folder the call
+    may write FILE and its temp FILE.tmp-<n> only (lib/watch/report.pm:465,
+    watch::export::_write_new), not any other file beside it."""
+    if len(call) < 2 or call[:2] != ["watch", "report"]:
+        return {}
+    out = {}
+    for v in flag_values(call, ("out",)):
+        c = clean(v)
+        if c and not c.startswith(("/", "$")) and isinstance(cwd, str):
+            c = clean(cwd + "/" + c)
+        if c and "/" in c:
+            d, name = c.rsplit("/", 1)
+            out[d or "/"] = name
+    return out
+
+
+def token_values(rec):
+    vals = {}
+    sid = (rec.get("vars") or {}).get("SID")
+    if isinstance(sid, dict) and isinstance(sid.get("value"), str):
+        vals["SID"] = sid["value"]
+    runner = rec.get("runner") or {}
+    if isinstance(runner.get("pid"), int):
+        vals["RUNNER_PID"] = str(runner["pid"])
+    vals.setdefault("HOST", "host")
+    # a load record's scope tag ($SCOPE<n>, callrec scope_values): 8 hex the replay computes
+    # from its own paths; its form here
+    for n in (rec.get("vars") or {}):
+        if re.fullmatch(r"SCOPE[0-9]+", n):
+            vals[n] = "0" * 8
+    return vals
+
+
+def rel_parts(rel, tv):
+    """The parts of a path below its root, with token placeholders filled in and `$$` undone."""
+    def sub(m):
+        if m.group(0) == "$$":
+            return "$"
+        return tv.get(m.group(1), m.group(0))
+    pat = r"\$\$|\$(" + "|".join(TOKEN_PLACEHOLDERS) + r"|SCOPE[0-9]+)(?![A-Za-z0-9_])"
+    return [re.sub(pat, sub, p) for p in rel.split("/")] if rel else []
+
+
+# ---------------------------------------------------------------- the checker
+
+class Checker:
+    def __init__(self, root, out):
+        self.root = root
+        self.out = out
+        self.problems = []
+        self.notes = []
+        self._files = {}
+        self._names = {}
+
+    def bad(self, msg):
+        self.problems.append(msg)
+
+    def lines(self, rel):
+        if rel not in self._files:
+            try:
+                self._files[rel] = read_text(self.root, rel).split("\n")
+            except OSError:
+                self._files[rel] = None
+        return self._files[rel]
+
+    def misspelt(self, rel):
+        """The first part of rel (a path relative to the checkout) that no entry of its folder spells
+        so, letter case included, or None. On a file system that ignores case (macOS, Windows)
+        `resumeblock.pm` opens as `Resumeblock.pm`, so a src string compare (the own-line and
+        is-a-removal rules) would see two lines where there is one."""
+        d = self.root
+        for part in rel.split("/"):
+            if d not in self._names:
+                try:
+                    self._names[d] = frozenset(os.listdir(d))
+                except OSError:
+                    self._names[d] = frozenset()
+            if part not in self._names[d]:
+                return part
+            d = os.path.join(d, part)
+        return None
+
+    def src_line(self, where, src, anchor):
+        m = re.fullmatch(r"([^:]+):([1-9]\d*)", src or "") if isinstance(src, str) else None
+        if not m or "\\" in m.group(1) or any(p in ("", ".", "..") for p in m.group(1).split("/")):
+            self.bad("BAD SRC {}: {!r} is not <path>:<line> (a path relative to the checkout with no empty, `.` or "
+                     "`..` part and no `\\`, a line number with no leading zero)".format(where, src))
+            return None
+        lines = self.lines(m.group(1))
+        if lines is None:
+            self.bad("BAD SRC {}: {} does not exist".format(where, m.group(1)))
+            return None
+        wrong = self.misspelt(m.group(1))
+        if wrong is not None:
+            self.bad("BAD SRC {}: {} is not spelled as the file is ({!r} is no name in its folder, letter case "
+                     "included)".format(where, m.group(1), wrong))
+            return None
+        n = int(m.group(2))
+        if n < 1 or n > len(lines):
+            self.bad("BAD SRC {}: {} has {} lines".format(where, m.group(1), len(lines)))
+            return None
+        if not isinstance(anchor, str) or not anchor or anchor not in lines[n - 1]:
+            self.bad("STALE SRC {}: {} does not hold {!r}".format(where, src, anchor))
+            return None
+        return lines[n - 1]
+
+
+# the removal words of Perl code (File::Path's rmtree and remove_tree too); a File::Copy move and
+# a shell command run by system, exec, qx or backticks that starts with rm, rmdir, mv or unlink
+# count as removals as well (removal_ops)
+REMOVE_OPS = re.compile(r"\b(?:unlink|rmdir|remove_tree|rmtree|rename)\b")
+FILE_COPY_MOVE = re.compile(r"\b(File::Copy::)?(?:move|mv)\s*\(")
+SHELL_REMOVE = re.compile(r"\A[\s(]*(?:\[\s*)?['\"]?(?:/usr)?(?:/bin/)?(?:rm|rmdir|mv|unlink)\b")
+FILE_OPS = frozenset(("unlink", "remove_tree", "rmtree", "rename", "move", "shell"))
+DIR_OPS = frozenset(("rmdir", "remove_tree", "rmtree", "rename", "move", "shell"))
+OCTAL = re.compile(r"(?<![0-9A-Za-z_])0[0-7]{3}(?![0-9])")
+# a Perl call: `pkg::name(`, `&pkg::name`, `\&pkg::name` (a code reference handed on), or a
+# same-file `name(`
+PERL_CALL = re.compile(r"(?:\\?&)?\b((?:[A-Za-z_]\w*::)+)?([A-Za-z_]\w*)\s*(?=\()|\\?&((?:[A-Za-z_]\w*::)+)?([A-Za-z_]\w*)")
+PERL_WORDS = {"if", "unless", "while", "until", "for", "foreach", "my", "our", "local", "return", "and", "or", "not",
+              "defined", "ref", "scalar", "keys", "values", "each", "grep", "map", "sort", "push", "pop", "shift",
+              "unshift", "splice", "join", "split", "sprintf", "print", "printf", "die", "eval", "do", "sub", "qw",
+              "length", "substr", "index", "exists", "delete", "open", "close", "lc", "uc", "wantarray", "exit"}
+
+
+def _sub_span(lines, name):
+    """(first, last) line of `sub name {` in a file's lines (the first line after it that starts
+    with `}` ends it; a one-line sub ends where it starts), or None."""
+    rx = re.compile(r"\s*sub\s+" + re.escape(name) + r"\s*\{")
+    for k, ln in enumerate(lines, 1):
+        if rx.match(ln):
+            if ln.rstrip().endswith("}") and ln.count("{") <= ln.count("}"):
+                return (k, k)
+            for m in range(k + 1, len(lines) + 1):
+                if lines[m - 1].startswith("}"):
+                    return (k, m)
+            return (k, len(lines))
+    return None
+
+
+def _sub_spans(c, f):
+    """{name: (first, last)} of every sub of a helper file (_sub_span), read once per check (kept
+    on the checker, which reads each file once)."""
+    subs = c.__dict__.setdefault("_subs", {})
+    if f not in subs:
+        lines = c.lines(f) or []
+        names = [m.group(1) for m in (re.match(r"\s*sub\s+(\w+)\s*\{", ln) for ln in lines) if m]
+        subs[f] = {n: _sub_span(lines, n) for n in dict.fromkeys(names)}
+    return subs[f]
+
+
+def lexed(c, f):
+    """tools/lib/perllex's reading of a helper file (what each character is: code, a comment, a
+    string, a regex, POD), once per check (kept on the checker); None for no file or a file the
+    lexer cannot read."""
+    got = c.__dict__.setdefault("_lexed", {})
+    if f not in got:
+        lines = c.lines(f)
+        try:
+            got[f] = perllex.lex("\n".join(lines)) if lines is not None else None
+        except perllex.LexError:
+            got[f] = None
+    return got[f]
+
+
+def perl_code(c, f, n):
+    """Line n of a Perl file without its comments and POD (each such character a space), as the
+    lexer reads them: a `#` in a string or a regex, or in `$#a` / `$#{$r}`, starts no comment.
+    A file the lexer cannot read keeps the old cut (a `#` after a quote is kept)."""
+    lines = c.lines(f) or []
+    ln = lines[n - 1] if 1 <= n <= len(lines) else ""
+    code = c.__dict__.setdefault("_code_lines", {})
+    if f not in code:
+        L = lexed(c, f)
+        if L is None:
+            code[f] = None
+        else:
+            chars = list(L.text)
+            for a, b, k in L.regions:
+                if k in ("comment", "pod"):
+                    chars[a:b] = [ch if ch == "\n" else " " for ch in chars[a:b]]
+            chars[L.end_of_code:] = [ch if ch == "\n" else " " for ch in chars[L.end_of_code:]]
+            code[f] = "".join(chars).split("\n")
+    if code[f] is None:
+        return ln.split("#", 1)[0] if not re.search(r"['\"][^'\"]*#", ln) else ln
+    return code[f][n - 1] if 1 <= n <= len(code[f]) else ""
+
+
+def _pkg_file(c, pkg):
+    """The helper file of a package (`skills::util` -> plugin/helper/lib/skills/util.pm), or None."""
+    rel = "plugin/helper/lib/" + pkg.replace("::", "/") + ".pm"
+    return rel if c.lines(rel) is not None else None
+
+
+def code_reach(c, starts, depth=None):
+    """{file: [(first, last)]}: the code the spans `starts` [(file, first, last)] run: the spans
+    themselves and, through each call on their lines (PERL_CALL: a package's sub in its own
+    file, a same-file sub, a code reference handed on), the body of each sub called, then the
+    calls on its lines, `depth` calls deep at most (None: all)."""
+    reach = {}
+    todo = [(f, a, b, 0) for f, a, b in starts]
+    seen = set()
+    while todo:
+        f, a, b, d = todo.pop()
+        if (f, a, b) in seen:
+            continue
+        seen.add((f, a, b))
+        reach.setdefault(f, []).append((a, b))
+        lines = c.lines(f)
+        if lines is None or (depth is not None and d >= depth):
+            continue
+        for n in range(a, min(b, len(lines)) + 1):
+            code = perl_code(c, f, n)
+            for m in PERL_CALL.finditer(code):
+                pkg, name = (m.group(1), m.group(2)) if m.group(2) else (m.group(3), m.group(4))
+                if not name or (not pkg and name in PERL_WORDS):
+                    continue
+                tf = _pkg_file(c, pkg[:-2]) if pkg else f
+                if tf is None:
+                    continue
+                span = _sub_spans(c, tf).get(name)
+                if span:
+                    todo.append((tf, span[0], span[1], d + 1))
+    return reach
+
+
+def enclosing_sub(lines, n):
+    """(first, last) of the sub whose body holds line n (`sub name {` above it, ended by the first
+    line after it that starts with `}`), or None at a file's top level."""
+    for k in range(n, 0, -1):
+        m = re.match(r"\s*sub\s+(\w+)\s*\{", lines[k - 1])
+        if m:
+            span = _sub_span(lines[k - 1:], m.group(1))
+            if span and k - 1 + span[1] >= n:
+                return (k, k - 1 + span[1])
+            return None
+    return None
+
+
+def _in_reach(reach, src):
+    f, _sep, n = str(src).rpartition(":")
+    return n.isdigit() and any(a <= int(n) <= b for a, b in reach.get(f, ()))
+
+
+def remover_start(c, w):
+    """The code a remover runs from: cmd/<name>.pl for a subcommand, cmd/hook.pl for `hook <verb>`."""
+    rel = "plugin/helper/cmd/{}.pl".format("hook" if w.startswith("hook ") else w)
+    lines = c.lines(rel)
+    return [(rel, 1, len(lines))] if lines is not None else []
+
+
+def entry_pins(e):
+    """The lines an entry pins as its own: src, write_src, also and writes_by."""
+    out = []
+    if isinstance(e.get("src"), str):
+        out.append(e["src"])
+    if isinstance(e.get("write_src"), dict) and isinstance(e["write_src"].get("src"), str):
+        out.append(e["write_src"]["src"])
+    for x in (e.get("also") or []) + (e.get("writes_by") or []):
+        if isinstance(x, dict) and isinstance(x.get("src"), str):
+            out.append(x["src"])
+    return out
+
+
+UMASK = re.compile(r"\bumask\s*\(?\s*(0?[0-7]{2,4})\b")
+
+
+def umask_mode(text, kind):
+    """The mode a line's `umask NNN` gives a file the helper opens without a mode (0666 masked) or
+    a folder (0777 masked), as 0NNN; None when the line sets no umask."""
+    m = UMASK.search(text or "")
+    if not m:
+        return None
+    return "0{:03o}".format((0o777 if kind == "dir" else 0o666) & ~int(m.group(1), 8))
+
+
+def mode_from_problems(c, ids):
+    """`mode_from` <entry id>: an entry that is another entry's file or folder renamed or linked
+    under its own path (a rename or link keeps the inode, so its mode) has that entry's mode: the
+    id names an entry with a mode_src and the same mode, and one of this entry's pinned lines
+    renames or links (rename(, link()."""
+    for eid, e in sorted(ids.items()):
+        if "mode_from" not in e:
+            continue
+        o = ids.get(e["mode_from"])
+        where = "entry {}".format(eid)
+        if not isinstance(o, dict) or o is e:
+            c.bad("ENTRY {}: mode_from {!r} names no other entry".format(where, e["mode_from"]))
+            continue
+        if "mode_src" not in o or o.get("mode") != e.get("mode"):
+            c.bad("ENTRY {}: mode_from {} has {} (mode_src {}), the entry {}".format(
+                where, e["mode_from"], o.get("mode"), "given" if "mode_src" in o else "none", e.get("mode")))
+        moves = False
+        for x in entry_pins(e):
+            f, _sep, n = x.rpartition(":")
+            ln = c.lines(f)
+            if ln is not None and n.isdigit() and 1 <= int(n) <= len(ln) and \
+                    re.search(r"(?<![\w:])(?:rename|link)\(|(?<![\w])link\s+\$", ln[int(n) - 1]):
+                moves = True
+        if not moves:
+            c.bad("ENTRY {}: mode_from {}, but none of its pinned lines renames or links".format(where, e["mode_from"]))
+
+
+def needs_mode_src(e):
+    """A helper-made entry with a mode and writers holds its mode to a line (mode_src)."""
+    return e.get("process") == "helper" and e.get("mode") is not None and bool(e.get("writers")) \
+        and e.get("write") != "foreign"
+
+
+def mode_src_problems(c, where, e):
+    """An entry's mode and removers held to the code without a recording. Every helper-made entry
+    with a mode and writers has `mode_src` {src, anchor}: the line that gives its mode (the octal
+    literal, `0700`, and no stat) or, for mode keep, reads the mode it keeps (stat or lstat). That
+    line is one of the entry's own pinned lines (entry_pins) or in the body of a sub those lines
+    call, three calls deep at most (a write call's default mode: util::mkdir_p's 0700), and a file
+    whose own write line passes an octal mode is held to that line. Every remover has a
+    `removers_src` {<remover>: {src, anchor}}, one per remover and no other: a removal (unlink,
+    rmdir, remove_tree or rename) in the code that remover runs (code_reach from its cmd file), so
+    a remover renamed in the list and in removers_src alike fails."""
+    ms = e.get("mode_src")
+    if ms is not None and "mode_from" in e:
+        c.bad("ENTRY {}: mode_src or mode_from, not both".format(where))
+    if ms is None and "mode_from" not in e and needs_mode_src(e):
+        c.bad("ENTRY {}: mode {} needs mode_src, the line that {}".format(
+            where, e.get("mode"), "reads the mode it keeps" if e.get("mode") == "keep" else "gives it"))
+    if ms is not None:
+        if not isinstance(ms, dict) or set(ms) != {"src", "anchor"}:
+            c.bad("ENTRY {}: mode_src is {{src, anchor}}".format(where))
+        else:
+            text = c.src_line(where + " mode_src", ms["src"], ms["anchor"])
+            m = e.get("mode")
+            if text is not None and m == "keep" and not re.search(r"\bl?stat\b", text):
+                c.bad("ENTRY {}: mode keep, but mode_src {} reads no mode (stat or lstat)".format(where, ms["src"]))
+            elif text is not None and m != "keep" and umask_mode(text, e.get("kind")) is not None:
+                if umask_mode(text, e.get("kind")) != m:
+                    c.bad("ENTRY {}: mode {}, but mode_src {} sets a umask that gives a {} {}".format(
+                        where, m, ms["src"], e.get("kind"), umask_mode(text, e.get("kind"))))
+            elif text is not None and m != "keep" and (re.search(r"\bl?stat\b", text) or not (isinstance(m, str) and re.search(
+                    r"(?<![0-9])" + re.escape(m) + r"(?![0-9])", text))):
+                # a line that reads a mode (stat) keeps one, whatever fallback literal it holds
+                c.bad("ENTRY {}: mode {}, but mode_src {} gives no {}{}".format(
+                    where, m, ms["src"], m, " (it reads the mode it keeps: mode keep)" if re.search(r"\bl?stat\b", text)
+                    else ""))
+            if text is not None:
+                pins = entry_pins(e)
+                starts, own = [], {}
+                for x in pins:
+                    f, _sep, n = x.rpartition(":")
+                    if n.isdigit():
+                        starts.append((f, int(n), int(n)))
+                        sp = enclosing_sub(c.lines(f) or [], int(n)) if c.lines(f) and int(n) <= len(c.lines(f)) else None
+                        if sp:
+                            own.setdefault(f, []).append(sp)
+                mf, _sep, mn = ms["src"].rpartition(":")
+                msub = enclosing_sub(c.lines(mf) or [], int(mn)) if mn.isdigit() and c.lines(mf) and \
+                    int(mn) <= len(c.lines(mf)) else None
+                up = code_reach(c, [(mf, msub[0], msub[1])], depth=3) if msub else {}
+                if ms["src"] not in pins and not _in_reach(own, ms["src"]) and \
+                        not _in_reach(code_reach(c, starts, depth=3), ms["src"]) and not any(_in_reach(up, x) for x in pins):
+                    c.bad("ENTRY {}: mode_src {} is none of the entry's pinned lines, in none of their subs, in no sub "
+                          "they call and in no sub that calls them (three calls deep)".format(where, ms["src"]))
+                w = e.get("write")
+                if e.get("kind") == "file" and w in WRITE_CALLS and ms["src"] not in pins:
+                    for x in pins:
+                        ln = c.lines(x.rpartition(":")[0])
+                        n = x.rpartition(":")[2]
+                        if ln is None or not n.isdigit() or not 1 <= int(n) <= len(ln):
+                            continue
+                        if re.search(WRITE_CALLS[w], ln[int(n) - 1]) and OCTAL.search(ln[int(n) - 1]):
+                            c.bad("ENTRY {}: its write line {} passes its own mode {}, so mode_src is that line".format(
+                                where, x, OCTAL.search(ln[int(n) - 1]).group(0)))
+                            break
+    rs = e.get("removers_src")
+    if rs is None:
+        if e.get("removers"):
+            c.bad("ENTRY {}: removers {} need removers_src {{<remover>: {{src, anchor}}}}, each remover's removal".format(
+                where, e.get("removers")))
+        return
+    if not isinstance(rs, dict) or sorted(rs) != sorted(e.get("removers") or []) or \
+            not all(removal_pins(x) is not None for x in rs.values()):
+        c.bad("ENTRY {}: removers_src is {{<remover>: {{src, anchor}}}} (or a list of two or more {{src, anchor}}, "
+              "sorted by src, when the remover's code removes it at several lines), one per remover of {}".format(
+                  where, e.get("removers")))
+        return
+    for w, x in sorted(((w, x) for w, v in rs.items() for x in removal_pins(v)), key=lambda t: (t[0], t[1]["src"])):
+        text = c.src_line("{} removers_src {}".format(where, w), x["src"], x["anchor"])
+        if text is not None and not removal_ops(c, x["src"]) & (FILE_OPS if e.get("kind") == "file" else DIR_OPS):
+            c.bad("ENTRY {}: removers_src {} at {} removes no {} in its code ({})".format(
+                where, w, x["src"], "file" if e.get("kind") == "file" else "folder", _ops_text(e.get("kind"))))
+        elif text is not None and not _in_reach(_remover_reach(c, w), x["src"]):
+            c.bad("ENTRY {}: removers_src {} at {} is not in the code {} runs (from {})".format(
+                where, w, x["src"], w, ", ".join(f for f, _a, _b in remover_start(c, w)) or "no cmd file"))
+
+
+def _remover_reach(c, w):
+    """code_reach of a remover's cmd file, once per check (kept on the checker)."""
+    reach = c.__dict__.setdefault("_reach", {})
+    if w not in reach:
+        reach[w] = code_reach(c, remover_start(c, w))
+    return reach[w]
+
+
+def removal_pins(v):
+    """The {src, anchor} pins of one removers_src value: [v] for one pin, the list for a list of two
+    or more pins sorted by src with no src twice, None for anything else."""
+    def pin(x):
+        return isinstance(x, dict) and set(x) == {"src", "anchor"} and isinstance(x["src"], str)
+    if pin(v):
+        return [v]
+    if isinstance(v, list) and len(v) >= 2 and all(pin(x) for x in v):
+        srcs = [x["src"] for x in v]
+        if srcs == sorted(srcs, key=_src_key) and len(set(srcs)) == len(srcs):
+            return v
+    return None
+
+
+def _src_key(src):
+    f, _sep, n = src.rpartition(":")
+    return (f, int(n) if n.isdigit() else 0)
+
+
+REMOVAL_KEYS = ("anchor", "why", "reach", "except", "own", "replaces")
+REMOVAL_KINDS = ("reach", "own", "replaces")
+
+
+def _ops_text(kind):
+    return "unlink, remove_tree, rmtree, rename, a File::Copy move or a shell rm or mv" if kind == "file" else \
+        "rmdir, remove_tree, rmtree, rename, a File::Copy move or a shell rm, rmdir or mv"
+
+
+def removal_lines(c):
+    """{src: (line, ops)}: every line of the helper's code (each .pm and .pl under plugin/helper)
+    that removes or may remove a path, with the removals it holds (ops: unlink, rmdir, remove_tree,
+    rmtree, rename; move for a File::Copy move or mv; shell for a system, exec, qx or backtick
+    command that starts with rm, rmdir, mv or unlink). Read with tools/lib/perllex, so a word in a
+    comment, POD, a string or a regex is no removal, and a `#` in `$#a`, a string or a regex starts
+    no comment. A file the lexer cannot read is reported. Read once per check."""
+    got = c.__dict__.get("_removal_lines")
+    if got is not None:
+        return got
+    out = {}
+    base = os.path.join(c.root, "plugin", "helper")
+    for dp, dns, fns in os.walk(base):
+        dns.sort()
+        rel = os.path.relpath(dp, c.root).replace(os.sep, "/")
+        for fn in sorted(fns):
+            if not fn.endswith((".pm", ".pl")):
+                continue
+            f = rel + "/" + fn
+            L = lexed(c, f)
+            if L is None:
+                c.bad("REMOVAL {}: tools/lib/perllex cannot read it, so its removals are not read".format(f))
+                continue
+            hits = {}
+
+            def add(off, op):
+                if L.where(off) == "code" or op == "shell":
+                    hits.setdefault(L.line_of(off), set()).add(op)
+
+            for m in REMOVE_OPS.finditer(L.text):
+                add(m.start(), m.group(0))
+            file_copy = re.search(r"^\s*use\s+File::Copy\b", L.text, re.M) is not None
+            for m in FILE_COPY_MOVE.finditer(L.text):
+                if (m.group(1) or file_copy) and L.where(m.start()) == "code":
+                    add(m.start(), "move")
+            for word, a, p, e in perllex.calls(L, ["system", "exec"]):
+                end = L.text.find(";", a)
+                args = L.text[p + 1:e - 1] if p is not None else L.text[a + len(word):end if end >= 0 else len(L.text)]
+                if SHELL_REMOVE.match(args):
+                    add(a, "shell")
+            for a, b, k in L.regions:
+                if k == "string" and (L.text[a] == "`" or L.text.startswith("qx", a)):
+                    body = L.text[a + 1:b] if L.text[a] == "`" else L.text[a + 3:b]
+                    if SHELL_REMOVE.match(body):
+                        add(a, "shell")
+            for n in sorted(hits):
+                out["{}:{}".format(f, n)] = (c.lines(f)[n - 1], frozenset(hits[n]))
+    c.__dict__["_removal_lines"] = out
+    return out
+
+
+def removal_ops(c, src):
+    """The removals line src holds in its code (removal_lines), an empty set for none."""
+    got = removal_lines(c).get(src)
+    return got[1] if got else frozenset()
+
+
+def _sub_of(c, src):
+    """(file, the named sub that holds line src, its first code offset) or None: perllex's sub_at at
+    the line's first non-space character."""
+    f, _sep, n = src.rpartition(":")
+    L = lexed(c, f) if n.isdigit() else None
+    if L is None or not 1 <= int(n) <= len(L.line_starts):
+        return None
+    a = L.line_starts[int(n) - 1]
+    ln = c.lines(f)[int(n) - 1]
+    return (f, L.sub_at(a + len(ln) - len(ln.lstrip())))
+
+
+def _cmd_names(c):
+    """Every subcommand file of the helper (cmd/<name>.pl), as remover names (`hook` for hook.pl)."""
+    d = os.path.join(c.root, "plugin", "helper", "cmd")
+    return sorted(f[:-3] for f in os.listdir(d) if f.endswith(".pl")) if os.path.isdir(d) else []
+
+
+def _line_cmds(c, src):
+    """The subcommands whose code (code_reach from their cmd file) runs a line, `hook` for every
+    hook verb."""
+    return {w for w in _cmd_names(c) if _in_reach(_remover_reach(c, w), src)}
+
+
+def _under(a, e):
+    """Whether entry e can sit below folder entry a: the same root, and e's path below a's (a's path
+    `.` holds every other path of its root), or e's path starts with `**/` (any depth of its root)."""
+    if e is a or e.get("root") != a.get("root") or not isinstance(e.get("path"), str):
+        return False
+    ap, p = a.get("path"), e["path"]
+    return ap == "." or p.startswith("**/") or p.startswith(str(ap) + "/")
+
+
+def removal_reach(ids, row, where, bad):
+    """{entry id: the clause that reaches it}: the entries a removals row's `reach` clauses name,
+    before its `except`. A clause is {ids: [entry ids]} or {under: <folder entry id>, kind: file |
+    dir, self: true (the folder itself too)}: every entry of that kind below the folder (_under)."""
+    out = {}
+    clauses = row.get("reach")
+    if not isinstance(clauses, list) or not clauses:
+        bad("REMOVAL {}: reach is a list of clauses {{ids: [...]}} or {{under, kind[, self]}}".format(where))
+        return out
+    for k, cl in enumerate(clauses):
+        if isinstance(cl, dict) and set(cl) == {"ids"} and isinstance(cl["ids"], list) and cl["ids"]:
+            for i in cl["ids"]:
+                if i not in ids:
+                    bad("REMOVAL {}: reach[{}] names no entry {!r}".format(where, k, i))
+                else:
+                    out.setdefault(i, "ids")
+            continue
+        if isinstance(cl, dict) and {"under", "kind"} <= set(cl) <= {"under", "kind", "self"} and \
+                cl["kind"] in ("file", "dir") and cl.get("self", True) in (True, False):
+            a = ids.get(cl["under"])
+            if not isinstance(a, dict) or a.get("kind") != "dir":
+                bad("REMOVAL {}: reach[{}] under {!r} names no folder entry".format(where, k, cl["under"]))
+                continue
+            if cl.get("self") is True and cl["kind"] == "dir":
+                out.setdefault(a["id"], "under {} (itself)".format(a["id"]))
+            for i, e in sorted(ids.items()):
+                if e.get("kind") == cl["kind"] and _under(a, e):
+                    out.setdefault(i, "under {}".format(a["id"]))
+            continue
+        bad("REMOVAL {}: reach[{}] is {{ids: [entry ids]}} or {{under: <folder entry>, kind: file|dir[, self: true]}}"
+            .format(where, k))
+    return out
+
+
+def _path_literal(e):
+    """(part, name): the deepest `/`-separated part of an entry's path with no placeholder or
+    wildcard (`stash` for `<day>/stash/<stamp>_<name>`, `MANIFEST.tsv`, `pending` for
+    `<sid>/pending/<id6>.post.md`) and whether it is a file's name (the path's last part, and the
+    entry a file: the last part of a folder entry such as disp.stash.dir, `<day>/stash`, is a
+    folder name), or None when every part has one (`<day>`, `<day>/<name>-evidence`)."""
+    p = e.get("path") if isinstance(e, dict) else None
+    if not isinstance(p, str):
+        return None
+    parts = p.split("/")
+    for k in range(len(parts) - 1, -1, -1):
+        part = parts[k]
+        if part and part not in (".", "..") and not re.search(r"[<>*?]", part):
+            return part, k == len(parts) - 1 and e.get("kind") == "file"
+    return None
+
+
+def _names_path_part(code, lit, name):
+    """Whether a line's code names lit where a path holds it: beside a `/` (`/pending/`,
+    `"$d/MANIFEST.tsv"`, `evidence/`), or, for a file entry's name (_path_literal's name), as a
+    whole quoted string (`'MANIFEST.tsv'`). So a folder part named alone as a word (`$name eq
+    'stash'`, `'stash copies'`, `$u->{kind} eq 'evidence'`) is no keep of a path below it, nor of
+    the folder itself (disp.stash.dir, `<day>/stash`: `$name eq 'stash'` is the owner lookup, and
+    prune's rmdir at skills/prune.pm:752 removes that folder)."""
+    w = re.escape(lit)
+    pat = r"(?<=/)" + w + r"(?![\w.-])|(?<![\w.-])" + w + r"(?=/)"
+    if name:
+        pat += r"|(?<=['\"])" + w + r"(?=['\"])"
+    return re.search(pat, code) is not None
+
+
+def except_problems(c, src, row, i, v, call_own, e=None):
+    """An except of a removals row (removal_problems): a reason alone for a path that lives inside
+    one call (call_own: an entry some row's own names, or this row's own or replaces), else {why,
+    keep {src, anchor}} whose keep line holds its anchor in the helper's code, is another line than
+    the removal and no removal line itself (removal_lines), names in its code the deepest literal
+    part of entry e's path where a path holds it (_path_literal, _names_path_part: `/pending/`,
+    `'MANIFEST.tsv'` for a file entry; a folder entry's name only beside a `/`), and is run by every
+    subcommand that runs the removal line. This is a text check, not data flow: a keep line that
+    names that part beside a `/` for another reason (a folder walk such as
+    `_dirs("$bucket/evidence")`, a test such as `-l "$bucket/evidence"`, a regex such as
+    `evidence/`, a list of paths to rewrite such as `"$e/$_/MANIFEST.tsv"`) passes though it keeps
+    nothing (PORT-DEBT.md, contract checker limits)."""
+    where = "REMOVAL {}: except {}".format(src, i)
+    scoped = i in call_own or i in (row.get("own") or []) or i in (row.get("replaces") or [])
+    if isinstance(v, str) and v:
+        if not scoped:
+            c.bad("{}: a reason alone is for a path that lives inside one call (an `own` entry); this one is {{why, "
+                  "keep {{src, anchor}}}}, the helper line that keeps it".format(where))
+        return
+    if not (isinstance(v, dict) and set(v) == {"why", "keep"} and isinstance(v["why"], str) and v["why"]
+            and isinstance(v["keep"], dict) and set(v["keep"]) == {"src", "anchor"} and isinstance(v["keep"]["src"], str)):
+        c.bad("{}: an except is a reason, or {{why, keep {{src, anchor}}}}".format(where))
+        return
+    k = v["keep"]
+    if c.src_line(where + " keep", k["src"], k["anchor"]) is None:
+        return
+    kf, _sep, kn = k["src"].rpartition(":")
+    if not kf.startswith("plugin/helper/") or not kf.endswith((".pm", ".pl")) or \
+            k["anchor"] not in perl_code(c, kf, int(kn)):
+        c.bad("{}: keep {} is no code of the helper holding {!r}".format(where, k["src"], k["anchor"]))
+        return
+    if k["src"] == src:
+        c.bad("{}: keep {} is the removal's own line; the keep is the line that keeps the entry".format(where, k["src"]))
+        return
+    if k["src"] in removal_lines(c):
+        c.bad("{}: keep {} is itself a removal ({}), no line that keeps the entry".format(
+            where, k["src"], ", ".join(sorted(removal_ops(c, k["src"])))))
+        return
+    if not isinstance(e, dict):
+        return      # no entry of that id: reported by removal_problems
+    lit = _path_literal(e)
+    if lit is None:
+        c.bad("{}: the entry's path {!r} has no part without a placeholder, so no keep line can name it".format(
+            where, e.get("path")))
+    elif not _names_path_part(perl_code(c, kf, int(kn)), *lit):
+        c.bad("{}: keep {} does not name {!r}, the deepest literal part of the entry's path {!r}, where a path "
+              "holds it ({}), so it keeps some other path".format(
+                  where, k["src"], lit[0], e.get("path"), "beside a `/` or as a whole quoted string" if lit[1]
+                  else "beside a `/`"))
+    run, keep = _line_cmds(c, src), _line_cmds(c, k["src"])
+    if run - keep:
+        c.bad("{}: keep {} is not run by {} (which run{} the removal)".format(
+            where, k["src"], ", ".join(sorted(run - keep)), "s" if len(run - keep) == 1 else ""))
+
+
+def removal_problems(c, doc, ids):
+    """Removal coverage (README OCG-13): files.json `removals` {<src>: row} classifies every line of
+    the helper's code that removes or may remove a path (removal_lines), so a removal no entry
+    claims fails, and each entry a removal can reach must cite it. A row has `anchor` (a text of the
+    line), `why` and one or more of:
+      reach    [clauses] (removal_reach), with `except` {<entry id>: why} for entries a clause holds
+               that the line cannot remove: every entry reached cites the line in its removers_src
+               (under any remover), and every removers_src line of an entry is a row whose reach
+               holds that entry, so dropping an entry's removers and removers_src fails. An except
+               is a reason alone only for a path that lives inside one call (an entry some row's
+               `own` names, or one this row's own or replaces names); any other except is {why,
+               keep {src, anchor}}: the helper line that keeps the entry (prune's `keep manifest`
+               rule; except_problems), run by every subcommand that runs the removal;
+      own      [entry ids, at least one]: a path the same call made and removes or renames away (a
+               temp file, a claim that failed);
+      replaces [entry ids, at least one]: a path the call removes or moves away to put a new one
+               there.
+    No other kind: every line the scan finds is one of the three (a removal word that is no call, a
+    sub's or a key's name, is renamed), so no row can classify a removal away.
+    Each own or replaces entry is of a kind the line removes (a file: unlink, rename, ...; a folder:
+    rmdir, rename, ...), has a writer whose code runs the line, and pins a line of its own (src,
+    write_src, also or writes_by) in the same named sub as the removal, other than the removal
+    itself: for own a line above it (the call made the path before it removes it)."""
+    rows = doc.get("removals")
+    lines = removal_lines(c)
+    if not isinstance(rows, dict):
+        c.bad("REMOVAL {}: `removals` is a map of <src> to a row ({} removal lines in the helper)".format(
+            CONTRACT, len(lines)))
+        return
+    for src in sorted(set(lines) - set(rows), key=_src_key):
+        c.bad("REMOVAL {}: the helper's line {!r} holds a removal ({}) no `removals` row classifies (reach, own or "
+              "replaces)".format(src, lines[src][0].strip()[:120], ", ".join(sorted(lines[src][1]))))
+    call_own = {i for r in rows.values() if isinstance(r, dict) and isinstance(r.get("own"), list)
+                for i in r["own"] if isinstance(i, str)}
+    reached = {}    # entry id -> {src: clause}
+    for src in sorted(rows, key=_src_key):
+        row = rows[src]
+        where = src
+        if not isinstance(row, dict) or "anchor" not in row or not isinstance(row.get("why"), str) or not row["why"]:
+            c.bad("REMOVAL {}: a row is {{anchor, why, and reach, own or replaces}}".format(where))
+            continue
+        for k in row:
+            if k not in REMOVAL_KEYS:
+                c.bad("REMOVAL {}: unknown key {}".format(where, k))
+        text = c.src_line("removal " + src, src, row["anchor"])
+        if text is None:
+            continue
+        if src not in lines:
+            c.bad("REMOVAL {}: the line holds no removal in its code (a word in a comment, a string or a regex is "
+                  "no removal)".format(where))
+            continue
+        ops = lines[src][1]
+        kinds = [k for k in REMOVAL_KINDS if k in row]
+        if not kinds:
+            c.bad("REMOVAL {}: the row says none of reach, own or replaces (every removal the scan finds is one of "
+                  "them)".format(where))
+            continue
+        cmds = None
+        here = _sub_of(c, src)
+        for k in ("own", "replaces"):
+            if k not in row:
+                continue
+            v = row[k]
+            if not isinstance(v, list) or not v or not all(isinstance(i, str) for i in v):
+                c.bad("REMOVAL {}: {} is a list of one or more entry ids (a path the call made that no entry lists "
+                      "gets an entry)".format(where, k))
+                continue
+            for i in v:
+                e = ids.get(i)
+                if e is None:
+                    c.bad("REMOVAL {}: {} names no entry {!r}".format(where, k, i))
+                    continue
+                if not ops & (FILE_OPS if e.get("kind") == "file" else DIR_OPS):
+                    c.bad("REMOVAL {}: {} {}, a {}, but the line removes no {} ({})".format(
+                        where, k, i, "file" if e.get("kind") == "file" else "folder",
+                        "file" if e.get("kind") == "file" else "folder", ", ".join(sorted(ops))))
+                cmds = _line_cmds(c, src) if cmds is None else cmds
+                ws = {w.split(" ", 1)[0] for w in e.get("writers") or []} | \
+                     {x.get("writer", "").split(" ", 1)[0] for x in e.get("writes_by") or [] if isinstance(x, dict)}
+                if not ws & cmds:
+                    c.bad("REMOVAL {}: {} {}, but none of its writers ({}) runs this line (run by {})".format(
+                        where, k, i, ", ".join(sorted(ws)) or "none", ", ".join(sorted(cmds)) or "no subcommand"))
+                mine = [x for x in entry_pins(e) if x != src and here is not None and here[1]
+                        and _sub_of(c, x) == here and (k != "own" or _src_key(x) < _src_key(src))]
+                if not mine:
+                    c.bad("REMOVAL {}: {} {}, but none of its pinned lines (src, write_src, also, writes_by: {}) is {} "
+                          "in the same sub ({}), so nothing shows this call made it".format(
+                              where, k, i, ", ".join(entry_pins(e)) or "none",
+                              "above the removal" if k == "own" else "another line",
+                              here[1] if here and here[1] else "no named sub"))
+        if "except" in row and "reach" not in row:
+            c.bad("REMOVAL {}: except goes with reach".format(where))
+        if "reach" not in row:
+            continue
+        got = removal_reach(ids, row, where, c.bad)
+        ex = row.get("except", {})
+        if not isinstance(ex, dict):
+            c.bad("REMOVAL {}: except is {{<entry id>: why the line cannot remove it}}".format(where))
+            ex = {}
+        for i in sorted(ex):
+            if i not in got:
+                c.bad("REMOVAL {}: except {} is an entry its reach does not hold".format(where, i))
+            except_problems(c, src, row, i, ex[i], call_own, ids.get(i))
+        live = {i: cl for i, cl in got.items() if i not in ex}
+        if not live:
+            c.bad("REMOVAL {}: its reach holds no entry (after except)".format(where))
+        for i, cl in live.items():
+            reached.setdefault(i, {})[src] = cl
+    # each entry a removal reaches cites it, and each removers_src line is a removal that reaches it
+    for eid, e in sorted(ids.items()):
+        rs = e.get("removers_src") if isinstance(e.get("removers_src"), dict) else {}
+        cited = {}
+        for w, v in rs.items():
+            for x in removal_pins(v) or []:
+                cited.setdefault(x["src"], []).append(w)
+        for src, cl in sorted(reached.get(eid, {}).items(), key=lambda t: _src_key(t[0])):
+            if src not in cited:
+                c.bad("REMOVAL {}: reaches entry {} ({}), whose removers_src does not cite it: list the remover whose "
+                      "code removes it ({}) in removers and removers_src".format(
+                          src, eid, cl, ", ".join(sorted(_line_cmds(c, src))) or "no subcommand"))
+        for src, ws in sorted(cited.items(), key=lambda t: _src_key(t[0])):
+            if src not in reached.get(eid, {}):
+                row = rows.get(src)
+                c.bad("ENTRY entry {}: removers_src {} cites {}, {}".format(
+                    eid, ", ".join(sorted(ws)), src,
+                    "which no `removals` row classifies" if not isinstance(row, dict) else
+                    "whose `removals` row reaches no such entry ({})".format(
+                        "except: " + str(row["except"][eid].get("why") if isinstance(row["except"][eid], dict)
+                                         else row["except"][eid])
+                        if isinstance(row.get("except"), dict) and eid in row["except"]
+                        else "/".join(k for k in REMOVAL_KINDS if k in row) or "no kind")))
+
+
+def load_contract(root):
+    with open(os.path.join(root, *CONTRACT.split("/")), encoding="utf-8", newline="") as f:
+        text = f.read()
+    try:
+        return text, json.loads(text)
+    except ValueError as e:
+        raise Fail("{} is not JSON: {}".format(CONTRACT, e))
+
+
+def hook_verbs(root):
+    with open(os.path.join(root, *CLI.split("/")), encoding="utf-8") as f:
+        cli = json.load(f)
+    return set(((cli.get("subcommands") or {}).get("hook") or {}).get("verbs") or {})
+
+
+def cli_writers(root):
+    """The writer names: cli.json's subcommands, `hook <verb>` for each hook verb, and
+    OTHER_EVENT (a hook call with another event)."""
+    with open(os.path.join(root, *CLI.split("/")), encoding="utf-8") as f:
+        cli = json.load(f)
+    subs = cli.get("subcommands") or {}
+    names = set(k for k in subs if k != "hook")
+    names |= set("hook " + v for v in hook_verbs(root))
+    names.add(OTHER_EVENT)
+    return names
+
+
+def check_shape(c, doc, writers_ok):
+    if doc.get("format") != FORMAT:
+        c.bad("FORMAT {}: {!r}, want {!r}".format(CONTRACT, doc.get("format"), FORMAT))
+    tokens = {}
+    for name, t in (doc.get("tokens") or {}).items():
+        if not isinstance(t, dict) or not isinstance(t.get("re"), str) or not t.get("meaning"):
+            c.bad("TOKEN {}: needs re and meaning".format(name))
+            continue
+        try:
+            re.compile(t["re"])
+        except re.error as e:
+            c.bad("TOKEN {}: bad re: {}".format(name, e))
+            continue
+        tokens[name] = t["re"]
+        c.src_line("token " + name, t.get("src"), t.get("anchor"))
+    # `brand` is the plugin's name (ctx::brand, plugin.json's name): its re is that name, literal
+    # (written {{brand_re}}, filled from brand.json: a built plugin.json of another name fails)
+    if "brand" in tokens:
+        nm = manifest_defaults(c.root).get("<name>")
+        if not isinstance(nm, str) or tokens["brand"] != re.escape(nm):
+            c.bad("TOKEN brand: re {!r} is not plugin.json's name {!r} (escaped)".format(tokens["brand"], nm))
+    roots = doc.get("roots") or {}
+    for name in ROOTS:
+        if name not in roots:
+            c.bad("ROOT MISSING {}: this tool finds it, {} does not describe it".format(name, CONTRACT))
+    for name, r in roots.items():
+        if name not in ROOTS:
+            c.bad("ROOT UNKNOWN {}: this tool has no resolver for it".format(name))
+            continue
+        if not isinstance(r, dict) or not r.get("meaning"):
+            c.bad("ROOT {}: needs meaning".format(name))
+            continue
+        c.src_line("root " + name, r.get("src"), r.get("anchor"))
+    entries = doc.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise Fail("{}: no entries".format(CONTRACT))
+    ids, compiled = {}, []
+    for k, e in enumerate(entries):
+        if not isinstance(e, dict):
+            c.bad("ENTRY {}: not an object".format(k))
+            continue
+        where = "entry {}".format(e.get("id"))
+        for key in ENTRY_KEYS:
+            if key not in e:
+                c.bad("ENTRY {}: no {}".format(where, key))
+        for key in e:
+            if key not in ENTRY_KEYS + ENTRY_OPTIONAL:
+                c.bad("ENTRY {}: unknown key {}".format(where, key))
+        eid = e.get("id")
+        if not isinstance(eid, str) or not re.fullmatch(r"[a-z0-9_.-]+", eid):
+            c.bad("ENTRY {}: id {!r} is not [a-z0-9_.-]+".format(where, eid))
+        elif eid in ids:
+            c.bad("ENTRY {}: id used twice".format(where))
+        ids[eid] = e
+        if e.get("root") not in ROOTS:
+            c.bad("ENTRY {}: root {!r} unknown".format(where, e.get("root")))
+        if e.get("kind") not in KINDS:
+            c.bad("ENTRY {}: kind {!r} not in {}".format(where, e.get("kind"), KINDS))
+        if e.get("mode") is not None and not (isinstance(e.get("mode"), str) and re.fullmatch(MODE_RX, e["mode"])):
+            c.bad("ENTRY {}: mode {!r} is not 0NNN, keep or null".format(where, e.get("mode")))
+        if e.get("mode") is None and e.get("process") == "helper":
+            c.bad("ENTRY {}: a helper-made entry needs its mode".format(where))
+        mode_src_problems(c, where, e)
+        if e.get("write") not in WRITES:
+            c.bad("ENTRY {}: write {!r} not in {}".format(where, e.get("write"), WRITES))
+        if e.get("process") not in PROCESSES:
+            c.bad("ENTRY {}: process {!r} not in {}".format(where, e.get("process"), PROCESSES))
+        if (e.get("process") == "helper") == (e.get("write") == "foreign"):
+            c.bad("ENTRY {}: write `foreign` is for the entries another process writes (git, fixture, mod)".format(where))
+        if not isinstance(e.get("form"), str) or not e.get("form"):
+            c.bad("ENTRY {}: no form".format(where))
+        for key in ("writers", "removers"):
+            if key not in e and key == "removers":
+                continue
+            w = e.get(key)
+            # the mod's and the launcher's files: no subcommand writes them (a remover may); a
+            # file only a test seam writes (seam_writers, test_only) has no production writer
+            if isinstance(w, list) and not w and key == "writers" and (e.get("process") in ("mod", "launcher") or (
+                    e.get("test_only") is True and e.get("seam_writers"))):
+                continue
+            if not isinstance(w, list) or not w or not all(isinstance(x, str) for x in w):
+                c.bad("ENTRY {}: {} must be a list of subcommands".format(where, key))
+                continue
+            if len(set(w)) != len(w):
+                c.bad("ENTRY {}: {} lists a subcommand twice".format(where, key))
+            for x in w:
+                if x not in writers_ok:
+                    c.bad("ENTRY {}: {} {!r} is not a subcommand of {}".format(where, key, x, CLI))
+        if not isinstance(e.get("read_unlocked"), bool):
+            c.bad("ENTRY {}: read_unlocked must be true or false".format(where))
+        if e.get("read_unlocked") is True:
+            rd = e.get("unlocked_readers")
+            if not isinstance(rd, list) or not rd:
+                c.bad("ENTRY {}: read_unlocked without unlocked_readers".format(where))
+            for k, x in enumerate(rd if isinstance(rd, list) else []):
+                if not isinstance(x, dict) or not x.get("who"):
+                    c.bad("ENTRY {}: unlocked_readers[{}] needs who, src and anchor".format(where, k))
+                    continue
+                c.src_line("{} reader {}".format(where, k + 1), x.get("src"), x.get("anchor"))
+        if e.get("read_unlocked") is False and "unlocked_readers" in e:
+            c.bad("ENTRY {}: unlocked_readers on an entry that is not read_unlocked".format(where))
+        if e.get("read_unlocked") is True and e.get("lock") is None:
+            c.bad("ENTRY {}: read_unlocked on an entry with no lock".format(where))
+        if e.get("lock") == "self" and e.get("write") not in ("append", "rdwr", "lockfile"):
+            c.bad("ENTRY {}: lock self is for an append, an rdwr file or a lock file, not {}".format(where, e.get("write")))
+        if e.get("test_only") not in (None, True):
+            c.bad("ENTRY {}: test_only is true or absent".format(where))
+        if "readers" in e:
+            rd = e.get("readers")
+            if not isinstance(rd, list) or not rd:
+                c.bad("ENTRY {}: readers must be a list of {{who, src, anchor}}".format(where))
+            for k, x in enumerate(rd if isinstance(rd, list) else []):
+                if not isinstance(x, dict) or not x.get("who"):
+                    c.bad("ENTRY {}: readers[{}] needs who, src and anchor".format(where, k))
+                    continue
+                c.src_line("{} read by {}".format(where, k + 1), x.get("src"), x.get("anchor"))
+        if "co_writers" in e:
+            cw = e.get("co_writers")
+            if not isinstance(cw, list) or not cw:
+                c.bad("ENTRY {}: co_writers must be a list of {{process, write, form, src, anchor}}".format(where))
+            for k, x in enumerate(cw if isinstance(cw, list) else []):
+                if not isinstance(x, dict) or not x.get("form"):
+                    c.bad("ENTRY {}: co_writers[{}] needs process, write, form, src and anchor".format(where, k))
+                    continue
+                if x.get("process") not in PROCESSES or x.get("process") == e.get("process"):
+                    c.bad("ENTRY {}: co_writers[{}] process {!r} is not another known process".format(where, k, x.get("process")))
+                if x.get("write") not in WRITES or (x.get("process") == "helper") == (x.get("write") == "foreign"):
+                    c.bad("ENTRY {}: co_writers[{}] write {!r} (foreign for another process)".format(where, k, x.get("write")))
+                c.src_line("{} co-writer {}".format(where, k + 1), x.get("src"), x.get("anchor"))
+        if "cases" in e:
+            cs = e.get("cases")
+            if e.get("process") != "fixture" or not isinstance(cs, list) or not cs:
+                c.bad("ENTRY {}: cases is a fixture entry's list of {{id, src, anchor}}".format(where))
+            for k, x in enumerate(cs if isinstance(cs, list) else []):
+                if not isinstance(x, dict) or not x.get("id"):
+                    c.bad("ENTRY {}: cases[{}] needs id, src and anchor".format(where, k))
+                    continue
+                if c.src_line("{} case {}".format(where, k + 1), x.get("src"), x.get("anchor")) is not None and \
+                        x.get("anchor") != '"id": ' + json.dumps(x["id"], ensure_ascii=False) + ",":
+                    c.bad("ENTRY {}: cases[{}] anchor must be the case.json line `\"id\": <id>,`".format(where, k))
+        c.src_line(where, e.get("src"), e.get("anchor"))
+        if "also" in e:
+            al = e.get("also")
+            if not isinstance(al, list) or not al:
+                c.bad("ENTRY {}: also must be a list of {{src, anchor}}".format(where))
+            for k, x in enumerate(al if isinstance(al, list) else []):
+                c.src_line("{} also {}".format(where, k + 1), x.get("src") if isinstance(x, dict) else None,
+                           x.get("anchor") if isinstance(x, dict) else None)
+        if "keys" in e:
+            check_keys(c, where, e)
+        check_entry_extras(c, where, e, writers_ok)
+        try:
+            compiled.append((e, Pattern(e.get("path") or "", tokens)))
+        except Fail as x:
+            c.bad("ENTRY {}: {}".format(where, x))
+    rids = set()
+    for k, x in enumerate(doc.get("reads") or []):
+        where = "read {}".format(x.get("id") if isinstance(x, dict) else k)
+        if not isinstance(x, dict) or any(not x.get(key) for key in READ_KEYS):
+            c.bad("{}: needs {}".format(where, ", ".join(READ_KEYS)))
+            continue
+        if x["id"] in rids or x["id"] in ids:
+            c.bad("{}: id used twice".format(where))
+        rids.add(x["id"])
+        for key in x:
+            if key not in READ_KEYS + ("also", "cites"):
+                c.bad("{}: unknown key {}".format(where, key))
+        c.src_line(where, x.get("src"), x.get("anchor"))
+        for j, a in enumerate(x.get("also") or []):
+            c.src_line("{} also {}".format(where, j + 1), a.get("src") if isinstance(a, dict) else None,
+                       a.get("anchor") if isinstance(a, dict) else None)
+    for d in doc.get("deviations") or []:
+        where = "deviation {}".format(d.get("id") if isinstance(d, dict) else d)
+        if not isinstance(d, dict) or not all(d.get(k) for k in ("id", "what", "evidence", "case")):
+            c.bad("{}: needs id, what, evidence and case".format(where))
+            continue
+        if d.get("form") != "utf8-as-latin1":
+            c.bad("{}: form {!r}; this tool knows utf8-as-latin1".format(where, d.get("form")))
+        if not d.get("roots") or any(r not in ROOTS for r in d.get("roots") or []):
+            c.bad("{}: roots must be root names".format(where))
+        if not d.get("writers") or any(w not in writers_ok for w in d.get("writers") or []):
+            c.bad("{}: writers must be subcommands".format(where))
+    mode_from_problems(c, ids)
+    removal_problems(c, doc, ids)
+    for e in entries:
+        lk = e.get("lock") if isinstance(e, dict) else None
+        if lk is None or lk == "self" or not isinstance(e, dict):
+            continue
+        t = ids.get(lk)
+        if t is None or not (t.get("write") == "lockfile" or (t.get("write") == "rdwr" and t.get("lock") == "self")):
+            c.bad("ENTRY {}: lock {!r} is not a lock entry (write lockfile, or rdwr under its own flock)".format(
+                e.get("id"), lk))
+        elif t.get("root") != e.get("root") and not (e.get("root") == "handoff_root" and t.get("root") == "watch"):
+            c.bad("ENTRY {}: lock {!r} lies under another root".format(e.get("id"), lk))
+        # the line that takes that lock around this entry's write, so the claim moves with it
+        ls = e.get("lock_src")
+        if not isinstance(ls, dict):
+            c.bad("ENTRY {}: lock {!r} needs lock_src {{src, anchor}}: the lock::with, with_lock or flock line".format(
+                e.get("id"), lk))
+        elif c.src_line("entry {} lock_src".format(e.get("id")), ls.get("src"), ls.get("anchor")) is not None:
+            if not re.search(LOCK_CALL_RX, ls["anchor"]):
+                c.bad("ENTRY {}: lock_src anchor {!r} takes no lock (lock::with, with_lock or flock)".format(
+                    e.get("id"), ls["anchor"]))
+            elif re.search(r"lock::with\(|with_lock\(", ls["anchor"]) and t is not None and not any(
+                    ls.get("src") == s.get("src") for s in t.get("lock_sites") or [] if isinstance(s, dict)):
+                c.bad("ENTRY {}: lock_src {} is not one of {}'s lock_sites".format(e.get("id"), ls.get("src"), lk))
+    for e in entries:
+        if isinstance(e, dict) and "lock_src" in e and e.get("lock") in (None, "self"):
+            c.bad("ENTRY {}: lock_src on an entry whose lock is not a lock entry".format(e.get("id")))
+    check_lock_sites(c, [e for e in entries if isinstance(e, dict)])
+    for fid, need in folder_writers(entries).items():
+        have = ids.get(fid, {}).get("writers")
+        miss = sorted(need - set(have if isinstance(have, list) else []))
+        if miss:
+            c.bad("FOLDER WRITERS {}: {} write below it, not in its writers (tools/contract-files --write adds them)".format(
+                fid, ", ".join(miss)))
+    return compiled
+
+
+def check_write_src(c, where, e):
+    """The write method against the source (WRITE): the src and also anchors hold no call of
+    another method, and the entry names a line that makes its write (an anchor, else
+    write_src). A mkdir entry needs a call that makes the folder (MKDIR_CALLS)."""
+    ws = e.get("write_src")
+    own = e.get("process") == "helper" and e.get("write") not in ("foreign", None) and e.get("write") in WRITES
+    if "write_src" in e and not own:
+        c.bad("ENTRY {}: write_src on an entry the helper does not write itself (process {!r}, write {!r})".format(
+            where, e.get("process"), e.get("write")))
+        return
+    if not own:
+        return
+    w = e["write"]
+    anchors = [e.get("anchor")] + [a.get("anchor") for a in e.get("also") or [] if isinstance(a, dict)]
+    anchors = [a for a in anchors if isinstance(a, str)]
+    rx = MKDIR_CALLS if w == "mkdir" else WRITE_CALLS[w]
+    what = "a call that makes the folder (mkdir_p, or a write call that makes the folders above its path)" \
+        if w == "mkdir" else "a call of its write method"
+    if w != "mkdir":
+        fams = sorted(set(f for f, frx in WRITE_CALLS.items() for a in anchors if re.search(frx, a)))
+        if fams and w not in fams:
+            c.bad("WRITE {}: write {!r}, but its anchors hold a {} call".format(e.get("id"), w, "/".join(fams)))
+    if ws is not None:
+        if not isinstance(ws, dict) or sorted(ws) != ["anchor", "src"]:
+            c.bad("ENTRY {}: write_src is {{src, anchor}}".format(where))
+        elif c.src_line("entry {} write_src".format(e.get("id")), ws.get("src"), ws.get("anchor")) is not None \
+                and not re.search(rx, ws["anchor"]):
+            c.bad("WRITE {}: write_src anchor {!r} holds no {}".format(e.get("id"), ws["anchor"], what[2:]))
+    elif not any(re.search(rx, a) for a in anchors):
+        c.bad("WRITE {}: write {!r}, but no src or also anchor holds {}: add write_src {{src, anchor}}, the line "
+              "that makes the write".format(e.get("id"), w, what))
+
+
+def check_entry_extras(c, where, e, writers_ok):
+    """`order`, `seam_writers` and `lock_sites` (shape and source lines), and the write method
+    against the write calls the entry's anchors hold."""
+    form = str(e.get("form", ""))
+    check_write_src(c, where, e)
+    if "order" in e:
+        if e.get("order") not in ORDERS:
+            c.bad("ENTRY {}: order {!r} not in {}".format(where, e.get("order"), ORDERS))
+        if not form.startswith(("JSON object", "JSON lines")):
+            c.bad("ENTRY {}: order on an entry whose form is not a JSON object or JSON lines".format(where))
+        if e.get("order") == "listed" and not isinstance(e.get("keys"), dict):
+            c.bad("ENTRY {}: order listed needs `keys` (the list gives the order)".format(where))
+    elif form.startswith("JSON object") and e.get("process") == "helper":
+        c.bad("ENTRY {}: a helper-written JSON object needs `order` (sorted or listed)".format(where))
+    if "writes_by" in e:
+        check_writes_by(c, where, e)
+    if "move" in e:
+        mv = e.get("move")
+        if not isinstance(mv, list) or not mv or e.get("process") != "helper":
+            c.bad("ENTRY {}: move must be a non-empty list of {{src, anchor}} on a helper entry".format(where))
+        for k, x in enumerate(mv if isinstance(mv, list) else []):
+            if not isinstance(x, dict) or sorted(x) != ["anchor", "src"]:
+                c.bad("ENTRY {}: move[{}] is {{src, anchor}}".format(where, k))
+            elif c.src_line("entry {} move {}".format(e.get("id"), k + 1), x.get("src"), x.get("anchor")) is not None \
+                    and not re.search(MOVE_CALL, x["anchor"]):
+                c.bad("ENTRY {}: move[{}] anchor {!r} holds no rename( call".format(where, k, x["anchor"]))
+    if "seam_writers" in e:
+        sw = e.get("seam_writers")
+        if not isinstance(sw, list) or not sw:
+            c.bad("ENTRY {}: seam_writers must be a list of {{writer, env, write, what, src, anchor}}".format(where))
+        for k, x in enumerate(sw if isinstance(sw, list) else []):
+            if not isinstance(x, dict) or not all(x.get(f) for f in ("writer", "env", "write", "what")):
+                c.bad("ENTRY {}: seam_writers[{}] needs writer, env, write, what, src and anchor".format(where, k))
+                continue
+            if x["writer"] not in writers_ok:
+                c.bad("ENTRY {}: seam writer {!r} is not a subcommand of {}".format(where, x["writer"], CLI))
+            if x["writer"] in (e.get("writers") or []) and x["write"] == e.get("write"):
+                c.bad("ENTRY {}: seam writer {} is a production writer with the entry's own write {} (nothing to "
+                      "say)".format(where, x["writer"], x["write"]))
+            if not re.fullmatch(r"STORE_TEST_[A-Z_]+", str(x["env"])):
+                c.bad("ENTRY {}: seam writer env {!r} is not a STORE_TEST_ variable".format(where, x["env"]))
+            if x["write"] not in WRITES:
+                c.bad("ENTRY {}: seam writer write {!r} not in {}".format(where, x["write"], WRITES))
+            line = c.src_line("{} seam writer {}".format(where, k + 1), x.get("src"), x.get("anchor"))
+            if line is not None and not lock_call_window(c, x["src"], 30, x["env"]):
+                c.bad("ENTRY {}: seam writer {}: {} is not named within 30 lines above {}".format(
+                    where, x["writer"], x["env"], x["src"]))
+    if "lock_sites" in e:
+        ls = e.get("lock_sites")
+        if e.get("write") != "lockfile" or not isinstance(ls, list) or not ls:
+            c.bad("ENTRY {}: lock_sites is a lock file entry's list of {{src, anchor, wait_ms, log, actor}}".format(where))
+        for k, x in enumerate(ls if isinstance(ls, list) else []):
+            if not isinstance(x, dict) or not isinstance(x.get("wait_ms"), int) or not isinstance(x.get("log"), bool) \
+                    or not x.get("actor"):
+                c.bad("ENTRY {}: lock_sites[{}] needs src, anchor, wait_ms (int), log (bool) and actor".format(where, k))
+                continue
+            if c.src_line("{} lock site {}".format(where, k + 1), x.get("src"), x.get("anchor")) is None:
+                continue
+            got = lock_call_options(c, x["src"], x["anchor"])
+            if got is None:
+                c.bad("ENTRY {}: lock site {} holds no lock::with or with_lock call".format(where, x["src"]))
+            elif got != (x["wait_ms"], x["log"]):
+                c.bad("LOCK SITE {}: {} waits {} ms with log {}, files.json says {} ms with log {}".format(
+                    e.get("id"), x["src"], got[0], got[1], x["wait_ms"], x["log"]))
+    elif e.get("write") == "lockfile" and e.get("process") == "helper":
+        c.bad("ENTRY {}: a lock file entry needs lock_sites (every call that takes it)".format(where))
+
+
+def check_writes_by(c, where, e):
+    """`writes_by`: a writer that writes this entry its own way, unlike the entry's `write`
+    (prune's MANIFEST rewrite, migrate's copies, pin's sorted lineage file): {writer, write, src,
+    anchor} and optionally `order` (with order_src {src, anchor}: the line that encodes the
+    object) and `mode`. The writer is one of the entry's writers, at most one item each; the
+    write is a known helper method other than mkdir; src holds anchor and the anchor a call of
+    that method (WRITE_CALLS); an order is a known order, `listed` only with `keys`, sorted's
+    order_src an encoder that sorts (no jsonc::obj), listed's a jsonc::obj list. The records
+    hold that writer's writes to the item's method, order and mode instead of the entry's."""
+    wb = e.get("writes_by")
+    if not isinstance(wb, list) or not wb or e.get("process") != "helper" or e.get("kind") != "file":
+        c.bad("ENTRY {}: writes_by is a helper file entry's list of {{writer, write, src, anchor}}".format(where))
+        return
+    seen = set()
+    for k, x in enumerate(wb):
+        if not isinstance(x, dict) or not all(isinstance(x.get(f), str) and x.get(f) for f in ("writer", "write", "src", "anchor")):
+            c.bad("ENTRY {}: writes_by[{}] needs writer, write, src and anchor".format(where, k))
+            continue
+        for f in x:
+            if f not in ("writer", "write", "src", "anchor", "order", "order_src", "mode", "why", "cites"):
+                c.bad("ENTRY {}: writes_by[{}] has an unknown key {}".format(where, k, f))
+        if x["writer"] not in (e.get("writers") or []):
+            c.bad("ENTRY {}: writes_by writer {} is not one of its writers".format(where, x["writer"]))
+        if x["writer"] in seen:
+            c.bad("ENTRY {}: writes_by lists {} twice".format(where, x["writer"]))
+        seen.add(x["writer"])
+        if x["write"] not in WRITE_CALLS:
+            c.bad("ENTRY {}: writes_by {} write {!r} not in {}".format(where, x["writer"], x["write"], tuple(WRITE_CALLS)))
+        elif c.src_line("{} writes_by {}".format(where, x["writer"]), x["src"], x["anchor"]) is not None \
+                and not re.search(WRITE_CALLS[x["write"]], x["anchor"]):
+            c.bad("WRITE {}: writes_by {} anchor {!r} holds no {} call".format(e.get("id"), x["writer"], x["anchor"],
+                                                                             x["write"]))
+        if "mode" in x and not (isinstance(x["mode"], str) and re.fullmatch(MODE_RX, x["mode"])):
+            c.bad("ENTRY {}: writes_by {} mode {!r} is not 0NNN or keep".format(where, x["writer"], x["mode"]))
+        if "order" in x:
+            o, os_ = x.get("order"), x.get("order_src")
+            if o not in ORDERS:
+                c.bad("ENTRY {}: writes_by {} order {!r} not in {}".format(where, x["writer"], o, ORDERS))
+            elif o == "listed" and not isinstance(e.get("keys"), dict):
+                c.bad("ENTRY {}: writes_by {} order listed needs `keys`".format(where, x["writer"]))
+            elif not isinstance(os_, dict) or sorted(os_) != ["anchor", "src"]:
+                c.bad("ENTRY {}: writes_by {} order needs order_src {{src, anchor}}".format(where, x["writer"]))
+            elif c.src_line("{} writes_by {} order_src".format(where, x["writer"]), os_["src"], os_["anchor"]) is not None:
+                a = os_["anchor"]
+                ok = "jsonc::obj(" in a if o == "listed" else (
+                    re.search(r"json_encode\(|jsonc::encode(?:_bytes)?\(|watch::json::encode\(", a) and "jsonc::obj(" not in a)
+                if not ok:
+                    c.bad("ORDER {}: writes_by {} order {} but order_src {!r} is not {}".format(
+                        e.get("id"), x["writer"], o, a, "a jsonc::obj list" if o == "listed" else "an encoder that sorts"))
+        elif "order_src" in x:
+            c.bad("ENTRY {}: writes_by {} order_src without order".format(where, x["writer"]))
+
+
+def lock_call_window(c, src, n, word):
+    """True when `word` is in the n lines up to src's line."""
+    m = re.fullmatch(r"([^:]+):(\d+)", src)
+    lines = c.lines(m.group(1)) if m else None
+    if not lines:
+        return False
+    k = int(m.group(2))
+    return any(word in ln for ln in lines[max(0, k - n):k])
+
+
+def lock_default_wait(c):
+    """lib/lock.pm's default wait_ms (`my $wait = $o{wait_ms} // N;`)."""
+    for ln in c.lines("plugin/helper/lib/lock.pm") or []:
+        m = re.search(r"my \$wait = \$o\{wait_ms\} // (\d+);", ln)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def lock_call_options(c, src, anchor):
+    """(wait_ms, log) of the lock::with or with_lock call at src: its options after the
+    function argument (`wait_ms => N`, `log => 0`), lock.pm's defaults otherwise; with_lock
+    (skills::core) passes none. None when the anchor holds no such call."""
+    m = re.fullmatch(r"([^:]+):(\d+)", src)
+    lines = c.lines(m.group(1))
+    text = "\n".join(lines[int(m.group(2)) - 1:])
+    k = text.index(anchor)
+    cm = re.compile(LOCK_SITE_RX).search(text, k)
+    if not cm or cm.start() > k + len(anchor):
+        return None
+    items = top_items(balanced(text, cm.end()))
+    opts = " ".join(items[3:])
+    w = re.search(r"\bwait_ms\s*=>\s*(\d+)", opts)
+    lg = re.search(r"\blog\s*=>\s*(\d+)", opts)
+    return (int(w.group(1)) if w else lock_default_wait(c), bool(int(lg.group(1))) if lg else True)
+
+
+def check_lock_sites(c, entries):
+    """Every lock::with and skills::core::with_lock call in the helper's source is a lock_sites
+    item of some lock entry (the skills' with_lock wrapper itself excepted)."""
+    listed = set()
+    for e in entries:
+        for x in (e.get("lock_sites") or []) if isinstance(e, dict) else []:
+            if isinstance(x, dict) and isinstance(x.get("src"), str):
+                listed.add(x["src"])
+    for dp, dn, fn in sorted(os.walk(os.path.join(c.root, "plugin", "helper"))):
+        for f in sorted(fn):
+            if not f.endswith((".pm", ".pl")):
+                continue
+            rel = os.path.relpath(os.path.join(dp, f), c.root).replace(os.sep, "/")
+            for n, ln in enumerate(c.lines(rel) or [], 1):
+                if ln.lstrip().startswith("#") or not re.search(LOCK_SITE_RX, ln) or LOCK_WRAPPER in ln:
+                    continue
+                if "{}:{}".format(rel, n) not in listed:
+                    c.bad("LOCK SITE {}:{}: a lock call no lock entry's lock_sites lists: {}".format(rel, n, ln.strip()[:80]))
+
+
+def check_keys(c, where, e):
+    """An entry's `keys`: the JSON object a file holds, key by key ({key, types, optional}),
+    with the line that builds it. `extract`: that line's anchor ends at the opening bracket of
+    a Perl list of `key => value` pairs, whose outermost keys must be the required keys, and
+    every optional key must appear in it (a nested `key =>` counts). `open`: a read-modify-write
+    keeps keys it does not know, so a record may hold more."""
+    k = e.get("keys")
+    if not isinstance(k, dict) or not isinstance(k.get("list"), list) or not k["list"]:
+        c.bad("ENTRY {}: keys needs list, src and anchor".format(where))
+        return
+    for x in k:
+        if x not in ("list", "src", "anchor", "extract", "open", "also", "note", "mod", "spread", "cites"):
+            c.bad("ENTRY {}: keys has an unknown key {}".format(where, x))
+    names = []
+    for x in k["list"]:
+        if not isinstance(x, dict) or not isinstance(x.get("key"), str) or not isinstance(x.get("types"), list) \
+                or not x["types"] or any(t not in KEY_TYPES for t in x["types"]):
+            c.bad("ENTRY {}: keys item {!r} needs key and types from {}".format(where, x, KEY_TYPES))
+            continue
+        if x["key"] in names:
+            c.bad("ENTRY {}: keys lists {} twice".format(where, x["key"]))
+        names.append(x["key"])
+    if not str(e.get("form", "")).startswith(JSON_FORMS):
+        c.bad("ENTRY {}: keys on an entry whose form is not a JSON object or JSON lines".format(where))
+    line = c.src_line(where + " keys", k.get("src"), k.get("anchor"))
+    for j, a in enumerate(k.get("also") or []):
+        c.src_line("{} keys also {}".format(where, j + 1), a.get("src") if isinstance(a, dict) else None,
+                   a.get("anchor") if isinstance(a, dict) else None)
+    if "open" in k:
+        # a read-modify-write keeps the keys it does not know: the anchor is the line that
+        # reads the old object back
+        o = k["open"]
+        if not isinstance(o, dict):
+            c.bad("ENTRY {}: keys open is {{src, anchor}}: the line that reads the old object back".format(where))
+        elif c.src_line(where + " keys open", o.get("src"), o.get("anchor")) is not None and \
+                not re.search(RMW_RX, o["anchor"]):
+            c.bad("KEYS {}: keys open anchor {!r} reads no old object (a decode, a *_read or *_load call, or %$h)".format(
+                e.get("id"), o["anchor"]))
+    mod_co = any(isinstance(x, dict) and x.get("process") == "mod" for x in e.get("co_writers") or [])
+    if "mod" in k:
+        check_mod_keys(c, where, e)
+        if not mod_co:
+            c.bad("KEYS {}: keys has `mod` but no co_writers item of process mod".format(e.get("id")))
+    elif mod_co:
+        c.bad("KEYS {}: the mod co-writes this object (co_writers), so keys needs `mod` (its object literal)".format(
+            e.get("id")))
+    if not k.get("extract"):
+        # without extract, every listed key is built in one of the anchors (src or also): a
+        # `{key}` subscript, `key =>` outside a nested hash, `qw(... key ...)` or `"key":`, so
+        # a key the list holds is tied to a line that builds it, and a moved line is reported
+        anchors = [k.get("anchor")] + [a.get("anchor") for a in k.get("also") or [] if isinstance(a, dict)]
+        for n in names:
+            if not any(isinstance(a, str) and builds_key(a, n) for a in anchors):
+                c.bad("KEYS {}: key {} is built in no keys anchor (src or also: {{{}}}, {} =>, qw(... {} ...) or "
+                      "\"{}\":); add the line that writes it".format(e.get("id"), n, n, n, n, n))
+        if k.get("spread"):
+            c.bad("ENTRY {}: keys spread is for an extract list".format(where))
+    if not k.get("extract") or line is None:
+        return
+    anchor = k["anchor"]
+    if anchor[-1:] not in ("(", "{"):
+        c.bad("ENTRY {}: keys extract needs an anchor that ends at an opening bracket".format(where))
+        return
+    m = re.fullmatch(r"([^:]+):(\d+)", k["src"])
+    lines = c.lines(m.group(1))
+    text = "\n".join(lines[int(m.group(2)) - 1:])
+    body = balanced(text, text.index(anchor) + len(anchor))
+    got, got_opt = perl_obj_items(body)
+    # a flattened item the entry allows (`spread`: the item text, e.g. `%extra`) adds keys the
+    # list cannot hold to a line; any other one shows as `?<item>`
+    spread = [s for s in k.get("spread") or [] if isinstance(s, str)]
+    for s in spread:
+        if "?" + s not in got:
+            c.bad("KEYS {}: keys spread {} is not an item of the list at {}".format(e.get("id"), s, k["src"]))
+    got = [g for g in got if g[1:] not in spread or not g.startswith("?")]
+    req = [x["key"] for x in k["list"] if isinstance(x, dict) and not x.get("optional")]
+    opt = [x["key"] for x in k["list"] if isinstance(x, dict) and x.get("optional")]
+    if sorted(got) != sorted(req):
+        c.bad("KEYS {}: {} builds {}, files.json lists {}".format(e.get("id"), k["src"], sorted(got), sorted(req)))
+    # both ways: each listed optional key is built by a conditional item, and each key a
+    # conditional item builds is listed as optional
+    if sorted(set(got_opt)) != sorted(opt):
+        c.bad("KEYS {}: {} builds optional keys {} (conditional items), files.json lists {}".format(
+            e.get("id"), k["src"], sorted(set(got_opt)), sorted(opt)))
+
+
+def builds_key(a, n):
+    """True when the source text a builds key n: a hash subscript `{n}` (after `->`, a name or
+    `}`), `qw(... n ...)` (a slice or a key loop), a JSON text `"n":`, or `n =>` with no `{`
+    left open before it on the line (not a key of a nested hash)."""
+    q = re.escape(n)
+    if re.search(r"(?:->|[\w}])\{\s*(['\"]?)" + q + r"\1\s*\}", a):
+        return True
+    if re.search(r"qw\([^)]*(?<![\w$@%])" + q + r"(?![\w])[^)]*\)", a):
+        return True
+    if re.search(r'"' + q + r'"\s*:', a):
+        return True
+    for m in re.finditer(r"(?<![\w$@%'\"])(['\"]?)" + q + r"\1\s*=>", a):
+        pre = a[:m.start()]
+        if pre.count("{") - pre.count("}") <= 0:
+            return True
+    return False
+
+
+def check_mod_keys(c, where, e):
+    """`keys.mod` {src, anchor}: the mod writes the same object (a co-writer); the anchor ends at
+    the opening brace of its TypeScript object literal, whose keys must be the required keys in
+    the list's order, and whose spread keys the optional ones."""
+    k = e["keys"]
+    mk = k.get("mod")
+    if not isinstance(mk, dict):
+        c.bad("ENTRY {}: keys mod needs src and anchor".format(where))
+        return
+    line = c.src_line(where + " keys mod", mk.get("src"), mk.get("anchor"))
+    if line is None:
+        return
+    if not mk["anchor"].endswith("{"):
+        c.bad("ENTRY {}: keys mod needs an anchor that ends at an opening brace".format(where))
+        return
+    m = re.fullmatch(r"([^:]+):(\d+)", mk["src"])
+    lines = c.lines(m.group(1))
+    text = "\n".join(lines[int(m.group(2)) - 1:])
+    req, opt = ts_obj_keys(balanced(text, text.index(mk["anchor"]) + len(mk["anchor"])))
+    want = [x["key"] for x in k["list"] if isinstance(x, dict) and not x.get("optional")]
+    want_opt = [x["key"] for x in k["list"] if isinstance(x, dict) and x.get("optional")]
+    if req != want:
+        c.bad("KEYS {}: the mod's object at {} has {}, files.json lists {}".format(e.get("id"), mk["src"], req, want))
+    if sorted(opt) != sorted(want_opt):
+        c.bad("KEYS {}: the mod's object at {} spreads optional keys {}, files.json lists {}".format(
+            e.get("id"), mk["src"], sorted(opt), sorted(want_opt)))
+
+
+# ---------------------------------------------------------------- envelope and lock record
+
+def top_items(body, comment="#"):
+    """The items of a list at its outermost level: the text between top-level commas, with
+    strings ('...', "...", `...`) and `comment` comments skipped and brackets counted."""
+    items, cur, depth, i, n = [], [], 0, 0, len(body)
+    while i < n:
+        ch = body[i]
+        if ch in "'\"`":
+            j = i + 1
+            while j < n and body[j] != ch:
+                j += 2 if body[j] == "\\" else 1
+            cur.append(body[i:j + 1])
+            i = j + 1
+            continue
+        if body.startswith(comment, i) and (i == 0 or body[i - 1] in " \t\n,(") and \
+                (comment != "#" or not body.startswith("#{", i)):
+            j = body.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            items.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    items.append("".join(cur).strip())
+    return [x for x in items if x]
+
+
+def cond_branches(item):
+    """The two branches of a parenthesized Perl conditional list `(cond ? (A) : (B))` as the
+    texts A and B, else None."""
+    if not item.startswith("(") or balanced(item, 1) != item[1:-1]:
+        return None
+    inner = item[1:-1]
+    depth, i, n = 0, 0, len(inner)
+    while i < n:
+        ch = inner[i]
+        if ch in "'\"":
+            j = inner.find(ch, i + 1)
+            i = n if j < 0 else j + 1
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "?" and depth == 0:
+            m = re.match(r"\?\s*\(", inner[i:])
+            if not m:
+                return None
+            a_start = i + m.end()
+            a = balanced(inner, a_start)
+            rest = inner[a_start + len(a) + 1:]
+            m2 = re.match(r"\s*:\s*\(", rest)
+            if not m2:
+                return None
+            b = balanced(rest, m2.end())
+            if rest[m2.end() + len(b) + 1:].strip():
+                return None
+            return a, b
+        i += 1
+    return None
+
+
+def perl_obj_items(body):
+    """(required, optional) keys of a Perl list of `key => value` pairs, outermost level only: a
+    bareword key (any letter case) or a quoted one ('key' or "key") is required; the keys of a
+    conditional item `(cond ? (k => v, ...) : ())` (either branch) are optional. Any other item
+    is returned as `?<item>` among the required ones, so it differs: a key in comma form
+    (`'k', 1`), a flattened array or hash (`@f`, `%h`: the keys it adds cannot be read here),
+    or a parenthesized item that is not such a conditional."""
+    req, opt = [], []
+    for it in top_items(body):
+        m = re.match(r"(?:([A-Za-z_][A-Za-z0-9_]*)|(['\"])([^'\"]*)\2)\s*=>", it)
+        br = cond_branches(it) if not m else None
+        if m:
+            req.append(m.group(1) or m.group(3))
+        elif br is not None:
+            for b in br:
+                r, o = perl_obj_items(b)
+                opt += r + o
+        else:
+            req.append("?" + re.sub(r"\s+", " ", it)[:40])
+    return req, opt
+
+
+def perl_obj_keys(body):
+    """The keys of a Perl list that must always hold the same keys (the envelope, the lock
+    record): perl_obj_items' required keys, with `?<item>` for anything else, and a conditional
+    item's key as `?(key)`, so a key added conditionally differs too."""
+    req, opt = perl_obj_items(body)
+    return req + ["?({})".format(k) for k in opt]
+
+
+def ts_obj_keys(body):
+    """(required, optional) keys of a TypeScript object literal's outermost level: `key: value`
+    and shorthand `key` items are required; the keys of a spread `...(cond ? { k: v } : {})` are
+    optional; any other item is returned as `?<item>` among the required ones."""
+    req, opt = [], []
+    for it in top_items(body, comment="//"):
+        m = re.match(r"(?:([A-Za-z_$][A-Za-z0-9_$]*)|(['\"])([^'\"]*)\2)\s*(?::|$)", it)
+        if it.startswith("..."):
+            for b in re.finditer(r"\{", it):
+                inner = balanced(it, b.end())
+                opt += [k for k in ts_obj_keys(inner)[0] if not k.startswith("?")]
+                break
+        elif m:
+            req.append(m.group(1) or m.group(3))
+        else:
+            req.append("?" + re.sub(r"\s+", " ", it)[:40])
+    return req, opt
+
+
+def balanced(text, start):
+    """The text from start (just after an opening bracket) to its closing bracket."""
+    depth, i = 1, start
+    while i < len(text) and depth:
+        if text[i] in "([{":
+            depth += 1
+        elif text[i] in ")]}":
+            depth -= 1
+        i += 1
+    return text[start:i - 1]
+
+
+def check_envelope(c, doc):
+    env = doc.get("row_envelope") or {}
+    keys = [k for k in env.get("keys") or []]
+    types = env.get("types") or {}
+    names = [k["key"] for k in keys if isinstance(k, dict)]
+    for k in keys:
+        if not isinstance(k, dict) or not k.get("key") or not isinstance(k.get("types"), list) or not k["types"]:
+            c.bad("ENVELOPE {}: each key needs key and types".format(k))
+            continue
+        for t in k["types"]:
+            if t not in ("int", "string", "null", "bool", "number"):
+                c.bad("ENVELOPE {}: type {!r} unknown".format(k["key"], t))
+    for o in env.get("optional") or []:
+        if not isinstance(o, dict) or not o.get("key") or not o.get("types"):
+            c.bad("ENVELOPE optional {}: needs key and types".format(o))
+    del types
+    # the two row layouts, the events whose rows hold an envelope key twice, and the per-writer
+    # notes: each with its source lines, so a change there is reported (STALE SRC)
+    lay = env.get("layouts")
+    if not isinstance(lay, list) or sorted(x.get("id") for x in lay if isinstance(x, dict)) != ["log-row", "watch-row"]:
+        c.bad("ENVELOPE layouts: needs the two layouts log-row and watch-row")
+    for x in lay if isinstance(lay, list) else []:
+        if isinstance(x, dict):
+            src_and_also(c, "row_envelope layout {}".format(x.get("id")), x)
+    seen = set()
+    for x in env.get("repeats") or []:
+        if not isinstance(x, dict) or not x.get("ev") or x.get("key") not in names or not x.get("values"):
+            c.bad("ENVELOPE repeats {}: needs ev, an envelope key, values, src and anchor".format(x))
+            continue
+        if (x["ev"], x["key"]) in seen:
+            c.bad("ENVELOPE repeats: {} {} listed twice".format(x["ev"], x["key"]))
+        seen.add((x["ev"], x["key"]))
+        src_and_also(c, "row_envelope repeat {} {}".format(x["ev"], x["key"]), x)
+        if c.lines(str(x.get("src", "")).rsplit(":", 1)[0]) is not None and \
+                not re.search(r"(?<![\w$])" + re.escape(x["key"]) + r"\b", " ".join(
+                    [str(x.get("anchor"))] + [str(a.get("anchor")) for a in x.get("also") or [] if isinstance(a, dict)])):
+            c.bad("ENVELOPE repeats {} {}: no anchor names the key".format(x["ev"], x["key"]))
+    for k, x in enumerate(env.get("notes") or []):
+        if not isinstance(x, dict) or not x.get("what"):
+            c.bad("ENVELOPE notes[{}]: needs what, src and anchor".format(k))
+            continue
+        src_and_also(c, "row_envelope note {}".format(k + 1), x)
+    for part in ("helper", "watch", "mod", "export_schema"):
+        s = env.get("src_" + part) or {}
+        c.src_line("row_envelope " + part, s.get("src"), s.get("anchor"))
+    t = read_text(c.root, "plugin/helper/lib/log.pm")
+    m = re.search(r"sub row \{.*?return jsonc::obj\(", t, re.S)
+    got = perl_obj_keys(balanced(t, m.end())) if m else []
+    # the envelope, then the call's fields (@f) in call order, with no dedupe (`repeats`)
+    if got[-1:] == ["?@f"]:
+        got = got[:-1]
+    else:
+        c.bad("ENVELOPE helper: log::row's list no longer ends with the fields (@f); revisit `layouts` and `repeats`")
+    if got != names:
+        c.bad("ENVELOPE helper: log::row writes {}, files.json says {}".format(got, names))
+    t = read_text(c.root, "plugin/helper/lib/watch/ctx.pm")
+    m = re.search(r"my %r = \(", t)
+    got = perl_obj_keys(balanced(t, m.end())) if m else []
+    if sorted(got) != sorted(names):
+        c.bad("ENVELOPE watch: watch::ctx's row writes {}, files.json says {}".format(sorted(got), sorted(names)))
+    t = read_text(c.root, "plugin/hooks/lib/log.ts")
+    m = re.search(r"export async function makeRow\(.*?return \{", t, re.S)
+    got = ts_obj_keys(balanced(t, m.end()))[0] if m else []
+    if sorted(got) != sorted(names):
+        c.bad("ENVELOPE mod: makeRow writes {}, files.json says {}".format(sorted(got), sorted(names)))
+    t = read_text(c.root, "plugin/helper/lib/watch/export_schema.pm")
+    m = re.search(r"my %ENVELOPE = \(", t)
+    got = perl_obj_keys(balanced(t, m.end())) if m else []
+    opt = [o.get("key") for o in env.get("optional") or [] if isinstance(o, dict)]
+    for k in names:
+        if k not in got:
+            c.bad("ENVELOPE export_schema: {} has no export class in %ENVELOPE".format(k))
+    for k in got:
+        if k not in names and k not in opt:
+            c.bad("ENVELOPE export_schema: %ENVELOPE key {} is not an envelope or optional key in files.json".format(k))
+    for o in opt:
+        if o not in got:
+            c.bad("ENVELOPE optional {}: not in export_schema %ENVELOPE".format(o))
+
+
+def src_and_also(c, where, x):
+    c.src_line(where, x.get("src"), x.get("anchor"))
+    for j, a in enumerate(x.get("also") or []):
+        c.src_line("{} also {}".format(where, j + 1), a.get("src") if isinstance(a, dict) else None,
+                   a.get("anchor") if isinstance(a, dict) else None)
+
+
+def lstart_samples():
+    """pid_lstart texts as the ps branch gives them: `%a %b %e %H:%M:%S %Y` in the C locale
+    (Python sets no LC_TIME, so time.strftime runs in the C locale), double spaces collapsed:
+    the first, ninth, tenth and last day of each month of 2026 and a leap day."""
+    import calendar, time
+    out = []
+    for mon in range(1, 13):
+        for day in (1, 9, 10, calendar.monthrange(2026, mon)[1]):
+            st = time.gmtime(calendar.timegm((2026, mon, day, 9 if day < 10 else 23, 3, 7, 0, 1, 0)))
+            out.append(re.sub(r"  +", " ", time.strftime("%a %b %e %H:%M:%S %Y", st)))
+    st = time.gmtime(calendar.timegm((2028, 2, 29, 0, 0, 0, 0, 1, 0)))
+    out.append(re.sub(r"  +", " ", time.strftime("%a %b %e %H:%M:%S %Y", st)))
+    return out
+
+
+def lstart_reader(c):
+    """identity::lstart_epoch's pattern (the reader every pid_lstart goes back through), as a
+    Python regex, or None."""
+    t = "\n".join(c.lines("plugin/helper/lib/identity.pm") or [])
+    m = re.search(r"sub lstart_epoch \{.*?unless \$l =~ /(.+?)/;", t, re.S)
+    if not m:
+        return None
+    rx = m.group(1)
+    return rx[1:] if rx.startswith("^") else rx
+
+
+def check_lock_record(c, doc):
+    lr = doc.get("lock_record") or {}
+    names = [k.get("key") for k in lr.get("keys") or [] if isinstance(k, dict)]
+    c.src_line("lock_record", lr.get("src"), lr.get("anchor"))
+    pf = lr.get("pid_lstart") or {}
+    for k in ("form", "re", "src", "anchor"):
+        if not pf.get(k):
+            c.bad("LOCK RECORD pid_lstart: no {}".format(k))
+    c.src_line("lock_record pid_lstart", pf.get("src"), pf.get("anchor"))
+    for x in pf.get("also") or []:
+        c.src_line("lock_record pid_lstart also", x.get("src"), x.get("anchor"))
+    # what the Perl helper does that the form does not describe (the port does not copy it):
+    # each with its source line, so a fix in the Perl moves the anchor and the text is revisited
+    for k, x in enumerate(pf.get("deviations") or []):
+        if not isinstance(x, dict) or not all(x.get(f) for f in ("id", "what", "port", "src", "anchor")):
+            c.bad("LOCK RECORD pid_lstart: deviations[{}] needs id, what, port, src and anchor".format(k))
+            continue
+        c.src_line("lock_record pid_lstart deviation " + x["id"], x.get("src"), x.get("anchor"))
+    if pf.get("re"):
+        for ex in pf.get("examples") or []:
+            if not re.fullmatch(pf["re"], ex):
+                c.bad("LOCK RECORD pid_lstart: example {!r} does not match its re".format(ex))
+        # the re against the form itself (C-locale dates through the ps branch's format) and
+        # against the reader (identity::lstart_epoch's pattern): a text the re takes, the
+        # reader must read
+        reader = lstart_reader(c)
+        if reader is None:
+            c.bad("LOCK RECORD pid_lstart: identity.pm's lstart_epoch pattern not found")
+        for s in lstart_samples():
+            if not re.fullmatch(pf["re"], s):
+                c.bad("LOCK RECORD pid_lstart: re does not match {!r} (the C-locale form)".format(s))
+                break
+        for s in lstart_samples() + list(pf.get("examples") or []):
+            if reader is not None and re.fullmatch(pf["re"], s) and not re.match(r"(?:" + reader.rstrip("$") + r")\Z", s):
+                c.bad("LOCK RECORD pid_lstart: identity::lstart_epoch does not read {!r}, which re takes".format(s))
+                break
+    # no record holds a lock record (lock::with truncates the file when done), so each key's
+    # types are held to a written object the same calls build: `types_as` names an entry whose
+    # keys list the key (its types checked against the records), or row_envelope
+    ents = {e.get("id"): e for e in doc.get("entries") or [] if isinstance(e, dict)}
+    env_types = {k.get("key"): k.get("types") for k in (doc.get("row_envelope") or {}).get("keys") or [] if isinstance(k, dict)}
+    for k in lr.get("keys") or []:
+        if not isinstance(k, dict):
+            continue
+        ta = k.get("types_as")
+        if ta == "row_envelope":
+            want = env_types.get(k.get("key"))
+        else:
+            ks = ((ents.get(ta) or {}).get("keys") or {}).get("list") or []
+            want = next((x.get("types") for x in ks if isinstance(x, dict) and x.get("key") == k.get("key")), None)
+        if want is None:
+            c.bad("LOCK RECORD {}: types_as {!r} is not row_envelope or an entry whose keys list {}".format(
+                k.get("key"), ta, k.get("key")))
+        elif sorted(want) != sorted(k.get("types") or []):
+            c.bad("LOCK RECORD {}: types {}, but {} types it {}".format(k.get("key"), k.get("types"), ta, want))
+    # the record is a hash written by jsonc::encode_bytes, which sorts its keys: the list is in
+    # that (written) order, and holds the keys lock.pm's `my $me = {...}` builds
+    t = read_text(c.root, "plugin/helper/lib/lock.pm")
+    m = re.search(r"my \$me = \{", t)
+    got = perl_obj_keys(balanced(t, m.end())) if m else []
+    if sorted(got) != sorted(names):
+        c.bad("LOCK RECORD: lock.pm's owner record is {}, files.json says {}".format(sorted(got), sorted(names)))
+    if names != sorted(names):
+        c.bad("LOCK RECORD: keys {} are not in the written (sorted) order".format(names))
+
+
+# ---------------------------------------------------------------- records
+
+JSON_TYPES = {"int": lambda v: isinstance(v, int) and not isinstance(v, bool),
+              "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+              "string": lambda v: isinstance(v, str), "null": lambda v: v is None,
+              "bool": lambda v: isinstance(v, bool)}
+OBJ_TYPES = dict(JSON_TYPES, array=lambda v: isinstance(v, list), object=lambda v: isinstance(v, dict))
+
+
+def watch_default(root):
+    """lib/paths.pm's watch_default: plugin.json's userConfig handoff_root default + /.watch."""
+    try:
+        with open(os.path.join(root, "plugin", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            d = json.load(f)["userConfig"]["handoff_root"]["default"]
+    except (OSError, ValueError, KeyError, TypeError):
+        d = "~/.claude/handoffs"
+    return (clean(d) or "$HOME/.claude/handoffs") + "/.watch"
+
+
+class RecordCheck:
+    def __init__(self, c, doc, compiled):
+        self.c = c
+        self.compiled = compiled
+        self.deviations = [d for d in doc.get("deviations") or [] if isinstance(d, dict) and d.get("id")]
+        self.dev_seen = {}
+        self.cases = set()
+        self.watch_default = watch_default(c.root)
+        self.verbs = hook_verbs(c.root)
+        self.manifest = manifest_defaults(c.root)
+        self.manifest["<legacy>"] = legacy_defaults(c.root)
+        self.decl_default = decl_default_root(c.root)
+        self.calls = set()
+        self.env_keys = [(k["key"], k["types"]) for k in (doc.get("row_envelope") or {}).get("keys") or []
+                         if isinstance(k, dict) and k.get("key")]
+        self.env_opt = [(k["key"], k["types"]) for k in (doc.get("row_envelope") or {}).get("optional") or []
+                        if isinstance(k, dict) and k.get("key")]
+        self.repeats = set((r.get("ev"), r.get("key")) for r in (doc.get("row_envelope") or {}).get("repeats") or []
+                           if isinstance(r, dict))
+        self.rep_seen = {}      # (ev, key) of `repeats` -> rows the records show
+        self.layouts = {}       # row layout -> rows
+        self.keystats = {}      # entry id -> [objects, {key: objects holding it}]
+        self.lstart_re = ((doc.get("lock_record") or {}).get("pid_lstart") or {}).get("re")
+        self.env = {}           # the current record's environment (seam writers)
+        self.found = {}         # problem class -> {key: (message, count)}
+        self.records = self.paths = self.rows = self.objects = 0
+        self.hit = {}
+        self.pairs = set()      # (entry id, subcommand, removed) the records show
+        self.out_files = {}     # the current call's report_out folder -> the one file it may write
+
+    def note(self, cls, key, msg):
+        d = self.found.setdefault(cls, {})
+        if key in d:
+            d[key][1] += 1
+        else:
+            d[key] = [msg, 1]
+
+    def match(self, roots, path, kind, tv, case=None):
+        """(entry, root) of the most specific entry whose pattern and kind fit, else (None,
+        kind_mismatch). An entry with `cases` fits only the records of those cases."""
+        other, best = None, None
+        for e, pat in self.compiled:
+            if isinstance(e.get("cases"), list) and case not in [x.get("id") for x in e["cases"] if isinstance(x, dict)]:
+                continue
+            for r in roots.get(e.get("root")) or []:
+                r = root_at(path, r)
+                if r is None:
+                    continue
+                if path == r:
+                    rel = ""
+                elif path.startswith(r + "/"):
+                    rel = path[len(r) + 1:]
+                else:
+                    continue
+                name = self.out_files.get(r) if e.get("root") == "report_out" else None
+                if name is not None and rel != name and not re.fullmatch(re.escape(name) + r"\.tmp-\d+", rel):
+                    continue
+                if pat.match(rel_parts(rel, tv)):
+                    if e.get("kind") == kind:
+                        # an `ancestor` folder only when no other entry describes the path
+                        key = (e.get("root") != "ancestor", len(r), pat.literal)
+                        if best is None or key > best[2]:
+                            best = (e, r, key)
+                    else:
+                        other = other or e
+        return (best[0], best[1]) if best else (None, other)
+
+    def run(self, rdir):
+        sys.path.insert(0, os.path.join(self.c.root, "tools", "lib"))
+        import callrec  # noqa: E402
+        blobs = Blobs(rdir)
+        for rp, rec in callrec.iter_records(rdir):
+            self.records += 1
+            self.cases.add(rec.get("case"))
+            rid = rec.get("id") or rp
+            case = rec.get("case")
+            roots = record_roots(rec, blobs, self.watch_default, decl_default=self.decl_default, manifest=self.manifest)
+            # a deviation is known in the records of its own case only
+            dev = [(d, record_roots(rec, blobs, self.watch_default, deviant=tuple(d.get("roots") or ()),
+                                    decl_default=self.decl_default, manifest=self.manifest))
+                   for d in self.deviations if d.get("case") == case]
+            tv = token_values(rec)
+            w = writer_of(rec, self.verbs)
+            self.calls.add(w)
+            self.out_files = report_out_files(rec.get("call") or [], rec.get("cwd"))
+            self.env = rec.get("env") or {}
+            pre = {path_text(x.get("path")): x for x in rec.get("pre") or []}
+            post = rec.get("post") or {}
+            self.gone = set(path_text(p) for p in post.get("removed") or [])
+            # the pre-state paths whose file or folder is no longer at that path after the call
+            # (removed, or replaced by another inode): a `move` entry's new file keeps one's inode
+            self.left = set(self.gone)
+            for x in post.get("changed") or []:
+                q = path_text(x.get("path"))
+                if q in pre and x.get("ino") is not None and x.get("ino") != pre[q].get("ino"):
+                    self.left.add(q)
+            for x in post.get("changed") or []:
+                self.one(rid, roots, tv, w, path_text(x.get("path")), x.get("kind"), x, pre, blobs, False, dev, case)
+            for p in post.get("removed") or []:
+                p = path_text(p)
+                was = pre.get(p) or {}
+                self.one(rid, roots, tv, w, p, was.get("kind"), was, pre, blobs, True, dev, case)
+
+    def moved_or_copied(self, x, pre, path):
+        """Whether the new file x at path is a file of another path of the call's pre-state,
+        moved or copied: not empty, with that file's bytes (raw256, else the stored blob) and
+        its mode (a write that gives another mode, or an empty file that matches any other, is
+        no copy)."""
+        key = id(pre)
+        if getattr(self, "_src_key", None) != key:
+            self._src_key = key
+            self._srcs = {}
+            for p, v in pre.items():
+                if v.get("kind") == "file" and v.get("size"):
+                    for f in ("raw256", "sha"):
+                        if isinstance(v.get(f), str):
+                            self._srcs.setdefault((f, v[f], v.get("mode")), set()).add(p)
+        if not x.get("size"):
+            return False
+        for f in ("raw256", "sha"):
+            if isinstance(x.get(f), str) and self._srcs.get((f, x[f], x.get("mode")), set()) - {path}:
+                return True
+        return False
+
+    def one(self, rid, roots, tv, w, path, kind, x, pre, blobs, removed, dev=(), case=None):
+        self.paths += 1
+        e, other = self.match(roots, path, kind, tv, case)
+        verb = "removed" if removed else "wrote"
+        if e is None:
+            for d, droots in dev:
+                de, _ = self.match(droots, path, kind, tv, case)
+                if de is None:
+                    continue
+                self.dev_seen.setdefault(d["id"], []).append("{} {} {} ({}, as {})".format(w, verb, path, rid, de["id"]))
+                if w not in (d.get("writers") or []):
+                    self.note("WRITER", (d["id"], w), "WRITER deviation {}: {} {} {} ({}), not in its writers".format(
+                        d["id"], w, verb, path, rid))
+                return
+            if other is not None:
+                self.note("KIND", (other["id"], kind), "KIND {}: {} {} {} ({}), the entry is a {}".format(
+                    other["id"], w, verb, path, kind, other["kind"]))
+            else:
+                self.note("UNMATCHED", (path, w), "UNMATCHED {} {}: {} by {} ({})".format(kind, path, verb, w, rid))
+            return
+        self.hit[e["id"]] = self.hit.get(e["id"], 0) + 1
+        self.pairs.add((e["id"], w, removed))
+        allowed = e.get("removers") or [] if removed else e.get("writers") or []
+        # a writer that writes this path only through a test seam: in a call whose environment
+        # sets the seam's variable (and STORE_TEST_MODE)
+        seam = [s.get("writer") for s in e.get("seam_writers") or [] if isinstance(s, dict)
+                and isinstance(self.env.get(s.get("env")), str) and self.env.get("STORE_TEST_MODE") == "1"]
+        if not removed and w in seam:
+            allowed = list(allowed) + [w]
+        if w not in allowed:
+            cls = "REMOVER" if removed else "WRITER"
+            self.note(cls, (e["id"], w), "{} {}: {} {} {} ({}), not in its {}".format(
+                cls, e["id"], w, verb, path, rid, "removers" if removed else "writers"))
+        if removed:
+            return
+        if w in seam and w not in (e.get("writers") or []):
+            # a seam write copies a case's file: its content is the case's, not the entry's form
+            return
+        was = pre.get(path)
+        if e.get("move") and not self.moved_by_rename(x, pre, path, was):
+            self.note("WRITE", (e["id"], "move", w), "WRITE {}: {} wrote {} ({}): a new inode with {}; its `move` "
+                      "is one rename, which keeps the {} of a pre-state path the call no longer has".format(
+                          e["id"], w, path, rid, "the bytes and mode of another pre-state file"
+                          if x.get("kind") == "file" else "no pre-state folder's inode", x.get("kind")))
+        if x.get("kind") == "file" and was is not None and self.renamed_over(x, pre, path):
+            # a rename of another pre-state file over this one (resumeblock::arm's pending record
+            # onto an older armed one): the same inode as a path the call removed, so its bytes
+            # and mode are that file's; the write method is still this entry's
+            self.write_of(e, rid, w, path, x, was, seam)
+            return
+        if x.get("kind") == "file" and was is None and self.moved_or_copied(x, pre, path):
+            # a file the call moved or copied here from another path of its pre-state (the load
+            # prune's rename aside and back, migrate's copies): its bytes and mode are that
+            # file's, checked (if at all) where a recorded call wrote them, not again here; only
+            # its path and writer are checked
+            return
+        if was is None or was.get("kind") != x.get("kind"):
+            new = True
+        elif x.get("ino") is not None and was.get("ino") is not None:
+            new = x.get("ino") != was.get("ino")
+        else:
+            # a recorder that kept no inode (an older recording): a path that kept its kind and
+            # mode may be the same file (a fixture's 0644 file the call appended to), so only a
+            # changed mode is compared
+            new = x.get("mode") != was.get("mode")
+        wb = writes_by_of(e, w) or {}
+        mode = wb.get("mode", e.get("mode"))
+        if mode == "keep":
+            # a file the helper only rewrites: the new file has the old one's mode, and the
+            # helper never makes it
+            if was is None or was.get("kind") != x.get("kind"):
+                self.note("MODE", (e["id"], "keep-new"), "MODE {}: {} {} {}, a path it only rewrites and never "
+                          "makes ({})".format(e["id"], w, verb, path, rid))
+            elif x.get("mode") != was.get("mode"):
+                self.note("MODE", (e["id"], "keep", w), "MODE {}: {} {} {} with mode {} ({}); it keeps the old "
+                          "file's {}".format(e["id"], w, verb, path, x.get("mode"), rid, was.get("mode")))
+        elif new and mode is not None and x.get("mode") != mode:
+            self.note("MODE", (e["id"], x.get("mode")), "MODE {}: {} {} {} with mode {} ({}), the entry says {}".format(
+                e["id"], w, verb, path, x.get("mode"), rid, mode))
+        if x.get("kind") == "file":
+            self.write_of(e, rid, w, path, x, was, seam)
+        if e.get("form", "").startswith("rows") and x.get("kind") == "file":
+            self.rows_of(e, rid, w, path, x, was, blobs)
+        elif (isinstance(e.get("keys"), dict) or e.get("order")) and x.get("kind") == "file":
+            if e.get("form", "").startswith("JSON lines"):
+                self.lines_of(e, rid, w, path, x, was, blobs)
+            else:
+                self.keys_of(e, rid, w, path, x, blobs, was)
+
+    def moved_by_rename(self, x, pre, path, was):
+        """For an entry with `move`: whether x at path is no move here, or one rename. A file is
+        a move when it is not empty and holds the bytes (raw256, else the blob id) and mode of a
+        pre-state file whose path the call no longer has (self.left: removed, or replaced by
+        another inode; a fresh write of the same bytes beside a source that stays, such as a
+        load record of one process start under a second handoff root, is no move); a folder
+        when it is new at path (no folder there before, or another inode). A move must keep the
+        inode (and device, where both are known) of such a path. A recorder that kept no inode
+        cannot tell: true."""
+        left = getattr(self, "left", None) or getattr(self, "gone", ())
+        if x.get("kind") == "file":
+            if not x.get("size") or not any(
+                    p != path and (pre.get(p) or {}).get("kind") == "file" and (pre.get(p) or {}).get("mode") == x.get("mode")
+                    and any(isinstance(x.get(f), str) and x.get(f) == (pre.get(p) or {}).get(f) for f in ("raw256", "sha"))
+                    for p in left):
+                return True
+        elif x.get("kind") == "dir":
+            if was is not None and was.get("kind") == "dir" and was.get("ino") == x.get("ino"):
+                return True
+        else:
+            return True
+        if x.get("ino") is None:
+            return True
+        for p in left:
+            v = pre.get(p) or {}
+            if p != path and v.get("kind") == x.get("kind") and v.get("ino") == x.get("ino") and (
+                    v.get("dev") is None or x.get("dev") is None or v.get("dev") == x.get("dev")):
+                return True
+        return False
+
+    def renamed_over(self, x, pre, path):
+        """Whether the file x now at path (which the pre-state held too) is another pre-state
+        path's inode that the call removed: a rename over it. Needs the recorder's inodes."""
+        ino = x.get("ino")
+        return ino is not None and ino != (pre.get(path) or {}).get("ino") and any(
+            p != path and v.get("ino") == ino and p in self.gone for p, v in pre.items())
+
+    def write_of(self, e, rid, w, path, x, was, seam=()):
+        """The entry's `write` method (the writer's own, writes_by) against the inodes the
+        recorder kept: an append, rdwr or lock file that was there keeps its inode; an atomic
+        rewrite that changes the content gets a new one; an excl file that was there is never
+        written again; a link write never replaces one. A production writer that also has a seam
+        item (seam: the writers whose seam variable this call sets) may write by that item's
+        method instead (STORE_TEST_SETTINGS_RACE's write in place)."""
+        if not was or was.get("kind") != "file" or x.get("ino") is None or was.get("ino") is None:
+            return
+        same = x.get("ino") == was.get("ino")
+        methods = [(writes_by_of(e, w) or {}).get("write", e.get("write"))]
+        if w in seam:
+            methods += [s.get("write") for s in e.get("seam_writers") or [] if isinstance(s, dict)
+                        and s.get("writer") == w and self.env.get(s.get("env")) is not None]
+        whys = [self.write_why(wm, same, x, was) for wm in methods]
+        if all(whys):
+            wm, why = methods[0], whys[0]
+            self.note("WRITE", (e["id"], wm, w), "WRITE {}: {} wrote {} ({}): {} ({})".format(
+                e["id"], w, path, "same inode" if same else "new inode", why, rid))
+
+    @staticmethod
+    def write_why(wm, same, x, was):
+        why = None
+        if wm in ("append", "rdwr", "lockfile") and not same:
+            why = "a new inode; an {} file keeps its inode".format(wm)
+        elif wm == "atomic" and same and x.get("sha") != was.get("sha"):
+            why = "new content in the same inode; an atomic write renames a new file into place"
+        elif wm == "excl":
+            why = "a file that was there; an excl write never writes an existing path"
+        elif wm == "link" and x.get("sha") != was.get("sha"):
+            why = "new content at a path that was there; a link write never replaces an existing path"
+        return why
+
+    def obj_check(self, e, rid, w, path, obj, pairs, line=None, old=None):
+        """One JSON object of an entry with `keys` or `order`: the required keys with their
+        types, the optional keys only with their types, no other key (an `open` list: none the
+        pre-state object at that path did not hold), the written key order, and a pid_lstart
+        value in the lock record's form. line: the line number for JSON lines."""
+        at = path if line is None else "{} line {}".format(path, line)
+        keys = [k for k, _ in pairs]
+        order = (writes_by_of(e, w) or {}).get("order", e.get("order"))
+        if order == "sorted" and keys != sorted(keys):
+            self.note("ORDER", (e["id"], "sorted"), "ORDER {}: {} wrote {} with keys {}, files.json says sorted ({})".format(
+                e["id"], w, at, keys[:12], rid))
+        if len(set(keys)) != len(keys):
+            self.note("KEYS", (e["id"], "twice"), "KEYS {}: {} wrote {} with a key twice: {} ({})".format(
+                e["id"], w, at, sorted(set(k for k in keys if keys.count(k) > 1)), rid))
+        if isinstance(obj.get("pid_lstart"), str) and self.lstart_re and not obj["pid_lstart"].startswith("$") \
+                and not re.fullmatch(self.lstart_re, obj["pid_lstart"]) and not self.seam_lstart(obj):
+            self.note("KEYS", (e["id"], "pid_lstart"), "KEYS {}: {} wrote {} whose pid_lstart {!r} is not in the "
+                      "lock_record pid_lstart form ({})".format(e["id"], w, at, obj["pid_lstart"], rid))
+        if not isinstance(e.get("keys"), dict):
+            return
+        spec = {k["key"]: k for k in e["keys"].get("list") or [] if isinstance(k, dict) and isinstance(k.get("key"), str)}
+        st = self.keystats.setdefault(e["id"], [0, {}])
+        st[0] += 1
+        for k in obj:
+            st[1][k] = st[1].get(k, 0) + 1
+        if order == "listed":
+            want = [k for k in spec if k in obj]
+            got = [k for k in keys if k in spec]
+            if got != want:
+                self.note("ORDER", (e["id"], "listed"), "ORDER {}: {} wrote {} with keys in the order {}, files.json "
+                          "lists {} ({})".format(e["id"], w, at, got[:12], want[:12], rid))
+        for k, s in spec.items():
+            if k not in obj:
+                if not s.get("optional"):
+                    self.note("KEYS", (e["id"], k, "missing"), "KEYS {}: {} wrote {} without {} ({})".format(
+                        e["id"], w, at, k, rid))
+            elif not any(OBJ_TYPES[t](obj[k]) for t in s.get("types") or [] if t in OBJ_TYPES):
+                self.note("KEYS", (e["id"], k, type(obj[k]).__name__), "KEYS {}: {} wrote {} whose {} is {} ({}), files.json says {}".format(
+                    e["id"], w, at, k, json.dumps(obj[k])[:40], rid, "|".join(s.get("types") or [])))
+        kept = set(old) if e["keys"].get("open") and isinstance(old, dict) else set()
+        for k in obj:
+            if k not in spec and k not in kept:
+                self.note("KEYS", (e["id"], k, "unknown"), "KEYS {}: {} wrote {} with key {}, which files.json does not list{} ({})".format(
+                    e["id"], w, at, k, " and the pre-state object did not hold" if e["keys"].get("open") else "", rid))
+
+    def seam_lstart(self, obj):
+        """Whether obj's pid and pid_lstart are the call's STORE_TEST_CLAUDE_PID seam's
+        <pid>:<lstart> (lib/identity.pm claude_pid: in test mode the case's text is taken as it
+        is, unread), so the text is the case's own, not one the helper formed."""
+        m = re.fullmatch(r"(\d+):(.*)", str(self.env.get("STORE_TEST_CLAUDE_PID") or ""), re.S)
+        return bool(m) and self.env.get("STORE_TEST_MODE") == "1" and obj.get("pid_lstart") == m.group(2) \
+            and ("pid" not in obj or obj.get("pid") == int(m.group(1)))
+
+    def keys_of(self, e, rid, w, path, x, blobs, was=None):
+        """A written JSON object file (obj_check). When the entry's keys are open (a
+        read-modify-write keeps keys it does not know), an unlisted key passes only when the
+        object at the same path in the pre-state already held it: a key the call added itself
+        must be listed."""
+        data = blobs.get(x.get("sha"))
+        if data is None:
+            return
+        self.objects += 1
+        try:
+            pairs = json.loads(data.decode("utf-8", "surrogateescape"), object_pairs_hook=list)
+        except ValueError:
+            pairs = None
+        if not isinstance(pairs, list) or not all(isinstance(p, tuple) for p in pairs):
+            self.note("KEYS", (e["id"], "obj"), "KEYS {}: {} wrote {}, not a JSON object ({})".format(e["id"], w, path, rid))
+            return
+        obj = json.loads(data.decode("utf-8", "surrogateescape"))
+        o = None
+        if was and was.get("kind") == "file":
+            old = blobs.get(was.get("sha"))
+            try:
+                o = json.loads(old.decode("utf-8", "surrogateescape")) if old is not None else None
+            except ValueError:
+                o = None
+        self.obj_check(e, rid, w, path, obj, pairs, old=o)
+
+    def appended(self, x, was, blobs):
+        """The lines a call appended to a file: the post-state text after the pre-state's, or
+        all of it when the file was not there or was not extended."""
+        data = blobs.get(x.get("sha"))
+        if data is None:
+            return None
+        old = blobs.get(was.get("sha")) if was and was.get("kind") == "file" else b""
+        if old is not None and data.startswith(old):
+            data = data[len(old):]
+        return data
+
+    def lines_of(self, e, rid, w, path, x, was, blobs):
+        """Each line a call appended to a JSON lines file of an entry with `keys` or `order`."""
+        data = self.appended(x, was, blobs)
+        if data is None:
+            return
+        for n, ln in enumerate(data.split(b"\n"), 1):
+            if not ln.strip():
+                continue
+            self.objects += 1
+            try:
+                pairs = json.loads(ln.decode("utf-8", "surrogateescape"), object_pairs_hook=list)
+            except ValueError:
+                pairs = None
+            if not isinstance(pairs, list) or not all(isinstance(p, tuple) for p in pairs):
+                self.note("KEYS", (e["id"], "line"), "KEYS {}: a line {} appended to {} is not a JSON object ({})".format(
+                    e["id"], w, path, rid))
+                continue
+            self.obj_check(e, rid, w, path, dict(pairs), pairs, line=n)
+
+    def rows_of(self, e, rid, w, path, x, was, blobs):
+        """Each row a call appended to a `rows` file: one of the two layouts (`layouts`: the
+        envelope keys first, in order, then the fields with no dedupe; or one hash, every key
+        once, sorted), a key twice only where `repeats` lists the event and key (readers keep
+        the last value), and the envelope keys with their JSON types (the last value)."""
+        data = self.appended(x, was, blobs)
+        if data is None:
+            return
+        names = [k for k, _ in self.env_keys]
+        for n, ln in enumerate(data.split(b"\n"), 1):
+            if not ln.strip():
+                continue
+            self.rows += 1
+            try:
+                pairs = json.loads(ln.decode("utf-8", "surrogateescape"), object_pairs_hook=list)
+            except ValueError:
+                self.note("ROW", (e["id"], "json"), "ROW {}: a line {} appended to {} is not JSON ({})".format(
+                    e["id"], w, path, rid))
+                continue
+            if not isinstance(pairs, list) or not all(isinstance(p, tuple) for p in pairs):
+                self.note("ROW", (e["id"], "obj"), "ROW {}: a line {} appended to {} is not an object ({})".format(
+                    e["id"], w, path, rid))
+                continue
+            row = dict(pairs)
+            keys = [k for k, _ in pairs]
+            twice = sorted(set(k for k in keys if keys.count(k) > 1))
+            ev = row.get("ev")
+            if keys[:len(names)] == names:
+                self.layouts["envelope"] = self.layouts.get("envelope", 0) + 1
+            elif keys == sorted(keys) and not twice:
+                self.layouts["sorted"] = self.layouts.get("sorted", 0) + 1
+            else:
+                self.note("ROW", (e["id"], "layout", w), "ROW {}: {} appended a row ({}) to {} whose keys {} are in neither "
+                          "layout (the envelope first, or all sorted) ({})".format(e["id"], w, ev, path, keys[:12], rid))
+            for k in twice:
+                vals = [v for kk, v in pairs if kk == k]
+                if (ev, k) in self.repeats and len(vals) == 2:
+                    self.rep_seen[(ev, k)] = self.rep_seen.get((ev, k), 0) + 1
+                    continue
+                self.note("ROW", (e["id"], "twice", ev, k), "ROW {}: {} appended a{} {} row holding {} {} times to {}, "
+                          "which row_envelope.repeats does not list ({})".format(
+                              e["id"], w, "n" if str(ev)[:1] in "aeiou" else "", ev, k, len(vals), path, rid))
+            for k, types in self.env_keys:
+                if k not in row:
+                    self.note("ROW", (e["id"], k, "missing"), "ROW {}: {} appended a row without {} to {} ({})".format(
+                        e["id"], w, k, path, rid))
+                elif not any(JSON_TYPES[t](row[k]) for t in types):
+                    self.note("ROW", (e["id"], k, type(row[k]).__name__),
+                              "ROW {}: {} appended a row whose {} is {} to {} ({}), the envelope says {}".format(
+                                  e["id"], w, k, json.dumps(row[k])[:40], path, rid, "|".join(types)))
+            for k, types in self.env_opt:
+                if k in row and not any(JSON_TYPES[t](row[k]) for t in types):
+                    self.note("ROW", (e["id"], k, type(row[k]).__name__),
+                              "ROW {}: {} appended a row whose {} is {} to {} ({}), the envelope says {}".format(
+                                  e["id"], w, k, json.dumps(row[k])[:40], path, rid, "|".join(types)))
+
+    def report(self, out):
+        n = 0
+        for d in self.deviations:
+            if d["id"] not in self.dev_seen and d.get("case") in self.cases:
+                self.c.bad("DEVIATION UNSEEN {}: the records of {} no longer show it; drop it from files.json".format(
+                    d["id"], d.get("case")))
+                n += 1
+        for cls in ("UNMATCHED", "KIND", "MODE", "WRITER", "REMOVER", "WRITE", "ROW", "KEYS", "ORDER"):
+            items = list((self.found.get(cls) or {}).values())
+            for msg, cnt in items[:MAX_SHOWN]:
+                self.c.bad(msg + (" [x{}]".format(cnt) if cnt > 1 else ""))
+            if len(items) > MAX_SHOWN:
+                self.c.bad("{}: {} more not shown".format(cls, len(items) - MAX_SHOWN))
+            n += len(items)
+        return n
+
+
+GOLDEN_MARK = ".golden-record-out"     # tools/golden-record's OUT_MARK
+
+
+def check_coverage(c, doc, recs, root):
+    """Over the recordings tools/golden-record made (its GOLDEN_MARK) among recs [(dir,
+    RecordCheck)], coverage.source_only must be the cli.json subcommands no record of any of them
+    calls, both ways: a listed one that a record calls is a stale claim, an uncalled one that is
+    not listed is a hidden one. Judged over the recordings together, so an older recording that
+    lacks a newer case can sit beside the newer one. Hand-made record folders (the unit tests,
+    tools/check's probe) carry no mark and are not compared. Returns the count."""
+    marked = [(d, rc) for d, rc in recs if os.path.isfile(os.path.join(d, GOLDEN_MARK))]
+    if not marked:
+        return 0
+    have = (doc.get("coverage") or {}).get("source_only")
+    called = set()
+    for _, rc in marked:
+        called |= set(rc.calls)
+    uncalled = sorted(w for w in cli_writers(root) if w not in called)
+    if not isinstance(have, list) or sorted(have) != uncalled:
+        c.bad("COVERAGE {}: coverage.source_only is {}, the subcommands no record calls are {}".format(
+            ", ".join(os.path.basename(d) for d, _ in marked), have, uncalled))
+        return 1
+    return 0
+
+
+def unseen_pairs(compiled, rc):
+    """[(entry id, [subcommand, -remover, ...])] for the file entries the helper writes: each
+    writer and remover no record shows doing it."""
+    out = []
+    for e, _ in compiled:
+        if e.get("kind") != "file" or e.get("process") != "helper":
+            continue
+        miss = [w for w in e.get("writers") or [] if (e["id"], w, False) not in rc.pairs]
+        miss += ["-" + w for w in e.get("removers") or [] if (e["id"], w, True) not in rc.pairs]
+        if miss:
+            out.append((e["id"], miss))
+    return out
+
+
+# ---------------------------------------------------------------- main
+
+def golden_recordings(root, marked=True):
+    """--all-recordings: the folders tmp/golden* that hold records/, by name: those
+    tools/golden-record made (GOLDEN_MARK), or with marked=False those without the mark (made by
+    hand; skipped with a NOTE). A --keep-raw work folder (raw/ only) is in neither list."""
+    t = os.path.join(root, "tmp")
+    try:
+        names = sorted(os.listdir(t))
+    except OSError:
+        return []
+    return [os.path.join(t, n) for n in names if n.startswith("golden")
+            and os.path.isfile(os.path.join(t, n, GOLDEN_MARK)) == marked and os.path.isdir(os.path.join(t, n, "records"))]
+
+
+def check(root, out, record_dirs, all_recordings=False, skipped=()):
+    c = Checker(root, out)
+    text, written = load_contract(root)
+    # the rules read the contract with its brand tokens filled from brand.json (contract_cite
+    # BRAND: the token `brand`'s re {{brand_re}}, `plugin/scripts/{{brand}}-claude`), so the
+    # renamed copy BT-02 checks reads its own names; the --write form is the contract as written
+    try:
+        doc = json.loads(contract_cite.expand_brand(root, text))
+    except ValueError as e:
+        raise Fail("{} with its brand tokens filled is not JSON: {}".format(CONTRACT, e))
+    for p in contract_cite.brand_problems(root, CONTRACT, text):
+        c.bad(p)
+    compiled = check_shape(c, doc, cli_writers(root))
+    check_envelope(c, doc)
+    check_lock_record(c, doc)
+    # helper line citations in the prose: each is held by the object whose text it is in, by its
+    # own anchored lines or its own `cites` list (tools/lib/contract_cite.py, CITE)
+    for p in contract_cite.contract_problems(root, CONTRACT, doc):
+        c.bad(p)
+    if written.get("summary") != summary_of(written):
+        c.bad("SUMMARY {}: not what --write makes from the entries (read_unlocked, counts)".format(CONTRACT))
+    if text != write_form(written):
+        c.bad("STALE {}: not in --write form; run tools/contract-files --write and review the diff".format(CONTRACT))
+    dirs = list(record_dirs)
+    if not dirs:
+        d = os.path.join(root, DEFAULT_RECORDS)
+        if os.path.isdir(os.path.join(d, "records")):
+            dirs = [d]
+    recs = []
+    if compiled:
+        for d in dirs:
+            if not os.path.isdir(os.path.join(d, "records")):
+                c.bad("RECORDS {}: no records/ folder".format(d))
+                continue
+            rc = RecordCheck(c, doc, compiled)
+            rc.run(d)
+            if rc.records == 0:
+                c.bad("RECORDS {}: no records".format(d))
+            bad = rc.report(out)
+            recs.append((d, rc, bad))
+        check_coverage(c, doc, [(d, rc) for d, rc, _ in recs], root)
+    for p in c.problems:
+        print(p, file=out)
+    for d, rc, bad in recs:
+        for did, seen in rc.dev_seen.items():
+            print("DEVIATION {} ({}): {} written paths match it only (known, listed in files.json `deviations`); "
+                  "first: {}".format(did, os.path.basename(d), len(seen), seen[0]), file=out)
+    subs = sorted(cli_writers(root))
+    for d, rc, bad in recs:
+        unused = [e["id"] for e, _ in compiled if e["id"] not in rc.hit]
+        rel = os.path.relpath(d, root) if d.startswith(root) else d
+        print("RECORDS {}: {} records, {} written paths, {} appended rows, {} JSON objects; {} problems; {} of {} entries seen{}".format(
+            rel, rc.records, rc.paths, rc.rows, rc.objects, bad, len(compiled) - len(unused), len(compiled),
+            " (not seen: {})".format(", ".join(unused)) if unused else ""), file=out)
+        # every subcommand of cli.json, named by an entry or not: one that no entry names may
+        # write what no entry describes, and only a record of it would show that
+        uncalled = [w for w in subs if w not in rc.calls]
+        if uncalled:
+            print("WARN RECORDS {}: no record calls {}: what files.json says they write or remove is from the source "
+                  "only (acceptance 1 does not cover them)".format(rel, ", ".join(uncalled)), file=out)
+        # the writers and removers of a file entry that no record shows: claims read from the
+        # source, kept visible as the records grow
+        unseen = unseen_pairs(compiled, rc)
+        if unseen:
+            print("NOTE SOURCE ONLY {}: {} writer and remover claims no record shows (entry: subcommands; -name a "
+                  "remover): {}".format(rel, sum(len(v) for _, v in unseen),
+                                        "; ".join("{}: {}".format(i, ", ".join(v)) for i, v in unseen)), file=out)
+        # an optional key every recorded object of the entry holds: a required key marked
+        # optional, unless a writer the records do not show leaves it out
+        always = [(e["id"], x["key"], rc.keystats[e["id"]][0]) for e, _ in compiled if isinstance(e.get("keys"), dict)
+                  and e["id"] in rc.keystats for x in e["keys"].get("list") or []
+                  if isinstance(x, dict) and x.get("optional")
+                  and rc.keystats[e["id"]][1].get(x["key"], 0) == rc.keystats[e["id"]][0]]
+        if always:
+            print("NOTE KEYS {}: optional keys every recorded object holds (required, or a writer no record shows "
+                  "leaves them out): {}".format(rel, "; ".join("{} {} ({} objects)".format(i, k, n) for i, k, n in always)),
+                  file=out)
+        unrep = sorted("{} {}".format(ev, k) for ev, k in rc.repeats if (ev, k) not in rc.rep_seen)
+        if unrep:
+            print("NOTE ROW {}: row_envelope.repeats no record shows: {}".format(rel, ", ".join(unrep)), file=out)
+    for d in skipped:
+        print("NOTE {}: holds records/ but no {} mark (not made by tools/golden-record), so --all-recordings "
+              "skipped it; check it with --records".format(os.path.relpath(d, root), GOLDEN_MARK), file=out)
+    if not dirs:
+        print("WARN no records under {} and no --records{}: the written-path check (acceptance 1) did not run"
+              .format(DEFAULT_RECORDS, ", and --all-recordings found no tmp/golden* recording (its {} mark and "
+                      "records/)".format(GOLDEN_MARK) if all_recordings else ""), file=out)
+    s = summary_of(doc)
+    if c.problems:
+        print("CONTRACT-FILES: FAIL ({} problems; {} entries)".format(len(c.problems), s["entries"]), file=out)
+        return 1
+    print("CONTRACT-FILES: PASS ({} entries: {} helper, {} git, {} fixture, {} mod, {} launcher; {} locks; {} read without "
+          "their lock; records: {})".format(s["entries"], s["by_process"]["helper"], s["by_process"]["git"],
+                                s["by_process"]["fixture"], s["by_process"]["mod"], s["by_process"]["launcher"],
+                                len(s["locks"]), len(s["read_unlocked"]),
+                                ", ".join("{} ({} records, {} paths)".format(os.path.basename(d), rc.records, rc.paths)
+                                          for d, rc, _ in recs) or "none"), file=out)
+    return 0
+
+
+def main(argv, root=REPO, out=sys.stdout):
+    args = list(argv)
+    if args[:1] == ["--write"] and len(args) == 1:
+        text, doc = load_contract(root)
+        fresh = write_form(doc)
+        if fresh != text:
+            with open(os.path.join(root, *CONTRACT.split("/")), "w", encoding="utf-8", newline="") as f:
+                f.write(fresh)
+            print("WROTE " + CONTRACT, file=out)
+        else:
+            print("UNCHANGED " + CONTRACT, file=out)
+        return 0
+    if args[:1] != ["--check"]:
+        print(__doc__, file=sys.stderr)
+        return 2
+    dirs, rest, all_recordings = [], args[1:], False
+    while rest:
+        if rest[0] == "--records" and len(rest) > 1:
+            dirs.append(os.path.abspath(rest[1]))
+            rest = rest[2:]
+        elif rest[0] == "--all-recordings":
+            all_recordings = True
+            rest = rest[1:]
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+    skipped = []
+    if all_recordings:
+        # a superset of plain --check: with no --records, tmp/golden too, marked or not
+        default = os.path.join(root, DEFAULT_RECORDS)
+        if not dirs and os.path.isdir(os.path.join(default, "records")):
+            dirs.append(default)
+        dirs += [d for d in golden_recordings(root) if d not in dirs]
+        skipped = [d for d in golden_recordings(root, marked=False) if d not in dirs]
+    try:
+        return check(root, out, dirs, all_recordings, skipped)
+    except (Fail, OSError) as e:
+        print("CONTRACT-FILES: FAIL ({})".format(e), file=out)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-12-inner-next",
+ "note": "A dead pid token that wants the pid just above the runner's own (@RUN_PID+1@, the outer step's as_pid): where the runner's next child lands on a host that hands out pids in rising order, so its value is a number outside the runner's next pids, though no process has that pid yet: more than 4096 pids past the runner's, which the second step reads as pid_near does, counted around the host's top pid (@PID_TOP@): past it, pids go on from 300, so a runner near the top gets a small value past the window's wrapped part",
+ "steps": [
+  {"name": "the token in a file", "write": "$TMP/pid", "text": "$DEAD_PID{@RUN_PID+1@}\n"},
+  {"name": "its value against the runner's next 4096 pids, wrapped at the top", "exec": ["/usr/bin/perl", "-e", "my ($v, $r, $top) = @ARGV; my $d = $v > $r ? $v - $r : $v + $top - $r - 300; print $d > 0 && $d <= 4096 ? q(near) : q(off)", "$DEAD_PID{@RUN_PID+1@}", "@RUN_PID@", "@PID_TOP@"],
+   "expect": {"exit": 0, "stdout_has": ["\\Aoff\\z"]}}
+ ]
+}

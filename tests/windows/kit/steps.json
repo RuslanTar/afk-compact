@@ -1,0 +1,133 @@
+{
+  "about": "The steps of the Windows PC kit (a real Windows PC), in run order; runkit.py runs each once per variant. Format: tools/windows-kit's usage text. Tokens: {py} the kit's Python (a {py} step runs it as {py} -X utf8), {kit} the kit folder, {logs} this run's log folder (zipped with its sub-folders), {records} the kit's call records, {name} brand.json's name, {bash} {sh} {perl} Git for Windows' (git-bash variant only), {arch} amd64 or arm64, {model} {effort} {max_turns} the probe sessions' limits, {variant} the variant the step runs in (git-bash or no-git-bash; the probes' output folder is one per variant), {windows_routed} the kit's src/native/routing.json windows_routed as 0 or 1, {reference} the stock Perl reference for tools/helper-replay --reference (cmd=<Git for Windows' bash.exe> $PLUGIN/scripts/<name>-store when the kit found Git for Windows, in both variants; else none), {repo_tmp} the Perl suite's --repo-tmp, <kit>/w/rt beside the temp root w/t (in the git-bash variant as Git for Windows' cygpath -u spells it), so its tmp_base \"repo\" cases keep no folder in the snapshot, {fixtures_tmp} the same w/rt in the C:/ form in every variant, helper-replay's --fixtures-tmp for a {py} step, so a replay's copy of the recording's fixture tree goes there and not to r/tmp (only the replay's tmp_in_repo records work in r/tmp, which must lie in a git work tree).",
+  "steps": [
+    {
+      "id": "cases-check",
+      "title": "Launcher cases: the static check, with Python alone",
+      "variants": ["no-git-bash"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--cases", "--check"],
+      "timeout_s": 600,
+      "mac": "pass",
+      "serves": "Windows test row 3 (static part only) and row 6 (static part only): SPEC.md, the cases and platform.json read and checked on Windows with Git off PATH"
+    },
+    {
+      "id": "shim-suite",
+      "title": "The sh shim's own suite under Git Bash's sh",
+      "variants": ["git-bash"],
+      "argv": ["{sh}", "tests/launcher/shim-suite.sh"],
+      "timeout_s": 3600,
+      "mac": "pass",
+      "serves": "Windows test row 3, partial: the sh shim's own suite under Git Bash (tests/launcher/shim-suite.sh); the conformance cases against the sh shim are cases-sh"
+    },
+    {
+      "id": "replay-perl",
+      "title": "Replay the golden records against today's Perl helper through the sh shim",
+      "variants": ["git-bash"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--records", "{records}", "--fixtures-tmp", "{fixtures_tmp}", "--helper", "cmd={bash} $PLUGIN/scripts/{name}-store", "--reference", "cmd={bash} $PLUGIN/scripts/{name}-store", "-v", "--jobs", "4"],
+      "timeout_s": 14400,
+      "mac": "pass",
+      "mac_skipped": 39,
+      "mac_fails": {
+        "AT-BD-01 (BD-3 window logging, S-21-bd3)/6/1": ["^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON value \\$\\[11\\]\\.missing: 2 vs 0$"],
+        "AT-IC-02 (none-mod-idle)/2/1": ["^post \"\\$DISP\": missing$", "^post \"\\$DISP/2026-10-21\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/\\$SID\\.jsonl\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/MANIFEST\\.tsv\": missing$", "^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON type \\$\\[3\\]\\.dest: string vs null$", "^post \"\\$WATCH/\\$SID/compactions\\.jsonl\": content: JSON value \\$\\.evidence\\.redacted: 1 vs 0$", "^post \"\\$WATCH/evidence-index\\.tsv\": missing$"],
+        "AT-IC-02 (none-mod-not-idle)/2/1": ["^post \"\\$DISP\": missing$", "^post \"\\$DISP/2026-10-21\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/\\$SID\\.jsonl\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/MANIFEST\\.tsv\": missing$", "^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON type \\$\\[3\\]\\.dest: string vs null$", "^post \"\\$WATCH/\\$SID/compactions\\.jsonl\": content: JSON value \\$\\.evidence\\.redacted: 1 vs 0$", "^post \"\\$WATCH/evidence-index\\.tsv\": missing$"],
+        "AT-IC-02 (notice-mod-idle)/2/1": ["^post \"\\$DISP\": missing$", "^post \"\\$DISP/2026-10-21\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/\\$SID\\.jsonl\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/MANIFEST\\.tsv\": missing$", "^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON type \\$\\[3\\]\\.dest: string vs null$", "^post \"\\$WATCH/\\$SID/compactions\\.jsonl\": content: JSON value \\$\\.evidence\\.redacted: 1 vs 0$", "^post \"\\$WATCH/evidence-index\\.tsv\": missing$"],
+        "AT-IC-02 (notice-mod-not-idle)/2/1": ["^post \"\\$DISP\": missing$", "^post \"\\$DISP/2026-10-21\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/\\$SID\\.jsonl\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/MANIFEST\\.tsv\": missing$", "^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON type \\$\\[3\\]\\.dest: string vs null$", "^post \"\\$WATCH/\\$SID/compactions\\.jsonl\": content: JSON value \\$\\.evidence\\.redacted: 1 vs 0$", "^post \"\\$WATCH/evidence-index\\.tsv\": missing$"],
+        "AT-IC-02 (return-mod-idle)/2/1": ["^post \"\\$DISP\": missing$", "^post \"\\$DISP/2026-10-21\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/\\$SID\\.jsonl\": missing$", "^post \"\\$DISP/2026-10-21/2026-10-21_14-05-30_5e55a001_c1-1d1e0c-evidence/MANIFEST\\.tsv\": missing$", "^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON type \\$\\[3\\]\\.dest: string vs null$", "^post \"\\$WATCH/\\$SID/compactions\\.jsonl\": content: JSON value \\$\\.evidence\\.redacted: 1 vs 0$", "^post \"\\$WATCH/evidence-index\\.tsv\": missing$"],
+        "AT-WD-10 (S-21-pd)/7/1": ["^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON value \\$\\[12\\]\\.missing: 2 vs 0$"],
+        "AT-WD-11 (compaction_boundary join conflict, S-21-mod-conflict)/5/1": ["^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON value \\$\\[5\\]\\.missing: 2 vs 0$"],
+        "AT-WD-11 (compaction_boundary, S-21-mod)/5/1": ["^post \"\\$WATCH/\\$SID\\.classic\\.jsonl\": content: JSON value \\$\\[5\\]\\.missing: 2 vs 0$"]
+      },
+      "serves": "Windows test row 1 with the Perl helper, partial; the baseline's replay (helper-replay with Perl against the unix goldens under Git Bash). The Windows replay rules are in (tools/lib/replay_os.py): only a mode's read-only bit is compared, records whose pre-state Windows cannot hold are N/A, and each call gets this PC's PATH and TEMP, TMP and USERPROFILE from the record's TMPDIR and HOME. --reference is the --helper text, so this replay is the stock Perl reference itself (the default reference, the sh launcher, cannot start on Windows). The 129 records that read pid 1 replay with a live stand-in for it (an MSYS bash here, started before any helper call), and Git Bash's spellings of a path (cygpath's, /tmp/... under its /tmp mount, /c/..., backslashes, JSON-escaped C:\\\\...) map back to its placeholder, for this MSYS helper only (not yet run on Windows; runbook 'Expected PC failures')"
+    },
+    {
+      "id": "scenarios-perl",
+      "title": "Portable scenarios (locks, appends, kills) against today's Perl helper",
+      "variants": ["git-bash"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--scenarios", "--helper", "cmd={bash} $PLUGIN/scripts/{name}-store", "--helper-kind", "perl"],
+      "timeout_s": 3600,
+      "mac": "pass",
+      "serves": "Windows test row 2 with the Perl helper, partial: locks, appends and kills (the portable scenarios), the two W-FS-2 scenarios (windows only), which hold the native rule (retry a sharing violation for up to 500 ms), so a Perl failure there is that rule, not a Windows defect, and the port fixes. On Windows 18 of the 54 scenarios are NOT RUN under --helper-kind perl: tools/lib/scenarios.py leaves 17 out by rule (see the runbook's scenarios-perl row; lock-holder-killed by its stand-in-hold need) and checkpoint-queue-term is NOT RUN at run time. 13 scenario files carry a windows mark; 12 of them run and are KNOWN RED (the five pf-* port fixes pf-ascii-digits, pf-lone-surrogate-readers, pf-strict-forms, pf-trailing-newline and pf-unset-values, the roots-guard log_dir pair (R1), S6's two, the two W-FS-2 ones, lock-held-no-record (P-W7, a FAIL for good under MSYS Perl)), and pf-git-optional-locks is NOT RUN by rule; the other 24 run unmarked; no PC failure is expected. No ACL (W-FS-1) scenario exists yet; the W scenarios w-proc-5-host, w-proc-5-host-written, w-path-6-long-path and w-fs-7-devices run unmarked (a Windows run passed the first three; w-fs-7-devices failed on the runner's own read of the zip's /tmp/... path, which it now maps through Git's mount table), w-fs-7-child-null is unix only"
+    },
+    {
+      "id": "cases-sh",
+      "title": "Launcher cases against the sh shim under Git Bash's sh",
+      "variants": ["git-bash"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--cases", "--shell", "{sh}"],
+      "timeout_s": 3600,
+      "mac": "pass",
+      "serves": "Windows test row 3: the conformance cases against the sh shim under Git Bash's sh, staged the unix way with the sh stub helper, so no stub .exe; the windows-tagged cases are the Windows entry's and print NOT RUN here"
+    },
+    {
+      "id": "cases-entry",
+      "title": "Launcher cases against the Windows entry, with the stub .exe",
+      "variants": ["no-git-bash", "git-bash"],
+      "needs": ["file:kit/bin/{name}-store.exe", "file:kit/bin/stub-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--cases", "--entry", "kit/bin/{name}-store.exe", "--windows-routed", "{windows_routed}", "--stub", "kit/bin/stub-windows-{arch}.exe"],
+      "timeout_s": 3600,
+      "mac": "skip",
+      "serves": "Windows test rows 3 and 6, partial: the conformance cases against the Windows entry (RW), with and without Git Bash, with the SPEC.md §11 stub .exe (built in Rust with the RW entry); --windows-routed is the kit's src/native/routing.json windows_routed (0 or 1), so the routed Windows target rows run; no --routing (its one-round no-op goes) and no --test-entry yet"
+    },
+    {
+      "id": "replay-native",
+      "title": "Replay the golden records against the native helper",
+      "variants": ["no-git-bash", "git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--records", "{records}", "--fixtures-tmp", "{fixtures_tmp}", "--helper", "cmd={kit}/kit/bin/store-windows-{arch}.exe", "--round", "R0b", "--reference", "{reference}", "--jobs", "4"],
+      "timeout_s": 14400,
+      "mac": "skip",
+      "serves": "PROVISIONAL (Windows test rows 1 and 7): the native helper per call, which each slice from R1 on is asked to pass on Windows. helper-replay gives a cmd= helper STORE_PLUGIN_ROOT=$PLUGIN in the C:/... form and, on Windows, TEMP and TMP (the record's TMPDIR), USERPROFILE (its HOME) and this machine's PATH, with the Windows replay rules (tools/lib/replay_os.py: only the read-only bit of modes compared; pre-states with links, FIFOs, names W-FS-5 refuses or modes Windows does not enforce N/A; in the hidden Git Bash leg a call that runs git N/A), so its two variants differ by Git Bash and serve row 6 too. --round is the round of the build the kit carries, the same as scenarios-native's (the kit check STEPS holds the two equal): it keeps the records whose call that build ports (the port's slices of the round and the earlier ones, through the call[0] match; slice B ports only measure --compact), so a kept record the build answers `<sub>: not yet ported` (exit 70) FAILs, and the rest print one NOT RUN line with their count. --round R0b keeps none (R0b ports no subcommand; this replay is asked from R1 on), so at R0b the step passes with 0 replayed; each slice raises the round in both native steps (R1, R2, ...). helper-replay's --only is a regex over record ids (case id, title and call numbers, such as 'F2-6-log-stdin#139/5/1'), not over the subcommand a record calls, so a subcommand name there picks the wrong records or none. --reference {reference} is the stock Perl through Git for Windows' bash in both variants, or none without Git for Windows (then a refresh call's kept git index counts as a difference whose note says why)"
+    },
+    {
+      "id": "scenarios-native",
+      "title": "Portable scenarios against the native helper",
+      "variants": ["no-git-bash", "git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/helper-replay", "--scenarios", "--helper", "cmd={kit}/kit/bin/store-windows-{arch}.exe", "--helper-kind", "native", "--round", "R0b"],
+      "timeout_s": 3600,
+      "mac": "skip",
+      "serves": "PROVISIONAL (Windows test rows 2 and 6): the scenarios against the native helper with --helper-kind native, at the round of the build the kit carries: --round R0b now, and each slice raises it here and in replay-native together (the kit check STEPS holds the two equal). tools/lib/scenarios.py gives a cmd= helper STORE_PLUGIN_ROOT (the staged plugin, C:/... form) and on Windows TEMP, TMP and USERPROFILE (tools/lib/replay_os.py). --round leaves the scenarios written ahead for later rounds NOT RUN: w-lock-4-native-meets-perl-record (R2, save-copy) and the four that drive only hook, postcompact-subagents-3, postcompact-two-sessions and the two W-FS-2 ones (R3: an unported hook exits 0, so the runner cannot see it is missing). It also makes the slice check fail-closed (tools/lib/scenarios.py expected_ported): a call the build answers `<sub>: not yet ported` (exit 70) is NOT RUN when the round's slices do not hold <sub>, so each slice's scenarios turn on with it, and a FAIL when they do (a subcommand lost from the build). R0b's build ports no subcommand, so no scenario fails for a missing subcommand; pf-locale-quiet runs from R1 (ident), its hook half vacuous until slice C"
+    },
+    {
+      "id": "native-test",
+      "title": "R0b's own checks through the native helper's __test surface (locks, paths, file ids, processes, vectors)",
+      "variants": ["no-git-bash", "git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-test-check", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe", "--variant", "{variant}", "--perl", "{perl}"],
+      "timeout_s": 1800,
+      "mac": "skip",
+      "serves": "the R0b exit on Windows: the runbook's R0b `__test` kit step (the PC has no cargo, so R0b's native/tests/*.rs do not run there). tools/native-test-check sends through the .exe: the ported vectors and the regex-span goldens through tools/vectors-check --all-ported (stamp_spec and w_proc_1 included: each of their lines sets a tz, which the .exe reads through its bundled zone data, W-TIME); `__test lock_with` lines for W-LOCK-1 (2 and 8 processes on one lock started by at_ms; the owner record readable while LockFileEx holds the lock, with impl native-win; trylock), W-LOCK-3 (a holder ended by TerminateProcess while a caller waits: stale [dead]), W-LOCK-4 rule (c) (no impl, no start time, an ended pid: lock-timeout, no stale), W-LOCK-2 (8 appenders, whole rows; an append waits for the log's lock) and W-PATH-6 (a lock path over 300 characters); W-ENC's byte-path form (a non-ASCII folder name through lock::with, mkdir_p and real_path); H-5's file identity (`__test plat_fs` dev_ino against MSYS Perl's stat of the same file in the git-bash variant, and against Python's stat and the volume's GetVolumeInformationW serial: the id Python's st_ino from 3.12 on, a ReFS id as x and 32 hex digits); `__test proc_ident` lines for W-PROC-1 (GetProcessTimes start time, read back in Etc/GMT-3 and then in the system zone again: W-TIME), W-PROC-2 (the Toolhelp parent), W-PROC-3 (alive, a process that refuses the query counts as alive) and W-PROC-5 (host against hostname.exe); `__test proc_run` lines for W-PROC-4's Job Object (a timeout and a TerminateProcess of the helper end the child and its grandchild) and W-FS-7's null device; and run-cwd-exe for W-PROC-4's cwd rule (a .cmd run with its cwd in a folder holding a planted afkprobe.cmd calls the bare name afkprobe and gets the copy on PATH, the child seeing NoDefaultCurrentDirectoryInExePath=1 although the caller passed 0; a control run of the .cmd by Python without the variable must run the planted file, a FACT line); run-batch-args for W-PROC-4's batch start (a .cmd named with a folder starts through cmd.exe by its own name, its argv equal to std's own start's, a LF argument starting nothing: 127); run-own-start-args for W-PROC-4's own start, D-42 (a .com copy of the .exe started by util::run by its own name through CreateProcessW, both path spellings, and the same copy as .exe started by std: each runs its own file, reads 17 hard words as sent, and the own start's environment equals std's entry for entry and in order, a case-variant change replacing and an unset removing the parent's names). W-ENC's argv side (a non-ASCII argv word read back through args::bytes_of). The test-stage gate's shipped side (stage-gate: tools/lib/stagegate.py over copies of the .exe, each in a stage of its own: a marker this user wrote counts, the owner-SID comparison's first run on Windows, while no marker, a folder marker or STORE_PLUGIN_ROOT at a marked root turns no switch on). --variant {variant} fixes which lines may be NOT RUN, any other NOT RUN line failing: ident-alive-denied in both variants (when no process here refuses the query), and dev-ino-perl in no-git-bash only (no Perl there); so git-bash passes with 26 pass and 0 not run, or 25 and 1 (ident-alive-denied), and no-git-bash with 25 pass and 1 not run (dev-ino-perl), or 24 and 2. A TZ set on the PC is printed as a FACT (the helper reads it as an IANA name, Python's time module in the C runtime's format, so the tool's helper calls go without it), and so is whether the volume serial's high bit is set (H-5's sign, [I])"
+    },
+    {
+      "id": "native-console",
+      "title": "W-PROC-4's console half through the native helper (seam events and a real Ctrl-Break)",
+      "variants": ["no-git-bash", "git-bash"],
+      "needs": ["file:kit/bin/store-windows-{arch}.exe"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-console-check", "--helper", "{kit}/kit/bin/store-windows-{arch}.exe"],
+      "timeout_s": 900,
+      "mac": "skip",
+      "serves": "W-PROC-4's console half (built in R0b, never run on Windows): the runbook's R0b row, `NATIVE-CONSOLE: PASS (24 pass, 0 fail)`. The seam's CTRL_C, CTRL_BREAK, CTRL_CLOSE, CTRL_SHUTDOWN and CTRL_LOGOFF through the handler the system holds (143 inside util::run's catch, 130 and 143 in wait's and with none, 0 with empty stderr in hook mode, logoff 70), and a real Ctrl-Break to the .exe's own console group (CREATE_NEW_PROCESS_GROUP), also while util::run waits on a slow child, which must be gone within 2 s and must not have seen the event. Keyboard Ctrl-C and Ctrl-Break and the console closing are RW's"
+    },
+    {
+      "id": "perl-suite",
+      "title": "Today's helper suite (tests/helper/run.pl) under Git Bash with MSYS Perl",
+      "variants": ["git-bash"],
+      "argv": ["{perl}", "tests/helper/run.pl", "--repo-tmp", "{repo_tmp}", "tests/helper/cases"],
+      "timeout_s": 21600,
+      "long": true,
+      "mac": "known-red",
+      "serves": "the baseline's first deliverable: every case's result under Git Bash with MSYS Perl (failures are expected on Windows; the baseline gives each its cause class; on the Mac only tools/check's KNOWN_RED cases may fail). Its work folders are the kit's own: run.pl's run folder under TMPDIR (w/t) and, through --repo-tmp {repo_tmp} (w/rt), the tmp_base \"repo\" cases' folders, which sat in the snapshot's r/tmp until the temp-root change (a Windows run kept 12 failed cases there). BH-6 (runner_cleanup) runs run.pl twice on its own _pass and _fail cases and passes its --repo-tmp on, so their folders go to w/rt too: the suite writes nothing in r/tmp. With --repo-tmp the 136 tmp_base \"repo\" cases (143 case files, less the 7 case-local ones of BH-6 and AT-RN, which discovery skips; 53 before the 0.1.11 merge) run outside any git work tree, where an earlier run ran them inside the snapshot's work tree and the Mac's tools/check still runs them inside the repo: a case whose result changed from that run may have changed with the move (the helper runs git in those folders)"
+    },
+    {
+      "id": "probes",
+      "title": "Real Claude Code probes P-W1b-P-W10 (the probe kit's own script)",
+      "variants": ["git-bash", "no-git-bash"],
+      "needs": ["optin:probes", "file:tests/windows/probes/run-probes.ps1"],
+      "argv": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/windows/probes/run-probes.ps1"],
+      "env": {"PROBE_MODEL": "{model}", "PROBE_EFFORT": "{effort}", "PROBE_MAX_TURNS": "{max_turns}", "PROBE_OUT": "{logs}/probes/{variant}", "PROBE_VARIANT": "{variant}"},
+      "timeout_s": 3600,
+      "mac": "skip",
+      "serves": "Windows test row 4 (P-W1b-P-W6, P-W9, the probe kit) and row 5 partly (the PC's current Smart App Control state, not a fresh install); the baseline's third deliverable. Claude Code is the tester's normal install and login on the Windows PC. Each variant writes to its own folder ({logs}/probes/<variant>) and names itself in PROBE_VARIANT. no-git-bash drops Git from PATH only: Claude Code may still find Git Bash at its default install folder [I], so on a PC with Git for Windows its answers are 'Git off PATH', not 'without Git Bash'"
+    }
+  ]
+}

@@ -1,0 +1,2152 @@
+#!/usr/bin/python3
+r"""tools/contract-env: the helper's environment contract, tests/contract/env.json (the helper port's
+environment part).
+
+Usage: tools/contract-env --check     check env.json against the shim, the helper, the mod, the
+                                      hooks, the skills and the cases
+       tools/contract-env --write     rewrite the static part of env.json from the source, keeping
+                                      the hand-written part (a new variable gets null fields, which
+                                      --check reports until someone fills them in)
+       tools/contract-env --extract   print the static part as JSON (what --write takes)
+
+env.json lists every environment variable any part of the plugin reads or sets, and per variable
+where (`sites`: part, `src` = `<path>:<line>` relative to the repo, the matched text as `anchor`,
+and `use`), what it means, who gives it (`from`) and whether it is honoured only in test mode
+(`test_only`). The test seams (`STORE_TEST_*` and the other test-mode-only switches) carry their
+value form and effect (`seam`), and every place where test mode changes behaviour is listed
+(`STORE_TEST_MODE.effects`): together they are the seams list R0b's native helper implements.
+
+The static scan (its patterns are also written into env.json's `scan` header, from SCAN below):
+  - Perl, the helper (plugin/helper/**/*.pl|pm) and the test builds' call recorder
+    (src/recorder.pl): `$ENV{NAME}`, `$ENV{'NAME'}`, `${ENV}{NAME}`, `@ENV{qw(...)}`,
+    `POSIX::getenv('NAME')` (no literal name: a dynamic site), and the upper-case names in the
+    rest of a line that runs `sh -c` in list form; a glob of `~...` (HOME); `use Env qw(...)`
+    (each name; `use Env` alone is a whole-environment site); a computed key is a family
+    when it starts with a quoted prefix (`$ENV{'PREFIX_' . ...}`, `$ENV{"PREFIX_$k"}`), else a
+    dynamic site; `%ENV` is a whole-environment site; the generic accessors `skills::util::env('X')`
+    (bare `env('X')` inside skills/util.pm) and the recorder's `opt('X')` (CLAUDE_PLUGIN_OPTION_X);
+    a child's environment set through util::run (`env => { NAME => ... }`, `$env{NAME} = ...`).
+    Full-line comments, POD and everything after `__END__` are skipped.
+  - sh, the shim (src/launcher.tmpl): `${NAME` and `$NAME` with an upper-case NAME (the template
+    names its own variables in lower case, and every lower-case name it reads must be assigned in
+    it), outside single quotes and comments, and inside the single-quoted body of a `trap` or an
+    `sh -c` on one line (it runs as code); `NAME=`, `export NAME`, `unset NAME`; `printenv NAME`
+    reads NAME; an `eval` line is a dynamic site; `env`, `printenv`, `export -p` or `set` with no
+    name is a whole-environment site. Lines between `# @test-build-begin` and `# @test-build-end` are part
+    `shim-test-build`.
+  - TypeScript, the mod (plugin/hooks/**/*.ts): `$.env.get('NAME')`, `$['env'].get('NAME')`,
+    `Deno.env.get('NAME')` and a bare `env.get('NAME')`; any other `$.env`, `$['env']`, `Deno.env`,
+    `env.get` or `process.env` use and a
+    `{ env } = $` destructuring is a dynamic site; a line naming STORE_TEST_MODE is a test-mode site; `env['NAME']` and `env['PREFIX_' + ...]` set a child's
+    environment (the helper call's).
+  - plugin/hooks/hooks.json: `${NAME}` in the hook commands; plugin/skills/**/*.md: `${NAME}`
+    (substituted by Claude Code; `$NAME` in skill text is model instructions, not read).
+  - The cases (tests/helper, tests/fixtures, tests/launcher): every `STORE_TEST_*` name they set
+    (`tests_using` counts the files), so no seam the cases rely on is missing.
+Checked:
+  - every name the scan finds is in `vars` (else `VAR MISSING`), or, for a family prefix, in
+    `families`; a family's concrete names are its `keys` (CLAUDE_PLUGIN_OPTION_: the userConfig
+    keys of plugin.json, upper-cased) or its `extra`;
+  - every var has `group`, `meaning`, `from` and `test_only` (true, false or "partly" with a
+    `test_mode` text; a STORE_TEST_* name some part reads outside test mode is test_only false with an
+    `ungated` text, listed in seams.ungated); a var no part names has `implicit` readers or an `unread` reason; `group`
+    fits the name (var_group_choices(): STORE_RECORD_* store-record, other STORE_* a store-
+    group, CLAUDE_PLUGIN_OPTION_* plugin-option, other CLAUDE* claude, PERL* perl, GIT_* child,
+    the rest system or windows; VAR GROUP); `from` names every part that writes, exports or
+    localizes it, and each part it names (shim, recorder, mod, helper) sets it somewhere, its own
+    site or its family's, a child's environment included (VAR FROM);
+  - the IMPLICIT_VARS list (IMPLICIT_COUNT names: the locale and time zone, POSIXLY_CORRECT,
+    CDPATH, the GIT_* repository variables, the Perl ones, the Windows cwd-search switch
+    NoDefaultCurrentDirectoryInExePath and the rest no line names) is in
+    `vars` with `implicit` entries (`VAR GONE`, `IMPLICIT MISSING`); and per IMPLICIT_RULES,
+    every call site that reads a variable implicitly is the `src` of one of its implicit entries:
+    localtime/mktime/ctime, POSIX::tzset/tzname, strftime's %Z/%z and the shim's date (TZ),
+    strftime with a locale form
+    (LC_TIME, LC_ALL, LANG; double-quoted too, and a format in a variable is a hit to review),
+    Time::Local's timelocal (TZ), File::Temp and File::Spec->tmpdir (TMPDIR), a Getopt::Long
+    parser (POSIXLY_CORRECT), the shim's cd (CDPATH); and per child start, one matcher
+    (child_starts(): a util::run, skills::util::run or _run_capture argv, system/exec with
+    `exec { 'ls' } 'ls'` and the runners' own `exec { $argv->[0] }`, qx, backticks, readpipe, a
+    three-argument `-|`/`|-` pipe open and a two-argument `'ls |'`/`'| cmd'` one, IPC::Open2/3's
+    open2/open3, IPC::Cmd::run/run_forked, IPC::Run and IPC::Run3; CORE::system/exec count;
+    /usr/bin/env and NAME=v words skipped to the command) shared by three rules:
+    every git child (GIT_DIR, GIT_WORK_TREE, GIT_CEILING_DIRECTORIES: the command git, $BIN or
+    a variable assigned from which('git')), every child started by a name PATH resolves (PATH:
+    a runner argv's literal name without a slash; for the other starts also a variable or a
+    command the scan cannot read), and every child start but a runner call that sets LC_ALL in
+    its env option (and but the runners' own exec, whose caller is the site), plus `use locale`,
+    setlocale, localeconv and POSIX::LC_* (LC_ALL, LC_TIME, LANG: the child runs in the caller's
+    locale); an
+    implicit entry may list `also`, the other lines its `how` covers, each one a rule derives;
+  - every helper read of HOME, CLAUDE_CONFIG_DIR and STORE_TEST_CLAUDE_PID (READER_VARS, whose
+    readers differ) has a `readers` entry;
+  - a var with a `seam` gives its `kind`, which must be what its reads take (seam_kind():
+    iso-time, pid-lstart, flag-1, literal, digits, absolute-path or text); a `test_only: false`
+    var (but STORE_TEST_MODE) has no seam or guards entry and not every read guarded by test mode;
+  - a `test_only: "partly"` var has at least one read that test mode does not guard (else it is
+    test-only);
+  - a `test_only: true` var has a `seam` {form, effect}, and each of its reads is guarded: its
+    line tests test mode (GUARD_RE outside quoted text, or a test-mode alias `my $x = test_mode()`
+    defined at file scope or earlier in the same sub), or a `guards` entry names the line that
+    does and whose scope holds the read: an `if`/`elsif` block on test mode (Perl braces; sh
+    `if ...; then` up to its `else`/`elif`/`fi`, or a `case` on it whose arm patterns start with
+    `1`), a `return`/`die`/`next`/`last`/`exit ... unless <test>;` earlier in the same block, or a
+    statement modifier `if <test>;` ending the statement that holds the read, or the condition of
+    a `?:` whose `?` branch on a later line of the statement holds the read (ternary_then()); never
+    another sub, except a `via` entry: the read is in `sub <via>`, whose only call in the helper is
+    on the guard line under a positive test there (via_scope()),
+    never a negated test, never a test compared with anything but 1 (`== 0`, `eq ''`), and never
+    one with an `||`, `//`, `or` or `xor` beside it or around it in its condition
+    (alternative_around()), so the condition cannot hold outside test mode. A test on the read's own line counts only when it is positive (not
+    `!`, `not`, `unless (...) {`, `== 0`, `eq ''`) and reaches the read through `&&`/`and`, the
+    `?` branch of a `?:`, the block of an `if (...)`, or an `if` modifier after the read: never
+    through `||`, `or`, `//`, the `:` branch, `else`, `;` or `,`. In the shim, the read follows
+    `[ "${STORE_TEST_MODE-}" = 1 ] &&` (no `||`, `;` or `|` between), sits in the condition or
+    then-part of an `if` on that positive test, or in the word of a `case ${STORE_TEST_MODE-}:...`.
+    Every read of the anchor on the line must be guarded. A STORE_TEST_* var is test_only;
+  - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
+    is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
+    an entry in `STORE_TEST_MODE.effects`;
+  - every dynamic and whole-environment site has an entry (`dynamic`, `whole_env`) that says
+    which names it reads or writes; an entry with no site is stale; a dynamic entry's `names`
+    equal the literal loop list its line sits in (the shim's `for v in A B; do`, Perl's
+    `for my $k (qw(A B))`), where there is one;
+  - the `perl` group's `scrubbed` flags equal the shim's `unset` list in store_perl and the
+    recorder's stash loop;
+  - CLAUDE_PLUGIN_OPTION_*'s `env_ignored` lists equal settings.pm's %FILE_ONLY and %NO_FLAG (the
+    keys settings::resolve takes from the settings file only), and its `env_fallback` list equals
+    watch/ctx.pm's %DEFAULTS (keys it reads from the environment when settings give none), less the
+    keys its loop leaves with `next` in an `if ($k eq '<key>') {` block before the env read; no
+    fallback key is an env-ignored key, and no other part's read is one unless `env_ignored.other_reads`
+    gives that read's src a reason;
+  - a `whole_env` entry with a `filter` lists, as `names` and `prefixes`, exactly the literal
+    names and the prefixes of that filter line's `\A(?:...)\z` alternation, each name a var;
+  - every `readers` entry (one reader's handling of a var) names an existing line and says `how`;
+  - every hand-written `src` names an existing line that holds its `anchor`;
+  - every helper line citation in the prose (`restart.pm:1004`, `skills/core.pm:176`) is held by
+    the object whose text it is in (a variable, a site, an implicit read, a rule; the nearest one
+    that pins lines or is a list element), by its own anchored lines ({src, anchor}, a site, an
+    implicit read's `also`) or its own `cites` list [{at, has}], never by a neighbour's; the
+    top-level `cites` holds the top-level texts only (CITE: tools/lib/contract_cite.py, the rule of
+    every tests/contract file);
+  - env.json has no top-level key but format, about, scan, rules, seams, families, dynamic,
+    whole_env, vars and cites (TOP);
+  - env.json is in --write form (byte for byte), so the static part is current.
+Prints one line per problem and `CONTRACT-ENV: PASS|FAIL (...)`; exit 0, 1 on a problem, 2 on a
+usage error.
+"""
+import glob, json, os, re, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import perllex  # noqa: E402
+import contract_cite  # noqa: E402
+CONTRACT = "tests/contract/env.json"
+FORMAT = "store-env-contract/1"
+LAUNCHER = "src/launcher.tmpl"
+RECORDER = "src/recorder.pl"
+PLUGIN_JSON = "plugin/.claude-plugin/plugin.json"
+HOOKS_JSON = "plugin/hooks/hooks.json"
+SKILLS_UTIL = "plugin/helper/lib/skills/util.pm"
+SETTINGS = "plugin/helper/lib/settings.pm"
+WATCH_CTX = "plugin/helper/lib/watch/ctx.pm"
+OPTION_PREFIX = "CLAUDE_PLUGIN_OPTION_"
+GROUPS = ("store-switch", "store-seam", "store-record", "store-internal", "claude", "plugin-option", "system",
+          "windows", "perl", "child")
+FROM = ("user", "claude-code", "shim", "recorder", "mod", "helper", "tests", "os", "nobody")
+PARTS = ("shim", "shim-test-build", "recorder", "helper", "mod", "hooks", "skill")
+USES = ("read", "test", "write", "export", "unset", "local", "delete", "child", "subst")
+NAME = r"[A-Za-z_][A-Za-z0-9_]*"
+UPPER = r"[A-Z_][A-Z0-9_]*"
+GUARD_RE = r"\btest_mode\(\)|\btestgate::on\(\)|STORE_TEST_MODE|\$store_test\b"
+
+# The %ENV hash in its spellings: $ENV{..}, $::ENV{..}, $main::ENV{..}, ${ENV}{..}
+ENV_S = r"(?:\$(?:(?:main)?::)?ENV|\$\{\s*(?:(?:main)?::)?ENV\s*\})"
+ENV_A = r"(?:@(?:(?:main)?::)?ENV|@\{\s*(?:(?:main)?::)?ENV\s*\})"
+ENV_H = r"(?:%(?:(?:main)?::)?ENV\b|%\{\s*(?:(?:main)?::)?ENV\s*\})"
+
+# The scan, as written into env.json's header. Each pattern is used as it stands here.
+SCAN = [
+    {"part": "helper, recorder", "files": "plugin/helper/**/*.pl, plugin/helper/**/*.pm, src/recorder.pl",
+     "patterns": {
+         "env_key": ENV_S + r"\s*\{\s*(?:(['\"])(" + NAME + r")\1|(" + NAME + r"))\s*\}",
+         "env_family": ENV_S + r"\s*\{\s*(['\"])(" + UPPER + r"_)(?:\1\s*\.|\$)",
+         "env_other": ENV_S + r"\s*\{",
+         "env_slice": ENV_A + r"\s*\{\s*qw\(([^)]*)\)\s*\}",
+         "env_slice_other": ENV_A + r"\s*\{",
+         "env_whole": ENV_H,
+         "accessor_env": r"\bskills::util::env\(\s*(?:'(" + NAME + r")'|\"(" + NAME + r")\")?",
+         "accessor_getenv": r"\b(?:POSIX::)?getenv\s*\(\s*(?:'(" + NAME + r")'|\"(" + NAME + r")\")?",
+         "sh_c": r"(['\"])(?:/bin/|/usr/bin/)?(?:ba|da|k|z)?sh\1\s*,\s*(['\"])-c\2\s*,(.*)",
+         "sh_c_name": r"(?<!\\)\$\{?(" + UPPER + r")",
+         "accessor_env_local": r"(?<![\w:$>])env\(\s*(?:'(" + NAME + r")'|\"(" + NAME + r")\")?",
+         "accessor_opt": r"(?<![\w:$>])opt\(\s*(?:'(" + NAME + r")'|\"(" + NAME + r")\")?",
+         "glob_home": r"\b(?:glob|bsd_glob)\s*\(\s*(['\"])~|<~[^>\s]*>",
+         "use_env": r"\buse\s+Env\b(?:\s+qw\s*\(([^)]*)\))?",
+         "child_env": r"\benv\s*=>\s*\{([^}]*)\}",
+         "child_env_key": r"(" + NAME + r")\s*=>",
+         "child_env_hash": r"\$env\{\s*(" + NAME + r")\s*\}\s*=(?![=~])",
+         "write_local": r"\blocal\s+$",
+         "write_delete": r"\bdelete\s+$",
+         "write_assign": r"^\s*=(?![=~])",
+         "test_alias": r"\b(?:my|our)\s+\$(\w+)\s*=\s*(?:[\w:]*\btest_mode\(\)|\btestgate::on\(\)|\(\$ENV\{STORE_TEST_MODE\}\s*(?://|\|\|)\s*''\)"
+                       r"\s*eq\s*'1'(?:\s*\?\s*1\s*:\s*0)?)\s*;"},
+     "notes": "accessor_env_local only in plugin/helper/lib/skills/util.pm, accessor_opt only in src/recorder.pl "
+              "(opt('X') reads CLAUDE_PLUGIN_OPTION_X); `sub env`/`sub opt`/`sub test_mode` lines are the accessors "
+              "themselves; write_* look at the text before and after an env_key match; glob_home (a glob of `~...`) "
+              "reads HOME; use_env ties the qw() names to the environment (reads), `use Env` with no list is a "
+              "whole-environment site; getenv with no literal "
+              "name is a dynamic site; sh_c: the upper-case names (sh_c_name) in the rest of a line that runs "
+              "`sh -c` (a list form such as system('sh', '-c', '...')) are read by that shell"},
+    {"part": "shim, shim-test-build", "files": "src/launcher.tmpl",
+     "patterns": {
+         "read_brace": r"(?<!\\)\$\{#?(" + NAME + r")",
+         "read_bare": r"(?<!\\)\$(" + NAME + r")",
+         "assign": r"(?:^|[\s;&|(])(" + UPPER + r")=",
+         "export_unset": r"\b(export|unset)\s+([^;&|]*)",
+         "eval": r"\beval\b",
+         "local_assign": r"(?:^|[\s;&|(`\"])([a-z_][a-z0-9_]*)=",
+         "local_for": r"\bfor\s+([a-z_][a-z0-9_]*)\s+in\b",
+         "local_read": r"\bread\s+(?:-r\s+)?([a-z_][a-z0-9_ ]*)",
+         "quoted_code": r"\b(?:trap|(?:ba|da|k|z)?sh\s+-c|\$\{?SHELL\}?\"?\s+-c)\s+'([^']*)'",
+         "printenv": r"(?:^|[\s;&|(`])printenv\s+(" + UPPER + r")\b",
+         "perl_e": r"(?:\bperl\b|\$\{?perl\}?\"?|\$\{?store_rp\}?\"?)[^']*?\s-[A-Za-z]*e\s+'([^']*)'",
+         "awk_environ": r"\bENVIRON\s*\[\s*(?:\"(" + NAME + r")\"|(\S))",
+         "whole": r"(?:^|[\s;&|(`])(?:(?:/usr)?/bin/)?(?:env(?:\s+-[A-Za-z0-9]+)*|printenv|export(?:\s+-p)?|set)\s*(?:$|[;&|)`])"
+                  r"|/proc/(?:self|\$\$|\$\{?\w+\}?|\d+|\*)/environ\b",
+         "dq_code": r"\b(?:(?:ba|da|k|z)?sh|\$\{?SHELL\}?\"?)\s+-c\s+\"((?:[^\"\\]|\\.)*)\"",
+         "dq_code_name": r"\\\$\{?(" + UPPER + r")"},
+     "notes": "single-quoted text and comments are blanked first; an upper-case name read is an environment "
+              "variable, a lower-case one must be assigned in the template; an eval line is only a dynamic site; "
+              "the single-quoted body of a trap or an `sh -c` (quoted_code, on one line) runs as code, so its "
+              "names are read like the rest; `printenv NAME` reads NAME, and env, printenv, `export -p` or set "
+              "with no name (bare `export` and `env -0` too) is a whole-environment site, and so is a read of "
+              "/proc/<pid>/environ; in the double-quoted body of an `sh -c` (dq_code) an escaped `\\$NAME` "
+              "(dq_code_name) is read by that shell; the single-quoted body of a `perl -e` (perl_e) is Perl, read "
+              "with the helper's env_key pattern; awk's ENVIRON[\"NAME\"] (awk_environ) reads NAME, another subscript is "
+              "a dynamic site"},
+    {"part": "mod", "files": "plugin/hooks/**/*.ts",
+     "patterns": {
+         "env_get": r"(?:\$\.env|\$\[\s*(['\"])env\1\s*\]|\bDeno\.env|(?<![\w.$])env)\.get\(\s*(['\"])(" + NAME + r")\2\s*\)",
+         "env_other": r"\$\.env\b|\$\[\s*['\"]env['\"]\s*\]|\bprocess\.env\b|\bDeno\.env\b|(?<![\w.$])env\.get\b"
+                      r"|\{[^}]*\benv\b[^}]*\}\s*=\s*\$(?![\w.$])"
+                      r"|\bDeno\s*(?:\?\.\s*)?(?:\[|\?\.\s*env\b)|\bBun\s*(?:\?\.)?\.?\s*env\b|\bReflect\.get\s*\("
+                      r"|\bglobalThis\s*(?:\?\.|\.|\[)\s*(?:['\"]?(?:Deno|Bun|process)\b)"
+                      r"|(?<![\w$])\$\s*(?:\?\.|\s\.)\s*env\b|\$\s*\[\s*`env`\s*\]"
+                      r"|\(\s*(?:\d+\s*,\s*)?\(*\s*\$\s*(?:as\s+[\w<>]+\s*)?\)*\s*\)\s*(?:\?\.|\.|\[)\s*['\"`]?env\b"
+                      r"|\b(?:const|let|var)\s+\w+\s*(?::\s*[\w<>]+\s*)?=\s*\(?\s*\$\s*(?:as\s+[\w<>]+\s*)?\)?\s*(?:;|$)",
+         "test_mode": r"\bSTORE_TEST_MODE\b",
+         "child_env": r"\benv\[\s*(['\"])(" + UPPER + r")\1\s*(\+|\])"},
+     "notes": "full-line comments are skipped; child_env with `+` is a family prefix; a bare env.get('X') "
+              "counts as a read (an `env` taken out of `$` by destructuring), and the destructuring itself is a "
+              "dynamic site; Deno[...], Deno?.env, Bun.env, Reflect.get( and globalThis.Deno/Bun/process are "
+              "dynamic sites, and so are the other spellings of `$`'s env (`$?.env`, `$ .env`, `$[`env`]`, a "
+              "wrapped `($ as any).env`, `(0, $).env`, `(($)).env`) and an alias of `$` itself (`const h = $`); "
+              "a line naming STORE_TEST_MODE is a test-mode site"},
+    {"part": "hooks", "files": HOOKS_JSON, "patterns": {"subst": r"\$\{?(" + UPPER + r")"},
+     "notes": "the hook commands run under sh: braced or bare"},
+    {"part": "skill", "files": "plugin/skills/**/*.md", "patterns": {"subst": r"\$\{(" + UPPER + r")\}"},
+     "notes": "Claude Code substitutes these in the skill text"},
+    {"part": "tests", "files": "tests/helper/**, tests/fixtures/**, tests/launcher/**",
+     "patterns": {"seam": r"\bSTORE_TEST_[A-Z0-9_]*[A-Z0-9]\b"},
+     "notes": "names the cases set; counted per file in tests_using"},
+]
+# The variables no scanned line names that must stay in env.json (else a
+# site-less variable could be deleted with --check passing). Each needs `implicit` readers.
+IMPLICIT_VARS = ("TZ", "LC_ALL", "LC_TIME", "LANG", "POSIXLY_CORRECT", "CDPATH", "GIT_DIR", "GIT_WORK_TREE",
+                 "GIT_CEILING_DIRECTORIES", "SHELL", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PROJECT_DIR",
+                 "PERL5LIB", "PERL5OPT", "PERL5DB_THREADED", "PERL5SHELL", "PERLIO_DEBUG", "PERL_DEBUG_MSTATS",
+                 "PERL_DESTRUCT_LEVEL", "PERL_DL_NONLAZY", "PERL_ENCODING", "PERL_HASH_SEED", "PERL_HASH_SEED_DEBUG",
+                 "PERL_INTERNAL_RAND_SEED", "PERL_MEM_LOG", "PERL_PERTURB_KEYS", "PERL_SIGNALS", "PERL_USE_UNSAFE_INC",
+                 "PERL_BADLANG", "NoDefaultCurrentDirectoryInExePath")
+IMPLICIT_COUNT = 31
+# Implicit readers derived from call sites: (variables, files, pattern, what). Every code line a
+# pattern matches must be the `src` of an `implicit` entry of each variable (IMPLICIT MISSING).
+PERL_SRC = ("plugin/helper", "src/recorder.pl")
+RUNNERS = r"\b(?:skills::util::run|util::run|_run_capture)\s*\("
+
+
+def _call_text(text, off):
+    """text from off (an opening parenthesis) to its balanced close, quotes skipped."""
+    depth, i, q = 0, off, None
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == "\\":
+                i += 2
+                continue
+            if c == q:
+                q = None
+        elif c in "'\"":
+            q = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return text[off:i + 1]
+        i += 1
+    return text[off:]
+
+
+def _code_text(text):
+    """text with full-line comments, POD and what follows __END__ blanked (offsets kept)."""
+    keep = dict(perl_code_lines(text))
+    return "\n".join(keep.get(i, "") for i in range(1, text.count("\n") + 2))
+
+
+def runner_calls(text):
+    """[(line, call text)] of the calls of the three child runners (util::run, skills::util::run,
+    watch::export's _run_capture), each with its whole argument list."""
+    code = _code_text(text)
+    out = []
+    for m in re.finditer(RUNNERS, code):
+        if re.match(r"\s*\{", code[m.end():]) or re.search(r"\bsub\s+$", code[max(0, m.start() - 8):m.start()]):
+            continue
+        out.append((code.count("\n", 0, m.start()) + 1, _call_text(code, m.end() - 1)))
+    return out
+
+
+BARE_FIRST = r"\[\s*(?:map\s*\{[^}]*\}\s*)?['\"]([^'\"/$@]+)['\"]"
+
+
+def _lexed(text):
+    """(string regions, set of line numbers inside a string that started on an earlier line: a
+    heredoc body or a multi-line literal) of a Perl text, by tools/lib/perllex.py."""
+    try:
+        L = perllex.lex(text)
+    except perllex.LexError:
+        return [], set()
+    strs = [(a, b) for a, b, k in L.regions if k == "string"]
+    inside = set()
+    for a, b in strs:
+        first, last = text.count("\n", 0, a) + 1, text.count("\n", 0, b) + 1
+        inside.update(range(first + 1, last + 1))
+    return strs, inside
+
+
+def _first_word(cmd):
+    """The command a shell or argv string starts (`ls -l` -> ls; `/usr/bin/env git` -> git)."""
+    w = cmd.strip().split()
+    while w and (re.fullmatch(r"(?:/usr)?/bin/env|env", w[0]) or re.fullmatch(NAME + r"=\S*", w[0])):
+        w = w[1:]
+    return w[0] if w else None
+
+
+def _argv_first(call):
+    """The command of a runner's argv `([...], ...)`: a literal (after /usr/bin/env and NAME=v
+    words), `$var`, or None when the scan cannot read it."""
+    m = re.match(r"\(\s*\[\s*(?:map\s*\{[^}]*\}\s*)?([^\]]*)", call, re.S)
+    if not m:
+        return None
+    env = r"(?:/usr)?/bin/env|env|" + NAME + r"=\S*"
+    for item in m.group(1).split(","):
+        x = item.strip()
+        q = re.fullmatch(r"'([^']*)'|\"([^\"]*)\"", x)
+        if q:
+            w = q.group(1) if q.group(1) is not None else q.group(2)
+            if re.fullmatch(env, w):
+                continue
+            return w
+        v = re.fullmatch(r"\$[\w:]+(?:->\[\d+\])?", x)
+        return x if v else None
+    return None
+
+
+def child_starts(text):
+    """[(line, command, how, sets_lc_all)] of every place a Perl text starts a child: a runner call
+    (util::run, skills::util::run, _run_capture; its argv's command); system/exec (`exec { 'ls' }
+    'ls'` and the runners' own `exec { $argv->[0] } @$argv`); qx, backticks and readpipe; a pipe
+    open with three arguments ('-|', '|-') or two (`'ls |'`, `'| cmd'`); IPC::Open2/Open3's
+    open2/open3. command: the literal name, `$var` for a variable, None when not read. One matcher
+    for the PATH, GIT_* and locale rules."""
+    out = []
+    for ln, call in runner_calls(text):
+        out.append((ln, _argv_first(call), "runner", bool(re.search(r"\bLC_ALL\s*=>", call))))
+    strs, inside = _lexed(text)
+    # the keywords are matched in code only (a string `'system'` or a qw(... exec ...) word is not one)
+    masked = list(text)
+    try:
+        regs = [(a, b) for a, b, _k in perllex.lex(text).regions]
+    except perllex.LexError:
+        regs = strs
+    for a, b in regs:
+        for k in range(a, b):
+            if masked[k] != "\n":
+                masked[k] = "_"
+    mlines = "".join(masked).split("\n")
+    sysx = re.compile(r"\b(?:system|exec)\b\s*(?:\(\s*)?(?:\{\s*([^}]*)\}\s*)?('([^']*)'|\"([^\"]*)\"|\$[\w:]+|@)?")
+    pipe3 = re.compile(r"\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*['\"](?:-\||\|-)['\"]\s*,\s*('([^']*)'|\"([^\"]*)\"|\$[\w:]+)?")
+    pipe2 = re.compile(r"\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*(?:'(\s*\|[^']*|[^']*\|\s*)'|\"(\s*\|[^\"]*|[^\"]*\|\s*)\")\s*\)?")
+    o23 = re.compile(r"\b(?:IPC::Open[23]::)?open[23]\s*\(([^;]*)")
+    rp = re.compile(r"\breadpipe\b\s*\(?\s*('([^']*)'|\"([^\"]*)\"|\$[\w:]+)?")
+    ipc = re.compile(r"\bIPC::(?:Cmd::(?:run|run_forked)|Run::(?:run|start|harness)|Run3::run3|Open3::open3|Open2::open2)\s*\(")
+    for i, ln in perl_code_lines(text):
+        if i in inside:
+            continue
+        ml = mlines[i - 1] if i - 1 < len(mlines) else ""
+        code_at = lambda m: m.start() < len(ml) and ml[m.start()] != "_"  # noqa: E731
+        for m in sysx.finditer(ln):
+            if not code_at(m) or re.search(r"(?:->|(?<!\bCORE)::|\bsub\s+)$", ln[:m.start()]) or re.match(r"\s*=>", ln[m.end():]):
+                continue
+            blk = m.group(1)
+            if blk is not None:
+                b = blk.strip()
+                q = re.fullmatch(r"'([^']*)'|\"([^\"]*)\"", b)
+                cmd = (q.group(1) or q.group(2)) if q else (b if b.startswith("$") else None)
+            elif m.group(2):
+                g = m.group(2)
+                cmd = _first_word(m.group(3) if m.group(3) is not None else m.group(4)) if g[0] in "'\"" else (
+                    g if g.startswith("$") else None)
+            else:
+                cmd = None
+            # a runner's own `exec { $argv->[0] } @$argv`: its caller's argv (the runner call is the site)
+            how = "runner-exec" if blk is not None and re.fullmatch(r"\s*\$argv->\[0\]\s*", blk) else "system/exec"
+            out.append((i, cmd, how, False))
+        for m in pipe3.finditer(ln):
+            if not code_at(m):
+                continue
+            g = m.group(1) or ""
+            cmd = _first_word(m.group(2) if m.group(2) is not None else m.group(3)) if g[:1] in ("'", '"') else (
+                g if g.startswith("$") else None)
+            out.append((i, cmd, "pipe open", False))
+        for m in pipe2.finditer(ln):
+            if not code_at(m):
+                continue
+            body = (m.group(1) if m.group(1) is not None else m.group(2)).strip()
+            if body in ("-|", "|-"):
+                continue    # a fork open: no command (what the child execs is its own start)
+            out.append((i, _first_word(body.strip("|")), "pipe open", False))
+        for m in o23.finditer(ln):
+            if not code_at(m):
+                continue
+            args = [x.strip() for x in m.group(1).split(",")]
+            k = 2 if re.match(r"\b(?:IPC::Open2::)?open2", ln[m.start():]) else 3
+            rest = args[k] if len(args) > k else ""
+            q = re.match(r"'([^']*)'|\"([^\"]*)\"", rest)
+            out.append((i, _first_word(q.group(1) or q.group(2)) if q else (rest if rest.startswith("$") else None),
+                        "open2/open3", False))
+        for m in ipc.finditer(ln):
+            if code_at(m):
+                q = re.search(r"command\s*=>\s*(?:\[\s*)?(?:'([^']*)'|\"([^\"]*)\")", ln[m.end():])
+                out.append((i, _first_word(q.group(1) if q.group(1) is not None else q.group(2)) if q else None,
+                            "IPC::Cmd/IPC::Run", False))
+        for m in rp.finditer(ln):
+            if not code_at(m):
+                continue
+            g = m.group(1) or ""
+            out.append((i, _first_word(m.group(2) if m.group(2) is not None else m.group(3) or "") if g[:1] in ("'", '"')
+                        else (g if g.startswith("$") else None), "readpipe", False))
+    for a, _b in strs:
+        if text[a] == "`" or (text.startswith("qx", a) and not re.match(r"\w", text[a - 1:a] or " ")):
+            body = text[a + 1:] if text[a] == "`" else text[a + 3:]
+            out.append((text.count("\n", 0, a) + 1, _first_word(re.split(r"[`)\]}>!|/]", body)[0]), "qx", False))
+    return sorted(set(out), key=lambda x: (x[0], str(x[1])))
+
+
+def path_child_lines(text):
+    """The lines that start a child by a name PATH resolves (child_starts): a command without a
+    slash, a variable, or one the scan cannot read."""
+    out = set()
+    for ln, cmd, how, _lc in child_starts(text):
+        if how == "runner":
+            # a runner's argv: a literal name (a variable holds a path the caller found: which())
+            if cmd is not None and not cmd.startswith("$") and "/" not in cmd:
+                out.add(ln)
+        elif cmd is None or cmd.startswith("$") or "/" not in cmd:
+            out.add(ln)
+    return sorted(out)
+
+
+def git_child_lines(text):
+    """The lines that start a git child (child_starts): the command git, $BIN, or a variable
+    assigned from which('git')."""
+    gv = set()
+    for _i, ln in perl_code_lines(text):
+        gv.update(re.findall(r"\$(\w+)\s*=\s*[\w:]*\bwhich\s*\(\s*['\"]git['\"]", ln))
+    out = set()
+    for ln, cmd, _h, _lc in child_starts(text):
+        if cmd is not None and (re.fullmatch(r"(?:\S*/)?git", cmd) or cmd == "$BIN" or cmd.lstrip("$") in gv):
+            out.add(ln)
+    return sorted(out)
+
+
+def locale_child_lines(text):
+    """The lines that start a child in the caller's locale (every child_starts line but a runner
+    call that sets LC_ALL), and the helper's own locale reads (use locale, POSIX::setlocale, a
+    POSIX::LC_* constant)."""
+    out = {ln for ln, _cmd, how, lc in child_starts(text) if not lc and how != "runner-exec"}
+    for i, ln in perl_code_lines(text):
+        if re.search(r"^\s*use\s+locale\b|\bsetlocale\s*\(|\blocaleconv\b|\bPOSIX::LC_[A-Z]+\b|\bLC_(?:ALL|CTYPE|TIME|NUMERIC|COLLATE|MESSAGES)\s*\(\)", ln):
+            out.add(i)
+    return sorted(out)
+
+
+IMPLICIT_RULES = (
+    (("TZ",), PERL_SRC, r"\blocaltime\b|\b(?:POSIX::)?mktime\s*\(|\btimelocal\w*\s*\(|\btimegm_local\b"
+                        r"|\b(?:POSIX::)?tz(?:set|name)\b|\b(?:POSIX::)?ctime\s*\("
+                        r"|\bstrftime\s*\(\s*(?:'[^']*%[Zz]|\"[^\"]*%[Zz])",
+     "a local-time conversion (localtime, mktime, ctime, Time::Local's timelocal), POSIX::tzset/tzname, or "
+     "strftime's %Z/%z (the zone name or offset, from TZ whatever struct it is given)"),
+    (("TMPDIR",), PERL_SRC, r"\bFile::Temp\b|\b(?:tempdir|tempfile)\s*\(|\bFile::Spec(?:::Functions)?\b\s*->\s*tmpdir\b"
+                            r"|(?<![\w:$>])tmpdir\s*\(",
+     "a temporary file or folder (File::Temp, File::Spec->tmpdir), which TMPDIR places"),
+    (("TZ",), (LAUNCHER,), r"(?:^|[\s;&|(`])date\b", "the shim's date"),
+    (("LC_TIME", "LC_ALL", "LANG"), PERL_SRC, r"\bstrftime\s*\(\s*(?:'[^']*%[aAbBcpxX]|\"[^\"]*%[aAbBcpxX]|\$\w+)",
+     "strftime with a locale name or form (%a %A %b %B %c %p %x %X; a format in a variable is a hit to review)"),
+    (("POSIXLY_CORRECT",), PERL_SRC, r"\bGetopt::Long::(?:Parser->new|GetOptions\w*)\b|(?<![\w:])GetOptions\w*\s*\(",
+     "a Getopt::Long parser"),
+    (("CDPATH",), (LAUNCHER,), r"(?:^|[\s;&|(`])cd\s", "the shim's cd"),
+    (("GIT_DIR", "GIT_WORK_TREE", "GIT_CEILING_DIRECTORIES"), PERL_SRC, git_child_lines,
+     "a git child (any child start, child_starts(), whose command is git)"),
+    (("PATH",), ("plugin/helper",), path_child_lines,
+     "a child started by a name PATH resolves (any child start, child_starts(), whose command has no slash, "
+     "is a variable or cannot be read; /usr/bin/env NAME resolves NAME)"),
+    (("LC_ALL", "LC_TIME", "LANG"), ("plugin/helper",), locale_child_lines,
+     "a child run in the caller's locale (any child start, child_starts(), but a runner call that sets LC_ALL), "
+     "or the helper's own locale read (use locale, setlocale, POSIX::LC_*)"),
+)
+# The variables whose every helper read needs a `readers` entry (the review: HOME has 15 read
+# sites; the port must know each reader's handling of an empty or missing value).
+READER_VARS = ("HOME", "CLAUDE_CONFIG_DIR", "STORE_TEST_CLAUDE_PID")
+
+P = {}
+for _s in SCAN:
+    for _k, _v in _s["patterns"].items():
+        P[(_s["part"].split(",")[0], _k)] = re.compile(_v)
+
+
+def pat(part, key):
+    return P[(part, key)]
+
+
+class Tree:
+    """Reads files of one checkout (the repo, or a temp copy in the tests)."""
+
+    def __init__(self, root):
+        self.root = root
+        self.cache = {}
+
+    def path(self, rel):
+        return os.path.join(self.root, *rel.split("/"))
+
+    def exists(self, rel):
+        return os.path.isfile(self.path(rel))
+
+    def text(self, rel):
+        if rel not in self.cache:
+            with open(self.path(rel), encoding="utf-8", errors="surrogateescape") as f:
+                self.cache[rel] = f.read()
+        return self.cache[rel]
+
+    def lines(self, rel):
+        return self.text(rel).split("\n")
+
+    def files(self, top, exts):
+        out = []
+        base = self.path(top)
+        if os.path.isfile(base):
+            return [top]
+        for d, dirs, fs in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if x not in ("node_modules", "__pycache__"))
+            for f in sorted(fs):
+                if exts is None or f.endswith(exts):
+                    out.append(os.path.relpath(os.path.join(d, f), self.root).replace(os.sep, "/"))
+        return sorted(out)
+
+
+def src(rel, line):
+    return "{}:{}".format(rel, line)
+
+
+def split_src(s):
+    if not isinstance(s, str) or ":" not in s:
+        return None, None
+    f, _, n = s.rpartition(":")
+    return (f, int(n)) if n.isdigit() else (None, None)
+
+
+def site_key(s):
+    f, n = split_src(s["src"])
+    return (f or "", n or 0, s.get("anchor", ""), s.get("name", ""))
+
+
+# ---------------------------------------------------------------- Perl
+
+def perl_code_lines(text):
+    """(line number, code) for the lines that are code: no full-line comments, no POD, nothing
+    after __END__/__DATA__."""
+    pod = False
+    for i, ln in enumerate(text.split("\n"), 1):
+        if re.match(r"^__(?:END|DATA)__\b", ln):
+            return
+        if re.match(r"^=[a-zA-Z]", ln):
+            pod = not ln.startswith("=cut")
+            continue
+        if pod or ln.lstrip().startswith("#"):
+            continue
+        yield i, ln
+
+
+def perl_sites(t, rel, part):
+    """Sites, dynamic sites, whole-environment sites and test-mode sites of one Perl file."""
+    sites, dyn, whole, tm = [], [], [], []
+    text = t.text(rel)
+    aliases = set()
+    for _, ln in perl_code_lines(text):
+        m = pat("helper", "test_alias").search(ln)
+        if m:
+            aliases.add(m.group(1))
+    alias_re = re.compile(r"\$(?:" + "|".join(sorted(aliases)) + r")\b") if aliases else None
+    is_skills_util = rel == SKILLS_UTIL
+    for i, ln in perl_code_lines(text):
+        at = src(rel, i)
+        keyed = set()
+        for m in pat("helper", "env_key").finditer(ln):
+            name = m.group(2) or m.group(3)
+            keyed.add(m.start())
+            before, after = ln[:m.start()], ln[m.end():]
+            use = "read"
+            if pat("helper", "write_local").search(before):
+                use = "local"
+            elif pat("helper", "write_delete").search(before):
+                use = "delete"
+            elif pat("helper", "write_assign").search(after):
+                use = "write"
+            sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": use})
+        for m in pat("helper", "env_family").finditer(ln):
+            keyed.add(m.start())
+            sites.append({"family": m.group(2), "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+        for m in pat("helper", "env_other").finditer(ln):
+            if m.start() not in keyed:
+                dyn.append({"part": part, "src": at, "anchor": ln[m.start():m.start() + 12].rstrip()})
+        sliced = set()
+        for m in pat("helper", "env_slice").finditer(ln):
+            sliced.add(m.start())
+            for name in m.group(1).split():
+                sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+        for m in pat("helper", "env_slice_other").finditer(ln):
+            if m.start() not in sliced:
+                dyn.append({"part": part, "src": at, "anchor": "@ENV{"})
+        for m in pat("helper", "env_whole").finditer(ln):
+            whole.append({"part": part, "src": at, "anchor": m.group(0)})
+        accs = [("accessor_env", None)]
+        if is_skills_util:
+            accs.append(("accessor_env_local", None))
+        if rel == RECORDER:
+            accs.append(("accessor_opt", OPTION_PREFIX))
+        for key, prefix in accs:
+            for m in pat("helper", key).finditer(ln):
+                if re.search(r"\bsub\s+(?:env|opt)\b", ln):
+                    continue
+                name = m.group(1) or m.group(2)
+                if not name:
+                    dyn.append({"part": part, "src": at, "anchor": m.group(0)})
+                    continue
+                sites.append({"name": (prefix or "") + name, "part": part, "src": at, "anchor": m.group(0),
+                              "use": "read"})
+        for m in pat("helper", "accessor_getenv").finditer(ln):
+            if re.search(r"\bsub\s+getenv\b", ln):
+                continue
+            name = m.group(1) or m.group(2)
+            if not name:
+                dyn.append({"part": part, "src": at, "anchor": m.group(0)})
+            else:
+                sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+        for m in pat("helper", "sh_c").finditer(ln):
+            for k in pat("helper", "sh_c_name").finditer(m.group(3)):
+                sites.append({"name": k.group(1), "part": part, "src": at, "anchor": k.group(0), "use": "read"})
+        for m in pat("helper", "glob_home").finditer(ln):
+            sites.append({"name": "HOME", "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+        for m in pat("helper", "use_env").finditer(ln):
+            if m.group(1) is None:
+                whole.append({"part": part, "src": at, "anchor": m.group(0)})
+            for name in (m.group(1) or "").split():
+                sites.append({"name": name.lstrip("$@"), "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+        for m in pat("helper", "child_env").finditer(ln):
+            for k in pat("helper", "child_env_key").finditer(m.group(1)):
+                sites.append({"name": k.group(1), "part": part, "src": at, "anchor": k.group(0), "use": "child"})
+        for m in pat("helper", "child_env_hash").finditer(ln):
+            sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(0), "use": "child"})
+        g = re.search(GUARD_RE, ln) or (alias_re.search(ln) if alias_re else None)
+        if g:
+            kind = None
+            if re.search(r"\bsub\s+test_mode\b", ln):
+                kind = "accessor"
+            elif pat("helper", "test_alias").search(ln):
+                kind = "alias"
+            tm.append({"part": part, "src": at, "anchor": g.group(0), "kind": kind})
+    return sites, dyn, whole, tm
+
+
+# ---------------------------------------------------------------- sh
+
+def sh_blank(lines):
+    """The template's lines with single-quoted text and comments blanked (a quote may span lines)."""
+    out, sq = [], False
+    for ln in lines:
+        s, i, dq, o = ln, 0, False, []
+        while i < len(s):
+            c = s[i]
+            if sq:
+                if c == "'":
+                    sq = False
+                o.append(" ")
+                i += 1
+                continue
+            if c == "\\" and i + 1 < len(s):
+                o.append(s[i:i + 2])
+                i += 2
+                continue
+            if c == "'" and not dq:
+                sq = True
+                o.append(" ")
+                i += 1
+                continue
+            if c == '"':
+                dq = not dq
+            if c == "#" and not dq and (i == 0 or s[i - 1] in " \t;"):
+                break
+            o.append(c)
+            i += 1
+        out.append("".join(o))
+    return out
+
+
+def sh_sites(t, rel):
+    raw = t.lines(rel)
+    code = sh_blank(raw)
+    sites, dyn, tm, lower_read, lower_set, whole = [], [], [], {}, set(), []
+    test_build = False
+    for i, (ln, c) in enumerate(zip(raw, code), 1):
+        if ln.strip() == "# @test-build-begin":
+            test_build = True
+            continue
+        if ln.strip() == "# @test-build-end":
+            test_build = False
+            continue
+        part = "shim-test-build" if test_build else "shim"
+        at = src(rel, i)
+        for key in ("local_assign", "local_for"):
+            for m in pat("shim", key).finditer(c):
+                lower_set.add(m.group(1))
+        for m in pat("shim", "local_read").finditer(c):
+            lower_set.update(m.group(1).split())
+        if pat("shim", "eval").search(c):
+            dyn.append({"part": part, "src": at, "anchor": c.strip()[:60].rstrip()})
+            continue
+        bodies = [q.group(1) for q in pat("shim", "quoted_code").finditer(ln)]
+        # a single-quoted `perl -e '...'` body is Perl: its $ENV{NAME} reads are the shim's
+        for q in pat("shim", "perl_e").finditer(ln):
+            for m in pat("helper", "env_key").finditer(q.group(1)):
+                sites.append({"name": m.group(2) or m.group(3), "part": part, "src": at, "anchor": m.group(0),
+                              "use": "read"})
+            for key in ("env_other", "env_whole", "env_slice_other"):
+                if pat("helper", key).search(q.group(1)) and not pat("helper", "env_key").search(q.group(1)):
+                    dyn.append({"part": part, "src": at, "anchor": "perl -e"})
+                    break
+        # awk's ENVIRON["NAME"] (in its single-quoted program) reads NAME; any other subscript is dynamic
+        for m in pat("shim", "awk_environ").finditer(ln):
+            if m.group(1):
+                sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+            else:
+                dyn.append({"part": part, "src": at, "anchor": "ENVIRON["})
+        for body in bodies:
+            for key in ("local_assign", "local_for"):
+                for m in pat("shim", key).finditer(body):
+                    lower_set.add(m.group(1))
+        seen = set()
+        for key, text in [(k, x) for k in ("read_brace", "read_bare") for x in [c] + bodies]:
+            for m in pat("shim", key).finditer(text):
+                if text is not c:
+                    name = m.group(1)
+                    if re.fullmatch(UPPER, name):
+                        sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+                    else:
+                        lower_read.setdefault(name, at)
+                    continue
+                name = m.group(1)
+                if (m.start(), name) in seen:
+                    continue
+                seen.add((m.start(), name))
+                if re.fullmatch(UPPER, name):
+                    use = "test" if re.match(r"\$\{" + name + r"\+set\}", c[m.start():]) else "read"
+                    sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": use})
+                else:
+                    lower_read.setdefault(name, at)
+        for m in pat("shim", "assign").finditer(c):
+            sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(1) + "=", "use": "write"})
+        for m in pat("shim", "export_unset").finditer(c):
+            for w in m.group(2).split():
+                if re.fullmatch(UPPER, w):
+                    sites.append({"name": w, "part": part, "src": at, "anchor": m.group(1) + " ", "use": m.group(1)})
+        g = re.search(GUARD_RE, c)
+        if g:
+            tm.append({"part": part, "src": at, "anchor": "STORE_TEST_MODE", "kind": None})
+        # `printenv NAME` reads NAME; env, printenv, `export -p` or set with no name print the whole environment
+        for m in pat("shim", "printenv").finditer(c):
+            sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(0).strip(), "use": "read"})
+        for m in pat("shim", "whole").finditer(c):
+            whole.append({"part": part, "src": at, "anchor": m.group(0).strip(" ;&|()`")})
+        for q in pat("shim", "dq_code").finditer(c):
+            for m in pat("shim", "dq_code_name").finditer(q.group(1)):
+                sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(0), "use": "read"})
+    unassigned = sorted((n, at) for n, at in lower_read.items() if n not in lower_set)
+    return sites, dyn, tm, unassigned, whole
+
+
+# ---------------------------------------------------------------- TypeScript, JSON, skills, tests
+
+def ts_sites(t):
+    sites, dyn, tm = [], [], []
+    for rel in t.files("plugin/hooks", (".ts",)):
+        for i, ln in enumerate(t.lines(rel), 1):
+            s = ln.lstrip()
+            if s.startswith("//") or s.startswith("*") or s.startswith("/*"):
+                continue
+            at = src(rel, i)
+            got = set()
+            for m in pat("mod", "env_get").finditer(ln):
+                got.add(m.start())
+                sites.append({"name": m.group(3), "part": "mod", "src": at, "anchor": m.group(0), "use": "read"})
+            for m in pat("mod", "env_other").finditer(ln):
+                if m.start() not in got:
+                    dyn.append({"part": "mod", "src": at, "anchor": ln[m.start():m.start() + 12].rstrip()})
+            for m in pat("mod", "child_env").finditer(ln):
+                if m.group(3) == "+":
+                    sites.append({"family": m.group(2), "part": "mod", "src": at, "anchor": m.group(0), "use": "child"})
+                else:
+                    sites.append({"name": m.group(2), "part": "mod", "src": at, "anchor": m.group(0), "use": "child"})
+            for m in pat("mod", "test_mode").finditer(ln):
+                tm.append({"part": "mod", "src": at, "anchor": m.group(0), "kind": None})
+                break
+    return sites, dyn, tm
+
+
+def subst_sites(t):
+    sites = []
+    files = [(HOOKS_JSON, "hooks")] + [(r, "skill") for r in t.files("plugin/skills", (".md",))]
+    for rel, part in files:
+        if not t.exists(rel):
+            continue
+        for i, ln in enumerate(t.lines(rel), 1):
+            for m in pat(part, "subst").finditer(ln):
+                sites.append({"name": m.group(1), "part": part, "src": src(rel, i), "anchor": m.group(0),
+                              "use": "read" if part == "hooks" else "subst"})
+    return sites
+
+
+def test_seams(t):
+    """{name: number of test files that name it}."""
+    out = {}
+    for top in ("tests/helper", "tests/fixtures", "tests/launcher"):
+        if not os.path.isdir(t.path(top)):
+            continue
+        for rel in t.files(top, None):
+            try:
+                text = t.text(rel)
+            except (OSError, UnicodeDecodeError):
+                continue
+            for n in set(pat("tests", "seam").findall(text)):
+                out[n] = out.get(n, 0) + 1
+    return out
+
+
+def option_keys(t):
+    with open(t.path(PLUGIN_JSON), encoding="utf-8") as f:
+        return sorted(OPTION_PREFIX + k.upper() for k in (json.load(f).get("userConfig") or {}))
+
+
+def shim_scrub(t):
+    """The names store_perl unsets and the names the recorder stash loop moves aside."""
+    unset, stash = None, None
+    for i, ln in enumerate(t.lines(LAUNCHER), 1):
+        m = re.match(r"\s*unset\s+(PERL\w*(?:\s+PERL\w*)*)\s*$", ln)
+        if m and unset is None:
+            unset = (sorted(m.group(1).split()), src(LAUNCHER, i))
+        m = re.match(r"\s*for\s+store_v\s+in\s+([A-Z0-9_ ]+);", ln)
+        if m and stash is None:
+            stash = (sorted(m.group(1).split()), src(LAUNCHER, i))
+    return unset, stash
+
+
+def option_rules(t):
+    """{'FILE_ONLY'|'NO_FLAG': (names, src)} from settings.pm and {'DEFAULTS': (names, src)} from
+    watch/ctx.pm, the names as CLAUDE_PLUGIN_OPTION_<KEY>; a list the source does not hold is absent."""
+    out = {}
+    if t.exists(SETTINGS):
+        for i, ln in enumerate(t.lines(SETTINGS), 1):
+            m = re.match(r"\s*our\s+%(FILE_ONLY|NO_FLAG)\s*=\s*map\s*\{\s*\$_\s*=>\s*1\s*\}\s*qw\(([^)]*)\)\s*;", ln)
+            if m and m.group(1) not in out:
+                out[m.group(1)] = (sorted(OPTION_PREFIX + k.upper() for k in m.group(2).split()), src(SETTINGS, i))
+    if t.exists(WATCH_CTX):
+        lines = t.lines(WATCH_CTX)
+        for i, ln in enumerate(lines, 1):
+            if not re.match(r"\s*my\s+%DEFAULTS\s*=\s*\(\s*$", ln):
+                continue
+            keys = []
+            for ln2 in lines[i:]:
+                if re.match(r"\s*\)\s*;", ln2):
+                    out["DEFAULTS"] = (sorted(OPTION_PREFIX + k.upper() for k in keys), src(WATCH_CTX, i))
+                    break
+                m = re.match(r"\s*(\w+)\s*=>", ln2)
+                if m:
+                    keys.append(m.group(1))
+            break
+        # a key the loop handles on its own and leaves with `next` before the env read takes no env
+        # value (0.1.11: protected_branches, protective as settings.pm %NO_FLAG)
+        if "DEFAULTS" in out:
+            skip = set()
+            for i, ln in enumerate(lines):
+                m = re.match(r"\s*if\s*\(\s*\$k\s+eq\s+'(\w+)'\s*\)\s*\{\s*$", ln)
+                if not m:
+                    continue
+                for ln2 in lines[i + 1:]:
+                    if re.match(r"\s*next\s*;", ln2):
+                        skip.add(OPTION_PREFIX + m.group(1).upper())
+                    if re.match(r"\s*\}", ln2):
+                        break
+            names, at = out["DEFAULTS"]
+            out["DEFAULTS"] = ([k for k in names if k not in skip], at)
+    return out
+
+
+# ---------------------------------------------------------------- scope of a test-mode guard
+
+def perl_strip(ln):
+    """A Perl line, same length, with quoted text blanked (a hash key `{'X'}` is kept), escapes
+    blanked and a trailing comment cut, so braces and test-mode tests are code only."""
+    o, i, q = [], 0, None
+    while i < len(ln):
+        c = ln[i]
+        if c == "\\" and i + 1 < len(ln):
+            o.append("  ")
+            i += 2
+            continue
+        if q:
+            if c == q:
+                q = None
+                o.append(c)
+            else:
+                o.append(" ")
+            i += 1
+            continue
+        if c in "'\"":
+            if re.search(r"\{\s*$", ln[:i]):
+                j = ln.find(c, i + 1)
+                if j > 0:
+                    o.append(ln[i:j + 1])
+                    i = j + 1
+                    continue
+            q = c
+            o.append(c)
+            i += 1
+            continue
+        if c == "#" and (i == 0 or ln[i - 1] in " \t;"):
+            o.append(" " * (len(ln) - i))
+            break
+        o.append(c)
+        i += 1
+    return "".join(o)
+
+
+SUB_RE = re.compile(r"^\s*sub\s+\w+")
+
+
+class PerlFile:
+    """A Perl file's code lines (stripped), the brace depth at the start of each, and its
+    test-mode aliases ({line: name})."""
+
+    def __init__(self, t, rel):
+        raw = t.lines(rel)
+        self.raw = raw
+        self.code = [""] * len(raw)
+        for i, ln in perl_code_lines(t.text(rel)):
+            self.code[i - 1] = perl_strip(ln)
+        self.depth = []
+        d = 0
+        for c in self.code:
+            self.depth.append(d)
+            d += c.count("{") - c.count("}")
+        self.aliases = {}
+        for i, ln in perl_code_lines(t.text(rel)):
+            m = pat("helper", "test_alias").search(ln)
+            if m:
+                self.aliases[i] = m.group(1)
+
+    def walk(self, a, b, col, floor, start):
+        """False when the depth, counted from `start` after line a, drops below floor before
+        column col of line b."""
+        d = start
+        for k in range(a + 1, b + 1):
+            text = self.code[k - 1][:col] if k == b else self.code[k - 1]
+            for c in text:
+                d += 1 if c == "{" else -1 if c == "}" else 0
+                if d < floor:
+                    return False
+        return True
+
+    def subs_between(self, a, b):
+        """A `sub` line after the earlier of a and b, up to and including the later one."""
+        return any(SUB_RE.match(self.code[k - 1]) for k in range(min(a, b) + 1, max(a, b) + 1))
+
+    def alias_names(self, line):
+        """The aliases in scope at line: defined before it at file scope, or in the same sub."""
+        out = set()
+        for a, name in self.aliases.items():
+            if a >= line:
+                continue
+            if self.depth[a - 1] == 0 or (not self.subs_between(a, line) and
+                                           self.walk(a, line, len(self.code[line - 1]), self.depth[a - 1],
+                                                     self.depth[a - 1] + self.code[a - 1].count("{")
+                                                     - self.code[a - 1].count("}"))):
+                out.add(name)
+        return out
+
+    def test_at(self, line, upto=None):
+        """The first positive test-mode test on the line (before column upto), or None: a TM_UNIT
+        (or alias) in code, not negated (`!`, `not`), not compared with anything but 1 (`== 0`,
+        `eq ''`, `ne '1'` are refused), and with no `||`, `//`, `or` or `xor` beside it at its own
+        level or around it (so the condition cannot hold outside test mode)."""
+        c = self.code[line - 1][:upto]
+        raw = self.raw[line - 1][:upto] if line - 1 < len(self.raw) else c
+        names = self.alias_names(line)
+        rx = TM_UNIT + ("|" + "|".join(r"\$" + n + r"\b" for n in sorted(names)) if names else "")
+        for m in re.finditer(rx, raw):
+            a, b = m.start(), m.end()
+            if a >= len(c) or c[a] != raw[a]:
+                continue   # inside quoted text or a comment
+            before = re.sub(r"[(\s]*$", "", c[:a])
+            if before.endswith("!") or re.search(r"\bnot$", before):
+                continue
+            if CMP_AFTER.match(raw, b) or re.match(r"[^;&{]*?(?:\bne\b|!=)", c[b:]):
+                continue
+            if alternative_around(c, a, b):
+                continue
+            return m
+        return None
+
+
+# A positive test-mode test, as one unit: test_mode() (optionally `== 1`), testgate::on() (the one
+# gate since 0.1.17: STORE_TEST_MODE=1 and the test-stage marker, lib/testgate.pm), the
+# `($ENV{STORE_TEST_MODE} // '') eq '1'` spellings, a bare $ENV{STORE_TEST_MODE} truth test,
+# or a test-mode alias (added per line).
+TM_UNIT = (r"[\w:]*\btest_mode\(\)(?:\s*==\s*1\b)?"
+           r"|\btestgate::on\(\)"
+           r"|\(\s*\$ENV\{\s*['\"]?STORE_TEST_MODE['\"]?\s*\}\s*(?://|\|\|)\s*(?:''|\"\"|q\(\))\s*\)\s*eq\s*(?:'1'|\"1\"|q\(1\))"
+           r"|\$ENV\{\s*['\"]?STORE_TEST_MODE['\"]?\s*\}\s*eq\s*(?:'1'|\"1\")"
+           r"|\$ENV\{\s*['\"]?STORE_TEST_MODE['\"]?\s*\}(?!\s*(?://|\|\||eq\b|ne\b|==|!=))")
+CMP_AFTER = re.compile(r"\s*(?:==|!=|<=?|>=?|\beq\b|\bne\b|\blt\b|\bgt\b|\ble\b|\bge\b|<=>|\bcmp\b)")
+WORD_AT = re.compile(r"[A-Za-z_]\w*")
+
+
+def _word_start(code, i):
+    c = code[i]
+    return (c.isalpha() or c == "_") and (i == 0 or not (code[i - 1].isalnum() or code[i - 1] in "_$@%&:"))
+
+
+def _negated_group_holds(code, a, b, rc):
+    """True when the test at a..b opens a negated group, `!(` or `not (` right before it, and the
+    read at rc (after b) is inside that group and reached from the test through `&&` only
+    (_guards_after): the read is then evaluated only when the test holds."""
+    m = re.search(r"(?:!|\bnot)\s*\(\s*$", code[:a])
+    if not m or rc < b:
+        return False
+    d = 0
+    for i in range(code.rfind("(", 0, a), len(code)):
+        c = code[i]
+        if c in "([{":
+            d += 1
+        elif c in ")]}":
+            d -= 1
+            if d == 0:
+                return rc < i and _guards_after(code, b, rc, False)
+    return False
+
+
+def _guards_after(code, b, rc, unless_block):
+    """A test unit ending at b guards the read at column rc (b <= rc) of the same line: the read
+    is reached from the test only through `&&`/`and` (at any depth), the `?` branch of a `?:`
+    whose condition holds the test, or the block of an `if (...)` whose condition holds it. Never
+    across `||`, `or`, `//` or `xor` at the test's level or outside it, the `:` branch, `;`, `,`,
+    `else`/`elsif`, or into the block of an `unless (...)`."""
+    d, block, i = 0, None, b
+    while i < rc:
+        c = code[i]
+        if block is not None:
+            if c in "([{":
+                d += 1
+            elif c in ")]}":
+                d -= 1
+                if d < block:
+                    block = None
+            i += 1
+            continue
+        two = code[i:i + 2]
+        if two in ("||", "//"):
+            if d <= 0:
+                return False
+            i += 2
+            continue
+        if two in ("&&", "::", "=>", "=~", "!~", "->"):
+            i += 2
+            continue
+        if c in "([{":
+            if c == "{" and d < 0:
+                if unless_block:
+                    return False
+                block = d + 1
+            d += 1
+        elif c in ")]}":
+            d -= 1
+        elif c == ":" and d <= 0:
+            return False
+        elif c in ";," and d <= 0:
+            return False
+        elif _word_start(code, i):
+            w = WORD_AT.match(code, i).group(0)
+            if d <= 0 and w in ("or", "xor", "else", "elsif", "unless", "if"):
+                return False
+            i += len(w)
+            continue
+        i += 1
+    return True
+
+
+def alternative_around(code, a, b):
+    """True when the test unit code[a:b] has an `||`, `//`, `or` or `xor` beside it at its own
+    level or at a level around it, within its condition (left up to `if`/`unless`/`elsif`/
+    `while`/`until`, `;` or a brace; right up to `;` or a brace): the condition may then hold
+    outside test mode. A sibling group (`(...)` next to the unit) is skipped."""
+    d, i = 0, a - 1
+    while i >= 0:
+        c = code[i]
+        if c in ")]":
+            d += 1
+        elif c in "([":
+            d = max(0, d - 1)
+        elif c in "{};" and d == 0:
+            break
+        elif d == 0:
+            if code[max(0, i - 1):i + 1] in ("||", "//"):
+                return True
+            if (c.isalpha() or c == "_") and (i + 1 >= len(code) or not (code[i + 1].isalnum() or code[i + 1] == "_")):
+                k = i
+                while k > 0 and (code[k - 1].isalnum() or code[k - 1] == "_"):
+                    k -= 1
+                w = code[k:i + 1]
+                if k == 0 or code[k - 1] not in "$@%&:>":
+                    if w in ("or", "xor"):
+                        return True
+                    if w in ("if", "unless", "elsif", "while", "until"):
+                        break
+                i = k
+        i -= 1
+    d, i = 0, b
+    while i < len(code):
+        c = code[i]
+        if c in "([":
+            d += 1
+        elif c in ")]":
+            d = max(0, d - 1)
+        elif c in "{};" and d == 0:
+            break
+        elif d == 0:
+            if code[i:i + 2] in ("||", "//"):
+                return True
+            if _word_start(code, i):
+                w = WORD_AT.match(code, i).group(0)
+                if w in ("or", "xor"):
+                    return True
+                i += len(w)
+                continue
+        i += 1
+    return False
+
+
+def _modifier_before(code, rc, a, b=None):
+    """The read at column rc is in a statement whose `if` modifier (not `unless`) holds the test
+    unit starting at a (rc < a): an `if` at the statement's level after the read, then only
+    `&&`/`and` terms up to the test, and no `||`, `//`, `or` or `xor` after it up to the
+    statement's end (b: the unit's end)."""
+    if b is not None and alternative_around(code, a, b):
+        return False
+    d, i, seen_if = 0, rc, False
+    while i < a:
+        two = code[i:i + 2]
+        if two in ("::", "=>", "->", "=~", "!~", "&&"):
+            i += 2
+            continue
+        if two in ("||", "//") and seen_if and d <= 0:
+            return False
+        c = code[i]
+        if c in "([{":
+            d += 1
+        elif c in ")]}":
+            d -= 1
+        elif c == ";" and d <= 0:
+            return False
+        elif c in "?:," and seen_if and d <= 0:
+            return False
+        elif _word_start(code, i):
+            w = WORD_AT.match(code, i).group(0)
+            if d <= 0 and w == "if":
+                seen_if = True
+            elif d <= 0 and w in ("unless", "or", "xor"):
+                return False
+            i += len(w)
+            continue
+        i += 1
+    return seen_if
+
+
+def perl_own_line_guard(pf, raw, line, rc):
+    """True when the read at column rc of `line` (raw: the source line) is guarded by a positive
+    test-mode test on the same line (see _guards_after and _modifier_before)."""
+    code = pf.code[line - 1]
+    names = pf.alias_names(line)
+    rx = TM_UNIT + ("|" + "|".join(r"\$" + n + r"\b" for n in sorted(names)) if names else "")
+    for m in re.finditer(rx, raw):
+        a, b = m.start(), m.end()
+        if a >= len(code) or code[a] != raw[a]:
+            continue   # inside quoted text or a comment
+        before = re.sub(r"[(\s]*$", "", code[:a])
+        if before.endswith("!") or re.search(r"\bnot$", before):
+            # `!(<test> && <read> ...)`: the read is still evaluated only when the test holds (main.pl's
+            # `!($TEST && ($ENV{STORE_TEST_LAZY} || '') eq 'full')`); a `!` on the test itself never guards
+            if a < rc < b or not _negated_group_holds(code, a, b, rc):
+                continue
+            return True
+        if not re.search(r"(?:==\s*1|eq\s*(?:'1'|\"1\"|q\(1\)))$", m.group(0)) and CMP_AFTER.match(code, b):
+            continue   # test_mode() == 0, $tm eq '' and the like
+        if a < rc:
+            if rc < b:
+                continue
+            unless_block = re.search(r"\bunless\s*\(+\s*$", code[:a]) is not None
+            if _guards_after(code, b, rc, unless_block):
+                return True
+        elif _modifier_before(code, rc, a, b):
+            return True
+    return False
+
+
+# the shim's positive test: STORE_TEST_MODE itself, or (0.1.17) store_test, which the shim sets from it and the
+# test-stage marker
+SH_TM_POS = re.compile(r"\[\s*\"?(?:\$\{STORE_TEST_MODE-?\}|\$store_test)\"?\s*=\s*\"?1\"?\s*\]")
+
+
+def sh_own_line_guard(c, rc):
+    """The read at column rc of the blanked shim line c is guarded on its own line: after
+    `[ "${STORE_TEST_MODE-}" = 1 ] &&` with only `&&` (no `||`, `;`, `|`) between; in the
+    condition or the then-part (before any else/elif/fi) of an `if` whose condition holds that
+    positive test joined by `&&` only; or in the word of a `case ${STORE_TEST_MODE-}:... in`."""
+    mc = re.match(r"\s*case\s+\"?(?:\$\{STORE_TEST_MODE-?\}|\$store_test)\"?:", c)
+    if mc and rc >= mc.end() and re.search(r"\bin\b", c[rc:]):
+        return True
+    mi = re.match(r"\s*(?:el)?if\s+(.*?);\s*then\b", c)
+    if mi and not mi.group(1).lstrip().startswith("!") and "||" not in mi.group(1):
+        tp = SH_TM_POS.search(c, mi.start(1), mi.end(1))
+        if tp and rc >= tp.end():
+            if rc < mi.end(1):
+                return True
+            if rc >= mi.end() and not any(w in ("else", "elif", "fi") for w in sh_words(c[mi.end():rc])):
+                return True
+    for tp in SH_TM_POS.finditer(c):
+        if tp.end() <= rc:
+            seg = c[tp.end():rc]
+            if "&&" in seg and not re.search(r"\|\||(?<!\|)\|(?!\|)|;", seg):
+                return True
+    return False
+
+
+def mod_guard_scope(lines, g, r, anchor):
+    """None when the mod's line g opens a test-stage test that holds the read at line r: the
+    expression `(await testStage(<the STORE_TEST_MODE read>, ...)) ? <read> : ...` (deps.ts, 0.1.17:
+    STORE_TEST_MODE=1 and the plugin root's .store-test-stage marker), spread over lines g to r at
+    most 4 lines apart, with the read in the condition's true branch; else why not."""
+    if not 0 <= r - g <= 4:
+        return "line {} is more than 4 lines before the read at {}".format(g, r)
+    text = "\n".join(lines[g - 1:r])
+    m = re.search(r"\(\s*await\s+testStage\(\s*await\s+get\(\(\)\s*=>\s*\$\.env\.get\('STORE_TEST_MODE'\)\)", text)
+    if not m:
+        return "line {} opens no `(await testStage(... STORE_TEST_MODE ...))` test".format(g)
+    rest = text[m.end():]
+    q = rest.find("?")
+    a = rest.find(anchor) if anchor else -1
+    colon = rest.find(":", q + 1) if q >= 0 else -1
+    if q < 0 or a < 0 or not q < a or (0 <= colon < a and not rest[q + 1:a].count("(") > rest[q + 1:a].count(")")):
+        return "the read at line {} is not in the true branch of line {}'s test-stage test".format(r, g)
+    return None
+
+
+def perl_guard_scope(pf, g, r, col):
+    """None when guard line g holds the read at line r (column col), else why not."""
+    G = pf.code[g - 1]
+    if g in pf.aliases:
+        return "line {} defines a test-mode alias; use the alias on the read's line instead".format(g)
+    if not pf.test_at(g):
+        return ("line {} has no positive test-mode test that holds alone (outside quoted text, not negated, not "
+                "compared with anything but 1, no `||`, `//`, `or` or `xor` beside it)".format(g))
+    if pf.subs_between(g, r):
+        return "the guard and the read are in different subs"
+    if g > r:
+        for k in range(r, g):
+            if re.search(r"[;{]\s*$|^\s*\}\s*$", pf.code[k - 1]):
+                return "line {} is not in the statement that holds the read".format(g)
+        if not re.search(r"\bif\b", G) or not G.rstrip().endswith(";"):
+            return "line {} is not an `if <test>;` modifier of the read's statement".format(g)
+        return None
+    net = G.count("{") - G.count("}")
+    if re.search(r"\b(?:if|elsif)\s*\(", G) and net > 0:
+        if not pf.walk(g, r, col, 1, net):
+            return "the read is outside the `if` block that line {} opens".format(g)
+        return None
+    if re.search(r"\b(?:return|die|next|last|exit)\b", G) and re.search(r"\bunless\b", G) and G.rstrip().endswith(";"):
+        if not pf.walk(g, r, col, 0, 0):
+            return "the read is outside the block where line {} leaves unless test mode".format(g)
+        return None
+    if g < r and ternary_then(pf, g, r, col):
+        return None
+    return ("line {} neither opens an `if` block on test mode, leaves its block `unless` test mode, nor is the "
+            "condition of a `?:` whose `?` branch holds the read".format(g))
+
+
+def ternary_then(pf, g, r, col):
+    """True when the read at line r (column col) sits in the `?` branch of a `?:` whose condition
+    is line g's positive test-mode test (with `&&` only beside it, which test_at() holds), in one
+    statement: `my $x = (test_mode() && ...)` on line g and `? $ENV{X} : default` after it (the
+    release's sweep.pm budget). The `?` is the first one at the depth where the test's own
+    parentheses have closed; between it and the read no `:` at that depth (a `::` is a package
+    separator) and no `;`."""
+    m = pf.test_at(g)
+    if m is None:
+        return False
+    for k in range(g, r):
+        if re.search(r"[;{]\s*$|^\s*\}\s*$", pf.code[k - 1]):
+            return False
+    text = pf.code[g - 1][m.end():] + "\n" + "".join(pf.code[k - 1] + "\n" for k in range(g + 1, r)) + pf.code[r - 1][:col]
+    d, low, q = 0, 0, None
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c in "([{":
+            d += 1
+        elif c in ")]}":
+            d -= 1
+            low = min(low, d)
+        elif c == ";":
+            return False
+        elif q is None and c == "?" and d <= low and text[i - 1:i] != "(":
+            q = d
+        elif q is not None and c == ":" and d <= q:
+            if text[i:i + 2] == "::" or text[i - 1:i] == ":":
+                i += 2 if text[i:i + 2] == "::" else 1
+                continue
+            return False
+        i += 1
+    return q is not None and d >= q
+
+
+def via_scope(t, pf, g, gsrc, r, via, files):
+    """None when the read at line r sits in `sub <via>` and every call of `<via>(` in the helper's
+    files is on guard line g (gsrc), guarded there by a positive test on that line; else why not."""
+    k = r
+    while k > 0 and not SUB_RE.match(pf.code[k - 1]):
+        k -= 1
+    m = SUB_RE.match(pf.code[k - 1]) if k else None
+    if not m or not re.match(r"\s*sub\s+" + re.escape(via) + r"\b", pf.code[k - 1]):
+        return "the read is not in sub {}".format(via)
+    call = re.compile(r"(?<![\w:$&])(?:[\w:]*::)?" + re.escape(via) + r"\s*\(")
+    raw = pf.raw[g - 1]
+    cm = call.search(pf.code[g - 1])
+    if not cm or not perl_own_line_guard(pf, raw, g, cm.start()):
+        return "line {} does not call {} under a positive test-mode test on that line".format(g, via)
+    for rel in files:
+        for i, ln in perl_code_lines(t.text(rel)):
+            code = perl_strip(ln)
+            if re.match(r"\s*sub\s+" + re.escape(via) + r"\b", code):
+                continue
+            if call.search(code) and "{}:{}".format(rel, i) != gsrc:
+                return "{} is also called at {}:{}".format(via, rel, i)
+    return None
+
+
+SH_WORD = re.compile(r"(?<![\w$./{-])(if|case|fi|esac|else|elif)(?![\w-])")
+
+
+def sh_words(c):
+    return [m.group(1) for m in SH_WORD.finditer(re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', c))]
+
+
+def sh_guard_scope(code, g, r, col):
+    """code: sh_blank lines. None when guard line g holds the read at line r, else why not."""
+    G = code[g - 1]
+    if not re.search(GUARD_RE, G):
+        return "line {} does not test test mode".format(g)
+    mi = re.match(r"\s*(?:el)?if\s+(.*?);\s*then\b", G)
+    mc = re.match(r"\s*case\s+(\S*(?:STORE_TEST_MODE|\$store_test)\S*)\s+in\b", G)
+    if mi:
+        if mi.group(1).lstrip().startswith("!") or not re.search(r"\"?(?:\$\{STORE_TEST_MODE-?\}|\$store_test)\"?\s*=\s*1\b", mi.group(1)):
+            return "line {}'s `if` is not a positive test of STORE_TEST_MODE = 1".format(g)
+        rest = G[mi.end():]
+    elif mc:
+        rest = G[mc.end():]
+    else:
+        return "line {} opens neither an `if` nor a `case` on test mode".format(g)
+    if r <= g:
+        return "the read is not after line {}".format(g)
+    d, arm = 1, None
+    for w in sh_words(rest):
+        if w in ("else", "elif") and d == 1 and mi:
+            return "line {}'s `if` reaches its `else`/`elif` on the same line".format(g)
+        d += 1 if w in ("if", "case") else -1 if w in ("fi", "esac") else 0
+        if d < 1:
+            return "line {} closes the block it opens on the same line".format(g)
+    for k in range(g + 1, r + 1):
+        c = code[k - 1][:col] if k == r else code[k - 1]
+        if mc and d == 1:
+            ma = re.match(r"\s*\(?([^\s()][^()]*)\)", c)
+            if ma:
+                arm = ma.group(1)
+        for w in sh_words(c):
+            if w in ("else", "elif") and d == 1 and mi:
+                return "the read is past the `else`/`elif` of the `if` on line {}".format(g)
+            d += 1 if w in ("if", "case") else -1 if w in ("fi", "esac") else 0
+            if d < 1:
+                return "the read is outside the block that line {} opens".format(g)
+    if mc and (arm is None or any(not p.strip().startswith("1") for p in arm.split("|"))):
+        return "the read's `case` arm ({}) is not a test-mode arm (patterns starting with `1`)".format(arm)
+    return None
+
+
+# ---------------------------------------------------------------- extract
+
+def extract(t):
+    sites, dyn, whole, tm = [], [], [], []
+    perl_files = [(r, "helper") for r in t.files("plugin/helper", (".pl", ".pm"))] + [(RECORDER, "recorder")]
+    for rel, part in perl_files:
+        s, d, w, m = perl_sites(t, rel, part)
+        sites += s
+        dyn += d
+        whole += w
+        tm += m
+    s, d, m, unassigned, w = sh_sites(t, LAUNCHER)
+    sites += s
+    dyn += d
+    tm += m
+    whole += w
+    s, d, m = ts_sites(t)
+    sites += s
+    dyn += d
+    tm += m
+    sites += subst_sites(t)
+    uniq, seen = [], set()
+    for x in sites:
+        k = (x.get("name"), x.get("family"), x["src"], x["anchor"], x["use"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(x)
+    dyn_u, seen_d = [], set()
+    for x in dyn:
+        if x["src"] not in seen_d:
+            seen_d.add(x["src"])
+            dyn_u.append(x)
+    dyn = dyn_u
+    seen_tm, tm_u = set(), []
+    for x in tm:
+        if x["src"] not in seen_tm:
+            seen_tm.add(x["src"])
+            tm_u.append(x)
+    return {"sites": sorted(uniq, key=site_key), "dynamic": sorted(dyn, key=site_key),
+            "whole_env": sorted(whole, key=site_key), "test_mode": sorted(tm_u, key=site_key),
+            "sh_unassigned": unassigned, "tests": test_seams(t), "option_keys": option_keys(t),
+            "scrub": shim_scrub(t), "options": option_rules(t)}
+
+
+def static_json(st):
+    by = {}
+    fam = {}
+    for s in st["sites"]:
+        e = {k: s[k] for k in ("part", "src", "anchor", "use")}
+        if "family" in s:
+            fam.setdefault(s["family"], []).append(e)
+        else:
+            by.setdefault(s["name"], []).append(e)
+    for n in st["tests"]:
+        by.setdefault(n, [])
+    return {"vars": by, "families": fam, "dynamic": st["dynamic"], "whole_env": st["whole_env"],
+            "test_mode": st["test_mode"], "tests": st["tests"], "option_keys": st["option_keys"]}
+
+
+# ---------------------------------------------------------------- write form
+
+def dump(v, indent=0, width=140):
+    """JSON with short arrays and objects on one line, so the file reads as a table."""
+    one = json.dumps(v, ensure_ascii=False)
+    if not isinstance(v, (dict, list)) or len(one) + indent <= width or not v:
+        return one
+    pad = " " * (indent + 2)
+    if isinstance(v, list):
+        return "[\n" + ",\n".join(pad + dump(x, indent + 2, width) for x in v) + "\n" + " " * indent + "]"
+    return "{\n" + ",\n".join(pad + json.dumps(k, ensure_ascii=False) + ": " + dump(x, indent + 2, width)
+                              for k, x in v.items()) + "\n" + " " * indent + "}"
+
+
+VAR_HAND = ("group", "meaning", "from", "test_only", "test_mode", "seam", "scrubbed", "unread", "ungated", "implicit", "readers",
+            "guards", "effects", "native", "notes")
+VAR_STATIC = ("sites", "tests_using")
+
+
+def by_src(lst):
+    return sorted(lst or [], key=lambda e: (split_src(e.get("site") or e.get("src"))[0] or "",
+                                            split_src(e.get("site") or e.get("src"))[1] or 0, e.get("anchor") or ""))
+
+
+def write_form(doc, st, root=None):
+    """doc (env.json as written: its brand tokens not filled) with its static part replaced by st's
+    (the hand-written part kept). With root, the names the scan gives are first written as the
+    brand's tokens (contract_cite BRAND: XXX_LAUNCH as {{BRAND}}_LAUNCH), so a variable keeps its
+    hand-written fields and its place in the sorted form in BT-02's renamed copy too."""
+    doc = json.loads(json.dumps(doc))
+    sj = static_json(st)
+    if root is not None:
+        sj = json.loads(contract_cite.neutral_brand(root, json.dumps(sj)))
+    out = {"format": FORMAT, "about": doc.get("about"), "scan": SCAN}
+    tests = sj["tests"]
+    vars_old = doc.get("vars") or {}
+    names = sorted(set(vars_old) | set(sj["vars"]))
+    vs = {}
+    for n in names:
+        old = vars_old.get(n) or {}
+        e = {}
+        for k in VAR_HAND:
+            if k in old:
+                e[k] = old[k]
+            elif k in ("group", "meaning", "from", "test_only"):
+                e[k] = None
+        for k in ("implicit", "readers", "guards", "effects"):
+            if k in e and isinstance(e[k], list):
+                e[k] = by_src(e[k])
+        for k, v in old.items():
+            if k not in e and k not in VAR_STATIC:
+                e[k] = v
+        e["sites"] = sj["vars"].get(n, [])
+        if n in tests:
+            e["tests_using"] = tests[n]
+        vs[n] = e
+    fams_old = doc.get("families") or {}
+    fams = {}
+    for f in sorted(set(fams_old) | set(sj["families"])):
+        old = dict(fams_old.get(f) or {})
+        e = {"meaning": old.pop("meaning", None), "from": old.pop("from", None)}
+        if f == OPTION_PREFIX:
+            e["keys_from"] = PLUGIN_JSON + " userConfig, upper-cased"
+            e["keys"] = sj["option_keys"]
+            old.pop("keys_from", None)
+            old.pop("keys", None)
+            opt = st["options"]
+            for field, lists in (("env_ignored", (("file_only", "FILE_ONLY", "%FILE_ONLY"), ("no_flag", "NO_FLAG", "%NO_FLAG"))),
+                                 ("env_fallback", (("keys", "DEFAULTS", "%DEFAULTS"),))):
+                h = dict(old.pop(field, None) or {})
+                x = {}
+                for key, rule, label in lists:
+                    got = opt.get(rule)
+                    x[key + "_from"] = "{} {}".format(got[1], label) if got else None
+                    x[key] = got[0] if got else []
+                    h.pop(key + "_from", None)
+                    h.pop(key, None)
+                x.update(h)
+                e[field] = x
+        elif "keys" in old:
+            e["keys"] = old.pop("keys")
+        e.update({k: v for k, v in old.items() if k != "sites"})
+        e["sites"] = sj["families"].get(f, [])
+        fams[f] = e
+    seams = {"switch": "STORE_TEST_MODE",
+             "test_only": sorted(n for n, e in vs.items() if e.get("test_only") is True and not e.get("unread")),
+             "partly": sorted(n for n, e in vs.items() if e.get("test_only") == "partly"),
+             "ungated": sorted(n for n, e in vs.items() if e.get("ungated")),
+             "unread": sorted(n for n, e in vs.items() if e.get("test_only") in (True, "partly") and e.get("unread")),
+             "effects": len((vs.get("STORE_TEST_MODE") or {}).get("effects") or [])}
+    out["rules"] = doc.get("rules") or []
+    out["seams"] = seams
+    out["families"] = fams
+    out["dynamic"] = by_src(doc.get("dynamic"))
+    out["whole_env"] = by_src(doc.get("whole_env"))
+    out["vars"] = vs
+    out.update({k: v for k, v in doc.items() if k not in TOP_KEYS[:-1]})
+    return out
+
+
+# ---------------------------------------------------------------- check
+
+def loop_names_at(t, at):
+    """([names], src) of the literal loop list a line sits in: the shim's `for v in A B C; do` (no
+    `done` between) or Perl's `for my $k (qw(A B C))` / `for (qw(...))` a few lines up; None when
+    there is none."""
+    f, n = split_src(at)
+    if not f or not t.exists(f):
+        return None
+    lines = t.lines(f)
+    for k in range(n, max(0, n - 8), -1):
+        ln = lines[k - 1]
+        if f == LAUNCHER:
+            if k < n and re.match(r"\s*done\b", ln):
+                return None
+            m = re.match(r"\s*for\s+[a-z_]\w*\s+in\s+([A-Za-z0-9_ ]+);\s*do\b", ln)
+        else:
+            m = re.search(r"\bfor(?:each)?\s+(?:my\s+\$\w+\s*)?\(\s*qw\s*[(\[]([^)\]]*)[)\]]\s*\)", ln)
+        if m:
+            return m.group(1).split(), src(f, k)
+    return None
+
+
+def check_anchor(t, s, anchor, what, problems):
+    f, n = split_src(s)
+    if f is None:
+        problems.append("SRC BAD {}: {!r} is not <path>:<line>".format(what, s))
+        return None
+    if not t.exists(f):
+        problems.append("SRC GONE {}: {} does not exist".format(what, f))
+        return None
+    lines = t.lines(f)
+    if not 1 <= n <= len(lines):
+        problems.append("SRC GONE {}: {} has no line {}".format(what, f, n))
+        return None
+    if not isinstance(anchor, str) or anchor == "":
+        problems.append("ANCHOR MISSING {}: {} needs an anchor".format(what, s))
+        return lines[n - 1]
+    if anchor not in lines[n - 1]:
+        problems.append("ANCHOR MOVED {}: {} does not hold {!r}".format(what, s, anchor))
+    return lines[n - 1]
+
+
+def text_ok(v):
+    return isinstance(v, str) and v.strip() != ""
+
+
+SEAM_KINDS = ("iso-time", "pid-lstart", "flag-1", "literal", "digits", "absolute-path", "text")
+
+
+def seam_kind(t, name, reads):
+    """The value form a seam's reads take, from the read lines (first that holds): `iso-time` (the
+    value goes to parse_iso or iso_to_epoch), `pid-lstart` (matched with `(\\d+):(.*)`), `flag-1`
+    (compared with 1: `eq '1'`, `eq q(1)`, sh `= 1`), `literal` (compared with another literal),
+    `digits` (matched with a digits-only pattern), `absolute-path` (matched with `\\A/` or a sh
+    `/*)` case arm), else `text`."""
+    lines = []
+    for s in reads:
+        f, n = split_src(s["src"])
+        if f and t.exists(f):
+            lines.append(t.lines(f)[n - 1])
+    v = r"(?:\$ENV\{\s*['\"]?" + name + r"['\"]?\s*\}|\$\{?" + name + r"\b)"
+    # the value as the line reads it: `$ENV{X}`, `($ENV{X} // '')`, `($ENV{X} || '')`
+    vx = r"\(?\s*" + v + r"\s*(?:(?://|\|\|)\s*(?:''|\"\"|q\(\))\s*)?\)?\s*"
+    tests = (
+        ("iso-time", r"\b(?:parse_iso|iso_to_epoch)\s*\(\s*" + v),
+        ("pid-lstart", vx + r"=~\s*/(?:\^|\\A)\((?:\\d|\[0-9\])\+\):\(\.\*\)"),
+        ("flag-1", vx + r"eq\s*(?:'1'|\"1\"|q\(1\))|\"\$\{" + name + r"-?\}\"\s*=\s*1\b"),
+        ("literal", vx + r"eq\s*'[^']+'"),
+        ("digits", vx + r"=~\s*/\\A(?:\\d|\[1-9\]\[0-9\]\{0,\d+\}|\[0-9\])\+?\\z/"),
+        ("absolute-path", vx + r"=~\s*m\{\\A/\}|case\s+\$\{" + name + r"-?\}\s+in\s+/\*\)"),
+    )
+    for kind, rx in tests:
+        if any(re.search(rx, ln) for ln in lines):
+            return kind
+    return "text"
+
+
+def implicit_lines(t, tops, rx):
+    """[(file, line)] of the code lines under tops that rx matches: Perl code lines (no comments,
+    POD or __END__ part; matched outside quoted text where the pattern starts with a code word)
+    and the shim's lines with single-quoted text and comments blanked."""
+    out = []
+    r = re.compile(rx) if isinstance(rx, str) else None
+    for top in tops:
+        if top == LAUNCHER:
+            if t.exists(LAUNCHER):
+                for i, c in enumerate(sh_blank(t.lines(LAUNCHER)), 1):
+                    if r.search(c):
+                        out.append((LAUNCHER, i))
+            continue
+        files = [top] if top.endswith(".pl") and t.exists(top) else t.files(top, (".pl", ".pm")) if os.path.isdir(t.path(top)) else []
+        for rel in files:
+            if r is None:
+                out += [(rel, i) for i in rx(t.text(rel))]
+                continue
+            for i, ln in perl_code_lines(t.text(rel)):
+                if r.search(ln):
+                    out.append((rel, i))
+    return out
+
+
+def var_group_choices(n):
+    """The groups a variable's name allows: STORE_RECORD_* store-record, STORE_* store-switch,
+    store-seam or store-internal, CLAUDE_PLUGIN_OPTION_* plugin-option, other CLAUDE* claude,
+    PERL* perl, GIT_* child, anything else system or windows."""
+    if n.startswith("STORE_RECORD_"):
+        return ("store-record",)
+    if n.startswith("STORE_"):
+        return ("store-switch", "store-seam", "store-internal")
+    if n.startswith(OPTION_PREFIX):
+        return ("plugin-option",)
+    if n.startswith("CLAUDE"):
+        return ("claude",)
+    if n.startswith("PERL"):
+        return ("perl",)
+    if n.startswith("GIT_"):
+        return ("child",)
+    return ("system", "windows")
+
+
+# env.json's top-level keys, in --write order (`cites`: the line anchors of its top-level texts, CITE)
+TOP_KEYS = list(contract_cite.TOP_KEYS["tests/contract/env.json"])
+
+
+def check(t, doc, st):
+    problems = []
+    # 0. no top-level key but TOP_KEYS: the shared TOP rule (tools/lib/contract_cite.py
+    # top_problems, run with CITE below; a stray key, say a map unit's text written back under its
+    # unit name, `seams.switch`, would pass every other check)
+    vs = doc.get("vars") or {}
+    fams = doc.get("families") or {}
+    sj = static_json(st)
+    # 1. every scanned name is listed
+    for n, sites in sj["vars"].items():
+        if n not in vs:
+            where = sites[0]["src"] if sites else "the cases ({} files)".format(st["tests"].get(n, 0))
+            problems.append("VAR MISSING {}: read at {}, not in env.json".format(n, where))
+    for f, sites in sj["families"].items():
+        if f not in fams:
+            problems.append("FAMILY MISSING {}*: at {}, not in env.json".format(f, sites[0]["src"]))
+    # 2. hand fields of every var
+    for n, e in vs.items():
+        if not isinstance(e, dict):
+            problems.append("VAR BAD {}: not an object".format(n))
+            continue
+        if e.get("group") not in GROUPS:
+            problems.append("VAR FIELD {}: group {!r} is not one of {}".format(n, e.get("group"), ", ".join(GROUPS)))
+        if not text_ok(e.get("meaning")):
+            problems.append("VAR FIELD {}: no meaning".format(n))
+        fr = e.get("from")
+        if not isinstance(fr, list) or not fr or any(x not in FROM for x in fr):
+            problems.append("VAR FIELD {}: from {!r} must be a list of {}".format(n, fr, ", ".join(FROM)))
+        # from, against the parts that set it: a part that writes, exports or localizes it is a source;
+        # a source part (shim, recorder, mod, helper) sets it somewhere (its own site, or a family's)
+        if isinstance(fr, list):
+            setters, sources = set(), set()
+            fsites = [x for f, fe in fams.items() if n.startswith(f) and isinstance(fe, dict) for x in fe.get("sites") or []]
+            for x in list(e.get("sites") or []) + fsites:
+                if not isinstance(x, dict):
+                    continue
+                part = "shim" if x.get("part") == "shim-test-build" else x.get("part")
+                if x.get("use") in ("write", "export", "local", "child"):
+                    setters.add(part)
+                if x.get("use") in ("write", "export", "local") and x in (e.get("sites") or []):
+                    sources.add(part)
+            for part in sorted(sources - set(fr)):
+                problems.append("VAR FROM {}: {} sets it ({} site), from {} lacks {}".format(n, part, "a write", fr, part))
+            for part in sorted(set(fr) & {"shim", "recorder", "mod", "helper"} - setters):
+                problems.append("VAR FROM {}: from names {}, which sets it nowhere (no write, export, local or child "
+                                "site of {})".format(n, part, part))
+        # group, against the name: the prefixes decide it, the rest is system or windows
+        gw = var_group_choices(n)
+        if e.get("group") in GROUPS and e.get("group") not in gw:
+            problems.append("VAR GROUP {}: group {} does not fit the name (one of {})".format(n, e.get("group"), ", ".join(gw)))
+        to = e.get("test_only")
+        if to not in (True, False, "partly"):
+            problems.append("VAR FIELD {}: test_only {!r} must be true, false or \"partly\"".format(n, to))
+        if to == "partly" and not text_ok(e.get("test_mode")):
+            problems.append("VAR FIELD {}: test_only partly needs a test_mode text".format(n))
+        if (n.startswith("STORE_TEST_") and n != "STORE_TEST_MODE" and to is not True and not text_ok(e.get("unread"))
+                and not (to is False and text_ok(e.get("ungated")))):
+            problems.append("SEAM NOT TEST-ONLY {}: a STORE_TEST_* variable must be test_only (or test_only false with "
+                            "an `ungated` text: a name the helper reads outside test mode)".format(n))
+        if e.get("ungated") is not None and (to is not False or not n.startswith("STORE_TEST_")):
+            problems.append("VAR FIELD {}: `ungated` is for a STORE_TEST_* name with test_only false".format(n))
+        if to is True and not text_ok(e.get("unread")):
+            sm = e.get("seam")
+            if not isinstance(sm, dict) or not text_ok(sm.get("form")) or not text_ok(sm.get("effect")):
+                problems.append("SEAM FIELD {}: a test-only variable needs seam {{form, effect}}".format(n))
+        sm = e.get("seam")
+        if isinstance(sm, dict):
+            want = seam_kind(t, n, [x for x in sj["vars"].get(n, []) if x["use"] in ("read", "test")
+                                    and x["part"] in ("helper", "recorder", "shim", "shim-test-build")])
+            if sm.get("kind") != want:
+                problems.append("SEAM KIND {}: seam kind is {!r}; its reads take {!r} ({})".format(
+                    n, sm.get("kind"), want, ", ".join(SEAM_KINDS)))
+        if not sj["vars"].get(n) and not e.get("implicit") and not text_ok(e.get("unread")):
+            problems.append("VAR UNUSED {}: no part names it; give implicit readers or an unread reason".format(n))
+        if sj["vars"].get(n) and text_ok(e.get("unread")):
+            problems.append("VAR FIELD {}: has an unread reason but {} reads it".format(n, sj["vars"][n][0]["src"]))
+        for i, im in enumerate(e.get("implicit") or []):
+            what = "{} implicit #{}".format(n, i + 1)
+            if not isinstance(im, dict) or not text_ok(im.get("how")) or im.get("part") not in PARTS + ("perl", "os", "child"):
+                problems.append("IMPLICIT BAD {}: needs part and how".format(what))
+                continue
+            if im.get("src") is not None:
+                check_anchor(t, im["src"], im.get("anchor"), what, problems)
+            elif not text_ok(im.get("doc")):
+                problems.append("IMPLICIT BAD {}: needs src+anchor or doc".format(what))
+            also = im.get("also")
+            if also is not None and (im.get("src") is None or not isinstance(also, list) or not also
+                                     or not all(isinstance(x, str) for x in also)):
+                problems.append("IMPLICIT BAD {}: also is a list of the other <path>:<line> its how covers".format(what))
+        for i, rd in enumerate(e.get("readers") or []):
+            what = "{} reader #{}".format(n, i + 1)
+            if not isinstance(rd, dict) or not text_ok(rd.get("how")):
+                problems.append("READER BAD {}: needs src, anchor and how".format(what))
+                continue
+            check_anchor(t, rd.get("src"), rd.get("anchor"), what, problems)
+        if e.get("group") == "perl" and not isinstance(e.get("scrubbed"), bool):
+            problems.append("VAR FIELD {}: a perl variable says whether the shim scrubs it (scrubbed)".format(n))
+    # 2b. the fixed implicit list, the implicit readers derived from call sites, and the readers
+    # of every helper read of READER_VARS
+    if len(IMPLICIT_VARS) != IMPLICIT_COUNT:
+        problems.append("COUNT IMPLICIT_VARS has {} names, want {}".format(len(IMPLICIT_VARS), IMPLICIT_COUNT))
+    for n in IMPLICIT_VARS:
+        if n not in vs:
+            problems.append("VAR GONE {}: in the implicit list (IMPLICIT_VARS), not in env.json".format(n))
+        elif isinstance(vs[n], dict) and not vs[n].get("implicit"):
+            problems.append("IMPLICIT MISSING {}: in the implicit list (IMPLICIT_VARS), but no implicit entry".format(n))
+    derived = {}
+    for names, tops, rx, what in IMPLICIT_RULES:
+        for rel, ln in implicit_lines(t, tops, rx):
+            at = src(rel, ln)
+            for n in names:
+                derived.setdefault(n, set()).add(at)
+                e = vs.get(n)
+                if not isinstance(e, dict):
+                    problems.append("VAR GONE {}: {} is {}, which reads it".format(n, at, what))
+                    continue
+                if not any(isinstance(im, dict) and (im.get("src") == at or at in (im.get("also") or []))
+                           for im in e.get("implicit") or []):
+                    problems.append("IMPLICIT MISSING {}: {} is {}; add an implicit entry for it".format(n, at, what))
+    # an `also` src is a line an implicit rule derives for that variable (a moved line is stale)
+    for n, e in vs.items():
+        for i, im in enumerate(e.get("implicit") or [] if isinstance(e, dict) else []):
+            for at in (im.get("also") or []) if isinstance(im, dict) and isinstance(im.get("also"), list) else []:
+                if at not in derived.get(n, set()):
+                    problems.append("IMPLICIT STALE {} implicit #{}: also names {}, which no implicit rule derives for "
+                                    "{}".format(n, i + 1, at, n))
+    for n in READER_VARS:
+        e = vs.get(n)
+        if not isinstance(e, dict):
+            continue
+        have = {rd.get("src") for rd in e.get("readers") or [] if isinstance(rd, dict)}
+        for s in sj["vars"].get(n, []):
+            if s["part"] == "helper" and s["use"] in ("read", "test") and s["src"] not in have:
+                problems.append("READER MISSING {}: the helper reads it at {} and no readers entry says how".format(
+                    n, s["src"]))
+    # 3. guards of test-only reads: a test on the read's own line, or a guard whose scope holds it
+    guard_lines = set()
+    pfs = {}
+
+    def pfile(f):
+        if f not in pfs:
+            pfs[f] = PerlFile(t, f)
+        return pfs[f]
+
+    def col_of(f, ln, anchor):
+        i = t.lines(f)[ln - 1].find(anchor or "")
+        return i if i >= 0 else 0
+
+    def own_line(s):
+        """Every read of the anchor on the line is guarded by a positive test on that line."""
+        f, ln = split_src(s["src"])
+        raw = t.lines(f)[ln - 1]
+        anchor = s.get("anchor") or ""
+        cols = [m.start() for m in re.finditer(re.escape(anchor), raw)] or [0]
+        if f.endswith((".pl", ".pm")):
+            pf = pfile(f)
+            cols = [c for c in cols if c < len(pf.code[ln - 1]) and pf.code[ln - 1][c] == raw[c]] or cols
+            return all(perl_own_line_guard(pf, raw, ln, c) for c in cols)
+        if f == LAUNCHER:
+            c = sh_blank(t.lines(f))[ln - 1]
+            cols = [x for x in cols if c[x:x + 1] == raw[x:x + 1]] or cols
+            return all(sh_own_line_guard(c, x) for x in cols)
+        return False
+
+    def scope(g, s):
+        f, gl = split_src(g["src"])
+        _, rl = split_src(s["src"])
+        col = col_of(f, rl, s.get("anchor"))
+        if g.get("via") is not None:
+            if not f.endswith((".pl", ".pm")) or not isinstance(g["via"], str):
+                return "a via guard names a Perl sub"
+            return via_scope(t, pfile(f), gl, g["src"], rl, g["via"], t.files("plugin/helper", (".pl", ".pm")))
+        if f.endswith((".pl", ".pm")):
+            return perl_guard_scope(pfile(f), gl, rl, col)
+        if f == LAUNCHER:
+            return sh_guard_scope(sh_blank(t.lines(f)), gl, rl, col)
+        if f.startswith("plugin/hooks/") and f.endswith(".ts"):
+            return mod_guard_scope(t.lines(f), gl, rl, s.get("anchor") or "")
+        return "no scope rule for {}".format(f)
+
+    for n, e in vs.items():
+        if not isinstance(e, dict):
+            continue
+        reads = [s for s in sj["vars"].get(n, []) if s["use"] in ("read", "test")]
+        gmap = {}
+        for g in e.get("guards") or []:
+            what = "{} guard for {}".format(n, g.get("site"))
+            if g.get("site") not in {s["src"] for s in reads}:
+                problems.append("GUARD STALE {}: {} is not a read of {}".format(what, g.get("site"), n))
+                continue
+            line = check_anchor(t, g.get("src"), g.get("anchor"), what, problems)
+            if line is None:
+                continue
+            if split_src(g["src"])[0] != split_src(g["site"])[0]:
+                problems.append("GUARD BAD {}: the guard is in another file".format(what))
+                continue
+            why = scope(g, next(s for s in reads if s["src"] == g["site"]))
+            if why:
+                problems.append("GUARD BAD {}: {}".format(what, why))
+            else:
+                gmap[g["site"]] = g
+                guard_lines.add(g["src"])
+        if e.get("test_only") is False and n != "STORE_TEST_MODE":
+            # the other way round: a var that is not test-only has no seam or guards, and not every
+            # read of it is guarded by test mode (then it is test-only, or "partly")
+            if e.get("seam") is not None or e.get("guards"):
+                problems.append("TEST ONLY {}: test_only is false, but it has a {}; mark it test_only (true or "
+                                "\"partly\")".format(n, "seam" if e.get("seam") is not None else "guards entry"))
+            elif reads and all(own_line(s) for s in reads):
+                problems.append("TEST ONLY {}: test_only is false, but every read ({}) is guarded by test mode; mark it "
+                                "test_only (true or \"partly\")".format(n, ", ".join(s["src"] for s in reads)))
+            continue
+        if e.get("test_only") == "partly" and reads and all(own_line(s) or s["src"] in gmap for s in reads):
+            problems.append("TEST ONLY {}: test_only is \"partly\", but every read ({}) is guarded by test mode; mark it "
+                            "test_only true".format(n, ", ".join(s["src"] for s in reads)))
+        if e.get("test_only") is not True:
+            continue
+        for s in reads:
+            if own_line(s) or s["src"] in gmap:
+                continue
+            problems.append("UNGUARDED {}: the test-only read at {} has no test-mode test on its line and no guards "
+                            "entry whose scope holds it".format(n, s["src"]))
+    # 4. test-mode sites: accessor, alias, seam on the line, a guard, or an effect
+    seam_names = {n for n, e in vs.items() if isinstance(e, dict) and e.get("test_only") in (True, "partly")
+                  and n != "STORE_TEST_MODE"}
+    seam_lines = {s["src"] for n in seam_names for s in sj["vars"].get(n, [])}
+    tmv = vs.get("STORE_TEST_MODE") or {}
+    eff = {}
+    for x in tmv.get("effects") or []:
+        what = "STORE_TEST_MODE effect at {}".format(x.get("src"))
+        check_anchor(t, x.get("src"), x.get("anchor"), what, problems)
+        if not text_ok(x.get("effect")):
+            problems.append("EFFECT BAD {}: no effect text".format(what))
+        eff[x.get("src")] = x
+    tm_srcs = set()
+    for x in st["test_mode"]:
+        tm_srcs.add(x["src"])
+        if x["kind"] in ("accessor", "alias"):
+            continue
+        if x["src"] in seam_lines or x["src"] in guard_lines or x["src"] in eff:
+            continue
+        problems.append("TEST-MODE UNLISTED {}: tests test mode ({!r}) and reads no seam; add a guards entry or an "
+                        "effect".format(x["src"], x["anchor"]))
+    for s in eff:
+        if s not in tm_srcs:
+            problems.append("EFFECT STALE {}: the line does not test test mode".format(s))
+    # 5. dynamic and whole-environment sites
+    for key, label in (("dynamic", "DYNAMIC"), ("whole_env", "WHOLE-ENV")):
+        hand = {x.get("src"): x for x in doc.get(key) or []}
+        found = {x["src"] for x in st[key]}
+        for x in st[key]:
+            h = hand.get(x["src"])
+            if h is None:
+                problems.append("{} UNRESOLVED {}: {!r}; say which names it reads or writes in {}".format(
+                    label, x["src"], x["anchor"], key))
+        for s, h in hand.items():
+            what = "{} {}".format(key, s)
+            if s not in found:
+                problems.append("{} STALE {}: the scan finds no such site there".format(label, s))
+                continue
+            check_anchor(t, s, h.get("anchor"), what, problems)
+            if not text_ok(h.get("what")):
+                problems.append("{} BAD {}: no `what`".format(label, s))
+            loop = loop_names_at(t, s)
+            if loop is not None and isinstance(h.get("names"), list) and sorted(h["names"]) != sorted(loop[0]):
+                problems.append("{} NAMES {}: names {}, the loop it sits in ({}) takes {}".format(
+                    label, s, sorted(h["names"]), loop[1], sorted(loop[0])))
+            for nm in h.get("names") or []:
+                if nm not in vs:
+                    problems.append("{} BAD {}: names {} which is not in vars".format(label, s, nm))
+            if h.get("family") is not None and h.get("family") not in fams:
+                problems.append("{} BAD {}: family {} is not in families".format(label, s, h.get("family")))
+            if key == "dynamic" and not h.get("names") and h.get("family") is None and h.get("none") is not True:
+                problems.append("DYNAMIC BAD {}: give names, a family, or \"none\": true".format(s))
+            fl = h.get("filter")
+            if key == "whole_env" and fl is not None:
+                fline = check_anchor(t, (fl or {}).get("src"), (fl or {}).get("anchor"), what + " filter", problems)
+                m = re.search(r"\\A\(\?:([^()]*)\)\\z", fline or "")
+                if fline is not None and not m:
+                    problems.append("WHOLE-ENV FILTER {}: {} holds no `\\A(?:...)\\z` name alternation".format(s, fl.get("src")))
+                elif m:
+                    alts = m.group(1).split("|")
+                    lit = sorted(a for a in alts if re.fullmatch(UPPER, a))
+                    pre = sorted(re.match(r"[A-Z0-9_]*", a).group(0) for a in alts if not re.fullmatch(UPPER, a))
+                    if lit != sorted(h.get("names") or []):
+                        problems.append("WHOLE-ENV FILTER {}: the filter at {} names {}; the entry's names are {}".format(
+                            s, fl.get("src"), " ".join(lit), " ".join(sorted(h.get("names") or []))))
+                    hp = h.get("prefixes") or {}
+                    if pre != sorted(hp):
+                        problems.append("WHOLE-ENV FILTER {}: the filter at {} has the prefixes {}; the entry's prefixes are "
+                                        "{}".format(s, fl.get("src"), " ".join(pre), " ".join(sorted(hp))))
+                    for p, why in hp.items():
+                        if not text_ok(why):
+                            problems.append("WHOLE-ENV FILTER {}: prefix {} needs a text".format(s, p))
+    # 6. families
+    for f, e in fams.items():
+        if not text_ok(e.get("meaning")):
+            problems.append("FAMILY FIELD {}*: no meaning".format(f))
+        fr = e.get("from")
+        if not isinstance(fr, list) or not fr or any(x not in FROM for x in fr):
+            problems.append("FAMILY FIELD {}*: from {!r}".format(f, fr))
+        keys = set(e.get("keys") or [])
+        extra = e.get("extra") or {}
+        for n in vs:
+            if n.startswith(f) and n not in keys and n not in extra:
+                problems.append("FAMILY KEY {}: not a key of {}* (keys_from) and not in its extra".format(n, f))
+        for n, why in extra.items():
+            if not text_ok(why):
+                problems.append("FAMILY FIELD {}*: extra {} needs a reason".format(f, n))
+            if n in keys:
+                problems.append("FAMILY FIELD {}*: extra {} is a key already".format(f, n))
+    # 6b. the option keys whose env value settings::resolve ignores, and watch ctx's env fallback
+    oe = fams.get(OPTION_PREFIX)
+    if isinstance(oe, dict):
+        opt = st["options"]
+        ignored = set()
+        for field, lists in (("env_ignored", (("file_only", "FILE_ONLY", SETTINGS), ("no_flag", "NO_FLAG", SETTINGS))),
+                             ("env_fallback", (("keys", "DEFAULTS", WATCH_CTX),))):
+            x = oe.get(field)
+            if not isinstance(x, dict):
+                problems.append("OPTION FIELD {}*: no {}".format(OPTION_PREFIX, field))
+                continue
+            for key, rule, rel in lists:
+                got = opt.get(rule)
+                if got is None:
+                    problems.append("OPTION SOURCE GONE {}: no %{} list found".format(rel, rule))
+                    continue
+                if sorted(x.get(key) or []) != got[0]:
+                    problems.append("OPTION {} DIFFERS {}: %{} holds {}; env.json lists {}".format(
+                        field.upper().replace("_", "-"), got[1], rule, " ".join(got[0]), " ".join(sorted(x.get(key) or []))))
+                for nm in got[0]:
+                    if nm not in set(oe.get("keys") or []):
+                        problems.append("OPTION {} BAD {}: {} is not a userConfig key".format(field.upper().replace("_", "-"),
+                                                                                           got[1], nm))
+                if field == "env_ignored":
+                    ignored.update(got[0])
+            if not text_ok(x.get("effect")):
+                problems.append("OPTION FIELD {}*: {} needs an effect text".format(OPTION_PREFIX, field))
+            for j, sx in enumerate(x.get("src") or []):
+                check_anchor(t, sx.get("src"), sx.get("anchor"), "{} src #{}".format(field, j + 1), problems)
+            if not x.get("src"):
+                problems.append("OPTION FIELD {}*: {} needs src lines".format(OPTION_PREFIX, field))
+        fb = opt.get("DEFAULTS")
+        for nm in sorted(set(fb[0] if fb else []) & ignored):
+            problems.append("OPTION ENV-FALLBACK {}: watch/ctx.pm ({}) reads it from the environment when settings give "
+                            "none, but settings.pm ignores its env value".format(nm, fb[1]))
+        ok_reads = (oe.get("env_ignored") or {}).get("other_reads") or {}
+        for at, why in ok_reads.items():
+            if not text_ok(why) or not any(s["src"] == at and s["use"] in ("read", "test")
+                                           for nm in ignored for s in sj["vars"].get(nm, [])):
+                problems.append("OPTION OTHER-READ STALE {}: not a read of an env-ignored key, or no reason".format(at))
+        for nm in sorted(ignored):
+            for s in sj["vars"].get(nm, []):
+                if s["use"] in ("read", "test") and s["src"] not in ok_reads:
+                    problems.append("OPTION ENV-IGNORED READ {}: read at {}, but settings.pm takes it from the settings "
+                                    "file only".format(nm, s["src"]))
+    # 7. the Perl scrub list
+    unset, stash = st["scrub"]
+    scrubbed = sorted(n for n, e in vs.items() if isinstance(e, dict) and e.get("group") == "perl" and e.get("scrubbed") is True)
+    if unset is None:
+        problems.append("SCRUB GONE {}: no `unset PERL...` line in store_perl".format(LAUNCHER))
+    elif unset[0] != scrubbed:
+        problems.append("SCRUB DIFFERS {}: the shim unsets {}, env.json marks {} scrubbed".format(
+            unset[1], " ".join(unset[0]), " ".join(scrubbed)))
+    if stash is not None and unset is not None and stash[0] != unset[0]:
+        problems.append("SCRUB DIFFERS {}: the recorder's stash loop moves {}, store_perl unsets {}".format(
+            stash[1], " ".join(stash[0]), " ".join(unset[0])))
+    # 8. the shim's lower-case names are its own
+    for n, at in st["sh_unassigned"]:
+        problems.append("SH NAME {}: the template reads ${} and never assigns it (an environment variable must be "
+                        "upper case)".format(at, n))
+    # 9. rules
+    for i, r in enumerate(doc.get("rules") or []):
+        if not isinstance(r, dict) or not text_ok(r.get("text")):
+            problems.append("RULE BAD #{}: needs text".format(i + 1))
+            continue
+        for j, s in enumerate(r.get("src") or []):
+            check_anchor(t, s.get("src"), s.get("anchor"), "rule #{} src #{}".format(i + 1, j + 1), problems)
+    # helper line citations in the prose: each is held by the object whose text it is in, by its
+    # own anchored lines or its own `cites` list (tools/lib/contract_cite.py, CITE)
+    problems += contract_cite.contract_problems(t.root, CONTRACT, doc)
+    n = {"vars": len(vs), "sites": len(st["sites"]), "families": len(fams),
+         "seams": len([1 for e in vs.values() if isinstance(e, dict) and e.get("test_only") is True and not e.get("unread")]),
+         "partly": len([1 for e in vs.values() if isinstance(e, dict) and e.get("test_only") == "partly"]),
+         "effects": len(eff), "dynamic": len(st["dynamic"]), "whole": len(st["whole_env"])}
+    return problems, n
+
+
+def load(t):
+    """env.json's text, and its object with the brand tokens filled from brand.json (contract_cite
+    BRAND: the launcher's `{{BRAND}}_LAUNCH`), so the renamed copy BT-02 checks reads its own names."""
+    with open(t.path(CONTRACT), encoding="utf-8", newline="") as f:
+        raw = f.read()
+    return raw, json.loads(contract_cite.expand_brand(t.root, raw))
+
+
+def main(argv, root=REPO, out=sys.stdout):
+    if len(argv) != 1 or argv[0] not in ("--check", "--write", "--extract"):
+        out.write(__doc__)
+        return 2
+    t = Tree(root)
+    try:
+        st = extract(t)
+    except (OSError, ValueError) as e:
+        out.write("CONTRACT-ENV: FAIL (cannot read the source: {})\n".format(e))
+        return 1
+    if argv[0] == "--extract":
+        out.write(json.dumps(static_json(st), indent=1, ensure_ascii=False) + "\n")
+        return 0
+    try:
+        raw, doc = load(t)
+    except (OSError, ValueError) as e:
+        if argv[0] == "--write" and isinstance(e, FileNotFoundError):
+            raw, doc = "", {}
+        else:
+            out.write("CONTRACT-ENV: FAIL (cannot read {}: {})\n".format(CONTRACT, e))
+            return 1
+    # the form is made from env.json as written (its brand tokens kept) and the scan's names written
+    # as those tokens (contract_cite BRAND), so it is the same in BT-02's renamed copy
+    form = dump(write_form(json.loads(raw) if raw else {}, st, t.root)) + "\n"
+    if argv[0] == "--write":
+        if form != raw:
+            os.makedirs(os.path.dirname(t.path(CONTRACT)), exist_ok=True)
+            with open(t.path(CONTRACT), "w", encoding="utf-8", newline="") as f:
+                f.write(form)
+            out.write("CONTRACT-ENV: wrote {}\n".format(CONTRACT))
+        else:
+            out.write("CONTRACT-ENV: {} is current\n".format(CONTRACT))
+        return 0
+    problems, n = check(t, doc, st)
+    problems += contract_cite.brand_problems(t.root, CONTRACT, raw)
+    if form != raw:
+        problems.append("STALE {}: not in --write form; run tools/contract-env --write and review the diff".format(CONTRACT))
+    for p in problems:
+        out.write(p + "\n")
+    summary = ("{vars} variables, {families} families, {sites} sites; seams: {seams} test-only, {partly} partly, "
+               "{effects} test-mode effects; {dynamic} dynamic, {whole} whole-environment sites").format(**n)
+    if problems:
+        out.write("CONTRACT-ENV: FAIL ({} problems; {})\n".format(len(problems), summary))
+        return 1
+    out.write("CONTRACT-ENV: PASS ({})\n".format(summary))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

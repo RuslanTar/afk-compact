@@ -1,0 +1,833 @@
+{
+ "id": "helper-missing",
+ "spec": [
+  "MISS-1"
+ ],
+ "note": "no readable helper/main.pl, or a perl older than 5.28 (the stub's STUB_PERL_OLD=1): a hook prints nothing, exits 0 and appends one helper_runtime_missing row to <watch>/<sid>.classic.jsonl (log folder, else handoff root/.watch, else ~/.local/state/<name>/handoffs/.watch, under $XDG_STATE_HOME when that is absolute; ${user_config. values unset; ~ is HOME); a command prints REFUSED: helper-runtime and exits 3; the row is the full row envelope (v, ts, ev, sid, actor, writer, pid, plugin_version, cc_version, turn_seq) plus event; the sid comes from the first 64 KiB of the payload ([0-9A-Za-z-]{8,64}, else unknown), and the event is the argument reduced to letters; the sid is taken from the first line on which the whole pattern matches (a line that names session_id with a short id does not count), and a tab beside the ':' does not match (unknown); steps 14-19: a 65-character id gives unknown; a literal ${user_config. HANDOFF_ROOT counts as unset; a main.pl that cannot be read (mode 000, unix; NOT RUN as root) takes the helper-missing path; the version is the first line's of a plugin.json with two; the folders and the row file are made with umask 077 (unix); under a UTF-8 locale a session_id line that ends in a cut multibyte character still gives the id, with empty stderr (the payload is read as bytes). Every row file holds exactly one line. Every row ends in LF and holds no CR (`lf`). Step 20: a log that already holds a row keeps it byte for byte (`keeps`), and the new row is appended after it (two lines: an entry that truncates or rewrites the file fails). Step 21: a 432 KB payload with the session_id on every line; at windows_routed 1 it goes through a pipe that the entry must read to the end (MISS-1's drain, due in the sh shim with the template change at the flip: at 0 it is given as a file)",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_LOG_DIR": "$WORK/logs"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/logs/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT": "$WORK/hr"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/hr/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_LOG_DIR": "${user_config.log_dir}",
+    "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT": "~/h2"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/h2/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionEnd"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "SessionEnd"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"short\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin_repeat": {
+    "text": " ",
+    "count": 65536,
+    "then": "{\"session_id\":\"$SID\"}"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Pre-Compact_2"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "PreCompact"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STUB_PERL_OLD": "1"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STUB_PERL_OLD": "1"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\": \"short\"}\n{\"session_id\": \"$SID\"}\n",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\"\t: \"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT": "${user_config.handoff_root}"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": "# placeholder\n",
+    "main_pl_mode": "0000"
+   },
+   "tags": [
+    "unix"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false,
+    "plugin_json": "{\"name\": \"$NAME\", \"version\": \"9.9.9\",\n \"engines\": {\"version\": \"1.0.0\"}}\n"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "tags": [
+    "unix"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    },
+    "modes": {
+     "$HOME/.local/state/$NAME": "0700",
+     "$HOME/.local/state/$NAME/handoffs": "0700",
+     "$HOME/.local/state/$NAME/handoffs/.watch": "0700",
+     "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl": "0600"
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "env": {
+    "LC_ALL": "$UTF8_LOCALE"
+   },
+   "stdin_hex": "7b2273657373696f6e5f6964223a2231313131313131312d323232322d343333332d383434342d353535353535353535353535222c226d223a22636166c3",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 2,
+     "lf": true,
+     "keeps": true
+    }
+   },
+   "files": {
+    "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl": "{\"v\":1,\"ts\":\"2026-10-27T10:00:00+03:00\",\"ev\":\"helper_runtime_missing\",\"sid\":\"$SID\",\"actor\":\"unknown\",\"writer\":\"helper\",\"pid\":1,\"plugin_version\":\"9.9.9\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"SessionStart\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\"}\n",
+    "count": 8000
+   },
+   "flag_expect": {
+    "0": {},
+    "1": {
+     "stdin_drained": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT": "rel/h"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  }
+ ]
+}

@@ -98,6 +98,25 @@ plugin/tests/unit/*.test.ts	mod
 # The docs sources (tools/build renders README.md, docs/ and plugin/README.md from them).
 src/landing.md	docs
 src/docs/**	docs
+# Helper port (R0a): the launcher's recorder and routing source, the call-record
+# harness, the contract lists, vectors, scenarios, the Windows kit and the port-debt ledger.
+src/recorder.pl	core
+src/native/**	build
+tests/launcher/**	core
+tests/golden/**	core
+tests/contract/**	core
+tests/vectors/**	core
+tests/scenarios/**	core
+tests/windows/**	core
+.github/workflows/windows.yml	core
+tools/lib/**	core
+tools/{golden-record,helper-replay,port-debt,inventory-gen,vectors-gen,regex-spans-gen,windows-ci,windows-kit}	core
+tools/contract-*	core
+PORT-DEBT.md	core
+# Helper port R0b: the native helper's source (does not ship; tools/release's outputs do, in R1)
+# and its toolchain, build, no-network gate, Linux container check and vectors runner tools.
+native/**	core
+tools/{rust-env,install-rust-toolchain,native-build,native-netgate,native-linux,native-console-check,vectors-check}	core
 # Hand-written community files (not rendered).
 {CONTRIBUTING,CODE_OF_CONDUCT,SECURITY,CHANGELOG}.md	docs
 .github/**	docs

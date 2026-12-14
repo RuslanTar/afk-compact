@@ -1,0 +1,4 @@
+{
+ "id": "cm-old",
+ "setup": [{"write": "$TMP/old/run.log", "content": "old\n", "mtime_ago_s": 3456000}]
+}

@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-11-inner-needs-die",
+ "note": "run by AT-RN-11 only: with --needs-die docker its needs check dies (as a docker-image probe child_guard refuses does), so this case fails with the reason and the run goes on",
+ "needs": ["docker"],
+ "exec": ["/bin/sh", "-c", "exit 0"],
+ "expect": {"exit": 0}
+}

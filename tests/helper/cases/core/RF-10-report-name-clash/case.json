@@ -1,6 +1,6 @@
 {
  "id": "RF-10 (watch report picks its file name by exclusive create)",
- "note": "`watch report` with no --out writes <watch>/reports/<date>_watch-report.md, else the next free -2, -3 ... name. It picked the name by a check, then wrote: two runs on the same date could pick one name, and the second read the clash as `REFUSED: output folder not writable` (exit 73). The name is now taken by an exclusive create and a clash moves on to the next number: 12 runs at once each write their own file, and a name taken by a dangling link (which a check reads as free) is skipped, never written through or replaced. A file that is already there where --out points (watch report), or a report zip whose name is taken (two runs in one second), is no folder problem: it prints `REFUSED: output file exists`, still exit 73, and the file is left as it was. The steps that plant a link need real symlinks (Git for Windows' MSYS perl makes none: sitting 4, T1); the clash with another run's file needs none, and the steps after the links do not count on them.",
+ "note": "`watch report` with no --out writes <watch>/reports/<date>_watch-report.md, else the next free -2, -3 ... name. It picked the name by a check, then wrote: two runs on the same date could pick one name, and the second read the clash as `REFUSED: output folder not writable` (exit 73). The name is now taken by an exclusive create and a clash moves on to the next number: 12 runs at once each write their own file, and a name taken by a dangling link (which a check reads as free) is skipped, never written through or replaced. A file that is already there where --out points (watch report), or a report zip whose name is taken (two runs in one second), is no folder problem: it prints `REFUSED: output file exists`, still exit 73, and the file is left as it was. The steps that plant a link need real symlinks (Git for Windows' MSYS perl makes none); the clash with another run's file needs none, and the steps after the links do not count on them. The zip steps run with a fixed export-salt and install-id (written by the setup, as report would draw them: 32 bytes, 16 hex), so the zip's name, which ends in the install id's first 8 digits, is the same in every run.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {"STORE_TEST_NO_GIT": "1"},
@@ -36,7 +36,9 @@
    "argv": ["watch", "report", "--out", "$TMP/link.md"],
    "expect": {"exit": 73, "stdout": "REFUSED: output file exists\n", "absent": ["$TMP/gone"]}},
   {"name": "a first report zip into a folder",
-   "setup": [{"mkdir": "$TMP/out"}],
+   "setup": [{"mkdir": "$TMP/out"},
+             {"write": "$WATCH/export-salt", "content": "rf10-fixed-salt-0123456789abcdef", "mode": "0600"},
+             {"write": "$WATCH/install-id", "content": "0a1b2c3d4e5f6071\n", "mode": "0600"}],
    "argv": ["report", "--out", "$TMP/out"],
    "expect": {"exit": 0, "stdout_has": ["\\AREPORT \\S+/out/\\S+-report-2026-10-21_14-05-12-[0-9a-f]{8}\\.zip "]}},
   {"name": "a second one in the same second: the zip name clashes, output file exists",

@@ -1,0 +1,24 @@
+file	builtin	source	cases	checks	fill	twin	check_unit
+json_roundtrip.jsonl	json_roundtrip	perl	1319	1230	no	yes	a *.json file under tests/ that the builtin decodes
+jsonc_bytes.jsonl	jsonc_bytes	perl	22	11	no	yes	a comparison in run.pl's jsonc_bytes block
+sha_vectors.jsonl	sha_vectors	perl	22	15	no	yes	an input hashed (2 known vectors and the lengths of the run.pl block)
+stamp_spec.jsonl	stamp_spec	perl	36	6	no	yes	a (tz, epoch) pair
+secret_corpus.jsonl	secret_corpus	perl	127	127	no	yes	a scan, a redaction or a name of the corpus
+detect_tsv.jsonl	detect_tsv	perl	88	88	yes	yes	a TSV row
+settings_prod.jsonl	settings_prod	perl	18	18	no	yes	a prod() or prod_class() call
+repo_check.jsonl	repo_check	perl	19	6	no	yes	a root checked
+roots_guard.jsonl	roots_guard	perl	55	55	no	yes	a case of the step (fn forms, check or refused)
+bd2_pins.jsonl	bd2_pins	perl	56	56	no	yes	a corpus entry redacted
+assemble_goldens.jsonl	assemble_goldens	perl	338	338	yes	yes	a golden compared
+handoff_turn_api.jsonl	handoff_turn_api	perl	23	9	no	yes	a seam call (open_for_begin, bind_stage, mark_published)
+assembly_runtime_fill.jsonl	assembly_runtime_fill	perl	3	3	yes	no	a runtime key compared; runner-only: run.pl's assembly_runtime(), no helper code
+w_proc_1.jsonl	-	spec	16	-	no	yes	W-PROC-1 creation time to start-time string (no Perl reference)
+w_path_1.jsonl	-	spec	21	-	no	yes	W-PATH-1 path forms (no Perl reference)
+w_fs_5.jsonl	-	spec	36	-	no	yes	W-FS-5 file-name escaping (no Perl reference)
+w_path_3.jsonl	-	spec	75	-	no	yes	W-PATH-2, W-PATH-3 and W-PATH-5 absolute, same, inside and resolve checks (no Perl reference)
+w_proc_4.jsonl	-	spec	32	-	no	yes	W-PROC-4 executable program (queue_cmd) by OS (no Perl reference)
+w_fs_2.jsonl	-	spec	6	-	no	yes	W-FS-2 the watch cache rows file rewritten in place (its mtime on a no-op save) (no Perl reference)
+w_enc_paths.jsonl	-	spec	12	-	no	yes	W-ENC non-ASCII path names through a real-path resolution (no Perl reference)
+w_enc.jsonl	-	spec	23	-	no	process	W-ENC Windows command line to argv (MSVC rules), checked by starting a process (no Perl reference)
+w_root_check.jsonl	-	spec	9	-	no	yes	W-PATH-3 the root check (D-17) of a root under a temp work tree, git's answer canned (no Perl reference)
+w_proc_2.jsonl	-	spec	19	-	no	yes	W-PROC-2 the parent walk to the Claude Code process on canned process tables (P-W6 chains, E-5) (no Perl reference)

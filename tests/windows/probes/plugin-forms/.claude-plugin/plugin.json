@@ -1,0 +1,6 @@
+{
+  "name": "winprobe-forms",
+  "version": "0.0.1",
+  "description": "Windows probe plugin: a shell-form and a powershell-form entry per event (H4). Test tooling of tests/windows/probes; never shipped.",
+  "license": "Apache-2.0"
+}

@@ -112,6 +112,7 @@
    "now": "2026-10-21T14:10:00+03:00"
   },
   {
+   "needs": ["exact-modes"],
    "name": "handoff-state still reads staged",
    "argv": [
     "handoff-state",

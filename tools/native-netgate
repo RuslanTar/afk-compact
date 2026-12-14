@@ -1,0 +1,1235 @@
+#!/usr/bin/python3
+"""tools/native-netgate: the static half of the no-network gate for the native helper (AT-WB-11;
+tests/contract/gates.md, "R0b: the gates to re-create", item 1).
+
+Usage: tools/native-netgate [--root DIR] [--no-cargo]
+  DIR         the checkout (default: this one); the gate reads DIR/native
+  --no-cargo  skip the `cargo metadata` part (the text checks of Cargo.toml and Cargo.lock still
+              run); for a machine without the port toolchain
+Prints one `NETGATE <rule> <where>: <what>` line per finding, then
+`native-netgate: PASS|FAIL (<n> .rs files, <k> findings)`; exit 1 on a finding, 2 on a usage or
+setup error.
+
+What it checks (every rule below, from gates.md):
+- Crate graph: `cargo metadata --locked --offline --all-features --filter-platform <t>` for each
+  of the six targets resolves only crates on the allow list (native/netgate.tsv `crate` rows),
+  each from the crates.io registry with its Cargo.lock checksum, and so does every Cargo.lock
+  package. cargo's lock file and metadata also list a dependency's optional dependencies that
+  no enabled feature turns on, and `cfg(any())` version pins (jiff's defmt, log, serde_core,
+  jiff-static, ...), which are never built: such a crate may have a `lock` row instead, and a
+  crate with only a `lock` row that the graph builds is a finding. Built is worked out from
+  the metadata (built_nodes): from the root package, an edge is built when the dependent
+  declares that dependency without `optional`, or optional and turned on by one of its enabled
+  features (`dep:<name>`, `<name>/<feature>`, or the implicit feature `<name>`); a declaration's
+  target cfg is not evaluated, so a crate built for another target counts as built (the safe
+  side). A node without `deps` (an older cargo) is a finding, since what it builds cannot be
+  worked out. Pinned features (PINNED_FEATURES, W-TIME's pin for jiff): every Cargo.toml
+  declaration of such a crate has `default-features = false` and `features` exactly the pin,
+  no [features] entry turns another of its features on (`jiff/<f>`, `jiff?/<f>`), and in the
+  metadata a built node of it has exactly the pin's resolved features (its own [features]
+  closure). Every Cargo.toml dependency, an `optional = true` one included, is a `crate` row; Cargo.toml holds no path, git, registry or
+  package-renamed dependency, no [patch] or [replace], no build script, no target `path`
+  ([lib], [[bin]], [[test]], [[example]], [[bench]]) outside native/, and in cargo metadata
+  every target source of the root package is a scanned file. Cargo config: cargo reads a
+  .cargo/config.toml (or .cargo/config) in the folder it runs in and in every folder above,
+  then $CARGO_HOME/config.toml; the one allowed is native/.cargo/config.toml, which holds no
+  `paths` and no [source], [patch] or [replace] table; any other, from native/ up to / and in
+  the CARGO_HOME tools/rust-env sets, is refused (a `[source]` there brings in vendored code,
+  a `[profile]` or `rustflags` there changes the shipped bytes). No `[lints]` table turns
+  clippy's lane rules off (below). windows-sys
+  features: each one turned on is a `feature` row, never Win32_Networking*,
+  Win32_NetworkManagement*, Win32_System_LibraryLoader or Win32_System_Com, in the dependency
+  table and through the crate's own [features] (`windows-sys/<feature>`; `dep:<name>` names an
+  allowed crate).
+- No symlink anywhere under native/ (target/ apart): rustc follows one, the scan does not.
+- Source: every .rs file under native/ (target/ skipped), main.rs included, as Rust tokens
+  (comments and literals apart), with every `use` tree expanded to full paths (groups, nested
+  groups, self, `as` renames) and names brought in by `use` resolved:
+  - no std::net, core::net, std::os::<x>::net, and none of the socket names (TcpStream,
+    TcpListener, UdpSocket, UnixStream, UnixListener, UnixDatagram, ToSocketAddrs,
+    to_socket_addrs); skills/inventory.rs is the one named exception for these;
+  - no renamed or re-exported std, core, alloc, libc, windows_sys or windows_link (`use std as
+    s;`, `use libc;`, `extern crate`), and no glob import of them, of std::os or std::net;
+  - a libc name only from the file's `libc` rows, and never a socket, DNS, syscall, loader,
+    fork, exec, spawn, system/popen or clone name (NEVER_LIBC);
+  - no extern block, #[link], #[link_name], #[link_ordinal] or link! macro outside `extern` rows
+    (file and symbol; never a NEVER_LIBC symbol);
+  - no windows_sys::Win32::Networking or ::NetworkManagement path;
+  - no asm!, global_asm!, naked_asm! in any spelling (any token with those names);
+  - no #[path], no cfg_attr holding path, link, link_name or link_ordinal (outer or inner);
+  - include!, include_str!, include_bytes! only from `include` rows (file, macro and a literal
+    path under native/), never with concat! or env!;
+  - no macro_rules! body that builds a path from a fragment ($x next to ::, $(...)::*), and
+    every other macro_rules! is a `macro` row;
+  - lane rules (native/clippy.toml): no `clippy::disallowed_methods` (or `disallowed_method`,
+    `clippy::style`, `clippy::all`, the groups that hold it) in any file but src/exit.rs,
+    src/seams.rs and tests/, so a lint attribute cannot turn the rules off quietly;
+  - no file reached from watchexport/ (mod, use crate::..., crate::...:: paths, super::, self::,
+    child modules, globs) is the module crate::skills::inventory. A reached file's `mod`
+    declarations are followed, except main.rs's (it declares every top-level module: reaching
+    an item there reaches what that item names); super:: and self:: start from the inline
+    module around them (`mod tests { use super::*; }`). Module stubs take the `__test` types
+    from testkit.rs, which names no other module, so they do not reach testcmd.rs's registry.
+Not covered (gates.md): a child process (std::process::Command running curl), and the pinned
+crates' own code; the runtime half is R4.
+"""
+import json, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl",
+           "x86_64-unknown-linux-musl", "x86_64-pc-windows-gnu", "aarch64-pc-windows-gnullvm"]
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+ROOT_PACKAGE = "store"
+EXCEPTION_FILE = "src/skills/inventory.rs"
+EXCEPTION_MODULE = ("crate", "skills", "inventory")
+# Never allowed, whatever netgate.tsv says.
+NEVER_CRATES = {"hyper", "reqwest", "ureq", "rustls", "native-tls", "openssl", "openssl-sys", "curl",
+                "curl-sys", "tokio", "mio", "socket2", "h2", "http", "async-std", "smol", "isahc",
+                "attohttpc", "tungstenite", "websocket", "trust-dns-resolver", "hickory-resolver",
+                "libloading", "dlopen", "dlopen2", "windows", "winapi", "nix"}
+NEVER_FEATURE = re.compile(r"^(?:Win32_Networking|Win32_NetworkManagement|Win32_System_LibraryLoader$|Win32_System_Com)")
+NEVER_LIBC = {"socket", "socketpair", "connect", "connectx", "bind", "listen", "accept", "accept4",
+              "send", "sendto", "sendmsg", "sendmmsg", "recv", "recvfrom", "recvmsg", "recvmmsg",
+              "getaddrinfo", "freeaddrinfo", "getnameinfo", "gethostbyname", "gethostbyname2",
+              "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr", "gethostbyaddr_r", "gethostent",
+              "getservbyname", "getservbyport", "getprotobyname", "res_init", "res_query", "res_search",
+              "syscall", "dlopen", "dlsym", "dlvsym", "dladdr", "dlclose", "dlerror",
+              "setsockopt", "getsockopt", "getpeername", "getsockname", "shutdown", "sockaddr",
+              "sockaddr_in", "sockaddr_in6", "sockaddr_un", "sockaddr_storage", "addrinfo", "hostent",
+              "in_addr", "in6_addr", "AF_INET", "AF_INET6", "AF_UNIX", "AF_LOCAL", "PF_INET", "PF_INET6",
+              "SOCK_STREAM", "SOCK_DGRAM", "SOCK_RAW", "IPPROTO_TCP", "IPPROTO_UDP", "execve", "fexecve",
+              "execv", "execvp", "execvpe", "execl", "execlp", "execle", "execveat", "posix_spawn",
+              "posix_spawnp", "fork", "vfork", "clone", "clone3", "system", "popen", "ptrace", "mmap",
+              "mprotect"}
+# Lint names that turn clippy.toml's lane rules off (disallowed_methods is in clippy::style).
+LANE_LINTS = {"disallowed_methods", "disallowed_method", "style", "all"}
+LANE_LINT_FILES = {"src/exit.rs", "src/seams.rs"}
+SOCKET_NAMES = {"TcpStream", "TcpListener", "UdpSocket", "UnixStream", "UnixListener", "UnixDatagram",
+                "ToSocketAddrs", "to_socket_addrs", "SocketAddr", "lookup_host"}
+ASM_NAMES = {"asm", "global_asm", "naked_asm"}
+INCLUDE_MACROS = {"include", "include_str", "include_bytes"}
+PROTECTED = {"std", "core", "alloc", "libc", "windows_sys", "windows_link", "windows_targets"}
+LINK_ATTRS = {"link", "link_name", "link_ordinal"}
+TARGET_TABLES = {"lib", "bin", "test", "example", "bench"}
+TSV = "native/netgate.tsv"
+# W-TIME's pin: jiff with only its bundled database, so it never reads the system's
+# zone files or zone (tz-system, tzdb-zoneinfo, tzdb-concatenated, std). crate -> (the
+# features every Cargo.toml declaration names, with default-features = false; the features a
+# built node resolves to, the first set's closure through the crate's own [features]).
+PINNED_FEATURES = {"jiff": (("tzdb-bundle-always",), ("alloc", "tzdb-bundle-always"))}
+KINDS = {"crate", "lock", "feature", "libc", "extern", "macro", "include"}
+
+
+class Finding(Exception):
+    pass
+
+
+# ------------------------------------------------------------------------------------- lexer
+IDENT_START = re.compile(r"[A-Za-z_\u0080-\U0010ffff]")
+IDENT_CHAR = re.compile(r"[A-Za-z0-9_\u0080-\U0010ffff]")
+
+
+def lex(text):
+    """Rust tokens: (kind, value, line); kinds ident, lifetime, lit, punct. Comments dropped."""
+    toks = []
+    i, n, line = 0, len(text), 1
+
+    def err(msg):
+        raise Finding("parse: line {}: {}".format(line, msg))
+
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line += 1
+            i += 1
+            continue
+        if c in " \t\r\f\v":
+            i += 1
+            continue
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if text.startswith("/*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif text.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    if text[j] == "\n":
+                        line += 1
+                    j += 1
+            if depth:
+                err("unterminated block comment")
+            i = j
+            continue
+        # raw strings: r"..", r#".."#, br, cr
+        m = re.compile(r'(?:b|c)?r(#*)"').match(text, i)
+        if m:
+            close = '"' + m.group(1)
+            j = text.find(close, m.end())
+            if j < 0:
+                err("unterminated raw string")
+            body = text[m.end():j]
+            toks.append(("lit", body, line))
+            line += body.count("\n")
+            i = j + len(close)
+            continue
+        m = re.compile(r'(?:b|c)?"').match(text, i)
+        if m:
+            j = m.end()
+            buf = []
+            while j < n and text[j] != '"':
+                if text[j] == "\\":
+                    buf.append(text[j:j + 2])
+                    j += 2
+                    continue
+                buf.append(text[j])
+                j += 1
+            if j >= n:
+                err("unterminated string")
+            body = "".join(buf)
+            toks.append(("lit", body, line))
+            line += body.count("\n")
+            i = j + 1
+            continue
+        if c == "'" or (c == "b" and text.startswith("b'", i)):
+            k = i + (1 if c == "'" else 2)
+            if k < n and text[k] == "\\":
+                j = text.find("'", k + 2)
+                if j < 0:
+                    err("unterminated char literal")
+                toks.append(("lit", text[k:j], line))
+                i = j + 1
+                continue
+            if k + 1 < n and text[k + 1] == "'":
+                toks.append(("lit", text[k], line))
+                i = k + 2
+                continue
+            if c == "'":
+                j = k
+                while j < n and IDENT_CHAR.match(text[j]):
+                    j += 1
+                toks.append(("lifetime", text[k:j], line))
+                i = j
+                continue
+        if c.isdigit():
+            j = i + 1
+            while j < n and (IDENT_CHAR.match(text[j]) or (text[j] == "." and j + 1 < n and text[j + 1].isdigit()
+                                                          and text[j - 1] != ".")):
+                j += 1
+            toks.append(("lit", text[i:j], line))
+            i = j
+            continue
+        if text.startswith("r#", i) and i + 2 < n and IDENT_START.match(text[i + 2]):
+            j = i + 2
+            while j < n and IDENT_CHAR.match(text[j]):
+                j += 1
+            toks.append(("ident", text[i + 2:j], line))
+            i = j
+            continue
+        if IDENT_START.match(c):
+            j = i + 1
+            while j < n and IDENT_CHAR.match(text[j]):
+                j += 1
+            toks.append(("ident", text[i:j], line))
+            i = j
+            continue
+        if text.startswith("::", i):
+            toks.append(("punct", "::", line))
+            i += 2
+            continue
+        if text.startswith("=>", i) or text.startswith("->", i) or text.startswith("!=", i) or text.startswith("==", i):
+            toks.append(("punct", text[i:i + 2], line))
+            i += 2
+            continue
+        toks.append(("punct", c, line))
+        i += 1
+    return toks
+
+
+def is_p(t, v):
+    return t is not None and t[0] == "punct" and t[1] == v
+
+
+def is_i(t, v=None):
+    return t is not None and t[0] == "ident" and (v is None or t[1] == v)
+
+
+def match_close(toks, i):
+    """Index of the token closing the bracket at toks[i]."""
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    o = toks[i][1]
+    c = pairs[o]
+    depth = 0
+    for j in range(i, len(toks)):
+        if is_p(toks[j], o):
+            depth += 1
+        elif is_p(toks[j], c):
+            depth -= 1
+            if depth == 0:
+                return j
+    raise Finding("parse: line {}: unclosed {}".format(toks[i][2], o))
+
+
+# ------------------------------------------------------------------------------ use trees
+def parse_use_tree(toks, i, prefix, out):
+    """Expands one use tree starting at toks[i] into out: (segments, alias, glob, line).
+    Returns the index after the tree."""
+    segs = list(prefix)
+    if is_p(toks[i], "::"):
+        i += 1
+    while True:
+        t = toks[i]
+        if is_p(t, "{"):
+            end = match_close(toks, i)
+            j = i + 1
+            while j < end:
+                j = parse_use_tree(toks, j, segs, out)
+                if is_p(toks[j], ","):
+                    j += 1
+            return end + 1
+        if is_p(t, "*"):
+            out.append((segs, None, True, t[2]))
+            return i + 1
+        if t[0] != "ident":
+            raise Finding("parse: line {}: unexpected {!r} in use".format(t[2], t[1]))
+        if t[1] == "self" and segs:
+            seg_end = segs
+        else:
+            seg_end = segs + [t[1]]
+        i += 1
+        if is_p(toks[i], "::"):
+            segs = seg_end
+            i += 1
+            continue
+        alias = None
+        if is_i(toks[i], "as"):
+            alias = toks[i + 1][1] if toks[i + 1][0] == "ident" else "_"
+            i += 2
+        out.append((seg_end, alias, False, t[2]))
+        return i
+
+
+def macro_bodies(toks):
+    """{start index: end index} of every macro_rules! body: a template, not code (its `use`
+    lines may hold $fragments); its paths are still read as paths."""
+    res = {}
+    for i, t in enumerate(toks):
+        if is_i(t, "macro_rules") and i + 3 < len(toks) and is_p(toks[i + 1], "!") and toks[i + 3][0] == "punct" \
+                and toks[i + 3][1] in "({[":
+            res[i + 3] = match_close(toks, i + 3)
+    return res
+
+
+def find_uses(toks):
+    """(start, end, expanded list) per `use` declaration outside macro_rules! bodies."""
+    res = []
+    bodies = macro_bodies(toks)
+    i = 0
+    while i < len(toks):
+        if i in bodies:
+            i = bodies[i] + 1
+            continue
+        if is_i(toks[i], "use") and (i == 0 or not is_p(toks[i - 1], "::")):
+            out = []
+            j = parse_use_tree(toks, i + 1, [], out)
+            if not is_p(toks[j], ";"):
+                raise Finding("parse: line {}: use without ;".format(toks[i][2]))
+            res.append((i, j, out))
+            i = j + 1
+            continue
+        i += 1
+    return res
+
+
+def paths_in(toks, skip):
+    """Code paths outside use declarations: (segments, line, index of last segment)."""
+    res = []
+    i = 0
+    while i < len(toks):
+        if i in skip:
+            i = skip[i] + 1
+            continue
+        t = toks[i]
+        if t[0] == "ident" and not (i > 0 and is_p(toks[i - 1], "::")):
+            segs = [t[1]]
+            lead = i > 0 and is_p(toks[i - 1], "::")
+            j = i
+            while j + 2 < len(toks) and is_p(toks[j + 1], "::") and toks[j + 2][0] == "ident":
+                segs.append(toks[j + 2][1])
+                j += 2
+            res.append((segs, t[2], j, lead, i))
+            i = j + 1
+            continue
+        if is_p(t, "::") and i + 1 < len(toks) and toks[i + 1][0] == "ident" and not (
+                i > 0 and toks[i - 1][0] == "ident"):
+            # a leading :: (::std::net)
+            segs = [toks[i + 1][1]]
+            j = i + 1
+            while j + 2 < len(toks) and is_p(toks[j + 1], "::") and toks[j + 2][0] == "ident":
+                segs.append(toks[j + 2][1])
+                j += 2
+            res.append((segs, t[2], j, True, i))
+            i = j + 1
+            continue
+        i += 1
+    return res
+
+
+# --------------------------------------------------------------------------- TOML (subset)
+def toml_tables(text):
+    """A small reader for the TOML this gate checks (Cargo.toml, .cargo/config.toml, Cargo.lock):
+    yields (table path as a tuple of names, key, raw value text, line). Multi-line arrays and
+    inline tables are joined into one value text."""
+    cur = ()
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        no = i + 1
+        s = strip_toml_comment(raw).strip()
+        i += 1
+        if not s:
+            continue
+        if s.startswith("["):
+            name = s.strip("[]").strip()
+            cur = tuple(split_dotted(name))
+            yield cur, None, None, no
+            continue
+        if "=" not in s:
+            yield cur, s, "", no
+            continue
+        key, val = s.split("=", 1)
+        val = val.strip()
+        depth = val.count("[") + val.count("{") - val.count("]") - val.count("}")
+        while depth > 0 and i < len(lines):
+            more = strip_toml_comment(lines[i]).strip()
+            i += 1
+            val += " " + more
+            depth += more.count("[") + more.count("{") - more.count("]") - more.count("}")
+        yield cur, tuple(split_dotted(key.strip())), val, no
+
+
+def strip_toml_comment(s):
+    out, q = [], None
+    for ch in s:
+        if q:
+            out.append(ch)
+            if ch == q:
+                q = None
+            continue
+        if ch in "\"'":
+            q = ch
+        elif ch == "#":
+            break
+        out.append(ch)
+    return "".join(out)
+
+
+def split_dotted(name):
+    parts, buf, q = [], "", None
+    for ch in name:
+        if q:
+            if ch == q:
+                q = None
+            else:
+                buf += ch
+            continue
+        if ch in "\"'":
+            q = ch
+        elif ch == ".":
+            parts.append(buf.strip())
+            buf = ""
+        else:
+            buf += ch
+    parts.append(buf.strip())
+    return parts
+
+
+def toml_strings(val):
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', val)
+
+
+def inline_keys(val):
+    if not val.startswith("{"):
+        return set()
+    return set(re.findall(r"(?:^|[{,])\s*([A-Za-z0-9_-]+)\s*=", val))
+
+
+# ----------------------------------------------------------------------------------- gate
+def read_text(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def toolchain_cargo_home():
+    """The CARGO_HOME tools/rust-env sets: $STORE_PORT_TOOLCHAIN (default
+    ${XDG_DATA_HOME:-$HOME/.local/share}/afk-compact-port-toolchain) + /cargo."""
+    tc = os.environ.get("STORE_PORT_TOOLCHAIN") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share"),
+        "afk-compact-port-toolchain")
+    return os.path.join(tc, "cargo")
+
+
+def cargo_configs(start, cargo_home):
+    """Every cargo config file cargo reads when it runs in `start`: .cargo/config.toml and
+    .cargo/config in `start` and each folder above it (the real path, as cargo's working
+    folder is), then CARGO_HOME's config.toml and config."""
+    found = []
+    d = os.path.realpath(start)
+    while True:
+        for name in ("config.toml", "config"):
+            cp = os.path.join(d, ".cargo", name)
+            if os.path.isfile(cp):
+                found.append(cp)
+        up = os.path.dirname(d)
+        if up == d:
+            break
+        d = up
+    if cargo_home:
+        for name in ("config.toml", "config"):
+            cp = os.path.join(cargo_home, name)
+            if os.path.isfile(cp) and cp not in found:
+                found.append(cp)
+    return found
+
+
+def built_nodes(doc):
+    """The ids of the packages a cargo metadata document's graph builds (the module text's
+    "Built"): from the root package (resolve.root, else every package with no source named
+    ROOT_PACKAGE), an edge is followed when the dependent declares that package (name, and a
+    kind the edge has) without `optional`, or optional and turned on by one of the dependent's
+    enabled features: `dep:<name>`, `<name>/<feature>` (not `<name>?/...`) or the implicit
+    feature `<name>`, the name being the declaration's rename, else the package name. Without
+    a node's `deps` (an older document) nothing past that node counts as built, so
+    Gate.check_metadata refuses such a document."""
+    res = doc.get("resolve") or {}
+    pkgs = {p["id"]: p for p in doc.get("packages", [])}
+    nodes = {n["id"]: n for n in res.get("nodes", [])}
+    roots = [res["root"]] if res.get("root") else [p["id"] for p in doc.get("packages", [])
+                                                   if p.get("name") == ROOT_PACKAGE and p.get("source") is None]
+    built, todo = set(), [r for r in roots if r in nodes]
+    while todo:
+        nid = todo.pop()
+        if nid in built:
+            continue
+        built.add(nid)
+        node, pkg = nodes[nid], pkgs.get(nid) or {}
+        on = set()
+        for f in node.get("features", []):
+            on.add(f)
+            for item in (pkg.get("features") or {}).get(f, []):
+                if item.startswith("dep:"):
+                    on.add(item[4:])
+                elif "/" in item and not item.split("/", 1)[0].endswith("?"):
+                    on.add(item.split("/", 1)[0])
+        for d in node.get("deps", []):
+            dep = pkgs.get(d.get("pkg")) or {}
+            kinds = {k.get("kind") for k in d.get("dep_kinds", [])} or {None}
+            decls = [x for x in pkg.get("dependencies", [])
+                     if x.get("name") == dep.get("name") and x.get("kind") in kinds]
+            if any(not x.get("optional") or (x.get("rename") or x.get("name")) in on for x in decls) \
+                    and d["pkg"] in nodes:
+                todo.append(d["pkg"])
+    return built
+
+
+def first_error(stderr):
+    """The first `error:` line of a cargo failure (its last line is often caret art), else the
+    first non-empty line."""
+    lines = [x.strip() for x in stderr.splitlines() if x.strip()]
+    for x in lines:
+        if x.startswith("error"):
+            return x[:200]
+    return (lines or ["?"])[0][:200]
+
+
+class Gate:
+    def __init__(self, root, cargo=True, out=sys.stdout):
+        self.root = os.path.realpath(root)
+        self.native = os.path.join(self.root, "native")
+        self.cargo = cargo
+        self.out = out
+        self.findings = []
+        self.files = 0
+        self.cargo_home = toolchain_cargo_home()
+
+    def hit(self, rule, where, what):
+        self.findings.append((rule, where, what))
+
+    def rel(self, path):
+        return os.path.relpath(path, self.native).replace(os.sep, "/")
+
+    # allow lists
+    def load_allow(self):
+        self.allow = {k: set() for k in KINDS}
+        p = os.path.join(self.root, TSV)
+        if not os.path.isfile(p):
+            self.hit("allow", TSV, "missing")
+            return
+        with open(p, encoding="utf-8") as f:
+            for no, line in enumerate(f, 1):
+                line = line.rstrip("\n")
+                if not line.strip() or line.startswith("#"):
+                    continue
+                cols = line.split("\t")
+                if len(cols) != 4 or cols[0] not in KINDS or not cols[2] or not cols[3].strip():
+                    self.hit("allow", "{}:{}".format(TSV, no), "not `kind<TAB>file<TAB>name<TAB>reason` with a known kind")
+                    continue
+                kind, fil, name, _ = cols
+                if kind in ("crate", "lock", "feature") and fil != "-":
+                    self.hit("allow", "{}:{}".format(TSV, no), "{} rows name no file (`-`)".format(kind))
+                if kind in ("crate", "lock") and name in NEVER_CRATES:
+                    self.hit("allow", "{}:{}".format(TSV, no), "crate {} can never be allowed".format(name))
+                    continue
+                if kind == "feature" and NEVER_FEATURE.match(name):
+                    self.hit("allow", "{}:{}".format(TSV, no), "feature {} can never be allowed".format(name))
+                    continue
+                if kind in ("libc", "extern") and (name in NEVER_LIBC or name.split(":")[-1] in NEVER_LIBC):
+                    self.hit("allow", "{}:{}".format(TSV, no), "{} {} can never be allowed".format(kind, name))
+                    continue
+                self.allow[kind].add(name if kind in ("crate", "lock", "feature") else (fil, name))
+
+    # Cargo.toml, Cargo.lock, .cargo/config.toml, build.rs
+    def check_manifest(self):
+        mp = os.path.join(self.native, "Cargo.toml")
+        if not os.path.isfile(mp):
+            self.hit("cargo-toml", "native/Cargo.toml", "missing")
+            return
+        if os.path.exists(os.path.join(self.native, "build.rs")):
+            self.hit("build-script", "native/build.rs", "a crate build script is refused")
+        text = read_text(mp)
+        self.toml_features = set()
+        pinned = {}
+        for table, key, val, no in toml_tables(text):
+            where = "native/Cargo.toml:{}".format(no)
+            if key is None:
+                if table and table[0] in ("patch", "replace"):
+                    self.hit("cargo-toml", where, "[{}] is refused".format(".".join(table)))
+                continue
+            if table == ("package",) and key == ("build",):
+                self.hit("build-script", where, "a `build =` key is refused")
+            self.check_target_path(table, key, val, where)
+            if table == ("features",):
+                self.check_features_table(key, val, where)
+            dep_at = None
+            for k, name in enumerate(table):
+                if name in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    dep_at = k
+            if dep_at is None:
+                continue
+            if dep_at == len(table) - 1:
+                dep = key[0]
+                keys = inline_keys(val) if val.startswith("{") else set()
+                field = key[1] if len(key) > 1 else None
+                if field:
+                    keys = {field}
+                vals = val
+            else:
+                dep = table[dep_at + 1]
+                keys = {key[0]}
+                vals = val
+            if dep not in self.allow["crate"]:
+                self.hit("crate", where, "dependency {} is not on the crate allow list".format(dep))
+            if dep in PINNED_FEATURES:
+                inline = dep_at == len(table) - 1
+                self.pinned_fields(pinned.setdefault(table[:dep_at + 1] + (dep,), {"where": where}), val,
+                                   (key[1] if len(key) > 1 else None) if inline else key[0], inline)
+            for bad in ("path", "git", "registry", "registry-index", "package", "branch", "rev", "tag"):
+                if bad in keys:
+                    self.hit("cargo-toml", where, "dependency {} has `{}` (only crates.io versions)".format(dep, bad))
+            if dep == "windows-sys" and "features" in (keys | ({key[-1]} if len(key) > 1 else set())):
+                m = re.search(r"features\s*=\s*(\[.*?\])", vals) if vals.startswith("{") else None
+                feats = toml_strings(m.group(1)) if m else toml_strings(vals)
+                for ft in feats:
+                    self.toml_features.add(ft)
+                    self.check_feature(ft, where)
+            elif dep == "windows-sys" and dep_at == len(table) - 1 and val.startswith("{") and "features" in val:
+                m = re.search(r"features\s*=\s*(\[.*?\])", val)
+                for ft in toml_strings(m.group(1)) if m else []:
+                    self.toml_features.add(ft)
+                    self.check_feature(ft, where)
+        for decl, d in pinned.items():
+            dep = decl[-1]
+            want = list(PINNED_FEATURES[dep][0])
+            feats = toml_strings(d.get("features", ""))
+            if d.get("default-features") != "false" or sorted(feats) != sorted(want) or len(feats) != len(set(feats)):
+                self.hit("crate", d["where"], "dependency {} must have default-features = false and features exactly {} "
+                         "(the feature pin; has default-features {}, features {})".format(
+                             dep, json.dumps(want), d.get("default-features", "unset"), json.dumps(feats)))
+        for table, key, val, no in toml_tables(text):
+            if (table[:1] == ("lints",) or table[:2] == ("workspace", "lints")) and key is not None:
+                names = set(re.findall(r"[A-Za-z_]+", " ".join(key) + " " + val))
+                if (table[-1:] == ("clippy",) or "clippy" in key) and names & LANE_LINTS:
+                    self.hit("lane-lint", "native/Cargo.toml:{}".format(no),
+                             "a [lints] entry for clippy's {} is refused (native/clippy.toml's lane rules)".format(
+                                 ", ".join(sorted(names & LANE_LINTS))))
+        own = os.path.join(self.native, ".cargo", "config.toml")
+        for cp in cargo_configs(self.native, self.cargo_home):
+            if os.path.realpath(cp) != os.path.realpath(own):
+                self.hit("cargo-config", cp, "cargo reads this config file for native/; only native/.cargo/config.toml "
+                         "is allowed (a [source], [patch], `paths`, [profile] or rustflags here changes what is built)")
+        for base in (self.native,):
+            for name in ("config.toml",):
+                cp = os.path.join(base, ".cargo", name)
+                if not os.path.isfile(cp):
+                    continue
+                shown = os.path.relpath(cp, self.root).replace(os.sep, "/")
+                for table, key, val, no in toml_tables(read_text(cp)):
+                    where = "{}:{}".format(shown, no)
+                    if key is None and table and table[0] in ("source", "patch", "replace"):
+                        self.hit("cargo-config", where, "[{}] is refused (vendored or replaced code)".format(".".join(table)))
+                    if key is not None and key[-1] == "paths":
+                        self.hit("cargo-config", where, "`paths` is refused (local crate overrides)")
+                    if key is not None and table and table[0] in ("source", "patch"):
+                        self.hit("cargo-config", where, "a [{}] key is refused".format(table[0]))
+        self.check_lock()
+
+    @staticmethod
+    def pinned_fields(d, val, field, inline):
+        """Records a pinned crate's `default-features` (or default_features) and `features` value
+        texts in d, from an inline table (`jiff = { ... }`), a dotted key (`jiff.features = ...`)
+        or a key of its own table ([...dependencies.jiff])."""
+        if inline and field is None:
+            if val.startswith("{"):
+                m = re.search(r"default[-_]features\s*=\s*([A-Za-z]+)", val)
+                if m:
+                    d["default-features"] = m.group(1)
+                m = re.search(r"(?<![-_A-Za-z0-9])features\s*=\s*(\[.*?\])", val)
+                if m:
+                    d["features"] = m.group(1)
+            return
+        if field in ("default-features", "default_features"):
+            d["default-features"] = val.strip()
+        elif field == "features":
+            d["features"] = val
+
+    def check_target_path(self, table, key, val, where):
+        """A [lib], [[bin]], [[test]], [[example]] or [[bench]] `path` (also `lib.path = ...`
+        and inline `bin = [{ path = ... }]`) must name a file under native/: rustc compiles it,
+        and the source scan reads only native/."""
+        paths = []
+        if table and table[0] in TARGET_TABLES and key[-1] == "path":
+            paths = toml_strings(val)[:1]
+        elif table == () and key[0] in TARGET_TABLES:
+            if key[-1] == "path":
+                paths = toml_strings(val)[:1]
+            else:
+                paths = re.findall(r'(?:^|[{,\s])path\s*=\s*"((?:[^"\\]|\\.)*)"', val)
+        for rel in paths:
+            full = os.path.realpath(os.path.join(self.native, rel))
+            if os.path.commonpath([full, self.native]) != self.native:
+                self.hit("target-path", where, "target path {!r} leaves native/ (the source scan would not read it)".format(rel))
+
+    def check_features_table(self, key, val, where):
+        """[features] entries: `windows-sys/<feature>` (or `windows-sys?/...`) turns a windows-sys
+        feature on, `dep:<name>` names a dependency; both go through the allow lists."""
+        for item in toml_strings(val):
+            m = re.fullmatch(r"windows-sys\??/(.+)", item)
+            if m:
+                self.toml_features.add(m.group(1))
+                self.check_feature(m.group(1), where)
+                continue
+            m = re.fullmatch(r"([A-Za-z0-9_-]+)\??/(.+)", item)
+            if m and m.group(1) in PINNED_FEATURES:
+                self.hit("crate", where, "feature {} turns on {}'s feature {} (the feature pin: only {})".format(
+                    key[0], m.group(1), m.group(2), ", ".join(PINNED_FEATURES[m.group(1)][0])))
+                continue
+            m = re.fullmatch(r"dep:(.+)", item)
+            if m and m.group(1) not in self.allow["crate"]:
+                self.hit("crate", where, "feature {} names dependency {}, not on the crate allow list".format(key[0], m.group(1)))
+
+    def check_feature(self, ft, where):
+        if NEVER_FEATURE.match(ft):
+            self.hit("feature", where, "windows-sys feature {} is refused (network or run-time loading)".format(ft))
+        elif ft not in self.allow["feature"]:
+            self.hit("feature", where, "windows-sys feature {} is not on the feature allow list".format(ft))
+
+    def check_lock(self):
+        lp = os.path.join(self.native, "Cargo.lock")
+        self.lock = {}
+        if not os.path.isfile(lp):
+            self.hit("lock", "native/Cargo.lock", "missing (builds run with --locked)")
+            return
+        pkg = None
+        for table, key, val, no in toml_tables(read_text(lp)):
+            if key is None:
+                if table == ("package",):
+                    pkg = {"line": no}
+                    self.lock.setdefault("_list", []).append(pkg)
+                else:
+                    pkg = None
+                continue
+            if pkg is not None and len(key) == 1:
+                s = toml_strings(val)
+                pkg[key[0]] = s[0] if s and not val.startswith("[") else s
+        for p in self.lock.get("_list", []):
+            where = "native/Cargo.lock:{}".format(p["line"])
+            name = p.get("name")
+            if name == ROOT_PACKAGE and "source" not in p:
+                continue
+            if name not in self.allow["crate"] and name not in self.allow["lock"]:
+                self.hit("crate", where, "locked package {} is not on the crate or lock allow list".format(name))
+            if p.get("source") != CRATES_IO:
+                self.hit("source", where, "locked package {} comes from {}, not crates.io".format(name, p.get("source")))
+            if not re.fullmatch(r"[0-9a-f]{64}", p.get("checksum") or ""):
+                self.hit("lock", where, "locked package {} has no checksum".format(name))
+            self.lock[(name, p.get("version"))] = p
+
+    def check_metadata(self, docs):
+        """docs: {target: cargo metadata JSON}. Every resolved package is allowed, from crates.io,
+        locked with a checksum; windows-sys features allowed."""
+        scanned = {os.path.realpath(f) for f in self.rs_files()}
+        for target, doc in docs.items():
+            pkgs = {p["id"]: p for p in doc.get("packages", [])}
+            roots = [p for p in doc.get("packages", []) if p.get("name") == ROOT_PACKAGE and p.get("source") is None]
+            for p in roots:
+                tgts = p.get("targets") or []
+                if not tgts:
+                    self.hit("target-path", "cargo metadata " + target, "package {} lists no targets".format(ROOT_PACKAGE))
+                for t in tgts:
+                    sp = os.path.realpath(t.get("src_path") or "")
+                    if sp not in scanned:
+                        self.hit("target-path", "cargo metadata {} {}".format(target, t.get("name")),
+                                 "target source {} is not a scanned file under native/".format(t.get("src_path")))
+            nodes = (doc.get("resolve") or {}).get("nodes", [])
+            if not nodes:
+                self.hit("crate", "cargo metadata " + target, "no resolve graph")
+            for node in nodes:
+                if not isinstance(node.get("deps"), list):
+                    self.hit("crate", "cargo metadata {} {}".format(target, node.get("id")),
+                             "resolve node without `deps`: what the graph builds cannot be worked out")
+            built = built_nodes(doc)
+            for node in nodes:
+                p = pkgs.get(node["id"])
+                if p is None:
+                    self.hit("crate", "cargo metadata " + target, "node {} has no package".format(node["id"]))
+                    continue
+                name, src = p.get("name"), p.get("source")
+                where = "cargo metadata {} {} {}".format(target, name, p.get("version"))
+                if name == ROOT_PACKAGE and src is None:
+                    continue
+                if node["id"] in built and name not in self.allow["crate"]:
+                    self.hit("crate", where, "resolved crate {} is built and not on the crate allow list{}".format(
+                        name, " (it has only a lock row)" if name in self.allow["lock"] else ""))
+                elif name not in self.allow["crate"] and name not in self.allow["lock"]:
+                    self.hit("crate", where, "resolved crate {} is not on the crate or lock allow list".format(name))
+                if src != CRATES_IO:
+                    self.hit("source", where, "resolved from {}, not crates.io".format(src))
+                lk = self.lock.get((name, p.get("version"))) if isinstance(self.lock, dict) else None
+                if not lk or not re.fullmatch(r"[0-9a-f]{64}", lk.get("checksum") or ""):
+                    self.hit("lock", where, "no Cargo.lock checksum for {} {}".format(name, p.get("version")))
+                if name in PINNED_FEATURES and node["id"] in built \
+                        and sorted(node.get("features", [])) != sorted(PINNED_FEATURES[name][1]):
+                    self.hit("crate", where, "built {} resolves features {}, the feature pin is {}".format(
+                        name, json.dumps(sorted(node.get("features", []))), json.dumps(list(PINNED_FEATURES[name][1]))))
+                if name == "windows-sys":
+                    for ft in node.get("features", []):
+                        if not (ft.startswith("Win32_") or ft.startswith("Wdk_")):
+                            continue
+                        # A namespace parent (Win32_System) comes in with an allowed feature
+                        # under it (Win32_System_Threading) and adds no API of its own.
+                        parent = any(a.startswith(ft + "_") for a in self.allow["feature"])
+                        if NEVER_FEATURE.match(ft) or not parent:
+                            self.check_feature(ft, where)
+
+    def run_metadata(self):
+        rust_env = os.path.join(REPO, "tools", "rust-env")
+        docs = {}
+        for t in TARGETS:
+            # --all-features: a dependency only a non-default feature turns on is in the graph too
+            cmd = [rust_env, "cargo", "metadata", "--locked", "--offline", "--format-version", "1", "--all-features",
+                   "--filter-platform", t, "--manifest-path", os.path.join(self.native, "Cargo.toml")]
+            r = subprocess.run(cmd, capture_output=True, text=True, cwd=self.native)
+            if r.returncode != 0:
+                self.hit("crate", "cargo metadata " + t, "failed (exit {}): {}".format(r.returncode, first_error(r.stderr)))
+                continue
+            docs[t] = json.loads(r.stdout)
+        self.check_metadata(docs)
+        return docs
+
+    # .rs sources
+    def rs_files(self):
+        res = []
+        for d, dirs, files in os.walk(self.native):
+            dirs[:] = sorted(x for x in dirs if not (d == self.native and x == "target") and x != ".git")
+            for f in sorted(files):
+                if f.endswith(".rs"):
+                    res.append(os.path.join(d, f))
+        return res
+
+    def check_symlinks(self):
+        """No symlink under native/ (target/ and .git apart): rustc follows one to a module or
+        include outside native/, which the scan (no followlinks) would not read."""
+        for d, dirs, files in os.walk(self.native):
+            dirs[:] = sorted(x for x in dirs if not (d == self.native and x == "target") and x != ".git")
+            for name in sorted(dirs + files):
+                p = os.path.join(d, name)
+                if os.path.islink(p):
+                    self.hit("symlink", "native/" + self.rel(p), "a symlink (to {}) is refused".format(os.readlink(p)))
+
+    def module_of(self, rel):
+        """crate module path of src/<...>.rs, or None outside src/."""
+        if not rel.startswith("src/"):
+            return None
+        parts = rel[4:-3].split("/")
+        if parts == ["main"] or parts == ["lib"]:
+            return ("crate",)
+        if parts[-1] == "mod":
+            parts = parts[:-1]
+        return ("crate",) + tuple(parts)
+
+    def check_sources(self):
+        self.mods = {}     # module path -> rel file
+        self.refs = {}     # rel file -> set of module paths it refers to
+        self.children = {}  # rel file -> child module names (mod x;)
+        parsed = {}
+        for path in self.rs_files():
+            rel = self.rel(path)
+            self.files += 1
+            try:
+                text = read_text(path)
+            except UnicodeDecodeError:
+                self.hit("parse", "native/" + rel, "not UTF-8")
+                continue
+            try:
+                toks = lex(text)
+                parsed[rel] = toks
+                self.check_file(rel, toks)
+            except Finding as e:
+                self.hit("parse", "native/" + rel, str(e))
+            m = self.module_of(rel)
+            if m:
+                self.mods[m] = rel
+        self.check_reach()
+
+    def check_file(self, rel, toks):
+        where = lambda line: "native/{}:{}".format(rel, line)
+        exception = rel == EXCEPTION_FILE
+        allow_libc = {n for (f, n) in self.allow["libc"] if f == rel}
+        allow_extern = {n for (f, n) in self.allow["extern"] if f == rel}
+        allow_macro = {n for (f, n) in self.allow["macro"] if f == rel}
+        allow_include = {n for (f, n) in self.allow["include"] if f == rel}
+        uses = find_uses(toks)
+        skip = {}
+        aliases = {}
+        refs = set()
+        children = set()
+        # inline modules (`mod tests { ... }`): a path's super:: and self:: start from the
+        # innermost one around it
+        file_mod = self.module_of(rel) or ("crate", "<outside src>")
+        inline = []
+        for k in range(len(toks) - 2):
+            if is_i(toks[k], "mod") and toks[k + 1][0] == "ident" and is_p(toks[k + 2], "{"):
+                inline.append((k + 2, match_close(toks, k + 2), toks[k + 1][1]))
+
+        def module_at(idx):
+            return file_mod + tuple(name for (a, b, name) in sorted(inline) if a < idx < b)
+
+        # use declarations
+        for start, end, items in uses:
+            skip[start] = end
+            ctx = module_at(start)
+            for segs, alias, glob, line in items:
+                full = self.resolve(segs, aliases)
+                self.check_path(full, line, rel, allow_libc, exception, where, from_use=True)
+                refs.add((ctx, tuple(full)))
+                root = full[0] if full else ""
+                if glob:
+                    if root in PROTECTED and (len(full) == 1 or root in ("libc", "windows_sys", "windows_link", "windows_targets")
+                                              or full[:2] in (["std", "os"], ["std", "net"], ["core", "net"], ["core", "arch"], ["std", "arch"])
+                                              or (len(full) >= 2 and full[1] == "os")):
+                        self.hit("glob", where(line), "glob import of {}::* is refused (the gate cannot see its names)".format("::".join(full)))
+                    continue
+                if len(full) == 1 and root in PROTECTED:
+                    if alias and alias != root:
+                        self.hit("rename", where(line), "`use {} as {}` renames a protected crate".format(root, alias))
+                    else:
+                        self.hit("rename", where(line), "`use {}` re-exports a protected crate".format(root))
+                    continue
+                if full and full[0] in ("windows_link", "windows_targets") and full[-1] == "link":
+                    self.hit("link", where(line), "the link! macro ({}) is refused".format("::".join(full)))
+                name = alias or (full[-1] if full else None)
+                if name and name != "_":
+                    aliases[name] = full
+        # extern crate
+        for i, t in enumerate(toks):
+            if is_i(t, "extern") and is_i(toks[i + 1] if i + 1 < len(toks) else None, "crate"):
+                self.hit("rename" if i + 3 < len(toks) and is_i(toks[i + 3], "as") else "extern-crate", where(t[2]),
+                         "`extern crate {}{}` is refused".format(toks[i + 2][1], " as " + toks[i + 4][1] if is_i(toks[i + 3], "as") else ""))
+        # paths and names in code
+        for segs, line, last, lead, at in paths_in(toks, skip):
+            full = segs if lead else self.resolve(segs, aliases)
+            self.check_path(full, line, rel, allow_libc, exception, where, from_use=False)
+            refs.add((module_at(at), tuple(full)))
+        if rel not in LANE_LINT_FILES and not rel.startswith("tests/"):
+            for k in range(len(toks) - 2):
+                if is_i(toks[k], "clippy") and is_p(toks[k + 1], "::") and is_i(toks[k + 2]) and toks[k + 2][1] in LANE_LINTS:
+                    self.hit("lane-lint", where(toks[k][2]), "clippy::{} named outside exit.rs, seams.rs and tests/ "
+                             "(native/clippy.toml's lane rules)".format(toks[k + 2][1]))
+        for t in toks:
+            if t[0] == "ident":
+                if t[1] in SOCKET_NAMES and not exception:
+                    self.hit("socket-name", where(t[2]), "{} is a socket name".format(t[1]))
+                if t[1] in ASM_NAMES:
+                    self.hit("asm", where(t[2]), "{} (inline or global assembly) is refused".format(t[1]))
+        # attributes, everywhere (extern block items and macro bodies included)
+        for i, t in enumerate(toks):
+            if is_p(t, "#"):
+                j = i + 1
+                if is_p(toks[j] if j < len(toks) else None, "!"):
+                    j += 1
+                if is_p(toks[j] if j < len(toks) else None, "["):
+                    end = match_close(toks, j)
+                    self.check_attr(toks[j + 1:end], t[2], where, allow_extern)
+        # macros, extern blocks, mod declarations
+        i = 0
+        while i < len(toks):
+            t = toks[i]
+            if t[0] == "ident" and is_p(toks[i + 1] if i + 1 < len(toks) else None, "!") and not (
+                    i + 2 < len(toks) and is_p(toks[i + 2], "=")):
+                name = t[1]
+                if name == "macro_rules":
+                    # the body is read on: an extern block, include! or link! in a template
+                    # counts as in code
+                    self.check_macro_rules(toks, i, where, allow_macro)
+                    i += 2
+                    continue
+                if name in INCLUDE_MACROS:
+                    self.check_include(toks, i, rel, where, allow_include)
+                if name == "link":
+                    self.hit("link", where(t[2]), "a link! macro call declares a DLL import")
+            if is_i(t, "extern") and not is_i(toks[i + 1] if i + 1 < len(toks) else None, "crate"):
+                j = i + 1
+                if j < len(toks) and toks[j][0] == "lit":
+                    j += 1
+                if is_p(toks[j] if j < len(toks) else None, "{"):
+                    end = match_close(toks, j)
+                    syms = [toks[k + 1][1] for k in range(j, end) if is_i(toks[k], "fn") or is_i(toks[k], "static")
+                            if k + 1 < end and toks[k + 1][0] == "ident"]
+                    for k in range(j, end):
+                        if is_i(toks[k], "static") and is_i(toks[k + 1], "mut") and toks[k + 2][0] == "ident":
+                            syms.append(toks[k + 2][1])
+                    bad = [s for s in syms if s in NEVER_LIBC or s not in allow_extern]
+                    if not syms or bad:
+                        self.hit("extern", where(t[2]), "extern block declaring {} (not on this file's extern allow list)".format(
+                            ", ".join(bad or ["nothing named"])))
+                    i = end + 1
+                    continue
+            if is_i(t, "mod") and i + 2 < len(toks) and toks[i + 1][0] == "ident" and is_p(toks[i + 2], ";"):
+                children.add(toks[i + 1][1])
+            i += 1
+        self.refs[rel] = refs
+        self.children[rel] = children
+
+    @staticmethod
+    def resolve(segs, aliases):
+        if segs and segs[0] in aliases and segs[0] not in ("crate", "self", "super"):
+            return list(aliases[segs[0]]) + list(segs[1:])
+        return list(segs)
+
+    def check_path(self, full, line, rel, allow_libc, exception, where, from_use):
+        if not full:
+            return
+        p = full
+        if not exception:
+            if p[:2] in (["std", "net"], ["core", "net"]) or (len(p) >= 4 and p[:2] == ["std", "os"] and p[3] == "net") \
+                    or p[:3] == ["std", "os", "net"]:
+                self.hit("net-path", where(line), "{} is refused".format("::".join(p)))
+        if p[0] == "libc" and len(p) >= 2:
+            name = p[1]
+            if name in NEVER_LIBC:
+                self.hit("libc", where(line), "libc::{} is refused (socket, DNS, syscall or loader)".format(name))
+            elif name not in allow_libc:
+                self.hit("libc", where(line), "libc::{} is not on this file's libc allow list".format(name))
+        if p[0] == "windows_sys" and len(p) >= 3 and p[1] == "Win32" and (
+                p[2].startswith("Networking") or p[2].startswith("NetworkManagement")):
+            self.hit("net-path", where(line), "{} is refused".format("::".join(p)))
+        if any(s in ASM_NAMES for s in p[:-1]) or (from_use and p[-1] in ASM_NAMES):
+            self.hit("asm", where(line), "{} is refused".format("::".join(p)))
+        if from_use and p[0] in ("windows_link", "windows_targets"):
+            if p[-1] == "link":
+                return
+
+    def check_attr(self, body, line, where, allow_extern):
+        if not body:
+            return
+        first = body[0]
+        names = []
+        if first[0] == "ident":
+            names.append(first[1])
+            if first[1] in ("cfg_attr", "unsafe"):
+                names += [t[1] for k, t in enumerate(body[1:], 1) if t[0] == "ident" and (
+                    k + 1 >= len(body) or is_p(body[k + 1], "=") or is_p(body[k + 1], "(") or is_p(body[k + 1], ",")
+                    or is_p(body[k + 1], ")"))]
+        if "path" in names:
+            self.hit("path-attr", where(line), "a #[path] attribute (or one in cfg_attr) is refused")
+        for n in names:
+            if n in LINK_ATTRS:
+                libname = None
+                for k, t in enumerate(body):
+                    if is_i(t, "name") and k + 2 < len(body) and is_p(body[k + 1], "=") and body[k + 2][0] == "lit":
+                        libname = body[k + 2][1]
+                if first[1] == "cfg_attr":
+                    self.hit("cfg-attr", where(line), "cfg_attr holding {} is refused".format(n))
+                elif not (n == "link" and libname and ("link:" + libname) in allow_extern):
+                    self.hit("link", where(line), "a #[{}] attribute is refused".format(n))
+
+    def check_include(self, toks, i, rel, where, allow_include):
+        t = toks[i]
+        j = i + 2
+        if not is_p(toks[j] if j < len(toks) else None, "(") and not is_p(toks[j] if j < len(toks) else None, "["):
+            self.hit("include", where(t[2]), "{}! without arguments".format(t[1]))
+            return
+        end = match_close(toks, j)
+        inner = toks[j + 1:end]
+        if any(x[0] == "ident" for x in inner) or len(inner) != 1 or inner[0][0] != "lit":
+            self.hit("include", where(t[2]), "{}! of a computed path (concat!, env!) is never allowed".format(t[1]))
+            return
+        target = os.path.normpath(os.path.join(os.path.dirname(os.path.join(self.native, rel)), inner[0][1]))
+        under = os.path.commonpath([os.path.realpath(target), self.native]) == self.native
+        if not under or "{}:{}".format(t[1], inner[0][1]) not in allow_include:
+            self.hit("include", where(t[2]), "{}!({!r}) is not on this file's include allow list{}".format(
+                t[1], inner[0][1], "" if under else " (and leaves native/)"))
+
+    def check_macro_rules(self, toks, i, where, allow_macro):
+        t = toks[i]
+        name_t = toks[i + 2] if i + 2 < len(toks) else None
+        if name_t is None or name_t[0] != "ident":
+            self.hit("macro-list", where(t[2]), "macro_rules! without a name")
+            return i + 1
+        j = i + 3
+        if not (is_p(toks[j], "{") or is_p(toks[j], "(") or is_p(toks[j], "[")):
+            self.hit("macro-list", where(t[2]), "macro_rules! {} without a body".format(name_t[1]))
+            return j
+        end = match_close(toks, j)
+        body = toks[j + 1:end]
+        built = False
+        for k, x in enumerate(body):
+            if is_p(x, "$"):
+                nxt = body[k + 1] if k + 1 < len(body) else None
+                prv = body[k - 1] if k > 0 else None
+                if nxt and nxt[0] == "ident" and nxt[1] != "crate":
+                    after = body[k + 2] if k + 2 < len(body) else None
+                    if is_p(after, "::") or is_p(prv, "::"):
+                        built = True
+                if is_p(nxt, "("):
+                    close = match_close(body, k + 1)
+                    sep = body[close + 1] if close + 1 < len(body) else None
+                    if is_p(sep, "::") or is_p(prv, "::"):
+                        built = True
+        if built:
+            self.hit("macro-path", where(t[2]), "macro_rules! {} builds a path from a fragment".format(name_t[1]))
+        elif name_t[1] not in allow_macro:
+            self.hit("macro-list", where(t[2]), "macro_rules! {} is not on this file's macro list".format(name_t[1]))
+        return end + 1
+
+    # reachability from watchexport/
+    def check_reach(self):
+        start = [m for m in self.mods if m[:2] == ("crate", "watchexport")]
+        seen, todo = set(), list(start)
+        hit_at = None
+        while todo:
+            m = todo.pop()
+            if m in seen:
+                continue
+            seen.add(m)
+            if m[:len(EXCEPTION_MODULE)] == EXCEPTION_MODULE:
+                hit_at = m
+                continue
+            rel = self.mods.get(m)
+            if rel is None:
+                continue
+            here = m
+            kids = self.children.get(rel, set())
+            # main.rs declares every top-level module: reaching an item of the crate root
+            # reaches what that item's code names, not the whole crate.
+            if m != ("crate",):
+                for k in kids:
+                    todo.append(here + (k,))
+            for ctx, ref in self.refs.get(rel, set()):
+                target = self.ref_module(ref, ctx, kids if ctx == here else set())
+                if target is None:
+                    continue
+                if target[:len(EXCEPTION_MODULE)] == EXCEPTION_MODULE:
+                    hit_at = target
+                    self.hit("reach", "native/" + rel, "reaches {} (skills/inventory.rs) from watchexport/".format("::".join(target)))
+                    continue
+                # the longest known module prefix, and every module under a glob or a module path
+                best = None
+                for n in range(len(target), 0, -1):
+                    if target[:n] in self.mods:
+                        best = target[:n]
+                        break
+                if best:
+                    todo.append(best)
+                if len(target) > 1:
+                    for mm in self.mods:
+                        if mm[:len(target)] == target and len(mm) > len(target):
+                            todo.append(mm)
+        if hit_at and not any(f[0] == "reach" for f in self.findings):
+            self.hit("reach", "native/src/watchexport", "reaches {} (skills/inventory.rs)".format("::".join(hit_at)))
+
+    @staticmethod
+    def ref_module(ref, here, kids):
+        if not ref:
+            return None
+        ref = list(ref)
+        if ref[0] == "crate":
+            return tuple(ref)
+        if ref[0] in ("self", "super"):
+            cur = list(here)
+            while ref and ref[0] in ("self", "super"):
+                if ref[0] == "super" and len(cur) > 1:
+                    cur.pop()
+                ref.pop(0)
+            return tuple(cur + ref)
+        if ref[0] in kids:
+            return tuple(list(here) + ref)
+        return None
+
+    def run(self):
+        if not os.path.isdir(self.native):
+            self.hit("setup", "native/", "missing")
+            return
+        self.load_allow()
+        self.check_symlinks()
+        self.check_manifest()
+        if self.cargo:
+            self.run_metadata()
+        self.check_sources()
+
+
+def main(argv, out=sys.stdout):
+    root, cargo = REPO, True
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--root" and i + 1 < len(argv):
+            root = argv[i + 1]
+            i += 2
+        elif argv[i] == "--no-cargo":
+            cargo = False
+            i += 1
+        elif argv[i] in ("-h", "--help"):
+            out.write(__doc__.strip() + "\n")
+            return 0
+        else:
+            sys.stderr.write("native-netgate: unknown argument {} (see --help)\n".format(argv[i]))
+            return 2
+    g = Gate(root, cargo=cargo, out=out)
+    g.run()
+    for rule, where, what in g.findings:
+        out.write("NETGATE {} {}: {}\n".format(rule, where, what))
+    out.write("native-netgate: {} ({} .rs files, {} findings{})\n".format(
+        "FAIL" if g.findings else "PASS", g.files, len(g.findings), "" if cargo else "; cargo metadata not run"))
+    return 1 if g.findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,146 @@
+{
+ "id": "w-fs-7-devices",
+ "note": "W-FS-7 with the real programs, on every OS: the random source, the run children's null device and the account name from the OS. (1) Random source: 2 instances x 2 fallback `hook PreCompact` calls of one session at once each draw a nonce (nonce.pm, util.pm rand_hex): 4 distinct 8-hex dispatch/<nonce>.json files and 4 dispatch rows with distinct nonces. A source that repeats itself (a constant, or two processes reading one state) runs out of free draws or repeats a name; whether the bytes come from the OS source or Perl's rand() fallback (util.pm:487) cannot be seen from outside. (2) Null device for a run child's stderr: save-copy (lib/git.pm through util::run) and locate (skills::util::run) run the real git in $TMP/work, which is no work tree, so git prints `fatal: not a git repository` on its stderr, which must not reach the helper's (stderr_empty); the export's `hostname -s` (watch/export.pm _run_capture) writes no stderr on macOS, so its half and every stdin half are w-fs-7-child-null's (unix, with stubs). (3) Account name: `report` reads two sessions' rows: session $SID_B's one stop_failure row carries the runner's account name as the OS gives it ($ACCOUNT, lower-cased: getpwuid on unix, GetUserNameW on Windows) in a word field, which the export carries as itself, and $SID's rows carry a word that is nobody's; the identity scan (B.3) must find the name through the helper's own OS lookup (getpwuid, export.pm:326; the runner passes no USER, LOGNAME or USERNAME) and withhold that one rows file and only that one: exactly one WITHHELD line and exactly one FILES line naming README.txt, manifest.json, config.json, probes.json, sizes.json and rows/ of 1 session (stdout_line_count: so $SID's rows reach the zip, and a fault that puts both sessions' rows in one file, then withheld, fails), exactly one report_withheld row (file_kind rows, reason identity), one zip in $WATCH/reports (the round's HOME has no Downloads folder), and the runner's own account check after the round, a FAIL line naming the file for any other identity withholding, for a manifest refused for identity, for any file of a report zip (the one the REPORT line names, and any in $WATCH/reports) that holds a name the OS gives, for such a name in the zip's own file name, its comment or a member's comment or extra field, which leave the machine with the file too, and for a report that exits 0 with no zip the runner can read. It needs an account name for which that is the right answer on this machine (account-word, decided before the run by the runner's own words alone, never by the staged plugin, and never after the run: NOT RUN when the name is not a word of 4 to 32 characters, is one of the export's vocabulary words (tools/lib/export_words.txt [vocabulary]), such as root, the account of a node:20 container, which identity_list leaves out, is made of hex digits and 8 or fewer long, or is part of a word this scenario's export writes whatever the OS names are (the [scenario w-fs-7-devices] words of tools/lib/export_words.txt, its reference export made from the repo's plugin/helper by tools/lib/export_words.py with a stand-in for every name the OS gives (tools/lib/export_names.pm), which writes nothing when that export holds a stand-in, a name this machine's OS gives or a word neither plugin/helper nor this scenario's fixture holds, so no name the OS gives reaches the list: mark of marker_line, test of test_mode, sess of the README's session, chain and tags, fields of the hook's dispatch rows that the schema drops into the manifest; the OS name and architecture; the plugin version), since the scan is a case-folded substring search; each other name the OS gives, a real-name word or a host name, likewise); each reason names the word, and for a name other than the account name what kind it is, never the name. On Windows the same calls run under a `cmd=` helper [I: not run on Windows yet; whether hostname.exe -s writes to stderr there, which would cover the export's stderr half too, is not checked]. Not reached: the hook's own stderr and stdout redirects (main.pl:51, cmd/hook.pl:44), which no call here gives anything to write; W-HOOK-1's case:hook-exit-0-empty-stderr checks only that a hook's stderr comes out empty at the launcher, so they stay uncovered",
+ "round": "R4, when slice E ports report (its other calls: hook PreCompact slice C, save-copy B, locate D); R0b checks the null-device half on Windows through the R0b __test kit step (__test proc_run lines: the child's stdin and stderr on NUL); the random source (ProcessPrng) first runs there with slice C (R3), the account name with slice E (R4)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "covers": [
+  "W-FS-7"
+ ],
+ "needs": [
+  "account-word"
+ ],
+ "vars": {
+  "SID_B": "22222222-2222-4333-8444-555555555555"
+ },
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$WATCH/$SID_B.classic.jsonl",
+   "lines": [
+    "{\"v\":1,\"ts\":\"2026-10-21T13:00:00.000+03:00\",\"ev\":\"stop_failure\",\"sid\":\"$SID_B\",\"actor\":\"main\",\"writer\":\"helper\",\"pid\":1,\"plugin_version\":\"0.1.0\",\"cc_version\":null,\"turn_seq\":null,\"error_class\":\"$ACCOUNT\"}"
+   ]
+  },
+  {
+   "write": "$WATCH/$SID.classic.jsonl",
+   "lines": [
+    "{\"v\":1,\"ts\":\"2026-10-21T13:00:00.000+03:00\",\"ev\":\"stop_failure\",\"sid\":\"$SID\",\"actor\":\"main\",\"writer\":\"helper\",\"pid\":1,\"plugin_version\":\"0.1.0\",\"cc_version\":null,\"turn_seq\":null,\"error_class\":\"zqxwvut\"}"
+   ]
+  }
+ ],
+ "callers": [
+  {
+   "name": "precompact",
+   "count": 2,
+   "repeat": 2,
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"PreCompact\",\"trigger\":\"manual\",\"custom_instructions\":\"\"}"
+  },
+  {
+   "name": "save",
+   "after": "precompact",
+   "cwd": "$TMP/work",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  },
+  {
+   "name": "locate",
+   "after": "save",
+   "cwd": "$TMP/work",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ]
+  },
+  {
+   "name": "report",
+   "after": "locate",
+   "cwd": "$TMP/work",
+   "argv": [
+    "report"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "precompact": {
+    "exit": 0
+   },
+   "save": {
+    "exit": 0
+   },
+   "locate": {
+    "exit": 0
+   },
+   "report": {
+    "exit": 0,
+    "stdout_re": "^WITHHELD rows/[0-9a-f]{12}\\.jsonl \\(identity; please tell the developer\\)$",
+    "stdout_line_count": {
+     "^WITHHELD ": 1,
+     "^FILES 7: README\\.txt, manifest\\.json, config\\.json, probes\\.json, sizes\\.json, keep-warm\\.json, rows/ \\(1 sessions, ": 1
+    }
+   }
+  },
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "dispatch",
+    "count": 4,
+    "distinct": [
+     "nonce"
+    ]
+   },
+   {
+    "file": "$WATCH/unknown.classic.jsonl",
+    "ev": "report_withheld",
+    "count": 1
+   },
+   {
+    "file": "$WATCH/unknown.classic.jsonl",
+    "ev": "report_withheld",
+    "count": 1,
+    "fields": {
+     "reason": "identity",
+     "file_kind": "rows"
+    }
+   }
+  ],
+  "files": [
+   {
+    "path": "$WATCH/$SID/dispatch/*.json",
+    "count": 4,
+    "mode": "0600",
+    "distinct": "\\A([0-9a-f]{8})\\.json\\Z"
+   },
+   {
+    "path": "$WATCH/reports/*.zip",
+    "count": 1
+   }
+  ]
+ }
+}

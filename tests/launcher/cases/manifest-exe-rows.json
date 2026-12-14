@@ -1,0 +1,246 @@
+{
+ "id": "manifest-exe-rows",
+ "spec": [
+  "MAN-1",
+  "MAN-2",
+  "MAN-5"
+ ],
+ "note": "an exe line for this target or `*` runs; the first matching line wins; comments and blank lines are skipped; another target's line, or a missing file, gives no-binary; a line ends with LF: a last line with no LF is not read, and a CR stays part of the field it ends, so `stub\\r` names no file (MAN-1); a line splits into fields at runs of spaces and tabs, blanks at its start and end do not count, fields after the ones its kind uses are ignored, and a first field starting with # makes it a comment (steps 9-13)",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "$TARGET exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "# a comment",
+    "",
+    "linux-amd64 exe nope$EXE",
+    "$TARGET exe stub$EXE",
+    "* exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "linux-amd64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "# no final LF\n* exe stub$EXE",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "# CRLF\r\n* exe stub$EXE\r\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "# CRLF before an LF line\r\n* exe stub$EXE\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "*\texe\tstub$EXE\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "   * exe stub$EXE\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "*   exe   stub$EXE  \n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "* exe stub$EXE extra words\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest_text": "\t# comment\n* exe stub$EXE\n",
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

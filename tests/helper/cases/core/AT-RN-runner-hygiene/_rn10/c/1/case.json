@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-10-inner-wait",
+ "note": "AT-RN-10's inner wait case (_rn10/c, first): its step (wait-swap.sh, a sandboxed child) marks its case folder and waits there until the outer case, outside this run, has put a link on the run's --repo-tmp path and says go",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../../wait-swap.sh", "$TMP"], "expect": {"exit": 0}}
+ ]
+}

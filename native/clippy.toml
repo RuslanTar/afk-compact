@@ -1,0 +1,13 @@
+# Lane rules that clippy enforces (`cargo clippy --all-targets -- -D warnings`; README "How a
+# step adds its part"). Allowed only where named: exit.rs (the one exit) and seams.rs (the one
+# environment reader, and its planted abort); tests/ may allow them for their own needs.
+# tools/native-netgate refuses a `clippy::disallowed_methods` (or `clippy::style`,
+# `clippy::all`) lint attribute in any other file, so an allow cannot skip these quietly.
+disallowed-methods = [
+    { path = "std::process::exit", reason = "leave through exit::exit (clean-ups, hook mode)" },
+    { path = "std::process::abort", reason = "skips the clean-ups and hook mode's exit 0: leave through exit::exit, or panic (the hook runs the clean-ups)" },
+    { path = "std::env::var", reason = "seams::get for STORE_TEST_*, seams::env for the rest" },
+    { path = "std::env::var_os", reason = "seams::get for STORE_TEST_*, seams::env for the rest" },
+    { path = "std::env::vars", reason = "seams::get for STORE_TEST_*, seams::env for the rest" },
+    { path = "std::env::vars_os", reason = "seams::get for STORE_TEST_*, seams::env for the rest" },
+]

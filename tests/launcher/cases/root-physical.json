@@ -1,0 +1,75 @@
+{
+ "id": "root-physical",
+ "spec": [
+  "ENT-2"
+ ],
+ "note": "STORE_PLUGIN_ROOT is the plugin root's physical path when the entry is called through a symlinked plugin folder, through a symlink to the entry, or (Windows, either entry) through a directory junction to the plugin folder: the link a Windows user without Developer Mode or admin rights can make (no privilege), so step 3 runs on every Windows machine, where steps 1 and 2 may be NOT RUN for want of the symlink privilege",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "plugin": {
+    "link": "dir"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "plugin": {
+    "link": "entry"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "plugin": {
+    "link": "junction"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

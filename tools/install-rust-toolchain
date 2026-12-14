@@ -1,0 +1,170 @@
+#!/bin/sh
+# tools/install-rust-toolchain: install the helper port's pinned Rust toolchain outside the repo.
+#
+# Usage: tools/install-rust-toolchain [--check]
+#   Installs into $STORE_PORT_TOOLCHAIN (default: ${XDG_DATA_HOME:-$HOME/.local/share}/
+#   afk-compact-port-toolchain), in three folders:
+#     rustup/  RUSTUP_HOME: rustup 1.29.2, Rust 1.99.1 (profile minimal, rustfmt, clippy) and
+#              the six targets of native/rust-toolchain.toml
+#     cargo/   CARGO_HOME: cargo's bin/ (rustup's proxies, cargo-zigbuild 0.24.0)
+#     zig/     zig 0.17.0 (the Windows linker, gnu flavour)
+#   Every download is checked against a sha256 pinned below. Re-running is safe: a part that is
+#   already installed at its pinned version is kept. No shell profile, global PATH or file
+#   outside that folder is touched (rustup-init runs with --no-modify-path).
+#   --check  install nothing; print each part's state and exit 1 when one is missing.
+#
+#   rustup-init is the file https://sh.rustup.rs fetches for this host; it is downloaded here
+#   from rustup's versioned archive so its sha256 can be pinned.
+#   Load: cargo install honours CARGO_BUILD_JOBS; run under `nice` on a shared machine.
+#   Use the toolchain through tools/rust-env.
+set -eu
+
+RUSTUP_VERSION=1.29.2
+RUST_VERSION=1.99.1
+ZIG_VERSION=0.17.0
+ZIGBUILD_VERSION=0.24.0
+TARGETS="aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl x86_64-pc-windows-gnu aarch64-pc-windows-gnullvm"
+COMPONENTS="rustfmt clippy"
+
+TC=${STORE_PORT_TOOLCHAIN:-${XDG_DATA_HOME:-$HOME/.local/share}/afk-compact-port-toolchain}
+CHECK=0
+case ${1-} in
+  --check) CHECK=1 ;;
+  "") ;;
+  -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "install-rust-toolchain: unknown argument: $1 (see --help)" >&2; exit 64 ;;
+esac
+
+say() { echo "install-rust-toolchain: $*"; }
+die() { echo "install-rust-toolchain: $*" >&2; exit 1; }
+
+case $(uname -s)-$(uname -m) in
+  Darwin-arm64)   RHOST=aarch64-apple-darwin
+                  RUSTUP_SHA=f7c7e11eb2e07f006e532a8aaac77b32f4527d305ac386c0c633ca6133d35ca9
+                  ZHOST=aarch64-macos
+                  ZIG_SHA=b607e9b9234790a008116ae5bdb71c6243b84b9fb42a53a9e70fde41c06c536a ;;
+  Darwin-x86_64)  RHOST=x86_64-apple-darwin
+                  RUSTUP_SHA=b9610730ddeef52765723847866fd1e3540b2bf7d5ab0c324aa143a5edf25ba0
+                  ZHOST=x86_64-macos
+                  ZIG_SHA=4f9a1c5269aa17ebda5e6d3c2b89d6cbf36f7d2b22a0306e9ab98f25f95529c6 ;;
+  Linux-x86_64)   RHOST=x86_64-unknown-linux-gnu
+                  RUSTUP_SHA=5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4
+                  ZHOST=x86_64-linux
+                  ZIG_SHA=1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026 ;;
+  Linux-aarch64)  RHOST=aarch64-unknown-linux-gnu
+                  RUSTUP_SHA=a9c168dbea81a84671c6b7a5c1795cb0eb699020110d107ddfca427bd797e697
+                  ZHOST=aarch64-linux
+                  ZIG_SHA=9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8 ;;
+  *) die "no pinned downloads for host $(uname -s)-$(uname -m)" ;;
+esac
+
+export RUSTUP_HOME="$TC/rustup"
+export CARGO_HOME="$TC/cargo"
+PATH="$CARGO_HOME/bin:$TC/zig:$PATH"
+export PATH
+# A rust-toolchain.toml in the caller's folder must not pick the toolchain for these commands.
+export RUSTUP_TOOLCHAIN="$RUST_VERSION"
+# Only the explicit install steps below download anything.
+export RUSTUP_AUTO_INSTALL=0
+# Downloads come from rustup's own servers: a caller's mirror or update root is not honoured
+# (the channel manifest itself is not hash-pinned; its sha256 is printed below).
+unset RUSTUP_DIST_SERVER RUSTUP_DIST_ROOT RUSTUP_UPDATE_ROOT
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+  else sha256sum "$1" | awk '{print $1}'; fi
+}
+
+fetch() { # url file sha256
+  curl -sSfL --proto '=https' --tlsv1.2 --retry 2 --max-time 600 -o "$2" "$1" \
+    || die "download failed: $1"
+  got=$(sha256_of "$2")
+  [ "$got" = "$3" ] || die "sha256 mismatch for $1: want $3, got $got"
+  say "sha256 ok $3 $1"
+}
+
+have_rust() {
+  [ -x "$CARGO_HOME/bin/rustup" ] || return 1
+  "$CARGO_HOME/bin/rustup" --version 2>/dev/null | grep -q "^rustup $RUSTUP_VERSION " || return 1
+  rustc --version 2>/dev/null | grep -q "^rustc $RUST_VERSION " || return 1
+  inst=$("$CARGO_HOME/bin/rustup" target list --installed 2>/dev/null) || return 1
+  for t in $TARGETS; do
+    printf '%s\n' "$inst" | grep -qx "$t" || return 1
+  done
+  comps=$("$CARGO_HOME/bin/rustup" component list --installed 2>/dev/null) || return 1
+  for c in $COMPONENTS; do
+    printf '%s\n' "$comps" | grep -q "^$c-" || return 1
+  done
+}
+have_zig() { [ -x "$TC/zig/zig" ] && [ "$("$TC/zig/zig" version 2>/dev/null)" = "$ZIG_VERSION" ]; }
+have_zigbuild() {
+  [ -x "$CARGO_HOME/bin/cargo-zigbuild" ] \
+    && "$CARGO_HOME/bin/cargo-zigbuild" --version 2>/dev/null | grep -q " $ZIGBUILD_VERSION\$"
+}
+
+manifest_sha() {
+  m=$(ls -d "$RUSTUP_HOME/toolchains/$RUST_VERSION-"*/lib/rustlib/multirust-channel-manifest.toml 2>/dev/null | head -n 1)
+  [ -n "$m" ] && say "channel manifest sha256 $(sha256_of "$m") $m"
+  return 0
+}
+
+if [ "$CHECK" = 1 ]; then
+  bad=0
+  if have_rust; then say "ok rustup $RUSTUP_VERSION, rust $RUST_VERSION, targets, components"; else say "missing rust $RUST_VERSION (or a target/component)"; bad=1; fi
+  if have_zig; then say "ok zig $ZIG_VERSION"; else say "missing zig $ZIG_VERSION"; bad=1; fi
+  if have_zigbuild; then say "ok cargo-zigbuild $ZIGBUILD_VERSION"; else say "missing cargo-zigbuild $ZIGBUILD_VERSION"; bad=1; fi
+  manifest_sha
+  say "folder $TC"
+  exit $bad
+fi
+
+umask 022
+mkdir -p "$TC/dl"
+
+if have_rust; then
+  "$CARGO_HOME/bin/rustup" set auto-self-update disable >/dev/null 2>&1 || true
+  say "keep rust $RUST_VERSION (rustup $RUSTUP_VERSION)"
+else
+  if [ ! -x "$CARGO_HOME/bin/rustup" ] || ! "$CARGO_HOME/bin/rustup" --version 2>/dev/null | grep -q "^rustup $RUSTUP_VERSION "; then
+    fetch "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$RHOST/rustup-init" \
+      "$TC/dl/rustup-init" "$RUSTUP_SHA"
+    chmod 0755 "$TC/dl/rustup-init"
+    env -u RUSTUP_TOOLCHAIN "$TC/dl/rustup-init" -y --no-modify-path --profile minimal \
+      --default-toolchain "$RUST_VERSION"
+  fi
+  # rustup stays at its pinned version: no self-update on later rustup commands.
+  "$CARGO_HOME/bin/rustup" set auto-self-update disable
+  # shellcheck disable=SC2086
+  "$CARGO_HOME/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal \
+    $(for c in $COMPONENTS; do printf -- '-c %s ' "$c"; done) \
+    $(for t in $TARGETS; do printf -- '-t %s ' "$t"; done)
+  have_rust || die "rust $RUST_VERSION is still incomplete after the install"
+fi
+
+if have_zig; then
+  say "keep zig $ZIG_VERSION"
+else
+  fetch "https://ziglang.org/download/$ZIG_VERSION/zig-$ZHOST-$ZIG_VERSION.tar.xz" \
+    "$TC/dl/zig.tar.xz" "$ZIG_SHA"
+  [ ! -e "$TC/zig" ] || mv "$TC/zig" "$TC/zig.old.$$"
+  mkdir -p "$TC/zig.unpack.$$"
+  tar -xJf "$TC/dl/zig.tar.xz" -C "$TC/zig.unpack.$$"
+  mv "$TC/zig.unpack.$$/zig-$ZHOST-$ZIG_VERSION" "$TC/zig"
+  rmdir "$TC/zig.unpack.$$"
+  have_zig || die "zig $ZIG_VERSION does not run after the unpack"
+fi
+
+if have_zigbuild; then
+  say "keep cargo-zigbuild $ZIGBUILD_VERSION"
+else
+  cargo install --locked "cargo-zigbuild@$ZIGBUILD_VERSION"
+  have_zigbuild || die "cargo-zigbuild $ZIGBUILD_VERSION does not run after the install"
+fi
+
+say "rustc: $(rustc --version)"
+say "cargo: $(cargo --version)"
+say "rustup: $("$CARGO_HOME/bin/rustup" --version 2>/dev/null)"
+say "zig: $(zig version)"
+say "cargo-zigbuild: $("$CARGO_HOME/bin/cargo-zigbuild" --version)"
+manifest_sha
+say "done; folder $TC (use tools/rust-env CMD)"

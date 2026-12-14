@@ -1,6 +1,6 @@
 {
  "id": "V013-VS-08-prune",
- "note": "0.1.3 version skew (lib/plugver.pm), load records stay bounded: a process's first start prunes .sessions/loads/ at most once a day (loads/.pruned). Kept: the record of a process that runs (the runner's own here, by the seam-fed process table STORE_TEST_PROC_STARTS; its process may start another session), the newest record per version and scope (0.1.0, 0.1.1, 0.1.3 of the user scope; 0.1.2 of another scope tag), and the newest records of the last 7 days (at most 200); dropped: older ones and a record dated a day ahead. More drops than the batch (3 here, STORE_TEST_LOADS_BATCH; 500 by default) move the folder aside to .sessions/loads-drop/<epoch>-<pid> with the kept ones moved back, so a reader at once lists a small folder; each later first start drains at most a batch of the oldest moved folder, and a record dated from a minute before its move goes back to loads/. /clear and compaction starts (no record written) do neither. 0.1.4 (V-2, V-3, V-6): a record counts as its process's only while its pid runs with the start time its name holds (a reused pid's record goes; a pid whose start cannot be read counts as running), and at most $KEEP_MAX of them are kept (2 here, STORE_TEST_LOADS_KEEP); another machine's record (its machine id differs) is kept while it is from the last 7 days, whatever runs here, and dropped after; a loads/.pruned dated an hour ahead does not stop the prune.",
+ "note": "0.1.3 version skew (lib/plugver.pm), load records stay bounded: a process's first start prunes .sessions/loads/ at most once a day (loads/.pruned). Kept: the record of a process that runs (the runner's own here, by the seam-fed process table STORE_TEST_PROC_STARTS; its process may start another session), the newest record per version and scope (0.1.0, 0.1.1, 0.1.3 of the user scope; 0.1.2 of another scope tag), and the newest records of the last 7 days (at most 200); dropped: older ones and a record dated a day ahead. More drops than the batch (3 here, STORE_TEST_LOADS_BATCH; 500 by default) move the folder aside to .sessions/loads-drop/<epoch>-<pid> with the kept ones moved back, so a reader at once lists a small folder; each later first start drains at most a batch of the oldest moved folder (in readdir order, which nothing specifies: steps 3 and 7 drain a folder within one batch, and the last step drains three of five records that share one fate, which NORMALIZE.json load-drain-batch compares as a set), and a record dated from a minute before its move goes back to loads/. /clear and compaction starts (no record written) do neither. 0.1.4 (V-2, V-3, V-6): a record counts as its process's only while its pid runs with the start time its name holds (a reused pid's record goes; a pid whose start cannot be read counts as running), and at most $KEEP_MAX of them are kept (2 here, STORE_TEST_LOADS_KEEP); another machine's record (its machine id differs) is kept while it is from the last 7 days, whatever runs here, and dropped after; a loads/.pruned dated an hour ahead does not stop the prune.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "manifest": {
@@ -321,15 +321,24 @@
     "source": "startup"
    },
    "env": {
-    "STORE_TEST_CLAUDE_PID": "535353:Tue Oct 21 14:07:00 2026"
+    "STORE_TEST_CLAUDE_PID": "535353:Tue Oct 21 14:07:00 2026",
+    "STORE_TEST_LOADS_BATCH": "5"
    },
-   "name": "the next drains three more",
+   "name": "the next drains the five moved records, a batch of five here (a batch takes the folder's entries in readdir order, which nothing specifies, so no step drains a folder that holds more than a batch): all five unlinked, the emptied folder kept, since this drain read a whole batch",
    "expect": {
     "exit": 0,
     "files": [
      {
       "path": "$ROOT/.sessions/loads-drop/*/*",
-      "count": 2
+      "count": 0
+     },
+     {
+      "path": "$ROOT/.sessions/loads-drop/*",
+      "count": 1
+     },
+     {
+      "path": "$ROOT/.sessions/loads/*.json",
+      "count": 11
      },
      {
       "path": "$ROOT/.sessions/loads/1791630312_50000022-1791630302_0.1.1_$UTAG.json"
@@ -353,7 +362,7 @@
    "env": {
     "STORE_TEST_CLAUDE_PID": "545454:Tue Oct 21 14:08:00 2026"
    },
-   "name": "the last two: the moved folder is gone",
+   "name": "the next drain reads fewer than a batch from the emptied folder: the moved folder is gone",
    "expect": {
     "exit": 0,
     "files": [
@@ -559,9 +568,10 @@
     "source": "startup"
    },
    "env": {
-    "STORE_TEST_CLAUDE_PID": "575757:Fri Oct 23 14:08:00 2026"
+    "STORE_TEST_CLAUDE_PID": "575757:Fri Oct 23 14:08:00 2026",
+    "STORE_TEST_LOADS_BATCH": "8"
    },
-   "name": "V-6: a loads/.pruned dated an hour ahead (a clock that ran ahead) does not hold the prune off: the same day, the next start prunes again",
+   "name": "V-6: a loads/.pruned dated an hour ahead (a clock that ran ahead) does not hold the prune off: the same day, the next start prunes again (a batch of eight here, so its drain takes the seven records step 6 moved aside within one batch)",
    "setup": [
     {
      "write": "$ROOT/.sessions/loads/1785500010_60000006-1785500000_0.1.0_$UTAG.json",
@@ -585,6 +595,108 @@
     "exit": 0,
     "absent": [
      "$ROOT/.sessions/loads/1785500010_60000006-1785500000_0.1.0_$UTAG.json"
+    ]
+   }
+  },
+  {
+   "now": "2026-10-23T14:09:12+03:00",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "58585858-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/proj/58585858.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "585858:Fri Oct 23 14:09:00 2026"
+   },
+   "name": "a drain takes at most a batch: a moved folder of five old records of a version and scope loads/ holds (none goes back), batch 3: three unlinked, two left, the folder kept (step 7's emptied folder too: its drain read a whole batch) (which three is readdir order, which nothing specifies; the last step, so no later step's state depends on it, and NORMALIZE.json load-drain-batch compares that record's drained names as a set)",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/loads-drop/1700000100-2/1699000001_50000041-1698999991_0.1.0_$UTAG.json",
+     "json": {
+      "v": 1,
+      "plugin_version": "0.1.0",
+      "plugin_root": "$PLUGIN_PARENT/0.1.0",
+      "host": "$HOST",
+      "session_id": "50000041-1111-4222-8333-444444444444",
+      "source": "startup",
+      "ts": "fixture",
+      "scope": "user"
+     }
+    },
+    {
+     "write": "$ROOT/.sessions/loads-drop/1700000100-2/1699000002_50000042-1698999992_0.1.0_$UTAG.json",
+     "json": {
+      "v": 1,
+      "plugin_version": "0.1.0",
+      "plugin_root": "$PLUGIN_PARENT/0.1.0",
+      "host": "$HOST",
+      "session_id": "50000042-1111-4222-8333-444444444444",
+      "source": "startup",
+      "ts": "fixture",
+      "scope": "user"
+     }
+    },
+    {
+     "write": "$ROOT/.sessions/loads-drop/1700000100-2/1699000003_50000043-1698999993_0.1.0_$UTAG.json",
+     "json": {
+      "v": 1,
+      "plugin_version": "0.1.0",
+      "plugin_root": "$PLUGIN_PARENT/0.1.0",
+      "host": "$HOST",
+      "session_id": "50000043-1111-4222-8333-444444444444",
+      "source": "startup",
+      "ts": "fixture",
+      "scope": "user"
+     }
+    },
+    {
+     "write": "$ROOT/.sessions/loads-drop/1700000100-2/1699000004_50000044-1698999994_0.1.0_$UTAG.json",
+     "json": {
+      "v": 1,
+      "plugin_version": "0.1.0",
+      "plugin_root": "$PLUGIN_PARENT/0.1.0",
+      "host": "$HOST",
+      "session_id": "50000044-1111-4222-8333-444444444444",
+      "source": "startup",
+      "ts": "fixture",
+      "scope": "user"
+     }
+    },
+    {
+     "write": "$ROOT/.sessions/loads-drop/1700000100-2/1699000005_50000045-1698999995_0.1.0_$UTAG.json",
+     "json": {
+      "v": 1,
+      "plugin_version": "0.1.0",
+      "plugin_root": "$PLUGIN_PARENT/0.1.0",
+      "host": "$HOST",
+      "session_id": "50000045-1111-4222-8333-444444444444",
+      "source": "startup",
+      "ts": "fixture",
+      "scope": "user"
+     }
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/.sessions/loads-drop/1700000100-2/*",
+      "count": 2
+     },
+     {
+      "path": "$ROOT/.sessions/loads-drop/1792*",
+      "count": 1
+     },
+     {
+      "path": "$ROOT/.sessions/loads/16990*.json",
+      "count": 0
+     }
     ]
    }
   }

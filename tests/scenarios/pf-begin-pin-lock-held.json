@@ -1,0 +1,82 @@
+{
+ "id": "pf-begin-pin-lock-held",
+ "note": "port fix PF-9 (small flaw 5): begin's ownership.pin_lock reads the pin lock record's start time from `pid_lstart`, the key the lock writer puts there (files.json skills.pin_lock): a live holder is `held`, a holder whose start time differs is `stale`, no lock file is `free`. Perl's begin._pin_lock reads `lstart`, which the record never holds, so a live holder always reads as `stale` (known red). Stand-ins hold `.sessions/<sid>.json.lock` for $SID with their own true record and for a second session with a record whose pid_lstart is another time; a third session has no lock file",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$ROOT/.sessions"
+  }
+ ],
+ "callers": [
+  {
+   "name": "holder",
+   "hold": {
+    "lock": "$ROOT/.sessions/$SID.json.lock",
+    "primitive": "none"
+   }
+  },
+  {
+   "name": "stale_holder",
+   "hold": {
+    "lock": "$ROOT/.sessions/22222222-3333-4444-8555-666666666666.json.lock",
+    "primitive": "none",
+    "record": {
+     "pid_lstart": "Thu Jan  1 03:00:00 1970"
+    }
+   }
+  },
+  {
+   "name": "begin",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work",
+   "start_ms": 200
+  },
+  {
+   "name": "begin_stale",
+   "argv": [
+    "begin",
+    "--sid",
+    "22222222-3333-4444-8555-666666666666",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work",
+   "start_ms": 200
+  },
+  {
+   "name": "begin_free",
+   "argv": [
+    "begin",
+    "--sid",
+    "33333333-4444-4555-8666-777777777777",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work",
+   "start_ms": 200
+  }
+ ],
+ "expect": {
+  "callers": {
+   "begin": {
+    "stdout_re": "\"pin_lock\":\"held\""
+   },
+   "begin_stale": {
+    "stdout_re": "\"pin_lock\":\"stale\""
+   },
+   "begin_free": {
+    "stdout_re": "\"pin_lock\":\"free\""
+   }
+  }
+ }
+}

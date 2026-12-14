@@ -26,6 +26,21 @@ Usage:
   existing DIR is replaced only when it is empty or holds the .tools-build-out mark a previous
   --out run wrote; anything else is left alone.
 
+  tools/build --test-build --out DIR
+                                    render a full copy under DIR whose launcher carries the call
+                                    recorder (helper port; repo untouched). The
+                                    recorder never ships: the repo's own launcher and every
+                                    other build leave it out.
+
+The launcher (helper port): src/launcher.tmpl with the routing table from
+src/native/routing.json (`native` subcommands, `windows_routed`), the native manifest path and
+the hook watchdog table (each src/hooks.json timeout minus 0.3 s). Lines between
+`# @test-build-begin` and `# @test-build-end` go only into a test build, which also gets the
+call recorder (src/recorder.pl, kept behind the script's last `exit` and run with `perl -x`).
+scripts/native/MANIFEST is rendered from src/native/MANIFEST when that file exists. It is
+refused with a CR or with no final LF, and, while `windows_routed` is set, without a usable line
+for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1).
+
 Build-time rules: strip
 `[ \\t]*<!--.*?-->` (multi-line) and fill `{{plugin}}`. The docs, the landing page and the
 manifests also take `{{repo}}` (the GitHub owner/name) and `{{cc_min}}` (the oldest Claude Code
@@ -53,6 +68,8 @@ import hashlib, json, os, re, shutil, stat, subprocess, sys
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import checkout  # noqa: E402  (the one "git checkout of its own" test)
 STATE = "tools/build.state"
 COMMENT = re.compile(r"[ \t]*<!--.*?-->", re.S)
 SPEC_BLOCK = re.compile(r"^```json spec-literals[ \t]*\n(.*?)\n```[ \t]*$", re.S | re.M)
@@ -67,6 +84,24 @@ LAUNCHER_DIR = "scripts"
 # file left there is reported stale by --check, and tools/build removes the old launcher
 # (listed in tools/build.state) and then the folder once it is empty.
 OLD_LAUNCHER_DIRS = ("plugin/bin",)
+# The native helper's files (helper port): scripts/native/ under the plugin, named
+# by the GEN manifest, which tools/build writes from src/native/MANIFEST when that file exists
+# (none ships before a native helper does). The launcher reads it with shell builtins.
+NATIVE_DIR = LAUNCHER_DIR + "/native"
+NATIVE_MANIFEST = NATIVE_DIR + "/MANIFEST"
+MANIFEST_SRC = "src/native/MANIFEST"
+# The launcher's routing table: {"native": ["sub" | "sub+--flag"],
+# "windows_routed": bool}. Missing = nothing routes natively.
+ROUTING_SRC = "src/native/routing.json"
+ROUTE_RE = re.compile(r"^[a-z][a-z-]*(\+--[a-z][a-z0-9-]*)?$")
+# The call recorder (helper port), appended to a test build's launcher behind its last `exit`
+# (perl -x). Test-build-only lines in the template sit between these two marker lines; a shipped
+# launcher must hold none of SHIPPED_NEVER (the recorder ships in test builds only).
+RECORDER_SRC = "src/recorder.pl"
+RECORDER_END = "STORE_RECORDER"
+TEST_BEGIN = "# @test-build-begin"
+TEST_END = "# @test-build-end"
+SHIPPED_NEVER = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "perl -x", RECORDER_END, "{{recorder}}")
 # Places only GEN tools write (OWNERS.tsv). Every file found there must be a
 # tools/build output or one of OTHER_GEN (a path, or a pattern in OTHER_GEN_PATTERNS), else
 # --check reports it stale: it would ship. A pattern's owner reports its own stale files: since
@@ -443,6 +478,12 @@ def ts_header(src):
     return "// GEN by tools/build from {}. Do not edit; edit the source and run tools/build.\n".format(src)
 
 
+def rel_path(path, start=REPO):
+    """path relative to start, spelled with `/` on every host: the GEN keys, OTHER_GEN and
+    tools/build.state spell paths so, and Windows' relpath joins with `\\`."""
+    return os.path.relpath(path, start).replace(os.sep, "/")
+
+
 def files_under(rel):
     base = os.path.join(REPO, rel)
     out = []
@@ -451,7 +492,7 @@ def files_under(rel):
         for f in sorted(files):
             if f.startswith(".") and f != ".gitkeep":
                 continue
-            out.append(os.path.relpath(os.path.join(d, f), REPO))
+            out.append(rel_path(os.path.join(d, f)))
     return out
 
 
@@ -461,12 +502,12 @@ def gen_place_files():
     for rel in GEN_TREES:
         for d, dirs, files in os.walk(os.path.join(REPO, rel)):
             dirs.sort()
-            out.update(os.path.relpath(os.path.join(d, f), REPO) for f in files if f not in IGNORED_FILES)
+            out.update(rel_path(os.path.join(d, f)) for f in files if f not in IGNORED_FILES)
     for rel, suffix in GEN_FLAT:
         base = os.path.join(REPO, rel)
         for f in sorted(os.listdir(base)) if os.path.isdir(base) else []:
             if f not in IGNORED_FILES and f.endswith(suffix) and os.path.isfile(os.path.join(base, f)):
-                out.add(os.path.join(rel, f))
+                out.add(rel + "/" + f)
     return sorted(out)
 
 
@@ -483,7 +524,7 @@ def check_context_note(spec):
         die("spec-literals: approval_context_re does not hold carry.foreign_approval_note ({!r})".format(note))
 
 
-def plan(brand):
+def plan(brand, test_build=False):
     """Return ({repo-relative path: (text, mode)} for every GEN file of tools/build, [docs problems])."""
     name = brand["name"]
     out = {}
@@ -498,7 +539,7 @@ def plan(brand):
     # what is under examples/ ships executable: a program a user copies and runs as it is
     # (the queue_cmd example). The mod's texts are the top-level .txt files only.
     for rel in files_under("src/assets"):
-        sub = os.path.relpath(rel, "src/assets")
+        sub = rel_path(rel, "src/assets")
         base = os.path.basename(rel)
         text = read(rel)
         out["plugin/assets/" + sub] = (render(text, name), EXEC if sub.startswith("examples/") else PLAIN)
@@ -555,9 +596,13 @@ def plan(brand):
         "  return typeof v === 'string' && v !== '' ? v : undefined\n}\n", PLAIN)
 
     for rel in files_under("src/skills"):
-        out["plugin/skills/" + os.path.relpath(rel, "src/skills")] = (render(read(rel), name), PLAIN)
+        out["plugin/skills/" + rel_path(rel, "src/skills")] = (render(read(rel), name), PLAIN)
 
-    out["plugin/{}/{}-store".format(LAUNCHER_DIR, name)] = (render(read("src/launcher.tmpl"), name), EXEC)
+    out["plugin/{}/{}-store".format(LAUNCHER_DIR, name)] = (launcher_text(brand, test_build), EXEC)
+    manifest = native_manifest()
+    check_windows_rows(manifest, routing()[1])
+    if manifest is not None:
+        out["plugin/" + NATIVE_MANIFEST] = (manifest, PLAIN)
     # The opt-in restart launcher: beside the helper launcher, never in a
     # bin/ folder (a plugin's bin/ joins the Bash tool's PATH; the model must not start sessions).
     out["plugin/{}/{}-claude".format(LAUNCHER_DIR, name)] = (
@@ -573,6 +618,161 @@ def plan(brand):
     for rel, text in docs.items():
         out[rel] = (text, PLAIN)
     return out, dx.problems
+
+
+def native_manifest():
+    """src/native/MANIFEST's text, unchanged, or None when it is missing. The launchers read it
+    line by line with LF endings (tests/launcher/SPEC.md MAN-1): the sh shim's `read` skips a last
+    line with no LF and keeps a CR in the last field, so a CR or a missing final LF would make the
+    sh shim and the Windows entry pick different helpers. Refused here, so none ships."""
+    p = os.path.join(REPO, MANIFEST_SRC)
+    if not os.path.exists(p):
+        return None
+    raw = read_bytes(p)
+    if b"\r" in raw:
+        die("{}: has a CR (the launchers read LF line ends only)".format(MANIFEST_SRC))
+    if raw and not raw.endswith(b"\n"):
+        die("{}: the last line has no LF (the sh shim would not read it)".format(MANIFEST_SRC))
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        die("{}: not UTF-8: {}".format(MANIFEST_SRC, e))
+
+
+WINDOWS_TARGETS = ("windows-amd64", "windows-arm64")
+MANIFEST_KINDS = {"exe": 1, "interp": 3}    # the fields after the kind that each kind uses (MAN-2, MAN-3)
+
+
+def check_windows_rows(manifest, windows_routed):
+    """While windows_routed is 1, the manifest must give both Windows targets a usable line
+    (tests/launcher/SPEC.md TGT-1): both entries treat the windows-amd64 and windows-arm64 rows as
+    one unit, so a manifest without both would send every Windows call to Perl, and a shipped one
+    that the two entries read differently would split Perl and native on one machine (W-LOCK-4).
+    A line is read as the launchers read it (MAN-1): fields split at blanks, blank and `#` lines
+    skipped, the first line whose target is that target or `*` wins; it must name a known kind
+    with its fields, and a file that no entry refuses on its face (windows_file_problem). Whether
+    that file exists and can start is the entries' check at run time."""
+    if windows_routed != 1:
+        return
+    if manifest is None:
+        die("{}: missing, while {} sets windows_routed (a line for {} is needed)".format(
+            MANIFEST_SRC, ROUTING_SRC, " and ".join(WINDOWS_TARGETS)))
+    for target in WINDOWS_TARGETS:
+        line = None
+        for raw in manifest.split("\n"):
+            f = [x for x in re.split(r"[ \t]+", raw) if x]    # the sh `read` with the default IFS
+            if f and not f[0].startswith("#") and f[0] in (target, "*"):
+                line = f
+                break
+        if line is None:
+            die("{}: no line for {}, while {} sets windows_routed (TGT-1: both Windows rows or neither)".format(
+                MANIFEST_SRC, target, ROUTING_SRC))
+        if len(line) < 2 or line[1] not in MANIFEST_KINDS or len(line) < 2 + MANIFEST_KINDS[line[1]]:
+            die("{}: the line for {} is not `exe <file>` or `interp <command> <min-version> <script>`: {}".format(
+                MANIFEST_SRC, target, " ".join(line)))
+        f = line[2] if line[1] == "exe" else line[4]
+        why = windows_file_problem(f, line[1])
+        if why:
+            die("{}: the line for {} names {}: {}, so every Windows call would run in Perl (TGT-1)".format(
+                MANIFEST_SRC, target, f, why))
+
+
+WINDOWS_DRIVE = re.compile(r"^[A-Za-z]:")
+
+
+def windows_file_problem(f, kind):
+    """Why the entries refuse this file field of a Windows line (None: they read it), as
+    tests/launcher/SPEC.md says: MAN-4 (relative to the manifest's folder: not absolute, no drive,
+    no `..` part, with `\\` a separator as well as `/`) and, for an `exe` line, MAN-2 (the Windows
+    entry runs only a name that ends in `.exe`)."""
+    if f.startswith(("/", "\\")):
+        return "an absolute path (MAN-4)"
+    if WINDOWS_DRIVE.match(f):
+        return "a path with a drive (MAN-4)"
+    if ".." in re.split(r"[/\\]", f):
+        return "a path with a `..` part (MAN-4)"
+    if kind == "exe" and not f.lower().endswith(".exe"):
+        return "a name that does not end in .exe (MAN-2)"
+    return None
+
+
+def routing():
+    """(space-separated routing table, windows_routed 0/1) from ROUTING_SRC; empty when missing."""
+    p = os.path.join(REPO, ROUTING_SRC)
+    if not os.path.exists(p):
+        return "", 0
+    try:
+        doc = json.loads(read(ROUTING_SRC))
+    except ValueError as e:
+        die("{} is not valid JSON: {}".format(ROUTING_SRC, e))
+    subs = doc.get("native", [])
+    wr = doc.get("windows_routed", False)
+    if not isinstance(subs, list) or not all(isinstance(s, str) and ROUTE_RE.match(s) for s in subs):
+        die("{}: native must be a list of `sub` or `sub+--flag` names".format(ROUTING_SRC))
+    if not isinstance(wr, bool) or set(doc) - {"native", "windows_routed"}:
+        die("{}: keys are native (list) and windows_routed (true/false)".format(ROUTING_SRC))
+    return " ".join(subs), 1 if wr else 0
+
+
+def hook_watchdog(brand):
+    """The launcher's per-event watchdog: each hooks.json event's timeout minus 0.3 s,
+    as `case` lines, from src/hooks.json (one source for both)."""
+    hj = json.loads(render_manifest(render(read("src/hooks.json"), brand["name"]), brand))
+    lines = []
+    for ev in sorted(hj.get("hooks", {})):
+        ts = [h.get("timeout") for g in hj["hooks"][ev] for h in g.get("hooks", []) if h.get("type") == "command"]
+        if len(ts) != 1 or not isinstance(ts[0], (int, float)) or ts[0] <= 0.5:
+            die("src/hooks.json: {} needs one command hook with a timeout over 0.5 s".format(ev))
+        lines.append("    {}) store_wd={} ;;".format(ev, "{:g}".format(round(ts[0] - 0.3, 1))))
+    return "\n".join(lines)
+
+
+def test_blocks(text, keep, src):
+    """The text with its test-build blocks (TEST_BEGIN ... TEST_END lines) kept without their
+    marker lines (a test build), or left out with them (every other build)."""
+    out, inside = [], False
+    for no, line in enumerate(text.split("\n"), 1):
+        s = line.strip()
+        if s in (TEST_BEGIN, TEST_END):
+            if (s == TEST_BEGIN) == inside:
+                die("{}:{}: {} {}".format(src, no, s, "inside a test-build block" if inside else "without a begin line"))
+            inside = s == TEST_BEGIN
+            continue
+        if keep or not inside:
+            out.append(line)
+    if inside:
+        die("{}: a test-build block has no {} line".format(src, TEST_END))
+    return "\n".join(out)
+
+
+def launcher_text(brand, test_build=False):
+    """src/launcher.tmpl with the routing table, the manifest path and the hook watchdog table
+    filled in, and in a test build also the call recorder; no `{{` may be left. A launcher that
+    is not a test build must hold none of SHIPPED_NEVER."""
+    name = brand["name"]
+    subs, wr = routing()
+    text = test_blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
+    fills = [("{{native_subs}}", subs), ("{{windows_routed}}", str(wr)),
+             ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand))]
+    if test_build:
+        rec = render(read(RECORDER_SRC), name).rstrip("\n")
+        if any(line.strip() in (RECORDER_END, TEST_BEGIN, TEST_END) for line in rec.split("\n")):
+            die("{} holds a line {}, {} or {}, which ends its here-document or a test-build block in "
+                "the launcher".format(RECORDER_SRC, RECORDER_END, TEST_BEGIN, TEST_END))
+        fills.append(("{{recorder}}", rec))
+    for key, value in fills:
+        if key not in text:
+            die("src/launcher.tmpl has no " + key + ("" if test_build or key != "{{recorder}}" else " in a test-build block"))
+        text = text.replace(key, value)
+    if "{{" in text:
+        die("src/launcher.tmpl: unfilled " + text[text.index("{{"):][:40] + ("" if test_build else
+            " (outside a test-build block)"))
+    if not test_build:
+        for word in SHIPPED_NEVER:
+            if word in text:
+                die("src/launcher.tmpl: {!r} outside a test-build block: the call recorder ships in test "
+                    "builds only".format(word))
+    return text
 
 
 def state_text(brand, gen):
@@ -615,7 +815,7 @@ def tree_sha(root):
         dirs.sort()
         for f in sorted(files):
             p = os.path.join(d, f)
-            h.update(os.path.relpath(p, root).encode("utf-8") + b"\0")
+            h.update(rel_path(p, root).encode("utf-8") + b"\0")
             h.update(b"x" if os.stat(p).st_mode & stat.S_IXUSR else b"-")
             h.update(read_bytes(p) + b"\0")
     return h.hexdigest()
@@ -686,8 +886,7 @@ def variant_source(old_gen, variant):
     """(HEAD sha, tracked plugin/ files to copy) when every variant input matches
     HEAD, else (None, reason). Untracked files count; uncommitted GEN files under plugin/ do
     not (the variant renders those from src/)."""
-    top = git(["rev-parse", "--show-toplevel"])
-    if top is None or not same_file(top.strip(), REPO):
+    if not checkout.is_own(REPO):
         return None, "not a git checkout of its own"
     head = (git(["rev-parse", "--verify", "HEAD"]) or "").strip()
     st = git(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--"] + list(VARIANT_INPUTS))
@@ -713,11 +912,14 @@ def main(argv):
     name = None
     out_dir = None
     variant = None
+    test_build = False
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == "--check":
             check = True
+        elif a == "--test-build":
+            test_build = True
         elif a == "--allow-dirty":
             allow_dirty = True
         elif a == "--headings":
@@ -754,10 +956,13 @@ def main(argv):
         die("--name needs --out (rename the repo by editing brand.json)")
     if variant is not None and (out_dir is None or check):
         die("--variant needs --out (a variant never replaces the repo's build)")
+    if test_build and (out_dir is None or check or variant is not None):
+        die("--test-build needs --out and no --variant or --check (a test build never replaces the repo's "
+            "build and is no lab arm)")
     if headings:
         return print_headings(brand)
 
-    gen, doc_problems = plan(brand)
+    gen, doc_problems = plan(brand, test_build)
     old = load_state()
 
     if doc_problems and not check:
@@ -774,7 +979,9 @@ def main(argv):
             # cannot run (`#!/bin/sh\r`).
             if read_bytes(p) != text.encode("utf-8"):
                 problems.append("differs " + rel)
-            if bool(os.stat(p).st_mode & stat.S_IXUSR) != bool(mode & stat.S_IXUSR):
+            # Windows keeps no exec bit (Python's stat reads one from .exe, .bat, .cmd and .com
+            # names alone), so a launcher's mode is compared on POSIX hosts only.
+            if os.name != "nt" and bool(os.stat(p).st_mode & stat.S_IXUSR) != bool(mode & stat.S_IXUSR):
                 problems.append("mode " + rel)
         stale = set()
         for rel in old["files"]:
@@ -792,6 +999,8 @@ def main(argv):
         if any(re.match(r"^(?:differs|stale|missing) (?:docs/|README\.md$|plugin/README\.md$)", p) for p in problems):
             print("hint: README.md, docs/ and plugin/README.md are generated: edit src/landing.md or "
                   "src/docs/<page>.md, then run tools/build")
+        if os.name == "nt":
+            print("build: exec bits not compared (Windows keeps none)")
         print("BUILD CHECK: " + ("FAIL ({} problems)".format(len(problems)) if problems else "PASS"))
         return 1 if problems else 0
 
@@ -822,7 +1031,9 @@ def main(argv):
         for rel, (text, mode) in gen.items():
             write_file(root, rel, text, mode)
         print("built {} files for {} into {}{}".format(len(gen), brand["name"], root,
-                                                       " (variant {})".format(variant) if variant else ""))
+                                                       " (variant {})".format(variant) if variant else
+                                                       " (test build: the launcher carries the call recorder)"
+                                                       if test_build else ""))
         if variant is not None:
             sha = tree_sha(os.path.join(root, "plugin"))
             if commit:

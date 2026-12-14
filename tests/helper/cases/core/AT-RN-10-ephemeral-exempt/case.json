@@ -1,6 +1,6 @@
 {
  "id": "AT-RN-10 (repo-based publish cases from a checkout under /tmp)",
- "note": "0.1.4 T-8: the publish lint treats paths under /tmp, /private/tmp and /var/folders as ephemeral, so from a checkout under a temp root (its git-ignored tmp/ folder, where the tmp_base \"repo\" cases work, then lies under one) 48 of the 51 repo-based cases failed: each publishes a body naming its own work folder (the other 3 publish none). In test mode, STORE_TEST_EPHEMERAL_EXEMPT=<folder> (the runner sets it to a tmp_base \"repo\" case's work folder) makes a path at or under it not ephemeral; the temp-root list is unchanged. A child run of those 48 with --repo-tmp under /tmp passes them all, HT-PB-01 among them, whose /tmp path outside the work folder still refuses (its step pins line 22 alone). The seam itself: a path at or under the folder, /private/tmp and /private/var read as /tmp and /var on either side; a sibling whose name only starts with the folder's, a relative folder or one with a .. part exempts nothing (review F-3)",
+ "note": "0.1.4 T-8: the publish lint treats paths under /tmp, /private/tmp and /var/folders as ephemeral, so from a checkout under a temp root (its git-ignored tmp/ folder, where the tmp_base \"repo\" cases work, then lies under one) 48 of the 51 repo-based cases failed: each publishes a body naming its own work folder (the other 3 publish none). In test mode, STORE_TEST_EPHEMERAL_EXEMPT=<folder> (the runner sets it to a tmp_base \"repo\" case's work folder) makes a path at or under it not ephemeral; the temp-root list is unchanged. A child run of those 48 with --repo-tmp under /tmp passes them all, HT-PB-01 among them, whose /tmp path outside the work folder still refuses (its step pins line 22 alone). The seam itself: a path at or under the folder, /private/tmp and /private/var read as /tmp and /var on either side; a sibling whose name only starts with the folder's, a relative folder or one with a .. part exempts nothing. The child summary counts 48 cases with a floor of 42 passed, the rest skipped for unix-pid1 alone (an MSYS run: 6 children need it, explicitly or through the pid-1 start time; run.pl's SKIP line names only the needs a host lacks, so AT-PR-RA-prod-cases, whose fixture needs every checkout meets, skips there as `needs unix-pid1`), no failure, no known red and no other skip. The case sets that floor on every host, not 48: the runner probes unix-pid1 only under a Windows Perl, so on macOS and Linux all 48 pass unless the run is given --assume-missing unix-pid1; this lifts the case's own Windows mark, which held while its children were known red (0.1.17 merge)",
  "tmp_base": "short",
  "steps": [
   {
@@ -67,7 +67,7 @@
    }
   },
   {
-   "name": "the 48 repo-based cases that publish their work folder, with the repo tmp folder under /tmp",
+   "name": "the 48 repo-based cases that publish their work folder, with the repo tmp folder under /tmp; a child that needs unix-pid1 skips where pid 1 is missing (MSYS), and nothing else",
    "lib": "runner_child",
    "args": {
     "tmp": "$TMP",
@@ -128,7 +128,8 @@
     "exit": 0,
     "timeout_s": 1200,
     "stdout_has": [
-     "^# passed 48, failed 0, skipped 0, not run 0$"
+     "^# passed (?:48, failed 0, skipped 0|47, failed 0, skipped 1|46, failed 0, skipped 2|45, failed 0, skipped 3|44, failed 0, skipped 4|43, failed 0, skipped 5|42, failed 0, skipped 6), not run 0$",
+     "(?s)\\A(?!.*^ok \\d+ - [^\\n]* # SKIP (?!needs unix-pid1(?: \\(the case uses \\S+\\))?$))"
     ]
    }
   }

@@ -1,0 +1,38 @@
+{
+ "id": "wait-term",
+ "note": "TERM ends a `wait` at once (skills/wait.pm:72-73): exit 143, nothing on stdout, well before --max. The signal goes 1.5 s after the start, when the first call's start-up (about 0.4 s) is long over. On Windows NOT RUN until the runner can send Ctrl-Break (W-PROC-4)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "golden": [
+  "HT-WA-07 step 10"
+ ],
+ "needs": [
+  "console-signals"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "callers": [
+  {
+   "name": "w",
+   "argv": [
+    "wait",
+    "--for",
+    "file:$TMP/none",
+    "--max",
+    "60"
+   ],
+   "kill_after_ms": 1500,
+   "signal": "TERM"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "w": {
+    "killed": true,
+    "exit_after_kill": 143,
+    "stdout_re": "\\A\\Z",
+    "max_ms": 2600
+   }
+  }
+ }
+}

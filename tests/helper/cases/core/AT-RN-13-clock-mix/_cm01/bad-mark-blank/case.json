@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-bad-mark-blank",
+ "note": "run by AT-RN-13 only: an mtime_clock mark whose reason is blank: refused with the mark's shape",
+ "mtime_clock": {"real": ""},
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n", "mtime_ago_s": 3600}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

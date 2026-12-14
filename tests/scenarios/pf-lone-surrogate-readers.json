@@ -1,0 +1,53 @@
+{
+ "id": "pf-lone-surrogate-readers",
+ "note": "port fix PF-12 (T11-Q3): a lone surrogate escape reads as U+FFFD in every JSON reader, as jsonc::decode reads it (tests/vectors json_roundtrip edge:lone_*). Here the skills reader: begin reads the session's paths.jsonl with skills::util::json_decode and prints each path in tmp_candidates. Perl keeps the surrogate character and prints its bytes ED A0 80 (known red); the native helper prints U+FFFD as its bytes EF BF BD (not the escape `\\ufffd`, not ED A0 80). The check is on the raw bytes (`stdout_has_bytes`: `\"path\":\"/nonexistent/a` EF BF BD `b\"`), so another invalid byte there (a lone 0xED, a Latin-1 0xFF) fails too, where a decoded-text regex would read it as U+FFFD and pass. The watch reader (watch::json: cache, rows, sweep lines) writes the same bytes in Perl and has no case here: the native helper has one decoder (tests/vectors/README.md), which the vectors pin",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$WATCH/$SID/paths.jsonl",
+   "lines": [
+    "{\"path\":\"/nonexistent/a\\ud800b\"}"
+   ]
+  }
+ ],
+ "callers": [
+  {
+   "name": "begin",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "begin": {
+    "stdout_has_bytes": [
+     "2270617468223a222f6e6f6e6578697374656e742f61efbfbd6222"
+    ]
+   }
+  }
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-12 (cli.json port_fixes): Perl's skills reader keeps the surrogate and prints ED A0 80",
+   "fails": [
+    "^caller begin: stdout b'.*' lacks the bytes b'\\\"path\\\":\\\"/nonexistent/a\\\\xef\\\\xbf\\\\xbdb\\\"'$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-12 (cli.json port_fixes): Perl's skills reader keeps the surrogate and prints ED A0 80 [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^caller begin: stdout b'.*' lacks the bytes b'\\\"path\\\":\\\"/nonexistent/a\\\\xef\\\\xbf\\\\xbdb\\\"'$"
+   ]
+  }
+ }
+}

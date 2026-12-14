@@ -1,0 +1,147 @@
+{
+ "id": "record-needs-test-stage",
+ "spec": [
+  "REC-2",
+  "SEAM-1",
+  "CMD-5"
+ ],
+ "tags": [
+  "test-build"
+ ],
+ "note": "0.1.17's test-stage marker on the recorder's route: a test build's entry in a plugin tree without .store-test-stage (plugin test_stage false) takes STORE_TEST_MODE=1 for no test mode, so a marked STORE_RECORD_DIR (with STORE_RECORD_TAG, STORE_RECORD_FAULT and STORE_RECORD_PERL) records nothing: the folder and HOME stay as they were, and the call runs unrecorded with the real perl (main.pl a placeholder, or a meter that prints a line, a stderr line and exits 3). The launcher's gate shows in two places. A launcher that took STORE_TEST_MODE=1 for test mode would take STORE_RECORD_PERL, the stub in its perl role, which fails the recorder's perl check, and leave its no-perl note at the fault path. A launcher whose STORE_RECORD_DIR line alone ignored the marker would take the folder but not STORE_RECORD_PERL or the note (each checks test mode on its own): it starts the PATH's perl as the recorder, whose own gate (src/recorder.pl) refuses the folder and runs the call unrecorded, as the recorder's run of it (STORE_RECORD_INNER=1), so only step 4's main.pl shows it. Step 1 a command (no-such-sub), step 2 a hook (exit 0, empty stderr), step 3 the status-line meter (`cache --bar`: its stdout, stderr dropped, exit 0), step 4 a command whose main.pl prints the STORE_RECORD_INNER it gets (unset: the launcher started no recorder). STORE_HELPER=perl keeps the steps off the generated routing table. STORE_RECORD_DIR is given as $WORK_MSYS, as in record-test-build-hook",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_RECORD_DIR": "$WORK_MSYS/rec",
+  "STORE_RECORD_TAG": "1/1/1",
+  "STORE_RECORD_FAULT": "$WORK/fault",
+  "STORE_RECORD_NOTE": null,
+  "STORE_RECORD_PERL": "$PLUGIN/scripts/native/perl$EXE"
+ },
+ "steps": [
+  {
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "perl": "real",
+   "files": {
+    "$WORK/rec/.store-record-dir": ""
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "glob_count": {
+     "$WORK/fault": 0
+    },
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   },
+   "native": {
+    "perl$EXE": "stub"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_HELPER": "perl"
+   },
+   "perl": "real",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "files": {
+    "$WORK/rec/.store-record-dir": ""
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "glob_count": {
+     "$WORK/fault": 0
+    },
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   },
+   "native": {
+    "perl$EXE": "stub"
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "env": {
+    "STORE_HELPER": "perl"
+   },
+   "perl": "real",
+   "files": {
+    "$WORK/rec/.store-record-dir": ""
+   },
+   "plugin": {
+    "main_pl": "print \"meter\\n\"; print STDERR \"meter warning\\n\"; exit 3;\n",
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "meter\n",
+    "stderr_empty": true,
+    "glob_count": {
+     "$WORK/fault": 0
+    },
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   },
+   "native": {
+    "perl$EXE": "stub"
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "STORE_HELPER": "perl"
+   },
+   "perl": "real",
+   "files": {
+    "$WORK/rec/.store-record-dir": ""
+   },
+   "plugin": {
+    "main_pl": "print \"inner=\", (defined $ENV{STORE_RECORD_INNER} ? $ENV{STORE_RECORD_INNER} : \"unset\"), \"\\n\";\n",
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "inner=unset\n",
+    "stderr_empty": true,
+    "glob_count": {
+     "$WORK/fault": 0
+    },
+    "untouched": [
+     "$WORK/rec",
+     "$HOME"
+    ]
+   },
+   "native": {
+    "perl$EXE": "stub"
+   }
+  }
+ ]
+}

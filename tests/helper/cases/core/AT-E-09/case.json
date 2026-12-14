@@ -12,8 +12,8 @@
      "at": "$TMP/example-repo"
     },
     {
-     "age": "$TMP/example-repo/.planning/STATE.md",
-     "minutes": 120
+     "touch": "$TMP/example-repo/.planning/STATE.md",
+     "at": "2026-10-21T12:05:12+03:00"
     }
    ],
    "exec": [
@@ -148,7 +148,7 @@
    }
   },
   {
-   "name": "STATE.md mtime unchanged (still 2 h old)",
+   "name": "STATE.md not rewritten: find reads it as over 100 minutes old on the real clock (touched at 2026-10-21 12:05:12, 2 h before the case clock; a rewrite would date it to the real now)",
    "exec": [
     "find",
     "$TMP/example-repo/.planning/STATE.md",

@@ -1,0 +1,6 @@
+{
+  "name": "winprobe-exec",
+  "version": "0.0.1",
+  "description": "Windows probe plugin: exec-form hooks (H2's form with Windows PowerShell as the program) and a probe mod (P-W5). Test tooling of tests/windows/probes; never shipped.",
+  "license": "Apache-2.0"
+}

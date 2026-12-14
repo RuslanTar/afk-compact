@@ -1,0 +1,251 @@
+# The no-network gate's allow lists (tests/contract/gates.md, R0b item 1; tools/native-netgate).
+# One row per allowed thing: kind<TAB>file<TAB>name<TAB>reason. `file` is relative to native/
+# (`-` for crate and feature rows). tools/native-netgate refuses the socket, DNS, syscall and
+# loader names, the network and run-time loading windows-sys features and the HTTP/TLS crates
+# whatever this file says. Kinds:
+#   crate    a crate the graph may resolve (from crates.io, with a Cargo.lock checksum)
+#   lock     a crate only Cargo.lock and cargo metadata list and the graph never builds: an
+#            optional dependency of a dependency that no enabled feature turns on, or a
+#            cfg(any()) version pin (tools/native-netgate's "Built"; a built one is a finding)
+#   feature  a windows-sys feature native/Cargo.toml may turn on
+#   libc     a libc function, type or constant that file may name
+#   extern   a symbol that file's extern block may declare (`link:<lib>` for a #[link])
+#   macro    a macro_rules! that file may define (read by hand first)
+#   include  an include!, include_str! or include_bytes! that file may use, `<macro>:<path>`
+# Rows sit under their file's heading, so steps that edit different files do not touch the same
+# lines. A step that adds a name gives the reason. Each step's own test file (native/tests/
+# <step>.rs, README "How a step adds its part") has its heading below already; a step adds no
+# other file that needs rows without a heading for it first.
+
+## crates (all MIT or Apache-2.0)
+crate	-	regex	rx.rs: the linear engine
+crate	-	regex-automata	regex's engine
+crate	-	regex-syntax	regex's parser
+crate	-	fancy-regex	rx.rs: lookaround, backreferences, the wait user regex
+crate	-	aho-corasick	regex's literal search
+crate	-	memchr	regex's and aho-corasick's byte search
+crate	-	bit-set	fancy-regex
+crate	-	bit-vec	bit-set
+crate	-	libc	the unix system calls (names allowed per file below)
+crate	-	windows-sys	the Windows system calls (features below)
+crate	-	windows-link	windows-sys's import declarations
+crate	-	jiff	timefmt.rs: W-TIME's zone code, an IANA TZ on Windows (W-TIME's pin; Unlicense or MIT); unix only in the tzdb-host check build
+crate	-	jiff-tzdb	jiff's bundled copy of the time zone database (feature tzdb-bundle-always; Unlicense or MIT)
+crate	-	jiff-core	jiff's core types (jiff 0.2.39 depends on it, as `jcore`; Unlicense or MIT)
+
+## lock only: in Cargo.lock and cargo metadata, never built (default features off, tools/native-netgate's "Built")
+lock	-	jiff-static	jiff's cfg(any()) version pin (its proc-macro for the `static` feature, off)
+lock	-	defmt	jiff's and jiff-core's optional `defmt` feature, off
+lock	-	defmt-macros	defmt
+lock	-	defmt-parser	defmt-macros
+lock	-	bitflags	defmt
+lock	-	thiserror	defmt-parser
+lock	-	thiserror-impl	thiserror
+lock	-	log	jiff's and jiff-core's optional `logging` feature, off
+lock	-	serde_core	jiff's optional `serde` feature, off
+lock	-	serde_derive	serde_core's cfg(any()) version pin
+lock	-	syn	defmt-macros, jiff-static, serde_derive, thiserror-impl (proc-macros, none built)
+lock	-	quote	the proc-macros above
+lock	-	proc-macro2	the proc-macros above
+lock	-	unicode-ident	proc-macro2
+lock	-	portable-atomic	jiff on targets without pointer-sized atomics (none of the six)
+lock	-	portable-atomic-util	jiff on targets without pointer-sized atomics (none of the six)
+
+## windows-sys features (native/Cargo.toml)
+feature	-	Win32_Foundation	handles, errors (every Windows call)
+feature	-	Win32_System_Threading	processes, Job Objects, process times
+feature	-	Win32_Storage_FileSystem	files, LockFileEx
+feature	-	Win32_System_IO	OVERLAPPED for LockFileEx
+feature	-	Win32_System_Time	FILETIME, time zones
+feature	-	Win32_System_SystemInformation	system time, version
+feature	-	Win32_System_Diagnostics_ToolHelp	the process tree walk
+feature	-	Win32_System_Console	plat/windows: SetStdHandle (hook-mode stderr to NUL), SetConsoleCtrlHandler (W-PROC-4)
+feature	-	Win32_System_JobObjects	proc::run: Job Objects with kill-on-close for child groups
+feature	-	Win32_Security	CreateJobObjectW and CreateFileW take SECURITY_ATTRIBUTES (gated on it in windows-sys 0.61.2)
+feature	-	Win32_Security_Cryptography	sha.rs: ProcessPrng, the OS random source (W-FS-7: /dev/urandom on unix)
+
+## src/main.rs
+
+## src/exit.rs
+
+## src/seams.rs
+
+## src/testcmd.rs
+
+## src/jsonc.rs
+
+## src/args.rs
+
+## src/sha.rs
+
+## src/timefmt.rs
+libc	src/timefmt.rs	c_int	mktime's fields
+libc	src/timefmt.rs	tm	localtime_r, mktime and strftime's broken-down time
+libc	src/timefmt.rs	localtime_r	POSIX::localtime (util::iso, stamp, file_stamp, day, hhmm; lstart)
+libc	src/timefmt.rs	mktime	POSIX::mktime with isdst -1 (util::parse_iso local times; identity::lstart_epoch)
+libc	src/timefmt.rs	strftime	%z as the C library prints it (macOS: by isdst, not the instant's offset)
+extern	src/timefmt.rs	tzset	the libc crate has no tzset on these targets: TZ read once, and per __test line
+
+## src/lock.rs
+libc	src/lock.rs	flock	lock::with and util::append: the OS lock (lock.pm:42, util.pm:314; W-LOCK-1, W-LOCK-2)
+libc	src/lock.rs	LOCK_EX	the OS lock
+libc	src/lock.rs	LOCK_NB	lock::with polls the OS lock without blocking (lock.pm:42)
+libc	src/lock.rs	LOCK_UN	the OS lock let go
+libc	src/lock.rs	EWOULDBLOCK	a busy OS lock, any other error is records only (lock.pm:44)
+libc	src/lock.rs	EAGAIN	a busy OS lock (lock.pm:44)
+libc	src/lock.rs	kill	lock_stale's reason: kill(0, pid) as lock.pm:59 sends it, on Perl's IV of the record's pid
+libc	src/lock.rs	pid_t	lock_stale's reason: Perl's Pid_t cut of that IV
+libc	src/lock.rs	EPERM	lock_stale's reason: EPERM counts as running (lock.pm:59)
+libc	src/lock.rs	close	util::append's and util::write_excl's `close or die`
+
+## src/proc/mod.rs
+
+## src/proc/ident.rs
+libc	src/proc/ident.rs	c_int	sysctl names and lengths; tm fields
+libc	src/proc/ident.rs	size_t	sysctl lengths
+libc	src/proc/ident.rs	sysctl	macOS: KERN_PROC_PID (start time, ppid, p_comm, p_stat) and KERN_PROCARGS2 (argv[0]), what ps reads
+libc	src/proc/ident.rs	CTL_KERN	macOS sysctl names
+libc	src/proc/ident.rs	KERN_PROC	macOS sysctl names
+libc	src/proc/ident.rs	KERN_PROC_PID	macOS sysctl names
+libc	src/proc/ident.rs	KERN_ARGMAX	macOS: the KERN_PROCARGS2 buffer size
+libc	src/proc/ident.rs	KERN_PROCARGS2	macOS: argv[0], what ps -o comm= prints
+libc	src/proc/ident.rs	sysconf	Linux: HZ for /proc starttime ticks
+libc	src/proc/ident.rs	_SC_CLK_TCK	Linux: HZ for /proc starttime ticks
+libc	src/proc/ident.rs	setlocale	Linux: LC_TIME from the environment, as Perl's strftime has it (LINUX_LOCALE_NAMES)
+libc	src/proc/ident.rs	LC_TIME	Linux: lstart's day and month names
+libc	src/proc/ident.rs	tm	Linux: strftime %a and %b
+libc	src/proc/ident.rs	strftime	Linux: lstart's day and month names in the inherited locale
+libc	src/proc/ident.rs	kill	identity::alive: signal 0
+libc	src/proc/ident.rs	pid_t	identity::alive: signal 0
+libc	src/proc/ident.rs	EPERM	identity::alive: EPERM counts as running
+libc	src/proc/ident.rs	uname	identity::host
+libc	src/proc/ident.rs	utsname	identity::host
+
+## src/proc/run.rs
+libc	src/proc/run.rs	kill	KILL to a timed-out child's group and the child (util::run)
+libc	src/proc/run.rs	pid_t	KILL to a timed-out child's group and the child (util::run)
+libc	src/proc/run.rs	SIGKILL	KILL to a timed-out child's group and the child (util::run)
+libc	src/proc/run.rs	EMFILE	a spawn failure that is Perl's pipe or fork failing (exit -1)
+libc	src/proc/run.rs	ENFILE	a spawn failure that is Perl's pipe or fork failing (exit -1)
+libc	src/proc/run.rs	EAGAIN	a spawn failure that is Perl's pipe or fork failing (exit -1)
+libc	src/proc/run.rs	ENOMEM	a spawn failure that is Perl's pipe or fork failing (exit -1)
+libc	src/proc/run.rs	ENOEXEC	execvp's rule: a file with no #! line runs under /bin/sh (musl has no such rule)
+libc	src/proc/run.rs	ENOENT	unit test: a start failure that is exit 127 (or 126 with a bad cwd)
+libc	src/proc/run.rs	EACCES	unit test: a start failure that is exit 127
+libc	src/proc/run.rs	sigset_t	SIGPIPE blocked in the stdin writer thread (Perl's local $SIG{PIPE} = 'IGNORE')
+libc	src/proc/run.rs	sigemptyset	SIGPIPE blocked in the stdin writer thread
+libc	src/proc/run.rs	sigaddset	SIGPIPE blocked in the stdin writer thread
+libc	src/proc/run.rs	pthread_sigmask	SIGPIPE blocked in the stdin writer thread
+libc	src/proc/run.rs	SIG_BLOCK	SIGPIPE blocked in the stdin writer thread
+libc	src/proc/run.rs	SIGPIPE	SIGPIPE blocked in the stdin writer thread
+libc	src/proc/run.rs	fcntl	macOS: no SIGPIPE on the child's stdin pipe (F_SETNOSIGPIPE)
+libc	src/proc/run.rs	F_SETNOSIGPIPE	macOS: no SIGPIPE on the child's stdin pipe
+libc	src/proc/run.rs	pollfd	util::run's select on the child's stdout, as poll
+libc	src/proc/run.rs	poll	util::run's select on the child's stdout, as poll
+libc	src/proc/run.rs	POLLIN	util::run's select on the child's stdout, as poll
+libc	src/proc/run.rs	c_int	poll's timeout; getgroups' count
+libc	src/proc/run.rs	geteuid	Perl's -x rule (cando with the effective ids) for which and the cwd check
+libc	src/proc/run.rs	getegid	Perl's -x rule (cando with the effective ids) for which and the cwd check
+libc	src/proc/run.rs	getgroups	Perl's -x rule: the supplementary groups
+libc	src/proc/run.rs	gid_t	Perl's -x rule: the supplementary groups
+libc	src/proc/run.rs	signal	SIGPIPE ignored again in the child (pre_exec) while this process ignores it; SIGCHLD back at its default (perl.c)
+libc	src/proc/run.rs	sigaction	the SIGPIPE and SIGCHLD dispositions read (a null new action)
+libc	src/proc/run.rs	SIG_IGN	SIGPIPE ignored again in the child; an ignored SIGCHLD found
+libc	src/proc/run.rs	SIG_DFL	SIGCHLD back at its default; `__test proc_run`'s SIGPIPE back at command mode's default
+libc	src/proc/run.rs	SIGCHLD	an ignored SIGCHLD set back to its default before a spawn (perl.c)
+libc	src/proc/run.rs	faccessat	the kernel's search or run check (ACLs count) for a cwd and the ENOEXEC and unset-PATH lookups
+libc	src/proc/run.rs	AT_FDCWD	the kernel's search or run check
+libc	src/proc/run.rs	X_OK	the kernel's search or run check
+libc	src/proc/run.rs	AT_EACCESS	the kernel's search or run check, with the effective ids
+
+## src/rx.rs
+
+## src/secrets.rs
+
+## src/plat/mod.rs
+
+## src/plat/fs.rs
+libc	src/plat/fs.rs	EAGAIN	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	EDEADLK	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	EDEADLOCK	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	ENAMETOOLONG	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	ELOOP	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	EHWPOISON	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
+libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid)
+
+## src/plat/unix.rs
+libc	src/plat/unix.rs	c_int	signal numbers, fds
+libc	src/plat/unix.rs	umask	umask 077 at start
+libc	src/plat/unix.rs	open	/dev/null for the hook-mode stderr
+libc	src/plat/unix.rs	O_WRONLY	/dev/null for the hook-mode stderr
+libc	src/plat/unix.rs	O_CLOEXEC	/dev/null for the hook-mode stderr
+libc	src/plat/unix.rs	dup2	the hook-mode stderr
+libc	src/plat/unix.rs	close	the hook-mode stderr
+libc	src/plat/unix.rs	signal	SIGPIPE ignored (hook) or default (command)
+libc	src/plat/unix.rs	SIGPIPE	SIGPIPE ignored (hook) or default (command)
+libc	src/plat/unix.rs	SIG_IGN	SIGPIPE ignored in hook mode
+libc	src/plat/unix.rs	SIG_DFL	SIGPIPE at its default in command mode; TERM/INT/HUP at their default after the clean-ups
+libc	src/plat/unix.rs	SIGTERM	the exit routine's signal mapping
+libc	src/plat/unix.rs	SIGINT	the exit routine's signal mapping
+libc	src/plat/unix.rs	SIGHUP	the exit routine's signal mapping
+libc	src/plat/unix.rs	SIGKILL	the test seam's signal=KILL
+libc	src/plat/unix.rs	sigaction	the TERM/INT/HUP handler
+libc	src/plat/unix.rs	sighandler_t	the TERM/INT/HUP handler
+libc	src/plat/unix.rs	sigemptyset	the TERM/INT/HUP handler's mask
+libc	src/plat/unix.rs	SA_RESTART	the TERM/INT/HUP handler
+libc	src/plat/unix.rs	pipe	the signal pipe (handler to thread)
+libc	src/plat/unix.rs	fcntl	the signal pipe's flags
+libc	src/plat/unix.rs	F_SETFD	the signal pipe's close-on-exec
+libc	src/plat/unix.rs	FD_CLOEXEC	the signal pipe's close-on-exec
+libc	src/plat/unix.rs	F_GETFL	the signal pipe's non-blocking write end
+libc	src/plat/unix.rs	F_SETFL	the signal pipe's non-blocking write end
+libc	src/plat/unix.rs	O_NONBLOCK	the signal pipe's non-blocking write end
+libc	src/plat/unix.rs	write	the signal handler's one byte
+libc	src/plat/unix.rs	read	the signal thread
+libc	src/plat/unix.rs	kill	TERM to a child group; the test seam's signal=; a signal sent again after the clean-ups
+libc	src/plat/unix.rs	getpid	the test seam's signal= (to this process); a signal sent again after the clean-ups
+libc	src/plat/unix.rs	_exit	the exit routine's last resort (a clean-up that panics or hangs)
+
+## src/plat/windows.rs
+
+## tests/guard.rs
+libc	tests/guard.rs	signal	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/guard.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/guard.rs	SIGTERM	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/guard.rs	SIGINT	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/guard.rs	SIGHUP	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/guard.rs	kill	TERM to the binary under test (no `kill` program in a slim image)
+libc	tests/guard.rs	pid_t	TERM to the binary under test (no `kill` program in a slim image)
+
+## tests/jsonc.rs (step 2)
+
+## tests/sha.rs (step 3)
+
+## tests/args.rs (step 4)
+
+## tests/timefmt.rs (step 5: timefmt and proc::ident)
+
+## tests/lock.rs (step 6)
+
+## tests/proc_run.rs (step 7)
+libc	tests/proc_run.rs	kill	signals to the store process under test and the group checks (kill 0)
+libc	tests/proc_run.rs	pid_t	signals to the store process under test and the group checks
+libc	tests/proc_run.rs	c_int	the signal number a test sends
+libc	tests/proc_run.rs	SIGTERM	TERM to the store process under test
+libc	tests/proc_run.rs	SIGINT	INT to the store process under test; INT ignored at its start
+libc	tests/proc_run.rs	SIGHUP	HUP to the store process under test
+libc	tests/proc_run.rs	SIG_IGN	INT ignored at the start of the store process (pre_exec)
+libc	tests/proc_run.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
+libc	tests/proc_run.rs	signal	signal dispositions in the child (pre_exec)
+libc	tests/proc_run.rs	SIGKILL	a store process that outlives the signal: KILL to it and the child's group, so the test ends
+libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_exec)
+
+## tests/rx.rs (step 8: rx and secrets)
+
+## tests/plat.rs (step 9)
+
+## src/skills/mod.rs
+
+## src/watch/mod.rs
+
+## src/watchexport/mod.rs

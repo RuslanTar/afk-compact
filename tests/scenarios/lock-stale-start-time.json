@@ -1,0 +1,89 @@
+{
+ "id": "lock-stale-start-time",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  }
+ ],
+ "covers": [
+  "W-LOCK-3",
+  "W-PROC-3"
+ ],
+ "note": "a holder that unlocked but left a record whose pid still runs with another start time (the pid was reused) is stale: the save takes over at once with one lock_stale row, reason start-time",
+ "callers": [
+  {
+   "name": "holder",
+   "hold": {
+    "lock": "$WATCH/$SID/seq.lock",
+    "record": {
+     "sid": "$SID",
+     "actor": "main",
+     "pid_lstart": "Tue Oct 21 08:00:00 2026"
+    },
+    "release_after_ms": 0
+   }
+  },
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "start_ms": 100
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "save": {
+    "stdout_re": "^Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c1-c10000\\.md$",
+    "max_ms": 4000
+   }
+  },
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 1,
+    "fields": {
+     "lock": "seq.lock",
+     "reason": "start-time"
+    }
+   },
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 1,
+    "fields": {
+     "result": "saved"
+    }
+   }
+  ],
+  "lock_released": "$WATCH/$SID/seq.lock"
+ },
+ "known_red": {
+  "windows": {
+   "why": "MSYS Perl's kill(0) cannot see the native stand-in's Windows pid, so Perl reads the live holder's native-win record as dead and takes the lock over (S6; the stand-in writes impl native-win on Windows): the lock_stale row's reason is dead, not start-time. Under R1's W-LOCK-4 (b) Perl rule Perl never breaks a native-win record, so it waits and refuses lock-timeout instead: give this mark that failure then. The native helper on Windows runs it as W-PROC-3's check (GetProcessTimes)",
+   "fails": [
+    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=lock_stale \\{\\\"lock\\\": \\\"seq\\.lock\\\", \\\"reason\\\": \\\"start-time\\\"\\}: 0 found, want 1$"
+   ]
+  }
+ }
+}

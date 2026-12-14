@@ -1,0 +1,1267 @@
+#!/usr/bin/python3
+"""tools/native-test-check: the R0b `__test` kit step (tests/windows/WINDOWS-PC-RUNBOOK.md, R0b
+row; steps.json `native-test`): R0b's own checks through a built native helper's `__test`
+surface, between real processes, so the Windows PC (no cargo there: native/tests/*.rs do not
+run) checks what R0b's unit and integration tests check on unix. On macOS tools/check's X-native
+runs it over the dev build, so its lines are checked on every native step.
+
+Usage: tools/native-test-check --helper EXE [--variant V] [--perl PERL] [--only RE] [--no-vectors]
+                               [--keep]
+  --helper  the native helper binary (store, store-windows-<arch>.exe)
+  --variant the kit's variant, git-bash or no-git-bash (steps.json passes {variant}): which
+            lines may be NOT RUN (below); required on Windows; default on unix: unix
+  --perl    a Perl whose stat the dev-ino-perl line compares with the helper's (Git for
+            Windows' usr/bin/perl.exe in the kit's git-bash variant, which needs one; empty:
+            that line is NOT RUN); default on unix: perl on PATH, on Windows none
+  --only    run only the lines whose id matches RE (re.search)
+  --no-vectors  leave the vectors line out (tools/check's X-native runs the same vectors-check
+            calls itself, over every ported file)
+  --keep    keep the temp folder (printed) instead of removing it
+
+Every helper call is `EXE __test <builtin> --root <this checkout>` with STORE_TEST_MODE=1 and,
+on Windows, no TZ (the helper reads TZ as an IANA name through its built-in zone data, W-TIME,
+while Python's time module reads it in the C runtime's own format, so the local-time halves
+below compare the system zone; a TZ set here is printed as a FACT), one JSON line per call,
+paths as W-PATH-1 writes them (`C:/...`). Lines:
+- vectors: tools/vectors-check --all-ported over the ported INDEX.tsv files (stamp_spec and
+  w_proc_1 included on Windows: every line of theirs sets a tz, which the helper reads through
+  its built-in zone data there, W-TIME), then vectors-check --regex-spans --all-ported. Each
+  run's summary line is a NOTE, and so is each `PENDING <mark> <file> <id>: differs (...)` line
+  it prints (a spec line held by an open probe or ruling: the pending count alone does not say
+  which line, as in `1 pending`).
+- W-LOCK-1: lock-contention-2 and -8 (2 and 8 processes, 3 lock::with calls each, started
+  together by `at_ms`, each a read-modify-write of a counter inside the lock: seqs 1..3n once
+  each, no lock_stale, the lock file empty after); lock-holder-live (a holder inside
+  lock::with: its record readable by another open while held, naming the holder's pid and a
+  start time, `"impl":"native-win"` on Windows only; `trylock` from another process busy; a
+  caller times out with no stale).
+- W-LOCK-3: lock-holder-killed (that holder killed, TerminateProcess on Windows and KILL on
+  unix, while a caller waits: the caller takes over with lock_stale [dead]; then trylock free).
+- W-LOCK-4 rule (c): lock-foreign-record (a planted record with no impl and no start time, an
+  ended pid and this host: Windows rules lock-timeout with no stale; unix rules stale [dead]).
+- W-LOCK-2: append-8 (8 writers, 12 rows of about 3.8 KB each, started together: 96 whole
+  rows, each once) and append-waits (a holder of the log's OS lock keeps an append waiting
+  until it is killed; the row then lands; the writer's own elapsed_ms covers the time from its
+  `ready` file to the kill, so a slow process start never reads as a short wait).
+- W-PATH-6: long-path (lock::with on a lock file whose path is over 300 characters, its
+  folders made by mkdir_p: acquired, seq 1, the files there; real_path of it in W-PATH-1's
+  form, no `\\\\?\\`).
+- W-ENC: non-ascii-path (lock::with, mkdir_p and real_path under a folder named
+  `caf\\u00e9-\\u2713-\\U0001f600`: the OS holds that very name) and argv-non-ascii (a
+  non-ASCII argv word with a space, as `--root`, read back by `__test plat_fs` argv through
+  args::bytes_of: W-ENC's argv side, on Windows UTF-16 to UTF-8).
+- H-5: dev-ino-python (unix: the helper's dev_ino equals Python's st_dev:st_ino; Windows: the
+  key is `<serial>:<id>`, its serial GetVolumeInformationW's for the file's volume, its id
+  Python's st_ino from 3.12 on (decimal below 2^64, else `x` and 32 hex digits), before 3.12
+  st_dev the serial and, for a decimal id, st_ino the id; both printed as a FACT, with whether
+  the 32-bit serial's high bit is set: a set one tests the sign Cygwin gives it) and
+  dev-ino-perl (the helper's dev_ino of a file and a folder equals Perl's `(stat)[0,1]`: on
+  Windows MSYS Perl's, the numbers the Perl helper stores in reconcile.json; the -e script
+  holds no double quote, glob or brace character and the path no glob character, so MSYS's
+  re-parse of the command line cannot change them).
+- W-PROC-1, W-PROC-2, W-PROC-3, W-PROC-5: ident-start-time (this tool's start time: C-locale
+  lstart text, read back by lstart_epoch to within 120 s of this tool's start, and the text
+  equal to Python's local time of that epoch, so a zone applied wrongly both ways fails; that
+  half is a NOTE on Windows when TZ is set here; then, in one helper process, that text's
+  lstart_epoch with tz Etc/GMT-3, UTC+3 by its POSIX-inverted name, then again without a tz,
+  then with tz Not/AZone, a name no zone data holds: the first is the text read as UTC+3, so
+  W-TIME's zone data is read, the second the first answer again, so the system zone is back
+  after a tz line, the third on Windows the no-TZ answer again (W-TIME: a TZ the helper cannot
+  read is the OS zone), on unix the text read as UTC, the C library's zone for such a name),
+  ident-alive (a live pid with its start time:
+  alive; with another start time, and a pid whose process has ended but is still held open
+  here, so no new process can take it: not alive), ident-alive-denied (Windows: a process that
+  refuses the query counts as alive, whatever start time; NOT RUN when none is found),
+  ident-parent (parent_and_comm of this tool: its parent's pid, a comm naming python; under
+  qemu user emulation the comm is the interpreter's and only the pid is checked), ident-host
+  (host is socket.gethostname(); on Windows also hostname.exe's).
+- W-PROC-4, W-FS-7: run-exit (util::run's exit code and stdout), run-null-devices (a child's
+  stdin reads empty and its stderr reaches nobody), run-timeout-tree (a timeout ends the child
+  and the grandchild it started: Windows' Job Object, unix's process group) and
+  run-helper-killed (the helper killed while util::run waits on a slow child, TerminateProcess
+  on Windows, TERM on unix: the child is gone within 2 s).
+- W-PROC-4's cwd rule: run-cwd-exe (a wrapper script, a `.cmd` on Windows, run with `cwd` set
+  calls the bare name `afkprobe`, which a file in that cwd and one in a folder first on the
+  child's PATH both answer: only the PATH copy may run; the caller passes
+  NoDefaultCurrentDirectoryInExePath=0, which the child must see as 1 on Windows and as 0 on
+  unix; on Windows a control run of the wrapper by Python with the variable removed must run
+  the planted file, printed as a FACT, else the line fails as one that cannot show the rule).
+- W-PROC-4's batch start: run-batch-args (a script, a `.cmd` on Windows, that hands its
+  arguments to a Python child printing them as JSON, runs with words each quoting rule touches,
+  its path spelled with `\\` and then with `/`; util::run's start, by the script's own name
+  through cmd.exe on Windows, and std's own start, `"start": "std"`, must print the same argv
+  and bring the plain words back whole; on Windows a LF argument then starts nothing: 127).
+- W-PROC-4's own start: run-own-start-args (a copy of the helper as `argv.com` started
+  by util::run, by its own name through CreateProcessW on Windows, its path spelled with `\\`
+  and then with `/`, and the same copy as `argv.exe` started by std, `"start": "std"`, each with
+  words each quoting rule of std's command line touches, non-ASCII ones too, and env changes: a
+  case variant of a name the parent has, set, another unset, a new one; each child prints the
+  file that runs, its argv and its whole environment, `__test plat_fs` exe, argv and env: each
+  runs its own file and reads every word as sent, and the own start's environment equals std's
+  entry for entry and in order, the changes applied as Windows compares names, case-blind; on
+  unix both starts are std's and the names case-sensitive).
+- the test-stage gate's shipped side: stage-gate (Windows: tools/lib/stagegate.py's lines over
+  copies of the kit's release helper, each in a stage of its own: a marker the running user
+  wrote counts, so the marker's owner SID is compared with the token's user SID,
+  plat::fs::owned_by_me, on the PC; no marker, a folder marker or STORE_PLUGIN_ROOT at a marked
+  root turns no switch on, and the seams follow; a line stagegate cannot set up here is a NOTE.
+  unix: NOT RUN, the helper is X-native's dev build, which stands in for the marker; there
+  tools/native-build's host build runs the same lines over a release build).
+A line may be NOT RUN only where the variant allows it (MAY_NOT_RUN): ident-alive-denied
+everywhere (unix: a Windows rule; Windows: when no process here refuses the query),
+stage-gate on unix, and dev-ino-perl in no-git-bash (no Perl there). Any other NOT RUN line (the vectors line with a
+space in the helper's path, dev-ino-perl with no Perl in git-bash or on unix) counts as a FAIL.
+Prints `PASS|FAIL|NOT RUN <id> ...` per line (FACT and NOTE lines are information), then
+`NATIVE-TEST: PASS|FAIL (<n> pass, <n> fail, <n> not run)`; exit 1 when a line fails, 2 on a
+usage or setup error.
+"""
+import atexit, calendar, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+
+sys.dont_write_bytecode = True
+WINDOWS = os.name == "nt"
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+T0 = time.time()
+# tools/check NATIVE_PORTED_VECTORS (tools/lib/test_native_check.py holds the two equal)
+PORTED_VECTORS = ("json_roundtrip", "jsonc_bytes", "sha_vectors", "stamp_spec", "secret_corpus",
+                  "bd2_pins", "w_proc_1", "w_path_1", "w_fs_5", "w_path_3", "w_proc_4", "w_proc_2")
+CALL_LIMIT = 120
+LSTART = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}:\d{2} \d{4}$")
+OTHER_LSTART = "Mon Jan 1 00:00:00 2001"
+NON_ASCII = "caf\u00e9-\u2713-\U0001f600"
+# the lines a variant may leave NOT RUN; any other NOT RUN line is a FAIL
+MAY_NOT_RUN = {"unix": ("ident-alive-denied", "stage-gate"), "git-bash": ("ident-alive-denied",),
+               "no-git-bash": ("ident-alive-denied", "dev-ino-perl")}
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+MONS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+class Fail(Exception):
+    pass
+
+
+class NotRun(Exception):
+    pass
+
+
+def die(msg):
+    sys.stderr.write("native-test-check: {}\n".format(msg))
+    sys.exit(2)
+
+
+def fwd(p):
+    """A path as the helper takes it (W-PATH-1: forward slashes on Windows)."""
+    return p.replace("\\", "/") if WINDOWS else p
+
+
+def osp(p):
+    """A path for this tool's own file calls: on Windows absolute with `\\\\?\\`, so a path over
+    260 characters works without the system's long-path setting."""
+    if not WINDOWS:
+        return p
+    p = os.path.abspath(p.replace("/", "\\"))
+    return p if p.startswith("\\\\?\\") else "\\\\?\\" + p
+
+
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+_ISO = []
+
+
+def iso_env():
+    """The environment every helper (or stand-in) this tool starts gets (tools/lib/isolate.py, the
+    home rule): a fake home in a temp folder of its own (removed at exit), no CLAUDE_* or
+    ANTHROPIC_* name, a stub claude first on PATH, and STORE_TEST_MODE=1; read from os.environ at
+    each call (the temp folder is made once)."""
+    if not _ISO:
+        base = tempfile.mkdtemp(prefix="native-test-check-iso-")
+        atexit.register(shutil.rmtree, base, True)
+        _ISO.append(base)
+    return isolate.env(_ISO[0], STORE_TEST_MODE="1")
+
+
+def env():
+    e = iso_env()
+    if WINDOWS:
+        e.pop("TZ", None)
+    return e
+
+
+class Helper:
+    def __init__(self, exe):
+        self.exe = exe
+
+    def start(self, builtin, ins):
+        """A `__test builtin` process fed `ins` (dicts), stdin closed after them."""
+        p = subprocess.Popen([self.exe, "__test", builtin, "--root", REPO], env=env(), stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        data = "".join(json.dumps({"id": str(i), "in": x}, ensure_ascii=False) + "\n"
+                       for i, x in enumerate(ins)).encode("utf-8")
+        threading.Thread(target=feed, args=(p, data), daemon=True).start()
+        return p
+
+    def finish(self, p, limit=CALL_LIMIT):
+        """The answers of a started process: a list of ("ok", out) or ("error", text)."""
+        out, err = drain(p, limit)
+        if out is None:
+            raise Fail("the helper ran past {} s (killed)".format(limit))
+        res = []
+        for line in out.decode("utf-8", "replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                raise Fail("not a JSON answer: {!r}".format(line[:200]))
+            res.append(("error", d["error"]) if "error" in d else ("ok", d.get("out")))
+        if p.returncode not in (0, 1):
+            raise Fail("exit {}; stderr {!r}; answers {}".format(p.returncode, err.decode("utf-8", "replace")[-400:],
+                                                                 res[:3]))
+        return res
+
+    def call(self, builtin, ins, limit=CALL_LIMIT):
+        return self.finish(self.start(builtin, ins), limit)
+
+    def one(self, builtin, x, limit=CALL_LIMIT):
+        res = self.call(builtin, [x], limit)
+        if len(res) != 1:
+            raise Fail("{} answers to one line".format(len(res)))
+        return res[0]
+
+    def ok(self, builtin, x, limit=CALL_LIMIT):
+        kind, v = self.one(builtin, x, limit)
+        if kind != "ok":
+            raise Fail("{} {}: error {!r}".format(builtin, json.dumps(x)[:200], v))
+        return v
+
+    def v(self, builtin, x):
+        return self.ok(builtin, x)["v"]
+
+
+def drain(p, limit):
+    """(stdout, stderr) of p once it exits (stdin is the feeder's, so not communicate(), which
+    flushes it); (None, None) when it runs past `limit` s (then it is killed)."""
+    got = {}
+
+    def rd(name, f):
+        got[name] = f.read()
+
+    ts = [threading.Thread(target=rd, args=(n, f), daemon=True) for n, f in (("out", p.stdout), ("err", p.stderr))]
+    for t in ts:
+        t.start()
+    try:
+        p.wait(timeout=limit)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        return None, None
+    for t in ts:
+        t.join(30)
+    for f in (p.stdout, p.stderr):
+        try:
+            f.close()
+        except OSError:
+            pass
+    return got.get("out", b""), got.get("err", b"")
+
+
+def feed(p, data):
+    try:
+        p.stdin.write(data)
+        p.stdin.close()
+    except OSError:
+        pass
+
+
+def want(cond, what):
+    if not cond:
+        raise Fail(what)
+
+
+def wait_file(path, limit):
+    t = time.monotonic()
+    while time.monotonic() - t < limit:
+        if os.path.exists(osp(path)):
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def read(path):
+    with open(osp(path), "rb") as f:
+        return f.read()
+
+
+def kill(p):
+    """TerminateProcess on Windows (Popen.kill), KILL on unix; then reaped."""
+    try:
+        p.kill()
+    except OSError:
+        pass
+    try:
+        p.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def still_runs(pid, wait):
+    """True when process `pid` still runs after up to `wait` s (tools/native-console-check's)."""
+    if pid <= 1:
+        raise ValueError("still_runs: pid {}".format(pid))
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        h = k.OpenProcess(0x00100000 | 0x1000, False, pid)   # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            return k.WaitForSingleObject(h, int(wait * 1000)) != 0
+        finally:
+            k.CloseHandle(h)
+    t = time.monotonic()
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return False
+        if zombie(pid):
+            return False
+        if time.monotonic() - t >= wait:
+            return True
+        time.sleep(0.05)
+
+
+def zombie(pid):
+    try:
+        with open("/proc/{}/stat".format(pid)) as f:
+            return ") Z " in f.read()
+    except OSError:
+        pass
+    r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return r.stdout.strip().startswith("Z")
+
+
+def end(pid):
+    if pid and pid > 1:
+        try:
+            os.kill(pid, signal.SIGTERM if WINDOWS else signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def ended_process(ctx):
+    """A process that has ended, kept in ctx until the run ends: its Popen holds the process
+    handle on Windows (and the reaped pid is not reused at once on unix), so no new process,
+    the helper started next included, can take the pid while a line asks about it. Windows'
+    alive() then reads the exit code of a real, ended process."""
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    ctx.keep.append(p)
+    return p.pid
+
+
+def read_pids(path, n, limit):
+    t = time.monotonic()
+    while time.monotonic() - t < limit:
+        try:
+            ws = read(path).split()
+            if len(ws) >= n:
+                return [int(w) for w in ws[:n]]
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.02)
+    return None
+
+
+# ------------------------------------------------------------------------------------- lines
+
+
+def l_vectors(h, ctx):
+    files = list(PORTED_VECTORS)  # on Windows too: W-TIME's zone data answers the tz lines
+    if " " in h.exe:
+        raise NotRun("vectors-check splits --helper cmd= on spaces, and the helper's path has one: {}".format(h.exe))
+    vc = os.path.join(REPO, "tools", "vectors-check")
+    for argv in ([sys.executable, vc, "--helper", "cmd=" + h.exe, "--all-ported"]
+                 + [a for f in files for a in ("--file", f)],
+                 [sys.executable, vc, "--helper", "cmd=" + h.exe, "--regex-spans", "--all-ported"]):
+        r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env())
+        last = [ln for ln in r.stdout.splitlines() if ln.startswith("vectors-check")]
+        # each pending line by itself, before the summary that counts them
+        for ln in r.stdout.splitlines():
+            if ln.startswith("PENDING "):
+                ctx.note("vectors: " + ln)
+        ctx.note(last[-1] if last else "vectors-check printed no summary")
+        if r.returncode != 0:
+            raise Fail("{} exit {}: {}".format(" ".join(argv[2:]), r.returncode,
+                                               (r.stdout + r.stderr)[-1500:]))
+
+
+def contention(n):
+    def f(h, ctx):
+        d = ctx.dir("cont-{}".format(n))
+        lock, counter = d + "/w/sid/seq.lock", d + "/seq"
+        at = int(time.time() * 1000) + 3000
+        calls = [h.start("lock_with", [dict({"path": lock, "seq": counter, "hold_ms": 5, "wait_ms": 120000},
+                                            **({"at_ms": at} if i == 0 else {})) for i in range(3)])
+                 for _ in range(n)]
+        seqs = []
+        for c in calls:
+            res = h.finish(c)
+            want(len(res) == 3, "{} answers, want 3: {}".format(len(res), res))
+            for kind, o in res:
+                want(kind == "ok", "an error: {!r}".format(o))
+                want(o.get("stale") == [], "stale {!r}".format(o.get("stale")))
+                seqs.append(o.get("seq"))
+        want(sorted(seqs) == list(range(1, 3 * n + 1)), "seqs {}".format(sorted(seqs)))
+        want(read(lock) == b"", "the lock file holds {!r} after".format(read(lock)[:200]))
+        want(read(counter) == "{}\n".format(3 * n).encode(), "counter {!r}".format(read(counter)))
+        return "{} processes x 3 calls: seqs 1..{} once each, no stale".format(n, 3 * n)
+    return f
+
+
+def holder(h, ctx, name):
+    d = ctx.dir(name)
+    lock, ready = d + "/seq.lock", d + "/ready"
+    p = h.start("lock_with", [{"path": lock, "ready": ready, "hold_ms": 60000, "wait_ms": 5000}])
+    if not wait_file(ready, 60):
+        kill(p)
+        raise Fail("the holder never got the lock")
+    return p, lock
+
+
+def l_holder_live(h, ctx):
+    p, lock = holder(h, ctx, "live")
+    try:
+        try:
+            rec = json.loads(read(lock).decode("utf-8"))
+        except (OSError, ValueError) as e:
+            raise Fail("the record could not be read by another open while held: {}".format(e))
+        want(rec.get("pid") == p.pid, "record pid {!r}, the holder is {}".format(rec.get("pid"), p.pid))
+        want(isinstance(rec.get("pid_lstart"), str) and LSTART.match(rec["pid_lstart"]),
+             "pid_lstart {!r}".format(rec.get("pid_lstart")))
+        want(rec.get("impl") == ("native-win" if WINDOWS else None), "impl {!r}".format(rec.get("impl")))
+        want(h.ok("lock_with", {"op": "trylock", "path": lock}) == {"busy": True}, "trylock not busy while held")
+        want(h.v("proc_ident", {"fn": "alive", "pid": p.pid, "lstart": rec["pid_lstart"]}) is True,
+             "alive() of the live holder is not true")
+        kind, v = h.one("lock_with", {"path": lock, "wait_ms": 800})
+        want(kind == "error" and v == "lock-timeout", "a caller got {} {!r}, want lock-timeout".format(kind, v))
+    finally:
+        kill(p)
+    return "record readable while held (pid, lstart{}), trylock busy, a caller timed out".format(
+        ", impl native-win" if WINDOWS else "")
+
+
+def l_holder_killed(h, ctx):
+    p, lock = holder(h, ctx, "killed")
+    c = h.start("lock_with", [{"path": lock, "wait_ms": 20000}])
+    time.sleep(0.5)
+    kill(p)
+    res = h.finish(c)
+    want(len(res) == 1 and res[0][0] == "ok", "the caller got {}".format(res))
+    o = res[0][1]
+    want(o.get("stale") == ["dead"], "stale {!r}, want [dead]".format(o.get("stale")))
+    want(h.ok("lock_with", {"op": "trylock", "path": lock}) == {"busy": False}, "trylock busy after")
+    return "a waiting caller took over with stale [dead] after {} ms".format(o.get("acquired_after_ms"))
+
+
+def l_foreign_record(h, ctx):
+    d = ctx.dir("foreign")
+    host = h.v("proc_ident", {"fn": "host"})
+    pid = ended_process(ctx)
+    rec = json.dumps({"sid": "11111111-2222-4333-8444-000000000000", "actor": "unknown", "pid": pid, "host": host,
+                      "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, sort_keys=True) + "\n"
+    kind, v = h.one("lock_with", {"path": d + "/w.lock", "preset": rec, "os": "windows", "wait_ms": 1500})
+    want(kind == "error" and v == "lock-timeout", "Windows rules: {} {!r}, want lock-timeout".format(kind, v))
+    o = h.ok("lock_with", {"path": d + "/u.lock", "preset": rec, "os": "unix", "wait_ms": 1500})
+    want(o.get("stale") == ["dead"], "unix rules: stale {!r}, want [dead]".format(o.get("stale")))
+    return "no impl, no start time, ended pid {}: Windows rules lock-timeout, unix rules stale [dead]".format(pid)
+
+
+def l_append_8(h, ctx):
+    d = ctx.dir("append")
+    log = d + "/watch/sid.jsonl"
+    pad = "p" * 3700
+    at = int(time.time() * 1000) + 3000
+    calls = [h.start("lock_with", [{"op": "append", "path": log, "at_ms": at, "rows": [
+        json.dumps({"ev": "nudge", "writer": w, "row": i, "pad": pad}) + "\n" for i in range(1, 13)]}])
+        for w in range(1, 9)]
+    for c in calls:
+        res = h.finish(c)
+        want(len(res) == 1 and res[0][0] == "ok" and res[0][1].get("rows") == 12, "a writer got {}".format(
+            str(res)[:300]))
+    text = read(log)
+    want(text.endswith(b"\n"), "the log does not end with a newline")
+    seen = set()
+    for line in text.decode("utf-8").splitlines():
+        try:
+            r = json.loads(line)
+        except ValueError:
+            raise Fail("a torn or merged row: {!r}".format(line[:120]))
+        k = (r["writer"], r["row"])
+        want(k not in seen and len(r["pad"]) == 3700, "row {} twice or cut".format(k))
+        seen.add(k)
+    want(len(seen) == 96, "{} rows, want 96".format(len(seen)))
+    return "8 writers x 12 rows: 96 whole rows, each once"
+
+
+def l_append_waits(h, ctx):
+    d = ctx.dir("appwait")
+    log, ready, began = d + "/watch/sid.jsonl", d + "/ready", d + "/began"
+    p = h.start("lock_with", [{"op": "flock", "path": log, "ready": ready, "hold_ms": 60000}])
+    c = None
+    try:
+        want(wait_file(ready, 60), "the holder never locked the log")
+        c = h.start("lock_with", [{"op": "append", "path": log, "ready": began, "rows": ["{\"row\":1}\n"]}])
+        want(wait_file(began, 60), "the writer never began its append")
+        seen = time.monotonic()
+        time.sleep(1.0)
+        want(read(log) == b"", "the row landed while the log's lock was held: {!r}".format(read(log)[:100]))
+        held = time.monotonic() - seen
+    except Fail:
+        kill(p)
+        if c is not None:
+            kill(c)
+        raise
+    kill(p)
+    res = h.finish(c)
+    want(len(res) == 1 and res[0][0] == "ok", "the writer got {}".format(res))
+    want(read(log) == b"{\"row\":1}\n", "the log holds {!r}".format(read(log)[:100]))
+    el = res[0][1].get("elapsed_ms")
+    # the writer's clock starts just after it wrote `began` and stops after the kill let it
+    # in, so it covers the time from when this tool saw `began` to the kill, less what the
+    # writer lost between `began` and its clock (100 ms of slack), whatever its start-up cost
+    floor = int(held * 1000) - 100
+    want(isinstance(el, (int, float)) and el >= floor, "elapsed_ms {!r}, want {} or more (began to kill)".format(
+        el, floor))
+    return "the append waited {} ms for the log's lock (held {} ms after it began), then landed".format(
+        el, int(held * 1000))
+
+
+def l_long_path(h, ctx):
+    d = ctx.dir("long")
+    deep = d + "".join("/" + "d{}-".format(i) + "x" * 60 for i in range(5))
+    lock, counter = deep + "/seq.lock", deep + "/seq"
+    want(len(lock) > 300, "the path is {} characters".format(len(lock)))
+    o = h.ok("lock_with", {"path": lock, "seq": counter, "wait_ms": 5000})
+    want(o.get("stale") == [] and o.get("seq") == 1, "answer {}".format(o))
+    want(read(lock) == b"" and read(counter) == b"1\n", "lock {!r}, counter {!r}".format(read(lock), read(counter)))
+    real = h.v("plat_fs", {"fn": "real_path", "path": lock})
+    want(isinstance(real, str) and real.endswith(lock[len(d):]) and "?" not in real and "\\" not in real,
+         "real_path {!r}".format(real))
+    return "{} characters: lock::with, its record and counter, real_path {} characters".format(len(lock), len(real))
+
+
+def l_non_ascii(h, ctx):
+    d = ctx.dir("enc")
+    lock = d + "/" + NON_ASCII + "/sub/seq.lock"
+    o = h.ok("lock_with", {"path": lock, "wait_ms": 5000})
+    want(o.get("stale") == [], "answer {}".format(o))
+    want(os.path.isfile(osp(lock)), "no file named {!r}".format(lock))
+    want(NON_ASCII in os.listdir(osp(d)), "the folder's name on disk: {}".format(os.listdir(osp(d))))
+    want(h.v("plat_fs", {"fn": "mkdir_p", "path": d + "/" + NON_ASCII + "/m/n"}) is None, "mkdir_p")
+    want(os.path.isdir(osp(d + "/" + NON_ASCII + "/m/n")), "mkdir_p made no folder")
+    real = h.v("plat_fs", {"fn": "real_path", "path": lock})
+    want(isinstance(real, str) and real.endswith("/" + NON_ASCII + "/sub/seq.lock"), "real_path {!r}".format(real))
+    return "lock::with, mkdir_p and real_path under {!r}".format(NON_ASCII)
+
+
+def dev_ino_files(ctx):
+    d = ctx.dir("devino")
+    f = d + "/f"
+    with open(osp(f), "wb") as fh:
+        fh.write(b"x")
+    return [f, d]
+
+
+def serial_fact(got):
+    """Windows: the 32-bit volume serial of a dev_ino answer and whether its high bit is set
+    (H-5: Cygwin's unsigned dev_t is [I]; only a serial of 2^31 or more tests the sign)."""
+    try:
+        n = int(str(got).split(":")[0])
+    except ValueError:
+        return "serial not a number"
+    return "serial {} (0x{:08X}): high bit {}".format(n, n & 0xFFFFFFFF, "set" if n >= 2 ** 31 else "clear")
+
+
+WIN_KEY = re.compile(r"^(\d+):(\d+|x[0-9a-f]{32})$")
+
+
+def win_dev_ino_problems(got, serial, st_dev, st_ino, version):
+    """Windows: what is wrong with the helper's dev_ino answer `got` for a file, against the
+    volume's 32-bit serial (GetVolumeInformationW) and Python's os.stat of it (H-5, plat/fs.rs
+    dev_ino): `<serial>:<id>`, the id FILE_ID_INFO's 128-bit FileId in decimal when it fits 64
+    bits, else `x` and 32 hex digits. From Python 3.12 st_ino is that FileId (and st_dev
+    FILE_ID_INFO's 64-bit serial, not compared) [I]; before 3.12 st_dev is the 32-bit serial and
+    st_ino the 64-bit file index, which on NTFS is the decimal id and on ReFS cannot be compared.
+    Pure (the unit tests run it on every OS); an empty list is a pass."""
+    m = WIN_KEY.match(got) if isinstance(got, str) else None
+    if not m:
+        return ["{!r} is not <serial>:<decimal id or x and 32 hex digits>".format(got)]
+    out = []
+    if int(m.group(1)) != serial:
+        out.append("serial {}, the volume's is {}".format(m.group(1), serial))
+    ino = m.group(2)
+    if version >= (3, 12):
+        py = str(st_ino) if st_ino < 2 ** 64 else "x{:032x}".format(st_ino)
+        if ino != py:
+            out.append("id {}, Python's st_ino gives {}".format(ino, py))
+    else:
+        if st_dev != serial:
+            out.append("Python {}.{}'s st_dev {} is not the volume's serial {}".format(version[0], version[1], st_dev,
+                                                                                        serial))
+        if not ino.startswith("x") and ino != str(st_ino):
+            out.append("id {}, Python {}.{}'s st_ino (the file index) is {}".format(ino, version[0], version[1],
+                                                                                    st_ino))
+    return out
+
+
+def volume_serial(p):
+    """Windows: the 32-bit serial GetVolumeInformationW gives for the volume holding p."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetVolumePathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    k.GetVolumeInformationW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD, ctypes.POINTER(
+        wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR,
+                                        wintypes.DWORD]
+    root = ctypes.create_unicode_buffer(32768)
+    # a plain absolute path (the files are short); the volume's root comes back as `C:\`
+    if not k.GetVolumePathNameW(os.path.abspath(p.replace("/", "\\")), root, len(root)):
+        raise Fail("GetVolumePathNameW({!r}): error {}".format(p, ctypes.get_last_error()))
+    serial = wintypes.DWORD()
+    if not k.GetVolumeInformationW(root.value, None, 0, ctypes.byref(serial), None, None, None, 0):
+        raise Fail("GetVolumeInformationW({!r}): error {}".format(root.value, ctypes.get_last_error()))
+    return serial.value
+
+
+def l_dev_ino_python(h, ctx):
+    out = []
+    for p in dev_ino_files(ctx):
+        got = h.v("plat_fs", {"fn": "dev_ino", "path": p})
+        st = os.stat(osp(p))
+        py = "{}:{}".format(st.st_dev, st.st_ino)
+        if WINDOWS:
+            vs = volume_serial(p)
+            ctx.fact("dev-ino {}: native {} python {} (Python {}.{}), volume serial {}; {}".format(
+                p, got, py, sys.version_info[0], sys.version_info[1], vs, serial_fact(got)))
+            bad = win_dev_ino_problems(got, vs, st.st_dev, st.st_ino, tuple(sys.version_info[:2]))
+            want(not bad, "{}: {}".format(p, "; ".join(bad)))
+        else:
+            want(got == py, "{}: native {!r}, python {!r}".format(p, got, py))
+        out.append(got)
+    return "native dev_ino {} ({})".format(", ".join(map(str, out)),
+                                           "the volume's serial and Python's st_ino agree" if WINDOWS
+                                           else "python's st_dev:st_ino equal")
+
+
+def l_dev_ino_perl(h, ctx):
+    if not ctx.perl:
+        raise NotRun("no Perl (--perl empty: the no-git-bash variant, or none on Windows)")
+    out = []
+    for p in dev_ino_files(ctx):
+        got = h.v("plat_fs", {"fn": "dev_ino", "path": p})
+        want(not re.search(r"[*?\[\]{}]", p), "a glob character in {!r}".format(p))
+        r = subprocess.run([ctx.perl, "-e", PERL_DEV_INO, p], capture_output=True, text=True, env=env())
+        pl = r.stdout.strip()
+        ctx.fact("dev-ino {}: native {} perl {}".format(p, got, pl))
+        want(r.returncode == 0 and pl == got, "{}: native {!r}, perl {!r} (exit {}, {!r})".format(
+            p, got, pl, r.returncode, r.stderr[-200:]))
+        out.append(got)
+    return "native and Perl agree: {}".format(", ".join(out))
+
+
+# MSYS's runtime re-parses a native parent's command line by Cygwin's rules: no double quote
+# in the script (Python's list2cmdline would send it as \") and no glob or brace character
+# (`* ? [ ] { }`), though the word is quoted (it holds spaces)
+PERL_DEV_INO = "my ($d, $i) = stat shift; print join(q(:), grep(defined, $d, $i)) || q(undef)"
+
+
+def utc_epoch_of(lstart):
+    """The epoch of an lstart text read as UTC (W-TIME's check: no zone data needed)."""
+    w = lstart.split(" ")
+    h, m, sec = (int(x) for x in w[3].split(":"))
+    return calendar.timegm((int(w[4]), MONS.index(w[1]) + 1, int(w[2]), h, m, sec))
+
+
+def lstart_of(epoch):
+    """lstart's C-locale text of an epoch in Python's local time (the day of the month
+    unpadded, as timefmt::lstart_text writes it)."""
+    t = time.localtime(epoch)
+    return "{} {} {} {:02}:{:02}:{:02} {}".format(DAYS[t.tm_wday], MONS[t.tm_mon - 1], t.tm_mday, t.tm_hour,
+                                                  t.tm_min, t.tm_sec, t.tm_year)
+
+
+def l_start_time(h, ctx):
+    me = os.getpid()
+    s = h.v("proc_ident", {"fn": "start_time", "pid": me})
+    want(isinstance(s, str) and LSTART.match(s), "start_time {!r}".format(s))
+    e = h.v("proc_ident", {"fn": "lstart_epoch", "lstart": s})
+    want(isinstance(e, (int, float)) and T0 - 120 <= e <= T0 + 2, "lstart_epoch {!r}, this tool began at {:.0f}".format(
+        e, T0))
+    ctx.me_lstart = s
+    if WINDOWS and os.environ.get("TZ"):
+        ctx.note("ident-start-time: the local-time half left out (TZ is set here, the helper runs without it)")
+    else:
+        py = lstart_of(e)
+        want(py == s, "start_time {!r}, Python's local time of its epoch {} is {!r}".format(s, e, py))
+    # W-TIME: a tz line reads the zone data (Etc/GMT-3 is UTC+3), the next line without one is
+    # in the system zone again (one process: timefmt::with_tz sets TZ and puts it back); a tz
+    # the zone data does not hold is the OS zone on Windows, the C library's UTC on unix
+    res = h.call("proc_ident", [{"fn": "lstart_epoch", "lstart": s, "tz": "Etc/GMT-3"},
+                                {"fn": "lstart_epoch", "lstart": s},
+                                {"fn": "lstart_epoch", "lstart": s, "tz": "Not/AZone"}])
+    want(len(res) == 3 and all(k == "ok" for k, _ in res), "lstart_epoch with and without a tz: {!r}".format(res))
+    gmt3, back, unread = res[0][1]["v"], res[1][1]["v"], res[2][1]["v"]
+    want(gmt3 == utc_epoch_of(s) - 10800, "lstart_epoch {!r} in Etc/GMT-3 is {!r}, the text read as UTC+3 is "
+                                          "{}".format(s, gmt3, utc_epoch_of(s) - 10800))
+    want(back == e, "lstart_epoch {!r} after a tz line is {!r}, in the system zone it was {!r}".format(s, back, e))
+    other = e if WINDOWS else utc_epoch_of(s)
+    want(unread == other, "lstart_epoch {!r} with tz Not/AZone is {!r}, {} {!r}".format(
+        s, unread, "with no TZ (the OS zone) it was" if WINDOWS else "the text read as UTC (the C library's) is", other))
+    return ("{!r} (epoch {}, this tool began at {:.0f}; Python's local time agrees; in Etc/GMT-3 {}, the system "
+            "zone again after it; tz Not/AZone {}, {})".format(s, e, T0, gmt3, unread,
+                                                             "the OS zone" if WINDOWS else "UTC"))
+
+
+def l_alive(h, ctx):
+    me = os.getpid()
+    s = ctx.me_lstart or h.v("proc_ident", {"fn": "start_time", "pid": me})
+    gone = ended_process(ctx)
+    for pid, ls, w in ((me, s, True), (me, OTHER_LSTART, False), (gone, None, False), (gone, OTHER_LSTART, False)):
+        got = h.v("proc_ident", dict({"fn": "alive", "pid": pid}, **({"lstart": ls} if ls else {})))
+        want(got is w, "alive({}, {!r}) is {!r}, want {}".format(pid, ls, got, w))
+    return "a live pid with its start time alive; another start time and an ended pid not"
+
+
+def denied_pid():
+    """Windows: a pid OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) refuses with access denied."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    r = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace")
+    for line in r.stdout.splitlines():
+        cells = [c.strip('"') for c in line.split('","')]
+        if len(cells) < 2 or not cells[1].isdigit() or int(cells[1]) <= 4:
+            continue
+        pid = int(cells[1])
+        hd = k.OpenProcess(0x1000, False, pid)
+        if hd:
+            k.CloseHandle(hd)
+        elif ctypes.get_last_error() == 5:
+            return pid, cells[0]
+    return None, None
+
+
+def l_alive_denied(h, ctx):
+    if not WINDOWS:
+        raise NotRun("Windows only (W-PROC-3: access denied counts as alive)")
+    pid, name = denied_pid()
+    if pid is None:
+        raise NotRun("no process here refuses PROCESS_QUERY_LIMITED_INFORMATION")
+    got = h.v("proc_ident", {"fn": "alive", "pid": pid, "lstart": OTHER_LSTART})
+    want(got is True, "alive({} {}, another start time) is {!r}, want true".format(pid, name, got))
+    return "pid {} ({}) refuses the query: alive".format(pid, name)
+
+
+def l_parent(h, ctx):
+    v = h.v("proc_ident", {"fn": "parent_and_comm", "pid": os.getpid()})
+    want(isinstance(v, dict), "parent_and_comm {!r}".format(v))
+    want(v.get("ppid") == os.getppid(), "ppid {!r}, this tool's parent is {}".format(v.get("ppid"), os.getppid()))
+    comm = str(v.get("comm"))
+    if not WINDOWS and re.search(r"(^|/)qemu-[a-z0-9_]+(-static)?$", comm):
+        # qemu user emulation (an amd64 container on arm64): /proc/<pid>/exe is the interpreter
+        return "ppid {}; comm {!r} is qemu's under emulation, not checked".format(v["ppid"], comm)
+    want("python" in comm.lower(), "comm {!r}".format(comm))
+    return "ppid {}, comm {!r}".format(v["ppid"], comm)
+
+
+def l_host(h, ctx):
+    got = h.v("proc_ident", {"fn": "host"})
+    names = [socket.gethostname()]
+    if WINDOWS:
+        r = subprocess.run(["hostname"], capture_output=True, text=True, errors="replace")
+        if r.returncode == 0:
+            names.append(r.stdout.strip())
+    want(all(got == n for n in names), "host {!r}, want {}".format(got, names))
+    return "host {!r}".format(got)
+
+
+def l_argv_non_ascii(h, ctx):
+    word = ctx.dir("argv") + "/" + NON_ASCII + " x"
+    p = subprocess.Popen([h.exe, "__test", "plat_fs", "--root", word], env=env(), stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    threading.Thread(target=feed, args=(p, b'{"id": "0", "in": {"fn": "argv"}}\n'), daemon=True).start()
+    res = h.finish(p)
+    want(len(res) == 1 and res[0][0] == "ok", "answer {}".format(res))
+    v = res[0][1].get("v")
+    want(isinstance(v, list) and v[1:] == ["__test", "plat_fs", "--root", word],
+         "argv {!r}, want [.., '__test', 'plat_fs', '--root', {!r}]".format(v, word))
+    return "the argv word {!r} came back whole".format(os.path.basename(word))
+
+
+def py_child(code):
+    return [fwd(sys.executable), "-c", code]
+
+
+def l_run_exit(h, ctx):
+    o = h.ok("proc_run", {"argv": py_child("import sys; sys.stdout.write('hi'); sys.exit(3)")})
+    want(o == {"exit": 3, "out": "hi", "timed_out": False, "started": True}, "answer {}".format(o))
+    return "exit 3, out 'hi'"
+
+
+def l_run_null(h, ctx):
+    code = "import sys; d = sys.stdin.buffer.read(); sys.stderr.write('E' * 10); sys.stdout.write(str(len(d)))"
+    p = h.start("proc_run", [{"argv": py_child(code)}])
+    out, err = drain(p, CALL_LIMIT)
+    want(out is not None and p.returncode == 0, "exit {}".format(p.returncode))
+    d = json.loads(out.decode("utf-8").splitlines()[0])
+    want(d.get("out", {}).get("out") == "0" and d["out"]["exit"] == 0, "answer {}".format(d))
+    want(err == b"", "the child's stderr reached the helper's: {!r}".format(err[:200]))
+    return "stdin empty, stderr at the null device"
+
+
+TREE = ("import subprocess, sys, time; "
+        "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "open(sys.argv[1], 'w').write('%d %d\\n' % (__import__('os').getpid(), g.pid)); time.sleep(60)")
+
+
+def l_run_timeout(h, ctx):
+    d = ctx.dir("tree")
+    pidf = d + "/pids"
+    o = h.ok("proc_run", {"argv": py_child(TREE) + [pidf], "timeout_ms": 3000})
+    pids = read_pids(pidf, 2, 1)
+    want(pids is not None, "the child wrote no pids")
+    left = [p for p in pids if still_runs(p, 2.0)]
+    for p in left:
+        end(p)
+    want(o.get("timed_out") is True and o.get("exit") == -1, "answer {}".format(o))
+    want(not left, "still running after the timeout: {}".format(left))
+    return "timed out (exit -1); child and grandchild {} gone".format(pids)
+
+
+def l_run_helper_killed(h, ctx):
+    d = ctx.dir("hkill")
+    pidf = d + "/pids"
+    p = h.start("proc_run", [{"argv": py_child(TREE) + [pidf], "timeout_ms": 60000}])
+    pids = read_pids(pidf, 2, 60)
+    if pids is None:
+        kill(p)
+        raise Fail("the child wrote no pids")
+    if WINDOWS:
+        kill(p)
+    else:
+        p.send_signal(signal.SIGTERM)
+        try:
+            p.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            kill(p)
+    left = [x for x in pids if still_runs(x, 2.0)]
+    for x in left:
+        end(x)
+    want(not left, "still running 2 s after the helper was killed: {}".format(left))
+    return "helper {} ({}): child and grandchild {} gone".format("TerminateProcess" if WINDOWS else "TERM",
+                                                                 p.returncode, pids)
+
+
+NO_CWD_EXE = "NoDefaultCurrentDirectoryInExePath"
+
+
+def nat(p):
+    """A path in this OS's own form (backslashes on Windows): cmd.exe reads `/` as a switch."""
+    return os.path.normpath(p) if WINDOWS else p
+
+
+def script(path, lines):
+    """A batch file (CRLF) on Windows, else an executable sh script."""
+    if WINDOWS:
+        data = "\r\n".join(["@echo off"] + lines) + "\r\n"
+    else:
+        data = "\n".join(["#!/bin/sh"] + lines) + "\n"
+    with open(osp(path), "w", newline="") as f:
+        f.write(data)
+    if not WINDOWS:
+        os.chmod(path, 0o755)
+
+
+def cwd_exe_wrapper(windows):
+    """run-cwd-exe's wrapper: the rule's variable as the child sees it, then the bare name on
+    the last line. cmd.exe hands control to a batch file started by its bare name without
+    `call` and never comes back, so nothing may follow that line on Windows; sh keeps the
+    same order."""
+    if windows:
+        return ["echo var=%{}%".format(NO_CWD_EXE), "afkprobe"]
+    return ["echo \"var=${{{}-unset}}\"".format(NO_CWD_EXE), "afkprobe"]
+
+
+def l_run_cwd_exe(h, ctx):
+    """W-PROC-4's cwd rule: a wrapper script run by util::run with `cwd` set calls the bare name
+    `afkprobe`; the cwd holds a planted `afkprobe` and a folder first on the child's PATH holds
+    the right one, so only the PATH copy may run. The caller passes the rule's variable as 0:
+    on Windows the child must see 1 (the helper replaces it), on unix 0 (left as given). On
+    Windows a control run of the same wrapper by Python, with the variable removed, must run the
+    planted file, so the check shows the hole it closes (else it proves nothing and fails)."""
+    cwd, bin_dir, wrap_dir = (nat(ctx.dir("cwdexe/" + n)) for n in ("cwd", "bin", "wrap"))
+    ext = ".cmd" if WINDOWS else ""
+    script(os.path.join(cwd, "afkprobe" + ext), ["echo planted"])
+    script(os.path.join(bin_dir, "afkprobe" + ext), ["echo path-copy"])
+    wrapper = os.path.join(wrap_dir, "run" + ext)
+    script(wrapper, cwd_exe_wrapper(WINDOWS))
+    path = bin_dir + os.pathsep + env().get("PATH", "")
+    o = h.ok("proc_run", {"argv": [wrapper], "cwd": cwd, "env": {"PATH": path, NO_CWD_EXE: "0"},
+                          "timeout_ms": 30000})
+    got = [x.strip() for x in str(o.get("out", "")).splitlines() if x.strip()]
+    want("planted" not in got, "the file planted in the cwd ran: out {!r}".format(got))
+    var = "1" if WINDOWS else "0"
+    want(o.get("exit") == 0 and got == ["var=" + var, "path-copy"],
+         "answer {}, want exit 0 and out ['var={}', 'path-copy']".format(o, var))
+    if not WINDOWS:
+        return "the PATH copy ran, not the cwd's; the variable left as given (0)"
+    e = {k: v for k, v in env().items() if k.upper() != NO_CWD_EXE.upper()}
+    e["PATH"] = path
+    r = subprocess.run([wrapper], cwd=cwd, env=e, capture_output=True, timeout=CALL_LIMIT)
+    ctl = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]
+    ctx.fact("run-cwd-exe control (cmd.exe, {} unset): out {!r}".format(NO_CWD_EXE, ctl))
+    want(ctl[-1:] == ["planted"], "the control without {} did not run the planted file (out {!r}), so this check "
+         "cannot show the rule".format(NO_CWD_EXE, ctl))
+    return "the PATH copy ran, not the cwd's (the control without the variable ran the planted one); {}=1".format(
+        NO_CWD_EXE)
+
+
+# run-batch-args' arguments: the queue argv's kinds of words (ids, `lane:` names, flags) and words
+# each quoting rule of std's batch line touches (a space, empty, a trailing backslash, a quote,
+# `%`, cmd.exe's & ^ ( ) ; and a non-ASCII letter); none holds a CR or LF
+BATCH_ARGS = ["list", "--json", "lane:auto/x-1_2.3", "a b", "", "tail\\", 'q"t', 'b\\"q', "100%", "%PATH%",
+              "a&b", "^x", "(p)", "s;c", "café"]
+# the words whose round trip through cmd.exe and the batch file's Python child is plain: these must
+# come back as they went (the rest only as std's own start brings them back)
+BATCH_PLAIN = ("list", "--json", "lane:auto/x-1_2.3", "a b", "", "tail\\", "café")
+
+
+def batch_args_script(windows, python):
+    """run-batch-args' script: hands every argument to a Python child that prints its argv[1:] as
+    JSON (a batch file through `%*`, cmd.exe's own reading of its command line; a sh script
+    through "$@")."""
+    code = "import json, sys; sys.stdout.write(json.dumps(sys.argv[1:]))"
+    if windows:
+        return ['"{}" -c "{}" %*'.format(python, code)]
+    return ["exec '{}' -c '{}' \"$@\"".format(python, code)]
+
+
+def l_run_batch_args(h, ctx):
+    """W-PROC-4's batch start (native/src/proc/run.rs, module text): a batch file named with a
+    folder starts through cmd.exe by its own name, with a port of std's batch command line. Each
+    spelling of the script's path (backslashes, then the W-PATH-1 form with `/` that queue_cmd's
+    clause hands the start) runs once through util::run and once through std's own start
+    (`"start": "std"`): the two must print the same argv, exit 0, and bring the plain words back as
+    they went. Then an argument with a LF fails the start (exit 127, started false: std's quoting
+    refuses it, and nothing else is tried). On unix the script is a sh script and both runs are
+    std's: the arguments come back as they went."""
+    d = nat(ctx.dir("batch args"))
+    ext = ".cmd" if WINDOWS else ""
+    path = os.path.join(d, "argv" + ext)
+    script(path, batch_args_script(WINDOWS, nat(sys.executable)))
+    seen = []
+    for spelling in ([path, fwd(path)] if WINDOWS else [path]):
+        got = {}
+        for how in ("native", "std"):
+            call = {"argv": [spelling] + BATCH_ARGS, "timeout_ms": 30000}
+            if how == "std":
+                call["start"] = "std"
+            o = h.ok("proc_run", call)
+            want(o.get("exit") == 0 and o.get("started") is True, "{} start of {}: answer {}".format(how, spelling, o))
+            try:
+                got[how] = json.loads(o.get("out", ""))
+            except ValueError:
+                raise Fail("{} start of {}: not JSON: {!r}".format(how, spelling, o.get("out")))
+        want(got["native"] == got["std"], "{}: the batch line differs from std's: native {!r}, std {!r}".format(
+            spelling, got["native"], got["std"]))
+        back = got["native"]
+        want(isinstance(back, list) and len(back) == len(BATCH_ARGS), "{}: argv {!r}".format(spelling, back))
+        bad = [(a, b) for a, b in zip(BATCH_ARGS, back) if a in BATCH_PLAIN and a != b]
+        want(not bad, "{}: plain words changed on the way (sent, got): {!r}".format(spelling, bad))
+        if not WINDOWS:
+            want(back == BATCH_ARGS, "argv {!r}, want {!r}".format(back, BATCH_ARGS))
+        seen.append(back)
+    ctx.fact("run-batch-args: argv as the batch file's child read it: {!r}".format(seen[0]))
+    if not WINDOWS:
+        return "the sh script's child read every argument as sent"
+    o = h.ok("proc_run", {"argv": [path, "ok", "a\nb"], "timeout_ms": 30000})
+    want(o.get("exit") == 127 and o.get("started") is False and o.get("out") == "",
+         "a LF argument: answer {}, want exit 127, started false, no output".format(o))
+    return "both spellings: the batch line equals std's ({} words), plain words whole; a LF argument starts " \
+           "nothing (127)".format(len(BATCH_ARGS))
+
+
+# run-own-start-args' words: each quoting rule of std's command line (empty, a space, a tab, a
+# quote, backslashes before a quote and at the end, two quotes, a UNC-like run of backslashes),
+# cmd.exe's characters (which no shell reads here) and non-ASCII letters, one outside the BMP; none
+# holds a NUL. Each goes to the child as the value of a `--root` (`__test` takes every `--root DIR`
+# pair and keeps the last), so the child's argv holds them in order.
+OWN_ARGS = ["", "a b", "\t", 'q"t', 'b\\"q', "tail\\", "two\\\\", " lead", "trail ", '""', 'a""b',
+            "\\\\srv\\share\\", "%PATH%", "^&|<>()", "caf\u00e9", "\u65e5\u672c", "\U0001f600"]
+# its environment: names the helper running util::run has (OWN_PARENT), and util::run's env changes
+# (OWN_CHANGES): a case variant of a name the parent has (set), one of another (unset), a new name
+OWN_PARENT = {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone"}
+OWN_CHANGES = {"afk_own_start_x": "child", "afk_own_start_gone": None, "AFK_OWN_START_NEW": "new"}
+
+
+def own_child_argv(exe):
+    """The argv run-own-start-args' child gets: `exe __test plat_fs`, a `--root` before each of
+    OWN_ARGS, then `--root` this checkout (the last pair is the one `__test` keeps)."""
+    argv = [exe, "__test", "plat_fs"]
+    for w in OWN_ARGS:
+        argv += ["--root", w]
+    return argv + ["--root", REPO]
+
+
+def own_env_view(pairs, windows):
+    """{name: value} of run-own-start-args' names in a child's environment list, names folded to
+    upper case under Windows rules (each must appear once there), as they are under unix rules."""
+    got = {}
+    for k, v in pairs:
+        key = k.upper() if windows else k
+        if key.upper().startswith("AFK_OWN_START_") or key.upper() == NO_CWD_EXE.upper():
+            if key in got:
+                raise Fail("{!r} twice in the child's environment".format(key))
+            got[key] = v
+    return got
+
+
+def own_env_want(windows):
+    """run-own-start-args' names as the child must see them: Windows compares names without regard
+    to case, so the changes replace and remove the parent's names; unix keeps both spellings."""
+    if windows:
+        return {"AFK_OWN_START_X": "child", "AFK_OWN_START_NEW": "new", NO_CWD_EXE.upper(): "1"}
+    return {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone", "afk_own_start_x": "child",
+            "AFK_OWN_START_NEW": "new"}
+
+
+def l_run_own_start_args(h, ctx):
+    """W-PROC-4's own start (native/src/proc/run.rs, module text): a program named
+    with a folder that does not end in `.exe` (a `.com`) starts by its own name through
+    CreateProcessW, with ports of std's command line (`std_command_line`) and environment block
+    (`env_block`), the whole environment read through seams::whole_env_for_child. A copy of the
+    helper as `<dir>/argv.com` runs through util::run's start (the own start on Windows; its path
+    spelled with `\\` and then with `/`) and the same copy as `<dir>/argv.exe` through std's start
+    (`"start": "std"`), each with OWN_ARGS and OWN_CHANGES, under a helper whose environment holds
+    OWN_PARENT. Each child prints the file that runs (`__test plat_fs` exe), its argv and its whole
+    environment. Each must run its own file and read every word as sent (argv[0] the program as
+    given); the own start's environment must equal std's, entry for entry and in order, and hold
+    OWN_CHANGES as the OS compares names. On unix both starts are std's: the same checks hold."""
+    d = nat(ctx.dir("own start"))
+    # the copies answer `__test` (test mode): a release build counts its test switches only on a
+    # test stage (native/src/seams.rs), so they lie in one of their own, <d>/scripts/native/ with
+    # the marker .store-test-stage at <d> (three folders above each copy)
+    nd = os.path.join(d, "scripts", "native")
+    os.makedirs(osp(nd), exist_ok=True)
+    with open(osp(os.path.join(d, ".store-test-stage")), "w", encoding="utf-8") as f:
+        f.write("native-test-check test stage\n")
+    com, exe = os.path.join(nd, "argv.com"), os.path.join(nd, "argv.exe")
+    for p in (com, exe):
+        shutil.copy2(osp(nat(h.exe)), osp(p))
+    feed_in = "".join(json.dumps({"id": i, "in": {"fn": i}}) + "\n" for i in ("exe", "argv", "env"))
+    e = env()
+    e.update(OWN_PARENT)
+
+    def child(prog, std):
+        call = {"argv": own_child_argv(prog), "stdin": feed_in, "env": OWN_CHANGES, "timeout_ms": 30000}
+        if std:
+            call["start"] = "std"
+        p = subprocess.Popen([h.exe, "__test", "proc_run", "--root", REPO], env=e, stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        line = json.dumps({"id": "0", "in": call}, ensure_ascii=False) + "\n"
+        threading.Thread(target=feed, args=(p, line.encode("utf-8")), daemon=True).start()
+        res = h.finish(p)
+        want(len(res) == 1 and res[0][0] == "ok", "{} start of {}: answer {}".format(
+            "std's" if std else "util::run's", prog, res))
+        o = res[0][1]
+        want(o.get("exit") == 0 and o.get("started") is True, "{}: answer {}".format(prog, o))
+        got = {}
+        for x in str(o.get("out", "")).splitlines():
+            a = json.loads(x)
+            if "error" in a:
+                raise Fail("{}: the child's {} line: {}".format(prog, a.get("id"), a["error"]))
+            got[a["id"]] = a["out"]["v"]
+        want(set(got) == {"exe", "argv", "env"}, "{}: the child answered {!r}".format(prog, o.get("out")))
+        ran = os.path.normcase(os.path.realpath(nat(got["exe"])))
+        want(ran == os.path.normcase(os.path.realpath(prog)), "{}: the file that ran is {!r}".format(prog, got["exe"]))
+        want(got["argv"] == own_child_argv(prog), "{}: argv {!r}, want {!r}".format(
+            prog, got["argv"], own_child_argv(prog)))
+        return [tuple(x) for x in got["env"]]
+
+    by_std = child(exe, True)
+    view = own_env_view(by_std, WINDOWS)
+    want(view == own_env_want(WINDOWS), "std's start: the names {!r}, want {!r}".format(view, own_env_want(WINDOWS)))
+    if WINDOWS:
+        ctx.fact("run-own-start-args: std's block spells the changed name {!r}".format(
+            [k for k, _ in by_std if k.upper() == "AFK_OWN_START_X"]))
+    for spelling in ([com, fwd(com)] if WINDOWS else [com]):
+        own = child(spelling, False)
+        if own != by_std:
+            diff = [x for x in own if x not in by_std][:5] + [("-",) + x for x in by_std if x not in own][:5]
+            order = sorted(own) == sorted(by_std)
+            raise Fail("{}: the environment differs from std's ({}; {} and {} entries): {!r}".format(
+                spelling, "only in order" if order else "entries", len(own), len(by_std), diff))
+    return "{} words read as sent; the own start's environment equals std's ({} entries, the changes as {} compares " \
+           "names)".format(len(OWN_ARGS), len(by_std), "Windows" if WINDOWS else "unix")
+
+
+def l_stage_gate(h, ctx):
+    if not WINDOWS:
+        raise NotRun("Windows only: here the helper is a dev build, which stands in for the marker; "
+                     "tools/native-build's host build checks a release build with the same lines")
+    import stagegate
+    rows = stagegate.check(os.path.normpath(h.exe), os.path.normpath(ctx.dir("stage-gate")))
+    for lid, ok, detail in rows:
+        if ok is None:
+            ctx.note("stage-gate: {} not set up here: {}".format(lid, detail))
+    bad = ["{}: {}".format(lid, detail) for lid, ok, detail in rows if ok is False]
+    want(not bad, "; ".join(bad))
+    return "{} lines hold ({}), {} not set up here".format(
+        sum(1 for _, ok, _ in rows if ok), ", ".join(lid for lid, ok, _ in rows if ok), sum(1 for _, ok, _ in rows if ok is None))
+
+
+LINES = [
+    ("vectors", "vectors-check --all-ported and --regex-spans --all-ported", l_vectors),
+    ("lock-contention-2", "W-LOCK-1", contention(2)),
+    ("lock-contention-8", "W-LOCK-1", contention(8)),
+    ("lock-holder-live", "W-LOCK-1", l_holder_live),
+    ("lock-holder-killed", "W-LOCK-3", l_holder_killed),
+    ("lock-foreign-record", "W-LOCK-4 (c)", l_foreign_record),
+    ("append-8", "W-LOCK-2", l_append_8),
+    ("append-waits", "W-LOCK-2", l_append_waits),
+    ("long-path", "W-PATH-6", l_long_path),
+    ("non-ascii-path", "W-ENC", l_non_ascii),
+    ("argv-non-ascii", "W-ENC", l_argv_non_ascii),
+    ("dev-ino-python", "H-5", l_dev_ino_python),
+    ("dev-ino-perl", "H-5", l_dev_ino_perl),
+    ("ident-start-time", "W-PROC-1", l_start_time),
+    ("ident-alive", "W-PROC-3", l_alive),
+    ("ident-alive-denied", "W-PROC-3", l_alive_denied),
+    ("ident-parent", "W-PROC-2", l_parent),
+    ("ident-host", "W-PROC-5", l_host),
+    ("run-exit", "util::run", l_run_exit),
+    ("run-null-devices", "W-FS-7", l_run_null),
+    ("run-timeout-tree", "W-PROC-4", l_run_timeout),
+    ("run-helper-killed", "W-PROC-4", l_run_helper_killed),
+    ("run-cwd-exe", "W-PROC-4 cwd rule", l_run_cwd_exe),
+    ("run-batch-args", "W-PROC-4 batch start", l_run_batch_args),
+    ("run-own-start-args", "W-PROC-4 own start", l_run_own_start_args),
+    ("stage-gate", "the test-stage gate's shipped side", l_stage_gate),
+]
+
+
+class Ctx:
+    def __init__(self, tmp, perl):
+        self.tmp, self.perl, self.me_lstart, self.keep = tmp, perl, None, []
+
+    def dir(self, name):
+        p = fwd(os.path.join(self.tmp, name))
+        os.makedirs(osp(p), exist_ok=True)
+        return p
+
+    def note(self, text):
+        print("NOTE " + text, flush=True)
+
+    def fact(self, text):
+        print("FACT " + text, flush=True)
+
+
+def main(argv):
+    exe, perl, only, keep, vectors, variant = None, None, None, False, True, None
+    usage = ("usage: tools/native-test-check --helper EXE [--variant V] [--perl PERL] [--only RE] [--no-vectors] "
+             "[--keep]")
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            sys.stdout.write(__doc__)
+            return 0
+        if a in ("--keep", "--no-vectors"):
+            if a == "--keep":
+                keep = True
+            else:
+                vectors = False
+            i += 1
+            continue
+        if a in ("--helper", "--perl", "--only", "--variant") and i + 1 < len(argv):
+            v = argv[i + 1]
+            if a == "--helper":
+                exe = v
+            elif a == "--perl":
+                perl = v
+            elif a == "--variant":
+                if v not in MAY_NOT_RUN:
+                    die("--variant {}: not one of {}".format(v, ", ".join(sorted(MAY_NOT_RUN))))
+                variant = v
+            else:
+                try:
+                    only = re.compile(v)
+                except re.error as e:
+                    die("--only {}: {}".format(v, e))
+            i += 2
+            continue
+        die(usage)
+    if not exe:
+        die(usage)
+    if not (os.path.isfile(exe) and os.access(exe, os.X_OK)):
+        die("--helper {}: not an executable file".format(exe))
+    exe = fwd(os.path.abspath(exe))
+    if variant is None:
+        if WINDOWS:
+            die("--variant git-bash or no-git-bash is needed on Windows (which lines may be NOT RUN)")
+        variant = "unix"
+    if perl is None and not WINDOWS:
+        perl = shutil.which("perl") or ""
+    if variant == "git-bash" and not perl:
+        die("--variant git-bash needs --perl (Git for Windows' perl.exe)")
+    if WINDOWS and os.environ.get("TZ"):
+        print("FACT TZ is set here ({!r}): this tool's helper calls go without it (Python's time module reads TZ "
+              "in the C runtime's format, the helper as an IANA name through its built-in zone data, W-TIME); the "
+              "helper's production calls on this PC read it that way".format(os.environ["TZ"]), flush=True)
+    h = Helper(exe)
+    tmp = tempfile.mkdtemp(prefix="native-test-")
+    ctx = Ctx(tmp, perl or "")
+    counts = {"PASS": 0, "FAIL": 0, "NOT RUN": 0}
+    try:
+        for lid, what, fn in LINES:
+            if (only and not only.search(lid)) or (lid == "vectors" and not vectors):
+                continue
+            t = time.monotonic()
+            try:
+                msg = fn(h, ctx) or "done"
+                verdict = "PASS"
+            except NotRun as e:
+                verdict, msg = "NOT RUN", str(e)
+                if lid not in MAY_NOT_RUN[variant]:
+                    verdict, msg = "FAIL", "not run, which variant {} does not allow: {}".format(variant, e)
+            except Fail as e:
+                verdict, msg = "FAIL", str(e)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as e:
+                verdict, msg = "FAIL", "{}: {}".format(type(e).__name__, e)
+            counts[verdict] += 1
+            print("{} {} ({}; {:.1f} s): {}".format(verdict, lid, what, time.monotonic() - t, msg), flush=True)
+    finally:
+        ctx.keep.clear()
+        if keep:
+            print("NOTE kept " + tmp)
+        else:
+            shutil.rmtree(osp(tmp), ignore_errors=True)
+    if not sum(counts.values()):
+        die("--only matched no line")
+    print("NATIVE-TEST: {} ({} pass, {} fail, {} not run)".format(
+        "FAIL" if counts["FAIL"] else "PASS", counts["PASS"], counts["FAIL"], counts["NOT RUN"]))
+    return 1 if counts["FAIL"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

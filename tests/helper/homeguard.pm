@@ -38,9 +38,23 @@ use warnings;
 our %REAL;
 our $START_TMPDIR;
 # the temp folders a child's HOME, CLAUDE_CONFIG_DIR and PATH_VARS values (and the folders under
-# HOME in HOME_DIRS) may lie under: the system temp folder as given at start, /tmp, and each added
-# one (real paths, filled on first use; a self-test may `local` it)
+# HOME in HOME_DIRS) may lie under: the system temp folder as given at start, /tmp, the host's own
+# temp folder (HOST_TEMP), and each added one (real paths, filled on first use; a self-test may
+# `local` it)
 our (@EXTRA_TEMP, @TEMP_ROOTS);
+# the host's own temp folder beside /tmp, where its default TMPDIR lies (init reads it, host_temp):
+# macOS's per-user one (/var/folders/<2>/<30>/T, `getconf DARWIN_USER_TEMP_DIR`; read by real
+# path, so its /var and /private/var spellings are one folder). A run there gives each child run
+# a narrower TMPDIR in its case folder, so the child's start TMPDIR no longer holds the case
+# folders around it: a folder a case moved within them (AT-RN-10's swapped --repo-tmp) read as
+# outside temp, where under a TMPDIR in /tmp (Linux, Git Bash) it read as temp. Kept only when
+# check_temp_root takes it with the account's home as the only home (see host_temp_roots: never
+# one that is or holds the account's home, is /, or lies in a real config or state folder). Never
+# a THROWAWAY folder: a HOME given under it (a nested run's stand-in home, made in temp as one
+# under /tmp is) stays a real one to holds_home, so a TMPDIR or --repo-tmp at or above it is still
+# refused, and HOME itself, its .claude and its state folders stay refused by real_home,
+# real_config and real_state, which check reads before under_temp.
+our @HOST_TEMP;
 # the folders a HOME given (never the account's home) may lie under and still be a throwaway one,
 # which a temp root may hold (holds_home, throwaway): /tmp, a temp folder whatever TMPDIR is
 # (tests/launcher/in-docker.sh runs with HOME and TMPDIR /tmp/t), and the core runner's repo tmp/
@@ -83,7 +97,31 @@ sub init {
                      given => { map { ($_ => $ENV{$_}) } grep { defined $ENV{$_} && !/\A(?:XDG_RUNTIME_DIR|CLAUDE_CODE_TMPDIR)\z/ } @PATH_VARS });
     # the runners make their run folders under TMPDIR before any child is checked
     check_temp_root($START_TMPDIR, 'TMPDIR') if defined $START_TMPDIR && $START_TMPDIR ne '';
+    @HOST_TEMP = host_temp_roots(host_temp());
     return;
+}
+
+# host_temp() -> the host's own temp folder as the OS names it (see HOST_TEMP): on macOS
+# `getconf DARWIN_USER_TEMP_DIR` (by the account, whatever TMPDIR is), elsewhere none (/tmp is a
+# temp folder already). An answer that is not an absolute folder with no `..` part is none.
+sub host_temp {
+    return () unless $^O eq 'darwin' && -x '/usr/bin/getconf';
+    local $?;
+    open(my $fh, '-|', '/usr/bin/getconf', 'DARWIN_USER_TEMP_DIR') or return ();
+    my $d = do { local $/; <$fh> } // '';
+    close $fh;
+    $d =~ s{\s+\z}{};
+    return ($d =~ m{\A/} && !dotdot($d) && -d $d) ? ($d) : ();
+}
+
+# host_temp_roots(path...) -> the paths check_temp_root takes with the account's home as the only
+# real home (one that is relative, has a `..` part, lies in a real config or state folder, is /
+# or is or holds the account's home is dropped, never died for: the guard then holds as if the host
+# had no temp folder of its own). A HOME given that it holds does not drop it: on macOS a nested
+# run's HOME is a stand-in made under the host's temp folder, as on Linux one is made under /tmp.
+sub host_temp_roots {
+    local %REAL = (%REAL, homes => _ids($REAL{account}));
+    return grep { defined && eval { check_temp_root($_, 'the host temp folder'); 1 } } @_;
 }
 
 # check_temp_root(path, what): dies before a runner writes there when a temp folder it makes its
@@ -273,7 +311,7 @@ sub under_temp {
     return 0 unless defined $p && $p =~ m{\A/} && !dotdot($p);
     my $r = _real($p) // return 0;
     @TEMP_ROOTS = grep { $_ ne '' } map { (my $t = _real($_) // '') =~ s{/+\z}{}; $t }
-                  grep { defined && m{\A/} && !dotdot($_) } ($START_TMPDIR, '/tmp', @EXTRA_TEMP) unless @TEMP_ROOTS;
+                  grep { defined && m{\A/} && !dotdot($_) } ($START_TMPDIR, '/tmp', @HOST_TEMP, @EXTRA_TEMP) unless @TEMP_ROOTS;
     return (grep { index($r, "$_/") == 0 } @TEMP_ROOTS) ? 1 : 0;
 }
 
@@ -625,7 +663,9 @@ sub self_row_errs {
 # account home known, also an added temp root of / while the start TMPDIR holds the HOME given;
 # a start TMPDIR or a THROWAWAY folder of / makes no HOME given a throwaway one, 0.1.3); so is
 # another case of the HOME given's, the account home's or its parent's name where the file system
-# folds case (only the device and inode compare sees those).
+# folds case (only the device and inode compare sees those). Then host_temp_roots on stand-ins: a
+# host temp folder that holds or is the account's home is dropped; one that holds only the HOME
+# given, or lies beside them, is kept.
 sub temp_root_rows {
     my ($tmp) = @_;
     my $b = "$tmp/tr";
@@ -674,6 +714,23 @@ sub temp_root_rows {
         if (!$want) { push @e, "$what ($p): refused: $err" if $err ne ''; next }
         push @e, "$what ($p): " . ($err eq '' ? 'taken' : "died with '$err'") . ", want HOME-GUARD ... $want"
             unless $err =~ /\AHOME-GUARD: TMPDIR / && $err =~ $want;
+    }
+    # host_temp_roots: a host temp folder that holds the account's home or is it is dropped (HOST_TEMP
+    # never reads the account's home as temp); one that holds only the HOME given (a stand-in made
+    # in temp) or lies beside them is kept
+    {
+        local %REAL = %real;
+        local @THROWAWAY = ();
+        local $START_TMPDIR;
+        my $ht = "$b/ht";
+        util::mkdir_p($ht);
+        for (['a host temp folder that holds the homes', $b, 0], ["a host temp folder at the account's home", $a, 0],
+             ['a host temp folder that holds only the HOME given', "$b/t", 1], ['a host temp folder beside the homes', $ht, 1]) {
+            my ($what, $p, $keep) = @$_;
+            push @tried, $what;
+            my $got = (host_temp_roots($p)) ? 1 : 0;
+            push @e, "$what ($p): " . ($got ? 'kept' : 'dropped') . ', want ' . ($keep ? 'kept' : 'dropped') unless $got == $keep;
+        }
     }
     return { tried => \@tried, errs => \@e };
 }

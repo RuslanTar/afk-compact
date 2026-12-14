@@ -1,0 +1,2444 @@
+#!/usr/bin/python3
+"""tools/helper-replay: replay call records against any helper, on any OS.
+Python 3.9+, standard library only.
+
+Usage:
+  tools/helper-replay [--records DIR] [--helper H] [--plugin DIR] [--reference H] [--only RE]
+                      [--subs LIST] [--round R] [--jobs N] [--fixtures-tmp DIR] [--keep] [-v]
+      Replay every record under DIR/records (default tmp/golden; tools/golden-record makes
+      them). Each call runs alone in a fresh temp folder that gets the record's pre-state, with
+      the placeholders ($TMP, $HOME, ...) filled for this machine; then its exit code, stdout,
+      stderr and post-state are compared with the record after tests/golden/NORMALIZE.json, in
+      bytes and as typed JSON. Prints `FAIL <record>: <first difference>` per failing record and
+      `REPLAY: PASS|FAIL (...)`, and for every record whose call ran, whatever its result,
+      `TIME <record>: started <UTC>Z; call N ms; spawn M ms; restore R ms; walk W ms; encode E ms;
+      define D ms; prime P ms; compare C ms; clean K ms; record T ms; <result>` (the call from its
+      process's start to its end, the span the 60 s cap bounds, and its process's start, on
+      the monotonic clock; then this tool's own work for the record: the pre-state's restore,
+      the post-state's walk, ph.encode of what it holds, the comparison's definitions (the
+      values the inputs pin, each side's define pass), its numbering, the rest of it, the temp
+      folder's removal, and the record's whole span here, waits for the other jobs included). A record a NORMALIZE.json `timing` rule names (its result
+      depends on a real-clock budget) that differs after a replay that ran at least the
+      budget its call ran with (the rule's budget_ms, or the record's own value of the
+      rule's `seam` variable: record_budget) prints `TIMING <record>: ...` and is counted
+      apart, neither a pass nor a fail, only when every difference is what the sweep's budget
+      running out explains (budget_expected: the rows from the first referenced-budget one
+      on, the TOTAL line, those parts' copies, MANIFEST.tsv, evidence-index.tsv and
+      sweep_evidence row entries); any other difference is a FAIL. With --jobs above 1 a
+      TIMING record is replayed again alone and that result counts. A record whose case needs
+      this machine to be darwin or to have a case-insensitive temp folder, or this checkout's
+      tmp/ to lie outside every temp root (repo-tmp-off-temp: RRP-07 replayed from a checkout
+      under /private/tmp) (case.json `needs`, which run.pl skips elsewhere), or whose step
+      needs ps-lstart under an MSYS helper on
+      Windows whose ps cannot read a start time, prints `N/A <record>: ...` and is counted
+      apart too, as does a record the Windows rules below leave out there. A record that holds
+      this run's runner pid where the runner rule reads it in a text the replay compares (argv,
+      cwd, stdin, output, state paths) or where a pid stands in what the call is given
+      (runner_clash: the two could not be told apart) is
+      replayed by a fresh helper-replay process; a call whose own pid is a pid the record was
+      given runs again (tests/golden/FORMAT.md). --only RE keeps the records whose id matches RE; --subs LIST (names split
+      on commas or spaces) the records whose call runs one of those helper commands (the
+      record's call[0]: begin, hook, status, ...), so each port slice replays its own. --round R
+      keeps the records whose call a build of round R ports: the port's slices of R and the
+      rounds before it (R1 A, R2 B, R3 C and D, R4 E; tools/lib/scenarios.py SLICES; slice B
+      ports only `measure --compact`, D the rest of measure), and from R1 on also a call that
+      names no subcommand (the dispatcher's usage answer); the others print one NOT RUN line with
+      their count. A kept record the native build answers `<sub>: not yet ported` (exit 70)
+      FAILs: the round says the build ports it. R0a and R0b keep none (R0b ports no subcommand;
+      the per-call replay starts at R1), and the run passes with 0 replayed. With
+      --subs too, a record must pass both.
+  tools/helper-replay --selftest [--records DIR] [--only RE] [--subs LIST] [--jobs N]
+      tests/golden/fake-helper (a helper that answers from the records)
+      replays with no difference; the same fake with one reply changed, and one that prints a
+      number where the record has a string, are both caught. Prints SELFTEST: PASS or FAIL.
+  tools/helper-replay --session DIR [...]
+      The same for a session recording (the recorder's raw captures in DIR: one session).
+  tools/helper-replay --scenarios [FILE...] [--helper H [--helper-kind K]] [--helper-b H]
+                      [--plugin DIR] [--round R] [--ported LIST] [--rounds N] [--all-os] [--keep] [-v]
+      Run the portable scenarios (tests/scenarios/*.json; format in tests/scenarios/README.md):
+      parallel callers, callers killed after M ms or while they hold a lock, a stand-in lock
+      holder and a stand-in reader, and assertions on exit codes, stdout, the final files and
+      the log rows. --helper-b H runs the helper calls of every instance whose $N (the
+      instance number across all callers, stand-ins counted) is even with H instead (a mixed
+      run, for example Perl and native side by side; each call is judged by the helper it ran,
+      and a cmd= --helper-b counts as neither kind); --helper-kind perl|native says what a
+      cmd= --helper runs (the kit and CI give perl for `bash.exe <the sh shim>`, native for the
+      .exe): a scenario that needs a native helper runs only with native, and a caller pinned to
+      "helper": "native" then runs the cmd= helper; with no --helper-kind a cmd= helper counts as
+      neither, so such a scenario is NOT RUN; --round R (R0a, R0b, R1, ..., RW) runs the
+      scenarios written ahead for rounds up to R (their round field) and leaves the later ones
+      NOT RUN; with no --round every round but RW runs; --rounds N overrides each scenario's
+      repeat count; --all-os also runs the scenarios written for another OS. A scenario one of
+      whose calls a native build answers `<sub>: not yet ported` (exit 70, nothing on stdout) is
+      NOT RUN, not FAIL: it runs from the slice that ports that subcommand; but when the build
+      should port <sub> it FAILs (fail-closed): --ported LIST (names split on commas or spaces)
+      names the subcommands it must port, and without --ported a run given --round R must port
+      the port's slices of R and earlier rounds (R1 A, R2 B, R3 C and D, R4 E; measure without
+      --compact is D's; tools/lib/scenarios.py SLICES) in every call a native or cmd= helper
+      ran, a cmd= helper of no kind included; with neither --ported nor --round
+      every subcommand counts as ported, so every such answer FAILs. Under
+      --helper-kind perl the answer is never NOT RUN. Prints PASS, FAIL or NOT RUN per scenario
+      and `SCENARIOS: PASS|FAIL (...)`.
+  tools/helper-replay --cases [FILE...] [--shell CMD] [--entry PATH] [--windows-routed 0|1]
+                      [--expect-target T] [--stub PATH] [--test-entry PATH] [--only RE] [--strict]
+                      [--keep] [-v] [--routing LIST]
+  tools/helper-replay --cases --check | --list
+      Run the launcher conformance cases (tests/launcher/cases/*.json; the spec and the case
+      format are in tests/launcher/SPEC.md) against the sh shim under --shell (default /bin/sh)
+      or, with --entry, another entry point such as the Windows <name>-store.exe. Every
+      run starts with the static check of SPEC.md, the cases and tests/contract/platform.json;
+      --check runs only that, --list prints the cases. Prints PASS, FAIL or NOT RUN per case
+      (windows-tagged cases are NOT RUN against the sh shim), a `WARN NOT RUN` line for each
+      case or step that should run but could not here, and `CASES: PASS|FAIL (...)`.
+      --strict also fails the run on a case or step NOT RUN for any reason but a platform tag
+      that does not match the entry or OS (windows against the sh shim, sh against a direct
+      entry, unix on Windows): a test build that failed, a check this machine cannot make.
+      tools/check X-port passes it, so a skipped acceptance is not hidden; it works
+      against any entry. --strict outside --cases, and --subs with --scenarios or --cases, are
+      usage errors. tools/lib/launcher_cases.py has the options. --routing LIST is accepted and
+      ignored for one round (no case step depends on the entry's routing table, SPEC.md §11), so
+      a caller written for the earlier option still runs; it goes once the callers drop it.
+
+--helper H (as tests/helper/run.pl --helper):
+  perl     the launcher with STORE_HELPER=perl (the default)
+  native   the launcher with STORE_HELPER=native
+  cmd=<argv prefix>   run this instead of the launcher: a binary, or `node /x/store.js`;
+           words split on spaces, placeholders ($PLUGIN, $REPO, ...) filled. It gets
+           STORE_PLUGIN_ROOT=$PLUGIN (the staged plugin; on Windows in the W-PATH-1 form
+           C:/...), as the sh shim gives a native helper (tests/contract/env.json), except the
+           stock reference, which runs the launcher (the scenarios do the same)
+--plugin DIR  the plugin folder whose launcher runs (default: this repo's plugin/), staged into
+           a temp copy once, as run.pl stages it.
+--reference H  how stock Perl (this repo's own plugin under Perl) runs here: perl (the default:
+           the launcher itself, which Windows cannot start, being a sh script: documented
+           CreateProcess behaviour, not run on Windows), cmd=<argv prefix> as for --helper,
+           given STORE_HELPER=perl (on Windows `cmd=<Git Bash's bash.exe>
+           $PLUGIN/scripts/<name>-store`), or none (no stock Perl here). A replay
+           whose --helper is the reference, with no --plugin and no --fake-hints, is the
+           reference itself; any other replay asks a replay of the reference about a refresh
+           call's git index it replaced where the recording kept it (tests/golden/FORMAT.md),
+           and with none, or a reference that does not run, that index is a difference whose
+           note says why.
+--pid1-stand-in  replay pid 1 (a record that reads it: STORE_TEST_CLAUDE_PID=1:<start>, or pid 1
+           or $LSTART1 in its pre-state) with a live stand-in on any OS, as on Windows by default
+           (below); on macOS and Linux the check of that rule.
+
+Placeholders filled from this machine: $TMP (a new folder, padded to the recorded length when
+possible), the rest from the record's vars; $PLUGIN the staged plugin, $REPO this repo, $HOST
+this host, $LSTART1 / $RUNNER_LSTART the start times of pid 1 and of this process (as `ps -o
+lstart` prints them in the record's own TZ, the zone the helper reads them in), $RUNNER_PID this
+process (under an MSYS helper on Windows an MSYS stand-in: below). On Windows the replay keeps
+one form of a path, W-PATH-1's `C:/...`: in what it writes into the pre-state's files and the
+stdin (a backslash would make JSON invalid), in an argv or env value that is JSON text (a
+`--json` row), in its walk of the post-state and in what the restore wrote (each path the
+root's `C:/...` form, then `/` and the names below it), so a post-state file meets the recorded
+`$TMP/x`; the other env, argv and cwd values get the Windows values as they are (HOME is
+`$TMP/home` on a backslash $TMP). A native
+helper's output encodes back from that form alone (W-PATH-1 is its output contract), so an
+expected `$HOME/x` matches an actual `C:/.../x`, and the call's own
+`C:\\...\\replay-1/home/.claude` stays a difference. Under a cmd= helper run by an MSYS
+program (Git Bash's bash.exe or sh.exe, or a program beside msys-2.0.dll: the Perl helper) a
+path value also matches its own spelling, the backslash form, either drive-letter case, the
+MSYS spelling that Git install's cygpath gives (`/tmp/...` under its /tmp mount, else
+`/c/...`; `/c/...` as well) and the JSON-escaped `C:\\\\...` form (a path from argv printed in
+JSON). For such an MSYS helper the replay also asks that Git install's runtime once per run
+(replay_os.MsysPaths: cygpath once for the mount prefixes, then each value is spelt in-process;
+stat for a volume's device number; id for the uid; each with a timeout, one retry and a NOTE
+that counts the failures): the helper's own state files (under $ROOT, $WATCH or $DISP, which it
+builds from its HOME) name those roots in MSYS spelling (Claude Code's settings files and the
+stdin keep `C:/...`); a stored or printed "dev:ino" is in the runtime's device numbering (the
+restore's rewrite, the walk); $CCTMP is /tmp/claude-<its MSYS uid>; $RUNNER_PID is an MSYS
+stand-in's pid (MSYS Perl's kill 0 sees no Windows pid); the staged plugin's MSYS spelling has
+the recorded $PLUGIN length (the helper finds its root so); the argv goes NUL-separated through
+a file that the runtime's bash reads and execs (replay_os.msys_argv), since the runtime parses
+a native parent's command line again by Cygwin rules (no `\\"` escape, braces globbed); and
+the call's PATH puts the case's own program folders first, or is the runtime's usr/bin alone
+for a case that hides git: set by that bash before its exec (replay_os.msys_path_word), since
+Git's bin/bash.exe launcher puts its own mingw64/bin (git.exe) and usr/bin first [I]; with no
+runtime folder found for the helper such a record is N/A.
+
+Windows rules (tools/lib/replay_os.py): a call gets TEMP and TMP (its TMPDIR) and USERPROFILE (its
+HOME), and this machine's PATH in place of the recorded unix one; of a mode only the read-only
+bit is compared (Windows keeps no other); a pre-state with a symbolic link, a FIFO, a name
+Windows refuses (W-FS-5) or a mode Windows does not enforce (a folder without its owner's write
+bit, an entry without its owner's read bit, a configured queue_cmd without its owner's exec
+bit), a recorded PATH with no Windows form (another folder; for a native helper also the
+case's stub folder first, or no /usr/bin while this machine has git), for a native helper a
+call that ran a #! script (its configured queue_cmd: CreateProcess cannot start one; MSYS
+starts it), a job a call verified whose program this machine's PATH lacks (V7 passed when
+recorded: `make`), a record naming $CCTMP where it has no value (a native helper on Windows)
+and, when this machine's PATH has no git (the hidden Git Bash leg), a call that ran git (its
+test trace gained a `git` line) are N/A there. A call that runs past the 60 s cap (on any
+OS) has its tree ended (taskkill /T on Windows) and prints `TIMEOUT <record>: still running at
+the 60 s cap: <what still ran in its tree>; ...`, whatever follows, and the REPLAY line counts
+those records; the timing rule never applies to it. Under an MSYS helper on Windows (an
+intermittent stall) the record is replayed once more alone after the others, the TIMEOUT
+line ends `replayed alone: <its result>` and that result is the one counted; for any other
+helper and OS the timeout is a FAIL. The plugin's digest takes the recording's exec bits where the OS reports none. Windows
+has no pid 1: a record that reads it (STORE_TEST_CLAUDE_PID=1:<start>, or pid 1 or $LSTART1 in
+its pre-state or stdin) runs with a live stand-in that the replay starts once (under an MSYS
+helper an MSYS bash, started before any helper call, whose MSYS pid is what Perl's kill sees;
+else a Python child, whose Windows pid a native helper sees; a record that already holds that
+pid gets one of its own): the seam and the pre-state's pid 1 (pid members, lines that start
+`pid: 1`, `pid:1:` keys, by-pid/1-<start> names) name its pid, $LSTART1 is its start time in
+the record's zone, and its pid in the call's output and files is read back as 1. When no
+stand-in can start, the record is N/A (`n/a:pid1`), a WARN line says why and the run fails.
+
+The recording's own trees (DIR/recording.json, tools/golden-record): when this checkout's
+tests/fixtures differ from the recording's (a file's bytes, exec bit or mtime: AT-E-10 and AT-QA-02/03/05
+key the queue caps cache by the stub's mtime), $FIX is a copy of the recording's fixture tree under
+this repo's tmp/ (as the fixtures sit under the repo, outside the system temp folder), or under
+--fixtures-tmp DIR when given (the Windows kit's w/rt: outside its snapshot and outside the temp
+root Git for Windows mounts on /tmp; a link, a real home, a folder in a real .claude or .config
+and one above a real home are refused), with its recorded mtimes. The stock
+reference is the recording's plugin: a replay whose plugin (this repo's plugin/ or --plugin)
+has another digest is not the reference, and its refresh calls ask a stock Perl replay of the
+pinned plugin tree (written from the recording's blobs). A recording without recording.json
+(an older one) pins neither: a NOTE says that a fixture's mtime matches only in the
+recording's checkout and that the reference is this checkout's plugin/, whatever the recording
+ran. A stock replay sets every refresh call's replaced index aside (it is the reference); with
+recording.json that holds only for the recording's own plugin, without it for whatever
+plugin/ holds now, so an edit to this repo's Perl is not checked for index rewrites in refresh
+calls by such a replay (tests/golden/FORMAT.md).
+
+Every temp folder it makes (replay-*, replay-stage-*, replay-session-*) is removed when it
+ends, also on SIGTERM, SIGINT or SIGHUP (a timeout's kill): no new replay starts, a running
+one stops at its next restored or walked file, a running helper call is killed, a --selftest
+child gets the signal too. Removing a big pre-state (AT-E-02's is about 170 MB) still takes a
+few seconds: give `timeout -k` at least 30 s, since a KILL before the removal ends leaves it. Output is line-buffered, so
+a long run shows where it is.
+"""
+import atexit, concurrent.futures, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import callrec  # noqa: E402
+import checkout  # noqa: E402  (the one "git checkout of its own" test)
+import isolate  # noqa: E402  (the home rule each replayed call is held to)
+import normalize  # noqa: E402
+import replay_os  # noqa: E402
+import scenarios  # noqa: E402  (the port's slices: --round)
+
+WINDOWS = os.name == "nt"
+TIMEOUT_S = 60
+
+
+def die(msg):
+    print("helper-replay: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+_COVER = None
+
+
+def concurrent_cover(rec):
+    """The scenario that stands for a concurrent record's case step (its `golden` list), or
+    that none does. The record id is `<case>#<n>/<step>/<instance>p`."""
+    global _COVER
+    if _COVER is None:
+        import scenarios
+        _COVER = scenarios.golden_cover(REPO)
+    m = re.search(r"/(\d+)/\d+p?$", rec.get("id", ""))
+    ids = _COVER.get((rec.get("case"), int(m.group(1)))) if m else None
+    if ids:
+        return "{} cover{} this step".format(", ".join("tests/scenarios/{}.json".format(i) for i in ids),
+                                             "s" if len(ids) == 1 else "")
+    return "no scenario covers this step (tests/scenarios/README.md: Not covered)"
+
+
+# Temp folders this process made and has not removed yet; removed at exit and on a signal.
+_TEMP = set()
+_TEMP_LOCK = threading.Lock()
+_STOP = threading.Event()
+_CHILDREN = []
+# the helper calls running now (Popen): a signal kills them, so their replays end at once
+_CALLS = set()
+
+
+def track(path):
+    with _TEMP_LOCK:
+        _TEMP.add(path)
+    return path
+
+
+def remove_tree(path):
+    # read-only files and folders too, without the chmod program (none on Windows)
+    replay_os.remove_tree(path)
+    with _TEMP_LOCK:
+        _TEMP.discard(path)
+
+
+def _remove_all():
+    with _TEMP_LOCK:
+        left = sorted(_TEMP)
+    for p in left:
+        remove_tree(p)
+
+
+def _on_signal(signum, frame):
+    _STOP.set()
+    for c in list(_CALLS):
+        # a helper call's own files are in the replay's temp folder, which goes next
+        try:
+            c.kill()
+        except OSError:
+            pass
+    for c in list(_CHILDREN):
+        if c.poll() is None:
+            c.send_signal(signum)
+    for c in list(_CHILDREN):
+        try:
+            c.wait(timeout=8)    # it removes its own temp folders (a `timeout -k 10` kills at 10 s)
+        except subprocess.TimeoutExpired:
+            pass
+    raise SystemExit(128 + signum)
+
+
+def install_cleanup():
+    atexit.register(_remove_all)
+    for name in ("SIGTERM", "SIGINT", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _on_signal)
+
+
+class MemBlobs:
+    def __init__(self):
+        self.d = {}
+
+    def put(self, data):
+        sha = callrec.sha256(data)
+        self.d[sha] = data
+        return sha
+
+    def has(self, sha):
+        return sha in self.d
+
+    def get(self, sha):
+        return self.d[sha]
+
+
+class Layered:
+    """The record's blob store, then the actual outputs (both sides of one comparison)."""
+
+    def __init__(self, *stores):
+        self.stores = stores
+
+    def has(self, sha):
+        return any(s.has(sha) for s in self.stores)
+
+    def get(self, sha):
+        for s in self.stores:
+            if s.has(sha):
+                return s.get(sha)
+        raise KeyError(sha)
+
+
+# ---------------------------------------------------------------- a sweep's budget run-out
+
+SWEEP_ROW = re.compile(rb"^(copied|dup|ref-only|redacted|withheld|missing|referenced-budget)\t([^\t\n]*)\t([^\t\n]*)\t([^\t\n]*)\t([^\t\n]*)$")
+SWEEP_TOTAL = re.compile(rb"^TOTAL copied=\d+ dup=\d+ ref_only=\d+ redacted=\d+ withheld=\d+ referenced_budget=\d+$")
+# what sweep.pm's evidence::copy wrote for a part, by its status: a copy (or a .ref.txt), a
+# MANIFEST.tsv row, an evidence-index.tsv row (dup and missing write nothing)
+WRITES = {b"copied": ("copy", "manifest", "index"), b"redacted": ("copy", "manifest", "index"),
+          b"ref-only": ("copy", "manifest"), b"withheld": ("manifest",), b"dup": (), b"missing": ()}
+ROW_COUNT = {b"copied": "copied", b"dup": "dup", b"ref-only": "ref_only", b"redacted": "redacted",
+             b"withheld": "withheld", b"missing": "missing", b"referenced-budget": "referenced_budget"}
+
+
+def _tail2(p):
+    """The last two parts of a path (bytes): the -evidence folder and the file name."""
+    return tuple(p.rstrip(b"/").split(b"/")[-2:])
+
+
+def budget_expected(rec, blobs, act_stdout):
+    """The record as it would read had sweep.pm's budget run out at the part where the replay's
+    did (helper-replay's `timing` rule; review of ef1baef): (record, extra blobs, k, n) or None.
+
+    k is the first sweep row the replay printed as referenced-budget (n rows in all). From
+    there on every expected row becomes `referenced-budget <origin> - <bytes> -`, the TOTAL line
+    is counted again, and what those parts wrote is taken out of the expected post-state: the
+    copy or .ref.txt (the row's copy column, matched by its folder and name), its MANIFEST.tsv
+    row and its evidence-index.tsv row (matched by origin, rows this call added only), and the
+    sweep_evidence row's counts and bytes move to referenced_budget. Nothing else changes: a
+    mode, another file, a row before k or a part that did not turn is compared as recorded.
+    None (no adjustment, the differences stand) when the replay printed no referenced-budget
+    row, the rows do not pair up, the recorded TOTAL does not count its own rows, k is 0 (the
+    evidence folder would not exist), or a turned part was redacted or withheld (its secret
+    rules are in the row and cannot be told apart)."""
+    exp_out = blobs.get(rec["stdout"]["sha"]) if (rec.get("stdout") or {}).get("sha") and blobs.has(rec["stdout"]["sha"]) else None
+    if exp_out is None:
+        return None
+    el, al = exp_out.split(b"\n"), act_stdout.split(b"\n")
+    erows = [(i, SWEEP_ROW.match(x)) for i, x in enumerate(el) if SWEEP_ROW.match(x)]
+    arows = [(i, SWEEP_ROW.match(x)) for i, x in enumerate(al) if SWEEP_ROW.match(x)]
+    if not arows or len(erows) != len(arows):
+        return None
+    k = next((j for j, (_, m) in enumerate(arows) if m.group(1) == b"referenced-budget"), None)
+    if k is None or k == 0:
+        return None
+    counts = {s: 0 for s in ROW_COUNT}
+    for _, m in erows:
+        counts[m.group(1)] += 1
+    tot = [i for i, x in enumerate(el) if SWEEP_TOTAL.match(x)]
+
+    def total_line(c):
+        return ("TOTAL copied={} dup={} ref_only={} redacted={} withheld={} referenced_budget={}".format(
+            c[b"copied"], c[b"dup"], c[b"ref-only"], c[b"redacted"], c[b"withheld"], c[b"referenced-budget"])).encode()
+    if len(tot) != 1 or el[tot[0]] != total_line(counts):
+        return None
+    turned = []
+    for i, m in erows[k:]:
+        st = m.group(1)
+        if st == b"referenced-budget":
+            continue
+        if st in (b"redacted", b"withheld"):
+            return None
+        turned.append(m)
+        counts[st] -= 1
+        counts[b"referenced-budget"] += 1
+        el[i] = b"\t".join([b"referenced-budget", m.group(2), b"-", m.group(4), b"-"])
+    el[tot[0]] = total_line(counts)
+    if not turned:
+        return None
+    rec2 = json.loads(json.dumps(rec))
+    extra = MemBlobs()
+    rec2["stdout"] = dict(rec2["stdout"], sha=extra.put(b"\n".join(el)))
+    rec2["stdout"].pop("raw256", None)
+    origins = {m.group(2) for m in turned if WRITES[m.group(1)]}
+    indexed = {m.group(2) for m in turned if "index" in WRITES[m.group(1)]}
+    copies = {_tail2(m.group(3)) for m in turned if "copy" in WRITES[m.group(1)] and m.group(3) != b"-"}
+    moved_bytes = sum(int(m.group(4)) for m in turned if m.group(1) in (b"copied", b"redacted") and m.group(4).isdigit())
+    pre = {json.dumps(e["path"], sort_keys=True): e for e in rec2.get("pre", [])}
+    changed = []
+    for e in rec2["post"]["changed"]:
+        p = callrec.bs_decode(e["path"])
+        if e.get("kind") == "file" and _tail2(p) in copies and p.rsplit(b"/", 2)[-2].endswith(b"-evidence"):
+            continue
+        data = blobs.get(e["sha"]) if e.get("kind") == "file" and e.get("sha") and blobs.has(e["sha"]) else None
+        if data is not None and data.count(b"\n"):
+            old = pre.get(json.dumps(e["path"], sort_keys=True))
+            old_lines = set((blobs.get(old["sha"]) if old and old.get("sha") and blobs.has(old["sha"]) else b"").split(b"\n"))
+            lines = data.split(b"\n")
+            out = []
+            for ln in lines:
+                cols = ln.split(b"\t")
+                if p.endswith(b"/MANIFEST.tsv") and len(cols) >= 2 and cols[1] in origins and ln not in old_lines:
+                    continue
+                if p.endswith(b"/evidence-index.tsv") and len(cols) >= 3 and cols[2] in indexed and ln not in old_lines:
+                    continue
+                if b'"ev":"sweep_evidence"' in ln and ln not in old_lines:
+                    ln = _sweep_row(ln, turned, moved_bytes)
+                out.append(ln)
+            if out != lines:
+                new = b"\n".join(out)
+                if old is not None and old.get("sha") and blobs.has(old["sha"]) and new == blobs.get(old["sha"]):
+                    continue        # back to its pre-call bytes: the call did not change it
+                e = dict(e, sha=extra.put(new))
+                e.pop("raw256", None)
+                e.pop("size", None)
+        changed.append(e)
+    rec2["post"]["changed"] = changed
+    return rec2, extra, k, len(arows)
+
+
+def _sweep_row(ln, turned, moved_bytes):
+    """The sweep_evidence row with the turned parts counted as referenced_budget."""
+    def bump(ln, key, by):
+        rx = re.compile(rb'("' + key.encode() + rb'":)(\d+)')
+        m = rx.search(ln)
+        return ln if m is None else ln[:m.start(2)] + str(int(m.group(2)) + by).encode() + ln[m.end(2):]
+    for m in turned:
+        ln = bump(ln, ROW_COUNT[m.group(1)], -1)
+        ln = bump(ln, "referenced_budget", 1)
+    return bump(ln, "bytes", -moved_bytes)
+
+
+def lstart(pid, tz=None):
+    """`ps -o lstart` of pid: local time in the zone tz (a TZ value; None: this process's own).
+    On Windows, where there is no ps -o and no pid 1, its start from the OS (GetProcessTimes,
+    as a native helper's pid 1 stand-in gets it) in that text; None for pid 1 and on any failure."""
+    if WINDOWS:
+        start = replay_os.process_start(pid) if pid != 1 else None
+        return replay_os.lstart_text(start, tz) if start else None
+    env = dict(os.environ, LC_ALL="C")
+    if tz is not None:
+        env["TZ"] = tz
+    try:
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
+                           env=env, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    v = " ".join(r.stdout.split())
+    return v or None
+
+
+_NEEDS = None
+_NEEDS_LOCK = threading.Lock()
+
+
+def _case_file_needs(case_id):
+    """(the case's `needs`, [each step's `needs`]) of the case with this id
+    (tests/helper/cases/**/case.json, read once)."""
+    global _NEEDS
+    with _NEEDS_LOCK:
+        if _NEEDS is None:
+            found = {}
+            for d, dirs, files in os.walk(os.path.join(REPO, "tests", "helper", "cases")):
+                dirs[:] = sorted(x for x in dirs if not x.startswith(("_", ".")))
+                if "case.json" not in files:
+                    continue
+                try:
+                    with open(os.path.join(d, "case.json"), "rb") as f:
+                        c = json.loads(f.read().decode("utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(c, dict):
+                    steps = c.get("steps") if isinstance(c.get("steps"), list) else []
+                    found[c.get("id") or os.path.basename(d)] = (
+                        [n for n in c.get("needs") or [] if isinstance(n, str)],
+                        [[n for n in (s.get("needs") or []) if isinstance(n, str)] if isinstance(s, dict) else []
+                         for s in steps])
+            _NEEDS = found
+    return _NEEDS.get(case_id, ([], []))
+
+
+def case_needs(case_id):
+    """The `needs` list of the case with this id (tests/helper/cases/**/case.json, read once)."""
+    return _case_file_needs(case_id)[0]
+
+
+def step_needs(rec):
+    """The `needs` of the record's own step (its tag <case>/<step>/<call>, the step counted
+    from 1 as run.pl counts it), which run.pl checks as it reaches that step."""
+    m = re.match(r"^\d+/(\d+)/", rec.get("tag") or "")
+    if not m or not rec.get("case"):
+        return []
+    steps = _case_file_needs(rec["case"])[1]
+    n = int(m.group(1))
+    return steps[n - 1] if 0 < n <= len(steps) else []
+
+
+def nocase_fs():
+    """The system temp folder ignores letter case (macOS default APFS), as run.pl's nocase_fs."""
+    d = os.path.realpath(tempfile.gettempdir())
+    return d.upper() != d and os.path.isdir(d.upper())
+
+
+def repo_tmp_off_temp(base=None):
+    """This checkout's tmp/ (where temp_for puts a tmp_in_repo case's $TMP; base: another
+    folder), as given and as real, lies outside /tmp, /private/tmp, /var/folders and
+    /private/var/folders: the roots the helper's sweep reads as temp whatever TMPDIR is
+    (sweep.pm _temp_root), as run.pl's repo_tmp_off_temp reads its repo tmp folder."""
+    base = base if base is not None else os.path.join(REPO, "tmp")
+    for p in (base, os.path.realpath(base)):
+        if re.match(r"\A(?:/private)?/(?:tmp|var/folders)/", p.replace(os.sep, "/") + "/"):
+            return False
+    return True
+
+
+def unmet_needs(rec, ps_lstart=None):
+    """The needs of the record's case and of its step that depend on the machine (darwin,
+    nocase-fs, repo-tmp-off-temp; ps-lstart when ps_lstart, a callable, says the helper cannot
+    read a start time here) and this machine or checkout does not meet: run.pl skips such a
+    case or step here, so its records do not apply. The other needs (fixtures, baseline,
+    claude, types, ...) were met when it was recorded, and the record's pre-state holds what
+    they gave."""
+    out = []
+    for n in (case_needs(rec.get("case")) if rec.get("case") else []) + step_needs(rec):
+        if n in out:
+            continue
+        if (n == "darwin" and sys.platform != "darwin") or (n == "nocase-fs" and not nocase_fs()) or \
+                (n == "repo-tmp-off-temp" and not repo_tmp_off_temp()) or \
+                (n == "ps-lstart" and ps_lstart is not None and not ps_lstart()):
+            out.append(n)
+    return out
+
+
+# a record replayed again after its call's own pid was a pid the record was given (another call
+# gets another pid), and a record whose runner pid clashed replayed in a fresh process: tries
+CLASH_TRIES = 3
+
+
+def record_budget(rec, x):
+    """(the budget in ms the recorded call ran with, where that figure comes from) for a
+    `timing` rule's record entry x: the value of the env variable x["seam"] when the record's
+    env sets it as the helper reads it (STORE_TEST_MODE=1 and 1 to 7 digits with no leading 0:
+    sweep.pm), else x["budget_ms"]."""
+    seam = x.get("seam")
+    env = rec.get("env") or {}
+    if seam and seam in env:
+        def text(v):
+            try:
+                return os.fsdecode(callrec.bs_decode(v)) if v is not None else ""
+            except callrec.RecordError:
+                return ""
+        v = text(env.get(seam))
+        if text(env.get("STORE_TEST_MODE")) == "1" and re.fullmatch(r"[1-9][0-9]{0,6}", v):
+            return int(v), "the record's {}".format(seam)
+    return x.get("budget_ms", 0), "the rule's budget_ms"
+
+
+def pid_word_rx(pid):
+    """Where the runner rule (normalize.py) reads pid as the runner's in a text the replay
+    compares (record_texts: the call's argv, cwd, stdin, stdout, stderr and the paths, link
+    targets and written contents of its post-state, which holds the pre-state's paths): a
+    whole word for 4 digits or more; else after `pid:`, `pid-exit:` or `pid=`, and as a JSON
+    pid member (the pid rule's `pid` and `*_pid` keys)."""
+    p = str(pid).encode()
+    if pid >= 1000:
+        return re.compile(normalize.NOT_WORD + p + normalize.END_WORD)
+    return re.compile(rb"(?:(?<![0-9A-Za-z_-])(?:pid:|pid-exit:|pid=)|\"(?:[A-Za-z0-9_]*_)?pid\"\s*:\s*)" + p
+                      + normalize.END_WORD)
+
+
+def pid_given_rx(pid):
+    """Where a text the call is given (its argv, env values, cwd, stdin, pre-state paths, link
+    targets and contents) names process pid: the forms in which the helper reads a pid from
+    its inputs and the replay's pid rules pin one (normalize.pinned_inputs, replay_os.swap_pid):
+    a JSON pid member (`"pid": N`, `"cc_pid":"N"`: the pid rule's keys), a line that starts
+    with `pid: N` (`claude_pid: N`) or `Leftover: N ·` (a handoff's leftover process, which
+    inventory.pm probes), wait's and the runner rule's `pid:N`, `pid-exit:N` and `pid=N`
+    tokens, a by-pid/N-<start> name, and a whole text that is the number (a pid file, an argv
+    word, an env value) or starts `N:` (STORE_TEST_CLAUDE_PID's <pid>:<start>). Any other
+    number there (a fixture's `line 2468 of ...`, a byte count) names no process. A given
+    text the replay also compares (its argv, cwd, stdin, pre-state paths and link targets) is
+    read with pid_word_rx too (texts_hold); env values and pre-state contents only with
+    this."""
+    p = str(pid).encode()
+    end = rb"(?![0-9A-Za-z])"
+    return re.compile(
+        rb"\"(?:pid|[A-Za-z0-9_]*_pid)\"\s*:\s*\"?" + p + rb"(?![0-9.eE])"
+        rb"|(?m:^[ \t]*[a-z_]*pid:[ \t]*" + p + rb"(?![0-9A-Za-z]))"
+        rb"|(?m:^Leftover:[ \t\r\f\v]*" + p + rb"[ \t\r\f\v]*(?:\xc2)?\xb7)"
+        rb"|(?<![0-9A-Za-z_-])(?:pid:|pid-exit:|pid=)" + p + end +
+        rb"|(?:^|[\\/])by-pid[\\/]" + p + rb"-[0-9]"
+        rb"|\A[ \t\r\n]*" + p + rb"(?:[ \t\r\n]*\Z|:)")
+
+
+# How the replay treats a text of the record (record_texts): GIVEN to the call only (an env
+# value, compared literally by diff_records; a pre-state file's contents, which an unchanged
+# file's sha skips), COMPARED only (its stdout, stderr and post-state changes), or BOTH (its
+# argv, cwd and hook, which diff_records compares through the paths rules; its stdin,
+# compared as bytes; a pre-state path or link target, which the post manifest holds; a
+# pre-state file the len-shift rule's `texts` name, whose bytes are compared even unchanged)
+GIVEN, COMPARED, BOTH = "given", "compared", "both"
+
+
+def record_texts(rec, blobs, inputs_only, offset_files=()):
+    """(where, blob sha or None, bytes or None to read the blob, GIVEN, COMPARED or BOTH) for
+    each text of rec: its argv, cwd, hook, env values, stdin, pre-state paths, link targets
+    and file contents (what the call is given); unless inputs_only also its stdout, stderr and
+    post-state paths, link targets and contents. offset_files: the len-shift rule's `texts`
+    file patterns (normalize._offset_file)."""
+    def dec(v):
+        try:
+            return callrec.bs_decode(v) or b""
+        except callrec.RecordError:
+            return b""
+    for a in rec.get("call") or []:
+        yield "its argv", None, dec(a), BOTH
+    yield "its cwd", None, dec(rec.get("cwd")), BOTH
+    hook = rec.get("hook")
+    if isinstance(hook, str) or (isinstance(hook, dict) and set(hook) == {"hex"}):
+        # a boolean in store-call-record/1; a text, if one, is compared as argv is
+        yield "its hook", None, dec(hook), BOTH
+    for k, v in sorted((rec.get("env") or {}).items()):
+        yield "env " + k, None, dec(v), GIVEN
+    sd = rec.get("stdin") or {}
+    if sd.get("sha"):
+        yield "its stdin", sd["sha"], None, BOTH
+    states = [("pre", rec.get("pre") or [])]
+    if not inputs_only:
+        states.append(("post", (rec.get("post") or {}).get("changed") or []))
+        for k in ("stdout", "stderr"):
+            if (rec.get(k) or {}).get("sha"):
+                yield "its " + k, rec[k]["sha"], None, COMPARED
+    for label, ents in states:
+        names = COMPARED if label == "post" else BOTH
+        for e in ents:
+            p = dec(e.get("path"))
+            yield "{} path {}".format(label, os.fsdecode(p)), None, p, names
+            if e.get("target") is not None:
+                yield "{} link {}".format(label, os.fsdecode(p)), None, dec(e.get("target")), names
+            if e.get("kind") == "file" and e.get("sha") and e.get("blob") is not False:
+                body = COMPARED if label == "post" else (
+                    BOTH if offset_files and normalize._offset_file(
+                        offset_files, json.dumps(e.get("path"), sort_keys=True)) else GIVEN)
+                yield "{} {}".format(label, os.fsdecode(p)), e["sha"], None, body
+
+
+def record_tz(rec):
+    """The TZ the recorded call ran with (its environment's TZ), or None when it set none (then
+    the helper reads the host's zone, as this process does)."""
+    v = (rec.get("env") or {}).get("TZ")
+    if v is None:
+        return None
+    return os.fsdecode(callrec.bs_decode(v))
+
+
+def claude_bin():
+    vdir = os.path.join(os.path.expanduser("~"), ".local", "share", "claude", "versions")
+    try:
+        vs = [v for v in os.listdir(vdir) if re.fullmatch(r"\d+\.\d+\.\d+", v)]
+    except OSError:
+        return None
+    return os.path.join(vdir, max(vs, key=lambda v: [int(x) for x in v.split(".")])) if vs else None
+
+
+def path_aliases(b, msys=False, posix=()):
+    """Other spellings of a path value on this machine: macOS /private links; on Windows the
+    W-PATH-1 form C:/x, and for a helper under Git Bash's MSYS runtime (msys) also the
+    backslash form, either drive-letter case, the MSYS spelling (posix: cygpath's; else /c/x)
+    and the JSON-escaped C:\\\\x (replay_os.windows_path_aliases)."""
+    out = []
+    for pre in (b"/private/var/", b"/private/tmp/"):
+        if b.startswith(pre):
+            out.append(b[len(b"/private"):])
+        elif b.startswith(pre[len(b"/private"):]):
+            out.append(b"/private" + b)
+    if WINDOWS:
+        out += replay_os.windows_path_aliases(b, msys, posix)
+    return out
+
+
+def stage_plugin(src, dst):
+    """A copy of the plugin as tests/helper/run.pl stages it: the test consent seam file and the
+    test-stage marker (helper/lib/testgate.pm: without it every STORE_TEST_* switch is ignored)."""
+    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns("node_modules"))
+    for mark in (".test-consent-home", ".store-test-stage"):
+        with open(os.path.join(dst, mark), "w", encoding="utf-8") as f:
+            f.write("helper test stage\n")
+        os.chmod(os.path.join(dst, mark), 0o644)
+    return dst
+
+
+def padded(base, want_len, name=None, grow=False):
+    """base/<p...>/.../name: a folder path of want_len bytes when it can be, its last part
+    `name` when given (a folder name the helper uses, such as a bucket named after the cwd).
+    A nested name costs its `/` too, so a gap of one byte cannot be padded that way: the parts
+    are cut so that none is left over, and a one-byte gap from the start is padded on base's own
+    last part when grow is true (base does not exist yet), else left (temp_root names its folder
+    one byte longer instead). The gap follows the runner's pid on the recording host (run.pl's
+    store-h-<pid>-<hex> folder: one byte per digit)."""
+    tail = ("/" + name) if name else ""
+    path = base
+    need = (want_len or 0) - len(path.encode()) - len(tail.encode())
+    if need == 1 and grow:
+        return path + "p" + tail
+    while need > 1:
+        part = min(need - 1, 200)
+        if need - part - 1 == 1:
+            part -= 1
+        path = os.path.join(path, "p" * part)
+        need -= part + 1
+    return path + tail
+
+
+def temp_root(want_len, tag, under=None, name=None):
+    """A new temp folder (under `under` when given, else the system temp folder), padded with
+    nested names so its path has want_len bytes when it can, ending in `name` when given (a
+    gap of one byte: its own name one byte longer, `replay-p...`)."""
+    if under:
+        os.makedirs(under, exist_ok=True)
+    d = os.path.realpath(under or tempfile.gettempdir())
+    tail = len(("/" + name).encode()) if name else 0
+    # mkdtemp's name is the prefix and 8 random characters
+    gap = (want_len or 0) - len(os.fsencode(os.path.join(d, "replay-" + "x" * 8))) - tail
+    if not under and want_len and gap < 0:
+        # a $TMP shorter than the system temp folder allows: a tmp_base "short" case, which
+        # run.pl ran under /tmp whatever TMPDIR was (R6: its helper output depends on its path
+        # lengths, AT-GR-01's transcript offsets and byte counts); the replay goes there too
+        # when /tmp reaches the recorded length
+        s = os.path.realpath("/tmp") if os.name != "nt" and os.path.isdir("/tmp") else None
+        if s and s != d and os.access(s, os.W_OK | os.X_OK):
+            g = want_len - len(os.fsencode(os.path.join(s, "replay-" + "x" * 8))) - tail
+            if g >= 0:
+                d, gap = s, g
+    base = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-p" if gap == 1 else "replay-", dir=d)))
+    path = padded(base, want_len, name)
+    os.makedirs(path, exist_ok=True)
+    return base, path
+
+
+class TimedOut(str):
+    """run_call's exit code for a call stopped at TIMEOUT_S ("timeout"), with what still ran in
+    its process tree at the cap (alive: replay_os.process_tree's rows, the call itself first)."""
+
+    def __new__(cls, alive=()):
+        s = super().__new__(cls, "timeout")
+        s.alive = list(alive)
+        return s
+
+
+def alive_text(rows):
+    """The processes still running at a call's cap, as a report line names them."""
+    if not rows:
+        return "none could be listed"
+    return ", ".join("{} (pid {})".format(os.path.basename(str(n).replace("\\", "/")) or "?", p) for p, _pp, n in rows)
+
+
+CAP_PREFIX = "(still running at the {} s cap: "
+
+
+def cap_text(rows):
+    """A timed-out record's last difference: what still ran in its tree at the cap."""
+    return CAP_PREFIX.format(TIMEOUT_S) + alive_text(rows) + ")"
+
+
+# what the last run_call in this thread measured (the replay reads it after the call; a stand-in
+# run_call in a test sets none): {pid: the call's process id, spawn_ms: the time Popen took to
+# start it, call_ms: from its start to its end (communicate, which the TIMEOUT_S cap bounds)},
+# both on the monotonic clock
+_CALL_INFO = threading.local()
+
+
+def run_call(argv, stdin, env, cwd):
+    """Run one helper call: (exit code, or TimedOut ("timeout") after TIMEOUT_S; stdout;
+    stderr). The process is in _CALLS while it runs, so a signal to the replay kills it at once.
+    At the cap the processes still alive in its tree are listed, then the whole tree is ended
+    (replay_os.kill_tree: taskkill /T on Windows, where an MSYS exec leaves a chain of them).
+    What it measured is in _CALL_INFO.info (on Windows a 202 s call could not be told from a
+    slow process start, as only the whole span was timed, on the wall clock)."""
+    _CALL_INFO.info = None
+    m0 = time.monotonic()
+    c = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=cwd)
+    m1 = time.monotonic()
+    info = {"pid": c.pid, "spawn_ms": int((m1 - m0) * 1000), "call_ms": None}
+    _CALL_INFO.info = info
+    with _TEMP_LOCK:
+        _CALLS.add(c)
+    try:
+        try:
+            out, err = c.communicate(stdin, timeout=TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            tree = replay_os.process_tree(c.pid)
+            replay_os.kill_tree(c, tree)
+            out, err = c.communicate()
+            return TimedOut(tree), out or b"", err or b""
+        return (c.returncode if c.returncode >= 0 else 128 - c.returncode), out, err
+    finally:
+        info["call_ms"] = int((time.monotonic() - m1) * 1000)
+        with _TEMP_LOCK:
+            _CALLS.discard(c)
+
+
+def walk(root, dev_of=None):
+    """Manifest of everything under root (links not followed): [(abs bytes, entry)]. Each path
+    is the root's (replay_os.post_path: on Windows its W-PATH-1 form) followed by `/` and the
+    names below it, whatever separator this OS joins with, so it meets the recorded `$TMP/x`.
+    dev_of ((st_dev, path) -> int): the device number the helper reads (an MSYS helper's,
+    replay_os.MsysPaths.dev_of), else lstat's."""
+    out = []
+    todo = [(root, replay_os.post_path(root, WINDOWS))]
+    while todo:
+        p, key = todo.pop()
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        import stat as S
+        # mtime: lstat's, absolute (normalize's mtime classes compare it with the call's own run
+        # and with what the restore set)
+        e = {"mode": "{:04o}".format(S.S_IMODE(st.st_mode)), "mtime": st.st_mtime,
+             "dev": dev_of(st.st_dev, p) if dev_of else st.st_dev, "ino": st.st_ino}
+        if S.S_ISLNK(st.st_mode):
+            e["kind"] = "link"
+            e["target"] = os.fsencode(os.readlink(p))
+        elif S.S_ISDIR(st.st_mode):
+            e["kind"] = "dir"
+            try:
+                names = sorted(os.listdir(p))
+            except OSError:
+                names = []
+                e["unreadable"] = True
+            todo += [(os.path.join(p, n), key + "/" + n) for n in names]
+        elif S.S_ISREG(st.st_mode):
+            e["kind"] = "file"
+            e["size"] = st.st_size
+            try:
+                with open(p, "rb") as f:
+                    e["data"] = f.read()
+            except OSError:
+                e["unreadable"] = True
+        else:
+            e["kind"] = "other"
+        out.append((os.fsencode(key), e))
+    return out
+
+
+def in_scope(p, scope):
+    """A session record compares only its own files: under a scoped root (the log folder), the
+    root itself and the entries named <sid> or <sid>.* there, with what they hold."""
+    for root, sid in scope:
+        if p == root:
+            return True
+        if p.startswith(root + b"/"):
+            top = p[len(root) + 1:].split(b"/")[0]
+            if top == sid or top.startswith(sid + b"."):
+                return True
+    return False
+
+
+def call_name(rec):
+    """The helper command a record's call runs (its call[0]), or ""."""
+    c = rec.get("call") or []
+    return callrec.bs_decode(c[0]).decode("utf-8", "surrogateescape") if c else ""
+
+
+def select_round(pairs, rnd):
+    """(kept, left): the (path, record) pairs whose call a build of round rnd ports
+    (scenarios.slice_of in scenarios.round_slices; a call naming no subcommand from R1 on), and
+    {subcommand: count} of the others. With no rnd every pair is kept."""
+    if not rnd:
+        return pairs, {}
+    held = scenarios.round_slices(rnd)
+    kept, left = [], {}
+    for p, r in pairs:
+        argv = [callrec.bs_decode(x).decode("utf-8", "surrogateescape") for x in r.get("call") or []]
+        sl = scenarios.slice_of(argv)
+        if sl in held or (sl is None and held):
+            kept.append((p, r))
+        else:
+            k = (argv[0] if argv else "(none)") + (" (slice D)" if argv[:1] == ["measure"] and sl == "D" else "")
+            left[k] = left.get(k, 0) + 1
+    return kept, left
+
+
+def select_records(pairs, only=None, subs=None):
+    """The (path, record) pairs --only (a regex on the record id) and --subs (a set of helper
+    command names, matched against the call's call[0]) keep."""
+    return [(p, r) for p, r in pairs if (not only or re.search(only, r["id"])) and (not subs or call_name(r) in subs)]
+
+
+class Replayer:
+    # what __init__ sets (a test may make a bare one with object.__new__)
+    recording = fix = _fix_base = ref_plugin = pid1 = msys_paths = msys_dir = runner_si = runner_pid1 = dev_of = None
+    git_here = True
+    msys = False
+    runner = {}
+    _ps_lstart = None
+    _held = {}
+    _probe_lock = threading.Lock()
+
+    def __init__(self, args, plugin_len=None, stock=None, parent=None, fix_len=None):
+        """stock: this replayer is the reference (the stock oracle's own); parent: the replayer
+        whose recording and staged fixtures it shares; fix_len: the recorded length of $FIX
+        (lens FIX, the most common one), which a staged fixture tree's path takes when it can."""
+        self.fix_len = fix_len
+        self.args = args
+        self.rules = normalize.load(os.path.join(REPO, "tests", "golden", "NORMALIZE.json"))
+        self.work = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-stage-")))
+        plugin = args.plugin or os.path.join(REPO, "plugin")
+        self.notes = []
+        self._fix_base = None
+        if parent is not None:
+            self.recording, self.fix = parent.recording, parent.fix
+        else:
+            self.recording = callrec.read_recording(args.records) if args.records else None
+            self.fix = self.stage_fixtures()
+        # on Windows the call gets this machine's PATH: without git there (the hidden Git Bash
+        # leg) a record whose call ran git does not apply
+        self.git_here = shutil.which("git", path=os.environ.get("PATH", "")) is not None
+        helper = args.helper or "perl"
+        # a helper under Git Bash's MSYS runtime (Windows only) may print a path in MSYS
+        # spellings, numbers a volume otherwise and sees only MSYS pids: what its Git install's
+        # runtime says (replay_os.MsysPaths), asked once for the run. The runtime's mount table
+        # (/tmp is the temp folder) is set by the first MSYS process alive, so the MSYS
+        # stand-ins (the runner's, pid 1's) start first and live for the run
+        self.msys = replay_os.msys_helper(helper, WINDOWS)
+        # its runtime's folder (Git's usr/bin), None when not found
+        self.msys_dir = replay_os.msys_bin([w for w in helper[4:].split(" ") if w][0]) if self.msys else None
+        self.msys_paths = replay_os.MsysPaths.for_helper(args.helper) if self.msys else None
+        self.dev_of = self.msys_paths.dev_of if self.msys_paths is not None else None
+        self.machine = {
+            "REPO": os.fsencode(REPO),
+            "HOST": os.fsencode(socket.gethostname() if WINDOWS else os.uname().nodename),
+        }
+        # the recording's test runner (the helper's Claude Code parent when no seam names one):
+        # this process; under an MSYS helper an MSYS stand-in (MSYS Perl's kill 0 sees no Windows
+        # pid, so $RUNNER_PID would read as never running: HT-WA-03#220/2/1). The
+        # file-identity and runner rules map its pid
+        self.runner_si = None
+        if self.msys:
+            self.runner_pid1 = replay_os.Pid1(helper, WINDOWS)
+            si, why = self.runner_pid1.get()
+            if si is None:
+                self.notes.append("NOTE: no MSYS stand-in for the test runner could start ({}): $RUNNER_PID is this "
+                                  "process's Windows pid, which the MSYS helper cannot see".format(why))
+            else:
+                self.runner_si = si
+        self.machine["RUNNER_PID"] = str(self.runner_si.pid if self.runner_si else os.getpid()).encode()
+        # $LSTART1 and $RUNNER_LSTART are `ps -o lstart` texts, local time: the helper reads
+        # them with the call's TZ (every golden record sets one), so they are made per record in that
+        # zone (lstarts), not in this process's (a host in another zone, or the same host after
+        # a DST change, would hand the helper a start time an hour or more off)
+        self._lstarts, self._lstart_lock = {}, threading.Lock()
+        self.machine.update(self.lstarts(None))
+        self.runner = {"pid": self.runner_si.pid if self.runner_si else os.getpid(),
+                       "lstart": self.machine["RUNNER_LSTART"].decode()}
+        # its start in epoch seconds (for this process from ps under TZ=UTC: the local text is
+        # ambiguous in the repeated hour of a DST change)
+        st = self.runner_si.start if self.runner_si else (
+            callrec.start_utc(os.getpid()) or callrec.lstart_epoch(self.runner["lstart"]))
+        if st:
+            self.runner["start"] = st
+        self._stock, self._stock_lock = None, threading.Lock()
+        # runner_clash, given_pid_clash: whether a blob holds a pid, per (sha, pid); ps_lstart
+        self._held, self._probe_lock, self._ps_lstart = {}, threading.Lock(), None
+        # pid 1 (STORE_TEST_CLAUDE_PID=1:$LSTART1) on Windows, where no process has it, or
+        # anywhere with --pid1-stand-in: a live stand-in in its place (replay_os.Pid1)
+        # (a stand-in started in the runner's second would have its start text, $RUNNER_LSTART)
+        self.pid1 = replay_os.Pid1(helper, WINDOWS,
+                                   clash=lambda s: s.text(None).encode() == self.machine["RUNNER_LSTART"]) \
+            if WINDOWS or args.pid1_stand_in else None
+        if self.msys and self.pid1 is not None:
+            self.pid1.get()
+        if self.msys_paths is not None:
+            self.msys_paths.load([REPO, os.path.join(REPO, "tmp")] + ([self.fixtures_under()] if self.args.fixtures_tmp
+                                                                       else []) + [self.work])
+        # the staged plugin's real path padded to the recorded length of $PLUGIN's real path
+        # (lens PLUGIN_REAL, the most common one of the set): the helper prints that form
+        # ($PLUGIN/scripts/<brand>-store) and counts its bytes. An MSYS helper finds its own
+        # root in its MSYS spelling (the shim's `pwd -P`, main.pl's abs_path): `/tmp/...` under
+        # Git's /tmp mount, 9 bytes shorter than C:\winkit\w\t on the PC, so
+        # that spelling is what gets the recorded length
+        want = None if args.no_match_length else plugin_len
+        if want and self.msys_paths is not None:
+            w = os.fsencode(self.work)
+            want += len(w) - len(self.msys_paths.spell([w]).get(w, w))
+        self.plugin = stage_plugin(plugin, padded(os.path.join(self.work, "stage"), want, "plugin", grow=True))
+        self.brand = None
+        for f in os.listdir(os.path.join(self.plugin, "scripts")):
+            if f.endswith("-store"):
+                self.brand = f[:-len("-store")]
+        self.machine["PLUGIN"] = self.machine["STAGE"] = os.fsencode(self.plugin)
+        # Claude Code's temp folder as the helper names it: on Windows only an MSYS helper has
+        # one, /tmp/claude-<its MSYS uid> (a record that names $CCTMP is N/A without it)
+        uid = self.msys_paths.uid() if self.msys_paths is not None else None
+        cc = (callrec.cc_tmp(uid) if uid is not None else None) if WINDOWS else callrec.cc_tmp()
+        if cc:
+            self.machine["CCTMP"] = cc
+        cb = claude_bin()
+        if cb:
+            self.machine["CLAUDE_BIN"] = os.fsencode(cb)
+        self.machine["TYPES"] = os.fsencode(os.path.join(REPO, ".types", "claude-code.d.ts"))
+        self.used = {}
+        self.plugin_len = plugin_len
+        # the reference: Perl on this repo's own plugin (a --plugin copy, a mutant, is not), run
+        # as --reference says (on Windows the launcher runs only through Git Bash's bash.exe)
+        self.reference = args.reference or "perl"
+        # the plugin stock Perl ran when recording: the recording's pinned digest (recording.json),
+        # else (an older recording) this repo's plugin/ by its path
+        self.ref_plugin = None          # the oracle's --plugin: None for this repo's plugin/
+        same_cmd = (args.helper or "perl") == self.reference and not args.fake_hints
+        pinned = (self.recording or {}).get("plugin") or {}
+        if stock is not None:
+            self.is_stock = stock
+        elif pinned.get("digest"):
+            # like=: where this OS reports no exec bit (Windows), a file with the pinned bytes
+            # counts with the pinned bit, so a unix recording's plugin is still the reference
+            like = pinned.get("files") or {}
+            here = callrec.tree_digest(callrec.tree_manifest(plugin), like)
+            self.is_stock = same_cmd and here == pinned["digest"]
+            repo_here = here if args.plugin is None else callrec.tree_digest(
+                callrec.tree_manifest(os.path.join(REPO, "plugin")), like)
+            if repo_here != pinned["digest"]:
+                self.ref_plugin = False     # written from the recording's blobs when first asked
+                if not self.is_stock:
+                    self.notes.append("NOTE: this repo's plugin/ is not the recording's (digest {} vs {}): a refresh call's "
+                                      "index is checked against a stock Perl replay of the recording's own plugin "
+                                      "tree".format(repo_here[:12], pinned["digest"][:12]))
+            if same_cmd and not self.is_stock:
+                self.notes.append("NOTE: the replayed plugin is not the recording's (digest {} vs {}), so this replay is "
+                                  "not the reference: its refresh calls ask the recording's own plugin".format(
+                                      here[:12], pinned["digest"][:12]))
+        else:
+            self.is_stock = same_cmd and (args.plugin is None or os.path.realpath(args.plugin) == os.path.realpath(os.path.join(REPO, "plugin")))
+            if parent is None and args.records and not args.session and not args.fake_hints:
+                # "no git": none on PATH (the hidden Git Bash leg); "not own": a copy inside another
+                # repo's work tree, where git status would answer for that repo
+                own = checkout.own_state(REPO)
+                dirty = subprocess.run(["git", "-C", REPO, "status", "--porcelain", "--", "plugin"],
+                                       capture_output=True, text=True) if own == "own" else None
+                state = ("not checked: not a git checkout of its own" if own == "not own"
+                         else "not checked: no git" if dirty is None or dirty.returncode != 0
+                         else "{} paths differ from HEAD".format(len(dirty.stdout.splitlines())) if dirty.stdout.strip()
+                         else "the same as HEAD")
+                self.notes.append("NOTE: this recording pins no plugin (no {}: an older recording): the reference is "
+                                  "this checkout's plugin/ ({}), whatever plugin the recording ran; a stock replay sets "
+                                  "every refresh call's replaced index aside".format(callrec.RECORDING, state))
+
+    def lstarts(self, tz):
+        """{LSTART1, RUNNER_LSTART}: the start times of pid 1 and of this process as `ps -o
+        lstart` prints them in the zone tz (None: this process's own)."""
+        with self._lstart_lock:
+            if tz not in self._lstarts:
+                self._lstarts[tz] = {name: (lstart(pid, tz) or "Thu Jan  1 00:00:00 1970").encode()
+                                     for name, pid in (("LSTART1", 1), ("RUNNER_LSTART", os.getpid()))}
+                if self.runner_si is not None:
+                    self._lstarts[tz]["RUNNER_LSTART"] = self.runner_si.text(tz).encode()
+            return self._lstarts[tz]
+
+    def fixtures_under(self):
+        """Where a copy of the recording's fixture tree goes (real path): --fixtures-tmp, else
+        this repo's git-ignored tmp/. The Windows kit gives its w/rt, so the copy stays out of
+        the snapshot; a record reads $FIX's files by path, and none of them needs that path to
+        lie in a git work tree (the tmp_in_repo records' own temp folders do: temp_for)."""
+        return os.path.realpath(self.args.fixtures_tmp or os.path.join(REPO, "tmp"))
+
+    def stage_fixtures(self):
+        """$FIX for this run: None (this repo's tests/fixtures) when it is the recording's
+        fixture tree, mtimes and all, or the recording pins none (a NOTE says what that leaves);
+        else a copy of the recording's tree under fixtures_under(), with its recorded mtimes,
+        its path as long as the recorded $FIX when it can be (a byte total over files that name
+        it, such as status's `logs N KB`, moves with its length; AT-QA-03 #84/5/1 sits near a KB
+        line)."""
+        if self.args.session:
+            return None
+        fx = ((self.recording or {}).get("fixtures") or {}).get("files")
+        here = os.path.join(REPO, "tests", "fixtures")
+        if fx is None:
+            if self.args.records:
+                self.notes.append("NOTE: this recording pins no fixture tree (no {}: an older recording): a record "
+                                  "that reads a fixture's mtime (AT-E-10 and AT-QA-02/03/05: the queue caps cache is keyed by the "
+                                  "stub's mtime) passes only from the recording's own checkout".format(callrec.RECORDING))
+            return None
+        bad = callrec.tree_differs(fx, here)
+        if not bad:
+            return None
+        under = self.fixtures_under()
+        os.makedirs(under, exist_ok=True)
+        # mkdtemp's name is the prefix and 8 random characters: a prefix that brings the path to
+        # the recorded length, else the shortest one, padded with nested names when longer
+        room = (self.fix_len or 0) - len(os.fsencode(under)) - 1 - 8
+        prefix = ("fixtures-" + "p" * 64)[:room] if 1 <= room <= 64 else "f"
+        base = track(os.path.realpath(tempfile.mkdtemp(prefix=prefix, dir=under)))
+        dst = padded(base, self.fix_len) if room > 64 else base
+        try:
+            callrec.tree_write(fx, callrec.BlobStore(os.path.join(self.args.records, "blobs")), dst)
+        except (callrec.RecordError, OSError) as e:
+            remove_tree(base)
+            self.notes.append("NOTE: {} fixture files differ from the recording's ({}), and its copy cannot be written "
+                              "({}): $FIX is this checkout's tests/fixtures".format(len(bad), ", ".join(bad[:3]), e))
+            return None
+        self._fix_base = base
+        self.notes.append("NOTE: {} fixture file{} differ from the recording's (bytes, exec bit or mtime: {}{}): $FIX is the "
+                          "recording's own fixture tree, written under {}{}".format(
+                              len(bad), "" if len(bad) == 1 else "s", ", ".join(bad[:3]), ", ..." if len(bad) > 3 else "",
+                              "--fixtures-tmp " + under if self.args.fixtures_tmp else "tmp/",
+                              "" if not self.fix_len or len(os.fsencode(dst)) == self.fix_len else
+                              " ({} bytes long, recorded {}: a byte total over files that name it can move)".format(
+                                  len(os.fsencode(dst)), self.fix_len)))
+        return dst
+
+    def values_for(self, rec, tmp, standin=None):
+        """The placeholder values for rec replayed in tmp; with standin (pid 1's), $LSTART1 is
+        its start text in the record's zone."""
+        roots = {"TMP": os.fsencode(tmp)}
+        if self.fix and "FIX" in rec.get("vars", {}):
+            roots["FIX"] = os.fsencode(self.fix)
+        exprs = rec.get("vars", {})
+        machine = dict(self.machine, **{k: v for k, v in self.lstarts(record_tz(rec)).items()})
+        if standin is not None:
+            machine["LSTART1"] = standin.text(record_tz(rec)).encode()
+        for n, v in machine.items():
+            if exprs.get(n) == "external" or n not in exprs:
+                roots[n] = v
+        return callrec.resolve_vars(exprs, roots)
+
+    def real_clock_mtimes(self, rec, written, restored):
+        """Each pre-state file a real-clock-mtime rule names (its `paths`, placeholder path
+        patterns: ** any run of parts, * within one part) gets now + its recorded mtime_rel as its
+        mtime, where the restore gave the call's recorded instant (a call with the test clock);
+        what the restore wrote (restored) gets that mtime."""
+        pats = [re.compile(normalize._pathglob(g)) for r in self.rules if r["kind"] == "real-clock-mtime"
+                for g in r.get("paths", [])]
+        if not pats or callrec.restore_mtime_base(rec) is None:
+            return
+        dec = callrec.Placeholders(written)
+        now = time.time()
+        for e in rec.get("pre") or []:
+            if e.get("kind") != "file":
+                continue
+            try:
+                ptxt = callrec.bs_decode(e["path"]).decode("utf-8", "surrogateescape")
+            except Exception:
+                continue
+            if not any(rx.match(ptxt) for rx in pats):
+                continue
+            try:
+                fp = os.fsdecode(dec.decode(callrec.bs_decode(e["path"])))
+                mt = now + e.get("mtime_rel", 0)
+                os.utime(fp, (mt, mt))
+                got = os.stat(fp).st_mtime
+            except (callrec.RecordError, OSError):
+                continue
+            for k in (fp, os.path.realpath(fp)):
+                if k in restored and isinstance(restored[k], dict):
+                    restored[k] = dict(restored[k], mtime=got)
+
+    def live_stand_ins(self, rec, written, restored):
+        """[stand-in, ...] for the record's live pid records (the recorder's mark_live: a pre-state
+        *.pid record whose process ran with its start when the call was recorded), or why one
+        could not start (a string). Each such file gets the stand-in's pid in its `pid` member and
+        its start (`ps -o lstart` in the record's zone) in its `lstart` member, its mtime as
+        restored; what the restore wrote (restored) gets the file's new digest."""
+        out = []
+        dec = callrec.Placeholders(written)
+        for e in rec.get("pre") or []:
+            if not e.get("live") or e.get("kind") != "file":
+                continue
+            try:
+                fp = os.fsdecode(dec.decode(callrec.bs_decode(e["path"])))
+                with open(fp, "rb") as f:
+                    data = f.read()
+                doc = json.loads(data.decode("utf-8"))
+                if not isinstance(doc, dict):
+                    raise ValueError("no JSON object")
+            except (callrec.RecordError, OSError, ValueError) as x:
+                for s in out:
+                    s.stop()
+                return "live pid record {}: {}".format(e["path"], x)
+            s = replay_os.PidStandIn([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"], False, group=True)
+            w = s.begin()
+            if w is not None:
+                for s2 in out:
+                    s2.stop()
+                return "live pid record {}: no stand-in: {}".format(e["path"], w)
+            out.append(s)
+            doc["pid"] = s.pid
+            doc["lstart"] = s.text(record_tz(rec))
+            new = json.dumps(doc, separators=(",", ":")).encode() + (b"\n" if data.endswith(b"\n") else b"")
+            st = os.stat(fp)
+            with open(fp, "wb") as f:
+                f.write(new)
+            os.utime(fp, ns=(st.st_atime_ns, st.st_mtime_ns))
+            for k in (fp, os.path.realpath(fp)):
+                if k in restored and isinstance(restored[k], dict):
+                    restored[k] = dict(restored[k], raw256=callrec.sha256(new))
+            # the file as recorded and as this replay wrote it (live_untouched)
+            s.live_file = (fp, data, new)
+        return out
+
+    @staticmethod
+    def live_untouched(live, restored):
+        """{real path: recorded bytes} of the live pid records the call left as this replay wrote
+        them (live_stand_ins: its stand-in's pid and start): such a file is the call's pre-state
+        file, kept as it was, so the post-state walk takes its recorded bytes (the stand-in's pid
+        and start were this replay's own, never the call's output: AT-RS-14#56, `restart set`
+        beside a running respawn), and what the restore wrote (restored) its recorded digest. A
+        file the call changed or removed is compared as it is."""
+        out = {}
+        for s in live:
+            fp, orig, new = getattr(s, "live_file", (None, None, None))
+            if fp is None:
+                continue
+            try:
+                with open(fp, "rb") as f:
+                    now = f.read()
+            except OSError:
+                continue
+            if now != new:
+                continue
+            out[os.path.realpath(fp)] = orig
+            for k in (fp, os.path.realpath(fp)):
+                if k in restored and isinstance(restored[k], dict):
+                    restored[k] = dict(restored[k], raw256=callrec.sha256(orig))
+        return out
+
+    def placeholders(self, values):
+        """The encoder for the actual outputs, as the converter encodes a record's blobs: with
+        no $RUNNER_PID (a record has it in env values only), so a number in an output that
+        happens to equal this process's pid stays a number. On Windows a native helper's path
+        values are their W-PATH-1 form alone (replay_os.windows_values), the helper's whole
+        output contract: the value's own backslash or mixed spelling (`C:\\T\\replay-1/home`, what
+        the call's HOME holds) stays a difference. An MSYS helper's are the values as the call
+        got them, with every spelling windows_path_aliases gives (W-PATH-1's among them)."""
+        values = {n: v for n, v in values.items() if n != "RUNNER_PID"}
+        # tokens: the record's own token names, its scope tags ($SCOPE1, ...: 8 hex this replay
+        # computed from its own paths, callrec.scope_tag) and its caches' marks ($MARK1, ...: 64
+        # hex over the transcript it restored, callrec.window_vars), which are no paths
+        tokens = set(callrec.TOKEN_NAMES) | {n for n in values if callrec.DERIVED_NAME.match(n)}
+        if WINDOWS and not self.msys:
+            values = replay_os.windows_values(values, tokens)
+        paths = [v for n, v in values.items() if n not in tokens]
+        posix = self.msys_paths.spell(paths, count=True) if self.msys_paths is not None else {}
+        aliases = {n: path_aliases(v, self.msys, [posix[v]] if v in posix else ())
+                   for n, v in values.items() if n not in tokens}
+        return callrec.Placeholders(values, aliases, tokens)
+
+    def command(self, rec, values, tmp):
+        dec = callrec.Placeholders(values)
+        launcher = os.fsdecode(dec.decode(callrec.bs_decode(rec["launcher"])))
+        # by whole path parts, either separator (on Windows `$TMP/x` decodes to `C:\...\replay-1/x`)
+        in_state = launcher != tmp and callrec._inside(launcher, tmp)
+        helper = self.args.helper or "perl"
+        if helper.startswith("cmd="):
+            if in_state:
+                return None, "the call ran a plugin copy kept in its own state"
+            head = [os.fsdecode(dec.decode(w.encode())) for w in helper[4:].split(" ") if w]
+            return head, None
+        if not in_state:
+            launcher = os.path.join(self.plugin, "scripts", self.brand + "-store")
+        return [launcher], None
+
+    def replay(self, path, rec, blobs, times=None):
+        """(state, [differences]); state is pass, fail, timing, timeout, n/a:<need>, skip:<reason>
+        or clash (this process's pid is a number the record holds where runner_clash reads one:
+        run_records replays it in a fresh process). times (a dict), when given, gets the counted call's times (_run_in)
+        and, after a call whose own pid was a pid the record was given, `reruns`."""
+        if _STOP.is_set():
+            return "skip:stopped", ["the run was stopped by a signal"]
+        if rec.get("flags", {}).get("concurrent"):
+            return "skip:concurrent", ["ran beside other calls (a parallel step): " + concurrent_cover(rec)]
+        miss = unmet_needs(rec, self.ps_lstart)
+        if miss:
+            return "n/a:" + ",".join(miss), ["its case needs {} (tests/helper/run.pl skips it on this machine)".format(
+                ", ".join(miss))]
+        if WINDOWS:
+            why = replay_os.windows_rules(rec, blobs, self.git_here, self.fix or os.path.join(REPO, "tests", "fixtures"),
+                                          msys=self.msys, path=self.call_path(rec, lambda t: t))
+            if why:
+                return "n/a:windows", [why + " (the Windows replay rules, tools/lib/replay_os.py)"]
+            # the case's PATH reaches an MSYS helper only through the runtime's bash, after Git's
+            # launcher put its own folders first (msys_path_word in msys_argv's file)
+            if self.msys and self.msys_dir is None and \
+                    replay_os.msys_path_word(rec, lambda t: t, None, lambda w: w) != "":
+                return "n/a:windows", ["its PATH puts the case's own programs first or hides git, which an MSYS helper's "
+                                       "call gets only from the runtime's bash after Git's launcher, and no MSYS runtime "
+                                       "folder ({} beside it) was found for helper {} (the Windows replay rules, "
+                                       "tools/lib/replay_os.py)".format(replay_os.MSYS_DLL, self.args.helper)]
+        if self.pid1 is not None and replay_os.reads_pid1(rec, blobs):
+            _, why = self.pid1.get()
+            if why:
+                return "n/a:pid1", ["its call reads pid 1 (as Claude Code's process, {}=1:<start>, or in its pre-state), {}, "
+                                    "and no stand-in for it could start: {} (tools/lib/replay_os.py)".format(
+                                        replay_os.SEAM, "which no process has on Windows" if WINDOWS else
+                                        "which --pid1-stand-in replaces", why)]
+        if rec.get("flags", {}).get("withheld_input") or (rec.get("stdin") or {}).get("withheld"):
+            return "skip:withheld-input", ["the session recorder withheld an input of this call (secret scan)"]
+        if rec.get("flags", {}).get("transcript_not_recorded"):
+            return "skip:transcript-not-recorded", ["the hook input names a transcript the session recording does not "
+                                                    "hold (outside the recorded folders): the helper reads it"]
+        if any(e.get("kind") == "file" and e.get("blob") is False for e in rec.get("pre", [])):
+            return "skip:pre-state-without-bytes", ["a file the call could read was recorded without its bytes "
+                                                    "(a withheld stash or secret, or too big)"]
+        # the runner's pid (this process, or its MSYS stand-in) is a number the record holds
+        # where the runner and pid rules read it (runner_clash; a gate's HT-LT-05 (CR-F9)#202/8/1:
+        # its pre-state row's pid, the recording's helper of step 6, was this replay's own
+        # pid that run, so the actual side read it as <runner-pid>; alone it passed): the two
+        # cannot be told apart in this process, and the record's dead pid is alive here
+        clash = self.runner_clash(rec, blobs)
+        if clash:
+            return "clash", [clash]
+        reruns = []
+        for attempt in range(1, CLASH_TRIES + 1):
+            got = self._replay_once(path, rec, blobs, times)
+            if not isinstance(got, dict):
+                return got
+            # the call's own pid (the helper's: the launcher execs it) is a pid the record was
+            # given, which the pid rule keeps literal where the recording's fresh pid reads
+            # <pid>: run it again (another call, another pid)
+            why = None if self.msys else self.given_pid_clash(rec, blobs, got.get("pid"))
+            if why and attempt < CLASH_TRIES:
+                reruns.append(why)
+                continue
+            if times is not None and reruns:
+                times["reruns"] = reruns
+            return got["result"]
+
+    def _replay_once(self, path, rec, blobs, times):
+        """One replay of rec in a fresh temp folder: {result: (state, diffs), pid: the call's
+        pid or None}, or (state, diffs) when the call did not run."""
+        base, tmp = self.temp_for(rec)
+        ran = False
+        try:
+            try:
+                got = self.run_in(path, rec, blobs, tmp)
+            except callrec.RecordError as e:
+                # Claude Code's temp folder has no value on Windows but under an MSYS helper
+                # (its /tmp/claude-<uid>): a record that names it does not apply there
+                if WINDOWS and "$CCTMP has no value" in str(e):
+                    return "n/a:windows", ["it names $CCTMP (Claude Code's temp folder as the helper names it), which "
+                                           "has no value on this machine for helper {} (the Windows replay rules, "
+                                           "tools/lib/replay_os.py)".format(self.args.helper or "perl")]
+                raise
+            if isinstance(got, tuple):
+                return got
+            ran = True
+            if times is not None:
+                times.clear()
+                times.update(got.get("times") or {})
+            secs = {}
+            result = self._judge(path, rec, blobs, got, secs)
+            if times is not None:
+                for k in ("define", "prime", "compare"):
+                    times[k + "_ms"] = int(secs.get(k, 0.0) * 1000)
+            return {"result": result, "pid": got.get("pid")}
+        finally:
+            c0 = time.monotonic()
+            self.give_back(base)
+            if ran and times is not None:
+                times["clean_ms"] = int((time.monotonic() - c0) * 1000)
+
+    def _judge(self, path, rec, blobs, got, secs=None):
+        """(state, diffs) of one run of rec's call (got: _run_in's result); secs (a dict), when
+        given, gets the seconds of the comparison's phases (normalize.diff_records' times)."""
+        actual, mem, out, elapsed, ph = got["actual"], got["mem"], got["out"], got["elapsed"], got["ph"]
+        # a replay of another helper than the reference (stock Perl, this repo's plugin):
+        # whether Perl itself replaces an index there, asked of a stock replay of the same
+        # record only when a refresh call's index differs that way
+        oracle = None if self.is_stock else StockOracle(self, path, rec, blobs)
+        diffs = normalize.diff_records(rec, Layered(blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
+                                       stock_refresh=oracle, windows=WINDOWS, times=secs)
+        if diffs and isinstance(actual["exit"], TimedOut):
+            # before the timing rule: a call stopped at the cap ran past any budget, and is
+            # a hang to report (run_records prints a TIMEOUT line, and under an MSYS helper
+            # replays it once more alone), not a budget that ran out
+            if self.args.verbose:
+                diffs.append("(replayed in {} ms; recorded {} ms)".format(elapsed, rec.get("clock", {}).get("elapsed_ms")))
+            return "timeout", diffs + [cap_text(actual["exit"].alive)]
+        timing = self.timing(rec, elapsed) if diffs else None
+        if timing:
+            # TIMING only when every difference is what the budget running out explains
+            # (budget_expected); anything else (a mode, another file, a part before the
+            # run-out) is a failure as usual
+            adj = budget_expected(rec, blobs, ph.encode(out))
+            if adj is None:
+                return "fail", diffs[:1] + ["(over the budget, but the output shows no sweep budget run-out "
+                                            "that explains it: " + timing[1:]] + diffs[1:]
+            rec2, extra, k, n = adj
+            rest = normalize.diff_records(rec2, Layered(extra, blobs), actual, Layered(mem, blobs), self.rules, {}, pre=False,
+                                          stock_refresh=oracle, windows=WINDOWS, times=secs)
+            if rest:
+                return "fail", rest[:1] + ["(left after setting aside the budget run-out from sweep row {} of {}: {}".format(
+                    k + 1, n, timing[1:])] + rest[1:]
+            return "timing", diffs[:1] + ["(the budget ran out from sweep row {} of {}; every difference is that) ".format(
+                k + 1, n) + timing]
+        if self.args.verbose and diffs:
+            diffs.append("(replayed in {} ms; recorded {} ms)".format(elapsed, rec.get("clock", {}).get("elapsed_ms")))
+        return ("fail" if diffs else "pass"), diffs
+
+    def call_path(self, rec, decode):
+        """The PATH the call gets on Windows: this machine's; for an MSYS helper the case's own
+        program folders first (decode: their placeholder text -> the folder), and for a case
+        that hides git the runtime's own folder alone (replay_os.msys_call_path)."""
+        # without the folders in a real home's .claude or .config (a user's PATH may hold
+        # ~/.claude/<tool>/bin; call_problems refuses a value that names one), as isolate.env()
+        here = isolate.drop_config_dirs(os.environ.get("PATH", ""))
+        if not self.msys:
+            return here
+        return replay_os.msys_call_path(rec, decode, here, self.msys_dir)
+
+    def msys_spell(self, w):
+        """The MSYS spelling (str) of the W-PATH-1 path w: its Git install's (MsysPaths), else
+        the cygdrive `/c/...` form."""
+        if self.msys_paths is None:
+            return replay_os.cygdrive_spelling(w)
+        b = w.encode("utf-8", "surrogateescape")
+        return self.msys_paths.spell([b]).get(b, b).decode("utf-8", "surrogateescape")
+
+    def temp_for(self, rec):
+        """(base, $TMP) for a replay of rec: a new temp folder, padded to the recorded $TMP length;
+        under the repo's git-ignored tmp/ for a case whose temp folder lay there (run.pl tmp_base
+        "repo": the publish lint treats system temp paths as ephemeral). That folder stays in
+        this repo's tmp/ whatever --fixtures-tmp says: it must lie in a git work tree, as the
+        recording's did, since the helper runs git there and the record's test trace holds
+        those git lines (replayed outside any work tree, 23 of 27 records of AT-ST-13,
+        AT-QA-07-08-skills, HT-JV-01 and HT-VE-01 failed on a missing `git` trace line,
+        as a trial showed)."""
+        lens = rec.get("lens", {})
+        want = lens.get("TMP")
+        # a session record names no $TMP: its folders go under the replay's own ($HOME as
+        # $TMP/home, callrec.session_exprs), so $TMP is padded to give $HOME its recorded length:
+        # the session's files hold its paths (gsd-scan.json, restart-mode.json), and a byte total
+        # over them (the offsets' watch_mb) moves with their length
+        h = (rec.get("vars") or {}).get("HOME")
+        if want is None and isinstance(h, str) and h.startswith("$TMP/") and isinstance(lens.get("HOME"), int):
+            want = lens["HOME"] - (len(h) - len("$TMP"))
+        under = os.path.join(REPO, "tmp") if rec.get("flags", {}).get("tmp_in_repo") else None
+        name = os.fsdecode(callrec.bs_decode(rec["tmp_name"])) if rec.get("tmp_name") else None
+        if name in ("", ".", "..") or (name and ("/" in name or "\\" in name)):
+            name = None
+        return temp_root(want if not self.args.no_match_length else None, rec["id"], under, name)
+
+    def give_back(self, base):
+        if self.args.keep:
+            print("# kept {}".format(base))
+            with _TEMP_LOCK:
+                _TEMP.discard(base)
+        else:
+            remove_tree(base)
+
+    def run_in(self, path, rec, blobs, tmp):
+        """Restore rec's pre-state into tmp, run its call there and read the result: {actual (the
+        actual side as a record), mem (its blobs), out (stdout as printed), elapsed (ms), ph (the
+        encoder)}, or (state, [differences]) when the call did not run."""
+        # pid 1's stand-in: its pid in the seam and in the pre-state where the record has pid 1,
+        # and read back as 1 from what the call leaves (replay_os.swap_pid). A record that
+        # already holds the shared stand-in's pid (a recorded writer's) gets one of its own
+        si, spare = None, None
+        if self.pid1 is not None and replay_os.reads_pid1(rec, blobs):
+            si, why = self.pid1.get()
+            if si is None:      # replay() said N/A already; the stock oracle asks here directly
+                return "n/a:pid1", ["no stand-in for pid 1 could start: " + why]
+            if replay_os.holds_pid(rec, blobs, si.pid):
+                spare, why = self.pid1.spare(lambda pid: not replay_os.holds_pid(rec, blobs, pid))
+                if spare is None:
+                    return "n/a:pid1", ["the record already holds pid {} (pid 1's stand-in), and no other stand-in "
+                                        "could start: {}".format(si.pid, why)]
+                si = spare
+        try:
+            return self._run_in(path, rec, blobs, tmp, si)
+        finally:
+            if spare is not None:
+                spare.stop()
+
+    def _run_in(self, path, rec, blobs, tmp, si):
+        fwd = (lambda b: replay_os.swap_pid(b, 1, si.pid)) if si is not None else None
+        back = (lambda b: replay_os.swap_pid(b, si.pid, 1)) if si is not None else (lambda b: b)
+        values = self.values_for(rec, tmp, standin=si)
+        cmd, why = self.command(rec, values, tmp)
+        if cmd is None:
+            return "skip:" + why, []
+        # what the replay writes into files and the stdin: on Windows each path in its W-PATH-1
+        # form (a backslash one would make a JSON file or hook input invalid); the env, argv
+        # and cwd get the values as they are (replay_os.windows_values)
+        written = replay_os.windows_values(values, callrec.TOKEN_NAMES) if WINDOWS else values
+        # an MSYS helper's own state files (under its roots, which it builds from its HOME in
+        # MSYS spelling) name those roots in that spelling (replay_os.msys_state_values)
+        state = replay_os.msys_state_values(written, rec.get("vars") or {}, self.msys_paths) if self.msys else None
+        text_values = (lambda pt: state if replay_os.helper_state_file(pt) else None) if state else None
+        # on Windows a load record's scope tag hashes the helper's own spelling of its folders:
+        # an MSYS Perl helper's /c/... form (lib/plugver.pm scope over ctx::root(), no realpath
+        # here), a native helper's W-PATH-1 form; not run on Windows yet (PORT-DEBT)
+        if WINDOWS:
+            spelled = replay_os.helper_spelling(written, state)
+            for n, e in (rec.get("vars") or {}).items():
+                if callrec.SCOPE_NAME.match(n) and isinstance(e, dict) and "sha8" in e:
+                    t = callrec.scope_tag(e, spelled)
+                    if t is not None:
+                        values = dict(values, **{n: t})
+                        written = dict(written, **{n: t})
+                        if state is not None:
+                            state[n] = t
+        # a kept cache's mark over the transcript as this replay restores it (the recording's
+        # mark hashes the recording's own $TMP paths), so the helper reuses the cache as the
+        # recorded call did
+        marks = callrec.window_vars(rec, blobs, written, text_values, fwd)
+        if marks:
+            values = dict(values, **marks)
+            written = dict(written, **marks)
+            if state is not None:
+                state.update(marks)
+        restored = {}
+        r0 = time.monotonic()
+        try:
+            callrec.restore(rec, blobs, written, tmp, callrec.restore_mtime_base(rec),
+                            {"pid": self.runner["pid"], "start": self.runner.get("start")}, restored, stop=_STOP.is_set,
+                            rewrite=fwd, dev_of=self.dev_of, text_values=text_values)
+        except callrec.Stopped:
+            return "skip:stopped", ["the run was stopped by a signal"]
+        restore_ms = int((time.monotonic() - r0) * 1000)
+        # a file whose age the helper reads from the real clock whatever the test clock says
+        # (NORMALIZE.json real-clock-mtime: loads-drop/.lock, plugver.pm _locked's `time - 120`):
+        # its mtime as old as it was when recorded, from now, not the recording's own instant
+        self.real_clock_mtimes(rec, written, restored)
+        # a prune plan ($PLAN1: an --apply's, or the dry run's before it) over the files as this
+        # replay restored them (their paths and mtimes are this replay's), so the helper takes
+        # the plan the recorded call took; on Windows over the helper's own spelling of those
+        # paths, as the scope tags above (an MSYS Perl helper's /c/... form, its HOME included:
+        # the cache state folder it prunes is built from it, replay_os.plan_spelling; a native
+        # helper's W-PATH-1 form; not run on Windows yet: PORT-DEBT)
+        plans = callrec.plan_vars(rec, written, replay_os.plan_spelling(
+            written, state, self.msys_paths if self.msys else None) if WINDOWS else None)
+        if plans:
+            values = dict(values, **plans)
+            written = dict(written, **plans)
+        # a pid record whose process ran when the call was recorded (`live`): a stand-in in that
+        # process's place, its own process group's leader, its pid and start written into the
+        # restored record (the call may signal it, as restart respawn-cancel does); each ends
+        # when the call has ended (or with this process: it waits on its stdin)
+        live = self.live_stand_ins(rec, written, restored)
+        if isinstance(live, str):
+            return "fail", [live]
+        dec = callrec.Placeholders(values)
+        wdec = callrec.Placeholders(written)
+
+        def fill(t):
+            # an argv or env value that is JSON text (a `--json` row) gets what the stdin gets,
+            # each path in its W-PATH-1 form: a backslash one is no JSON
+            got = dec.decode(t)
+            if WINDOWS:
+                w = wdec.decode(t)
+                if w != got and replay_os.json_text(w):
+                    return w
+            return got
+        env = {k: os.fsdecode(fill(callrec.bs_decode(v))) for k, v in rec["env"].items()}
+        if si is not None and replay_os.SEAM in env:
+            env[replay_os.SEAM] = re.sub(r"^1:", "{}:".format(si.pid), env[replay_os.SEAM])
+        helper = self.args.helper or "perl"
+        if helper in ("perl", "native"):
+            env["STORE_HELPER"] = helper
+        elif self.is_stock:
+            env["STORE_HELPER"] = "perl"    # a cmd= reference runs the launcher: Perl for every call
+        if self.args.fake_hints:
+            env["STORE_REPLAY_RECORD"] = path
+            env["STORE_REPLAY_BLOBS"] = blobs.root
+            env["STORE_REPLAY_VALUES"] = json.dumps({k: os.fsdecode(v) for k, v in written.items()})
+        # a cmd= helper's STORE_PLUGIN_ROOT; on Windows TEMP, TMP and USERPROFILE
+        env = replay_os.helper_env(env, helper, self.plugin, WINDOWS, stock=self.is_stock)
+        if WINDOWS:
+            for k in ("SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"):
+                if k in os.environ:
+                    env.setdefault(k, os.environ[k])
+            # this machine's PATH (the records whose PATH has no Windows form are N/A here);
+            # an MSYS helper's also has the case's program folders, or hides git (call_path)
+            env["PATH"] = self.call_path(rec, lambda t: os.fsdecode(dec.decode(t.encode("utf-8", "surrogateescape"))))
+        argv = cmd + [os.fsdecode(fill(callrec.bs_decode(a))) for a in rec["call"]]
+        stdin = b""
+        sd = rec.get("stdin") or {}
+        if sd.get("sha") and blobs.has(sd["sha"]):
+            stdin = callrec.Placeholders(written).decode(blobs.get(sd["sha"]))
+            if fwd is not None:
+                stdin = fwd(stdin)
+        cwd = os.fsdecode(dec.decode(callrec.bs_decode(rec["cwd"])))
+        if rec.get("source") == "session" and callrec._inside(cwd, tmp):
+            os.makedirs(cwd, exist_ok=True)
+        if not os.path.isdir(cwd):
+            cwd = tmp
+        # the home rule (tools/lib/isolate.py call_problems, tests/helper/Isolate.pm's twin): the
+        # call's env comes from the record as written, so a record with no HOME (the helper would
+        # take the account's home from getpwuid), a HOME, CLAUDE_CONFIG_DIR or XDG_CONFIG_HOME
+        # outside this replay's temp folder, or a value or argv word in a real home's .claude or
+        # .config is refused before the call starts; a PATH folder holding a Claude Code install
+        # (this machine's PATH on Windows) is left out
+        if env.get("PATH"):
+            env["PATH"] = isolate.drop_real_claude_dirs(env["PATH"], [tmp])
+        # the runner's own read-only trees (its staged plugin, a cmd= helper's STORE_PLUGIN_ROOT,
+        # and a staged fixture copy) may lie in a home (a TMPDIR or kit folder there: windows-kit's
+        # Mac dry run) and are no refusal; they are never a write root
+        ro = [self.work] + ([self.fix] if self.fix else [])
+        why = isolate.call_problems(env, [tmp], cwd, readonly=ro)
+        why += ["an argv word lies in or names the real {}".format(c)
+                for c in (isolate.word_config(w, env, cwd) for w in argv[len(cmd):]) if c][:1]
+        # the words after the helper's command: its subcommand is the first (a prune dry run's
+        # --root is read, not written: HT-PR-04)
+        why += isolate.argv_link_problems(argv[len(cmd):], [tmp], readonly=ro, home=env.get("HOME"), cwd=cwd, sub_at=0)
+        if why:
+            return "fail", ["refused by the home rule (tools/lib/isolate.py): " + "; ".join(why)]
+        if _STOP.is_set():
+            return "skip:stopped", ["the run was stopped by a signal"]
+        # an MSYS helper's argv goes past the Windows command line, which its runtime would
+        # parse again by Cygwin rules (replay_os.msys_argv); with it the case's PATH, which
+        # Git's launcher would bury under its own folders (replay_os.msys_path_word)
+        argv_file = None
+        if WINDOWS and self.msys:
+            word = replay_os.msys_path_word(rec, lambda t: os.fsdecode(dec.decode(t.encode("utf-8", "surrogateescape"))),
+                                            self.msys_dir, self.msys_spell)
+            m = replay_os.msys_argv(argv, self.work, word or "")
+            if m is not None:
+                argv, argv_file = m
+        # t0: the wall clock at the call's start (the record's clock.t0 counterpart: real-clock
+        # rules compare times against it); the run time on the monotonic clock, the whole span
+        # from before the process starts to its end (an upper bound of any clock the helper
+        # reads inside the call: the timing rule), and its parts as run_call measured them
+        _CALL_INFO.info = None
+        t0 = time.time()
+        m0 = time.monotonic()
+        try:
+            code, out, err = run_call(argv, stdin, env, cwd)
+        except OSError as e:
+            return "fail", ["cannot run {}: {}".format(argv[0], e)]
+        finally:
+            m1 = time.monotonic()
+            for s in live:
+                s.stop()
+            if argv_file:
+                try:
+                    os.unlink(argv_file)
+                except OSError:
+                    pass
+        if _STOP.is_set():
+            return "skip:stopped", ["the run was stopped by a signal"]
+        elapsed = int((m1 - m0) * 1000)
+        info = getattr(_CALL_INFO, "info", None) or {}
+        times = {"start": t0, "ms": elapsed, "call_ms": info.get("call_ms"), "spawn_ms": info.get("spawn_ms"),
+                 "restore_ms": restore_ms}
+        untouched = self.live_untouched(live, restored)
+        ph = self.placeholders(values)
+        enc_s = [0.0]
+
+        def enc(b):
+            # ph.encode, its time counted apart from the walk's (TIME line: encode)
+            e0 = time.monotonic()
+            try:
+                return ph.encode(b)
+            finally:
+                enc_s[0] += time.monotonic() - e0
+        w0 = time.monotonic()
+        mem = MemBlobs()
+        clock = dict(rec.get("clock") or {}, t0=int(t0), elapsed_ms=elapsed)
+        # the actual side also names its own $TMP (the redacted-temp rule checks a masked
+        # temp path against it), the sha256 of its stdout as printed (sha8-of) and what the
+        # restore wrote (which files the call kept or replaced; old digests and inodes)
+        actual = {"exit": code, "call": rec["call"], "cwd": rec["cwd"], "hook": rec.get("hook"), "env": rec["env"],
+                  "clock": clock, "helper": rec.get("helper"), "runner": self.runner,
+                  "stdout": {"sha": mem.put(enc(back(out))), "raw256": callrec.sha256(out)},
+                  "stderr": {"sha": mem.put(enc(back(err)))},
+                  "stdin": rec.get("stdin"), "pre": [], "post": {"changed": [], "removed": []},
+                  "tmp_name": rec.get("tmp_name"), "tmp_real": callrec.bs_encode(os.fsencode(replay_os.post_path(tmp, WINDOWS))),
+                  "lens": rec.get("lens"),
+                  "vars": rec.get("vars"),
+                  "restored": [dict(x, path=callrec.bs_encode(enc(back(os.fsencode(replay_os.post_path(p, WINDOWS))))))
+                               for p, x in restored.items()],
+                  # the decoder of this side's texts: what the helper wrote, for the digest-of
+                  # rule (a digest of the helper's own text, which holds this replay's paths)
+                  "_decode": ph.decode}
+        # walk's paths and what the restore wrote are in one form (post_path), the scope roots too
+        scope = [(replay_os.post_path(dec.decode(callrec.bs_decode(x["root"])), WINDOWS), x["sid"].encode())
+                 for x in rec.get("scope") or []]
+        # the folders the recorder walked (`roots`): $TMP for a case's call, a folder under it for a
+        # call a lib step makes with its own temp root (HOOK-LAZY-01's $TMP/lazy), whose record
+        # holds nothing of $TMP itself
+        walked = [replay_os.post_path(dec.decode(callrec.bs_decode(r)), WINDOWS).rstrip(b"/")
+                  for r in rec.get("roots") or [] if isinstance(r, str)]
+        for p, e in walk(tmp, self.dev_of):
+            if _STOP.is_set():    # a signal: give the folder back now (one big file can take a while)
+                return "skip:stopped", ["the run was stopped by a signal"]
+            if scope and not in_scope(p, scope):
+                continue
+            if walked and not any(p == r or p.startswith(r + b"/") for r in walked):
+                continue
+            ent = {"path": callrec.bs_encode(enc(back(p))), "kind": e["kind"], "mode": e["mode"],
+                   "dev": e["dev"], "ino": e["ino"], "mtime": e["mtime"]}
+            if e["kind"] == "file" and "data" in e:
+                data = e["data"]
+                orig = untouched.get(os.path.realpath(os.fsdecode(p))) if untouched else None
+                if orig is not None:
+                    data = orig
+                ent["sha"] = mem.put(data if b"\0" in data else enc(back(data)))
+                ent["raw256"] = callrec.sha256(data)
+                ent["size"] = e["size"] if orig is None else len(orig)
+            elif e["kind"] == "file":
+                # a file this replay cannot read (mode 0000): its size, as the recorder keeps one
+                ent["size"] = e["size"]
+                ent["unreadable"] = True
+            if e["kind"] == "link":
+                ent["target"] = callrec.bs_encode(enc(back(e["target"])))
+            actual["post"]["changed"].append(ent)
+        times["encode_ms"] = int(enc_s[0] * 1000)
+        times["walk_ms"] = int((time.monotonic() - w0 - enc_s[0]) * 1000)
+        return {"actual": actual, "mem": mem, "out": out, "elapsed": elapsed, "ph": ph, "times": times,
+                "pid": info.get("pid")}
+
+    def stock(self):
+        """The reference's replayer (stock Perl, this repo's plugin), made once."""
+        with self._stock_lock:
+            if self._stock is None:
+                a = Args()
+                a.records, a.no_match_length = self.args.records, self.args.no_match_length
+                a.fixtures_tmp = self.args.fixtures_tmp
+                a.helper = a.reference = self.reference
+                a.pid1_stand_in = self.args.pid1_stand_in
+                if self.ref_plugin is False:
+                    # the recording's own plugin tree, from its blobs (recording.json)
+                    pin = self.recording["plugin"]["files"]
+                    self.ref_plugin = callrec.tree_write(pin, callrec.BlobStore(os.path.join(self.args.records, "blobs")),
+                                                         os.path.join(self.work, "pinned", "plugin"), mtimes=False)
+                a.plugin = self.ref_plugin
+                self._stock = Replayer(a, self.plugin_len, stock=True, parent=self)
+            return self._stock
+
+    def stock_replaced(self, path, rec, blobs):
+        """(the path keys of the git indexes a stock replay of rec replaced, None) or (None, why)."""
+        if self.reference == "none":
+            return None, "no stock Perl on this machine (--reference none)"
+        if self.reference == "perl" and WINDOWS:
+            # the default reference execs the sh launcher, which CreateProcess cannot start
+            return None, ("the default reference runs the sh launcher itself, which Windows cannot start: give "
+                          "--reference 'cmd=<Git Bash's bash.exe> $PLUGIN/scripts/<name>-store'")
+        try:
+            st = self.stock()
+            base, tmp = st.temp_for(rec)
+        except Exception as e:
+            return None, "the stock replay could not start: {!r}".format(e)
+        try:
+            got = st.run_in(path, rec, blobs, tmp)
+            if isinstance(got, tuple):
+                return None, "the stock replay did not run: {}".format(" ".join([got[0]] + got[1][:1]))
+            side = normalize.Side(got["actual"], Layered(got["mem"], blobs), pre=False)
+            return {k for k in side.post_map if normalize._kind_of(k) == "git-index" and side.kept(k) is False}, None
+        except Exception as e:
+            return None, "stock replay error: {!r}".format(e)
+        finally:
+            st.give_back(base)
+
+    def timing(self, rec, elapsed):
+        """For a record a `timing` rule names (NORMALIZE.json: its result depends on a real-clock
+        budget) whose replay ran at least the budget the recorded call ran with: the note that
+        says so, else None. Such a failure is reported as TIMING, neither a pass nor a fail: the
+        budget may have run out on this host where it did not when recorded. A replay that ran
+        under the budget and differs is a plain failure. The budget is the rule's budget_ms,
+        unless the record's env sets the rule's `seam` (record_budget): then it is that value,
+        which the replay hands the helper under test too (the record's env), so a record made
+        with STORE_TEST_SWEEP_BUDGET_MS=600000 is never excused: its call is stopped at the
+        TIMEOUT_S cap long before, and a helper that ignores the seam and runs out of a
+        shorter budget FAILs."""
+        for r in self.rules:
+            if r["kind"] != "timing":
+                continue
+            for x in r.get("records", []):
+                if not re.fullmatch(x["record"], rec["id"]):
+                    continue
+                budget, src = record_budget(rec, x)
+                if elapsed >= budget:
+                    return "(timing-dependent, rule {}: replayed in {} ms, at or over the {} ms budget ({}); recorded {} ms)".format(
+                        r["id"], elapsed, budget, src, rec.get("clock", {}).get("elapsed_ms"))
+        return None
+
+    def ps_lstart(self):
+        """Whether the helper under test reads a process's start time through `ps -o lstart=`
+        here (run.pl's ps_lstart, needs token ps-lstart): probed only for an MSYS helper on
+        Windows (Cygwin's ps has no -o: P-W7, `ps -o lstart` exits 1 with "unknown
+        option -- o"), through its runtime's own ps; elsewhere met, as run.pl counts it, so a
+        native helper (GetProcessTimes) and a Unix host whose ps does not read fail those
+        records instead of leaving them out. Asked once."""
+        if not (WINDOWS and self.msys):
+            return True
+        with self._probe_lock:
+            if self._ps_lstart is None:
+                self._ps_lstart = replay_os.msys_ps_lstart(self.msys_dir, self.runner["pid"])
+            return self._ps_lstart
+
+    def runner_clash(self, rec, blobs):
+        """Why this replay's runner (this process's pid, or its MSYS stand-in's) cannot stand in
+        for the recording's in rec, or None: its pid is not the recorded runner's, and the
+        record holds it where the runner rule reads a pid in a text the replay compares (its
+        argv, cwd, stdin, stdout, stderr, pre- and post-state paths and link targets, and the
+        contents of its post-state changes: pid_word_rx; there the expected side keeps the
+        number and the actual side reads it as <runner-pid>), or where a pid stands in a text
+        the call is given (those inputs and its env values and pre-state contents:
+        pid_given_rx; there a dead process of the recording is alive as this one). A number in
+        the free text of a text that is given only (an env value, compared literally; a
+        pre-state file's contents, which an unchanged file's sha skips: AT-ST-13#105/2/1's
+        x.output, `line N of fixture task output` for every N from 1 to 5000) is neither:
+        before, every runner pid of 5000 or less clashed with that record, so on a host whose
+        pids had wrapped into that range every fresh process did too.
+        """
+        pid = self.runner.get("pid")
+        old = (rec.get("runner") or {}).get("pid")
+        if not isinstance(pid, int) or pid < 2 or pid == old:
+            return None
+        where = self.texts_hold(rec, blobs, pid, inputs_only=False, runner=True)
+        if where is None:
+            return None
+        return "this replay's runner pid {} is a number the record holds ({}), not its runner's ({})".format(pid, where, old)
+
+    def given_pid_clash(self, rec, blobs, pid):
+        """Why the call's own pid (the helper's: the launcher execs it) clashes with a pid the
+        record was given, or None: the record's inputs hold it where a pid stands
+        (pid_given_rx), so the pid rule would keep the literal where the recording's own fresh
+        pid reads <pid>."""
+        if not isinstance(pid, int) or pid < 2 or pid == self.runner.get("pid"):
+            return None
+        where = self.texts_hold(rec, blobs, pid, inputs_only=True, runner=False)
+        return None if where is None else "the call's pid {} is a pid the record was given ({})".format(pid, where)
+
+    def texts_hold(self, rec, blobs, pid, inputs_only, runner):
+        """Where the record's texts (record_texts) hold pid: a short description, or None.
+        runner (this replay's runner pid, which the runner rule reads on the actual side): a
+        COMPARED text as pid_word_rx reads it, a GIVEN one as pid_given_rx does, and one that
+        is BOTH either way. Else (the call's own pid, which only the pid rule's given pins
+        read) every text as pid_given_rx reads it. A blob's answer is kept per (sha, pid,
+        reading)."""
+        word, given = pid_word_rx(pid), pid_given_rx(pid)
+        if runner:
+            rxs = {COMPARED: (word,), GIVEN: (given,), BOTH: (word, given)}
+        else:
+            rxs = {COMPARED: (given,), GIVEN: (given,), BOTH: (given,)}
+        lit = str(pid).encode()
+        offsets = [t["file"] for r in (getattr(self, "rules", None) or []) if r.get("kind") == "len-shift"
+                   for t in r.get("texts", [])]
+        for where, sha, b, how in record_texts(rec, blobs, inputs_only, offsets):
+            key = (sha, pid, runner, how) if sha else None
+            if key is not None:
+                with self._probe_lock:
+                    hit = self._held.get(key)
+                if hit is not None:
+                    if hit:
+                        return where
+                    continue
+            if b is None and sha:
+                b = blobs.get(sha) if blobs.has(sha) else b""
+            hit = lit in b and any(rx.search(b) is not None for rx in rxs[how])
+            if key is not None:
+                with self._probe_lock:
+                    self._held[key] = hit
+            if hit:
+                return where
+        return None
+
+    def close(self):
+        if self._stock is not None:
+            self._stock.close()
+        if self.pid1 is not None:
+            self.pid1.close()
+        if self.runner_si is not None:
+            self.runner_si.stop()
+        remove_tree(self.work)
+        if self._fix_base:
+            remove_tree(self._fix_base)
+
+
+class StockOracle:
+    """diff_records' stock_refresh for one record: runs the stock replay of it the first time it
+    is asked (one extra Perl run, only for a refresh call whose index the replayed helper
+    replaced where the recording kept it), then answers from that run."""
+
+    def __init__(self, rp, path, rec, blobs):
+        self.rp, self.path, self.rec, self.blobs = rp, path, rec, blobs
+        self.replaced, self.why, self.done = None, None, False
+
+    def __call__(self, key):
+        if not self.done:
+            self.replaced, self.why = self.rp.stock_replaced(self.path, self.rec, self.blobs)
+            self.done = True
+        return None if self.replaced is None else key in self.replaced
+
+
+def run_records(args):
+    root = args.records = args.records or os.path.join(REPO, "tmp", "golden")
+    blobs = callrec.BlobStore(os.path.join(root, "blobs"))
+    subs = set(args.subs) if args.subs else None
+    recs = select_records(callrec.iter_records(root), args.only, subs)
+    if not recs:
+        die("no records under {}{} (tools/golden-record makes them)".format(
+            root, " that --only and --subs keep" if args.only or subs else ""))
+    recs, left = select_round(recs, args.round)
+    if left:
+        held = sorted(scenarios.round_slices(args.round))
+        print("NOT RUN {} records: --round {} holds {}, and their calls belong to later slices ({})".format(
+            sum(left.values()), args.round, "slices " + ", ".join(held) if held else "no slice",
+            ", ".join("{} {}".format(k, n) for k, n in sorted(left.items()))))
+    if not recs:
+        print("REPLAY: PASS (0 records replayed: a build of round {} ports none of their calls; "
+              "helper {})".format(args.round, args.helper or "perl"))
+        return 0
+    lens = {}
+    for _, r in recs:
+        n = (r.get("lens") or {}).get("PLUGIN_REAL")
+        if n and not r.get("flags", {}).get("plugin_in_state"):
+            lens[n] = lens.get(n, 0) + 1
+    note = normalize.zones_note([r for _, r in recs])
+    if note:
+        print(note)
+    fix_lens = {}
+    for _, r in recs:
+        n = (r.get("lens") or {}).get("FIX")
+        if n:
+            fix_lens[n] = fix_lens.get(n, 0) + 1
+    rp = Replayer(args, max(lens, key=lambda n: (lens[n], n)) if lens else None,
+                  fix_len=max(fix_lens, key=lambda n: (fix_lens[n], n)) if fix_lens else None)
+    for n in rp.notes:
+        print(n)
+    if WINDOWS and not rp.git_here:
+        print("NOTE: no git on this machine's PATH (the hidden Git Bash leg): a record whose call ran git is N/A")
+    states = {}
+    fails = 0
+
+    def report(r, state, diffs):
+        nonlocal fails
+        if state == "timeout":
+            state = "fail"
+        states[state.split(":")[0]] = states.get(state.split(":")[0], 0) + 1
+        if state == "n/a:pid1":
+            states[state] = states.get(state, 0) + 1
+        if state in ("fail", "timing"):
+            fails += state == "fail"
+            print("{} {}: {}".format(state.upper(), r["id"], diffs[0] if diffs else "?"))
+            for d in diffs[1:(None if args.verbose else 3)]:
+                print("     {}".format(d))
+        elif state.startswith("n/a"):
+            print("N/A {}: {}".format(r["id"], diffs[0] if diffs else state[4:]))
+        elif state.startswith("skip") and args.verbose:
+            print("SKIP {}: {}{}".format(r["id"], state[5:], " ({})".format(diffs[0]) if diffs else ""))
+
+    def one(p, r):
+        # (state, diffs, times): times is what the counted call measured (Replayer._run_in), {}
+        # when no call ran; record_ms the record's whole span here
+        times = {}
+        r0 = time.monotonic()
+        try:
+            state, diffs = rp.replay(p, r, blobs, times)
+            if state == "clash":
+                state, diffs, times = fresh_replay(args, rp, p, diffs[0])
+            return state, diffs, times
+        except Exception as e:  # a replay bug is a failure of that record, not of the run
+            return "fail", ["replay error: {!r}".format(e)], times
+        finally:
+            if times.get("start") is not None:
+                times["record_ms"] = int((time.monotonic() - r0) * 1000)
+
+    def time_line(r, state, times, note=""):
+        # every record whose call ran: when it started (UTC), how long the call ran (from its
+        # process's start to its end, which the TIMEOUT_S cap bounds) and how long its process
+        # took to start, on the monotonic clock, whatever its result (a 202 s call
+        # showed only on a failure, as a total)
+        if not times or times.get("start") is None:
+            return
+        st = times["start"]
+        # then the replay tool's own work for the record (4,098 s of 5,036 s
+        # with no call running): the restore, the walk of the post-state, ph.encode of what it
+        # holds, the comparison's definitions, numbering and the rest of it, the temp folder's
+        # removal, and the record's whole span in this process (waits for the other jobs too)
+        phases = "".join("; {} {} ms".format(k, times[k + "_ms"]) for k in PHASES if times.get(k + "_ms") is not None)
+        print("TIME {}: started {}.{:03d}Z; call {} ms; spawn {} ms{}; {}{}{}".format(
+            r["id"], time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(st)), int((st % 1) * 1000),
+            "?" if times.get("call_ms") is None else times["call_ms"],
+            "?" if times.get("spawn_ms") is None else times["spawn_ms"], phases, state.split(":")[0],
+            "".join("; replayed again: {}".format(w) for w in times.get("reruns") or []),
+            "; " + times["fresh"] if times.get("fresh") else "") + note)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs))
+    again = []
+    timeouts = 0
+
+    def cap_of(diffs):
+        # what still ran at the cap, from the timed-out replay's last difference
+        tail = diffs[-1] if diffs and diffs[-1].startswith(CAP_PREFIX.format(TIMEOUT_S)) else None
+        return tail[len(CAP_PREFIX.format(TIMEOUT_S)):-1] if tail else "none could be listed"
+    try:
+        futs = [(p, r, ex.submit(one, p, r)) for p, r in recs]
+        for p, r, f in futs:
+            state, diffs, times = f.result()
+            time_line(r, state, times, "" if state not in ("timing", "timeout") or (state == "timing" and args.jobs == 1)
+                      or (state == "timeout" and not rp.msys) else " (replayed again alone below)")
+            if state == "timeout":
+                timeouts += 1
+                if rp.msys:
+                    again.append((p, r, state, cap_of(diffs)))     # replayed again alone, below
+                    continue
+                # a hang anywhere else is a failure, its tree named on a line of its own
+                print("TIMEOUT {}: still running at the {} s cap: {}; not replayed again (only an MSYS helper on "
+                      "Windows gets one retry alone): fail".format(r["id"], TIMEOUT_S, cap_of(diffs)))
+            elif state == "timing" and args.jobs > 1:
+                again.append((p, r, state, None))     # replayed again alone, below
+                continue
+            report(r, state, diffs)
+        ex.shutdown(wait=True, cancel_futures=True)
+        # a record that ran out of its budget beside other replays, or whose call under an MSYS
+        # helper on Windows ran past TIMEOUT_S (4 such calls were seen under Git Bash, an
+        # intermittent stall), runs once more alone, and that result is the one counted; a
+        # TIMEOUT line names what still ran at the first cap and what the retry gave, whatever
+        # it gave, so the records that time out can be compared across runs
+        for p, r, first, tree in again:
+            if _STOP.is_set():
+                report(r, "skip:stopped", [])
+                continue
+            state, diffs, times = one(p, r)
+            time_line(r, state, times, " (replayed again alone)")
+            why = ("a TIMING result beside {} other jobs".format(args.jobs - 1) if first == "timing" else
+                   "a call that ran past the {} s cap{}".format(TIMEOUT_S, "" if args.jobs == 1 else
+                                                                 " beside {} other jobs".format(args.jobs - 1)))
+            if first == "timeout":
+                print("TIMEOUT {}: still running at the {} s cap: {}; replayed alone: {}".format(
+                    r["id"], TIMEOUT_S, tree, "fail (timed out again)" if state == "timeout" else state))
+            report(r, state, diffs + ["(replayed again alone after {})".format(why)])
+    finally:
+        # on a signal: the queued replays never start, the running ones end, then all is removed
+        ex.shutdown(wait=True, cancel_futures=True)
+        rp.close()
+    print("normalize rules used: " + (", ".join("{} x{}".format(k, v) for k, v in sorted(rp.used.items())) or "none"))
+    if note:
+        print(note)
+    if subs:
+        print("# --subs kept the records of {}".format(", ".join(sorted(subs))))
+    if rp.msys_paths is not None and rp.msys_paths.note():
+        print(rp.msys_paths.note())
+    elif rp.msys and rp.msys_paths is None:
+        print("NOTE: no cygpath.exe beside the MSYS helper {}: an MSYS path is matched in its /<drive>/ form only (a "
+              "path under the /tmp mount differs)".format(args.helper))
+    # the MSYS stand-ins' starts: of the ones in use and each spare, /proc (the helper's clock)
+    # against the launcher's, any fallback, and /proc read again when each was stopped (so after
+    # rp.close)
+    sn = replay_os.stand_in_note([("the test runner's", rp.runner_pid1), ("pid 1's", rp.pid1)])
+    if sn:
+        print(sn)
+    # a stand-in for pid 1 that cannot start is the replay tool's failure, not records that do
+    # not apply: the run fails, so it cannot pass with those records unchecked
+    na_pid1 = states.get("n/a:pid1", 0)
+    if na_pid1:
+        why = rp.pid1.why if rp.pid1 is not None and rp.pid1.why else "see the N/A lines"
+        print("WARN: {} record{} that read pid 1 did not run: no stand-in for pid 1 ({}). That is a replay tool "
+              "failure, so this run fails".format(na_pid1, "" if na_pid1 == 1 else "s", why))
+    print("REPLAY: {} ({} records: {} pass, {} fail, {}{}{} skipped; {}helper {}{})".format(
+        "PASS" if not fails and not na_pid1 else "FAIL", len(recs), states.get("pass", 0), fails,
+        "{} timing-dependent (TIMING lines), ".format(states["timing"]) if states.get("timing") else "",
+        "{} not applicable here (N/A lines), ".format(states["n/a"]) if states.get("n/a") else "",
+        states.get("skip", 0),
+        "{} past the {} s cap at first (TIMEOUT lines); ".format(timeouts, TIMEOUT_S) if timeouts else "",
+        args.helper or "perl", "" if rp.is_stock else ", reference " + rp.reference))
+    return 1 if fails or na_pid1 else 0
+
+
+CHILD_RESULT = "CHILD-RESULT "
+# the TIME line's phases, in its order (each `<name>_ms` in a record's times)
+PHASES = ("restore", "walk", "encode", "define", "prime", "compare", "clean", "record")
+
+
+def fresh_replay(args, rp, path, why):
+    """(state, diffs, times) of the record at path replayed by a fresh helper-replay process (a
+    child of its own: another pid, so another runner), for a record whose runner pid clashed in
+    this one (Replayer.runner_clash); the child gets this run's options and its plugin and $FIX
+    lengths, replays that record alone and prints one CHILD-RESULT line. A child whose own pid
+    clashes too is tried again, CLASH_TRIES times in all."""
+    argv = [sys.executable, os.path.abspath(__file__), "--records", args.records, "--child-record", path,
+            "--child-lens", "{},{}".format(rp.plugin_len or "", rp.fix_len or "")]
+    for flag, val in (("--helper", args.helper), ("--plugin", args.plugin), ("--reference", args.reference),
+                      ("--fixtures-tmp", args.fixtures_tmp)):
+        if val is not None:
+            argv += [flag, val]
+    for flag, on in (("--no-match-length", args.no_match_length), ("--fake-hints", args.fake_hints),
+                     ("--pid1-stand-in", args.pid1_stand_in), ("--keep", args.keep), ("-v", args.verbose)):
+        if on:
+            argv.append(flag)
+    seen = [why]
+    for _ in range(CLASH_TRIES):
+        if _STOP.is_set():
+            return "skip:stopped", ["the run was stopped by a signal"], {}
+        child = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _CHILDREN.append(child)
+        try:
+            out, err = child.communicate()
+        finally:
+            _CHILDREN.remove(child)
+        res = None
+        for ln in out.decode("utf-8", "replace").splitlines():
+            if ln.startswith(CHILD_RESULT):
+                res = json.loads(ln[len(CHILD_RESULT):])
+            elif ln.startswith("# kept "):
+                print(ln)
+        if res is None:
+            return "fail", ["replay error: the fresh process for a runner pid clash ({}) gave no result: exit {}, {}".format(
+                why, child.returncode, err.decode("utf-8", "replace").strip()[-300:] or "no output")], {}
+        for k, v in (res.get("used") or {}).items():
+            rp.used[k] = rp.used.get(k, 0) + v
+        if res["state"] == "clash":
+            seen.append(res["diffs"][0] if res["diffs"] else "?")
+            continue
+        times = res.get("times") or {}
+        times["fresh"] = "replayed in a fresh process: " + why
+        return res["state"], res["diffs"], times
+    return "fail", ["the runner pid clashed in this process and in {} fresh ones: {}".format(
+        CLASH_TRIES, "; ".join(seen))], {}
+
+
+def child_record(a):
+    """--child-record PATH (fresh_replay's child): replay that one record with a Replayer of the
+    parent's lengths (--child-lens <plugin len>,<$FIX len>) and print its (state, diffs, times,
+    normalize rules used) on one CHILD-RESULT line."""
+    lens = [int(x) if x else None for x in (a.child_lens or ",").split(",")[:2]]
+    root = a.records = a.records or os.path.join(REPO, "tmp", "golden")
+    blobs = callrec.BlobStore(os.path.join(root, "blobs"))
+    rec = callrec.read_record(a.child_record)
+    rp = Replayer(a, lens[0], fix_len=lens[1] if len(lens) > 1 else None)
+    times = {}
+    try:
+        try:
+            state, diffs = rp.replay(a.child_record, rec, blobs, times)
+        except Exception as e:  # as run_records: a replay bug is a failure of that record
+            state, diffs = "fail", ["replay error: {!r}".format(e)]
+    finally:
+        rp.close()
+    print(CHILD_RESULT + json.dumps({"state": state, "diffs": diffs, "times": times, "used": rp.used}))
+    return 0
+
+
+def run_session(args):
+    """A session recording (raw captures): convert into a temp record set, then replay it."""
+    out = track(os.path.realpath(tempfile.mkdtemp(prefix="replay-session-")))
+    try:
+        conv = callrec.Converter(args.session, out)
+        n = 0
+        for p in callrec.raw_files(args.session):
+            rec = conv.convert(p)
+            # a session recording never leaves this machine: no user-path check
+            callrec.write_record(os.path.join(out, "records", "{:05d}.json".format(n)), rec, conv.blobs, paths=False)
+            n += 1
+        print("# session {}: {} calls".format(args.session, n))
+        args.records = out
+        return run_records(args)
+    finally:
+        remove_tree(out)
+
+
+class Args:
+    records = None
+    helper = None
+    plugin = None
+    reference = None
+    only = None
+    subs = None
+    strict = False
+    jobs = 1
+    keep = False
+    verbose = False
+    session = None
+    scenarios = None
+    helper_b = None
+    helper_kind = None
+    round = None
+    ported = None
+    rounds = None
+    all_os = False
+    cases = None
+    entry = None
+    shell = None
+    stub = None
+    test_entry = None
+    windows_routed = None
+    expect_target = None
+    check = False
+    list = False
+    no_match_length = False
+    fixtures_tmp = None
+    fake_hints = False
+    pid1_stand_in = False
+    child_record = None
+    child_lens = None
+    selftest = False
+    files = ()
+
+
+def parse(argv):
+    a = Args()
+    files = []
+    i = 0
+    while i < len(argv):
+        x = argv[i]
+        val = argv[i + 1] if i + 1 < len(argv) else None
+        if x == "--records":
+            a.records, i = os.path.abspath(val), i + 1
+        elif x == "--helper":
+            a.helper, i = val, i + 1
+        elif x == "--plugin":
+            a.plugin, i = os.path.abspath(val), i + 1
+        elif x == "--reference":
+            if val is None or not re.match(r"^(perl|none|cmd=\S.*)$", val):
+                die("--reference is perl, none or cmd=<argv prefix>")
+            a.reference, i = val, i + 1
+        elif x == "--only":
+            a.only, i = val, i + 1
+        elif x == "--subs":
+            names = [n for n in re.split(r"[,\s]+", val or "") if n]
+            if not names or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", n) for n in names):
+                die("--subs is a list of helper command names (begin,hook,status), split on commas or spaces")
+            a.subs, i = names, i + 1
+        elif x == "--strict":
+            a.strict = True
+        elif x == "--jobs":
+            a.jobs, i = int(val), i + 1
+        elif x == "--session":
+            a.session, i = os.path.abspath(val), i + 1
+        elif x == "--entry":
+            a.entry, i = os.path.abspath(val), i + 1
+        elif x == "--shell":
+            a.shell, i = val, i + 1
+        elif x == "--stub":
+            a.stub, i = os.path.abspath(val), i + 1
+        elif x == "--test-entry":
+            a.test_entry, i = os.path.abspath(val), i + 1
+        elif x == "--windows-routed":
+            if val not in ("0", "1"):
+                die("--windows-routed is 0 or 1")
+            a.windows_routed, i = int(val), i + 1
+        elif x == "--routing":    # accepted and ignored for one round (usage text)
+            if val is None:
+                die("--routing needs a value (it is ignored)")
+            i += 1
+        elif x == "--expect-target":
+            if not val or not re.match(r"^[a-z]+-(amd64|arm64)$", val):
+                die("--expect-target is <os>-<arch>, for example windows-arm64")
+            a.expect_target, i = val, i + 1
+        elif x == "--check":
+            a.check = True
+        elif x == "--list":
+            a.list = True
+        elif x == "--scenarios":
+            a.scenarios = True
+        elif x == "--helper-b":
+            a.helper_b, i = val, i + 1
+        elif x == "--helper-kind":
+            if val not in ("perl", "native"):
+                die("--helper-kind is perl or native")
+            a.helper_kind, i = val, i + 1
+        elif x == "--round":
+            if not val or not re.match(r"^(R0a|R0b|R[1-9][0-9]*|RW)$", val):
+                die("--round is a round of the port: R0a, R0b, R1, R2, ... or RW")
+            a.round, i = val, i + 1
+        elif x == "--ported":
+            import scenarios
+            names = [n for n in re.split(r"[,\s]+", val or "") if n]
+            if not names or any(n not in scenarios.SUBCOMMANDS for n in names):
+                die("--ported is a list of the helper's subcommands (save-copy,checkpoint), split on commas or "
+                    "spaces; unknown: {}".format(", ".join(n for n in names if n not in scenarios.SUBCOMMANDS) or "none given"))
+            a.ported, i = names, i + 1
+        elif x == "--rounds":
+            a.rounds, i = int(val), i + 1
+        elif x == "--all-os":
+            a.all_os = True
+        elif x == "--cases":
+            a.cases = True
+        elif x == "--keep":
+            a.keep = True
+        elif x == "--no-match-length":
+            a.no_match_length = True
+        elif x == "--fixtures-tmp":
+            if not val:
+                die("--fixtures-tmp needs a folder (where the copy of the recording's fixture tree goes)")
+            a.fixtures_tmp, i = os.path.abspath(val), i + 1
+        elif x == "--fake-hints":
+            a.fake_hints = True
+        elif x == "--pid1-stand-in":
+            a.pid1_stand_in = True
+        elif x == "--selftest":
+            a.selftest = True
+        elif x == "--child-record":     # internal: fresh_replay's child (one record, a result line)
+            a.child_record, i = os.path.abspath(val), i + 1
+        elif x == "--child-lens":
+            a.child_lens, i = val, i + 1
+        elif x == "-v":
+            a.verbose = True
+        elif x.startswith("-"):
+            die("unknown argument " + x + "\n" + __doc__)
+        else:
+            files.append(os.path.abspath(x))
+        i += 1
+    a.files = files
+    for h in (a.helper, a.helper_b):
+        if h is not None and not re.match(r"^(perl|native|cmd=\S.*)$", h):
+            die("--helper and --helper-b are perl, native or cmd=<argv prefix>")
+    # an option the chosen mode would not use is refused, not ignored: a user who thinks they
+    # filtered or turned on strict mode would get neither
+    if a.subs and (a.scenarios or a.cases):
+        die("--subs keeps records of a record replay (--records, --session, --selftest), not of --scenarios or --cases")
+    if a.round and (a.cases or a.selftest):
+        die("--round runs the scenarios of a round (--scenarios) or keeps the records a round's build ports "
+            "(--records, --session); not for --cases or --selftest")
+    if a.ported is not None and not a.scenarios:
+        die("--ported says what a native build must port, for --scenarios")
+    if a.ported is not None and ((a.helper or "perl") == "perl" or a.helper_kind == "perl"):
+        die("--ported is for a native helper (--helper native, or cmd= with --helper-kind native)")
+    if a.fixtures_tmp and (a.scenarios or a.cases or a.session or a.selftest):
+        die("--fixtures-tmp says where a record replay (--records) writes the recording's fixture copy; "
+            "not for --scenarios, --cases, --session or --selftest")
+    # the folder this replay writes the fixture copy in, which a replayed call may name (its $FIX
+    # is read-only to the home rule): never a link, a real home, a folder in a real .claude or
+    # .config, or one above a real home (isolate.work_base_problems; run.pl --repo-tmp's twin)
+    why = isolate.work_base_problems(a.fixtures_tmp) if a.fixtures_tmp else []
+    if why:
+        die("--fixtures-tmp refused: " + "; ".join(why))
+    if a.strict and not a.cases:
+        die("--strict is a --cases option (a case or step NOT RUN for another reason than a platform tag fails)")
+    if a.helper_kind is not None and not (a.helper or "").startswith("cmd=") and a.helper_kind != (a.helper or "perl"):
+        die("--helper-kind {} with --helper {}: --helper-kind says what a cmd= helper runs".format(
+            a.helper_kind, a.helper or "perl"))
+    return a
+
+
+def selftest(a):
+    """The fake passes; a changed reply and a string-to-number flip are caught."""
+    me = os.path.abspath(__file__)
+    fake = os.path.join(REPO, "tests", "golden", "fake-helper")
+    base = [sys.executable, me, "--records", a.records or os.path.join(REPO, "tmp", "golden"), "--fake-hints"]
+    if a.only:
+        base += ["--only", a.only]
+    if a.subs:
+        base += ["--subs", ",".join(a.subs)]
+    base += ["--jobs", str(a.jobs)]
+    bad = []
+    for mode, want_rc, want in ((None, 0, r"^REPLAY: PASS"), ("reply", 1, r"^FAIL .+?: stdout: "),
+                                ("type", 1, r"^FAIL .+?: stdout: JSON type \$\.\S+: string vs number")):
+        # -B -I: the fake must not leave a bytecode cache under the call's HOME (macOS python does)
+        cmd = "cmd={} -B -I {}".format(sys.executable, fake) + (" --mutate " + mode if mode else "")
+        print("# fake {}: replaying...".format(mode or "plain"))
+        # a child of its own (it gets this run's signal and removes its own temp folders)
+        child = subprocess.Popen(base + ["--helper", cmd], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        _CHILDREN.append(child)
+        out, err = child.communicate()
+        _CHILDREN.remove(child)
+        r = subprocess.CompletedProcess(child.args, child.returncode, out, err)
+        tail = [ln for ln in r.stdout.splitlines() if ln.startswith(("REPLAY", "FAIL"))]
+        ok = r.returncode == want_rc and any(re.search(want, ln) for ln in tail)
+        print("{} fake {}: exit {} ({})".format("ok" if ok else "NOT OK", mode or "plain", r.returncode,
+                                               (tail[-1] if tail else r.stderr.strip()[-300:])))
+        if mode and ok:
+            print("   caught: " + next(ln for ln in tail if re.search(want, ln))[:200])
+        if not ok:
+            bad.append(mode or "plain")
+            print("\n".join(tail[:10]))
+    print("SELFTEST: " + ("PASS" if not bad else "FAIL ({})".format(", ".join(bad))))
+    return 1 if bad else 0
+
+
+def away_from_short_pid(floor=1000):
+    """$RUNNER_PID is this process's pid, and the runner rule masks it as a whole word only from 4
+    digits on (a shorter number stands for it only after `pid:`, `pid-exit:` or `pid=`, where a
+    recorder in a container or a wrapped pid counter left one). A replay that starts below that
+    (the macOS counter wraps at 99999, so a lone replay can get a 3-digit pid, which a record's
+    $TMP/procs and load record names can hold bare) would fail records for its own pid. On unix, such a
+    process forks until a child's pid is at least `floor`; the child goes on as the replay
+    (None), and the parent forwards SIGINT, SIGTERM and SIGHUP to it and returns its exit code.
+    Children below the floor end at once. Elsewhere, or at or above the floor: None."""
+    if os.name != "posix" or os.getpid() >= floor:
+        return None
+    child = None
+    for _ in range(200000):
+        pid = os.fork()
+        if pid == 0:
+            if os.getpid() >= floor:
+                return None
+            os._exit(0)
+        if pid >= floor:
+            child = pid
+            break
+        os.waitpid(pid, 0)
+    if child is None:
+        return None
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), lambda sig, _f: os.kill(child, sig))
+    while True:
+        try:
+            _, st = os.waitpid(child, 0)
+            break
+        except InterruptedError:
+            continue
+    code = os.waitstatus_to_exitcode(st)
+    return 128 - code if code < 0 else code
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    code = away_from_short_pid()
+    if code is not None:
+        return code
+    install_cleanup()
+    a = parse(argv)
+    if a.selftest:
+        return selftest(a)
+    if a.scenarios:
+        import scenarios
+        return scenarios.main(a, REPO)
+    if a.cases:
+        import launcher_cases
+        return launcher_cases.main(a, REPO)
+    if a.child_record:
+        return child_record(a)
+    if a.session:
+        return run_session(a)
+    return run_records(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

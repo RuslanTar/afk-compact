@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-10-inner-repo",
+ "tmp_base": "repo",
+ "note": "AT-RN-10's inner case, run with a --repo-tmp outside the checkout in a stand-in home: a setup git step (GIT_CEILING_DIRECTORIES is that folder's real path) and a step that names that folder ($TMP/../..) both pass the real-home rule",
+ "steps": [
+  {"setup": [{"repo": {"branch": "main", "commits": [{"files": {"a.txt": "a\n"}, "msg": "seed"}]}, "at": "$TMP/r"}]},
+  {"exec": ["/bin/test", "-d", "$TMP/r/.git"], "expect": {"exit": 0}},
+  {"exec": ["/bin/test", "-d", "$TMP/../.."], "expect": {"exit": 0}}
+ ]
+}

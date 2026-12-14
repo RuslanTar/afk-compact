@@ -1,0 +1,141 @@
+{
+ "id": "lock-holder-killed",
+ "note": "a holder takes seq.lock (the OS lock and its owner record with its own pid and start time) and is killed (KILL; TerminateProcess on Windows) 400 ms later while a save-copy waits for it: the save takes the lock over within its wait, writes one lock_stale row with reason dead and saves c1. The holder is the runner's stand-in: the helper has no seam that pauses it inside lock::with (lock-helper-killed kills a real helper there). On Windows the OS releases a dead holder's lock after a delay that depends on the system (W-LOCK-3), so there the save may also refuse with lock-timeout (expect_on.windows). It needs a helper that sees the stand-in's hold (stand-in-hold): Git Bash's MSYS Perl sees neither its LockFileEx lock (P-W7) nor its Windows pid (S6) and takes the lock at once, so pass or fail there was a race with the 400 ms kill (on Windows the save ended after 234 to 305 ms); it is NOT RUN under an MSYS Perl until R1's W-LOCK-4 (b) rule makes Perl wait on an impl native-win record. Every PASS line gives the delay from the kill to the save's end",
+ "covers": [
+  "W-LOCK-1",
+  "W-LOCK-3"
+ ],
+ "needs": [
+  "stand-in-hold"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  }
+ ],
+ "rounds": 2,
+ "callers": [
+  {
+   "name": "holder",
+   "hold": {
+    "lock": "$WATCH/$SID/seq.lock",
+    "record": {
+     "sid": "$SID",
+     "actor": "main"
+    }
+   },
+   "kill_after_ms": 400
+  },
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "start_ms": 100
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "holder": {
+    "killed": true
+   },
+   "save": {
+    "stdout_re": "^Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c1-c10000\\.md$",
+    "min_ms": 250
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/*_c1-c10000.md",
+    "count": 1
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 1,
+    "fields": {
+     "lock": "seq.lock",
+     "reason": "dead"
+    }
+   },
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 1,
+    "fields": {
+     "result": "saved"
+    }
+   }
+  ],
+  "lock_released": "$WATCH/$SID/seq.lock"
+ },
+ "report_delay": {
+  "from_kill": "holder",
+  "to_end": "save"
+ },
+ "expect_on": {
+  "windows": {
+   "exit": [
+    0,
+    3
+   ],
+   "callers": {
+    "holder": {
+     "killed": true
+    },
+    "save": {
+     "stdout_re": "^(Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c1-c10000\\.md|REFUSED: lock-timeout)$",
+     "min_ms": 250
+    }
+   },
+   "files": [
+    {
+     "path": "$ROOT/work/general/compact/*_c1-c10000.md",
+     "max": 1
+    }
+   ],
+   "rows": [
+    {
+     "file": "$WATCH/$SID.classic.jsonl",
+     "ev": "lock_stale",
+     "max": 1
+    },
+    {
+     "file": "$WATCH/$SID.classic.jsonl",
+     "ev": "lock_stale",
+     "max": 1,
+     "fields": {
+      "lock": "seq.lock",
+      "reason": "dead"
+     }
+    },
+    {
+     "file": "$WATCH/$SID.classic.jsonl",
+     "ev": "copy",
+     "count": 1
+    }
+   ]
+  }
+ }
+}

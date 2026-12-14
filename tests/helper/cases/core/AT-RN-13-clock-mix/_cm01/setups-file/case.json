@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-setups-file",
+ "note": "run by AT-RN-13 only: the mtime_ago_s write is in a setups/ file the case runs (fixture_setup): refused, the file named",
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"fixture_setup": "cm-old.json"}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

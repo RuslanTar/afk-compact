@@ -1,0 +1,26 @@
+{
+ "id": "perl-not-from-path",
+ "spec": [
+  "PERL-2"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "proposed: a perl.exe on PATH that is not Git Bash's is never used: the helper-missing path runs instead",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "path",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-runtime\n"
+   }
+  }
+ ]
+}

@@ -34,40 +34,40 @@
      "write" : "$TMP/proc/$RUNNER_PID/stat"
     },
     {
-     "text" : "12044 $RUNNER_PID\n12045 $RUNNER_PID\n",
+     "text" : "$FOREIGN_PID{12044} $RUNNER_PID\n$FOREIGN_PID{12045} $RUNNER_PID\n",
      "write" : "$TMP/winpids"
     },
     {
-     "text" : "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n      772       1     772      12044  pty0      197609 09:00:00 /c/Users/u/.local/bin/claude\n  4216496       0       0      22192  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216497       0       0      22193  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216498       0       0      22194  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n",
+     "text" : "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n      772       1     772      $FOREIGN_PID{12044}  pty0      197609 09:00:00 /c/Users/u/.local/bin/claude\n  4216496       0       0      $FOREIGN_PID{22192}  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216497       0       0      $FOREIGN_PID{22193}  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216498       0       0      $FOREIGN_PID{22194}  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n",
      "write" : "$TMP/psw"
     },
     {
-     "text" : "885 841 /usr/bin/bash\n841 1 /usr/bin/bash\n",
+     "text" : "$FOREIGN_PID{885} $FOREIGN_PID{841} /usr/bin/bash\n$FOREIGN_PID{841} 1 /usr/bin/bash\n",
      "write" : "$TMP/ptable"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":22192,\"pid_lstart\":null,\"session_id\":\"a9a9a9a9-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/22192-0.live-a9a9a9a9.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{22192},\"pid_lstart\":null,\"session_id\":\"a9a9a9a9-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22192}-0.live-a9a9a9a9.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":33333,\"pid_lstart\":null,\"session_id\":\"a8a8a8a8-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/33333-0.live-a8a8a8a8.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{33333},\"pid_lstart\":null,\"session_id\":\"a8a8a8a8-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{33333}-0.live-a8a8a8a8.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":33334,\"pid_lstart\":null,\"session_id\":\"a7a7a7a7-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/33334-0.live-a7a7a7a7.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{33334},\"pid_lstart\":null,\"session_id\":\"a7a7a7a7-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{33334}-0.live-a7a7a7a7.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":12044,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"$SID\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:50:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/12044-1792573200.live-$SID8.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{12044},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"$SID\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:50:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{12044}-1792573200.live-$SID8.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":22193,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"a6a6a6a6-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/22193-1792573200.live-a6a6a6a6.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{22193},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"a6a6a6a6-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22193}-1792573200.live-a6a6a6a6.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":22194,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"a9a9a9a9-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T11:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/22194-1792573200.live-a9a9a9a9.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{22194},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"a9a9a9a9-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T11:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22194}-1792573200.live-a9a9a9a9.json"
     }
    ]
   },
@@ -174,10 +174,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -186,14 +186,14 @@
    "expect" : {
     "exit" : 0,
     "stdout_has" : [
-     "^handoff session live in another process: pid 22192$",
-     "^handoff session live in another process: pid 22194$",
-     "^live session: a9a9a9a9 pid 22192 on this checkout$",
-     "^live session: a6a6a6a6 pid 22193 on this checkout$"
+     "^handoff session live in another process: pid $FOREIGN_PID{22192}$",
+     "^handoff session live in another process: pid $FOREIGN_PID{22194}$",
+     "^live session: a9a9a9a9 pid $FOREIGN_PID{22192} on this checkout$",
+     "^live session: a6a6a6a6 pid $FOREIGN_PID{22193} on this checkout$"
     ],
     "stdout_lacks" : [
      "^live session: a8a8a8a8",
-     "pid 33333"
+     "pid $FOREIGN_PID{33333}"
     ]
    },
    "name" : "(1) this session measures P's handoff: P is live (alive-unknown), and so is Q (alive-unknown, start recorded); G is not"
@@ -207,10 +207,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "22192",
+    "CLAUDE_PID" : "$FOREIGN_PID{22192}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -219,10 +219,10 @@
    "expect" : {
     "exit" : 0,
     "stdout_has" : [
-     "^handoff session live in another process: pid 22194$"
+     "^handoff session live in another process: pid $FOREIGN_PID{22194}$"
     ],
     "stdout_lacks" : [
-     "^handoff session live in another process: pid 22192$",
+     "^handoff session live in another process: pid $FOREIGN_PID{22192}$",
      "^live session: a9a9a9a9"
     ]
    },
@@ -239,10 +239,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -251,9 +251,9 @@
    "expect" : {
     "exit" : 0,
     "json" : {
-     "ownership.live_peers.0.pid" : 22192,
+     "ownership.live_peers.0.pid" : "$FOREIGN_PID{22192}",
      "ownership.live_peers.0.sid8" : "a9a9a9a9",
-     "ownership.live_peers.1.pid" : 22193,
+     "ownership.live_peers.1.pid" : "$FOREIGN_PID{22193}",
      "ownership.live_peers.1.sid8" : "a6a6a6a6",
      "ownership.repin.held_by" : "a9a9a9a9",
      "ownership.repin.result" : "refused"
@@ -272,10 +272,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -301,10 +301,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -327,10 +327,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -357,10 +357,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "22192",
+    "CLAUDE_PID" : "$FOREIGN_PID{22192}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -382,10 +382,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "33335",
+    "CLAUDE_PID" : "$FOREIGN_PID{33335}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",

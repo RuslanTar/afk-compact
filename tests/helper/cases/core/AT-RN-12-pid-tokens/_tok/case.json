@@ -1,0 +1,36 @@
+{
+ "id": "AT-RN-12-inner-tok",
+ "note": "WIN-ID-01's PowerShell shape whose foreign pid token wants the runner's own pid: @RUN_PID@ (the outer step's runner_child as_pid puts the child run's pid there), beside tokens that want its two neighbours. Every token of the case moves by one offset, so their order and gaps stay (the outer step reads the -v lines). The token's value is another number, so the walk takes that pid alive-unknown, its start null. Read as the runner's own number, the PowerShell pid would be the runner's stand-in /proc entry, with a start (a runner running as pid 22192 would fail WIN-ID-01, -07 and -09). Its other pids (the Git Bash claude's winpid and MSYS pid, the bash parents) are tokens 40 to 70 above the child's pid, and the rest of its text holds no number a pid could be (a date or clock time is none, the ps -W UID is 0), so no child pid makes the case collide with its own numbers",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "env": {
+  "STORE_TEST_CLAUDE_PID": null,
+  "STORE_TEST_OS": "msys",
+  "STORE_TEST_PROC_ROOT": "$TMP/proc",
+  "STORE_TEST_WINPIDS": "$TMP/winpids",
+  "STORE_TEST_PS_W": "$TMP/psw",
+  "STORE_TEST_PPID": "$FOREIGN_PID{@RUN_PID+50@}",
+  "STORE_TEST_PROC": "$TMP/ptable"
+ },
+ "steps": [
+  {
+   "name": "Git Bash shape (control): the winpid maps to the runner's stand-in /proc entry, whose start the walk takes",
+   "setup": [
+    {"write": "$TMP/proc/stat", "text": "cpu 0\nbtime 1792573200\n"},
+    {"write": "$TMP/proc/$RUNNER_PID/stat", "text": "$RUNNER_PID (claude) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"},
+    {"write": "$TMP/winpids", "text": "$FOREIGN_PID{@RUN_PID+40@} $RUNNER_PID\n"},
+    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  $FOREIGN_PID{@RUN_PID+70@}       1     $FOREIGN_PID{@RUN_PID+70@}      $FOREIGN_PID{@RUN_PID+40@}  pty0      0 09:00:00 /c/Users/u/.local/bin/claude\n  4216496       0       0      $FOREIGN_PID{@RUN_PID@}  ?         0 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n"},
+    {"write": "$TMP/ptable", "text": "$FOREIGN_PID{@RUN_PID+50@} $FOREIGN_PID{@RUN_PID+60@} /usr/bin/bash\n$FOREIGN_PID{@RUN_PID+60@} 1 /usr/bin/bash\n"},
+    {"write": "$TMP/neighbours", "text": "$FOREIGN_PID{@RUN_PID-1@} $FOREIGN_PID{@RUN_PID+1@}\n"}
+   ],
+   "env": {"CLAUDE_PID": "$FOREIGN_PID{@RUN_PID+40@}"},
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "json": {"pid": "$FOREIGN_PID{@RUN_PID+40@}", "pid_lstart": "Wed Oct 21 09:00:00 2026"}}},
+  {
+   "name": "PowerShell shape, the token that wants the runner's number: alive-unknown, its start null",
+   "env": {"CLAUDE_PID": "$FOREIGN_PID{@RUN_PID@}"},
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "stdout_has": ["\\A\\{\"pid\":$FOREIGN_PID{@RUN_PID@},\"pid_lstart\":null,"],
+              "stdout_lacks": ["\\A\\{\"pid\":$RUNNER_PID,"]}}
+ ]
+}

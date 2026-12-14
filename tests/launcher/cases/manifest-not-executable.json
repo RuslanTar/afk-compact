@@ -1,0 +1,33 @@
+{
+ "id": "manifest-not-executable",
+ "spec": [
+  "MAN-2"
+ ],
+ "tags": [
+  "sh",
+  "unix"
+ ],
+ "note": "an exe line naming a file without the execute bit gives not-executable",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub"
+   ],
+   "native": {
+    "stub": "stub",
+    "stub:mode": "0644"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native not-executable\n"
+   }
+  }
+ ]
+}

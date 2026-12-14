@@ -1,0 +1,1066 @@
+#!/usr/bin/perl
+# tools/regex-spans-gen: Perl's match spans, in bytes, for every spec pattern (the helper
+# port's regex span goldens).
+#
+# Usage:
+#   tools/regex-spans-gen --write [--out DIR]   write tests/vectors/regex-spans/*.jsonl (or the same
+#                                               files under DIR; the repo is not written)
+#   tools/regex-spans-gen --check               regenerate in memory and compare byte for byte with
+#                                               tests/vectors/regex-spans; assert the pattern count
+#                                               and the coverage; exit 1 on any problem
+#
+# Dev only: it loads plugin/helper/lib and reads the patterns the way spec.pm does
+# (jsonc::decode of plugin/assets/handoff-spec.json, then qr/$src/ with no flags). That is one of
+# the helper's readings only: skills::spec holds every string as characters (and outward_classes
+# adds /i), watch::spec holds every string as bytes (and classes() adds /m). The goldens do not
+# pin those; README "Readers" lists each pattern's sites, and the choice is an open question
+# (T12-Q1). A spec pattern is a string under a key named `re`, `*_re` or `*regex` (the rule that
+# counted 63). Each pattern runs over the corpus of its class (the secret
+# corpus of tests/fixtures plus written lines, and one written corpus per other class), over
+# edits of one matching input per pattern (trailing \n, CRLF, VT, non-ASCII digits and letters,
+# Latin-1 and invalid UTF-8, bytes 0x80-0xFF, a long line) and over edge inputs every pattern
+# gets (empty input, all 256 bytes, invalid UTF-8, forms only Perl decodes, long lines).
+# tests/vectors/regex-spans/README.md holds the file format.
+#
+# Each match is Perl's `while ($s =~ /$re/g)`: the whole match and every group as byte offsets
+# [start, end] into the input (null for a group that took no part). An input with no byte
+# >= 0x80, or one that is not UTF-8, is matched once (mode `both`); a UTF-8 input is matched as
+# bytes (mode `bytes`, the evidence path) and as util::text() gives it (mode `text`, characters;
+# offsets mapped back to bytes).
+#
+# Checks: exactly 74 patterns (acceptance 1: the 63 of the first spec, the 10 0.1.11's spec adds and 0.1.16's standing_words_re); each pattern has a line with a match and a line
+# without one (acceptance 2); no written input holds a whole secret-shaped value or a home or temp
+# folder path (inputs are stored in parts, as tests/fixtures/secrets/corpus.json stores its
+# fragments); the brand is written as the stand-in word `plugin`, so a rename changes no file;
+# every helper line citation of the README is held by its "Line anchors" list (CITE, below).
+use strict;
+use warnings;
+use File::Basename ();
+use Cwd ();
+
+my $REPO;
+BEGIN { $REPO = Cwd::abs_path(File::Basename::dirname(Cwd::abs_path(__FILE__)) . '/..') }
+use lib "$REPO/plugin/helper/lib";
+require "util.pm";
+require "jsonc.pm";
+require "sha.pm";
+require "ctx.pm";
+require "spec.pm";
+
+$SIG{__WARN__} = sub { print STDERR "regex-spans-gen: warning: $_[0]"; exit 2 };
+$ENV{LC_ALL} = 'C';
+
+ctx::init("$REPO/plugin/helper");
+my $BRAND = ctx::brand();
+my $STAND_IN = 'plugin';          # the brand inside patterns and inputs (README "Brand")
+my $SDIR = "$REPO/tests/vectors/regex-spans";
+my $FIX = "$REPO/tests/fixtures";
+my $PATTERNS_WANT = 74;           # acceptance 1 (63 first; 0.1.11's spec adds 10; 0.1.16 adds standing_words_re)
+my $MAX_MATCHES = 1000;           # per line; more means an input to shorten
+my $PAD = 'lorem ipsum ';         # the long-line padding unit
+my $PAD_N = 5462;                 # 65,544 bytes on each side
+
+# The classes of the corpus rule, in file order. A pattern id is matched against each list in
+# turn; a pattern no list names is a problem (a new spec key needs its class here). The rule's
+# fourth class also names "wait markers": read as wait.exit_markers, which are in `marker`; the
+# `marker:` form of wait.cond_res is not under the key rule (README "Not counted").
+my @CLASSES = (
+    [secret => 'secret rules', qr/\Asecret_rules\./],
+    [marker => 'marker, sentinel, instr, fold-line and exit markers',
+     qr/\A(?:marker_re|sentinel_re|instr_marker_re|fold_line_re|wait\.exit_markers\.[^.]+)\z/],
+    [class  => 'clutter, outward, private-path and prod classes',
+     qr/\A(?:clutter_classes|outward_classes|private_path_classes|prod_classes)\./],
+    [time   => 'time_re, lanes and receipts',
+     qr/\A(?:time_re|time_legacy_re|lane_re|lane_adopt_re|receipts\.[^.]+)\z/],
+    [ledger => 'the other handoff-body patterns (not named in rule 4): acuity, claim tags, id ranges, question fields, in-flight rows, carry tags',
+     qr/\A(?:acuity_re|claim_tags\.[^.]+|id_range_re|question_owners_re|question_status_re|inflight_compact_row_re|more_handoff_re|more_compaction_re|carry\.tag_re)\z/],
+    # 0.1.x (merged with 0.1.11): the command risk classes and the approval lines of a handoff;
+    # 0.1.16: the words that make a user's approval standing (standing_words_re)
+    [risk   => 'risk classes, approvals, standing words, read-only and test-build commands, protected branches (0.1.x)',
+     qr/\A(?:risk_classes\.[^.]+|approval_re|approval_context_re|standing_words_re|readonly_cmd_re|test_build_re|protected_branch_re)\z/],
+);
+my @CLASS_NAMES = map { $_->[0] } @CLASSES;
+
+# vectors_check.py LOCAL: a home or temp folder of a unix machine (never written in an input)
+my $LOCAL = qr{(?<![A-Za-z]:)/Users/|/home/|/var/folders/|/private/tmp/|~/\.claude};
+
+# ---------------------------------------------------------------- helpers
+
+sub fail { print STDERR "regex-spans-gen: $_[0]\n"; exit 2 }
+
+sub raw {
+    my ($p) = @_;
+    my $r = util::read_file($p);
+    fail("cannot read $p") unless defined $r;
+    return $r;
+}
+
+# u(characters) -> UTF-8 bytes (a character below 0x100 too: it is upgraded first)
+sub u { my ($s) = @_; utf8::upgrade($s); utf8::encode($s); return $s }
+
+# Well-formed UTF-8 (RFC 3629: no surrogates, nothing past U+10FFFF, no overlong form).
+my $UCHAR = qr/[\x00-\x7f]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}
+               |\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}/x;
+
+sub tf { return $_[0] ? jsonc::true() : jsonc::false() }
+
+# ---------------------------------------------------------------- the patterns
+
+# Every string under a key named re, *_re or *regex, in key order (arrays in index order).
+sub walk {
+    my ($v, $path, $inre, $out) = @_;
+    if (ref $v eq 'HASH') {
+        for my $k (sort keys %$v) {
+            walk($v->{$k}, [@$path, $k], ($inre || $k =~ /\A(?:re|.*_re|.*regex)\z/) ? 1 : 0, $out);
+        }
+    } elsif (ref $v eq 'ARRAY') {
+        walk($v->[$_], [@$path, $_], $inre, $out) for 0 .. $#$v;
+    } elsif (defined $v && !ref $v && $inre) {
+        push @$out, [$path, $v];
+    }
+}
+
+sub patterns {
+    my (@problems, @p, %seen);
+    my $spec = spec::load();
+    my @found;
+    walk($spec, [], 0, \@found);
+    for my $f (@found) {
+        my ($path, $src) = @$f;
+        # an entry of a list with an `id` is named <list>.<id>: secret_rules.pem
+        my ($id, $name);
+        if (@$path >= 3 && $path->[-2] =~ /\A[0-9]+\z/) {
+            my $node = $spec;
+            $node = ref $node eq 'HASH' ? $node->{$_} : $node->[$_] for @$path[0 .. $#$path - 1];
+            $name = $node->{id} if ref $node eq 'HASH' && defined $node->{id} && !ref $node->{id};
+        }
+        $id = defined $name ? join('.', @$path[0 .. $#$path - 2], $name) : join('.', @$path);
+        push @problems, "PATTERN $id: the id is not unique" if $seen{$id}++;
+        my ($class) = map { $_->[0] } grep { $id =~ $_->[2] } @CLASSES;
+        push @problems, "PATTERN $id: no class in tools/regex-spans-gen \@CLASSES" unless defined $class;
+        # as spec.pm compiles it
+        my $re = eval { qr/$src/ };
+        if (!$re) { push @problems, "PATTERN $id: does not compile"; next }
+        if (@$path == 1) {
+            my $s = eval { spec::re($path->[0]) };
+            push @problems, "PATTERN $id: spec::re() compiles another pattern" unless $s && "$s" eq "$re";
+        }
+        if ($path->[0] eq 'secret_rules') {
+            my ($r) = grep { $_->{id} eq ($name // '') } @{ spec::secret_rules() };
+            push @problems, "PATTERN $id: spec::secret_rules() compiles another pattern" unless $r && "$r->{re}" eq "$re";
+        }
+        push @problems, "PATTERN $id: holds the stand-in word '$STAND_IN', so the brand cannot be written as it"
+            if index($src, $STAND_IN) >= 0;
+        (my $sub = $src) =~ s/\Q$BRAND\E/$STAND_IN/g;
+        my $rx = eval { qr/$sub/ } or do { push @problems, "PATTERN $id: does not compile with the stand-in"; next };
+        my @feat;
+        push @feat, 'lookahead' if $src =~ /\(\?[=!]/;
+        push @feat, 'lookbehind' if $src =~ /\(\?<[=!]/;
+        push @feat, 'backref' if $src =~ /(?<!\\)(?:\\\\)*\\[1-9]/;
+        push @p, { id => $id, path => join('.', @$path), name => $name, class => $class // '-', src => $sub,
+                   chars => utf8::is_utf8($src) ? 1 : 0, rx => $rx, features => \@feat };
+    }
+    push @problems, sprintf('COUNT patterns: %d, want %d', scalar @p, $PATTERNS_WANT) if @p != $PATTERNS_WANT;
+    return (\@p, \@problems);
+}
+
+# ---------------------------------------------------------------- the inputs
+
+# An input: {id, class (a class name or "edge"), from, seg => [[lit, bytes] | [rep, bytes, n]]}.
+sub lit { return ['lit', $_[0]] }
+sub rep { return ['rep', $_[0], $_[1]] }
+sub bytes_of { return join '', map { $_->[0] eq 'lit' ? $_->[1] : $_->[1] x $_->[2] } @{ $_[0]{seg} } }
+
+my $M = "\x{27EA}";   # the marker brackets
+my $E = "\x{27EB}";
+
+# Written corpora, one per class: [name, bytes]. Lines are what the helper reads: a handoff or
+# summary line, a log or bash line, a receipt; matching and near-miss forms side by side.
+my %WRITTEN = (
+    secret => [
+        ['github-pat', 'token github_pat_' . ('A1b2C3d4E5' x 5) . '_x9 used'],
+        ['github-pat-short', 'github_pat_' . ('A1b2C3d4E5' x 4)],
+        ['npm-token', 'npm_' . ('Ab1Cd2Ef3G' x 3) . 'h4Ij5K'],
+        ['npm-token-37', 'npm_' . ('Ab1Cd2Ef3G' x 3) . 'h4Ij5Kl'],
+        ['aws-asia', 'id=ASIA' . 'Q7RT2MXZ4KLP9WEB'],
+        ['aws-17', 'AKIA' . 'Q7RT2MXZ4KLP9WEBX'],
+        ['aws-lower', 'akia' . 'q7rt2mxz4klp9web'],
+        ['github-oauth', 'gho_' . ('Zx9Yw8Vu7T' x 4)],
+        ['stripe-test', 'sk_test_' . ('Ab1Cd2Ef3G' x 3)],
+        ['jwt-two-parts', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0'],
+        ['basic-short', 'Authorization: Basic dXNlcjpwYXNz'],
+        ['bearer-tab', "Authorization: Bearer\t" . ('Ab1Cd2Ef3G' x 2) . '=='],
+        ['url-ssh', 'git clone ssh://deploy:' . 'Hunter2Hunter2@git.example.com/repo.git'],
+        ['url-no-scheme-char', '://user:' . 'pass@host'],
+        ['kv-quoted', '"password": "' . 'Correct-Horse-9"'],
+        ['kv-short', 'secret=abc12'],
+        ['kv-upper', 'API_KEY=' . 'Zx9Yw8Vu7T6s'],
+        ['kv-colon-space', 'token :  ' . 'Zx9Yw8Vu7T6s'],
+        ['kv-utf8-value', "password=\x{43f}\x{430}\x{440}"],
+        ['kv-utf8-long', "password=\x{43f}\x{430}\x{440}\x{43e}\x{43b}\x{44c}"],
+        ['kv-nel', "password=abc\x{85}defghi"],
+        ['kv-nbsp', "token=\x{a0}Zx9Yw8Vu7T6s"],
+        ['cloud-40-start', 'aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7m tail'],
+        ['cloud-46', 'x aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7mZy8xW6 y'],
+        ['cloud-then-eq', 'x aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7m= y'],
+        ['cloud-two-runs', 'aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7m Zy8xW6vU4tS2rQ0pO8nM6lK4jI2hG0fE8dC6bA4'],
+        ['cloud-glued', 'keyaB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7m'],
+        ['entropy-low', 'x ' . ('ab' x 20) . 'A1 y'],
+        ['entropy-padded', 'blob ' . 'Qw3Er5Ty7Ui9Op1As3Df5Gh7Jk9Lz1Xc3Vb5Nm7Qw3Er5' . '== end'],
+        ['entropy-201', 'x ' . ('a' x 201) . 'B1' . ('c' x 10) . ' y'],
+        ['pem-unterminated', "-----BEGIN RSA PRIVATE " . "KEY-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\nKUpRKfFLfRYC9AIKjbJTWit+CqvjWYzvQwECAwEAAQ"],
+        ['pem-nested', "-----BEGIN CERTIFICATE-----\nabc\n-----BEGIN CERTIFICATE-----\ndef\n-----END CERTIFICATE-----"],
+        ['pem-mismatch', "-----BEGIN RSA PRIVATE " . "KEY-----\nabc\n-----END EC PRIVATE KEY-----"],
+        ['pem-json-escaped', '{"key":"-----BEGIN EC PRIVATE ' . 'KEY-----\\nMHcCAQEEIBK5\\n-----END EC PRIVATE KEY-----\\n"}'],
+        ['pem-crlf', "-----BEGIN OPENSSH PRIVATE " . "KEY-----\r\nb3BlbnNzaC1rZXktdjEAAAAA\r\n-----END OPENSSH PRIVATE KEY-----\r\n"],
+        ['pem-headers', "-----BEGIN RSA PRIVATE " . "KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,3F17F5316E2BAC89\n\nMIIBOgIBAAJBAKj34\n"],
+        ['cookie-header', 'Cookie: theme=dark; sessionid=' . 'Zx9Yw8Vu7T6s5R4q'],
+        ['cookie-short', 'Cookie: a=b'],
+        ['cookie-json', '"set-cookie": ["sid=' . 'Zx9Yw8Vu7T6s5R4q; Path=/; HttpOnly"]'],
+        ['slack-short', 'xoxb-12345'],
+        ['openai-proj', 'sk-proj-' . ('Ab1Cd2Ef3G' x 2) . 'xyz'],
+        ['google-34', 'AIza' . ('Sy0Ab1Cd2E' x 3) . 'f3G4'],
+        ['gitlab-19', 'glpat-' . ('Ab1Cd2Ef3G' x 2)],
+        ['plain-prose', 'the build passed; nothing secret here'],
+    ],
+    marker => [
+        ['main', "${M}plugin v1 n=1a2b3c4d s=main$E"],
+        ['sub', "${M}plugin v1 n=5e6f7081 s=sub$E"],
+        ['manual', "${M}plugin v1 n=0badcafe s=manual$E"],
+        ['upper-hex', "${M}plugin v1 n=1A2B3C4D s=main$E"],
+        ['short-nonce', "${M}plugin v1 n=1a2b3c4 s=main$E"],
+        ['long-nonce', "${M}plugin v1 n=1a2b3c4d5 s=main$E"],
+        ['other-name', "${M}fixture-notes v1 n=1a2b3c4d s=main$E"],
+        ['v2', "${M}plugin v2 n=1a2b3c4d s=main$E"],
+        ['scope-other', "${M}plugin v1 n=1a2b3c4d s=mainx$E"],
+        ['ascii-brackets', '<<plugin v1 n=1a2b3c4d s=main>>'],
+        ['in-text', "Resume here ${M}plugin v1 n=1a2b3c4d s=sub$E then go"],
+        ['two-in-line', "${M}plugin v1 n=1a2b3c4d s=main$E${M}plugin v1 n=5e6f7081 s=sub$E"],
+        ['multiline', "# Title\n${M}plugin v1 n=1a2b3c4d s=main$E\nbody"],
+        ['trailing-space', "${M}plugin v1 n=1a2b3c4d s=main$E "],
+        ['leading-space', " ${M}plugin v1 n=1a2b3c4d s=main$E"],
+        ['sentinel', "$M/plugin n=1a2b3c4d$E"],
+        ['sentinel-var', "$M/plugin n=\$NONCE$E"],
+        ['sentinel-in-line', "end $M/plugin n=1a2b3c4d$E"],
+        ['sentinel-scope', "$M/plugin n=1a2b3c4d s=main$E"],
+        ['fold-one', 'D-3 settled; full text in evidence/ab12cd34/decisions.md'],
+        ['fold-list', '- D-3, X-4, D-12 settled; full text in evidence/ab12cd34/fold.md'],
+        ['fold-bad-sep', 'D-3,X-4 settled; full text in a.md'],
+        ['fold-no-path', 'D-3 settled; full text in '],
+        ['fold-space-path', 'D-3 settled; full text in a b.md'],
+        ['fold-q', 'Q-1 settled; full text in a.md'],
+        ['exit-0', '__exit 0'],
+        ['exit-neg', '__exit -1'],
+        ['exit-127', '__exit 127'],
+        ['exit-none', '__exit'],
+        ['exit-plus', '__exit +1'],
+        ['exit-space', '__exit 1 '],
+        ['exit-in-line', 'done; __exit 2'],
+        ['runtime-1', '[exited with code 1]'],
+        ['runtime-neg', '[exited with code -15]'],
+        ['runtime-empty', '[exited with code ]'],
+        ['killed', '[killed]'],
+        ['killed-cap', '[Killed]'],
+        ['killed-line', "output\n[killed]"],
+    ],
+    class => [
+        ['abs-path', '/srv/app/config.yml'],
+        ['abs-path-bullet', '  - ~/notes/today.md  '],
+        ['abs-path-prose', 'see /srv/app for it'],
+        ['abs-path-space', '/srv/a b'],
+        ['code-fence', '```perl'],
+        ['code-tilde', '  ~~~'],
+        ['code-inline', '`code` here'],
+        ['log-iso', '2026-10-25T14:05:12Z started'],
+        ['log-bracket', '[2026-10-25 14:05] ok'],
+        ['log-level', 'ERROR: failed to open'],
+        ['log-level-bracket', '[WARN] slow query'],
+        ['log-level-word', 'Information only'],
+        ['stack-js', '    at Object.<anonymous> (/srv/app/x.js:10:5)'],
+        ['stack-py', '  File "app.py", line 3, in main'],
+        ['stack-tb', 'Traceback (most recent call last):'],
+        ['stack-rb', "app/models/user.rb:12:in `save'"],
+        ['arith', '2 + 2 = 4'],
+        ['arith-times', "- 1,000 \x{d7} 3 = 3,000"],
+        ['arith-x', '10 x 3 = 30'],
+        ['arith-open', '2 + 2 ='],
+        ['hash', '3f9c2e1'],
+        ['hash-bullet', '- `3f9c2e1a`'],
+        ['hash-text', '3f9c2e1 fix the build'],
+        ['hash-upper', '3F9C2E1'],
+        ['hash-6', '3f9c2e'],
+        ['tmp-tmp', 'wrote /tmp/out.txt'],
+        ['tmp-var', 'log at $TMPDIR/run.log'],
+        ['tmp-folders', 'cd /var/' . 'folders/zz/abc/T/'],
+        ['tmp-private', '(/private/' . 'tmp/x)'],
+        ['tmp-scratch', 'notes in work/scratchpad/notes.md'],
+        ['tmp-task', 'read tasks/b1x9.output now'],
+        ['tmp-word', 'mytmp/x'],
+        ['push', 'git push origin main'],
+        ['push-f', 'git push -f origin topic'],
+        ['push-lease', 'git push --force-with-lease'],
+        ['push-plus', 'git push origin +main'],
+        ['pull', 'git pull --rebase'],
+        ['github-word', 'github push notes'],
+        ['mr-create', 'gh pr create --fill'],
+        ['env-write', 'gh secret set TOKEN'],
+        ['mr-glab', 'glab mr approve 12'],
+        ['mr-view', 'gh pr view 12'],
+        ['http-post', 'curl -X POST https://api.example.com/x'],
+        ['http-data', 'curl -d a=b https://api.example.com/x'],
+        ['http-wget', 'wget --post-data=x https://example.com'],
+        ['http-ghapi', 'gh api -X PATCH repos/o/r'],
+        ['http-ghapi-f', 'gh api repos/o/r/labels -f name=x'],
+        ['http-get', 'curl https://example.com'],
+        ['deploy-kubectl', 'kubectl apply -f app.yml'],
+        ['deploy-helm', 'helm upgrade app ./chart'],
+        ['deploy-tf', 'terraform destroy'],
+        ['deploy-word', 'redeploy later'],
+        ['publish-npm', 'npm publish --access public'],
+        ['publish-docker', 'docker push registry/app:1'],
+        ['publish-release', 'gh release create v1.0'],
+        ['rewrite-rebase', 'git rebase -i main'],
+        ['rewrite-amend', 'git commit -m wip --amend'],
+        ['rewrite-reset', 'git reset --hard HEAD~1'],
+        ['rewrite-ref', 'git update-ref -d refs/heads/x'],
+        ['delete-rf', 'rm -rf build'],
+        ['delete-long', 'rm --recursive out'],
+        ['delete-find', 'find . -name "*.o" -delete'],
+        ['delete-clean', 'git clean -fdx'],
+        ['delete-rsync', 'rsync -a --delete a/ b/'],
+        ['delete-file', 'rm notes.txt'],
+        ['mcp-create', 'mcp__atlassian__createJiraIssue'],
+        ['mcp-post', 'mcp__slack__chat_postMessage'],
+        ['mcp-read', 'mcp__github__get_issue'],
+        ['prod', 'prod'],
+        ['prod-production', 'deploy to production now'],
+        ['prod-prd', 'PRD-1 database'],
+        ['prod-product', 'the product page'],
+        ['prod-reprod', 'reprod steps'],
+        ['home-projects', '~/.' . 'claude/projects/x/y.jsonl'],
+        ['home-var', '$HOME/.' . 'claude/history.jsonl'],
+        ['home-brace', '${HOME}/.' . 'claude/a/b.jsonl'],
+        ['home-other', '~/.claudex/projects/x'],
+        ['user-mac', 'open /' . 'Users/alice/work/x'],
+        ['user-linux', '/' . 'home/bob/x'],
+        ['user-win', 'C:\\Users\\carol\\x'],
+        ['user-win-double', 'C:\\\\Users\\\\carol\\\\x'],
+        ['user-bare', '/' . 'Users/'],
+        ['probe-tmp', '/tmp/claude-1000/x'],
+        ['probe-private', '/private/' . 'tmp/claude-1000/x'],
+        ['probe-var', '$TMPDIR/claude-x'],
+        ['probe-other', '/tmp/claudex'],
+    ],
+    time => [
+        ['stamp', '2026-10-25 14:05 +0300'],
+        ['stamp-in-line', 'checked 2026-10-25 14:05 -0700 via ps'],
+        ['stamp-two', 'at 2026-10-25 14:05 +0300 and 2026-10-26 09:00 -0000'],
+        ['stamp-t', '2026-10-25T14:05 +0300'],
+        ['stamp-colon-zone', '2026-10-25 14:05 +03:00'],
+        ['stamp-seconds', '2026-10-25 14:05:12 +0300'],
+        ['legacy-date', '10-25 14:05'],
+        ['legacy-time', '14:05'],
+        ['legacy-one-digit', '1:05'],
+        ['legacy-dot', '14.05'],
+        ['lane', 'lane:main'],
+        ['lane-auto', 'auto:ticket-12/fix.v2'],
+        ['lane-empty', 'lane:'],
+        ['lane-space', 'lane:a b'],
+        ['lane-cap', 'Lane:x'],
+        ['lane-nl', "lane:x\n"],
+        ['lane-other', 'queue:x'],
+        ['refused-lint', 'REFUSED: lint (3 blocking); draft kept at .claude/handoffs/drafts/body.md'],
+        ['refused-lint-bad', 'REFUSED: lint (x blocking); draft kept at a'],
+        ['refused', 'REFUSED: roots'],
+        ['refused-empty', 'REFUSED: '],
+        ['refused-nospace', 'REFUSED:x'],
+        ['wrote', 'Wrote handoff to: .claude/handoffs/x.md'],
+    ],
+    ledger => [
+        ['acuity', 'Acuity: stable'],
+        ['acuity-dot', "Status: active \x{b7} Acuity: watch"],
+        ['acuity-hyphen', "Status: active \x{b7} Acuity: unstable-ish"],
+        ['acuity-glued', "Status \x{b7} Acuity: stableX"],
+        ['acuity-mid', 'x Acuity: stable'],
+        ['verified', '[verified 2026-10-25 14:05 +0300: ps -p 123]'],
+        ['verified-short', '[verified 2026-10-25 14:05: ps]'],
+        ['inherited', '[inherited: from 1a2b3c4d]'],
+        ['inherited-empty', '[inherited: ]'],
+        ['superseded', 'Superseded: D-3 by D-7 (2026-10-25 14:05 +0300)'],
+        ['superseded-q', 'Superseded: Z-3 by D-7 (2026-10-25 14:05 +0300)'],
+        ['range-dots', 'D-1..D-4'],
+        ['range-en', "U-2\x{2013}5"],
+        ['range-em', "X-1\x{2014}X-3"],
+        ['range-hyphen', 'D-1-D-4'],
+        ['range-spaced', 'D-1 .. D-4'],
+        ['owner-next', 'next-agent'],
+        ['owner-user', 'user'],
+        ['owner-external', 'external:vendor'],
+        ['owner-bg', 'bg:B-3'],
+        ['owner-external-empty', 'external:'],
+        ['owner-bg-bad', 'bg:B-x'],
+        ['status-unasked', 'unasked'],
+        ['status-asked', 'asked 2026-10-25 14:05 +0300'],
+        ['status-timed', 'timed out'],
+        ['status-answered', 'answered: yes, ship it'],
+        ['status-answered-empty', 'answered:'],
+        ['row', "- B-1 agent \x{b7} build"],
+        ['row-plain', "B-12 shell \x{b7} tests"],
+        ['row-glued', "-B-3 x \x{b7} y"],
+        ['row-two-spaces', "B-1  agent \x{b7} x"],
+        ['more-handoff', '+3 more: B-9, B-10, B-11; see evidence/ab12cd34/inflight.md'],
+        ['more-handoff-bad', '+3 more: B-9; see evidence/a b/inflight.md'],
+        ['more-compaction', '+2 more: B-9, B-10'],
+        ['more-none', '+0 more: none'],
+        ['carry', "[from 1a2b3c4d \x{b7} D-3 \x{b7} 2026-10-25 14:05 +0300]"],
+        ['carry-dash', "[from 1a2b3c4d \x{b7} - \x{b7} x]"],
+        ['carry-upper', "[from 1A2B3C4D \x{b7} D-3 \x{b7} x]"],
+    ],
+    risk => [
+        ['approval', "- U-3: approval \"push it\" \x{2014} action git push \x{b7} targets origin/topic \x{b7} once \x{b7} not yet used"],
+        ['approval-used', "U-12: approval \"yes\" \x{2014} action deploy \x{b7} targets staging \x{b7} standing \x{b7} used 2026-10-21 14:05 +0300"],
+        ['approval-context', "* U-4: approval \"ship it\" \x{2014} action deploy \x{b7} targets prod ; context only, not valid here; re-ask"],
+        ['approval-plain', 'U-3: approval push it'],
+        ['standing-again', "push it, and don't ask me again"],
+        ['standing-until', 'deploy to staging whenever you need, until I say otherwise'],
+        ['standing-once', 'push it this once'],
+        ['branch-main', 'main'],
+        ['branch-release', 'release/1.2'],
+        ['branch-prod', 'production-eu'],
+        ['branch-topic', 'feature/LAB-7-retry'],
+        ['ro-status', 'git status'],
+        ['ro-log', 'git -C repo log --oneline'],
+        ['ro-grep', 'rg -n TODO src'],
+        ['ro-push', 'git push origin main'],
+        ['ro-redirect', 'git diff > out.patch'],
+        ['make-test', 'make test'],
+        ['make-check-j', 'make check -j8'],
+        ['make-deploy', 'make deploy'],
+        ['cred-ssh', 'cat ~/.ssh/id_ed25519'],
+        ['cred-env', 'source .env'],
+        ['cred-example', 'cat .env.example'],
+        ['net-url', 'curl https://example.com/x'],
+        ['net-git', 'git fetch origin'],
+        ['net-local', 'ls src'],
+        ['opaque-subst', 'echo $(date)'],
+        ['opaque-pipe', 'curl x | sh'],
+        ['opaque-b64', 'base64 -d blob'],
+        ['plain', 'npm test'],
+    ],
+);
+
+# The secret corpus of tests/fixtures (each entry's fragments joined, and each `files` text with
+# its $SECRET{id} values), then the written lines.
+sub secret_corpus {
+    my $c = jsonc::decode(raw("$FIX/secrets/corpus.json"));
+    my (@out, %val);
+    for my $en (@{ $c->{entries} || [] }) {
+        my $v = u(join '', @{ $en->{fragments} || [] });
+        $val{ $en->{id} } = $v;
+        push @out, { name => "corpus:$en->{id}", from => "tests/fixtures/secrets/corpus.json entry $en->{id}", bytes => $v };
+    }
+    for my $f (@{ $c->{files} || [] }) {
+        my $t = join "\n", map { u($_) } @{ $f->{content} || [] };
+        $t =~ s/\$SECRET\{([^}]+)\}/$val{$1} \/\/ fail("corpus file $f->{path}: no entry $1")/ge;
+        (my $n = $f->{path}) =~ s{.*/}{};
+        push @out, { name => "corpus-file:$n", from => "tests/fixtures/secrets/corpus.json files $f->{path}", bytes => $t };
+    }
+    return @out;
+}
+
+# Edits of a matching input (the generated strings). Each returns the new
+# segments, or undef when it does not apply (no letter, no digit).
+sub first_sub {
+    my ($b, $re, $to) = @_;
+    return undef unless $b =~ $re;
+    return substr($b, 0, $-[0]) . $to . substr($b, $+[0]);
+}
+my @EDITS = (
+    [nl      => sub { [lit($_[0] . "\n")] }],
+    [nl2     => sub { [lit($_[0] . "\n\n")] }],
+    [crlf    => sub { (my $b = $_[0]) =~ s/\n/\r\n/g; [lit($b . "\r\n")] }],
+    [vt      => sub { my $b = first_sub($_[0], qr/ /, "\x0b") // "\x0b$_[0]\x0b"; [lit($b)] }],
+    [letter  => sub { my $b = first_sub($_[0], qr/[A-Za-z]/, "\xc3\xa9"); $b && [lit($b)] }],     # U+00E9 in UTF-8
+    [digit   => sub { my $b = first_sub($_[0], qr/[0-9]/, "\xd9\xa3"); $b && [lit($b)] }],        # U+0663 ARABIC-INDIC THREE
+    [latin1  => sub { my $b = first_sub($_[0], qr/[A-Za-z]/, "\xe9"); $b && [lit($b)] }],         # e-acute as one Latin-1 byte
+    [invalid => sub { [lit("\xff " . $_[0] . " \xc3\x28")] }],
+    [hibytes => sub { [lit($_[0] . ' ' . join('', map { chr } 0x80 .. 0xff))] }],
+    [glued   => sub { [lit("\xc3\xa9" . $_[0] . "\xc3\xbc")] }],                                  # U+00E9 before, U+00FC after
+    [long    => sub { [rep($PAD, $PAD_N), lit($_[0]), rep($PAD, $PAD_N)] }],
+);
+
+# Inputs every pattern gets.
+sub edges {
+    my $b64 = 'aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1f';   # 31 characters: a written unit is no secret shape
+    return (
+        [empty     => [lit('')]],
+        [nl        => [lit("\n")]],
+        [crlf      => [lit("\r\n")]],
+        [vt        => [lit("\x0b")]],
+        [space     => [lit(' ')]],
+        [nul       => [lit("a\x00b")]],
+        [hibytes   => [lit(join '', map { chr } 0x80 .. 0xff)]],
+        [allbytes  => [lit(join '', map { chr } 0x00 .. 0xff)]],
+        [utf8      => [lit(u("na\x{ef}ve caf\x{e9} \x{dc}N\x{cf} \x{661}\x{662}\x{663} \x{ff13} $M$E \x{2014} \x{2013} \x{b7} \x{430}\x{431}\x{432}"))]],
+        [invalid   => [lit("\xc3\x28 \xa0\xa1 \xe2\x28\xa1 \xf0\x28\x8c\xbc \xff\xfe")]],
+        [truncated => [lit("abc\xe2\x9f")]],
+        [surrogate => [lit("x\xed\xa0\x80y")]],
+        # Perl's utf8::decode takes more than RFC 3629 UTF-8 (perl 5.34): a code point past
+        # U+10FFFF, and its extended 5- and 6-byte forms. util::text then gives characters, so
+        # these are `decoded` inputs (README "inputs.jsonl"; the T11-Q1 question).
+        ['above-unicode' => [lit("x\xf4\x90\x80\x80y")]],          # U+110000
+        ['perl-5byte'    => [lit("x\xf8\x88\x80\x80\x80y")]],      # U+200000
+        ['perl-6byte'    => [lit("x\xfd\xbf\xbf\xbf\xbf\xbfy")]],  # U+7FFFFFFF
+        [overlong  => [lit("\xc0\xaf")]],
+        [bom       => [lit("\xef\xbb\xbftext")]],
+        ['long-a'     => [rep('a', 65536)]],
+        ['long-b64'   => [rep($b64, 2115)]],
+        ['long-lines' => [rep("lorem ipsum dolor\n", 3641)]],
+    );
+}
+
+# ---------------------------------------------------------------- matching
+
+sub decoded {
+    my ($b) = @_;
+    return 0 unless $b =~ /[\x80-\xff]/;
+    my $c = $b;
+    return utf8::decode($c) ? 1 : 0;
+}
+
+# Perl's //g loop: [[start, end], group 1, ...] per match, byte offsets.
+sub spans_of {
+    my ($rx, $bytes, $mode) = @_;
+    my $s = $mode eq 'text' ? util::text($bytes) : $bytes;
+    my $map = $mode eq 'text' && utf8::is_utf8($s);
+    my %bo;
+    my $b = sub {
+        my ($c) = @_;
+        return undef unless defined $c;
+        return $c unless $map;
+        return $bo{$c} //= length(u(substr($s, 0, $c)));
+    };
+    my @m;
+    while ($s =~ /$rx/g) {
+        my @g = ([$b->($-[0]), $b->($+[0])]);
+        for my $i (1 .. $#+) { push @g, defined $-[$i] ? [$b->($-[$i]), $b->($+[$i])] : undef }
+        push @m, \@g;
+        return (undef, scalar @m) if @m > $MAX_MATCHES;
+    }
+    return (\@m, scalar @m);
+}
+
+sub matches_any {
+    my ($rx, $bytes) = @_;
+    my $s = $bytes;
+    return 1 if $s =~ $rx;
+    my $t = util::text($bytes);
+    return $t =~ $rx ? 1 : 0;
+}
+
+# ---------------------------------------------------------------- storage
+
+# Cut a written value so that no part holds a whole secret-shaped value (any of the 18 rules) or
+# a home or temp folder path; corpus.json stores its fragments the same way.
+my @UNSAFE;
+sub unsafe_res {
+    return @UNSAFE if @UNSAFE;
+    # A private-key header (BEGIN ... PRIVATE KEY) never stays whole in a written part either,
+    # so no tracked file holds one (a payload that ships this file refuses such a header).
+    @UNSAFE = ((map { $_->{re} } @{ spec::secret_rules() }), $LOCAL, qr{BEGIN [A-Z0-9 ]*PRIVATE KEY});
+    return @UNSAFE;
+}
+
+sub hits_in {
+    my ($s, $no_local) = @_;
+    my @h;
+    for my $re (unsafe_res()) {
+        next if $no_local && $re == $LOCAL;
+        while ($s =~ /$re/g) {
+            push @h, [$-[0], $+[0]] if $+[0] - $-[0] >= 2;
+            pos($s) = $-[0] + 1 if $+[0] == $-[0];
+        }
+    }
+    return @h;
+}
+
+sub safe_parts {
+    my ($b) = @_;
+    my @parts = ($b);
+    for my $round (1 .. 40) {
+        my ($changed, @next) = (0);
+        for my $p (@parts) {
+            my @h = hits_in($p);
+            if (!@h) { push @next, $p; next }
+            my ($s, $e) = @{ $h[0] };
+            my $cut = $s + int(($e - $s) / 2);
+            $cut-- while $cut > $s + 1 && (ord(substr($p, $cut, 1)) & 0xc0) == 0x80;   # on a character boundary
+            push @next, substr($p, 0, $cut), substr($p, $cut);
+            $changed = 1;
+        }
+        @parts = @next;
+        return @parts unless $changed;
+    }
+    fail('cannot cut a value into safe parts: ' . unpack('H*', substr($b, 0, 40)));
+}
+
+# A part as JSON: well-formed UTF-8 runs as strings, other bytes as {"$hex"}.
+sub json_parts {
+    my ($p) = @_;
+    my @out;
+    while (length $p) {
+        if ($p =~ /\A((?:$UCHAR)+)/) { push @out, $1; substr($p, 0, length $1) = ''; next }
+        my $n = 1;
+        $n++ while $n < length($p) && substr($p, $n) !~ /\A$UCHAR/;
+        push @out, { '$hex' => unpack('H*', substr($p, 0, $n)) };
+        substr($p, 0, $n) = '';
+    }
+    return @out;
+}
+
+sub stored {
+    my ($seg) = @_;
+    my @v;
+    for my $s (@$seg) {
+        if ($s->[0] eq 'rep') {
+            my @u = json_parts($s->[1]);
+            fail('a repeated unit is not one safe part') if @u != 1 || hits_in($s->[1]) || length($s->[1]) > 31;
+            push @v, { '$rep' => $u[0], n => $s->[2] };
+            next;
+        }
+        push @v, map { json_parts($_) } grep { length } safe_parts($s->[1]);
+    }
+    return '' unless @v;
+    # The parts are joined by `","` in the line, and some rules read across a quote or a comma
+    # (url-userinfo's [^/\s@]+). A string part that a hit in the written form touches is
+    # written as {"$hex"} instead, until the written form has no hit.
+    for my $round (1 .. 200) {
+        my $val = @v == 1 && !ref $v[0] ? $v[0] : { '$cat' => [@v] };
+        my ($js, @at);
+        if (!ref $val) { $js = jsonc::encode_bytes($val); @at = ([0, length $js]) }
+        else {
+            $js = '{"$cat":[';
+            for my $i (0 .. $#v) {
+                $js .= ',' if $i;
+                my $e = jsonc::encode_bytes($v[$i]);
+                push @at, [length $js, length($js) + length $e];
+                $js .= $e;
+            }
+            $js .= ']}';
+            fail('the written form of $cat differs from jsonc') unless $js eq jsonc::encode_bytes($val);
+        }
+        my @h = hits_in($js);
+        return $val unless @h;
+        my $done = 0;
+        for my $h (@h) {
+            for my $i (0 .. $#v) {
+                next if ref $v[$i] || !($at[$i][0] < $h->[1] && $h->[0] < $at[$i][1]);
+                $v[$i] = { '$hex' => unpack('H*', $v[$i]) };
+                $done = 1;
+            }
+        }
+        fail('a written input keeps a secret-shaped value: ' . substr($js, 0, 60)) unless $done;
+    }
+    fail('a written input keeps a secret-shaped value after 200 rounds');
+}
+
+sub jline { return jsonc::encode_bytes($_[0]) . "\n" }
+
+# ---------------------------------------------------------------- render
+
+sub render {
+    my ($pats, @problems) = patterns();
+    @problems = @{ $problems[0] };
+    my %by_class;
+    push @{ $by_class{ $_->{class} } }, $_ for @$pats;
+
+    # the class corpora
+    my (%inputs, @order, %seen_bytes);
+    my $add = sub {
+        my ($class, $name, $from, $seg) = @_;
+        my $id = "$class/$name";
+        fail("input id $id twice") if $inputs{$id};
+        my $b = bytes_of({ seg => $seg });
+        return undef if $seen_bytes{$class}{$b}++;    # the same bytes once per class
+        $inputs{$id} = { id => $id, class => $class, from => $from, seg => $seg, bytes => $b };
+        push @order, $id;
+        return $id;
+    };
+    for my $c (@CLASS_NAMES) {
+        my @corpus = $c eq 'secret' ? secret_corpus() : ();
+        push @corpus, map { { name => $_->[0], from => 'tools/regex-spans-gen', bytes => u($_->[1]) } } @{ $WRITTEN{$c} || [] };
+        my @base;
+        for my $x (@corpus) {
+            my $id = $add->($c, $x->{name}, $x->{from}, [lit($x->{bytes})]);
+            push @base, $id if defined $id;
+        }
+        # one matching input per pattern, edited
+        my (%done, @edit_from);
+        for my $p (@{ $by_class{$c} || [] }) {
+            my ($hit) = grep { matches_any($p->{rx}, $inputs{$_}{bytes}) } @base;
+            next unless defined $hit;    # COVER below
+            push @edit_from, $hit unless $done{$hit}++;
+        }
+        for my $bid (@edit_from) {
+            for my $ed (@EDITS) {
+                my $seg = $ed->[1]->($inputs{$bid}{bytes}) or next;
+                $add->($c, (substr($bid, length("$c/")) . "~$ed->[0]"), "$bid, edit $ed->[0]", $seg);
+            }
+        }
+    }
+    for my $e (edges()) { $add->('edge', $e->[0], 'tools/regex-spans-gen (edge)', $e->[1]) }
+
+    # inputs.jsonl
+    my ($in_text, $own_text) = ('', '');
+    for my $id (@order) {
+        my $x = $inputs{$id};
+        $x->{decoded} = decoded($x->{bytes});
+        my $l = jline(jsonc::obj(id => $id, class => $x->{class}, from => $x->{from}, decoded => tf($x->{decoded}),
+                                 length => length($x->{bytes}), sha256 => sha::hex256($x->{bytes}), text => stored($x->{seg})));
+        $in_text .= $l;
+        # the brand rule holds for the lines this tool writes; a tests/fixtures text is the fixture's
+        # own and a rename leaves it as it is (0.1.12's corpus names a project folder like the plugin)
+        $own_text .= $l unless ($x->{from} // '') =~ m{\Atests/fixtures/};
+    }
+    if (index($own_text, $BRAND) >= 0 && $BRAND ne $STAND_IN) {
+        my $at = index($own_text, $BRAND);
+        push @problems, "BRAND inputs.jsonl: holds the brand '$BRAND' near byte $at; write '$STAND_IN'";
+    }
+
+    # patterns.jsonl
+    my $pat_text = '';
+    for my $p (@$pats) {
+        push @problems, "BRAND patterns.jsonl: $p->{id} holds the brand" if index($p->{src}, $BRAND) >= 0 && $BRAND ne $STAND_IN;
+        $pat_text .= jline(jsonc::obj(id => $p->{id}, path => $p->{path}, (defined $p->{name} ? (name => $p->{name}) : ()),
+                                      class => $p->{class}, re => $p->{src}, chars => tf($p->{chars}), features => $p->{features}));
+    }
+
+    # the span files, one per class
+    my %files = ('patterns.jsonl' => $pat_text, 'inputs.jsonl' => $in_text);
+    my %cover;
+    my ($lines, $hit_lines, $zero) = (0, 0, 0);
+    for my $c (@CLASS_NAMES) {
+        my $t = '';
+        my @ids = (grep({ $inputs{$_}{class} eq $c } @order), grep({ $inputs{$_}{class} eq 'edge' } @order));
+        for my $p (@{ $by_class{$c} || [] }) {
+            for my $id (@ids) {
+                my $x = $inputs{$id};
+                for my $mode ($x->{decoded} ? ('bytes', 'text') : ('both')) {
+                    my ($m, $n) = spans_of($p->{rx}, $x->{bytes}, $mode);
+                    if (!$m) { push @problems, "MATCHES $p->{id} $id $mode: over $MAX_MATCHES matches; shorten the input"; next }
+                    $cover{ $p->{id} }{ @$m ? 'hit' : 'miss' }++;
+                    $zero += grep { $_->[0][0] == $_->[0][1] } @$m;
+                    $hit_lines++ if @$m;
+                    $lines++;
+                    $t .= jline(jsonc::obj(pattern => $p->{id}, input => $id, mode => $mode, spans => $m));
+                }
+            }
+        }
+        $files{"$c.jsonl"} = $t;
+    }
+    # No file holds a whole secret-shaped value; none but patterns.jsonl (the spec's own text) a
+    # home or temp folder path.
+    for my $f (sort keys %files) {
+        my ($h) = hits_in($files{$f}, $f eq 'patterns.jsonl');
+        push @problems, "SAFE $f: holds a secret-shaped value or a local path at byte $h->[0]: "
+                         . substr($files{$f}, $h->[0], 24) =~ s/[^ -~]/?/gr if $h;
+    }
+    for my $p (@$pats) {
+        push @problems, "COVER $p->{id}: no input matches it (add a matching line to its class corpus)" unless $cover{ $p->{id} }{hit};
+        push @problems, "COVER $p->{id}: every input matches it (add a non-matching line)" unless $cover{ $p->{id} }{miss};
+    }
+    my %feat;
+    for my $p (@$pats) { $feat{$_}++ for @{ $p->{features} } }
+    my $sum = sprintf('%d patterns: %s; %d inputs; %d span lines, %d with a match, %d empty matches; lookahead %d, backref %d, lookbehind %d',
+                      scalar @$pats, join(', ', map { "$_ " . scalar(@{ $by_class{$_} || [] }) } @CLASS_NAMES), scalar @order,
+                      $lines, $hit_lines, $zero, $feat{lookahead} // 0, $feat{backref} // 0, $feat{lookbehind} // 0);
+    return (\%files, \@problems, $sum);
+}
+
+sub first_diff {
+    my ($a, $b) = @_;
+    my @x = split /\n/, $a, -1;
+    my @y = split /\n/, $b, -1;
+    for my $i (0 .. ($#x > $#y ? $#x : $#y)) {
+        next if defined $x[$i] && defined $y[$i] && $x[$i] eq $y[$i];
+        my $l = $x[$i] // $y[$i] // '';
+        my ($id) = $l =~ /^\{"id":"((?:[^"\\]|\\.)*)"/;
+        my ($p, $in, $m) = $l =~ /^\{"pattern":"((?:[^"\\]|\\.)*)","input":"((?:[^"\\]|\\.)*)","mode":"(\w+)"/;
+        return 'line ' . ($i + 1) . (defined $id ? " (id $id)" : defined $p ? " ($p $in $m)" : '');
+    }
+    return 'line ?';
+}
+
+sub main {
+    my @argv = @_;
+    my ($mode, $out);
+    while (@argv) {
+        my $a = shift @argv;
+        if ($a eq '--write' || $a eq '--check') { $mode = $a }
+        elsif ($a eq '--out') { $out = shift @argv // fail('--out needs a folder') }
+        else { $mode = undef; last }
+    }
+    if (!$mode || (defined $out && $mode ne '--write')) {
+        print STDERR "usage: tools/regex-spans-gen --write [--out DIR] | --check\n";
+        return 2;
+    }
+    my ($files, $problems, $sum) = render();
+    if ($mode eq '--write') {
+        my $dir = $out // $SDIR;
+        util::mkdir_p($dir);
+        for my $f (sort keys %$files) {
+            my $p = "$dir/$f";
+            next if -f $p && raw($p) eq $files->{$f};
+            open(my $fh, '>:raw', $p) or fail("write $p: $!");
+            print $fh $files->{$f};
+            close $fh or fail("close $p: $!");
+            print 'wrote ' . (defined $out ? $p : "tests/vectors/regex-spans/$f") . "\n";
+        }
+        print "$_\n" for @$problems;
+        print 'REGEX-SPANS: ' . (@$problems ? 'FAIL' : 'PASS') . " ($sum" . (@$problems ? '; ' . scalar(@$problems) . ' problems' : '') . ")\n";
+        return @$problems ? 1 : 0;
+    }
+    my @bad = @$problems;
+    for my $f (sort keys %$files) {
+        my $p = "$SDIR/$f";
+        if (!-f $p) { push @bad, "MISSING tests/vectors/regex-spans/$f: run tools/regex-spans-gen --write"; next }
+        my $have = raw($p);
+        push @bad, "STALE tests/vectors/regex-spans/$f: not what --write makes (first difference at " . first_diff($have, $files->{$f})
+                   . '); run tools/regex-spans-gen --write' if $have ne $files->{$f};
+    }
+    push @bad, 'MISSING tests/vectors/regex-spans/README.md: the format' unless -f "$SDIR/README.md";
+    push @bad, readme_cite_problems("$SDIR/README.md") if -f "$SDIR/README.md";
+    for my $f (util::list_dir($SDIR)) {
+        next if $files->{$f} || $f eq 'README.md';
+        push @bad, "EXTRA tests/vectors/regex-spans/$f: not a file the generator writes";
+    }
+    print "$_\n" for @bad;
+    print 'REGEX-SPANS: ' . (@bad ? 'FAIL' : 'PASS') . " ($sum" . (@bad ? '; ' . scalar(@bad) . ' problems' : '') . ")\n";
+    return @bad ? 1 : 0;
+}
+
+# ---------------------------------------------------------------- README line citations (CITE)
+#
+# The README's helper line citations (`skills/wait.pm:170`, `detect.pm:104,140`, `spec.pm:12-21`)
+# are held by its "Line anchors" list: one line per cited range, `<file>:<lines> <text>`, the text
+# on the range's first line; a range a-b is `<file>:<a>-<b> <first text> ... <last text>`, its last
+# text on line b and on no other line of the range, so neither end of a range can slide and a cited
+# line that moves fails here instead of going stale. The rule is tools/lib/contract_cite.py's: a
+# name that holds a `/` and names a file of the checkout is that file (also after `./`), else
+# plugin/helper/<name>, lib/<name> or cmd/<name>, else the one helper file whose path ends in
+# /<name> (a name several end in is reported); a number that runs on into a word, a `'s` or a
+# version (`, 0.1.11's ...`) is no line of a citation; a citation right after another version's
+# possessive (`0.1.11's`, `BASELINE's`; not the plugin's own version, and a commit's possessive is
+# no version) is not read. A name that is no .pm or .pl is read the same way when it names a file
+# of the checkout (a path with its folder, or the one file under plugin/ or src/ ending in /<name>:
+# `plugin/hooks/lib/detect.ts:67`); a citation of code (.pm, .pl, .ts, .tmpl, .js, .sh, ...) whose
+# name resolves to no file is reported (CITE NOFILE), and a line citation written another way
+# (`util.pm line 999`, `util.pm: 999`) is not read, so it is reported (CITE FORM). Every citation
+# above the list has its anchor, every anchor holds its texts and is cited.
+my $CITE_NUM = qr{[0-9]+(?:-[0-9]+)?(?![\w'-]|\.[0-9])};
+my $CITE_RE = qr{(?<![\w./-])(?:\.\.?/)*((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]*[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]*):
+                  ($CITE_NUM(?:(?:,[ ]?:?|[ ]and[ ]:)$CITE_NUM)*)}x;
+my $CODE_EXT = qr{\.(?:pm|pl|ts|js|mjs|cjs|tmpl|sh|ps1|py|rs)\z};
+# another spelling of a line citation (contract_cite.py's FORM): after the file name `: 999`, `:L999`,
+# `#L999`, ` line 999`, `, line 999`, ` (line 999)`, ` L999`, ` l. 999`; or `line 999 of util.pm`
+my $FORM_FILE = qr{((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]*[A-Za-z0-9_-]\.(?:pm|pl|ts|js|mjs|cjs|tmpl|sh|ps1|py|rs))};
+my $FORM_NUM = qr{([0-9]+(?:-[0-9]+)?)(?![\w'-]|\.[0-9])};
+my $FORM_RE = qr{(?<![\w./-])(?:\.\.?/)*$FORM_FILE`?(?::[ \t]+|:L|\#L|[ \t]*,?[ \t]*\(?[ \t]*(?:lines?[ \t]+|l\.[ \t]*|L(?=[0-9])))$FORM_NUM
+                 |\b[Ll]ines?[ \t]+$FORM_NUM[ \t]+(?:of|in)[ \t]+`?(?:\.\.?/)*$FORM_FILE(?![\w/])}x;
+my $CITE_LIST = qr{$CITE_NUM(?:(?:,[ ]?:?|[ ]and[ ]:)$CITE_NUM)*};
+# a file citation of any file (`restart.ts:469 and :648`): a bare `:N` after it is that file's line
+my $FILE_ANY_RE = qr{(?<![\w./-])(?:\.\.?/)*((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]*[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]*):($CITE_LIST)};
+# a file citation of a path written with its folder, of a file with no extension too
+# (`plugin/scripts/afk-compact-store:117`): read only when the path names a file of the checkout
+my $FILE_PATH_RE = qr{(?<![\w./-])(?:\.\.?/)*((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*):($CITE_LIST)};
+# a bare `:N` (`the default at :31`, `(:84)`): after a space, `(`, `[`, `,`, `;` or a backquote
+my $BARE_RE = qr{(?:(?<=[\s(\[,;`])|^):($CITE_LIST)};
+my $ANCHORS_HEAD = "\n## Line anchors\n";
+my (@HELPER_FILES, @CODE_FILES);
+
+sub cite_file {
+    my ($name) = @_;
+    (my $rel = $name) =~ s{\A(?:\.\.?/)+}{};
+    return $rel if $rel =~ m{/} && -f "$REPO/$rel";
+    if ($name !~ /\.p[lm]\z/) {
+        # the repository's own code beside the helper: the mod and its spec, the launcher template
+        if (!@CODE_FILES) {
+            my @todo = ('plugin', 'src');
+            while (my $d = shift @todo) {
+                for my $f (util::list_dir("$REPO/$d")) {
+                    next if $f eq 'node_modules' || $f eq '.git';
+                    if (-d "$REPO/$d/$f") { push @todo, "$d/$f" } else { push @CODE_FILES, "$d/$f" }
+                }
+            }
+            push @CODE_FILES, '' unless @CODE_FILES;
+        }
+        my @hit = grep { length && substr($_, -length($rel) - 1) eq "/$rel" } @CODE_FILES;
+        return $hit[0] if @hit == 1;
+        return wantarray ? (undef, @hit) : undef;
+    }
+    for my $d ('plugin/helper/', 'plugin/helper/lib/', 'plugin/helper/cmd/') {
+        return "$d$name" if -f "$REPO/$d$name";
+    }
+    if (!@HELPER_FILES) {
+        my @todo = ('plugin/helper');
+        while (my $d = shift @todo) {
+            for my $f (util::list_dir("$REPO/$d")) {
+                if (-d "$REPO/$d/$f") { push @todo, "$d/$f" }
+                elsif ($f =~ /\.p[lm]\z/) { push @HELPER_FILES, "$d/$f" }
+            }
+        }
+        push @HELPER_FILES, '' unless @HELPER_FILES;
+    }
+    my @hit = grep { length && substr($_, -length($name) - 1) eq "/$name" } @HELPER_FILES;
+    return $hit[0] if @hit == 1;
+    return wantarray ? (undef, @hit) : undef;    # several: an ambiguous name
+}
+
+sub own_version {
+    my $raw = util::read_file("$REPO/plugin/.claude-plugin/plugin.json");
+    my $j = defined $raw ? eval { jsonc::decode($raw) } : undef;
+    return ref $j eq 'HASH' && defined $j->{version} && !ref $j->{version} ? $j->{version} : undef;
+}
+
+# [[file, a, b, name, raw, line]] of the citations in a text (past versions' left out); a bare `:N`
+# is read against the nearest file citation before it when CITE reads that one, and one that
+# follows no file citation is [undef, 0, 0, ':', raw, line] (CITE BARE)
+sub cite_ranges {
+    my ($text, $own) = @_;
+    my (@out, %read);
+    while ($text =~ /$CITE_RE/g) {
+        my ($name, $lines, $at) = ($1, $2, $-[0]);
+        my $before = substr($text, $at > 48 ? $at - 48 : 0, $at > 48 ? 48 : $at);
+        if ($before =~ /(?:\bBASELINE|\bv?([0-9]+\.[0-9]+\.[0-9]+))'s \z/) {
+            next unless defined $1 && defined $own && $1 eq $own;
+        }
+        my ($f, @several) = cite_file($name);
+        my $line = 1 + (() = substr($text, 0, $at) =~ /\n/g);
+        if (@several) { push @out, [undef, 0, 0, $name, join(', ', @several), 0]; next }
+        # code whose name resolves to no file: [undef, -1, 0, name, lines, line] (CITE NOFILE)
+        if (!defined $f && $name =~ $CODE_EXT) { push @out, [undef, -1, 0, $name, $lines, $line]; next }
+        next unless defined $f;
+        $read{$at} = [$f, $name];
+        for my $r (split /,\s?:?|\sand\s:/, $lines) {
+            my ($a, $b) = $r =~ /\A([0-9]+)(?:-([0-9]+))?\z/ or next;
+            push @out, [$f, $a, $b // $a, $name, $r, $line];
+        }
+    }
+    my @files;
+    push @files, [$-[0], $+[0]] while $text =~ /$FILE_ANY_RE/g;
+    # a path with its folder and no extension (`plugin/scripts/afk-compact-store:117`), when it names
+    # a file of the checkout and no FILE_ANY citation holds it
+    my @named = @files;
+    while ($text =~ /$FILE_PATH_RE/g) {
+        my ($name, $lines, $at, $end) = ($1, $2, $-[0], $+[0]);
+        next if grep { $_->[0] <= $at && $at < $_->[1] } @named;
+        (my $rel = $name) =~ s{\A(?:\.\.?/)+}{};
+        next unless -f "$REPO/$rel";
+        my $before = substr($text, $at > 48 ? $at - 48 : 0, $at > 48 ? 48 : $at);
+        push @files, [$at, $end];
+        if ($before =~ /(?:\bBASELINE|\bv?([0-9]+\.[0-9]+\.[0-9]+))'s \z/) {
+            next unless defined $1 && defined $own && $1 eq $own;
+        }
+        my $line = 1 + (() = substr($text, 0, $at) =~ /\n/g);
+        $read{$at} = [$rel, $name];
+        for my $r (split /,\s?:?|\sand\s:/, $lines) {
+            my ($a, $b) = $r =~ /\A([0-9]+)(?:-([0-9]+))?\z/ or next;
+            push @out, [$rel, $a, $b // $a, $name, $r, $line];
+        }
+    }
+    @files = sort { $a->[0] <=> $b->[0] } @files;
+    while ($text =~ /$BARE_RE/mg) {
+        my ($lines, $at) = ($1, $-[0]);
+        next if grep { $_->[0] <= $at && $at < $_->[1] } @files;
+        my ($prev) = reverse grep { $_->[1] <= $at } @files;
+        my $line = 1 + (() = substr($text, 0, $at) =~ /\n/g);
+        if (!$prev) { push @out, [undef, 0, 0, ':', $lines, $line]; next }
+        my $r = $read{$prev->[0]} or next;
+        for my $x (split /,\s?:?|\sand\s:/, $lines) {
+            my ($a, $b) = $x =~ /\A([0-9]+)(?:-([0-9]+))?\z/ or next;
+            push @out, [$r->[0], $a, $b // $a, $r->[1], $x, $line];
+        }
+    }
+    return @out;
+}
+
+# whether a range's last text (`\n` in it is a newline, for a last line such as `}` that the range
+# holds more than once) is in the range's lines once and ends on its last line
+sub last_text_ends {
+    my ($last, $n, @lines) = @_;
+    $last =~ s/\\n/\n/g;
+    my $chunk = join "\n", @lines;
+    my @at;
+    my $i = -1;
+    push @at, $i while ($i = index($chunk, $last, $i + 1)) >= 0;
+    return @at == 1 && index(substr($chunk, $at[0] + length $last), "\n") < 0;
+}
+
+sub readme_cite_problems {
+    my ($path) = @_;
+    my $rel = 'tests/vectors/regex-spans/README.md';
+    my $text = raw($path);
+    my $i = index($text, $ANCHORS_HEAD);
+    return ("CITE $rel: no \"Line anchors\" section, so its helper line citations are held by nothing") if $i < 0;
+    my ($prose, $tail) = (substr($text, 0, $i), substr($text, $i + length $ANCHORS_HEAD));
+    my ($block) = $tail =~ /^```text\n(.*?)^```$/ms;
+    return ("CITE $rel: the \"Line anchors\" section holds no ```text list") unless defined $block;
+    my $own = own_version();
+    my (@bad, %anchor, %used);
+    for my $ln (split /\n/, $block) {
+        my ($name, $r, $want) = $ln =~ /\A(\S+\.[A-Za-z][A-Za-z0-9]*):([0-9]+(?:-[0-9]+)?) (\S.*)\z/;
+        if (!defined $want) { push @bad, "CITE ANCHOR $rel: `$ln` is no `<file>:<lines> <text>` line"; next }
+        my $f = cite_file($name);
+        if (!defined $f) { push @bad, "CITE ANCHOR $rel: $name:$r names no file of the checkout"; next }
+        my ($a, $b) = $r =~ /\A([0-9]+)(?:-([0-9]+))?\z/;
+        $b //= $a;
+        my @l = split /\n/, raw("$REPO/$f"), -1;
+        if ($a < 1 || $b < $a || $b > @l) { push @bad, "CITE ANCHOR $rel: $name:$r is outside $f (" . scalar(@l) . ' lines)'; next }
+        # the first text is on the range's first line and a range's last text on its last line
+        # only, so neither end can slide
+        my ($first, $last) = split / \.\.\. /, $want, 2;
+        push @bad, "CITE ANCHOR $rel: $name:$r does not hold `$first` on line $a ($f moved?)" if index($l[$a - 1], $first) < 0;
+        if ($b > $a && !defined $last) {
+            push @bad, "CITE ANCHOR $rel: $name:$r is a range: write `<first text> ... <last text>`, the last on line $b";
+        } elsif ($b > $a && !last_text_ends($last, $b - $a, @l[$a - 1 .. $b - 1])) {
+            push @bad, "CITE ANCHOR $rel: $name:$r does not hold `$last` once, ending on line $b ($f moved?)";
+        } elsif ($b == $a && defined $last) {
+            push @bad, "CITE ANCHOR $rel: $name:$r is one line: one text";
+        }
+        push @bad, "CITE ANCHOR $rel: $name:$r is listed twice" if $anchor{"$f:$a-$b"}++;
+    }
+    # paragraph by paragraph, so a bare `:N` is read against a file citation of its own paragraph
+    my (@cites, $base);
+    $base = 0;
+    for my $p (split /(\n{2,})/, $prose) {
+        if ($p !~ /\A\n+\z/) {
+            for my $c (cite_ranges($p, $own)) { $c->[5] += $base; push @cites, $c }
+        }
+        $base += () = $p =~ /\n/g;
+    }
+    for my $c (@cites) {
+        my ($f, $a, $b, $name, $r, $line) = @$c;
+        if (!defined $f && $name eq ':') { push @bad, "CITE BARE $rel:$line: :$r follows no file citation in its paragraph, so it names no file; write the file name"; next }
+        if (!defined $f && $a == -1) { push @bad, "CITE NOFILE $rel:$line: $name:$r names no file of the checkout; write the path it has now, or the version's possessive for another version's line"; next }
+        if (!defined $f) { push @bad, "CITE $rel: $name is the name of several " . ($name =~ /\.p[lm]\z/ ? 'helper files' : 'files') . " ($r); write it with its folder"; next }
+        if ($anchor{"$f:$a-$b"}) { $used{"$f:$a-$b"} = 1; next }
+        push @bad, "CITE $rel:$line: $name:$r is in no line of its \"Line anchors\" list (add `$name:$r <a text of $f that line holds>`)";
+    }
+    # another spelling of a line citation is not read
+    my $n = 0;
+    for my $ln (split /\n/, $prose) {
+        $n++;
+        while ($ln =~ /$FORM_RE/g) {
+            my ($all, $name, $r, $at) = ($&, defined $1 ? ($1, $2, $-[1]) : ($4, $3, $-[4]));
+            my $before = substr($ln, 0, $at);
+            next if $before =~ /(?:\bBASELINE|\bv?([0-9]+\.[0-9]+\.[0-9]+))'s \z/ && !(defined $1 && defined $own && $1 eq $own);
+            push @bad, "CITE FORM $rel:$n: `$all` is a line citation in a form that is not read; write $name:$r";
+        }
+    }
+    for my $k (sort keys %anchor) {
+        push @bad, "CITE UNUSED $rel: the anchor $k is cited nowhere above it" unless $used{$k};
+    }
+    return @bad;
+}
+
+exit main(@ARGV);

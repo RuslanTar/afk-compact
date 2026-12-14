@@ -1,0 +1,117 @@
+{
+ "id": "sel-flag-route",
+ "spec": [
+  "SEL-3"
+ ],
+ "note": "`sub+--flag` routes only with that flag among the arguments (measure --compact until slice D): the whole argument, so --compactx, x--compact and --compact=1 go to Perl",
+ "steps": [
+  {
+   "argv": [
+    "measure",
+    "--sid",
+    "x",
+    "--compact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub measure --sid x --compact root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "h.md"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure h.md fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "--sid",
+    "x",
+    "--compactx"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure --sid x --compactx fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "--sid",
+    "x",
+    "x--compact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure --sid x x--compact fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "--sid",
+    "x",
+    "--compact=1"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure --sid x --compact=1 fallback=\n"
+   }
+  }
+ ]
+}

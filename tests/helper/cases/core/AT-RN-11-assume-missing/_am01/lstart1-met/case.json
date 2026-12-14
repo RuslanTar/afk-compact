@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-11-inner-lstart1-met",
+ "note": "run by AT-RN-11 only: a case with needs this host meets (a fixture, a module) that also uses pid 1's start time placeholder, as AT-PR-RA-prod-cases does; with unix-pid1 missing its SKIP line names unix-pid1 alone, not the needs that are met",
+ "needs": ["fixture:settings/prod-cases.json", "perl-module:strict"],
+ "exec": ["/bin/sh", "-c", "exit 1", "sh", "$LSTART1"],
+ "expect": {"exit": 0}
+}

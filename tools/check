@@ -1,24 +1,93 @@
 #!/usr/bin/python3
 """tools/check: run one phase's exit checks in order; stop at the first failure.
 
-Usage: tools/check PHASE [--names FILE] [--no-drill] | tools/check xgen [--no-c8]
+Usage: tools/check PHASE [--names FILE] [--no-drill] [--no-native] [--community-brand NAME] [--linux] | tools/check xgen [--no-c8]
   PHASE    phase0       X-validate (Claude Code's `claude plugin validate plugin --strict`, which
                         compiles the hooks module under the installed Claude Code's module
                         rules, then the skeleton), X-test, X-types, X-gen, X-launcher,
-                        X-assemble, X-gates, X-name, X-tools, BT-02 rename drill
+                        X-assemble, X-gates, X-name, X-native, X-ledger, X-tools, BT-02 rename drill
            integration  the same with every skill required, plus X-variants (the lab variant builds
-                        skills-only and triggers-off, each validated) and X-H (every helper case:
+                        skills-only and triggers-off, each validated), X-H (every helper case:
                         tests/helper/run.* over tests/helper/cases, then the WP-watch driver;
-                        only the KNOWN_RED cases may fail, each for its stated reason); its
-                        X-launcher also runs the launcher cases on Linux in Docker
+                        only the KNOWN_RED cases may fail, each for its stated reason; its
+                        X-launcher also runs the launcher cases on Linux in Docker) and X-port
+                        (the helper port's own tests: tests/launcher/shim-suite.sh, the tools/lib unit
+                        tests, tests/launcher/recorder_test.py, tests/windows/probes/structure_test.py,
+                        tools/helper-replay --scenarios, tools/helper-replay --cases, the contract checks (with
+                        every tmp/golden* recording), tools/vectors-gen --check, tools/regex-spans-gen --check,
+                        tools/windows-ci --check and tools/windows-kit --check)
+           native       the native helper's checks alone (the command for a native step):
+                        X-gates and X-name over native/ only, then X-native
            selftest     X-tools alone
            xgen         X-gen alone (used by the X-tools probes of the canary baseline)
   --names  the competitor-name list; default $GATE_NAMES_FILE. Missing = X-gates fails.
   --no-drill  skip X-tools and BT-02 (used for the drill's own run inside its renamed copy)
+  --no-native skip X-native (used for the drill's own run: the crate is brand-neutral, and a
+              copy would build it from nothing)
+  --community-brand NAME  the drill's own run only (phase0 or integration with --no-drill):
+              the brand the community files' stale-name pass checks against (BT-02 below);
+              refused (exit 2) anywhere else
+  --linux     native only: after X-native, X-native-linux runs tools/native-linux (the native
+              tests, the vectors and the Perl lock scenarios on both musl targets in a
+              throwaway --network none container; needs Docker and the node:20 image)
   --no-c8  xgen only, the caller's opt-in to the weaker canary check when the Claude Code
            binary the baseline records is not installed (see X-gen); its PASS line says the C8
            counts were not compared. Every other phase refuses it (exit 2): the release path,
            phase0 and integration, always compares the C8 counts.
+
+X-gates and X-name over native/ (tests/contract/gates.md, "R0b: the gates to re-create", items
+2-6): the per-line gates names, user-path and attribution (file scan; the git log part runs
+once, over the plugin) and stale-name, and the launcher gate's three text rules (launcher-dir,
+bash-path, bare-call), over native/ with cargo's target/ skipped (tools/gates skips a target/
+folder beside a Cargo.toml). markers is not one of them: Rust's format strings hold `{{`.
+
+X-native (needs the port toolchain, tools/install-rust-toolchain; run it under `nice` with
+CARGO_BUILD_JOBS set on a shared machine): in native/, cargo fmt --check, cargo clippy
+--locked --all-targets -D warnings for the host and the five other targets tools/native-build
+ships (NATIVE_CLIPPY_TARGETS), cargo test --locked; then tools/native-netgate; then
+tools/native-build --host (the release build of this host's target, in cargo's target folder, to
+a temp folder) with its post-build check of the shipped side of the test-stage gate
+(tools/lib/stagegate.py: a dev build stands in for the marker, so no other step sees it); and
+tools/vectors-check over the dev build (native_vector_argvs): the INDEX.tsv files of the
+builtins R0b has landed (NATIVE_PORTED_VECTORS, native/src/testcmd.rs PORTED) with
+--all-ported, so a builtin that answers `not yet ported` there fails; the other INDEX.tsv files
+without it (a `not yet ported` line counts as not run, any diff fails); and --regex-spans
+--all-ported; then tools/native-console-check over the dev build (W-PROC-4's console lines, as on Windows)
+and tools/native-test-check --no-vectors over it (the R0b `__test` kit step's lock, path, file-id and process lines);
+then the tzdb-host leg (W-TIME): clippy -D warnings and cargo test with the
+`tzdb-host` feature, whose unix build reads every TZ value through timefmt's Windows zone code
+(jiff's bundled database), so tests/timefmt.rs checks that code against Perl's util.pm, and
+vectors-check --all-ported over that build for the files whose every line sets a tz
+(NATIVE_TZDB_VECTORS: stamp_spec, w_proc_1), the ones a Windows run runs through it,
+then a sentinel (NATIVE_TZDB_SENTINEL: two lines that build answers by jiff's database and a
+default build otherwise, on macOS and on Linux), so the vectors are known to have run on it,
+and last `cargo build --locked`, which puts the default dev build back at that path. The home
+rule (tools/lib/isolate.py): each step that starts the built helper (the vectors-check runs,
+native-console-check, native-test-check, the sentinel) gets the fake home (iso_env), and those
+tools start the helper under an isolate.env of their own; the cargo steps and native-netgate
+(cargo metadata) keep this environment, from which tools/rust-env finds the toolchain.
+tools/lib/test_native_check.py pins these lists and argvs to testcmd.rs and INDEX.tsv. The Linux half of a native step's check is tools/native-linux (`--linux`).
+A shared target folder (CARGO_TARGET_DIR, or native/target linked to one): cargo's freshness
+check of the crate's own units does not depend on the checkout (relative dep-info paths, file
+times only), so after another checkout built there, by any means (cargo by hand included),
+cargo can reuse that checkout's binaries, with its code and its compiled-in CARGO_MANIFEST_DIR.
+So after fmt and before the first clippy, X-native runs `cargo clean -p store` for the host
+and the five clippy targets (the dependencies stay built; the crate's own rebuild costs about
+20 s per run), and tools/native-linux does the same for each musl target before its build
+(native_target_guard). A failed clean stops the run. The release build of the host's explicit
+target (tools/native-build --host, for the stage gate) is not cleaned: native-build puts this
+checkout's path in its rustflags (--remap-path-prefix=<checkout>=/src, CARGO_ENCODED_RUSTFLAGS),
+so cargo reuses only a release build made from this same checkout, never another checkout's.
+The binaries a gate judges are therefore always built from this checkout; a folder built by
+hand is never trusted. Two checkouts must
+not run X-native over one target folder at once. The folder X-native runs the dev `store` from
+is cargo's own answer (`cargo metadata`'s target_directory: CARGO_TARGET_DIR,
+CARGO_BUILD_TARGET_DIR, a config's build.target-dir, else native/target), not a copy of
+cargo's lookup.
+
+X-ledger: tools/port-debt (helper port): every commit since the ledger's snapshot that
+touches plugin/helper/ or tests/helper/ has a row in PORT-DEBT.md (the port commit: its item table
+under the `Port commit:` line).
 
 Time: integration runs every helper case twice (X-H here, and again in the BT-02 copy, whose own
 `tools/check integration --no-drill` repeats every check), plus the X-tools probes. Give a full
@@ -49,12 +118,20 @@ goldens.<asset>[.<n>].gen.ts, stray _gen/goldens*.gen.ts files), each byte for b
 X-launcher: tools/launcher-flags (the restart launcher's flag
 table against `claude --help` of the newest installed Claude Code), tools/respawn-keepset (the
 background restart's keep-set in restart.pm against the respawnFlags sanitizer of every
-installed Claude Code, read from the binary, never run), then tests/launcher/run.sh
+installed Claude Code, read from the binary, never run; with CHECK_CLAUDE_VERSIONS set, both
+get only its versions, by path), then tests/launcher/run.sh
 (its cases with a stub claude under every installed POSIX shell); integration adds
 tests/launcher/docker.sh (the same cases on Linux: debian:bookworm-slim with dash as /bin/sh
 and bash, and the local launcher-test-alpine:1 with busybox ash and zsh; no network, no
 credentials; both images must be present locally, the alpine one from docker.sh
 --build-alpine). LAUNCHER_DOCKER=skip skips the Docker part and says so.
+
+Load-sensitive cases: tests/helper/cases/watch/D-12-watch-root-form (X-H) and the launcher case
+hook-watchdog (tests/launcher/cases, X-port's tools/helper-replay --cases: 2,041 and 2,166 ms against its
+2,000 ms limit at a 1-minute load average of about 45 to 80, passing alone). This is an
+operator rule, not tool behaviour: tools/check itself stops at the first failure and reruns nothing; after
+a single failure of either inside an integration, the operator reruns that case alone once by hand
+before the integration counts as failed.
 
 X-tools: plant known faults in temp copies of the work tree (tmp/selftest/) and confirm that
 the tool reports every one, while the unplanted copy passes the same command: CRLF line ends
@@ -96,14 +173,44 @@ corpus against loosened literals), the restart launcher's flag table out of step
 --help` (a dropped flag, a wrong arity, a dropped subcommand), the
 background restart's keep-set out of step with Claude Code's sanitizer (a variadic flag
 dropped, a flag the restart drops added),
-the AT-PK-01 launcher layout (a bin/ launcher left behind, a non-executable scripts/
+the native/ lines of gates.md R0b items 2-6 (a home path, an attribution line, a bare launcher
+call and another candidate name in native/src, with a home path in native/target that must not
+count), the AT-PK-01 launcher layout (a bin/ launcher left behind, a non-executable scripts/
 launcher, a hook command or a text line in bin/, "on the Bash PATH"), a cross-WP `git mv`
 (owners-check), a checkout with core.autocrlf=true without the repo's
-.gitattributes (the launcher must keep LF and run), tools/build --out at, above or inside the
-repo and a variant from a tree that differs from HEAD, an X-H runner
-that dies after a KNOWN_RED case, a hooks module that breaks a Claude Code module rule
-(X-validate: `$` passed to a function not declared at the top of register.ts, the rule of
-Claude Code 2.1.312), a `.planning/` note in the index or in a commit
+.gitattributes (the launcher must keep LF and run), a helper commit with no port-debt row
+(X-ledger), a flag added to a cmd/*.pl that tests/contract/cli.json does not list
+(tools/contract-cli), an environment variable read in a helper module that
+tests/contract/env.json does not list (tools/contract-env), a call record writing a
+path tests/contract/files.json does not describe, one written with another mode and a key added
+to lib/lock.pm's owner record (tools/contract-files), a gate added to tools/gates
+with no tests/contract/gates.md row and a new file a Perl-source gate reads (tools/contract-gates),
+a scenario covering a W item that tests/contract/platform.json does not list, a test
+id that names no scenario, a W item renamed out of platform.json's list and a src line that drifts
+off its code (tools/contract-platform), a regex site added to a helper module that
+tests/contract/inventory/regex.tsv does not list and a link() row with no fallback (tools/inventory-gen), a codec change that
+leaves tests/vectors stale and a vector line that is not JSON (tools/vectors-gen),
+a 64th spec pattern and an edited one that leaves the span goldens stale (tools/regex-spans-gen),
+a stage_overlay whose lock::with skips flock (the 8-caller contention scenario, in 20
+rounds, and lock-held-no-record must fail) and one whose lock::with takes every record for stale
+(lock-record-live must fail; tools/helper-replay --scenarios), a launcher whose hook
+mode lets the helper's stderr through, which drops the fallback reason and which maps Intel
+macOS to the arm64 helper (three launcher conformance cases must fail; tools/helper-replay
+--cases), a Windows workflow with a push trigger, no Git-Bash-hidden variant, a
+probes matrix that excludes its hidden leg, a replay step with continue-on-error and an
+env.HELPER == 'none' test, scenarios cut to one round and ending in `; exit 0`, a matrix value
+the matrix lacks, a step with its own shell, launcher cases that skip on one line with no NOT
+RUN line, a second program after the replay that drops its exit, the sh shim suite inside a
+one-line `if`, a record job gated on an input, a
+tools/helper-replay flag that tool lacks, the API key read in a script and a windows job that
+never runs (tools/windows-ci), a Windows PC kit step with a tools/helper-replay flag
+that tool lacks, a kit step with no runbook row, a non-ASCII run.ps1, a run.ps1 that deletes
+with Remove-Item and an owner step with no time (tools/windows-kit),
+tools/build --out at,
+above or inside the repo and a variant from a tree that differs from HEAD,
+an X-H runner that dies after a KNOWN_RED case, a hooks module that breaks a Claude
+Code module rule (X-validate: `$` passed to a function not declared at the top of register.ts,
+the rule of Claude Code 2.1.312), a `.planning/` note in the index or in a commit
 (the planning gate fails the build), the pre-rename name outside its
 one FORMER_NAMES line, the docs (a no-run phrase in docs/usage.md and in the landing README.md;
 in src/docs a link to a missing anchor and to no page, a heading another shipped page has, a
@@ -114,22 +221,64 @@ tested-against version other than the newest release summary's, readme-tested), 
 tests/changelog/bad/<rule>.md planted as a CHANGELOG.md, reported under its rule; the clean copy
 also runs tests/changelog/run.py). The copies never hold `.planning/`.
 
-BT-02 (a real rename): copy the work tree to tmp/rename, set brand.json there
-to the drill name, run the regenerate steps (tools/build, tools/assemble --goldens,
+BT-02 (BUILD-PLAN §4.6, a real rename): copy the work tree to tmp/rename, set brand.json there
+to the drill name, run the §4.6 regenerate steps (tools/build, tools/assemble --goldens,
 tools/fixtures-gen) in the copy, then the copy's own `tools/check PHASE --no-drill`, so every
 check of the phase (X-test and X-H included) runs under the new name; brand.json repo becomes
-<owner>/<drill name> as well. Then the old name must be gone from the copy's plugin/, README.md,
+<owner>/<drill name> as well. The hand-written community files (COMMUNITY: CONTRIBUTING.md,
+SECURITY.md, CHANGELOG.md, .github/, bench/ ...) are not written by those steps, so the copy's run
+gets --community-brand <original brand> and their stale-name pass checks them against the brand
+they are written under (any other name still fails it); every generated target is checked against
+the drill name. Then the old name must be gone from the copy's plugin/, README.md,
 docs/ and marketplace file, the old launcher removed
 from scripts/ and from the old bin/ (which must be gone), the new one in scripts/, and the
 repo's own tree unchanged.
 
 Environment: CC_TYPES_DIR (tools/typecheck), NODE or node on PATH, `claude` on PATH;
-LAUNCHER_DOCKER=skip (X-launcher without its Docker part).
+STORE_CHECK_REPO_TMP (set by BT-02 for the copy's run): X-H's --repo-tmp;
+LAUNCHER_DOCKER=skip (X-launcher without its Docker part);
+CHECK_CLAUDE_VERSIONS=x.y.z[,x.y.z...] (the Claude Code versions a run is tested on: every step
+that counts the installed versions, X-launcher's launcher-flags and respawn-keepset and the
+X-tools probes of both, counts only these, so a version installed mid-run does not enter it; each
+must be installed in the account's own ~/.local/share/claude/versions/, and an empty value or
+item, a version not in x.y.z form, one named twice or one not installed stops the run before its
+first step with exit 2; the run prints the versions it counts and the installed ones it leaves
+out; it passes into the planted copies' isolated environment as it is; unset: every installed
+version, as before).
 """
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys
+import atexit, contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+import hostrun  # noqa: E402
+
+_ISO = []
+
+
+def iso_env(home=None):
+    """The environment of what X-tools runs in a planted copy (tools/lib/isolate.py): a fake home
+    in a temp folder of its own (removed at exit), no CLAUDE_* or ANTHROPIC_* name, a stub claude
+    first on PATH. A plant never runs with the real HOME. home: a name for a probe that steers a
+    tool by its HOME (iso_home: HOME and USERPROFILE at <that folder>/homes/<name>, everything
+    else as without it)."""
+    if not _ISO:
+        _ISO.append(tempfile.mkdtemp(prefix="check-iso-"))
+        atexit.register(shutil.rmtree, _ISO[0], True)
+    e = isolate.env(_ISO[0])
+    if home:
+        e["HOME"] = e["USERPROFILE"] = iso_home(home)
+    return e
+
+
+def iso_home(name):
+    """A fake home of its own inside iso_env's folder (made when missing), for iso_env(name)."""
+    if not _ISO:
+        iso_env()
+    h = os.path.join(_ISO[0], "homes", name)
+    os.makedirs(h, exist_ok=True)
+    return h
 
 
 def _build_consts():
@@ -155,20 +304,117 @@ WATCH_DRIVERS = ["tests/helper/cases/watch/_driver/run-watch.pl"]
 DRILL_NAME = "x" * 14
 DRILL_DIR = os.path.join(REPO, "tmp", "rename")
 SELFTEST_DIR = os.path.join(REPO, "tmp", "selftest")
-RENAME_STEPS = [["tools", "build"], ["tools", "assemble", "--goldens"], ["tools", "fixtures-gen"]]   # regenerate steps
+RENAME_STEPS = [["tools", "build"], ["tools", "assemble", "--goldens"], ["tools", "fixtures-gen"]]   # §4.6
 COPY_SKIP_TOP = {".git", "node_modules", "tmp", ".planning"}   # .planning: private notes, never copied
-COPY_SKIP = {"__pycache__", ".DS_Store", os.path.join("plugin", ".claude-plugin", "types")}
+# The R0a contract checks X-port runs when they exist (each takes --check).
+PORT_CHECKS = ("contract-cli", "contract-env", "contract-files", "contract-platform", "contract-gates",
+               "inventory-gen", "vectors-gen", "regex-spans-gen", "windows-ci", "windows-kit")
+# Extra arguments per check: contract-cli re-runs cli.json's vectors with the helper's own code (JSON reply keys
+# both ways, rule, form and verb vectors; a few seconds); contract-files every tmp/golden* recording (ROOT 51)
+PORT_CHECK_ARGS = {"contract-cli": ["--vectors"], "contract-files": ["--all-recordings"]}
+
+
+def port_check_argv(tool, root=REPO):
+    """The command X-port runs for one of PORT_CHECKS (tools/lib/test_contract_files.py holds the
+    contract-files and contract-cli ones, so dropping an argument fails a test)."""
+    return [os.path.join(root, "tools", tool), "--check"] + PORT_CHECK_ARGS.get(tool, [])
+COPY_SKIP = {"__pycache__", ".DS_Store", os.path.join("plugin", ".claude-plugin", "types"),
+             os.path.join("native", "target")}   # cargo's build output (about 1 GB)
 # Hand-written files outside the build, scanned by four gates in X-gates (each when present).
 COMMUNITY = ["CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "CHANGELOG.md", ".github", "bench"]
+# gates.md "R0b: the gates to re-create" items 2-4 and 6 (stale-name, item 5, runs in X-name).
+NATIVE_LINE_GATES = ("names", "user-path", "attribution", "launcher")
+# None is the host (e.g. aarch64-apple-darwin on an Apple-silicon Mac); with it, the six targets of
+# tools/native-build (tools/lib/test_native_check.py holds the two lists together).
+NATIVE_CLIPPY_TARGETS = (None, "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl",
+                         "x86_64-pc-windows-gnu", "aarch64-pc-windows-gnullvm")
+# The INDEX.tsv files whose builtins R0b has landed (native/src/testcmd.rs PORTED, whose unit
+# test holds each to a registration): X-native runs them with --all-ported. The other twin files
+# wait for the slice that ports their module. tools/lib/test_native_check.py holds both lists to
+# testcmd.rs and INDEX.tsv, so a builtin that drops out of the registry fails the gate.
+NATIVE_PORTED_VECTORS = ("json_roundtrip", "jsonc_bytes", "sha_vectors", "stamp_spec", "secret_corpus",
+                         "bd2_pins", "w_proc_1", "w_path_1", "w_fs_5", "w_path_3", "w_proc_4", "w_proc_2")
+# W-TIME: the cargo feature that builds timefmt's Windows zone code on unix,
+# and the vector files whose every line sets a tz (X-native runs them over that build too).
+NATIVE_TZDB_FEATURE = "tzdb-host"
+NATIVE_TZDB_VECTORS = ("stamp_spec", "w_proc_1")
+# W-TIME's sentinel: `__test timefmt` lines (2023-06-01T00:00Z) with the tzdb-host build's
+# answers, which a default (libc) build does not give: Asia/Almaty was +06 then, and macOS's
+# strftime prints today's +0500 (src/timefmt.rs, "macOS's strftime"); `asia/tokyo` is found
+# by jiff in any case, while a case-sensitive file system (Linux) gives libc UTC.
+NATIVE_TZDB_SENTINEL = (({"fn": "stamp", "tz": "Asia/Almaty", "epoch": 1685577600}, "2023-06-01 06:00 +0600"),
+                        ({"fn": "stamp", "tz": "asia/tokyo", "epoch": 1685577600}, "2023-06-01 09:00 +0900"))
+# w_path_3 (plat, W-PATH-2/3/5), w_proc_4 (proc::run, W-PROC-4) and w_proc_2 (proc::ident,
+# W-PROC-2 and E-5) are ported (native/README.md, steps 7 and 9).
+# The others wait for the slice that ports their module
+# (tests/vectors/README.md "Which round answers each file"): detect_tsv,
+# settings_prod, repo_check, assemble_goldens, handoff_turn_api and w_root_check slice A;
+# roots_guard slice A for its forms and check lines, whole from slice C; w_fs_2 slice C;
+# w_enc_paths slice D.
+NATIVE_PENDING_VECTORS = ("detect_tsv", "settings_prod", "repo_check", "assemble_goldens", "handoff_turn_api",
+                          "roots_guard", "w_fs_2", "w_enc_paths", "w_root_check")
+
+
+def native_vector_argvs(helper, root=REPO):
+    """The vectors-check runs of X-native (and of tools/native-linux) for the helper argv prefix
+    `helper` (`cmd=<path>`), as (label, argv) pairs."""
+    vc = os.path.join(root, "tools", "vectors-check")
+    runs = [("vectors-check --all-ported",
+             [vc, "--helper", helper, "--all-ported"] + [a for f in NATIVE_PORTED_VECTORS for a in ("--file", f)])]
+    if NATIVE_PENDING_VECTORS:
+        runs.append(("vectors-check (not yet ported)",
+                     [vc, "--helper", helper] + [a for f in NATIVE_PENDING_VECTORS for a in ("--file", f)]))
+    runs.append(("vectors-check --regex-spans --all-ported", [vc, "--helper", helper, "--regex-spans", "--all-ported"]))
+    return runs
+
+
+def native_tzdb_argvs(helper, root=REPO):
+    """X-native's tzdb-host leg (W-TIME) as (label, argv, in native/) triples: clippy and cargo
+    test with the feature, then vectors-check --all-ported of NATIVE_TZDB_VECTORS over the dev
+    build that cargo test left (`helper`, `cmd=<path>`)."""
+    rust_env = os.path.join(root, "tools", "rust-env")
+    feat = ["--features", NATIVE_TZDB_FEATURE]
+    return [("tzdb-host clippy", [rust_env, "cargo", "clippy", "--locked", "--all-targets"] + feat
+             + ["--", "-D", "warnings"], True),
+            ("tzdb-host cargo test", [rust_env, "cargo", "test", "--locked"] + feat, True),
+            ("tzdb-host vectors-check --all-ported", [os.path.join(root, "tools", "vectors-check"), "--helper", helper,
+                                                     "--all-ported"]
+             + [a for f in NATIVE_TZDB_VECTORS for a in ("--file", f)], False)]
 
 
 class Fail(Exception):
     pass
 
 
-def run(argv, label, cwd=REPO, capture=False):
+def native_tzdb_sentinel(store, label="X-native tzdb-host sentinel"):
+    """X-native's tzdb-host sentinel: `store __test timefmt` (STORE_TEST_MODE=1) answers
+    NATIVE_TZDB_SENTINEL's lines as the tzdb-host build does, else Fail (the vectors-check
+    before it ran on another build)."""
+    argv = [store, "__test", "timefmt", "--root", REPO]
+    print("$ " + " ".join(argv) + "  (W-TIME sentinel, {} lines)".format(len(NATIVE_TZDB_SENTINEL)), flush=True)
+    ins = "".join(json.dumps({"id": str(i), "in": x}) + "\n" for i, (x, _) in enumerate(NATIVE_TZDB_SENTINEL))
+    try:
+        r = subprocess.run(argv, input=ins, capture_output=True, text=True, timeout=120,
+                           env=dict(iso_env(), STORE_TEST_MODE="1"))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Fail("{}: {}".format(label, e))
+    got = {}
+    for line in r.stdout.splitlines():
+        try:
+            d = json.loads(line)
+            got[d["id"]] = (d.get("out") or {}).get("v")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise Fail("{}: not an answer line: {!r}".format(label, line[:200]))
+    bad = ["{} in {}: {!r}, the tzdb-host build's is {!r}".format(x["fn"], x["tz"], got.get(str(i)), want)
+           for i, (x, want) in enumerate(NATIVE_TZDB_SENTINEL) if got.get(str(i)) != want]
+    if r.returncode != 0 or bad:
+        raise Fail("{}: exit {}; {} (the vectors before it did not run on the tzdb-host build)".format(
+            label, r.returncode, "; ".join(bad) or "stderr " + r.stderr[-400:]))
+
+
+def run(argv, label, cwd=REPO, capture=False, env=None):
     print("$ " + " ".join(argv), flush=True)
-    r = subprocess.run(argv, cwd=cwd, capture_output=capture, text=True)
+    r = subprocess.run(argv, cwd=cwd, capture_output=capture, text=True, env=env)
     if capture and r.stdout and not argv[-1] == "--json":
         sys.stdout.write(r.stdout[-4000:])
     if r.returncode != 0:
@@ -194,15 +440,28 @@ def validate_errors(rep):
     return out
 
 
-def x_validate(plugin_dir, root_dir, name, skills_required):
+def claude_bin():
+    """The Claude Code binary this run's PATH names, by its own path: a probe starts it under
+    iso_env(), whose PATH puts the stub claude first, so the validator and the test kit a probe
+    needs are the installed ones while their HOME is the fake one (Claude Code writes its
+    .claude.json and .claude folder there, never in the caller's home)."""
+    p = shutil.which("claude")
+    if not p:
+        raise Fail("no claude on PATH")
+    return os.path.abspath(p)
+
+
+def x_validate(plugin_dir, root_dir, name, skills_required, env=None):
     """Claude Code's own `claude plugin validate --strict` first: it compiles the hooks module and
     applies the module rules of the installed Claude Code (2.1.312 added one: `$` may go only to a
     function declared at the top of the module, or one it imports from its own files), so a new
     rule fails here, offline, before a session refuses to load the plugin (the X-tools probe
-    `module-rule` plants such a fault). Then the plugin's own layout."""
-    argv = ["claude", "plugin", "validate", plugin_dir, "--strict", "--json"]
+    `module-rule` plants such a fault). Then the plugin's own layout. `env`: a probe's iso_env()
+    (Claude Code then by claude_bin()); None in a phase."""
+    claude = "claude" if env is None else claude_bin()
+    argv = [claude, "plugin", "validate", plugin_dir, "--strict", "--json"]
     print("$ " + " ".join(argv), flush=True)
-    r = subprocess.run(argv, capture_output=True, text=True)
+    r = subprocess.run(argv, capture_output=True, text=True, env=env)
     try:
         rep = json.loads(r.stdout)
     except ValueError:
@@ -245,7 +504,7 @@ def x_validate(plugin_dir, root_dir, name, skills_required):
     if extra:
         raise Fail("X-validate: unexpected skills: {}".format(extra))
     pending = [s for s in SKILLS_ALL if s not in present]
-    run(["claude", "plugin", "validate", root_dir, "--strict"], "X-validate marketplace", capture=True)
+    run([claude, "plugin", "validate", root_dir, "--strict"], "X-validate marketplace", capture=True, env=env)
     print("X-validate: PASS (1 module, {} classic events, skills {}{})".format(
         len(EVENTS), ", ".join(present), "; pending: " + ", ".join(pending) if pending else ""))
 
@@ -258,11 +517,96 @@ def x_assemble(name_first):
             raise Fail("X-assemble {}: no RESULT: PASS".format(n))
 
 
-def gates(targets, names, brand_name, only=None):
+def gates(targets, names, brand_name, only=None, git_log=True):
     argv = [os.path.join(REPO, "tools", "gates")] + targets + ["--names", names or "", "--brand", brand_name]
     if only:
         argv += ["--only", only]
+    if not git_log:
+        argv += ["--no-git-log"]
     run(argv, "gates " + " ".join(targets) + (" --only " + only if only else ""), capture=True)
+
+
+def native_gates(names, name):
+    """X-gates and X-name over native/ (gates.md R0b items 2-6)."""
+    for g in NATIVE_LINE_GATES:
+        gates(["native"], names, name, only=g, git_log=False)
+
+
+def native_target_dir(native, environ=None, rust_env=None):
+    """cargo's target folder for a build in `native`, with links resolved: `cargo metadata`'s
+    target_directory, so cargo's own lookup (CARGO_TARGET_DIR, CARGO_BUILD_TARGET_DIR, a config's
+    build.target-dir, else native/target) decides it, not a copy of that lookup. `environ` is
+    the environment cargo runs with (default this one's). Fail when cargo fails or its answer
+    has no target_directory."""
+    rust_env = rust_env or os.path.join(REPO, "tools", "rust-env")
+    r = subprocess.run([rust_env, "cargo", "metadata", "--format-version", "1", "--no-deps", "--locked", "--offline"],
+                       cwd=native, env=environ, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Fail("X-native target folder: cargo metadata exit {}: {}".format(r.returncode, (r.stderr or "")[-2000:]))
+    try:
+        t = json.loads(r.stdout)["target_directory"]
+    except (ValueError, KeyError, TypeError):
+        t = None
+    if not isinstance(t, str) or not t:
+        raise Fail("X-native target folder: cargo metadata names no target_directory")
+    return os.path.realpath(os.path.join(native, t))
+
+
+def native_target_guard(targets, label, repo=REPO):
+    """Before a build of native/ for `targets` (None = the host): `cargo clean -p store` for every
+    one of them, whatever built there before, so cargo's mtime-only freshness check never reuses
+    another checkout's units (the docstring's "A shared target folder"). A failed clean raises
+    Fail, so no build follows it."""
+    native = os.path.join(repo, "native")
+    rust_env = os.path.join(repo, "tools", "rust-env")
+    for t in targets:
+        key = t or "host"
+        print("{}: cleaning the crate's own {} units (a shared target folder may hold another checkout's)".format(
+            label, key), flush=True)
+        run([rust_env, "cargo", "clean", "--locked", "-p", "store"] + (["--target", t] if t else []),
+            "{} clean {}".format(label, key), cwd=native)
+
+
+def x_native():
+    """X-native: the native crate's own checks, in native/ through tools/rust-env. Every step
+    that starts the built helper (the vectors-check runs, native-console-check, native-test-check
+    and the tzdb-host sentinel) gets the fake home (iso_env); the cargo steps and native-netgate
+    (cargo metadata) run with this environment: tools/rust-env finds the toolchain from it."""
+    native = os.path.join(REPO, "native")
+    rust_env = os.path.join(REPO, "tools", "rust-env")
+    run([rust_env, "cargo", "fmt", "--check"], "X-native fmt", cwd=native)
+    native_target_guard(NATIVE_CLIPPY_TARGETS, "X-native")
+    for t in NATIVE_CLIPPY_TARGETS:
+        argv = [rust_env, "cargo", "clippy", "--locked", "--all-targets"] + (["--target", t] if t else [])
+        run(argv + ["--", "-D", "warnings"], "X-native clippy " + (t or "host"), cwd=native)
+    run([rust_env, "cargo", "test", "--locked"], "X-native cargo test", cwd=native)
+    run([os.path.join(REPO, "tools", "native-netgate")], "X-native native-netgate", capture=True)
+    # The shipped side of the test-stage gate: every other step runs a dev build, which stands in
+    # for the marker, so they pass whatever a release build does. tools/native-build --host builds
+    # the release binary of this host's target (its own checkout-named flags, so no other
+    # checkout's units are reused) and checks it (tools/lib/stagegate.py, which gives each start
+    # of the built helper a home of its own); the binary goes to a temp folder, removed after.
+    out = tempfile.mkdtemp(prefix="x-native-release-")
+    try:
+        run([os.path.join(REPO, "tools", "native-build"), "--host", "--target-dir", native_target_dir(native),
+             "--out", out], "X-native release stage gate", capture=True)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+    # the dev build cargo test just made, in the folder cargo itself names
+    helper = "cmd=" + os.path.join(native_target_dir(native), "debug", "store")
+    for label, argv in native_vector_argvs(helper) + [
+            ("native-console-check", [os.path.join(REPO, "tools", "native-console-check"), "--helper", helper[4:]]),
+            ("native-test-check", [os.path.join(REPO, "tools", "native-test-check"), "--helper", helper[4:], "--no-vectors"])]:
+        run(argv, "X-native " + label, capture=True, env=iso_env())
+    # last: its cargo test leaves the tzdb-host build at the dev store's path
+    for label, argv, in_native in native_tzdb_argvs(helper):
+        if in_native:
+            run(argv, "X-native " + label, cwd=native)
+        else:
+            run(argv, "X-native " + label, capture=True, env=iso_env())
+    native_tzdb_sentinel(helper[4:])
+    # the default dev build back at that path (README's hand runs read it)
+    run([rust_env, "cargo", "build", "--locked"], "X-native cargo build (default)", cwd=native)
 
 
 def tree_state():
@@ -317,11 +661,14 @@ def to_crlf(path):
 
 
 GIT_ID = ["-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", "-c", "commit.gpgsign=false",
-          "-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main", "-c", "core.autocrlf=false"]
+          "-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main", "-c", "core.autocrlf=false",
+          # no detached auto gc: it would still be writing in a planted copy while that copy is removed
+          "-c", "gc.auto=0", "-c", "maintenance.auto=false"]
 
 
 def git_in(d, *args):
-    r = subprocess.run(["git"] + GIT_ID + ["-C", d] + list(args), capture_output=True, text=True)
+    # the fake home: git here works in planted copies (a planted config could name a program)
+    r = subprocess.run(["git"] + GIT_ID + ["-C", d] + list(args), capture_output=True, text=True, env=iso_env())
     if r.returncode != 0:
         raise Fail("X-tools: git {} in {}: {}".format(" ".join(args), d, r.stderr.strip()[-300:]))
     return r.stdout
@@ -346,9 +693,17 @@ def git_repo(d):
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 
-def pinned_claude(root=REPO):
+def claude_version_path(v, home=None):
+    """Where Claude Code `v` is installed: <home>/.local/share/claude/versions/<v>. home defaults to
+    the account's own (isolate.account_home()), not $HOME: the X-tools copies that run `tools/check
+    xgen` have a fake one; a probe passes the home it planted versions in."""
+    return os.path.join(home or isolate.account_home(), ".local", "share", "claude", "versions", v)
+
+
+def pinned_claude(root=REPO, home=None):
     """The Claude Code binary the canary baseline's C8 counts were taken from, if installed
-    (None when c8.binary_version is missing or not a version string)."""
+    (None when c8.binary_version is missing or not a version string); home as for
+    claude_version_path."""
     try:
         with open(os.path.join(root, "plugin", "assets", "canary-baseline.json"), encoding="utf-8") as f:
             v = json.load(f)["c8"]["binary_version"]
@@ -356,8 +711,54 @@ def pinned_claude(root=REPO):
         return None, None
     if not isinstance(v, str) or not VERSION_RE.fullmatch(v):
         return v, None
-    b = os.path.join(os.path.expanduser("~"), ".local", "share", "claude", "versions", v)
+    b = claude_version_path(v, home)
     return v, (b if os.path.isfile(b) else None)
+
+
+CLAUDE_VERSIONS_ENV = "CHECK_CLAUDE_VERSIONS"
+
+
+def claude_versions_override(environ=None):
+    """CHECK_CLAUDE_VERSIONS: the Claude Code versions a run is limited to (a comma list of x.y.z,
+    spaces around an item allowed), oldest first; None when the variable is unset. Each must be
+    installed in the account's own home (claude_version_path); a run never drops one silently, so
+    an empty value or item, a version not in x.y.z form (ASCII digits), one named twice or one not
+    installed is a Fail naming it."""
+    raw = (os.environ if environ is None else environ).get(CLAUDE_VERSIONS_ENV)
+    if raw is None:
+        return None
+    items = [x.strip() for x in raw.split(",")]
+    if not raw.strip() or "" in items:
+        raise Fail("{}={!r}: an empty value or item; give a comma list of x.y.z versions, or unset it to "
+                   "count every installed one".format(CLAUDE_VERSIONS_ENV, raw))
+    bad = [x for x in items if not VERSION_RE.fullmatch(x)]
+    if bad:
+        raise Fail("{}: {} not a version in x.y.z form (ASCII digits)".format(
+            CLAUDE_VERSIONS_ENV, ", ".join(repr(x) for x in bad)))
+    twice = sorted({x for x in items if items.count(x) > 1})
+    if twice:
+        raise Fail("{}: {} named twice".format(CLAUDE_VERSIONS_ENV, ", ".join(twice)))
+    missing = [x for x in items if not os.path.isfile(claude_version_path(x))]
+    if missing:
+        raise Fail("{}: Claude Code {} not installed at {}".format(
+            CLAUDE_VERSIONS_ENV, ", ".join(missing), os.path.dirname(claude_version_path(missing[0]))))
+    return sorted(items, key=lambda v: [int(x) for x in v.split(".")])
+
+
+def installed_claudes(environ=None):
+    """The account's installed Claude Code binaries (x.y.z files in its own home's
+    ~/.local/share/claude/versions/, not $HOME's: a probe's fake home has none), oldest first.
+    With CHECK_CLAUDE_VERSIONS set, only the versions it names (claude_versions_override: all of
+    them installed, else a Fail); every gate step that counts installed versions reads this."""
+    want = claude_versions_override(environ)
+    if want is not None:
+        return [claude_version_path(v) for v in want]
+    d = os.path.join(isolate.account_home(), ".local", "share", "claude", "versions")
+    try:
+        vs = [v for v in os.listdir(d) if re.fullmatch(r"\d+\.\d+\.\d+", v) and os.path.isfile(os.path.join(d, v))]
+    except OSError:
+        return []
+    return [os.path.join(d, v) for v in sorted(vs, key=lambda v: [int(x) for x in v.split(".")])]
 
 
 def probes(name):
@@ -443,7 +844,8 @@ def probes(name):
         def go(d):
             codes, out = [], ""
             for argv in argvs:
-                r = subprocess.run([os.path.join(d, argv[0])] + argv[1:], cwd=d, capture_output=True, text=True)
+                r = subprocess.run([os.path.join(d, argv[0])] + argv[1:], cwd=d, capture_output=True, text=True,
+                                   env=iso_env())
                 codes.append(r.returncode)
                 out += r.stdout + r.stderr
             return (1 if 1 in codes else max(codes)), out
@@ -460,7 +862,7 @@ def probes(name):
 
     def goldens_chunks_prep(d):
         r = subprocess.run([os.path.join(d, "tools", "assemble"), "--goldens", "--chunk-bytes", CHUNK_TEST],
-                           cwd=d, capture_output=True, text=True)
+                           cwd=d, capture_output=True, text=True, env=iso_env())
         if r.returncode != 0:
             raise Fail("X-tools goldens-chunks: tools/assemble --goldens --chunk-bytes {} exit {}:\n{}".format(
                 CHUNK_TEST, r.returncode, (r.stdout + r.stderr)[-1500:]))
@@ -476,8 +878,8 @@ def probes(name):
         already fail, as the kit adds nothing there)."""
         code, out = run_seq(["tools/assemble", "--check", "--chunk-bytes", CHUNK_TEST], ["tools/build", "--check"])(d)
         if code == 0:
-            r = subprocess.run(["claude", "plugin", "test", os.path.join(d, "plugin")], cwd=d,
-                               capture_output=True, text=True)
+            r = subprocess.run([claude_bin(), "plugin", "test", os.path.join(d, "plugin")], cwd=d,
+                               capture_output=True, text=True, env=iso_env())
             code, out = r.returncode, out + r.stdout + r.stderr + "KIT EXIT {}\n".format(r.returncode)
         return code, out + goldens_modules(d)[1]
 
@@ -498,8 +900,11 @@ def probes(name):
         write_text(p, json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
 
     # The canary gate's fallback (canary_check) and tools/canary-baseline --no-c8. A baseline edit
-    # is fn(doc, c8) on the copy's baseline; no_claude_home is a HOME with no Claude Code
-    # installed (and no CLAUDE_CODE_EXECPATH), so tools/check xgen takes the fallback on any machine.
+    # is fn(doc, c8) on the copy's baseline. Every start runs under iso_env: its fake home has no
+    # Claude Code installed (and no CLAUDE_CODE_EXECPATH), so tools/canary-baseline --no-c8 reads
+    # no binary there; tools/check xgen finds the pinned binary in the account's own home whatever
+    # HOME says, so a probe of the fallback renames the baseline's versions to one not installed
+    # on any machine (v1_edit).
     def baseline_edit(fn):
         def plant(d):
             p = os.path.join(d, "plugin", "assets", "canary-baseline.json")
@@ -509,33 +914,14 @@ def probes(name):
             write_text(p, json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
         return plant
 
-    def no_claude_home(d):
-        h = os.path.join(d, "tmp", "no-claude-home")
-        os.makedirs(h, exist_ok=True)
-        env = dict(os.environ, HOME=h)
-        env.pop("CLAUDE_CODE_EXECPATH", None)
-        return env
-
-    def pinned_home(d):
-        """A HOME that holds only the Claude Code the baseline records (a link to the installed
-        binary, read by canary-baseline, never run) when it is installed, else no Claude Code;
-        no CLAUDE_CODE_EXECPATH."""
-        h = os.path.join(d, "tmp", "pinned-home")
-        vd = os.path.join(h, ".local", "share", "claude", "versions")
-        os.makedirs(vd, exist_ok=True)
-        if pinned and not os.path.lexists(os.path.join(vd, v)):
-            os.symlink(pinned, os.path.join(vd, v))
-        env = dict(os.environ, HOME=h)
-        env.pop("CLAUDE_CODE_EXECPATH", None)
-        return env
-
     def xgen_in(flags):
-        """tools/check xgen [flags] under pinned_home."""
+        """tools/check xgen [flags] in the copy, under iso_env (X-gen reads the pinned Claude Code,
+        never runs it, from the account's own home)."""
         def go(d):
             r = subprocess.run([os.path.join(d, "tools", "check"), "xgen"] + flags, cwd=d, capture_output=True,
-                               text=True, env=pinned_home(d))
+                               text=True, env=iso_env())
             return r.returncode, r.stdout + r.stderr
-        go.__name__ = " ".join(["tools/check", "xgen"] + flags) + " (HOME with only the recorded Claude Code)"
+        go.__name__ = " ".join(["tools/check", "xgen"] + flags) + " (the fake home)"
         return go
 
     xgen_strict, xgen_noc8 = xgen_in([]), xgen_in(["--no-c8"])
@@ -589,15 +975,13 @@ def probes(name):
         (binaries, picked and given) and tools/check (pinned_claude), under a HOME whose
         versions folder holds 2.1.300 and odd-digit names that would sort newer. No binary is
         run: each file is a one-line stand-in, and canary-baseline renders with --no-c8."""
-        h = os.path.join(d, "tmp", "ascii-home")
+        h = iso_home("ascii")
         vd = os.path.join(h, ".local", "share", "claude", "versions")
         os.makedirs(vd, exist_ok=True)
         odd_names = [fullwidth("9.9.9"), arabic_indic("9.9.9")] + [o for _, o in odd_versions]
         for n in ["2.1.300"] + odd_names:
             write_text(os.path.join(vd, n), "#!/bin/sh\nexit 0\n")
             os.chmod(os.path.join(vd, n), 0o755)
-        env = dict(os.environ, HOME=h)
-        env.pop("CLAUDE_CODE_EXECPATH", None)
         out, bad = [], 0
 
         def note(what, got, want):
@@ -612,7 +996,7 @@ def probes(name):
 
         def cc_version(extra):
             r = subprocess.run([os.path.join(d, "tools", "canary-baseline"), "--no-c8", "--out", render] + extra,
-                               cwd=d, capture_output=True, text=True, env=env)
+                               cwd=d, capture_output=True, text=True, env=iso_env("ascii"))
             if r.returncode != 0:
                 return "exit {}: {}".format(r.returncode, (r.stdout + r.stderr).strip()[-200:])
             with open(os.path.join(d, render), encoding="utf-8") as f:
@@ -647,7 +1031,7 @@ def probes(name):
                 write_text(os.path.join(root, "plugin", "assets", "canary-baseline.json"),
                            json.dumps({"cc_version": o, "c8": {"binary_version": o, "counts": {"x": 1}}}) + "\n")
                 note("check pinned_claude on a baseline in {} digits".format(what),
-                     "binary used" if ck.pinned_claude(root)[1] else "no binary", "no binary")
+                     "binary used" if ck.pinned_claude(root, home=h)[1] else "no binary", "no binary")
         finally:
             for k, x in keep.items():
                 if x is None:
@@ -694,12 +1078,14 @@ def probes(name):
         return 1, out + "NOC8 PASS line does not say the C8 counts were not compared (exit {})\n".format(code)
 
     def noc8_pass_line_off(d):
+        # the xgen PASS line's C8 note, dropped: the line then reads as the strict path's
         p = os.path.join(d, "tools", "check")
         with open(p, encoding="utf-8", newline="") as f:
             t = f.read()
-        if t.count("        if skipped:\n") != 1:
-            raise Fail("X-tools canary-noc8-pass-line: no `if skipped:` line in tools/check")
-        write_text(p, t.replace("        if skipped:\n", "        if False:\n"))
+        anchor = " if skipped" + " else []) + "   # split: this line must not hold the anchor itself
+        if t.count(anchor) != 1:
+            raise Fail("X-tools canary-noc8-pass-line: no `{}` text in tools/check".format(anchor.strip()))
+        write_text(p, t.replace(anchor, " if False else []) + "))
 
     def release_strict(d):
         """The release path compares the C8 counts: phase0 and integration refuse --no-c8 (exit 2,
@@ -764,7 +1150,7 @@ def probes(name):
         """--no-c8 renders the baseline as it is but C8: no c8 part, cc_version `unknown` (no
         Claude Code under this HOME), every other part equal."""
         r = subprocess.run([os.path.join(d, "tools", "canary-baseline"), "--no-c8", "--out", noc8_out], cwd=d,
-                           capture_output=True, text=True, env=no_claude_home(d))
+                           capture_output=True, text=True, env=iso_env())
         if r.returncode != 0:
             return r.returncode, r.stdout + r.stderr
         with open(os.path.join(d, base_rel), encoding="utf-8") as f:
@@ -796,7 +1182,7 @@ def probes(name):
         out, bad = [], 0
         for c in calls:
             r = subprocess.run([os.path.join(d, "tools", "canary-baseline"), "--no-c8"] + c, cwd=d,
-                               capture_output=True, text=True, env=no_claude_home(d))
+                               capture_output=True, text=True, env=iso_env())
             with open(os.path.join(d, base_rel), "rb") as f:
                 same = f.read() == keep
             shown = " ".join(["--no-c8"] + c)
@@ -931,6 +1317,19 @@ def probes(name):
                "Call ${{CLAUDE_PLUGIN_ROOT}}/bin/{}-store, which is on the Bash PATH.\n".format(name))
         append(d, "plugin/skills/report/SKILL.md",
                "To wait, run `{}-store wait --max 270` in the foreground.\n".format(name))
+        # Native helper files (helper port): a manifest line for an unknown target and
+        # one naming no file, an exe not 0755, a file the manifest does not name, a helper that
+        # holds the brand, and an .exe without `*.exe binary` in .gitattributes.
+        nd = os.path.join(d, "plugin", "scripts", "native")
+        write_text(os.path.join(nd, "MANIFEST"), "# probe\nfreebsd-amd64 exe store-freebsd-amd64\n"
+                   "* interp node 20.0.0 missing.js\ndarwin-arm64 exe store-darwin-arm64\n"
+                   "linux-amd64 exe store-linux-amd64\nwindows-amd64 exe store-windows-amd64.exe\n")
+        for f, mode, body in (("store-darwin-arm64", 0o644, "x\n"), ("store-linux-amd64", 0o755, "ELF " + name + "\n"),
+                              ("store-windows-amd64.exe", 0o755, "MZ\n"), ("stray.bin", 0o644, "x\n")):
+            write_text(os.path.join(nd, f), body)
+            os.chmod(os.path.join(nd, f), mode)
+        # The call recorder in the shipped launcher (it belongs in test builds only).
+        append(d, launcher_rel(name), ": <<'STORE_RECORDER'\n#!perl\nSTORE_RECORDER\n")
         append(d, "plugin/assets/cache-contract.md", "Or call `/opt/{0}/bin/{0}-store cache`.\n".format(name))
 
     def resume_hard(d):
@@ -1177,6 +1576,233 @@ def probes(name):
         git_in(d, "mv", "plugin/helper/lib/util.pm", "plugin/helper/lib/skills/moved_util.pm")
         git_in(d, "commit", "-q", "-m", "move a core file into skills")
 
+    def ledger_prep(d):
+        """A one-commit repo whose ledger snapshot is that commit; only the ruling rows kept (a commit row is STRAY here,
+        and the port commit's line and items go with the commits), and a kept row's `ported in <commit>` or `ported in
+        the port commit` read as pending (the copy has none of the real history's commits)."""
+        git_repo(d)
+        head = git_in(d, "rev-parse", "--short", "HEAD").strip()
+        p = os.path.join(d, "PORT-DEBT.md")
+        with open(p, encoding="utf-8") as f:
+            t = re.sub(r"(?m)^\| (?!Commit \||Ruling PF-[0-9]+: |Root decision ROOT [0-9]+: ).*\n", "", f.read())
+        t = re.sub(r"(?m)^Port commit: .*\n", "", t)
+        t = re.sub(r"(?m)^(\|[^|\n]*\|[^|\n]*\| )ported in (?:`?[0-9a-f]{7,40}`?|the port commit)",
+                   r"\1pending (selftest copy; ported in the real history)", t)
+        write_text(p, re.sub(r"(?m)^Snapshot: `?[0-9a-f]+`?", "Snapshot: `{}`".format(head), t, count=1))
+        git_in(d, "commit", "-q", "-am", "ledger snapshot")
+
+    def ledger_miss(d):
+        append(d, "plugin/helper/lib/util.pm", "# selftest: a helper change with no ledger row\n")
+        git_in(d, "commit", "-q", "-am", "change the helper with no ledger row")
+
+    def ledger_hashes(d):
+        """Review of 439d62c: a subject two commits share, with one unhashed row; a hashed row
+        whose hash names no commit; a hashed row whose commit has another subject."""
+        row = "| {} | plugin/helper/lib/util.pm | n/a: selftest | selftest |\n"
+        append(d, "plugin/helper/lib/util.pm", "# selftest: first of two commits with one subject\n")
+        append(d, "PORT-DEBT.md", row.format("repeat a helper subject"))
+        git_in(d, "commit", "-q", "-am", "repeat a helper subject")
+        append(d, "plugin/helper/lib/util.pm", "# selftest: second of two commits with one subject\n")
+        git_in(d, "commit", "-q", "-am", "repeat a helper subject")
+        append(d, "plugin/helper/lib/util.pm", "# selftest: a commit whose hashed row names another subject\n")
+        git_in(d, "commit", "-q", "-am", "the real subject")
+        head = git_in(d, "rev-parse", "--short=7", "HEAD").strip()
+        append(d, "PORT-DEBT.md", row.format("`{}` a subject it never had".format(head)))
+        append(d, "PORT-DEBT.md", row.format("`0000000` a commit that is not there"))
+        git_in(d, "commit", "-q", "-am", "ledger rows")
+
+    def cli_flag(d):
+        """contract-cli: a flag name added to a copy of a cmd/*.pl."""
+        edit(d, "plugin/helper/cmd/claim.pl", "known => [qw(sid nonce channel root log-dir)]",
+             "known => [qw(sid nonce channel root log-dir planted-flag)]")
+
+    def env_read(d):
+        """contract-env: an environment variable read in a helper module that env.json does not list."""
+        append(d, "plugin/helper/lib/util.pm", "\nsub _planted_env { return $ENV{STORE_TEST_PLANTED} }\n")
+
+    def inventory_site(d):
+        """inventory-gen: a link() call that links.tsv lists with no fallback (written by --write), then a
+        regex site in a helper module that regex.tsv does not list."""
+        append(d, "plugin/helper/lib/copies.pm", "\nsub _planted_link { return link($_[0], $_[1]) ? 1 : 0 }\n")
+        # the fake home: inventory-gen compiles the copy's planted modules (perl -MO=InvOps), so their BEGIN blocks run
+        r = subprocess.run([os.path.join(d, "tools", "inventory-gen"), "--write"], cwd=d, capture_output=True, text=True,
+                           env=iso_env())
+        if r.returncode != 0:
+            raise Fail("X-tools: inventory-gen --write in the probe copy: exit {}: {}".format(r.returncode, r.stdout[-500:]))
+        append(d, "plugin/helper/lib/util.pm", "\nsub _planted_rx { return $_[0] =~ /\\Aplanted$/ }\n")
+
+    def files_record(d, n, path, kind="file", mode="0600"):
+        """One hand-made call record (dispatch) under the copy's tmp/selftest-records (call-record form,
+        only the fields tools/contract-files reads)."""
+        rec = {"format": "store-call-record/1", "id": "SELFTEST#1/{}/1".format(n), "case": "SELFTEST",
+               "call": ["dispatch", "--sid", "$SID", "--nonce", "1a2b3c4d"], "env": {}, "cwd": "$TMP",
+               "vars": {"HOME": "$TMP/home", "ROOT": "$HOME/.claude/handoffs", "WATCH": "$ROOT/.watch",
+                        "SID": {"value": "11111111-2222-4333-8444-555555555555"}, "TMP": None},
+               "pre": [], "post": {"changed": [{"path": path, "kind": kind, "mode": mode, "mtime_rel": 0, "dev": 1, "ino": n}],
+                                   "removed": []}}
+        write_text(os.path.join(d, "tmp", "selftest-records", "records", "c", "{:03d}-1.json".format(n)),
+                   json.dumps(rec, sort_keys=True) + "\n")
+        os.makedirs(os.path.join(d, "tmp", "selftest-records", "blobs"), exist_ok=True)
+
+    def files_prep(d):
+        """contract-files: records whose calls write only what tests/contract/files.json describes."""
+        files_record(d, 1, "$WATCH/$SID/dispatch", "dir", "0700")
+        files_record(d, 2, "$WATCH/$SID/dispatch/1a2b3c4d.json")
+
+    def files_new(d):
+        """contract-files: a call that writes a path files.json does not describe, one written with
+        another mode, and a key added to lib/lock.pm's owner record."""
+        files_record(d, 3, "$WATCH/$SID/planted.bin")
+        files_record(d, 4, "$WATCH/$SID/dispatch/2b3c4d5e.json", mode="0644")
+        edit(d, "plugin/helper/lib/lock.pm", "host => identity::host(),", "host => identity::host(), impl => 'native-win',")
+
+    def gate_new(d):
+        """contract-gates: a gate added to tools/gates with no gates.md row, and a file a Perl-source
+        gate starts reading that its row does not name."""
+        edit(d, "tools/gates", "readme-pins, test-stage, planning, changelog)", "readme-pins, test-stage, planning, changelog, selftest-gate)")
+        edit(d, "tools/gates", "  perl-utf8    AT-P5-06:", "  selftest-gate AT-ZZ-99: planted\n  perl-utf8    AT-P5-06:")
+        edit(d, "tools/gates", '("test-stage", test_stage_hits)]', '("test-stage", test_stage_hits), ("selftest-gate", perl_utf8_hits)]')
+        edit(d, "tools/gates", '"helper/lib/postcompact.pm")', '"helper/lib/postcompact.pm", "helper/lib/sweep.pm")')
+
+    def platform_new(d):
+        """contract-platform: a scenario covering W-FS-2 that platform.json does not list, a test id that
+        names no scenario (so the scenario it named is unlisted too), an item renamed out of
+        platform.json's list, and a line added above the mod code W-MOD-1 and W-MOD-2 cite (their src
+        drifts)."""
+        write_text(os.path.join(d, "tests", "scenarios", "w-fs-2-planted.json"),
+                   '{"id": "w-fs-2-planted", "covers": ["W-FS-2"]}\n')
+        edit(d, "tests/contract/platform.json", '"scenario:append-interleave"', '"scenario:append-interleave-gone"')
+        edit(d, "tests/contract/platform.json", '"id": "W-FS-6"', '"id": "W-FS-8"')
+        edit(d, "plugin/hooks/lib/helper.ts", "// `$.process.run` wrappers", "// planted line\n// `$.process.run` wrappers")
+
+    def vectors_stale(d):
+        """vectors-gen: a codec change that alters output bytes (upper-case \\u escapes) leaves the
+        vectors stale, and a line that is not JSON fails the shape check."""
+        edit(d, "plugin/helper/lib/jsonc.pm", "sprintf('\\\\u%04x', ord $1)", "sprintf('\\\\u%04X', ord $1)")
+        append(d, "tests/vectors/w_path_1.jsonl", "{not json\n")
+
+    def scenario_noflock(d):
+        """scenarios: a stage_overlay whose lock::with skips flock (its record loop alone is left)
+        fails the 8-caller contention scenario (duplicate seqs or lock_stale rows: a race, so 20
+        rounds; one round caught it in 18 of 20 tries on macOS) and, every time, the holder
+        that has locked but not yet written its record (lock-held-no-record)."""
+        lock = "plugin/helper/lib/lock.pm"
+        with open(os.path.join(d, *lock.split("/")), encoding="utf-8", newline="") as f:
+            src = f.read()
+        old = "my $ok = flock($fh, LOCK_EX | LOCK_NB);"
+        if old not in src:
+            raise Fail("X-tools: probe text {!r} not in {}".format(old, lock))
+        os.makedirs(os.path.join(d, "tests", "scenarios", "_planted"), exist_ok=True)
+        write_text(os.path.join(d, "tests", "scenarios", "_planted", "lock-noflock.pm"),
+                   src.replace(old, "my $ok = 1;    # planted: no flock"))
+        for sc in ("lock-contention-8", "lock-held-no-record"):
+            edit(d, "tests/scenarios/{}.json".format(sc), '"id": "{}",'.format(sc),
+                 '"id": "{}",\n "stage_overlay": {{"helper/lib/lock.pm": "_planted/lock-noflock.pm"}},'.format(sc))
+
+    def scenario_break_live(d):
+        """scenarios: a lock::with that takes every record it finds after the OS lock for
+        stale (the live-holder check gone) fails lock-record-live, where a live holder has
+        released the OS lock but keeps its true record. It now fails on macOS and Linux alike:
+        identity.pm reads /proc field 22 since bfaccb3, so Perl passes it unplanted on Linux too."""
+        lock = "plugin/helper/lib/lock.pm"
+        with open(os.path.join(d, *lock.split("/")), encoding="utf-8", newline="") as f:
+            src = f.read()
+        old = "else { $stale = identity::alive_own($rec->{pid}, $rec->{pid_lstart}) ? 0 : 1 }"
+        if old not in src:
+            raise Fail("X-tools: probe text {!r} not in {}".format(old, lock))
+        os.makedirs(os.path.join(d, "tests", "scenarios", "_planted"), exist_ok=True)
+        write_text(os.path.join(d, "tests", "scenarios", "_planted", "lock-break-live.pm"),
+                   src.replace(old, "else { $stale = 1 }    # planted: every record is stale"))
+        # the planted copy drops any known_red mark, so a mark added later cannot hide the probe
+        p = os.path.join(d, "tests", "scenarios", "lock-record-live.json")
+        with open(p, encoding="utf-8") as f:
+            sc = json.load(f)
+        sc.pop("known_red", None)
+        sc["stage_overlay"] = {"helper/lib/lock.pm": "_planted/lock-break-live.pm"}
+        write_text(p, json.dumps(sc, indent=1, ensure_ascii=False) + "\n")
+
+    def launcher_faults(d):
+        """launcher cases: four faults in the copy's generated launcher, each failing one conformance
+        case: hook mode lets the helper's stderr through, a routed call that falls back drops
+        the reason, Intel macOS maps to the arm64 helper, and the StopFailure watchdog fires at
+        the hooks.json timeout itself (2 s) instead of 0.3 s before it."""
+        rel = launcher_rel(name)
+        edit(d, rel, "exec 2>/dev/null 3<&0", "exec 3<&0")
+        edit(d, rel, "  STORE_NATIVE_FALLBACK=$store_why\n  export STORE_NATIVE_FALLBACK\nelif", "  :\nelif")
+        edit(d, rel, "x86_64) store_tgt=darwin-amd64 ;;", "x86_64) store_tgt=darwin-arm64 ;;")
+        edit(d, rel, "StopFailure) store_wd=1.7 ;;", "StopFailure) store_wd=2 ;;")
+
+    def spans_stale(d):
+        """regex-spans-gen: one spec pattern more than the recorded count fails the count, and an edited
+        pattern leaves the span goldens stale."""
+        spec = "plugin/assets/handoff-spec.json"
+        edit(d, spec, '"lane_re": "', '"planted_re": "^planted$",\n  "lane_re": "')
+        edit(d, spec, '[0-9]{2}:[0-9]{2} [+-][0-9]{4}"', '[0-9]{2}:[0-9]{2} [+-][0-9]{2}:?[0-9]{2}"')
+
+    def ci_faults(d):
+        """windows-ci: the Windows workflow gets a push trigger, loses its Git-Bash-hidden variant,
+        passes tools/helper-replay a flag it does not have, reads the API key in a script, and
+        its windows job gets an `if` that never holds; then the replay step may fail
+        without failing the run, the probes matrix drops its hidden leg, the scenarios run one
+        round and end in `; exit 0`, the sh-shim step tests a matrix value the matrix lacks, the
+        launcher cases get their own shell, and the replay step tests env.HELPER for one value;
+        then the launcher cases skip on one line with no NOT RUN line, and a second
+        program after the replay drops the replay's exit; then the sh shim suite runs
+        inside a one-line `if` (when false, `exit $LASTEXITCODE` exits 0 with no NOT RUN line), and
+        job record runs only if an input is set (job windows, which needs its success, is then
+        skipped and the run is green); then the probes run inside an `if` through a
+        quoted path, the recording loses --allow-failing-cases, and the scenario step gets an
+        `if` that never holds in a green job (failure()), each also a PIN line; then
+        a pwsh block comment opens over the file-times step's program, and job windows hides
+        Git Bash only after its tests (the hidden leg would test with Git Bash present)."""
+        wf = ".github/workflows/windows.yml"
+        edit(d, wf, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n")
+        edit(d, wf, "        git_bash: [present, hidden]\n", "        git_bash: [present]\n")
+        edit(d, wf, "        git_bash: [present, hidden]\n", "        git_bash: [present, hidden]\n        exclude: [{git_bash: hidden}]\n")
+        edit(d, wf, "      - name: Replay the golden records\n        if: ${{ !cancelled() }}\n",
+             "      - name: Replay the golden records\n        if: ${{ !cancelled() && env.HELPER == 'none' }}\n        continue-on-error: true\n")
+        edit(d, wf, "tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND\n",
+             "tools/helper-replay --scenarios --rounds 1 --helper $env:HELPER --helper-kind $env:HELPER_KIND; exit 0\n")
+        edit(d, wf, "Git Bash\n        if: ${{ !cancelled() && matrix.git_bash == 'present' }}\n", "Git Bash\n        if: ${{ !cancelled() && matrix.git_bash == 'presnet' }}\n")
+        edit(d, wf, "      - name: Launcher cases against the Windows entry\n", "      - name: Launcher cases against the Windows entry\n        shell: bash {0}\n")
+        edit(d, wf, "--reference $env:REFERENCE --jobs 4\n          exit $LASTEXITCODE\n",
+             "--reference $env:REFERENCE --jobs 4\n          python -B tools/helper-replay --cases --check\n")
+        edit(d, wf, "          if (-not $env:ENTRY) {\n            Write-Output", "          if (-not $env:ENTRY) { exit 0 }\n          if ($false) {\n            Write-Output")
+        edit(d, wf, "--reference $env:REFERENCE --jobs 4", "--reference $env:REFERENCE --jobz 4")
+        edit(d, wf, "          & 'C:\\gitbash\\bin\\sh.exe' tests/launcher/shim-suite.sh\n",
+             "          if ($env:GIT_BASH -eq 'hidden') { & 'C:\\gitbash\\bin\\sh.exe' tests/launcher/shim-suite.sh }\n")
+        edit(d, wf, "    runs-on: ${{ inputs.record_os }}\n", "    if: inputs.run_probes\n    runs-on: ${{ inputs.record_os }}\n")
+        edit(d, wf, '          python3 --version\n', '          python3 --version\n          echo "${{ secrets.ANTHROPIC_API_KEY }}"\n')
+        edit(d, wf, "        run: ./tests/windows/probes/run-probes.ps1\n",
+             "        run: if ($env:GIT_BASH -eq 'x') { & './tests/windows/probes/run-probes.ps1' }\n")
+        edit(d, wf, ' --allow-failing-cases\n', '\n')
+        edit(d, wf, "      - name: Portable scenarios\n        if: ${{ !cancelled() }}\n",
+             "      - name: Portable scenarios\n        if: ${{ failure() }}\n")
+        edit(d, wf, "    if: ${{ !cancelled() && needs.record.result == 'success' && needs.build-native.result != 'failure' }}\n",
+             "    if: ${{ false }}\n")
+        edit(d, wf, "          python -B tools/windows-ci --times-set tmp/golden-ci/files.mtime\n          exit $LASTEXITCODE\n",
+             "          <# a #> <#\n          python -B tools/windows-ci --times-set tmp/golden-ci/files.mtime\n"
+             "          exit $LASTEXITCODE\n          # #>\n")
+        with open(os.path.join(d, *wf.split("/")), encoding="utf-8", newline="") as f:
+            t = f.read()
+        hide = t[t.index("      - name: Hide Git Bash\n"):t.index("      - name: Show the shells and Perls on PATH\n")]
+        edit(d, wf, 'reference: $r"\n' + hide, 'reference: $r"\n')
+        edit(d, wf, "          exit $LASTEXITCODE\n      - name: Put Git Bash back\n",
+             "          exit $LASTEXITCODE\n" + hide + "      - name: Put Git Bash back\n")
+
+    def kit_faults(d):
+        """windows-kit: the Windows PC kit's replay step passes tools/helper-replay a flag it does
+        not have, the runbook's step table loses scenarios-perl's row, run.ps1 gets a non-ASCII
+        character (Windows PowerShell 5.1 reads it in the ANSI code page) and a Remove-Item (the
+        kit changes nothing on the PC beyond its folder), and an owner step loses its time."""
+        steps, rb, ps = "tests/windows/kit/steps.json", "tests/windows/WINDOWS-PC-RUNBOOK.md", "tests/windows/kit/run.ps1"
+        edit(d, steps, '"--jobs", "4"],\n      "timeout_s": 14400,\n      "mac": "pass"',
+             '"--jobz", "4"],\n      "timeout_s": 14400,\n      "mac": "pass"')
+        edit(d, rb, "| `scenarios-perl` | git-bash |", "| `scenario-perl` | git-bash |")
+        edit(d, rb, "a network share) | 2 min |", "a network share) | soon |")
+        edit(d, ps, "# run.ps1: the one script", "# run.ps1 \u2014 the one script")
+        edit(d, ps, "$code = 1\n", "$code = 1\nRemove-Item -Recurse -Force $Junction\n")
+
     def drop_gitattributes(d):
         git_in(d, "rm", "-q", ".gitattributes")
         git_in(d, "commit", "-q", "-m", "no attributes")
@@ -1187,7 +1813,8 @@ def probes(name):
         dst = d + "-autocrlf"
         if os.path.lexists(dst):
             shutil.rmtree(dst)
-        r = subprocess.run(["git", "-c", "core.autocrlf=true", "clone", "-q", "--no-local", d, dst], capture_output=True, text=True)
+        r = subprocess.run(["git", "-c", "core.autocrlf=true", "clone", "-q", "--no-local", d, dst], capture_output=True, text=True,
+                           env=iso_env())
         if r.returncode != 0:
             return 2, "clone failed: " + r.stderr[-300:]
         out, bad = [], 0
@@ -1199,7 +1826,7 @@ def probes(name):
                 bad = 1
         launcher = os.path.join(dst, *launcher_rel(name).split("/"))
         try:
-            code = subprocess.run([launcher], capture_output=True, text=True).returncode
+            code = subprocess.run([launcher], capture_output=True, text=True, env=iso_env()).returncode
         except OSError as e:    # `#!/bin/sh\r`: exec finds no such interpreter
             code = "exec: " + (e.strerror or str(e))
         if code in (126, 127) or not isinstance(code, int):
@@ -1214,7 +1841,7 @@ def probes(name):
         nothing is deleted. A variant from a tree that differs from HEAD is refused
         (exit 1 with VARIANT REFUSED); a clean one names its commit (exit 0)."""
         tool = os.path.join(d, "tools", "build")
-        build = lambda *a: subprocess.run([tool] + list(a), cwd=d, capture_output=True, text=True)
+        build = lambda *a: subprocess.run([tool] + list(a), cwd=d, capture_output=True, text=True, env=iso_env())
         count = lambda: sum(len(f) for top in ("plugin", "src", "tools")
                             for _, _, f in os.walk(os.path.join(d, top)))
         link, other = d + "-link", d + "-other"
@@ -1329,19 +1956,43 @@ def probes(name):
     def stray_helper_file(d):
         write_text(os.path.join(d, "plugin", "helper", "lib", "foo.pm.orig"), "stray\n")
 
+    # The planted texts are built from parts, so this file holds no home path or trailer line.
+    home_root, trailer = "/" + "Users/", "Co-" + "Authored-By"
+
+    def native_build_output(d):
+        """cargo's target/ beside native/Cargo.toml: build output, never scanned (the clean copy
+        must pass with a home path in it)."""
+        write_text(os.path.join(d, "native", "target", "debug", "stray.txt"), home_root + "someone\n")
+
+    def native_lines(d):
+        append(d, "native/src/jsonc.rs", "// {}someone/x\n// {}: x\n// run {}-store status\n"
+               "// the compact-handoff tool\n".format(home_root, trailer, name))
+
+    def native_gates_run(d):
+        """gates.md R0b items 2-6 over native/, as X-gates and X-name run them."""
+        code, out = 0, ""
+        for g in ("user-path", "attribution", "launcher", "stale-name"):
+            r = subprocess.run([os.path.join(d, "tools", "gates"), "native", "--names", os.devnull, "--brand", name,
+                                "--no-git-log", "--only", g], cwd=d, capture_output=True, text=True, env=iso_env())
+            code = max(code, r.returncode)
+            out += r.stdout + r.stderr
+        return code, out
+
     def xh_truncated(d):
         """X-H takes a failing run as KNOWN_RED-only only when the runner finished (its
         `1..N` and `# passed` lines, exit 1). The fake runner fails a known-red case and then,
-        when planted, dies before its plan line."""
+        when planted, dies before its plan line. Its `# TODO known red` case (run.pl's Windows
+        known_red mark, D-14) is not a failure for X-H, so the unplanted run is accepted."""
         runner = os.path.join(d, "fake-run.pl")
         write_text(runner, "print \"ok 1 - FAKE-A\\nnot ok 2 - FAKE-KR\\n#   step 1: the known reason\\n\";\n"
                    "if (-e \"$ARGV[0]/die\") { exit 255 }\n"
-                   "print \"ok 3 - FAKE-B\\n1..3\\n# passed 2, failed 1, skipped 0\\n\"; exit 1;\n")
+                   "print \"ok 3 - FAKE-B\\nnot ok 4 - FAKE-TODO # TODO known red on windows: a known limit\\n"
+                   "#   step 1: another line\\n1..4\\n# passed 2, failed 1, skipped 0, known red 1\\n\"; exit 1;\n")
         saved = dict(KNOWN_RED)
         KNOWN_RED.clear()
         KNOWN_RED["FAKE-KR"] = r"the known reason"
         try:
-            x_h(["/usr/bin/perl", runner, d])
+            x_h(["/usr/bin/perl", runner, d], env=iso_env())
             return 0, "X-H ACCEPTED\n"
         except Fail as e:
             return 1, "X-H REFUSED: {}\n".format(e)
@@ -1357,7 +2008,7 @@ def probes(name):
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf):
-                x_validate(os.path.join(d, "plugin"), d, name, ["handoff", "resume"])
+                x_validate(os.path.join(d, "plugin"), d, name, ["handoff", "resume"], env=iso_env())
             return 0, buf.getvalue()
         except Fail as e:
             return 1, buf.getvalue() + "X-validate REFUSED: {}\n".format(e)
@@ -1511,6 +2162,11 @@ def probes(name):
           r"^GATE config-defaults plugin/helper/lib/settings\.pm: switch words: manifest handoff_turn options \['halt', 'off', 'on'\], want \['true', 'false'\]$",
           r"^GATE config-defaults plugin/\.claude-plugin/plugin\.json: VD-01 title: idle_handoff_near_limit says \[default run\], the manifest default is 'skip'$",
           r"^GATE config-defaults plugin/\.claude-plugin/plugin\.json: VD-01 options: handoff_turn lists \['halt', 'off', 'on'\]"], None),
+        ("native-lines", "gates.md R0b 2-6", native_gates_run, native_lines,
+         [r"^GATE user-path native/src/jsonc\.rs:\d+: " + re.escape(home_root) + "$",
+          r"^GATE attribution native/src/jsonc\.rs:\d+: " + re.escape(trailer) + "$",
+          r"^GATE launcher native/src/jsonc\.rs:\d+: AT-PK-01 bare-call: '" + re.escape(name) + r"-store s'",
+          r"^GATE stale-name native/src/jsonc\.rs:\d+: compact-handoff$"], native_build_output),
         ("launcher", "AT-PK-01", gates_only("launcher"), launcher_move,
          [r"^GATE launcher plugin/bin: AT-PK-01 bin-folder",
           r"^GATE launcher " + re.escape(launcher_rel(name)) + r": AT-PK-01 launcher: mode 644, want 755$",
@@ -1518,6 +2174,14 @@ def probes(name):
           r"^GATE launcher plugin/assets/subagent-instructions\.txt:\d+: AT-PK-01 launcher-dir: '/bin/",
           r"^GATE launcher plugin/assets/subagent-instructions\.txt:\d+: AT-PK-01 bash-path",
           r"^GATE launcher plugin/skills/report/SKILL\.md:\d+: AT-PK-01 bare-call: '" + re.escape(name) + r"-store w'",
+          r"^GATE launcher plugin/scripts/native/MANIFEST:2: AT-PK-01 native: MANIFEST line 2: unknown target 'freebsd-amd64'$",
+          r"^GATE launcher plugin/scripts/native/MANIFEST:3: AT-PK-01 native: MANIFEST line 3: names 'missing\.js', which is not a file",
+          r"^GATE launcher plugin/scripts/native/store-darwin-arm64: AT-PK-01 native: store-darwin-arm64 mode 644, want 755$",
+          r"^GATE launcher plugin/scripts/native/stray\.bin: AT-PK-01 native: stray\.bin is not named by MANIFEST$",
+          r"^GATE launcher plugin/scripts/native/store-linux-amd64: AT-PK-01 native: store-linux-amd64 holds the brand",
+          r"^GATE launcher plugin/scripts/native/store-windows-amd64\.exe: AT-PK-01 native: \.exe files ship but "
+          r"\.gitattributes has no `\*\.exe binary` line",
+          r"^GATE launcher " + re.escape(launcher_rel(name)) + r": AT-PK-01 recorder: the launcher holds 'STORE_RECORDER'",
           r"^GATE launcher plugin/assets/cache-contract\.md:\d+: AT-PK-01 launcher-dir: '/bin/"], None),
         ("template-shape", "AT-TX-01", gates_only("template-shape"), template_shape,
          [r"^GATE template-shape plugin/skills/handoff/references/handoff-template\.md:\d+: AT-TX-01 moved-bullet: '- \*\*Caps'",
@@ -1704,6 +2368,106 @@ def probes(name):
           r"^AT-PK-03 .* FAIL$", r"^RESULT: FAIL$"], None),
         ("owners-move", "cross-WP move", ["tools/owners-check", "skills", "main"], owners_move,
          [r"^NOT OWNED plugin/helper/lib/util\.pm  \(owner: core", r"^OWNERS: FAIL"], owners_prep),
+        ("port-debt", "port-debt ledger", ["tools/port-debt"], ledger_miss,
+         [r"^MISSING row for \S+ 'change the helper with no ledger row'", r"^PORT-DEBT: FAIL"], ledger_prep),
+        ("port-debt-hashes", "review of 439d62c", ["tools/port-debt"], ledger_hashes,
+         [r"^AMBIGUOUS row 'repeat a helper subject': 2 commits have this subject",
+          r"^MISSING row for \S+ 'repeat a helper subject' \(its subject is shared with ",
+          r"^WRONG row `[0-9a-f]{7}`: the commit's subject is 'the real subject', the row says 'a subject it never had'",
+          r"^STALE row `0000000`", r"^PORT-DEBT: FAIL"], ledger_prep),
+        ("contract-cli", "cli.json", ["tools/contract-cli", "--check"], cli_flag,
+         [r"^FLAG NEW claim --planted-flag: value flag at plugin/helper/cmd/claim\.pl:\d+, not in cli\.json$",
+          r"^STALE tests/contract/cli\.json: not in --write form", r"^CONTRACT-CLI: FAIL \("], None),
+        ("contract-env", "env.json", ["tools/contract-env", "--check"], env_read,
+         [r"^VAR MISSING STORE_TEST_PLANTED: read at plugin/helper/lib/util\.pm:\d+, not in env\.json$",
+          r"^STALE tests/contract/env\.json: not in --write form", r"^CONTRACT-ENV: FAIL \("], None),
+        ("inventory", "inventory tables", ["tools/inventory-gen", "--check"], inventory_site,
+         [r"^STALE tests/contract/inventory/regex\.tsv: not what --write makes$",
+          r"^SITE NEW regex plugin/helper/lib/util\.pm:\d+: sub _planted_rx",
+          r"^LINK NO FALLBACK plugin/helper/lib/copies\.pm:\d+: sub _planted_link", r"^INVENTORY: FAIL \("], None),
+        ("contract-files", "files.json", ["tools/contract-files", "--check", "--records", "tmp/selftest-records"], files_new,
+         [r"^UNMATCHED file \$WATCH/\$SID/planted\.bin: wrote by dispatch \(SELFTEST#1/3/1\)$",
+          r"^MODE watch\.sid\.dispatch: dispatch wrote \$WATCH/\$SID/dispatch/2b3c4d5e\.json with mode 0644 ",
+          r"^LOCK RECORD: lock\.pm's owner record is \[.*'impl'.*\], files\.json says ", r"^CONTRACT-FILES: FAIL \("], files_prep),
+        ("contract-gates", "gates.md", ["tools/contract-gates", "--check"], gate_new,
+         [r"^GATE MISSING selftest-gate: in tools/gates --only, no row in tests/contract/gates\.md$",
+          r"^READS no-age-rule: tools/gates reads helper/lib/sweep\.pm, the Reads cell does not name it$",
+          AfterClean(r"^CONTRACT-GATES: PASS \((\d+) gates", lambda n: r"^CONTRACT-GATES: FAIL \({} gates".format(n + 1))],
+         None),
+        ("contract-platform", "platform.json", ["tools/contract-platform", "--check"], platform_new,
+         [r"^SCENARIO UNLISTED w-fs-2-planted: covers W-FS-2, which does not list scenario:w-fs-2-planted$",
+          r"^TEST MISSING W-LOCK-2 scenario:append-interleave-gone: no tests/scenarios/append-interleave-gone\.json$",
+          r"^SCENARIO UNLISTED append-interleave: covers W-LOCK-2, which does not list scenario:append-interleave$",
+          r"^ITEM MISSING W-FS-6: in the Windows items", r"^ITEM EXTRA W-FS-8: not a Windows item$",
+          r"^SRC W-MOD-1 plugin/hooks/lib/helper\.ts:\d+-\d+: ",
+          r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:(\d+): lines \1 hold none of ",
+          AfterClean(r"^CONTRACT-PLATFORM: PASS \((\d+) items", lambda n: r"^CONTRACT-PLATFORM: FAIL \({} items".format(n))],
+         None),
+        ("vectors", "vectors", ["tools/vectors-gen", "--check"], vectors_stale,
+         [r"^STALE tests/vectors/json_roundtrip\.jsonl: not what --write makes \(first difference at line \d+ \(id \S+\)\)",
+          r"^STALE tests/vectors/jsonc_bytes\.jsonl: not what --write makes",
+          r"^SHAPE w_path_1\.jsonl:\d+: not JSON", r"^VECTORS: FAIL \("], None),
+        ("scenarios", "scenarios", ["tools/helper-replay", "--scenarios", "--rounds", "20",
+                                  "tests/scenarios/lock-contention-8.json"], scenario_noflock,
+         [r"^FAIL lock-contention-8 round \d+: ", r"^SCENARIOS: FAIL \(0 pass, 1 fail, 0 not run; helper perl\)$"], None),
+        ("scenarios-held", "scenarios", ["tools/helper-replay", "--scenarios", "tests/scenarios/lock-held-no-record.json"],
+         scenario_noflock,
+         [r"^FAIL lock-held-no-record round 1: caller save: exit 0, want 3",
+          r"^SCENARIOS: FAIL \(0 pass, 1 fail, 0 not run; helper perl\)$"], None),
+        ("scenarios-live-record", "scenarios", ["tools/helper-replay", "--scenarios", "tests/scenarios/lock-record-live.json"],
+         scenario_break_live,
+         [r"^FAIL lock-record-live round 1: caller save: exit 0, want 3",
+          r"^SCENARIOS: FAIL \(0 pass, 1 fail, 0 not run; helper perl\)$"], None),
+        ("launcher-cases", "launcher cases", ["tools/helper-replay", "--cases", "--only",
+                                       "^(hook-exit-0-empty-stderr|hook-watchdog|sel-fallback-reasons|targets-table)$"],
+         launcher_faults,
+         [r"^FAIL hook-exit-0-empty-stderr step 1 \(hook PreCompact\): stderr not empty: \[stub stderr line",
+          r"^(?:FAIL hook-watchdog step 1 \(hook StopFailure\): |     )ended \d+ ms after the record note, want at most 2000$",
+          r"^FAIL sel-fallback-reasons step 1 \(ident\): stdout \[perl \S+/helper/main\.pl ident fallback=",
+          r"^FAIL targets-table row \d+ forced \(Darwin 23\.6\.0 x86_64 -> darwin-amd64\): ",
+          r"^CASES: FAIL \(0 pass, 4 fail, 0 not run;"], None),
+        ("regex-spans", "regex spans", ["tools/regex-spans-gen", "--check"], spans_stale,
+         [AfterClean(r"^REGEX-SPANS: PASS \((\d+) patterns",
+                      lambda n: r"^COUNT patterns: {}, want {}$".format(n + 1, n)),
+          r"^PATTERN planted_re: no class in tools/regex-spans-gen @CLASSES$",
+          r"^STALE tests/vectors/regex-spans/patterns\.jsonl: not what --write makes",
+          r"^STALE tests/vectors/regex-spans/time\.jsonl: not what --write makes \(first difference at line \d+ \(time_re ",
+          AfterClean(r"^REGEX-SPANS: PASS \((\d+) patterns", lambda n: r"^REGEX-SPANS: FAIL \({} patterns".format(n + 1))],
+         None),
+        ("windows-ci", "Windows workflow", ["tools/windows-ci", "--check"], ci_faults,
+         [r"^TRIGGER on: push, workflow_dispatch: want workflow_dispatch alone",
+          r'^GIT-BASH job windows: matrix git_bash is \["present"\], want \["present", "hidden"\]$',
+          r'^FLAG --jobz in job windows step "Replay the golden records": not in the usage text of tools/helper-replay$',
+          r"^SECRET at jobs/record/steps/1/run: secrets go only in step env of secret-gate and probes$",
+          r'^INJECT job record step "Record the Perl suite\'s helper calls": ',
+          r'^LIVE job windows: if "\$\{\{ false \}\}" never holds',
+          r"^GIT-BASH job probes: the matrix has exclude: ",
+          r'^CONTINUE Windows test row 1: windows/"Replay the golden records": continue-on-error true: ',
+          r'^LIVE Windows test row 1: windows/"Replay the golden records": if .* reads env\.\*, so the step can skip',
+          r'^END Windows test row 1: windows/"Replay the golden records": \'python -B tools/helper-replay --records .* at line \d+: its exit is dropped',
+          r'^END Windows test row 3: windows/"Launcher cases against the Windows entry": exit 0 at line 3 with no NOT RUN line ',
+          r'^END Windows test row 2: windows/"Portable scenarios": \'.*; exit 0\': something follows the program',
+          r'^FULL Windows test row 2: windows/"Portable scenarios": --rounds runs part of the set$',
+          r'^LIVE Windows test row 3: windows/"sh shim suite under Git Bash": if .*\'presnet\'.* never holds$',
+          r'^SHELL Windows test row 3: windows/"Launcher cases against the Windows entry": its own shell "bash \{0\}": ',
+          r'^END Windows test row 3: windows/"sh shim suite under Git Bash": .* the program is not called at the top level \(inside 1 brace\)',
+          r'^RECORD job record: if "inputs\.run_probes": it must run on every dispatch',
+          r'^END Windows test row 4: probes/"Run the probes": .* the program is not called at the top level \(inside 1 brace\)',
+          r'^RECORD job record step "Record the Perl suite\'s helper calls": tools/golden-record without --allow-failing-cases',
+          r'^LIVE Windows test row 2: windows/"Portable scenarios": if "\$\{\{ failure\(\) \}\}" never holds$',
+          r'^PIN probes/"Run the probes": run line 1 is ',
+          r'^SCRIPT job windows step "Set the recorded file times": line 1 has <#: a pwsh block comment ',
+          r'^GIT-BASH job windows: "Portable scenarios" \(Windows test row 2\) comes before "Hide Git Bash" and "Check that Git Bash '
+          r'is gone", so it runs with Git Bash present in the hidden leg$',
+          r"^WINDOWS-CI: FAIL \("], None),
+        ("windows-kit", "Windows PC kit", ["tools/windows-kit", "--check"], kit_faults,
+         [r"^FLAG step replay-perl: --jobz is not in the usage text of tools/helper-replay$",
+          r"^RUNBOOK step scenarios-perl: no row in 'What run\.cmd runs'$",
+          r"^RUNBOOK row scenario-perl: no such step in steps\.json$",
+          r"^RUNBOOK owner step O-10: Time 'soon' is not N min",
+          r"^ASCII tests/windows/kit/run\.ps1: line 1: 3 byte\(s\) outside ASCII$",
+          r"^NOCHANGE run\.ps1:\d+: Remove-Item$",
+          r"^WINDOWS-KIT: FAIL \("], None),
         ("autocrlf", "core.autocrlf", autocrlf_clone, drop_gitattributes,
          [r"^eol " + re.escape(launcher_rel(name)) + r": CRLF$", r"^EOL CLONE: FAIL$"], git_repo),
         ("build-out", "build --out and --variant", build_out, stray_helper_file,
@@ -1716,14 +2480,25 @@ def probes(name):
          planning_track,
          [r"^GATE planning plugin/\.planning/nested\.md: planning tracked",
           r"^GATE planning commit [0-9a-f]{7,}: planning history: \.planning/old\.md was committed"], git_repo),
-        ("launcher-flags", "restart launcher flags", ["tools/launcher-flags"], launcher_flags,
-         [r"^LAUNCHER-FLAGS missing --verbose$",
-          r"^LAUNCHER-FLAGS arity --tools: table val, help var$",
-          r"^LAUNCHER-FLAGS missing command doctor$"], None),
-        ("respawn-keepset", "restart keep-set", ["tools/respawn-keepset"], respawn_keepset,
-         [r"^KEEPSET [0-9.]+ var: --tools in Claude Code, not in the table$",
-          r"^KEEPSET [0-9.]+ bool: --resume in the table, not in Claude Code$"], None),
     ]
+    installed = installed_claudes()
+    if installed:
+        # the fake home of iso_env() has no Claude Code: the account's installed ones, by path
+        # (launcher-flags runs the newest's --help with the fake HOME; respawn-keepset only reads)
+        out += [
+            ("launcher-flags", "restart launcher flags", ["tools/launcher-flags", "--claude", installed[-1]],
+             launcher_flags,
+             [r"^LAUNCHER-FLAGS missing --verbose$",
+              r"^LAUNCHER-FLAGS arity --tools: table val, help var$",
+              r"^LAUNCHER-FLAGS missing command doctor$"], None),
+            ("respawn-keepset", "restart keep-set",
+             ["tools/respawn-keepset"] + [a for b in installed for a in ("--claude", b)], respawn_keepset,
+             [r"^KEEPSET [0-9.]+ var: --tools in Claude Code, not in the table$",
+              r"^KEEPSET [0-9.]+ bool: --resume in the table, not in Claude Code$"], None),
+        ]
+    else:
+        print("X-tools: NOTE the launcher-flags and respawn-keepset probes are skipped: no Claude Code in "
+              "~/.local/share/claude/versions/ of the account's home")
     if pinned:
         out += [
             ("crlf-canary", "CRLF in GEN files", canary, crlf_file("plugin", "assets", "canary-baseline.json"),
@@ -1836,10 +2611,25 @@ def probes(name):
     return out
 
 
+class AfterClean:
+    """A probe's wanted line that the unplanted copy's own run fixes: rx's first match in that
+    run's output gives n (its group 1, a number), make(n) the regex the planted run must print.
+    So a count check is held to its exact numbers (the plant adds one pattern or gate: the planted
+    copy's count is the clean one plus one, the contract's the clean one) without a number pinned
+    here that the contracts grow past."""
+
+    def __init__(self, rx, make):
+        self.rx, self.make = rx, make
+
+    def on(self, out):
+        m = re.search(self.rx, out, re.M)
+        return self.make(int(m.group(1))) if m else None
+
+
 def probe_run(argv, d):
     if callable(argv):
         return argv(d)
-    r = subprocess.run([os.path.join(d, argv[0])] + argv[1:], cwd=d, capture_output=True, text=True)
+    r = subprocess.run([os.path.join(d, argv[0])] + argv[1:], cwd=d, capture_output=True, text=True, env=iso_env())
     return r.returncode, r.stdout + r.stderr
 
 
@@ -1862,6 +2652,12 @@ def x_tools():
         if code != 0:
             failures.append("{} ({}): `{}` fails on the unplanted copy:\n{}".format(pid, finding, shown, out[-1500:]))
             continue
+        unfixed = [w.rx for w in want if isinstance(w, AfterClean) and w.on(out) is None]
+        if unfixed:
+            failures.append("{} ({}): `{}` on the unplanted copy prints no line {}:\n{}".format(
+                pid, finding, shown, unfixed, out[-1500:]))
+            continue
+        want = [w.on(out) if isinstance(w, AfterClean) else w for w in want]
         d = os.path.join(SELFTEST_DIR, pid)
         shutil.copytree(clean, d, symlinks=True)
         if prep:
@@ -1875,6 +2671,11 @@ def x_tools():
                 pid, finding, shown, code, missing, out[-1500:]))
         else:
             print("X-tools {} ({}): {} planted faults reported".format(pid, finding, len(want)))
+            # A caught probe's copies go now, not at the end: each holds a whole work tree, and a
+            # hundred kept until the end filled a disk mid-run. A failed probe keeps its copies.
+            shutil.rmtree(d)
+            if base != clean:
+                shutil.rmtree(base)
     if failures:
         for f in failures:
             print("X-tools FAIL " + f)
@@ -1963,9 +2764,11 @@ def canary_check(root=REPO, no_c8=False):
     if why:
         raise Fail("X-gen: canary-baseline.json: {}, so C8 cannot be checked".format(why))
     v = cur["c8"]["binary_version"]
-    pinned = os.path.join(os.path.expanduser("~"), ".local", "share", "claude", "versions", v)
+    # the account's own home, not $HOME (claude_version_path): the X-tools copies that run
+    # `tools/check xgen` have a fake one
+    pinned = claude_version_path(v)
     if os.path.isfile(pinned):
-        run([tool, "--check", "--claude", pinned], "X-gen canary-baseline", cwd=root)
+        run(tool_argv(tool) + ["--check", "--claude", pinned], "X-gen canary-baseline", cwd=root)
         return None
     if os.path.lexists(pinned):
         raise Fail("X-gen: {} is not a file, so C8 cannot be checked".format(pinned))
@@ -1973,12 +2776,13 @@ def canary_check(root=REPO, no_c8=False):
         raise Fail("X-gen: Claude Code {} (the baseline's c8.binary_version) is not installed at {}, so the C8 "
                    "counts cannot be compared; install that version, or run `tools/check xgen --no-c8` to check "
                    "every part but the C8 counts".format(v, pinned))
-    tmp = os.path.join(root, "tmp", "canary-render.json")
-    os.makedirs(os.path.dirname(tmp), exist_ok=True)
-    run([tool, "--no-c8", "--out", tmp], "X-gen canary-baseline render", cwd=root, capture=True)
-    with open(tmp, encoding="utf-8") as f:
-        fresh = json.load(f)
-    os.unlink(tmp)
+    # The render goes to a temp folder outside the checkout: a Windows kit's snapshot tmp/ may hold
+    # only the replay's folders while its steps run (D-15), and this path runs there.
+    with tempfile.TemporaryDirectory(prefix="canary-render-") as d:
+        tmp = os.path.join(d, "canary-render.json")
+        run(tool_argv(tool) + ["--no-c8", "--out", tmp], "X-gen canary-baseline render", cwd=root, capture=True)
+        with open(tmp, encoding="utf-8") as f:
+            fresh = json.load(f)
     # The text, as the strict path compares it: the render with the baseline's own c8 part and
     # cc_version, in the tool's own format, against the baseline's bytes (CRLF, a BOM, another
     # indent or key order, a blank line: each a difference).
@@ -1999,20 +2803,35 @@ def canary_check(root=REPO, no_c8=False):
     return v
 
 
+def tool_argv(path):
+    """The argv that starts the repo tool at path (append its arguments): [path] on a POSIX host;
+    on Windows, whose CreateProcess runs no `#!` line ([WinError 193]), this Python on a python
+    tool and Git for Windows' sh on an sh one (tools/lib/hostrun.py)."""
+    return hostrun.tool_argv(path)
+
+
+# What X-gen does not compare on Windows, or compares less there; the xgen PASS line names it
+# there, as it names the C8 counts it did not compare (each tool's own line says the same where it
+# skips; st-09's mode check, which only narrows to Windows' one write bit, has none).
+X_GEN_WINDOWS_GAPS = ("Windows: exec bits and st-05's pid states not compared, st-09's mode 0400 read only as "
+                      "read-only, a recipe that needs a symlink NOT RUN where the account may not make one")
+
+
 def x_gen(phase, root=REPO, no_c8=False):
-    """Returns the version whose C8 counts were not compared (only with no_c8), else None."""
+    """Returns the version whose C8 counts were not compared (only with no_c8), else None.
+    Each tool starts through tool_argv, so X-gen runs under Windows' Python too."""
     tools = os.path.join(root, "tools")
-    run([os.path.join(tools, "build"), "--check"], "X-gen build", cwd=root)
+    run(tool_argv(os.path.join(tools, "build")) + ["--check"], "X-gen build", cwd=root)
     if os.path.exists(os.path.join(tools, "fixtures-gen")):
-        run([os.path.join(tools, "fixtures-gen"), "--check"], "X-gen fixtures", cwd=root)
+        run(tool_argv(os.path.join(tools, "fixtures-gen")) + ["--check"], "X-gen fixtures", cwd=root)
     elif phase == "integration":
         raise Fail("X-gen: tools/fixtures-gen missing")
     else:
         print("X-gen: tools/fixtures-gen not present yet (WP-fix); build part only")
     if os.path.exists(os.path.join(tools, "helper-replies-gen")):
-        run([os.path.join(tools, "helper-replies-gen"), "--check"], "X-gen helper replies", cwd=root)
+        run(tool_argv(os.path.join(tools, "helper-replies-gen")) + ["--check"], "X-gen helper replies", cwd=root)
     skipped = canary_check(root, no_c8=no_c8)
-    run([os.path.join(tools, "assemble"), "--check"], "X-gen goldens", cwd=root, capture=True)
+    run(tool_argv(os.path.join(tools, "assemble")) + ["--check"], "X-gen goldens", cwd=root, capture=True)
     return skipped
 
 
@@ -2024,8 +2843,13 @@ def x_launcher(phase, root=REPO):
     (tests/launcher/run.sh). integration also runs the cases on Linux in Docker
     (tests/launcher/docker.sh: debian with dash and bash, alpine with busybox ash and zsh; no
     network, no credentials); LAUNCHER_DOCKER=skip skips that part and says so."""
-    run([os.path.join(root, "tools", "launcher-flags")], "X-launcher flag table", cwd=root)
-    run([os.path.join(root, "tools", "respawn-keepset")], "X-launcher respawn keep-set", cwd=root)
+    # CHECK_CLAUDE_VERSIONS set: both tools get its versions by path (installed_claudes), not the
+    # versions folder they would list; unset: each lists the folder itself, as it always has
+    pick = installed_claudes() if claude_versions_override() is not None else []
+    run([os.path.join(root, "tools", "launcher-flags")] + (["--claude", pick[-1]] if pick else []),
+        "X-launcher flag table", cwd=root)
+    run([os.path.join(root, "tools", "respawn-keepset")] + [a for b in pick for a in ("--claude", b)],
+        "X-launcher respawn keep-set", cwd=root)
     run(["/bin/sh", os.path.join(root, "tests", "launcher", "run.sh")], "X-launcher cases",
         cwd=root, capture=True)
     if phase != "integration":
@@ -2061,6 +2885,14 @@ def old_name_left(root, old):
     return left
 
 
+def drill_inner_argv(phase, names, old):
+    """The copy's own tools/check run: no drill or X-native in it, and its hand-written
+    community files (not written by RENAME_STEPS) checked by their stale-name pass against the
+    original brand `old`; everything the regenerate steps write is checked against the drill name."""
+    return ([os.path.join(DRILL_DIR, "tools", "check"), phase, "--no-drill", "--no-native",
+             "--community-brand", old] + (["--names", names] if names else []))
+
+
 def bt02(phase, names):
     old = brand()["name"]
     if old in DRILL_NAME:
@@ -2076,8 +2908,22 @@ def bt02(phase, names):
     write_text(os.path.join(DRILL_DIR, "brand.json"), json.dumps(b, indent=2, ensure_ascii=False) + "\n")
     for step in RENAME_STEPS:
         run([os.path.join(DRILL_DIR, *step[:2])] + step[2:], "BT-02 " + " ".join(step), cwd=DRILL_DIR)
-    inner = [os.path.join(DRILL_DIR, "tools", "check"), phase, "--no-drill"] + (["--names", names] if names else [])
-    run(inner, "BT-02 tools/check {} under {}".format(phase, DRILL_NAME), cwd=DRILL_DIR)
+    inner = drill_inner_argv(phase, names, old)
+    # The copy's X-H puts its tmp_base "repo" cases under this repo's tmp/, not the copy's own
+    # (tmp/rename/tmp): the copy's tmp_base "repo" paths are then as long as this repo's. A case
+    # with a byte cap on output that holds paths (AT-CF-02/03/06: 3 KB) breaks on extra path
+    # bytes, not on the rename. Measured in the original 54-byte checkout
+    # only (its own run.pl, --repo-tmp varied): that case passes with --repo-tmp up to 70 bytes
+    # and fails from 71 (5-digit runner pid). By that figure the copy's own tmp (54 + 15 = 69
+    # bytes) would pass, so the figure does not show where the copy's extra bytes come from: the
+    # copy also has a plugin path 11 bytes longer (tmp/rename/) and DRILL_NAME is 14 characters
+    # against 11 for the brand, both in the same output. Without this override BT-02 failed
+    # those three cases (night 2); with it, it passed (439d62c). Not measured inside the copy.
+    os.environ["STORE_CHECK_REPO_TMP"] = os.path.join(REPO, "tmp")
+    try:
+        run(inner, "BT-02 tools/check {} under {}".format(phase, DRILL_NAME), cwd=DRILL_DIR)
+    finally:
+        os.environ.pop("STORE_CHECK_REPO_TMP", None)
     left = old_name_left(DRILL_DIR, old)
     if left:
         raise Fail("BT-02: the old name {} is left in {} lines of the renamed copy: {}".format(
@@ -2147,21 +2993,22 @@ KNOWN_RED = {
 }
 
 
-def x_h(argv):
-    """X-H: the helper runner, with the KNOWN_RED cases allowed to fail as stated."""
+def x_h(argv, env=None):
+    """X-H: the helper runner, with the KNOWN_RED cases allowed to fail as stated (env: the
+    X-tools drill's fake runner gets iso_env(); the real runner isolates its own cases)."""
     print("$ " + " ".join(argv), flush=True)
     # One stream, in the order the runner writes it: a case's `#   ` lines follow its `not ok`.
-    r = subprocess.run(argv, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    r = subprocess.run(argv, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     out = r.stdout
     sys.stdout.write(out[-4000:])
     failed, first, cur = [], {}, None
     for line in out.splitlines():
         m = re.match(r"^(not )?ok \d+ - (.*)$", line)
         if m:
-            # `not ok N - id # TODO not run: needs ...`: a case the host could not run (a
-            # missing tool or tz database), counted apart by the runner, not a failure
-            todo = " # TODO not run: " in m.group(2)
-            cur = m.group(2).strip() if m.group(1) and not todo else None
+            # A `# TODO ...` line is not a failure: run.pl's known_red mark (`# TODO known red on
+            # <os>`, D-14) and a case the host could not run (`# TODO not run: needs ...`, a
+            # missing tool or tz database), each counted apart by the runner
+            cur = m.group(2).strip() if m.group(1) and " # TODO " not in m.group(2) else None
             if cur:
                 failed.append(cur)
             continue
@@ -2191,20 +3038,103 @@ def x_h(argv):
     print("X-H: PASS except KNOWN_RED ({} cases)".format(len(failed)))
 
 
+def x_port():
+    """The helper port's own tests (R0a): the launcher under /bin/sh, the call-record unit tests,
+    the session recorder (without the timing run), the probe kit's structure test:
+    tests/windows/probes/structure_test.py, its allow lists, the plants it must refuse and its sh
+    and Perl parts; PowerShell's own parser and the logger's run only where pwsh or PROBE_PWSH
+    is, skipped otherwise), the portable scenarios (Perl), the
+    launcher conformance cases against the sh shim (with --strict: the windows-tagged ones are NOT RUN, and
+    a case or step not run for any other reason fails) and the
+    contract checks that exist (PORT_CHECKS, contract-cli with --vectors, contract-files with --all-recordings: every
+    tmp/golden* folder tools/golden-record made, so a recording made before a helper or files.json change fails here
+    until it is recorded again or removed, and COVERAGE is judged over those recordings together, so an older one may
+    stay beside a newer full one; with no recording the written-path check does not run, and a
+    helper change is covered only once it is recorded again; tools/vectors-gen, tools/regex-spans-gen,
+    tools/windows-ci and tools/windows-kit among them). A contract check's WARN lines (tools/contract-files: no golden
+    recording, so the written-path check did not run; tools/contract-platform: test ids pending,
+    so the acceptance that is its --strict run does not hold; tools/windows-ci: a path the
+    workflow runs that is not written yet, such as the probe kit; tools/windows-kit: the same
+    probe kit path in the Windows PC kit's steps; tools/helper-replay --cases: a case or step
+    that should run but could not on this machine) are repeated in the summary
+    line, so a skipped acceptance is not hidden in a passing run: X-port is not the R0a exit
+    check. Their NOTE lines are printed in full but left out of the summary. Each step runs with
+    the fake home (iso_env: tools/lib/isolate.py), so no test, replay or check it starts sees the
+    real HOME, CLAUDE_CONFIG_DIR or any CLAUDE_* / ANTHROPIC_* name, and a claude call hits the stub."""
+    run(["/bin/sh", os.path.join(REPO, "tests", "launcher", "shim-suite.sh")], "X-port launcher", capture=True, env=iso_env())
+    run([sys.executable, "-B", "-m", "unittest", "discover", "-s", os.path.join(REPO, "tools", "lib"), "-p", "test_*.py"],
+        "X-port unit", env=iso_env())
+    run([sys.executable, "-B", os.path.join(REPO, "tests", "launcher", "recorder_test.py"), "Recorder"],
+        "X-port recorder", env=iso_env())
+    # the probe kit's safety test: windows-kit --check's lists are frozen, and only
+    # this test holds each session call to one exact argv and every write, env write and hook
+    run([sys.executable, "-B", os.path.join(REPO, "tests", "windows", "probes", "structure_test.py")], "X-port probes",
+        capture=True, env=iso_env())
+    run([os.path.join(REPO, "tools", "helper-replay"), "--scenarios"], "X-port scenarios", capture=True, env=iso_env())
+    # --strict: a case or step not run for another reason than its windows tag fails X-port
+    r = run([os.path.join(REPO, "tools", "helper-replay"), "--cases", "--strict"], "X-port cases", capture=True,
+            env=iso_env())
+    # a case or step that should run but could not here (no perl, no UTF-8 locale, ...): its WARN
+    # line goes into the summary too (windows-tagged ones are not WARNs: they wait on the route)
+    warns = ["cases: " + ln[5:].strip() for ln in (r.stdout or "").splitlines() if ln.startswith("WARN ")]
+    notes = []
+    for tool in PORT_CHECKS:
+        argv = port_check_argv(tool)
+        if os.path.exists(argv[0]):
+            r = run(argv, "X-port " + tool, capture=True, env=iso_env())
+            lines = (r.stdout or "").splitlines()
+            warns += ["{}: {}".format(tool, ln[5:].strip()) for ln in lines if ln.startswith("WARN ")]
+            notes += ["{}: {}".format(tool, ln[5:].strip()) for ln in lines if ln.startswith("NOTE ")]
+    # NOTE lines (tools/contract-files: writer claims, optional keys and row repeats no record
+    # shows) are facts to keep in view, not an acceptance that does not hold: printed in full,
+    # left out of the summary
+    for n in notes:
+        print("X-port NOTE " + n)
+    for w in warns:
+        print("X-port WARN " + w)
+    # A WARN is an acceptance that does not hold yet (one platform.json check holds only under
+    # tools/contract-platform --check --strict), so the line says so rather than a bare PASS.
+    print("X-port: PASS" + (" with {} WARN, so some R0a acceptance does not hold yet ({})".format(
+        len(warns), "; ".join(warns)) if warns else ""))
+
+
 def main(argv):
-    if not argv or argv[0] not in ("phase0", "integration", "selftest", "xgen"):
+    if not argv or argv[0] not in ("phase0", "integration", "native", "selftest", "xgen"):
         sys.exit(__doc__)
     phase = argv[0]
+    # CHECK_CLAUDE_VERSIONS: refused before any step when this run cannot count every version it
+    # names; when set, the versions counted (and the installed ones left out) are said once
+    try:
+        want = claude_versions_override()
+    except Fail as e:
+        print("tools/check: {}".format(e))
+        return 2
+    if want is not None:
+        left = [v for v in (os.path.basename(p) for p in installed_claudes({})) if v not in want]
+        print("tools/check: {} counts Claude Code {}; installed but not counted: {}".format(
+            CLAUDE_VERSIONS_ENV, ", ".join(want), ", ".join(left) or "none"))
     names = os.environ.get("GATE_NAMES_FILE")
     if "--names" in argv:
         names = argv[argv.index("--names") + 1]
     drill = "--no-drill" not in argv
+    native_on = "--no-native" not in argv
     # The C8 fallback's opt-in: `tools/check xgen --no-c8` only. The release path (phase0,
     # integration) and selftest refuse it, so they always compare the C8 counts.
     no_c8 = "--no-c8" in argv[1:]
     if no_c8 and phase != "xgen":
         print("tools/check: --no-c8 is for `tools/check xgen` only; {} always compares the C8 counts".format(phase))
         return 2
+    # BT-02's own run in its renamed copy only (phase0 or integration with --no-drill): the
+    # brand the hand-written community files are checked against by their stale-name pass.
+    community_brand = None
+    if "--community-brand" in argv:
+        i = argv.index("--community-brand")
+        community_brand = argv[i + 1] if i + 1 < len(argv) else ""
+        if phase not in ("phase0", "integration") or drill or not community_brand or community_brand.startswith("-"):
+            print("tools/check: --community-brand NAME is for BT-02's own run in its renamed copy only "
+                  "(phase0 or integration with --no-drill); the community files are otherwise checked "
+                  "against brand.json's name")
+            return 2
     steps = []
     if phase == "selftest":
         try:
@@ -2222,14 +3152,29 @@ def main(argv):
         except Fail as e:
             print("CHECK xgen: FAIL at X-gen ({})".format(e))
             return 1
-        if skipped:
-            print("CHECK xgen: PASS (X-gen; C8 counts were not compared: --no-c8, Claude Code {} not installed)".format(
-                skipped))
-        else:
-            print("CHECK xgen: PASS (X-gen)")
+        notes = (["C8 counts were not compared: --no-c8, Claude Code {} not installed".format(skipped)]
+                 if skipped else []) + ([X_GEN_WINDOWS_GAPS] if hostrun.windows() else [])
+        print("CHECK xgen: PASS (X-gen{})".format("".join("; " + n for n in notes)))
         return 0
     b = brand()
     name = b["name"]
+    community_brand = community_brand or name
+    if phase == "native":
+        try:
+            steps.append("X-gates")
+            native_gates(names, name)
+            steps.append("X-name")
+            gates(["native"], names, name, only="stale-name", git_log=False)
+            steps.append("X-native")
+            x_native()
+            if "--linux" in argv:
+                steps.append("X-native-linux")
+                run([os.path.join(REPO, "tools", "native-linux")], "X-native-linux")
+        except Fail as e:
+            print("CHECK native: FAIL at {} ({})".format(steps[-1], e))
+            return 1
+        print("CHECK native: PASS ({})".format(", ".join(steps)))
+        return 0
     skills_required = ["handoff", "resume"] if phase == "phase0" else SKILLS_ALL
     plugin = os.path.join(REPO, "plugin")
     tools = os.path.join(REPO, "tools")
@@ -2252,11 +3197,21 @@ def main(argv):
         gates(["docs"], names, name)
         # The hand-written community files and bench/ are not rendered: names, user paths,
         # attribution and old names only (markers would flag `${{ }}` in a workflow file).
+        # In BT-02's renamed copy they still read the original brand (the regenerate steps do
+        # not write them): that copy's run passes --community-brand <original>, so their
+        # stale-name pass checks them against the brand they are written under, and any other
+        # name still fails it. Every generated target keeps the copy's own brand (X-name below).
         community = [f for f in COMMUNITY if os.path.exists(os.path.join(REPO, f))]
         for g in ("names", "user-path", "attribution", "stale-name", "changelog") if community else ():
-            gates(community, names, name, only=g)
+            gates(community, names, community_brand if g == "stale-name" else name, only=g)
+        native_gates(names, name)
         steps.append("X-name")
-        gates(["plugin", "README.md", "docs"], names, name, only="stale-name")
+        gates(["plugin", "README.md", "docs", "native"], names, name, only="stale-name")
+        if native_on:
+            steps.append("X-native")
+            x_native()
+        steps.append("X-ledger")
+        run([os.path.join(tools, "port-debt")], "X-ledger", capture=True)
         if phase == "integration":
             steps.append("X-variants")
             x_variants(name)
@@ -2266,13 +3221,17 @@ def main(argv):
             if not runners:
                 raise Fail("X-H: no tests/helper/run.* yet")
             cases = os.path.join(REPO, "tests", "helper", "cases")
-            x_h([os.path.join(REPO, "tests", "helper", runners[0]), cases])
+            repo_tmp = os.environ.get("STORE_CHECK_REPO_TMP")
+            x_h([os.path.join(REPO, "tests", "helper", runners[0])] + (["--repo-tmp", repo_tmp] if repo_tmp else []) + [cases])
             # WP-watch's cases are case.pl files run in-process by their own driver, which
-            # the case.json runner does not read (escalated); X-H runs that driver as well.
+            # the case.json runner does not read (escalated); X-H runs that driver as well, with
+            # the fake home (the driver isolates its own cases too: tests/helper/Isolate.pm)
             for drv in WATCH_DRIVERS:
                 p = os.path.join(REPO, drv)
                 if os.path.exists(p):
-                    run(["/usr/bin/perl", p], "X-H " + drv)
+                    run(["/usr/bin/perl", p], "X-H " + drv, env=iso_env())
+            steps.append("X-port")
+            x_port()
         if drill:
             steps.append("X-tools")
             x_tools()

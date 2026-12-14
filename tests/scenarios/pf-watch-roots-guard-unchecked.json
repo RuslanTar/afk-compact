@@ -1,0 +1,95 @@
+{
+ "id": "pf-watch-roots-guard-unchecked",
+ "note": "port fix PF-14 (ruling H-1), root-unchecked, after the release case D-12-watch-root-unchecked (v011-roots-guard 6b304a05): a root whose check cannot finish in the hook's time refuses for that call only. The home folder is a dotfiles git work tree that ignores .claude/ and .local/state/<plugin>/ (0.1.2's default root there: an ok handoff root once checked) and log_dir=$TMP/wl lies outside any work tree; a `git` stub on PATH makes the first `git check-ignore` about the handoff root take 4 s (the root named on the command line, or on stdin, where roots.pm asks about a root not made yet), so the first `hook PostCompact` reads handoff_root: root-unchecked and the watcher writes no postcompact row, and the second, with a fast git, checks again and writes one. A port that takes root-unchecked as ok writes 2 rows; one that keeps the refusal into the next call writes none. Before the release's fix (v011-roots-guard; in Perl since c341efa1, cli.json PF-14 perl_has) Perl's watch/ctx.pm refused() never refused; Perl passes it now",
+ "runs_on": [
+  "unix"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R3, when slice C ports hook and the watcher, its only caller: an unported native hook drains stdin, exits 0 and writes nothing, so before then the scenario would fail for nothing; with a Perl helper it runs whenever --round is not given",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$HOME/.git/objects"
+  },
+  {
+   "mkdir": "$HOME/.git/refs/heads"
+  },
+  {
+   "write": "$HOME/.git/HEAD",
+   "text": "ref: refs/heads/main\n"
+  },
+  {
+   "write": "$HOME/.git/config",
+   "text": "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+  },
+  {
+   "write": "$HOME/.gitignore",
+   "text": ".claude/\n.local/state/$BRAND/\n"
+  },
+  {
+   "write": "$HOME/.claude/settings.json",
+   "json": {
+    "pluginConfigs": {
+     "$BRAND@m": {
+      "options": {
+       "log_dir": "$TMP/wl"
+      }
+     }
+    }
+   }
+  },
+  {
+   "write": "$TMP/bin/git",
+   "mode": "0755",
+   "text": "#!/bin/sh\n# the first check-ignore about the handoff root sleeps 4 s: its path is on the command line, or on\n# stdin (kept in a file, NULs and all) for a root not made yet\ncase \" $* \" in *\" check-ignore \"*)\n  if [ -f '$TMP/slow-once' ]; then\n    case \" $* \" in\n      *\" --stdin \"*) cat > '$TMP/stdin-once'\n        if grep -q handoffs '$TMP/stdin-once'; then rm -f '$TMP/slow-once'; sleep 4; fi\n        exec /usr/bin/git \"$@\" < '$TMP/stdin-once';;\n      *handoffs*) rm -f '$TMP/slow-once'; sleep 4;;\n    esac\n  fi;;\nesac\nexec /usr/bin/git \"$@\"\n"
+  },
+  {
+   "write": "$TMP/slow-once",
+   "text": "1\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "unchecked",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$TMP/work",
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"PostCompact\",\"trigger\":\"auto\",\"compact_summary\":\"<summary>\\nStep 1: done\\n</summary>\"}"
+  },
+  {
+   "name": "checked",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$TMP/work",
+   "after": "unchecked",
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"PostCompact\",\"trigger\":\"auto\",\"compact_summary\":\"<summary>\\nStep 1: done\\n</summary>\"}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stderr_empty": true,
+  "files": [
+   {
+    "path": "$TMP/slow-once",
+    "count": 0
+   }
+  ],
+  "rows": [
+   {
+    "file": "$TMP/wl/$SID.classic.jsonl",
+    "ev": "postcompact",
+    "count": 1
+   }
+  ]
+ }
+}

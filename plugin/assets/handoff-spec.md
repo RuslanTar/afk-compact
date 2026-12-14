@@ -468,13 +468,13 @@ Patterns use the subset that both Perl and JavaScript read the same way: no flag
   "wait": {
     "cond_res": {
       "pid-exit": "^pid-exit:([0-9]+)(@([0-9]+))?$",
-      "file": "^file:((?:[A-Za-z]:(?=[\\\\/]))?[^:]+)$",
-      "marker": "^marker:((?:[A-Za-z]:(?=[\\\\/]))?[^:]+):(.+)$",
-      "exit": "^exit:((?:[A-Za-z]:(?=[\\\\/]))?[^:]+)$"
+      "file": "^file:((?:\\\\\\\\\\?\\\\)?[A-Za-z]:[\\\\/][^:]*|[^:]+)$",
+      "marker": "^marker:((?:\\\\\\\\\\?\\\\)?[A-Za-z]:[\\\\/][^:]*|[^:]+):(.+)$",
+      "exit": "^exit:((?:\\\\\\\\\\?\\\\)?[A-Za-z]:[\\\\/][^:]*|[^:]+)$"
     },
     "guard_res": {
       "pid": "^pid:([0-9]+)(@([0-9]+))?$",
-      "file": "^file:((?:[A-Za-z]:(?=[\\\\/]))?[^:]+)$"
+      "file": "^file:((?:\\\\\\\\\\?\\\\)?[A-Za-z]:[\\\\/][^:]*|[^:]+)$"
     },
     "max_default_s": 270,
     "max_range_s": [0, 7200],

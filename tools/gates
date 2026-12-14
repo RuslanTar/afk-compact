@@ -2,7 +2,8 @@
 """tools/gates: grep gates over built output (AT-P-05, BT-01, BT-08; tools/check X-gates, X-name).
 
 Usage: tools/gates TARGET... --names FILE [--brand NAME] [--no-git-log] [--only GATE] [--no-pending]
-  TARGET        a folder (scanned recursively) or a file, e.g. plugin, README.md and docs
+  TARGET        a folder (scanned recursively) or a file, e.g. plugin, README.md, docs and native
+                (cargo's build output, a target/ folder beside a Cargo.toml, is skipped)
   --names FILE  the competitor-name list, kept outside the repo; missing = FAIL
   --brand NAME  the expected plugin name for the stale-name gate (default: brand.json name)
   --no-git-log  skip the attribution gate over `git log --format=%B`
@@ -21,8 +22,8 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
   user-path    `/Users/`, `/home/`, this machine's login name (case-sensitive whole token),
                the git user.email, and the name of the folder that holds the repo
   markers      `<!--` and `{{`
-  attribution  `Co-Authored-By`, `Generated with`, `noreply@anthropic.com`, `claude.ai/code`
-               in files and in every commit message reachable from HEAD
+  attribution  `Co-Authored-By`, `Generated with`, `noreply@anthropic.com`, `claude.ai/code`, any case,
+               unless a letter or digit joins it (an escape like `\\n`, `\\x0a`, `\\u000a`, `%0A` does not), in files and the git log from HEAD
   stale-name   BT-01: `⟪X v1`, `⟪/X n=`, `/X:handoff|resume|status|settings`, `X-store`, `X:handoff skill`
                and manifest names have X equal to the brand; no other candidate name
                (`compactseam`, `wheelover`, `hold-thread`), no `compact-handoff` and not the
@@ -77,7 +78,9 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                are `"${CLAUDE_PLUGIN_ROOT}/scripts/<brand>-store" hook <Event>`; no file names
                the launcher in another folder (`/<dir>/<brand>-store`; the status line's shim
                `<state>/<brand>/bin/<brand>-store` is not one), says "on the Bash PATH"
-               or calls it bare (`<brand>-store <subcommand>`, no folder before it)
+               or calls it bare (`<brand>-store <subcommand>`, no folder before it); over a
+               crate folder (one with a Cargo.toml: native/) only those three text rules
+               (gates.md R0b item 6)
   Content gates:
   template-shape AT-TX-01: template §5 keeps Rule and What, no Caps/Where/Secret gate/Manifest
                or Blocking/Advisory bullet; §6 and §7 are short pointers with a `Why:` sentence;
@@ -185,7 +188,7 @@ sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 B = r"(?<![A-Za-z0-9_-])"
 E = r"(?![A-Za-z0-9_-])"
-ATTRIBUTION = re.compile(r"Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code", re.I)
+ATTRIBUTION = re.compile(r"(?:(?<=\\[nrt])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})|(?<=%[0-9a-f]{2})|(?<![^\W_]))(?:Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code)(?![^\W_])", re.I)
 MARKERS = re.compile(r"<!--|\{\{")
 OTHER_NAMES = ["compactseam", "wheelover", "hold-thread", "compact-handoff", "compactinue"]
 # /status warns about options saved under the name
@@ -639,6 +642,90 @@ def config_defaults_hits(target, brand):
     return out
 
 
+NATIVE_TARGETS = {"{}-{}".format(o, a) for o in ("darwin", "linux", "windows") for a in ("amd64", "arm64")}
+NATIVE_EXE = re.compile(r"^store-(darwin|linux|windows)-(amd64|arm64)(\.exe)?$")
+NATIVE_KEEP = {"MANIFEST", "SHA256SUMS"}
+
+
+def native_hits(target, brand):
+    """AT-PK-01, native helper files (helper port): when scripts/native/
+    ships, its MANIFEST has only `<target|*> exe <file>` and `<target|*> interp <command>
+    <min-version> <script>` lines, each naming a file there (relative, no `..`); an exe is
+    store-<os>-<arch>[.exe] for its own target (`.exe` for windows only), mode 0755; no other
+    file but MANIFEST and SHA256SUMS; no file holds the brand (the rename touches the launcher
+    and the Windows entry only); any shipped .exe needs `*.exe binary` in the repo's
+    .gitattributes."""
+    out = []
+    ndir = os.path.join(target, LAUNCHER_DIR, "native")
+    exes = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(target, LAUNCHER_DIR)) for f in fs
+            if f.endswith(".exe")]
+    if exes:
+        try:
+            with open(os.path.join(REPO, ".gitattributes"), encoding="utf-8") as f:
+                attrs = [ln.split() for ln in f.read().splitlines()]
+        except OSError:
+            attrs = []
+        if not any(a[:2] == ["*.exe", "binary"] for a in attrs if a):
+            out.append((exes[0], None, "AT-PK-01 native", "AT-PK-01 native: .exe files ship but .gitattributes has "
+                        "no `*.exe binary` line (W-FS-6)", ""))
+    if not os.path.isdir(ndir):
+        return out
+    mf = os.path.join(ndir, "MANIFEST")
+    named = set()
+    if not os.path.isfile(mf):
+        out.append((ndir, None, "AT-PK-01 native", "AT-PK-01 native: scripts/native/ without a MANIFEST", ""))
+    else:
+        with open(mf, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+        for no, line in enumerate(lines, 1):
+            w = line.split()
+            if not w or w[0].startswith("#"):
+                continue
+            tgt, kind = w[0], (w[1] if len(w) > 1 else "")
+            bad = None
+            if tgt != "*" and tgt not in NATIVE_TARGETS:
+                bad = "unknown target {!r}".format(tgt)
+            elif kind == "exe" and len(w) == 3:
+                fname = w[2]
+                m = NATIVE_EXE.match(fname)
+                if (not m or (tgt != "*" and "{}-{}".format(m.group(1), m.group(2)) != tgt)
+                        or bool(m.group(3)) != (m.group(1) == "windows")):
+                    bad = "exe file {!r} is not store-<os>-<arch>[.exe] for {}".format(fname, tgt)
+            elif kind == "interp" and len(w) == 5:
+                fname = w[4]
+                if not re.match(r"^\d+(\.\d+)*$", w[3]):
+                    bad = "interp min-version {!r} is not a dotted number".format(w[3])
+            else:
+                bad = "not `<target> exe <file>` or `<target> interp <command> <min-version> <script>`"
+                fname = None
+            if not bad and (fname.startswith("/") or ".." in fname.split("/") or not os.path.isfile(os.path.join(ndir, fname))):
+                bad = "names {!r}, which is not a file in scripts/native/".format(fname)
+            if bad:
+                out.append((mf, no, "AT-PK-01 native", "AT-PK-01 native: MANIFEST line {}: {}".format(no, bad), line))
+                continue
+            named.add(fname)
+            p = os.path.join(ndir, fname)
+            if kind == "exe" and (os.path.islink(p) or os.stat(p).st_mode & 0o777 != 0o755):
+                out.append((p, None, "AT-PK-01 native", "AT-PK-01 native: {} mode {:o}, want 755".format(
+                    fname, os.lstat(p).st_mode & 0o777), ""))
+    bname = brand.encode("utf-8")
+    for d, _, fs in os.walk(ndir):
+        for f in sorted(fs):
+            p = os.path.join(d, f)
+            rel = os.path.relpath(p, ndir).replace(os.sep, "/")
+            if rel not in NATIVE_KEEP and rel not in named:
+                out.append((p, None, "AT-PK-01 native", "AT-PK-01 native: {} is not named by MANIFEST".format(rel), ""))
+            with open(p, "rb") as fh:
+                if bname in fh.read():
+                    out.append((p, None, "AT-PK-01 native", "AT-PK-01 native: {} holds the brand {!r} (helper "
+                                "files are brand-neutral)".format(rel, brand), ""))
+    return out
+
+
+# What only a test build's launcher holds: its record mode and the recorder after its last exit.
+RECORDER_WORDS = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "perl -x", "STORE_RECORDER")
+
+
 def launcher_hits(target, brand):
     """AT-PK-01 over a built plugin folder (one with .claude-plugin/plugin.json): no top-level
     bin/; the launcher is scripts/<brand>-store, mode 0755; every hooks.json command is
@@ -657,6 +744,14 @@ def launcher_hits(target, brand):
     elif os.stat(launcher).st_mode & 0o777 != 0o755:
         out.append((launcher, None, "AT-PK-01 launcher", "AT-PK-01 launcher: mode {:o}, want 755".format(
             os.stat(launcher).st_mode & 0o777), ""))
+    if os.path.isfile(launcher):
+        # The call recorder ships in test builds only (tools/build --test-build).
+        text = text_of(launcher) or ""
+        for word in RECORDER_WORDS:
+            if word in text:
+                out.append((launcher, None, "AT-PK-01 recorder", "AT-PK-01 recorder: the launcher holds {!r}: the call "
+                            "recorder ships in test builds only (tools/build --test-build)".format(word), ""))
+                break
     hj = os.path.join(target, "hooks", "hooks.json")
     if os.path.isfile(hj):   # the skills-only variant ships no hooks/
         try:
@@ -677,6 +772,14 @@ def launcher_hits(target, brand):
                                 "{}/{}-store\" hook {}'".format(ev, h.get("command"), LAUNCHER_DIR, brand, ev), ""))
         if groups is not None and n != HOOK_COUNT:
             out.append((hj, None, "AT-PK-01 hooks", "AT-PK-01 hooks: {} commands, want {}".format(n, HOOK_COUNT), ""))
+    out += native_hits(target, brand)
+    return out + launcher_text_hits(target, brand)
+
+
+def launcher_text_hits(target, brand):
+    """AT-PK-01's three text rules (launcher-dir, bash-path, bare-call) over every text file of
+    the target: the plugin folder, and the native/ crate (gates.md R0b item 6)."""
+    out = []
     other_dir = re.compile(r"/([^/\s\"'`()<>]+)/" + re.escape(brand) + r"-store" + E)
     shim_dir = re.compile(r"(?:/\.local/state\}?|\bXDG_STATE_HOME\}?)/" + re.escape(brand) + r"\Z")
     # A bare call (`<brand>-store <subcommand>`, no folder before it) only works if the launcher
@@ -710,6 +813,16 @@ def launcher_hits(target, brand):
 # ---------------------------------------------------------------- content gates
 # Each reads the shipped text (shipped_lines) of a folder
 # target (src or plugin); a missing file is a hit, never a silent pass.
+
+def launcher_gate_hits(target, brand):
+    """The launcher gate: all of AT-PK-01 over a built plugin folder, its text rules alone over
+    a crate folder (a Cargo.toml and no .claude-plugin/plugin.json: native/)."""
+    if os.path.isfile(os.path.join(target, ".claude-plugin", "plugin.json")):
+        return launcher_hits(target, brand)
+    if os.path.isfile(os.path.join(target, "Cargo.toml")):
+        return launcher_text_hits(target, brand)
+    return []
+
 
 def _shipped(target, rel, brand):
     path = os.path.join(target, *rel.split("/"))
@@ -2553,10 +2666,13 @@ def tested_hits(docs_dir):
 
 
 def is_docs_target(target):
-    """A Markdown file, or a folder that is not a plugin or source tree (docs/, .github/, bench/)."""
+    """A Markdown file, or a folder that is not a plugin or source tree (docs/, .github/, bench/).
+    A crate folder (one with a Cargo.toml: native/) is a source tree: its launcher gate runs the
+    three text rules (launcher_gate_hits, gates.md R0b item 6)."""
     if os.path.isfile(target):
         return target.endswith(".md")
     return (os.path.isdir(target) and not _is_plugin(target) and
+            not os.path.isfile(os.path.join(target, "Cargo.toml")) and
             not any(os.path.isdir(os.path.join(target, s)) for s in ("skills", "assets")))
 
 
@@ -2700,7 +2816,7 @@ def changelog_hits(target):
 
 TEXT_GATES = [("wait-text", wait_text_hits), ("asset-bytes", asset_bytes_hits), ("skill-budget", skill_budget_hits),
               ("write-first", write_first_hits), ("self-heal", self_heal_hits),
-              ("config-defaults", config_defaults_hits), ("launcher", launcher_hits),
+              ("config-defaults", config_defaults_hits), ("launcher", launcher_gate_hits),
               ("template-shape", template_shape_hits),
               ("lint-texts", lint_texts_hits),
               ("section-caps", section_caps_hits),
@@ -2748,7 +2864,7 @@ def npm_paths(target):
         for x in sorted(dirs):
             if x in NPM_DIRS:
                 yield os.path.join(d, x)
-        dirs[:] = sorted(x for x in dirs if x not in NPM_DIRS and x != ".git")
+        dirs[:] = sorted(x for x in dirs if x not in NPM_DIRS and x != ".git" and not cargo_output(d, x))
         for f in sorted(files):
             if f in NPM_FILES:
                 yield os.path.join(d, f)
@@ -2759,6 +2875,9 @@ def die(msg):
     sys.exit(2)
 
 
+def cargo_output(d, x):
+    """target/ beside a Cargo.toml: cargo's build output, not source."""
+    return x == "target" and os.path.isfile(os.path.join(d, "Cargo.toml"))
 def planning_hits(history):
     """Private notes: (where, text) for every tracked path with a `.planning` component
     and, with history, every such path a commit reachable from HEAD added. Nothing when REPO is not
@@ -2792,7 +2911,7 @@ def files_of(target):
         yield target
         return
     for d, dirs, files in os.walk(target):
-        dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and
+        dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not cargo_output(d, x) and
                          not (x == "types" and os.path.basename(d) == ".claude-plugin"))
         for f in sorted(files):
             yield os.path.join(d, f)

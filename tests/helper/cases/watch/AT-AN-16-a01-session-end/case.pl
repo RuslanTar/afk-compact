@@ -16,6 +16,9 @@
 # finish the session across sessions instead (the next session's start, the `reconcile --orphans`
 # CLI, W-7): the rows the end pass writes there carry the ended session's recorded Claude Code
 # process (W-13), not the finisher's.
+# The unreadable third stash needs exact-modes (a chmod 0 file stays readable on Git for Windows'
+# noacl mounts): without it that step is not run, the end saves the third copy too and raises no
+# A-01, so only the alert_closed row's pid is checked there.
 my $finish = $T::AN_FINISH ? 1 : 0;
 my $cli = ($T::AN_FINISH // '') eq 'cli' ? 1 : 0;
 my %got;
@@ -129,7 +132,7 @@ my @ending = $finish ? (
           env => { %env, STORE_TEST_HOOK_START_AGO_MS => '1700' } },
         { call => 'code', code => sub { $snap->($_[0], 'late') } },
         @before_end,
-        { call => 'code', code => sub {
+        { call => 'code', needs => ['exact-modes'], what => 'the third stash made unreadable by chmod 0', code => sub {
               my ($v) = @_;
               for my $f (watch::io::list_dir("$v->{WATCH}/$T::SID/pending")) {
                   next unless $f =~ /\A([0-9a-f]{6}|h[0-9a-f]{5})\.post\.json\z/;
@@ -147,15 +150,23 @@ my @ending = $finish ? (
         $E->is($got{copies_late}, 0, 'no copy at the late last Stop');
         $E->is(join(',', map { $_->{alert_id} } @{ $got{a01_late} || [] }), $got{planted}, 'the late Stop raises no A-01 (only the planted row)');
         $E->is($got{held_late}, 3, 'the late Stop holds the three A-01');
-        $E->ok($got{unreadable}, 'the third stash was made unreadable');
+        # exact-modes: where chmod 0 leaves a file readable (Git for Windows' noacl mounts) the third
+        # stash is not made unreadable, so the end saves its copy too and nothing raises an A-01
+        my $x = $E->met('exact-modes');
+        $E->ok($got{unreadable}, 'the third stash was made unreadable') if $x;
         $E->ok($got{ended}, 'the session was marked ended') if $finish;
-        $E->is($got{copies_end}, 2, $finish ? 'the cross-session finish saves two copies' : 'SessionEnd saves two copies');
+        my $saves = $x ? 'two copies' : 'three copies';
+        $E->is($got{copies_end}, $x ? 2 : 3, $finish ? "the cross-session finish saves $saves" : "SessionEnd saves $saves");
         my @a = @{ $got{a01_end} || [] };
-        $E->count(\@a, 2, 'two A-01 rows after the end (the planted one is kept)');
+        $E->count(\@a, $x ? 2 : 1, $x ? 'two A-01 rows after the end (the planted one is kept)' : 'one A-01 row after the end (the planted one, kept)');
         my %new = map { ($_->{key}{nonce} => $_) } grep { $_->{alert_id} ne ($got{planted} // '') } @a;
         $E->ok(!$new{ $got{n2} // '' }, 'no A-01 for the second compaction (its copy was saved at the end)');
-        $E->is($new{ $got{n3} // '' } ? $new{ $got{n3} }{evidence}{copy} : undef, 'missing',
-               'the third compaction raises its A-01 at the end (no copy, a stash reconcile no longer waits on)');
+        if ($x) {
+            $E->is($new{ $got{n3} // '' } ? $new{ $got{n3} }{evidence}{copy} : undef, 'missing',
+                   'the third compaction raises its A-01 at the end (no copy, a stash reconcile no longer waits on)');
+        } else {
+            $E->ok(!$new{ $got{n3} // '' }, 'no A-01 for the third compaction (its readable stash was saved at the end)');
+        }
         $E->is(join(',', map { "$_->{alert_id}/$_->{rule}/$_->{reason}" } @{ $got{closed_end} || [] }), "$got{planted}/A-01/resolved: copy saved",
                'the planted A-01, whose copy landed at the end, is closed as resolved');
         $E->is($got{held_end}, 0, 'no A-01 is held after the end');
@@ -168,7 +179,7 @@ my @ending = $finish ? (
         }
         # W-13: the end pass's rows carry the ended session's own Claude Code process
         my ($third) = grep { ($_->{key}{nonce} // '') eq ($got{n3} // 'x') } @{ $got{a01_end} || [] };
-        $E->is($third ? $third->{pid} : undef, 1111, "the A-01 the end pass raised carries the ended session's recorded pid");
+        $E->is($third ? $third->{pid} : undef, 1111, "the A-01 the end pass raised carries the ended session's recorded pid") if $x;
         my @cl = grep { ($_->{ev} // '') eq 'alert_closed' } @{ $got{rows_end} || [] };
         $E->is(join(',', map { $_->{pid} // '-' } @cl), '1111', 'so does its alert_closed row');
     },

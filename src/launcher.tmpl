@@ -1,26 +1,53 @@
 #!/bin/sh
 # {{plugin}}-store: launcher for the plugin helper (POSIX sh; dash, ash,
-# bash 3.2 and Git Bash). It finds perl and runs helper/main.pl, with no
-# version check of its own: main.pl's first lines refuse a perl older than
-# 5.28, and for a hook they run this file again as `--fallback-hook hook
-# <Event>`, stdin unread. Without perl or a readable main.pl, from that call,
-# or for a hook whose perl cannot start or ends on a signal, it takes the
+# bash 3.2 and Git Bash). It picks the helper for this call and runs it:
+# - Perl: helper/main.pl, the default and the fallback, with no version check
+#   of its own: main.pl's first lines refuse a perl older than 5.28, and for a
+#   hook they run this file again as `--fallback-hook hook <Event>`, stdin unread;
+# - native: the file scripts/native/MANIFEST names for this platform, only for
+#   the subcommands in the routing table below (empty: Perl runs every call).
+# Without perl or a readable main.pl, from a --fallback-hook call, or for a
+# hook whose perl cannot start or ends on a signal, the Perl branch takes the
 # fallback path: a hook prints nothing and exits 0 after one content-free row
 # (none under a root the helper would refuse); `cache --bar` prints nothing
 # and exits 0; any other command refuses.
+#
+# Switches (environment):
+#   STORE_HELPER=perl     Perl for every call (debugging and rollback)
+#   STORE_TEST_MODE=1     test mode, only in a test stage (the plugin root holds
+#                         .store-test-stage, a regular file owned by this user,
+#                         as helper/lib/testgate.pm reads it); test mode honours:
+#     STORE_HELPER=native native for every call, never Perl: when it cannot run,
+#                         a hook prints nothing and exits 0, any other command
+#                         prints `REFUSED: helper-native <reason>` and exits 3
+#     STORE_NATIVE_SUBS   replaces the routing table
+#     STORE_TEST_UNAME    replaces `uname -srm`
+#     STORE_RECORD_NOTE   a file that gets the helper this call picked
+# Given to the helper: STORE_NATIVE_FALLBACK=<reason> when a call routed to the
+# native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one.
+# @test-build-begin
+#
+# TEST BUILD (tools/build --test-build): this launcher carries the call
+# recorder (src/recorder.pl). Never ship it, and install it only for the
+# person who asked for the recording. Shipped launchers have no record mode.
+#   STORE_RECORD_DIR      in test mode, an absolute path and a folder
+#                         marked .store-record-dir: record every call there (golden)
+#   record-calls          this file in the log folder turns on the session
+#                         recorder (src/recorder.pl has the rules)
+# @test-build-end
 
-# Keep the user's perl library paths for queue_cmd children, then clear
-# every variable that can inject modules or change byte handling.
-STORE_ORIG_PERL5LIB=${PERL5LIB-}
-STORE_ORIG_PERLLIB=${PERLLIB-}
-export STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
-unset PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO
+# GEN by tools/build from src/native/routing.json: the subcommands the native
+# helper runs (`sub`, or `sub+--flag`: only with that flag among the
+# arguments), and whether Windows routes to it at all (1: yes; all or nothing
+# per machine, never per subcommand).
+store_native='{{native_subs}}'
+store_windows_routed={{windows_routed}}
 
-# Resolve this file's real path (follow symlinks); the plugin root is the
-# parent of its folder, scripts/.
+# Resolve this file's real path (follow symlinks: a target is all `ls -ld` prints
+# after "<link> -> ", a " -> " in it kept); the root is the parent of scripts/.
 self=$0
 while [ -h "$self" ]; do
-  link=$(ls -ld "$self" | sed 's/^.* -> //')
+  link=$(ls -ld "$self"); link=${link#*" $self -> "}
   case $link in
     /*) self=$link ;;
     *) self=${self%/*}/$link ;;
@@ -32,114 +59,509 @@ case $self in
 esac
 root=$(cd "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 
-perl=$(command -v perl 2>/dev/null)
-[ -n "$perl" ] || perl=/usr/bin/perl
-if [ "${1-}" = --fallback-hook ]; then
-  shift
-elif [ -x "$perl" ] && [ -r "$root/helper/main.pl" ]; then
-  # A locale the system lacks (LC_ALL, LC_*, LANG) makes perl print five warning lines on
-  # stderr before main.pl runs, which a skill's Bash output would carry; 0 keeps it quiet.
-  PERL_BADLANG=0
-  export PERL_BADLANG
-  # The status-line meter (`cache --bar`, 0.1.13) shows the meter or nothing: perl runs as a child
-  # with stderr dropped, and the meter exits 0 whatever it does (a version manager's shim with no
-  # perl picked prints its error and exits 127; a perl killed by a signal).
-  if [ "${1-}" = cache ]; then
-    for a in "$@"; do
-      if [ "$a" = --bar ]; then
-        # this shell's own stderr too: it reports a child killed by a signal there
-        exec 2>/dev/null
-        "$perl" "$root/helper/main.pl" "$@"
-        exit 0
-      fi
-    done
-  fi
-  if [ "${1-}" != hook ]; then
-    exec "$perl" "$root/helper/main.pl" "$@"
-  fi
-  # Exit 2 from a hook blocks, vetoes or re-prompts; perl exits 2 on its own when it
-  # dies with errno ENOENT. A hook always exits 0, whatever main.pl does. main.pl's guard
-  # reads this file's path from $main::STORE_LAUNCHER to run its fallback on an old perl.
-  # perl runs as a child, not in this shell's place: a perl found but unable to start (an
-  # interpreter line that points nowhere, a version manager's shim with no perl picked) ends
-  # with 1 to 128, stdin unread, and the fallback below runs. One that ends on a signal (above
-  # 128: a perl that aborts on a missing library, a crash, a kill) takes the fallback too, so
-  # its row is written; its sid reads unknown when perl had read stdin. Only a perl that ran
-  # main.pl to its END ends 0. Its walk to Claude Code starts at this shell's parent
-  # ($main::STORE_LAUNCHER_PARENT, "<this pid>:<parent>"), as when perl took this shell's place.
-  "$perl" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; $main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \
-    "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:${PPID-}" "$@" 2>/dev/null
-  [ "$?" -eq 0 ] && exit 0
+# Test mode (store_test=1): STORE_TEST_MODE=1 and a test stage, a plugin root that
+# holds the marker .store-test-stage, a regular file (not a link) owned by this
+# user, as helper/lib/testgate.pm reads it. Only the test stagers write it into
+# their copies; the plugin as built, released and installed never holds it. So an
+# environment prefix alone turns no launcher switch on (STORE_HELPER=native,
+# STORE_NATIVE_SUBS, STORE_TEST_UNAME, STORE_RECORD_NOTE and the recorder's), as it
+# turns no helper switch on. A shell whose test lacks -O reads no test stage.
+store_test=
+if [ "${STORE_TEST_MODE-}" = 1 ] && [ -f "$root/.store-test-stage" ] &&
+  [ ! -h "$root/.store-test-stage" ] && [ -O "$root/.store-test-stage" ] 2>/dev/null; then
+  store_test=1
 fi
 
-# Fallback: no perl, no readable helper/main.pl, a hook's perl that could not start or ended on
-# a signal, or (from main.pl) a perl older than 5.28.
-if [ "${1-}" = hook ]; then
-  payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)
-  sid=$(printf '%s' "$payload" | sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' | head -n 1)
-  [ -n "$sid" ] || sid=unknown
-  ver=$(sed -n 's/.*"version"[ ]*:[ ]*"\([0-9A-Za-z.+-]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
-  watch=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
-  case $watch in '${user_config.'*) watch= ;; esac
-  if [ -z "$watch" ]; then
-    hroot=${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}
-    case $hroot in '${user_config.'*) hroot= ;; esac
-    [ -n "$hroot" ] || hroot='~/.local/state/{{plugin}}/handoffs'
-    # a handoff_root that is not an absolute path is root-invalid: as in the helper, the logs of
-    # an unset log_dir then go to the default folder
-    case $hroot in /*|'~'|'~/'*) ;; *) hroot='~/.local/state/{{plugin}}/handoffs' ;; esac
-    # the default root reads under $XDG_STATE_HOME when that is an absolute path (as the helper)
-    case $hroot in
-      '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
-        case ${XDG_STATE_HOME-} in /*) hroot=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
+# store_bar <arg>...: status 0 for the status-line meter, `cache` with --bar
+# among its arguments (0.1.13): it shows the meter or nothing and exits 0
+# whatever its helper does, on every route.
+store_bar() {
+  [ "${1-}" = cache ] || return 1
+  for store_ba in "$@"; do [ "$store_ba" = --bar ] && return 0; done
+  return 1
+}
+
+# store_note <text>: tests only (test mode, or the recorder's own run of a call
+# in a test build): the helper this call picked, into the file
+# STORE_RECORD_NOTE names. Outside test mode only the name the recorder passes
+# counts (<folder>/raw/.note-<pid>-<hex>: the recorder names a new one per
+# call). The note is a new file: one that exists is never overwritten, except
+# the note this call wrote itself (only a native hook whose start fails and
+# reruns in Perl notes twice; a routed call that fails its checks notes once).
+store_inner=
+store_noted=
+store_note() {
+  [ -n "${STORE_RECORD_NOTE-}" ] || return 0
+  if [ "$store_test" != 1 ]; then
+    [ -n "$store_inner" ] || return 0
+    case $STORE_RECORD_NOTE in
+      /*/raw/.note-*) ;;
+      *) return 0 ;;
     esac
-    watch=$hroot/.watch
+    case $STORE_RECORD_NOTE in */./*|*/../*) return 0 ;; esac
+    case ${STORE_RECORD_NOTE##*/.note-} in ''|*[!0-9a-f-]*) return 0 ;; esac
   fi
-  case $watch in '~'|'~/'*) watch=${HOME-}${watch#\~} ;; esac
-  # a watch folder that is not an absolute path (a relative log_dir) is root-invalid (the helper
-  # refuses it): no row, since it would land under the hook's working folder
-  case $watch in /*) ;; *) exit 0 ;; esac
-  # The root rule without the helper: a row only in an absolute folder that no folder from it up to
-  # / marks as a git work tree or a .planning folder (no git call, so a git-ignored root gets no
-  # row either), at most 64 levels; else nothing is written and the hook still exits 0. The walk
-  # runs on the path as given and again from the deepest folder that exists read through its
-  # symlinks (cd -P), so a root reached through a link into a work tree is refused too.
-  safe=0
-  case $watch in
-    /*)
-      t=$watch
-      while :; do case $t in */) t=${t%/} ;; *) break ;; esac; done
-      e=$t n=0
-      while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done
-      r=$t
-      if [ -d "${e:-/}" ] && p=$(cd -P "${e:-/}" 2>/dev/null && pwd -P); then r=${p%/}${t#"$e"}; fi
-      case /$t/$r/ in
-        */[.][Pp][Ll][Aa][Nn][Nn][Ii][Nn][Gg]/*) ;;
-        *)
-          safe=1
-          for d in "$t" "$r"; do
-            n=0
-            while :; do
-              if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi
-              [ -n "$d" ] || break
-              n=$((n + 1))
-              if [ "$n" -gt 64 ]; then safe=0; break; fi
-              case $d in */*) d=${d%/*} ;; *) d= ;; esac
-            done
-          done ;;
+  if [ -n "$store_noted" ]; then
+    printf '%s\n' "$1" >"$STORE_RECORD_NOTE" 2>/dev/null
+  else
+    (set -C; printf '%s\n' "$1" >"$STORE_RECORD_NOTE") 2>/dev/null && store_noted=1
+  fi
+  return 0
+}
+
+# store_perl <arg>...: run the Perl helper (execs); returns when perl or main.pl
+# cannot run.
+store_perl() {
+  # Keep the user's perl library paths for queue_cmd children, then clear
+  # every variable that can inject modules or change byte handling.
+  STORE_ORIG_PERL5LIB=${PERL5LIB-}
+  STORE_ORIG_PERLLIB=${PERLLIB-}
+  export STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
+  unset PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO
+  perl=$(command -v perl 2>/dev/null)
+  [ -n "$perl" ] || perl=/usr/bin/perl
+  if [ -x "$perl" ] && [ -r "$root/helper/main.pl" ]; then
+    store_note "helper=perl reason=${STORE_NATIVE_FALLBACK-}"
+    # A locale the system lacks (LC_ALL, LC_*, LANG) makes perl print five warning lines on
+    # stderr before main.pl runs, which a skill's Bash output would carry; 0 keeps it quiet.
+    PERL_BADLANG=0
+    export PERL_BADLANG
+    # The status-line meter shows the meter or nothing: perl runs as a child with stderr
+    # dropped, and the meter exits 0 whatever it does (a version manager's shim with no perl
+    # picked prints its error and exits 127; a perl killed by a signal).
+    if store_bar "$@"; then
+      # this shell's own stderr too: it reports a child killed by a signal there
+      exec 2>/dev/null
+      "$perl" "$root/helper/main.pl" "$@"
+      exit 0
+    fi
+    if [ "${1-}" != hook ]; then
+      exec "$perl" "$root/helper/main.pl" "$@"
+    fi
+    # Exit 2 from a hook blocks, vetoes or re-prompts; perl exits 2 on its own when it
+    # dies with errno ENOENT. A hook always exits 0, whatever main.pl does. main.pl's guard
+    # reads this file's path from $main::STORE_LAUNCHER to run its fallback on an old perl.
+    # perl runs as a child, not in this shell's place: a perl found but unable to start (an
+    # interpreter line that points nowhere, a version manager's shim with no perl picked) ends
+    # with 1 to 128, stdin unread, and the fallback (store_missing) runs. One that ends on a
+    # signal (above 128: a perl that aborts on a missing library, a crash, a kill) takes the
+    # fallback too, so its row is written; its sid reads unknown when perl had read stdin. Only
+    # a perl that ran main.pl to its END ends 0. Its walk to Claude Code starts at this shell's
+    # parent ($main::STORE_LAUNCHER_PARENT, "<this pid>:<parent>"), as when perl took this
+    # shell's place.
+    "$perl" -e 'END { $? = 0 } my $main = shift @ARGV; $main::STORE_LAUNCHER = shift @ARGV; $main::STORE_LAUNCHER_PARENT = shift @ARGV; do $main;' \
+      "$root/helper/main.pl" "$root/scripts/${self##*/}" "$$:${PPID-}" "$@" 2>/dev/null
+    [ "$?" -eq 0 ] && exit 0
+  fi
+}
+
+# store_missing <arg>...: no perl, no readable helper/main.pl, a hook's perl
+# that could not start or ended on a signal, or (from main.pl, as
+# --fallback-hook) a perl older than 5.28 (exits).
+store_missing() {
+  if [ "${1-}" = hook ]; then
+    payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)
+    sid=$(printf '%s' "$payload" | LC_ALL=C sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' 2>/dev/null | head -n 1)
+    [ -n "$sid" ] || sid=unknown
+    ver=$(sed -n 's/.*"version"[ ]*:[ ]*"\([0-9A-Za-z.+-]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
+    watch=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
+    case $watch in '${user_config.'*) watch= ;; esac
+    if [ -z "$watch" ]; then
+      hroot=${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}
+      case $hroot in '${user_config.'*) hroot= ;; esac
+      [ -n "$hroot" ] || hroot='~/.local/state/{{plugin}}/handoffs'
+      # a handoff_root that is not an absolute path is root-invalid: as in the helper, the logs of
+      # an unset log_dir then go to the default folder
+      case $hroot in /*|'~'|'~/'*) ;; *) hroot='~/.local/state/{{plugin}}/handoffs' ;; esac
+      # the default root reads under $XDG_STATE_HOME when that is an absolute path (as the helper)
+      case $hroot in
+        '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
+          case ${XDG_STATE_HOME-} in /*) hroot=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
+      esac
+      watch=$hroot/.watch
+    fi
+    case $watch in '~'|'~/'*) watch=${HOME-}${watch#\~} ;; esac
+    # a watch folder that is not an absolute path (a relative log_dir) is root-invalid (the helper
+    # refuses it): no row, since it would land under the hook's working folder
+    case $watch in /*) ;; *) exit 0 ;; esac
+    # The root rule without the helper: a row only in an absolute folder that no folder from it up
+    # to / marks as a git work tree or a .planning folder (no git call, so a git-ignored root gets
+    # no row either), at most 64 levels; else nothing is written and the hook still exits 0. The
+    # walk runs on the path as given and again from the deepest folder that exists read through
+    # its symlinks (cd -P), so a root reached through a link into a work tree is refused too.
+    safe=0
+    case $watch in
+      /*)
+        t=$watch
+        while :; do case $t in */) t=${t%/} ;; *) break ;; esac; done
+        e=$t n=0
+        while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done
+        r=$t
+        if [ -d "${e:-/}" ] && p=$(cd -P "${e:-/}" 2>/dev/null && pwd -P); then r=${p%/}${t#"$e"}; fi
+        case /$t/$r/ in
+          */[.][Pp][Ll][Aa][Nn][Nn][Ii][Nn][Gg]/*) ;;
+          *)
+            safe=1
+            for d in "$t" "$r"; do
+              n=0
+              while :; do
+                if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi
+                [ -n "$d" ] || break
+                n=$((n + 1))
+                if [ "$n" -gt 64 ]; then safe=0; break; fi
+                case $d in */*) d=${d%/*} ;; *) d= ;; esac
+              done
+            done ;;
+        esac ;;
+    esac
+    event=$(printf '%s' "${2-}" | LC_ALL=C tr -cd 'A-Za-z' 2>/dev/null)
+    ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/\([0-9][0-9]\)$/:\1/')
+    umask 077
+    [ "$safe" = 1 ] && mkdir -p "$watch" 2>/dev/null &&
+      printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
+        "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl" 2>/dev/null
+    exit 0
+  fi
+  # The status-line meter prints nothing and exits 0 instead.
+  store_bar "$@" && exit 0
+  echo 'REFUSED: helper-runtime'
+  exit 3
+}
+
+# store_target: this platform as <os>-<arch> in store_tgt, from one `uname -srm`
+# (and, on Windows, PROCESSOR_ARCHITEW6432, else PROCESSOR_ARCHITECTURE: uname
+# reports the shell's own build there); else the reason in store_why
+# (platform, darwin-old, windows-not-routed) and status 1.
+store_target() {
+  store_tgt=
+  if [ "$store_test" = 1 ] && [ "${STORE_TEST_UNAME+set}" = set ]; then
+    store_u=$STORE_TEST_UNAME
+  else
+    store_u=$(uname -srm 2>/dev/null)
+  fi
+  set -f
+  # shellcheck disable=SC2086
+  set -- $store_u
+  set +f
+  store_os=${1-} store_rel=${2-} store_arch=
+  [ $# -lt 3 ] || eval "store_arch=\${$#}"
+  case $store_os in
+    Darwin)
+      store_major=${store_rel%%.*}
+      case $store_major in ''|*[!0-9]*) store_why=platform; return 1 ;; esac
+      if [ "$store_major" -lt 22 ]; then store_why=darwin-old; return 1; fi
+      case $store_arch in
+        arm64|aarch64) store_tgt=darwin-arm64 ;;
+        x86_64) store_tgt=darwin-amd64 ;;
       esac ;;
+    Linux)
+      case $store_arch in
+        x86_64|amd64) store_tgt=linux-amd64 ;;
+        aarch64|arm64) store_tgt=linux-arm64 ;;
+      esac ;;
+    MINGW64_NT-*|MINGW32_NT-*|MSYS_NT-*|CYGWIN_NT-*)
+      store_a=${PROCESSOR_ARCHITEW6432-}
+      [ -n "$store_a" ] || store_a=${PROCESSOR_ARCHITECTURE-}
+      case $store_a in
+        AMD64|amd64) store_tgt=windows-amd64 ;;
+        ARM64|arm64) store_tgt=windows-arm64 ;;
+      esac
+      if [ -n "$store_tgt" ] && [ "$store_windows_routed" != 1 ] && [ "$store_forced" != 1 ]; then
+        store_tgt=
+        store_why=windows-not-routed
+        return 1
+      fi ;;
   esac
-  event=$(printf '%s' "${2-}" | tr -cd 'A-Za-z')
-  ts=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/\([0-9][0-9]\)$/:\1/')
-  umask 077
-  [ "$safe" = 1 ] && mkdir -p "$watch" 2>/dev/null &&
-    printf '{"v":1,"ts":"%s","ev":"helper_runtime_missing","sid":"%s","actor":"unknown","writer":"helper","pid":%s,"plugin_version":"%s","cc_version":null,"turn_seq":null,"event":"%s"}\n' \
-      "$ts" "$sid" "$$" "$ver" "$event" >>"$watch/$sid.classic.jsonl" 2>/dev/null
+  if [ -z "$store_tgt" ]; then store_why=platform; return 1; fi
+  return 0
+}
+
+# store_ver_ge <have> <want>: the first dotted number in <have> is at least
+# <want> (numeric, part by part).
+store_ver_ge() {
+  store_h=${1#"${1%%[0-9]*}"}
+  store_h=${store_h%%[!0-9.]*}
+  store_w=$2
+  while [ -n "$store_w" ]; do
+    store_hn=${store_h%%.*}
+    store_wn=${store_w%%.*}
+    [ -n "$store_hn" ] || store_hn=0
+    case $store_hn$store_wn in *[!0-9]*) return 1 ;; esac
+    if [ "$store_hn" -gt "$store_wn" ]; then return 0; fi
+    if [ "$store_hn" -lt "$store_wn" ]; then return 1; fi
+    case $store_h in *.*) store_h=${store_h#*.} ;; *) store_h= ;; esac
+    case $store_w in *.*) store_w=${store_w#*.} ;; *) store_w= ;; esac
+  done
+  return 0
+}
+
+# store_manifest: the helper that {{native_manifest}} names for store_tgt
+# (its first line whose target is store_tgt or `*`), read with shell builtins:
+#   <target> exe <file>                              a program
+#   <target> interp <command> <min-version> <script> a script for <command>
+#                                                    on PATH, at least that version
+# Files are relative to the manifest's folder. Sets store_kind, store_bin and
+# store_interp; else the reason in store_why (no-binary, not-executable,
+# no-runtime) and status 1. Only an interp line forks (`<command> --version`).
+store_manifest() {
+  store_kind=
+  store_mf=$root/{{native_manifest}}
+  if [ -f "$store_mf" ] && [ -r "$store_mf" ]; then
+    while read -r store_t store_k store_a1 store_a2 store_a3 store_rest; do
+      case $store_t in ''|'#'*) continue ;; esac
+      if [ "$store_t" = "$store_tgt" ] || [ "$store_t" = '*' ]; then
+        store_kind=$store_k
+        break
+      fi
+    done <"$store_mf"
+  fi
+  case $store_kind in
+    exe) store_f=$store_a1 ;;
+    interp) store_f=$store_a3 store_interp=$store_a1 store_min=$store_a2 ;;
+    *) store_why=no-binary; return 1 ;;
+  esac
+  case $store_f in ''|/*|..|../*|*/..|*/../*) store_why=no-binary; return 1 ;; esac
+  store_bin=${store_mf%/*}/$store_f
+  if [ ! -f "$store_bin" ]; then store_why=no-binary; return 1; fi
+  if [ "$store_kind" = exe ]; then
+    if [ ! -x "$store_bin" ]; then store_why=not-executable; return 1; fi
+    return 0
+  fi
+  if [ -z "$store_interp" ] || ! command -v "$store_interp" >/dev/null 2>&1; then store_why=no-runtime; return 1; fi
+  store_have=$("$store_interp" --version 2>/dev/null) || { store_why=no-runtime; return 1; }
+  if ! store_ver_ge "$store_have" "$store_min"; then store_why=no-runtime; return 1; fi
+  return 0
+}
+
+# store_supervise hook <event> [arg]...: run the native hook as a child and
+# exit 0 with empty stderr, whatever it does (a hook's exit 2 blocks,
+# vetoes or re-prompts). TERM, INT and HUP to this shell go to the child as
+# TERM; a watchdog sends TERM at the event's hooks.json timeout minus 0.3 s
+# and KILL 0.2 s later, and keeps doing so if this shell itself is killed.
+# Exit 126 or 127 (the start failed, stdin unread) reruns the hook in Perl
+# with STORE_NATIVE_FALLBACK=exec-failed.
+store_supervise() {
+  exec 2>/dev/null 3<&0
+  case ${2-} in
+{{hook_watchdog}}
+    *) store_wd=1.7 ;;
+  esac
+  if [ "$store_kind" = exe ]; then
+    "$store_bin" "$@" <&3 3<&- &
+  else
+    "$store_interp" "$store_bin" "$@" <&3 3<&- &
+  fi
+  store_child=$!
+  store_sig=
+  trap 'store_sig=1; kill -TERM "$store_child" 2>/dev/null' TERM INT HUP
+  (
+    trap 'kill "$store_s" 2>/dev/null; exit 0' TERM
+    sleep "$store_wd" & store_s=$!
+    if ! wait "$store_s"; then
+      sleep "${store_wd%.*}" & store_s=$!
+      wait "$store_s" || exit 0
+    fi
+    kill -TERM "$store_child" 2>/dev/null || exit 0
+    sleep 0.2 & store_s=$!
+    wait "$store_s"
+    kill -KILL "$store_child" 2>/dev/null
+  ) <&- 3<&- >/dev/null &
+  store_timer=$!
+  wait "$store_child"
+  store_st=$?
+  if [ -n "$store_sig" ]; then
+    wait "$store_child"
+    store_st=$?
+  fi
+  kill -TERM "$store_timer" 2>/dev/null
+  wait "$store_timer"
+  trap - TERM INT HUP
+  case $store_st in
+    126|127)
+      STORE_NATIVE_FALLBACK=exec-failed
+      export STORE_NATIVE_FALLBACK
+      exec <&3 3<&-
+      store_perl "$@"
+      store_missing "$@" ;;
+  esac
   exit 0
+}
+
+# store_native <arg>...: run the native helper (execs, or supervises a hook);
+# returns with the reason in store_why when it cannot run here.
+store_native() {
+  store_target || return 1
+  store_manifest || return 1
+  STORE_PLUGIN_ROOT=$root
+  export STORE_PLUGIN_ROOT
+  # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
+  # stands in for it: outside test mode it does not get the switch, so no STORE_TEST_* counts
+  [ "$store_test" = 1 ] || unset STORE_TEST_MODE
+  store_note "helper=native target=$store_tgt"
+  if [ "${1-}" = hook ]; then store_supervise "$@"; fi
+  # the status-line meter, as on the Perl route: stderr dropped, exit 0 whatever it does
+  if store_bar "$@"; then
+    exec 2>/dev/null
+    if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_bin" "$@"; fi
+    exit 0
+  fi
+  if [ "$store_kind" = exe ]; then exec "$store_bin" "$@"; fi
+  exec "$store_interp" "$store_bin" "$@"
+}
+
+# main.pl on a perl older than 5.28 runs this file again as `--fallback-hook
+# hook <Event>` (stdin unread): the same call, so it is neither recorded nor
+# routed again; it takes the fallback path at once.
+if [ "${1-}" = --fallback-hook ]; then
+  shift
+  store_missing "$@"
 fi
-# The status-line meter (`cache --bar`, 0.1.13) prints nothing and exits 0 instead.
-if [ "${1-}" = cache ]; then
-  for a in "$@"; do [ "$a" = --bar ] && exit 0; done
+
+# @test-build-begin
+# The call recorder (test builds only). STORE_RECORD_INNER=1 marks the
+# recorder's own run of the call, which is not recorded again.
+[ "${STORE_RECORD_INNER-}" != 1 ] || store_inner=1
+
+# store_switch: the session recorder's switch, the file record-calls in the log
+# folder (CLAUDE_PLUGIN_OPTION_LOG_DIR, else the handoff root's .watch); sets
+# store_rec when it exists.
+store_switch() {
+  store_wt=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
+  case $store_wt in '${user_config.'*) store_wt= ;; esac
+  if [ -z "$store_wt" ]; then
+    store_wt=${CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT-}
+    case $store_wt in '${user_config.'*) store_wt= ;; esac
+    [ -n "$store_wt" ] || store_wt='~/.local/state/{{plugin}}/handoffs'
+    # the handoff root as the fallback reads it: a relative one is the default, and the
+    # default lies under $XDG_STATE_HOME when that is an absolute path
+    case $store_wt in /*|'~'|'~/'*) ;; *) store_wt='~/.local/state/{{plugin}}/handoffs' ;; esac
+    case $store_wt in
+      '~/.local/state/{{plugin}}/handoffs'|'~/.local/state/{{plugin}}/handoffs/'|"${HOME-}/.local/state/{{plugin}}/handoffs"|"${HOME-}/.local/state/{{plugin}}/handoffs/")
+        case ${XDG_STATE_HOME-} in /*) store_wt=${XDG_STATE_HOME%/}/{{plugin}}/handoffs ;; esac ;;
+    esac
+    store_wt=$store_wt/.watch
+  fi
+  case $store_wt in '~'|'~/'*) store_wt=${HOME-}${store_wt#\~} ;; esac
+  if [ -f "$store_wt/record-calls" ] && [ ! -h "$store_wt/record-calls" ]; then store_rec=switch:$store_wt/record-calls; fi
+}
+
+# store_record <arg>...: run this call under the call recorder (the Perl text
+# after the end of this script, read by `perl -x`), which runs this launcher
+# again as the recorded call. Returns (the call runs unrecorded) when there is
+# no perl to run it. The golden harness names its own perl (STORE_RECORD_PERL,
+# test mode and STORE_RECORD_DIR only, an absolute path): the recorder then
+# never starts the perl the call finds on PATH, which a case may count or break
+# (AT-P-13's stand-in counts its starts); else the PATH's perl records.
+store_record() {
+  store_rp=
+  case $store_test:${STORE_RECORD_DIR-}:${STORE_RECORD_PERL-} in
+    1:/*:/*) [ "$store_rec" != "$STORE_RECORD_DIR" ] || store_rp=$STORE_RECORD_PERL ;;
+  esac
+  [ -n "$store_rp" ] || store_rp=$(command -v perl 2>/dev/null)
+  [ -n "$store_rp" ] || store_rp=/usr/bin/perl
+  if ! { [ -x "$store_rp" ] && [ -r "$self" ] && "$store_rp" -e 'exit($] < 5.010 ? 1 : 0)' 2>/dev/null; }; then
+    # No perl to record with: a test run's call leaves a note naming it, at
+    # STORE_RECORD_FAULT (an absolute path; the runner moves it to raw/), else in
+    # the record folder's raw/ (a new file either way).
+    case $store_test:${STORE_RECORD_TAG-} in
+      1:*[!0-9/p]*|1:) ;;
+      1:*) store_nf=$store_rec/raw/unrecorded-$$.json
+           case ${STORE_RECORD_FAULT-} in
+             /*) store_nf=$STORE_RECORD_FAULT ;;
+             '') [ -d "$store_rec/raw" ] || store_nf= ;;
+             *) store_nf= ;;
+           esac
+           [ -z "$store_nf" ] || (set -C; printf '{"format":"store-raw-capture/1","unrecorded":"no-perl","tag":"%s"}\n' \
+             "$STORE_RECORD_TAG" >"$store_nf") 2>/dev/null ;;
+    esac
+    return 0
+  fi
+  # The recorder must not load what PERL5OPT and the rest name; the recorded
+  # call gets them back.
+  for store_v in PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO; do
+    eval "store_set=\${$store_v+set}"
+    if [ "$store_set" = set ]; then
+      eval "STORE_RECORD_KEEP_$store_v=\$$store_v; export STORE_RECORD_KEEP_$store_v; unset $store_v"
+    fi
+  done
+  # Nor may it print perl's locale warnings (a locale the system lacks, PF-10) on
+  # the call's stderr: it runs with PERL_BADLANG=0, and the recorded call gets
+  # PERL_BADLANG back as it was (STORE_RECORD_BADLANG: set:<value> or unset).
+  STORE_RECORD_BADLANG=unset
+  [ "${PERL_BADLANG+set}" != set ] || STORE_RECORD_BADLANG=set:$PERL_BADLANG
+  export STORE_RECORD_BADLANG
+  PERL_BADLANG=0; export PERL_BADLANG
+  if [ "${1-}" = hook ]; then exec 2>/dev/null; fi
+  exec "$store_rp" -x "$self" "$store_rec" "$0" "$@" 3<&0
+}
+
+if [ -z "$store_inner" ]; then
+  store_rec=
+  # STORE_RECORD_DIR counts only in test mode and as an absolute path (the
+  # recorder also refuses a folder inside a git work tree); otherwise the
+  # session switch decides.
+  if [ "$store_test" = 1 ]; then
+    case ${STORE_RECORD_DIR-} in /*) store_rec=$STORE_RECORD_DIR ;; esac
+  fi
+  [ -n "$store_rec" ] || store_switch
+  [ -z "$store_rec" ] || store_record "$@"
 fi
-echo 'REFUSED: helper-runtime'
+# @test-build-end
+
+store_sel=perl
+store_why=
+store_check=
+store_forced=
+# STORE_HELPER=native counts only in test mode: anywhere else a stray variable
+# would turn every hook into a no-op and every command into a refusal.
+store_hsel=${STORE_HELPER-}
+[ "$store_hsel" != native ] || [ "$store_test" = 1 ] || store_hsel=
+case $store_hsel in
+  perl) ;;
+  native) store_sel=native store_forced=1 ;;
+  *)
+    store_list=$store_native
+    if [ "$store_test" = 1 ] && [ "${STORE_NATIVE_SUBS+set}" = set ]; then store_list=$STORE_NATIVE_SUBS; fi
+    if [ -n "$store_list" ]; then
+      set -f
+      for store_r in $store_list; do
+        case $store_r in
+          "${1-}") store_sel=native; break ;;
+          "${1-}+"*) case " $* " in *" ${store_r#*+} "*) store_sel=native; break ;; esac ;;
+        esac
+      done
+      set +f
+      # hook SessionStart checks the platform and the helper file whenever
+      # anything routes natively, so a fallback that the routed calls take is
+      # counted once per session (Perl writes the row).
+      if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi
+    fi ;;
+esac
+
+if [ "$store_sel" = native ]; then
+  store_native "$@"
+  if [ "$store_forced" = 1 ]; then
+    if [ "${1-}" = hook ]; then
+      cat >/dev/null 2>&1
+      exit 0
+    fi
+    store_bar "$@" && exit 0
+    echo "REFUSED: helper-native $store_why"
+    exit 3
+  fi
+  STORE_NATIVE_FALLBACK=$store_why
+  export STORE_NATIVE_FALLBACK
+elif [ -n "$store_check" ]; then
+  if ! { store_target && store_manifest; }; then
+    STORE_NATIVE_FALLBACK=$store_why
+    export STORE_NATIVE_FALLBACK
+  fi
+fi
+store_perl "$@"
+store_missing "$@"
 exit 3
+# @test-build-begin
+: <<'STORE_RECORDER'
+{{recorder}}
+STORE_RECORDER
+# @test-build-end

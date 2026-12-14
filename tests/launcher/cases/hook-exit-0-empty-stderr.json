@@ -1,0 +1,365 @@
+{
+ "id": "hook-exit-0-empty-stderr",
+ "spec": [
+  "HOOK-1",
+  "HOOK-2"
+ ],
+ "covers": [
+  "W-HOOK-1"
+ ],
+ "note": "every hook event exits 0 with empty stderr and the helper's stdout, whatever the helper does: exit 2 with stderr on all 8 events, exit 1 and 70, death by SIGPIPE, TERM and KILL, stderr only; and with a reader that goes away after the first line",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook PreCompact root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook PostCompact root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SessionStart root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionEnd"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SessionEnd root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SubagentStop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SubagentStop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "StopFailure"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook StopFailure root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "PermissionDenied"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook PermissionDenied root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "exit:1"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "exit:70"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "sigpipe"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "term"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "kill"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin cat:$WORK/big.txt stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "files": {
+    "$WORK/big.txt": {
+     "text": "a line of the hook's output, written after the reader has gone\n",
+     "count": 20000
+    }
+   },
+   "stdout_mode": "first-line",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\n"
+   }
+  }
+ ]
+}

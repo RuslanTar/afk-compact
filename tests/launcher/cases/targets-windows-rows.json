@@ -1,0 +1,394 @@
+{
+ "id": "targets-windows-rows",
+ "spec": [
+  "TGT-1",
+  "TGT-3",
+  "SEL-4"
+ ],
+ "note": "TGT-1's rule for the two Windows rows (rule (a)): an entry on a Windows target checks the windows-amd64 and the windows-arm64 line as one unit, in that order, and goes native with its own target's helper only when both pass, so the x64 sh shim under Git Bash on ARM64 Windows (which may see AMD64) and the .exe never split into Perl and native (W-LOCK-4 (a)). The machines come through the STORE_TEST_UNAME seam (x64 Git Bash on Windows 11 ARM64, PROCESSOR_ARCHITECTURE AMD64 or ARM64). Every step follows the entry's windows_routed flag (flag_expect): at 0 a routed call runs Perl with windows-not-routed (TGT-3), and at 1: steps 1-4 (a row or its helper missing) run Perl with no-binary; steps 5-6 (both rows pass, the other row's helper is `broken`: it exists and passes MAN-2 but cannot start) run the entry's own row's stub, for AMD64 and ARM64, so an entry that ran the other row's file fails; step 7 (a `*` line) runs native; step 8 is forced: at 1 it wants REFUSED no-binary, at 0 it admits today's sh shim, which checks only its own row, and the .exe's no-binary; step 9 is hook SessionStart's check (SEL-4) with one row missing: no-binary at 1; steps 10-12 check the other row with all of MAN-2..MAN-5 and the order: on ARM64 a windows-amd64 interp line whose node is too old and no windows-arm64 line give no-runtime (windows-amd64 is checked first), and on AMD64 a windows-arm64 interp line whose node is too old gives no-runtime and one whose file is not executable (unix) gives not-executable. The sh shim's Windows branch does not check both rows yet, so steps 1-4, 8, 9, 10, 11 and 12 fail when windows_routed turns 1 until that template change is made; the .exe side on a real machine is targets-from-os steps 3-6",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-binary\n",
+     "note": "helper=perl reason=no-binary"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE",
+    "windows-arm64 exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-binary\n",
+     "note": "helper=perl reason=no-binary"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-arm64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-binary\n",
+     "note": "helper=perl reason=no-binary"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-arm64 exe stub$EXE",
+    "windows-amd64 exe missing$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-binary\n",
+     "note": "helper=perl reason=no-binary"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE",
+    "windows-arm64 exe other$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "other$EXE": "broken"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "stub ident root=$PLUGIN fallback=\n",
+     "note": "helper=native target=windows-amd64"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-arm64 exe stub$EXE",
+    "windows-amd64 exe other$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "other$EXE": "broken"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "stub ident root=$PLUGIN fallback=\n",
+     "note": "helper=native target=windows-arm64"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "stub ident root=$PLUGIN fallback=\n",
+     "note": "helper=native target=windows-arm64"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {},
+   "flag_expect": {
+    "0": {
+     "exit": [
+      0,
+      3
+     ],
+     "stdout_re": "^(stub ident root=$PLUGIN fallback=|REFUSED: helper-native no-binary)\\n$"
+    },
+    "1": {
+     "exit": 3,
+     "stdout": "REFUSED: helper-native no-binary\n"
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=windows-not-routed\nstdin={\"session_id\":\"$SID\"}\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=no-binary\nstdin={\"session_id\":\"$SID\"}\n",
+     "note": "helper=perl reason=no-binary"
+    }
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 interp node 99 s.js"
+   ],
+   "native": {
+    "s.js": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "ARM64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-runtime\n",
+     "note": "helper=perl reason=no-runtime"
+    }
+   },
+   "node": "v20.11.1"
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE",
+    "windows-arm64 interp node 99 s.js"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "s.js": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-runtime\n",
+     "note": "helper=perl reason=no-runtime"
+    }
+   },
+   "node": "v20.11.1"
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "uname": "MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64",
+   "manifest": [
+    "windows-amd64 exe stub$EXE",
+    "windows-arm64 exe other"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "other": "stub",
+    "other:mode": "0644"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "PROCESSOR_ARCHITECTURE": "AMD64"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "flag_expect": {
+    "0": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=windows-not-routed\n",
+     "note": "helper=perl reason=windows-not-routed"
+    },
+    "1": {
+     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=not-executable\n",
+     "note": "helper=perl reason=not-executable"
+    }
+   },
+   "tags": [
+    "unix"
+   ]
+  }
+ ],
+ "covers": [
+  "W-LOCK-4"
+ ]
+}

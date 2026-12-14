@@ -1,0 +1,95 @@
+{
+ "id": "postcompact-two-sessions",
+ "note": "sessions A and B, one bucket, PostCompact at once in the same second: two copies whose names differ by sid8, neither replaced (2 rounds)",
+ "golden": [
+  "AT-M5-03 step 1"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R3, when slice C ports hook, its only caller: an unported native hook drains stdin and exits 0, so before then the scenario would fail, not print NOT RUN; with a Perl helper it runs whenever --round is not given",
+ "rounds": 2,
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$WATCH/f1666666-2222-4333-8444-555555555555/dispatch/f1000001.json",
+   "json": {
+    "v": 1,
+    "nonce": "f1000001",
+    "session_id": "f1666666-2222-4333-8444-555555555555",
+    "actor": "main",
+    "agent_id": null,
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "prompt.context",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
+  },
+  {
+   "write": "$WATCH/f2666666-2222-4333-8444-555555555555/dispatch/f2000002.json",
+   "json": {
+    "v": 1,
+    "nonce": "f2000002",
+    "session_id": "f2666666-2222-4333-8444-555555555555",
+    "actor": "main",
+    "agent_id": null,
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "prompt.context",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
+  }
+ ],
+ "callers": [
+  {
+   "name": "s1",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_text": "{\"session_id\": \"f1666666-2222-4333-8444-555555555555\", \"transcript_path\": \"$TMP/proj/f1666666-2222-4333-8444-555555555555.jsonl\", \"cwd\": \"$TMP/work\", \"hook_event_name\": \"PostCompact\", \"trigger\": \"auto\", \"compact_summary\": \"<summary>\\n⟪$BRAND v1 n=f1000001 s=main⟫\\n# LAB-42 — retry window fix in review\\n## Resume here\\nStatus: active · State: fix in review (checkpoint: clean)\\nStep 1: `git status` — for \\\"finish the review\\\"\\n## User constraints: none stated\\n## Next steps: 1. git status — done when clean\\n⟪/$BRAND n=f1000001⟫\\n</summary>\"}"
+  },
+  {
+   "name": "s2",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_text": "{\"session_id\": \"f2666666-2222-4333-8444-555555555555\", \"transcript_path\": \"$TMP/proj/f2666666-2222-4333-8444-555555555555.jsonl\", \"cwd\": \"$TMP/work\", \"hook_event_name\": \"PostCompact\", \"trigger\": \"auto\", \"compact_summary\": \"<summary>\\n⟪$BRAND v1 n=f2000002 s=main⟫\\n# LAB-42 — retry window fix in review\\n## Resume here\\nStatus: active · State: fix in review (checkpoint: clean)\\nStep 1: `git status` — for \\\"finish the review\\\"\\n## User constraints: none stated\\n## Next steps: 1. git status — done when clean\\n⟪/$BRAND n=f2000002⟫\\n</summary>\"}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/2026-10-21_14-05-12_f1666666_c1-f10000.md",
+    "count": 1
+   },
+   {
+    "path": "$ROOT/work/general/compact/2026-10-21_14-05-12_f2666666_c1-f20000.md",
+    "count": 1
+   },
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "count": 2
+   }
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "AT-RN-12-inner-bare",
+ "note": "The PowerShell shape with the runner's own pid written bare (@RUN_PID@, the outer step's as_pid) where the stand-in world reads a pid: refused before any step, with the token to write",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "env": {"STORE_TEST_CLAUDE_PID": null, "STORE_TEST_OS": "msys", "STORE_TEST_PROC_ROOT": "$TMP/proc", "STORE_TEST_PS_W": "$TMP/psw"},
+ "steps": [
+  {
+   "name": "PowerShell shape, the pid bare",
+   "setup": [
+    {"write": "$TMP/proc/$RUNNER_PID/stat", "text": "$RUNNER_PID (claude) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"},
+    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  4216496       0       0      @RUN_PID@  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n"}
+   ],
+   "env": {"CLAUDE_PID": "@RUN_PID@"},
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "stdout_has": ["\\A\\{\"pid\":@RUN_PID@,\"pid_lstart\":null,"]}}
+ ]
+}

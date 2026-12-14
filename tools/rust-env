@@ -1,0 +1,51 @@
+#!/bin/sh
+# tools/rust-env: run one command with the helper port's pinned Rust toolchain.
+#
+# Usage: tools/rust-env CMD [ARG]...
+#   e.g. (cd native && ../tools/rust-env cargo test --locked)
+#        tools/rust-env cargo zigbuild --manifest-path native/Cargo.toml --target x86_64-pc-windows-gnu
+#   Sets, for CMD only: RUSTUP_HOME and CARGO_HOME (the folders tools/install-rust-toolchain
+#   fills), PATH with cargo's bin/ and zig first, RUSTUP_TOOLCHAIN=1.99.1, RUSTUP_AUTO_INSTALL=0,
+#   and zig's and cargo-zigbuild's caches (ZIG_GLOBAL_CACHE_DIR, ZIG_LOCAL_CACHE_DIR,
+#   CARGO_ZIGBUILD_CACHE_DIR) under the toolchain folder's cache/ unless the caller set them
+#   (tools/native-build puts them in its target folder). Nothing else changes; no shell
+#   profile or global PATH is read or written.
+#   The toolchain folder is $STORE_PORT_TOOLCHAIN, default
+#   ${XDG_DATA_HOME:-$HOME/.local/share}/afk-compact-port-toolchain.
+#   Refuses (exit 69, with how to install) when rustc 1.99.1, zig 0.17.0 or cargo-zigbuild
+#   0.24.0 is missing or at another version.
+#   Load: on a shared machine, run as `nice -n 15 tools/rust-env ...` with CARGO_BUILD_JOBS set.
+set -eu
+RUST_VERSION=1.99.1
+ZIG_VERSION=0.17.0
+ZIGBUILD_VERSION=0.24.0
+TC=${STORE_PORT_TOOLCHAIN:-${XDG_DATA_HOME:-$HOME/.local/share}/afk-compact-port-toolchain}
+case ${1-} in
+  -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  '') sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64 ;;
+esac
+missing=
+[ -x "$TC/cargo/bin/rustup" ] && [ -d "$TC/rustup/toolchains" ] \
+  && ls -d "$TC/rustup/toolchains/$RUST_VERSION-"* >/dev/null 2>&1 || missing="rust $RUST_VERSION"
+[ -x "$TC/zig/zig" ] && [ "$("$TC/zig/zig" version 2>/dev/null)" = "$ZIG_VERSION" ] \
+  || missing="${missing:+$missing, }zig $ZIG_VERSION"
+[ -x "$TC/cargo/bin/cargo-zigbuild" ] \
+  && [ "$("$TC/cargo/bin/cargo-zigbuild" --version 2>/dev/null)" = "cargo-zigbuild $ZIGBUILD_VERSION" ] \
+  || missing="${missing:+$missing, }cargo-zigbuild $ZIGBUILD_VERSION"
+if [ -n "$missing" ]; then
+  here=$(cd "$(dirname "$0")" && pwd -P)
+  echo "rust-env: the port toolchain is missing ($missing) in $TC" >&2
+  echo "rust-env: install it with: sh $here/install-rust-toolchain   (about 1.7 GB, outside the repo)" >&2
+  exit 69
+fi
+RUSTUP_HOME=$TC/rustup
+CARGO_HOME=$TC/cargo
+RUSTUP_TOOLCHAIN=$RUST_VERSION
+RUSTUP_AUTO_INSTALL=0
+PATH=$TC/cargo/bin:$TC/zig:$PATH
+ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-$TC/cache/zig}
+ZIG_LOCAL_CACHE_DIR=${ZIG_LOCAL_CACHE_DIR:-$TC/cache/zig}
+CARGO_ZIGBUILD_CACHE_DIR=${CARGO_ZIGBUILD_CACHE_DIR:-$TC/cache/cargo-zigbuild}
+export RUSTUP_HOME CARGO_HOME RUSTUP_TOOLCHAIN RUSTUP_AUTO_INSTALL PATH
+export ZIG_GLOBAL_CACHE_DIR ZIG_LOCAL_CACHE_DIR CARGO_ZIGBUILD_CACHE_DIR
+exec "$@"

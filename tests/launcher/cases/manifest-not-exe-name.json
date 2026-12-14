@@ -1,0 +1,31 @@
+{
+ "id": "manifest-not-exe-name",
+ "spec": [
+  "MAN-2"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "proposed: on Windows an exe line naming a file whose name does not end in .exe gives not-executable",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe stub.txt"
+   ],
+   "native": {
+    "stub.txt": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native not-executable\n"
+   }
+  }
+ ]
+}

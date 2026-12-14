@@ -1,5 +1,6 @@
 {
  "id": "HT-JV-05",
+ "mtime_clock": {"real": "the job outputs are dated 60 min back on the real clock for heal-check's V5 quiet test, and every heal-check step runs on the real clock (no now); the steps with a now (begin, stamp, publish) read no output age"},
  "needs": ["unix-pid1"],
  "tmp_base": "repo",
  "layer": "H",

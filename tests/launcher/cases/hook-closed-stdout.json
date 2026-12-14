@@ -1,0 +1,36 @@
+{
+ "id": "hook-closed-stdout",
+ "spec": [
+  "HOOK-1"
+ ],
+ "tags": [
+  "sh",
+  "unix"
+ ],
+ "note": "a hook whose stdout is closed before the start: the helper's write fails, the entry still exits 0 with empty stderr",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr"
+   },
+   "stdin": "{}",
+   "stdout_mode": "closed",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true
+   }
+  }
+ ]
+}

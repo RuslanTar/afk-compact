@@ -1,0 +1,228 @@
+{
+ "id": "missing-home-userprofile",
+ "spec": [
+  "MISS-1"
+ ],
+ "covers": [
+  "W-PATH-4"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "on Windows with HOME unset (step 1) or empty (step 2), ~ is USERPROFILE: the helper-missing row goes under it; step 3 gives CLAUDE_PLUGIN_OPTION_LOG_DIR in a drive form ($WORK, C:\\...), which names that folder. Every row ends in LF and holds no CR. Step 4: a log under USERPROFILE that already holds a row keeps it byte for byte (`keeps`), and the new row is appended after it (two lines). Step 5: CLAUDE_PLUGIN_OPTION_LOG_DIR in Git Bash's /c/... form, which W-PATH-2 does not read, counts as unset, so the row goes under USERPROFILE as in step 1 (MISS-1)",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "HOME": null,
+    "USERPROFILE": "$WORK/profile"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/profile/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "HOME": "",
+    "USERPROFILE": "$WORK/profile"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/profile/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "CLAUDE_PLUGIN_OPTION_LOG_DIR": "$WORK/logs"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/logs/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "HOME": null,
+    "USERPROFILE": "$WORK/profile"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/profile/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 2,
+     "lf": true,
+     "keeps": true
+    }
+   },
+   "files": {
+    "$WORK/profile/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl": "{\"v\":1,\"ts\":\"2026-10-27T10:00:00+03:00\",\"ev\":\"helper_runtime_missing\",\"sid\":\"$SID\",\"actor\":\"unknown\",\"writer\":\"helper\",\"pid\":1,\"plugin_version\":\"9.9.9\",\"cc_version\":null,\"turn_seq\":null,\"event\":\"SessionStart\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "HOME": null,
+    "USERPROFILE": "$WORK/profile",
+    "CLAUDE_PLUGIN_OPTION_LOG_DIR": "$WORK_MSYS/logs"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$WORK/profile/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  }
+ ]
+}

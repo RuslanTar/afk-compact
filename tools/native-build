@@ -1,0 +1,279 @@
+#!/usr/bin/python3
+"""tools/native-build: release builds of the native helper (native/) for the six targets.
+
+Usage: tools/native-build [--target NAME]... [--host] [--out DIR] [--target-dir DIR] [--repro DIR2]
+  NAME    a plan target (darwin-arm64 darwin-amd64 linux-arm64 linux-amd64 windows-amd64
+          windows-arm64) or its Rust target; default all six
+  --host  the target this host runs (HOST_PLANS), as a --target; exit 64 on a host with none
+  --out   where the binaries go as store-<os>-<arch>[.exe] with BUILD.tsv (target, rust
+          target, file, bytes, sha256, linker); default native/target/dist
+  --target-dir  cargo's target folder (default native/target)
+  --repro DIR2  build every target again in the target folder DIR2 and compare the sha256s
+
+Runs `cargo build --locked --release` (macOS: Apple's linker; musl: rust-lld, from
+native/.cargo/config.toml) or `cargo zigbuild --locked --release` (Windows, zig, gnu
+flavour) through tools/rust-env. CARGO_ENCODED_RUSTFLAGS remaps CARGO_HOME,
+RUSTUP_HOME and this checkout to /cargo, /rustup and /src; Apple's linker gets -oso_prefix
+<target folder> (LC_UUID otherwise follows the target folder's path) and zig's gets
+SOURCE_DATE_EPOCH=0 (the PE link time). So the bytes depend on neither where the checkout or
+the target folder sits nor when it is built; zig's and cargo-zigbuild's caches go under the
+target folder. The caller's cargo overrides (CARGO_PROFILE_*, CARGO_BUILD_* but
+CARGO_BUILD_JOBS, CARGO_TARGET_*, RUSTC, RUSTC_WRAPPER, RUSTFLAGS, SDKROOT, ...) are not passed
+on, and their names are printed. The darwin bytes also depend on this Mac's Apple linker and
+SDK, which are not pinned: BUILD.tsv's `linker` column records them (`ld -v`,
+`xcrun --show-sdk-version`), and another Command Line Tools version gives other darwin sha256s. Gate (§4 step 1): every binary at most 10 MB
+(10,000,000 bytes), all six together at most 60 MB. Exit 1 when a build fails or a gate or
+the --repro comparison does not hold. Before any build it stops (exit 2), naming the file,
+when cargo would read a config file other than native/.cargo/config.toml: one in a folder
+above native/ or in the toolchain's CARGO_HOME (a [profile.release], `[build] rustflags` or
+`[target.*]` there would change the bytes with no trace in BUILD.tsv; a [source] there would
+bring in other code). The variables above are scrubbed; config files cannot be, so they are
+refused.
+Windows binaries are built only: running them waits for a Windows machine.
+After the build of the target this host runs (darwin-arm64 on an Apple silicon Mac, linux-amd64
+on an x86_64 Linux, ...; HOST_PLANS), the shipped side of the test-stage gate is checked over the
+binary just built (tools/lib/stagegate.py: STORE_TEST_MODE=1 `__test ping` exits 0 in a marked
+copy and 64 in an unmarked one, with a marker that is a link or a folder, and with
+STORE_PLUGIN_ROOT at a marked root; a seam runs only in the marked copy): a release build whose
+test switches count off a test stage fails the build. tools/check's X-native runs this for the
+host target (`--host --out <temp>`), so every X-native run checks a release build.
+Load: CARGO_BUILD_JOBS passes through; on a shared machine run it under `nice`.
+"""
+import hashlib, os, platform, re, shutil, subprocess, sys, tempfile, time
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+NATIVE = os.path.join(REPO, "native")
+RUST_ENV = os.path.join(REPO, "tools", "rust-env")
+# plan target, Rust target, how it links
+TARGETS = [
+    ("darwin-arm64", "aarch64-apple-darwin", "build"),
+    ("darwin-amd64", "x86_64-apple-darwin", "build"),
+    ("linux-arm64", "aarch64-unknown-linux-musl", "build"),
+    ("linux-amd64", "x86_64-unknown-linux-musl", "build"),
+    ("windows-amd64", "x86_64-pc-windows-gnu", "zigbuild"),
+    ("windows-arm64", "aarch64-pc-windows-gnullvm", "zigbuild"),
+]
+# Bytes that do not depend on the build: Apple's ld computes LC_UUID over the debug map, whose
+# object paths name the target folder, so -oso_prefix <target folder> makes them relative; the
+# PE header's link time comes from SOURCE_DATE_EPOCH (zig's driver refuses
+# -Wl,--no-insert-timestamp).
+MAX_ONE = 10_000_000
+MAX_ALL = 60_000_000
+# The plan target this host runs, by (platform.system(), platform.machine()): its build gets the
+# test-stage gate check (tools/lib/stagegate.py).
+HOST_PLANS = {
+    ("Darwin", "arm64"): "darwin-arm64", ("Darwin", "x86_64"): "darwin-amd64",
+    ("Linux", "aarch64"): "linux-arm64", ("Linux", "arm64"): "linux-arm64", ("Linux", "x86_64"): "linux-amd64",
+    ("Windows", "AMD64"): "windows-amd64", ("Windows", "ARM64"): "windows-arm64",
+}
+
+
+def host_plan():
+    return HOST_PLANS.get((platform.system(), platform.machine()))
+
+
+def stage_gate(exe):
+    """tools/lib/stagegate.py's lines over exe, printed; True when every one holds."""
+    sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+    import stagegate
+    work = tempfile.mkdtemp(prefix="native-build-stagegate-")
+    try:
+        rows = stagegate.check(exe, work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    for lid, ok, detail in rows:
+        if ok is not True:
+            print("     stage gate {} {}: {}".format(stagegate.word(ok), lid, detail))
+    bad = sum(1 for _, ok, _ in rows if ok is False)
+    skipped = sum(1 for _, ok, _ in rows if ok is None)
+    print("{:<4} stage gate: {} lines, {} failed{} (tools/lib/stagegate.py)".format(
+        "OK" if not bad else "FAIL", len(rows), bad, ", {} skipped".format(skipped) if skipped else ""))
+    return not bad
+
+
+def die(msg, code=2):
+    sys.stderr.write("native-build: {}\n".format(msg))
+    sys.exit(code)
+
+
+def toolchain_env():
+    env = {}
+    for k in ("CARGO_HOME", "RUSTUP_HOME"):
+        r = subprocess.run([RUST_ENV, "printenv", k], capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            sys.stderr.write(r.stderr)
+            die("tools/rust-env cannot give {} (is the toolchain installed?)".format(k), r.returncode or 2)
+        env[k] = os.path.realpath(r.stdout.strip())
+    return env
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+# The caller's variables that would change the bytes without a word: cargo's profile, build and
+# target overrides (CARGO_BUILD_JOBS stays: it changes no output with codegen-units = 1), other
+# compilers and wrappers, flags, the macOS SDK and deployment target.
+SCRUB_PREFIXES = ("CARGO_PROFILE_", "CARGO_BUILD_", "CARGO_TARGET_", "CARGO_ENCODED_", "CARGO_ZIGBUILD_", "ZIG_")
+SCRUB_NAMES = {"RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTDOC", "RUSTDOCFLAGS", "RUSTFLAGS",
+               "CARGO_INCREMENTAL", "MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "RUSTC_BOOTSTRAP", "CARGO_UNSTABLE_BUILD_STD"}
+KEEP = {"CARGO_BUILD_JOBS"}
+
+
+def scrubbed_env():
+    env = dict(os.environ)
+    gone = sorted(k for k in env if k not in KEEP and (k in SCRUB_NAMES or k.startswith(SCRUB_PREFIXES)))
+    for k in gone:
+        del env[k]
+    return env, gone
+
+
+def host_linker(how, rust):
+    """What links this target on this host (the darwin bytes depend on Apple's ld and SDK)."""
+    if "-apple-" in rust:
+        ld = subprocess.run(["ld", "-v"], capture_output=True, text=True)
+        m = re.search(r"PROJECT:(\S+)", ld.stderr + ld.stdout)
+        sdk = subprocess.run(["xcrun", "--show-sdk-version"], capture_output=True, text=True).stdout.strip()
+        return "apple {} sdk {}".format(m.group(1) if m else "ld-unknown", sdk or "unknown")
+    if how == "zigbuild":
+        z = subprocess.run([RUST_ENV, "zig", "version"], capture_output=True, text=True).stdout.strip()
+        return "zig {} (cargo-zigbuild)".format(z or "unknown")
+    return "rust-lld (the toolchain's)"
+
+
+def build(plan, rust, how, target_dir, homes, log):
+    env, _ = scrubbed_env()
+    env["CARGO_TARGET_DIR"] = target_dir
+    flags = [
+        "--remap-path-prefix={}=/cargo".format(homes["CARGO_HOME"]),
+        "--remap-path-prefix={}=/rustup".format(homes["RUSTUP_HOME"]),
+        "--remap-path-prefix={}=/src".format(REPO),
+    ]
+    if "-apple-" in rust:
+        flags.append("-Clink-arg=-Wl,-oso_prefix,{}".format(target_dir))
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
+    # The PE link time. Always 0 (what --no-insert-timestamp gives): cargo does not track this
+    # variable, so a value that changes would leave cached binaries with another one.
+    env["SOURCE_DATE_EPOCH"] = "0"
+    env["ZIG_GLOBAL_CACHE_DIR"] = os.path.join(target_dir, "zig-cache")
+    env["ZIG_LOCAL_CACHE_DIR"] = os.path.join(target_dir, "zig-cache")
+    env["CARGO_ZIGBUILD_CACHE_DIR"] = os.path.join(target_dir, "zigbuild-cache")
+    cmd = [RUST_ENV, "cargo", how, "--locked", "--release", "--target", rust,
+           "--manifest-path", os.path.join(NATIVE, "Cargo.toml")]
+    t0 = time.time()
+    with open(log, "w") as lf:
+        rc = subprocess.run(cmd, cwd=NATIVE, env=env, stdout=lf, stderr=subprocess.STDOUT).returncode
+    secs = time.time() - t0
+    exe = os.path.join(target_dir, rust, "release", "store" + (".exe" if "windows" in rust else ""))
+    return rc, exe, secs
+
+
+def foreign_cargo_configs(cargo_home):
+    """Cargo config files cargo would read for a build in native/, other than
+    native/.cargo/config.toml (tools/native-netgate's cargo_configs: native/ and every folder
+    above it, then CARGO_HOME)."""
+    import importlib.machinery, importlib.util
+    path = os.path.join(REPO, "tools", "native-netgate")
+    loader = importlib.machinery.SourceFileLoader("native_netgate_for_build", path)
+    ng = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(ng)
+    own = os.path.realpath(os.path.join(NATIVE, ".cargo", "config.toml"))
+    return [c for c in ng.cargo_configs(NATIVE, cargo_home) if os.path.realpath(c) != own]
+
+
+def main(argv):
+    want, out, target_dir, repro = [], None, None, None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        if a == "--host":
+            if not host_plan():
+                die("--host: no plan target for this host ({} {})".format(platform.system(), platform.machine()), 64)
+            want.append(host_plan())
+            i += 1
+            continue
+        if a in ("--target", "--out", "--target-dir", "--repro") and i + 1 < len(argv):
+            v = argv[i + 1]
+            if a == "--target":
+                want.append(v)
+            elif a == "--out":
+                out = v
+            elif a == "--target-dir":
+                target_dir = v
+            else:
+                repro = v
+            i += 2
+            continue
+        die("unknown argument {} (see --help)".format(a), 64)
+    rows = TARGETS
+    if want:
+        rows = [t for t in TARGETS if t[0] in want or t[1] in want]
+        if len(rows) != len(set(want)):
+            die("unknown target in {} (known: {})".format(want, ", ".join(t[0] for t in TARGETS)), 64)
+    target_dir = os.path.abspath(target_dir or os.path.join(NATIVE, "target"))
+    out = os.path.abspath(out or os.path.join(NATIVE, "target", "dist"))
+    os.makedirs(out, exist_ok=True)
+    homes = toolchain_env()
+    foreign = foreign_cargo_configs(homes["CARGO_HOME"])
+    if foreign:
+        die("cargo would read {} for native/ (only native/.cargo/config.toml is allowed: a profile, "
+            "rustflags, target or source setting there changes the shipped bytes); move it away".format(
+                ", ".join(foreign)))
+    _, gone = scrubbed_env()
+    if gone:
+        print("native-build: not passed to cargo: {}".format(", ".join(gone)))
+    bad = 0
+    total = 0
+    lines = ["target\trust_target\tfile\tbytes\tsha256\tlinker"]
+    for plan, rust, how in rows:
+        log = os.path.join(out, "build-{}.log".format(plan))
+        rc, exe, secs = build(plan, rust, how, target_dir, homes, log)
+        if rc != 0 or not os.path.isfile(exe):
+            print("FAIL {} ({}): cargo {} exit {} after {:.0f} s; log {}".format(plan, rust, how, rc, secs, log))
+            bad = 1
+            continue
+        name = "store-{}{}".format(plan, ".exe" if plan.startswith("windows") else "")
+        dst = os.path.join(out, name)
+        shutil.copyfile(exe, dst)
+        os.chmod(dst, 0o755)
+        size = os.path.getsize(dst)
+        digest = sha256(dst)
+        total += size
+        gate = "ok" if size <= MAX_ONE else "OVER 10 MB"
+        if size > MAX_ONE:
+            bad = 1
+        print("{:<4} {} ({}, cargo {}): {} bytes, sha256 {}, {:.0f} s".format(
+            "OK" if gate == "ok" else "FAIL", plan, rust, how, size, digest, secs))
+        lines.append("\t".join([plan, rust, name, str(size), digest, host_linker(how, rust)]))
+        if plan == host_plan() and not stage_gate(dst):
+            bad = 1
+        if repro:
+            rc2, exe2, secs2 = build(plan, rust, how, os.path.abspath(repro), homes, log + ".repro")
+            d2 = sha256(exe2) if rc2 == 0 and os.path.isfile(exe2) else None
+            if d2 == digest:
+                print("     repro {}: same sha256 from {} ({:.0f} s)".format(plan, repro, secs2))
+            else:
+                print("FAIL repro {}: {} from {} (exit {})".format(plan, d2, repro, rc2))
+                bad = 1
+    with open(os.path.join(out, "BUILD.tsv"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    if len(rows) == len(TARGETS) and len(lines) == len(TARGETS) + 1:
+        if total > MAX_ALL:
+            print("FAIL all six: {} bytes, over 60 MB".format(total))
+            bad = 1
+        else:
+            print("OK   all six: {} bytes (gate 60 MB)".format(total))
+    print("native-build: {} -> {}".format("FAIL" if bad else "PASS", os.path.join(out, "BUILD.tsv")))
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

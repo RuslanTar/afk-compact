@@ -1,0 +1,297 @@
+#!/usr/bin/python3
+"""tools/native-linux: the Linux half of a native step's check (helper port R0b): the native
+tests, the vectors and the portable Perl lock scenarios on Linux (musl), in a throwaway container.
+
+Usage: tools/native-linux [--target NAME]... [--image REF] [--timeout SECS]
+  NAME       aarch64-unknown-linux-musl (linux-arm64) or x86_64-unknown-linux-musl
+             (linux-amd64); repeatable; default both
+  --image    the container image (default node:20, the BUILD-PLAN §5.4 MX-06 image: perl 5.36,
+             python3, ps). Never pulled: a missing image is a setup error (exit 2)
+  --timeout  per target, for the container run (default 1500)
+
+Per target, on this machine (through tools/rust-env, CARGO_BUILD_JOBS passes through; on a
+shared machine run it under `nice`): tools/check's shared-target guard (its docstring, "A
+shared target folder": `cargo clean -p store --target NAME` always, so no other checkout's
+units are reused), then in native/, `cargo test --locked --no-run --target NAME`
+(the test binaries, read from cargo's JSON messages) and `cargo build --locked --target NAME`
+(the dev `store` the vectors run). Then one `docker run --rm --network none --pull never` of
+the target's platform, with this checkout mounted read-only at its own path, runs:
+- every test binary, from native/ with CARGO_MANIFEST_DIR set (as cargo test runs them). tests/lock.rs's mixed-primitive
+  check of W-LOCK-1 (fcntl beside flock) holds only here: on macOS both are one lock;
+- tools/vectors-check over that `store`, the same runs as tools/check's X-native
+  (native_vector_argvs: the ported files and --regex-spans with --all-ported);
+- tools/native-console-check over that `store` (W-PROC-4's console lines, as X-native runs
+  them on macOS: the seam lines, a real TERM to the helper, util::run's child gone after it);
+- tools/native-test-check --no-vectors over that `store` (the R0b `__test` kit step's lock,
+  path, file-id and process lines, as X-native runs them on macOS: /proc start times, flock
+  beside the container's Perl stat; under qemu's amd64 emulation ident-parent checks the pid
+  only);
+- the launcher's crash cases with that `store` (`sh tests/launcher/shim-suite.sh --shell SHELL --only
+  crash- --native store`) under /bin/dash and /bin/bash, R0b's exit "real-binary crash tests
+  exit 0 with empty stderr" on Linux: exit 0 and a `# passed <n>, failed 0` line with n > 0
+  (busybox ash is not run here: it needs an alpine image of its own);
+- the portable Perl lock scenarios (`tools/helper-replay --scenarios tests/scenarios/lock-*.json`)
+  in a copy of the checkout inside the container (no .git, native/target or tmp/), so Perl's
+  /proc start time (identity.pm, field 22) meets a holder killed on Linux. Every one of them
+  must run and pass: helper-replay exits 0 for a scenario NOT RUN or KNOWN RED, so the part
+  also needs the summary `SCENARIOS: PASS (<n> pass, 0 fail, 0 not run; ...` with <n> the
+  number of lock-*.json files in the copy.
+Prints each part's result lines and `NATIVE-LINUX <target>: PASS|FAIL (...)`, then
+`NATIVE-LINUX: PASS|FAIL`; exit 1 when a part fails, 2 on a usage or setup error (no Docker,
+no image, a build that fails, or cargo naming fewer test binaries than the crate has: one per
+src/main.rs or src/lib.rs and one per tests/*.rs). The container is named native-linux-<pid>-<arch> and is killed
+when the timeout ends. Nothing is written outside native/target and the container.
+"""
+import importlib.machinery, importlib.util, json, os, re, shlex, subprocess, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+NATIVE = os.path.join(REPO, "native")
+RUST_ENV = os.path.join(REPO, "tools", "rust-env")
+# Rust target, plan name, docker platform
+TARGETS = [
+    ("aarch64-unknown-linux-musl", "linux-arm64", "linux/arm64"),
+    ("x86_64-unknown-linux-musl", "linux-amd64", "linux/amd64"),
+]
+IMAGE = "node:20"
+LOCK_SCENARIOS = "tests/scenarios/lock-*.json"
+# the shells the launcher crash cases run under (the image's; busybox ash needs an image of its own)
+CRASH_SHELLS = ("/bin/dash", "/bin/bash")
+
+
+def die(msg, code=2):
+    sys.stderr.write("native-linux: {}\n".format(msg))
+    sys.exit(code)
+
+
+def load_check():
+    """tools/check, for native_vector_argvs (one list of vector runs for both gates)."""
+    loader = importlib.machinery.SourceFileLoader("tools_check_native_linux", os.path.join(REPO, "tools", "check"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("tools_check_native_linux", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def test_executables(messages):
+    """The test binaries in cargo's --message-format=json output (one JSON object per line)."""
+    exes = []
+    for line in messages.splitlines():
+        if not line.startswith("{"):
+            continue
+        m = json.loads(line)
+        if m.get("reason") == "compiler-artifact" and (m.get("profile") or {}).get("test") and m.get("executable"):
+            if m["executable"] not in exes:
+                exes.append(m["executable"])
+    return exes
+
+
+def expected_test_stems(native=NATIVE):
+    """The test binaries `cargo test --no-run` must name, by stem (the file name before its
+    `-<hash>`): the package's name for each of src/lib.rs and src/main.rs that exists, and each
+    tests/*.rs file's stem. Read from the files, not from cargo, so a filter that keeps only
+    some of cargo's binaries (or a cargo that names fewer) is a setup error, never a pass."""
+    with open(os.path.join(native, "Cargo.toml"), encoding="utf-8") as f:
+        m = re.search(r'^\[package\][^\[]*?^name = "([^"]+)"', f.read(), re.M | re.S)
+    if not m:
+        die("native/Cargo.toml: no [package] name")
+    crate = m.group(1).replace("-", "_")
+    stems = [crate for f in ("lib.rs", "main.rs") if os.path.isfile(os.path.join(native, "src", f))]
+    tests = os.path.join(native, "tests")
+    if os.path.isdir(tests):
+        stems += sorted(f[:-3] for f in os.listdir(tests) if f.endswith(".rs"))
+    return stems
+
+
+def exe_stem(path):
+    name = os.path.basename(path)
+    if name.endswith(".exe"):
+        name = name[:-4]
+    return name.rsplit("-", 1)[0]
+
+
+def missing_test_binaries(exes, native=NATIVE):
+    """The expected stems (expected_test_stems, with their counts) that `exes` lacks."""
+    left = [exe_stem(e) for e in exes]
+    missing = []
+    for s in expected_test_stems(native):
+        if s in left:
+            left.remove(s)
+        else:
+            missing.append(s)
+    return missing
+
+
+def container_script(target, exes, root=REPO, work="/w", tmp="/tmp/ct", home="/tmp/home"):
+    """The bash script the container runs on stdin for one target. `work` (the checkout's copy
+    for the lock scenarios), `tmp` (TMPDIR and the parts' output) and `home` are the container's
+    own folders; tools/lib/test_native_check.py runs the script on this machine with folders of
+    its own and a fake checkout, so each part's failure is shown to reach RC=1 and the exit."""
+    store = os.path.join(root, "native", "target", target, "debug", "store")
+    q = shlex.quote
+    out = q(os.path.join(tmp, "out.txt"))
+    lines = [
+        "set -u",
+        "export TMPDIR={} HOME={}".format(q(tmp), q(home)),
+        "mkdir -p {} {}".format(q(tmp), q(home)),
+        "echo \"perl $(perl -e 'print $^V'), $(uname -m)\"",
+        "rc=0",
+        "part() { echo \"=== $1\"; }",
+        "cd {} || exit 2".format(q(os.path.join(root, "native"))),
+    ]
+    for exe in exes:
+        lines += [
+            "part {}".format(q("test " + os.path.basename(exe))),
+            # as cargo test runs it: the tests read the repo through CARGO_MANIFEST_DIR
+            "CARGO_MANIFEST_DIR={} {} > {} 2>&1; e=$?".format(q(os.path.join(root, "native")), q(exe), out),
+            "grep -E '^test result|FAILED|panicked' {} | head -n 40".format(out),
+            "[ \"$e\" = 0 ] || { echo \"FAIL exit $e\"; rc=1; }",
+        ]
+    for label, argv in load_check().native_vector_argvs("cmd=" + store, root=root):
+        lines += [
+            "part {}".format(q(label)),
+            "python3 -I {} > {} 2>&1; e=$?".format(" ".join(q(a) for a in argv), out),
+            "grep -E '^(PASS|DIFF|HELPER|FAIL|NOT RUN|PENDING|RULING) |^vectors-check' {} | head -n 40".format(out),
+            "[ \"$e\" = 0 ] || { echo \"FAIL exit $e\"; rc=1; }",
+        ]
+    lines += [
+        "part native-console-check",
+        "python3 -I {} --helper {} > {} 2>&1; e=$?".format(
+            q(os.path.join(root, "tools", "native-console-check")), q(store), out),
+        "grep -E '^FAIL |^NATIVE-CONSOLE' {} | head -n 40".format(out),
+        "[ \"$e\" = 0 ] || { echo \"FAIL exit $e\"; rc=1; }",
+        "part native-test-check",
+        "python3 -I {} --helper {} --no-vectors > {} 2>&1; e=$?".format(
+            q(os.path.join(root, "tools", "native-test-check")), q(store), out),
+        # every verdict and FACT line, so the log names which lines ran (dev-ino-perl, long-path)
+        "grep -E '^(PASS|FAIL|NOT RUN|FACT) |^NATIVE-TEST' {} | head -n 80".format(out),
+        "[ \"$e\" = 0 ] || { echo \"FAIL exit $e\"; rc=1; }",
+    ]
+    for shell in CRASH_SHELLS:
+        # R0b's exit "real-binary crash tests exit 0 with empty stderr" on Linux: the launcher's
+        # crash cases with the real `store` (shim-suite.sh --native), under each shell the image has
+        lines += [
+            "part {}".format(q("launcher crash cases " + shell)),
+            "sh {} --shell {} --only crash- --native {} > {} 2>&1; e=$?".format(
+                q(os.path.join(root, "tests", "launcher", "shim-suite.sh")), q(shell), q(store), out),
+            "grep -E '^not ok|^# (passed|skip)' {} | head -n 40".format(out),
+            "if [ \"$e\" != 0 ]; then echo \"FAIL exit $e\"; rc=1;",
+            "elif ! grep -Eq '^# passed [1-9][0-9]*, failed 0' {}; then echo 'FAIL no crash case passed'; rc=1;".format(out),
+            "fi",
+        ]
+    lines += [
+        "part 'Perl portable lock scenarios'",
+        "mkdir -p {}".format(q(work)),
+        "tar -C {} --exclude=./.git --exclude=./native/target --exclude=./tmp -cf - . | tar -C {} -xf -".format(
+            q(root), q(work)),
+        # helper-replay exits 0 when a scenario is NOT RUN or KNOWN RED: the summary must count
+        # every lock-*.json in the copy as a pass (and none not run or known red).
+        "n=$(cd {} && for f in {}; do [ -e \"$f\" ] && echo; done | wc -l | tr -d ' ')".format(q(work), LOCK_SCENARIOS),
+        "(cd {} && python3 -I tools/helper-replay --scenarios {}) > {} 2>&1; e=$?".format(q(work), LOCK_SCENARIOS, out),
+        "grep -E '^(PASS|FAIL|NOT RUN|KNOWN RED|SCENARIOS)' {} | head -n 40".format(out),
+        "if [ \"$e\" != 0 ]; then echo \"FAIL exit $e\"; tail -n 30 {}; rc=1;".format(out),
+        "elif [ \"$n\" = 0 ] || ! grep -Eq \"^SCENARIOS: PASS \\($n pass, 0 fail, 0 not run; \" {}; then".format(out),
+        "  echo \"FAIL not every lock scenario ran and passed ($n lock-*.json files)\"; rc=1;",
+        "fi",
+        "echo \"RC=$rc\"",
+        "exit $rc",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def container_rc(returncode, stdout):
+    """The container run's verdict: True (every part passed), False (a part failed), or None
+    (a setup error: an exit other than 0 or 1, no `RC=` line, or an `RC=` line that disagrees
+    with the exit, so a lost or garbled result never reads as a pass)."""
+    rcs = re.findall(r"^RC=(\d+)$", stdout, re.M)
+    if returncode not in (0, 1) or len(rcs) != 1 or int(rcs[0]) != returncode:
+        return None
+    return returncode == 0
+
+
+def cargo(argv, label):
+    r = subprocess.run([RUST_ENV, "cargo"] + argv, cwd=NATIVE, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stdout.write((r.stderr or "")[-3000:])
+        die("{}: cargo exit {}".format(label, r.returncode))
+    return r
+
+
+def guard(target):
+    """tools/check's shared-target guard for this target (native_target_guard): the crate's own
+    units are cleaned before every build, whatever checkout built them; a failed clean is a
+    setup error (exit 2)."""
+    chk = load_check()
+    try:
+        chk.native_target_guard([target], "native-linux")
+    except chk.Fail as e:
+        die(str(e))
+
+
+def one(target, platform, image, timeout):
+    print("--- {} ({})".format(target, platform), flush=True)
+    guard(target)
+    r = cargo(["test", "--locked", "--no-run", "--target", target, "--message-format=json-render-diagnostics"],
+              "cargo test --no-run --target " + target)
+    exes = test_executables(r.stdout)
+    if not exes:
+        die("cargo test --no-run --target {} named no test binary".format(target))
+    missing = missing_test_binaries(exes)
+    if missing:
+        die("cargo test --no-run --target {} named {} test binaries, none for {}".format(
+            target, len(exes), ", ".join(missing)))
+    cargo(["build", "--locked", "--target", target], "cargo build --target " + target)
+    name = "native-linux-{}-{}".format(os.getpid(), platform.split("/")[1])
+    argv = ["docker", "run", "--rm", "-i", "--name", name, "--pull", "never", "--platform", platform,
+            "--network", "none", "--init", "--cpus", "3", "-v", "{0}:{0}:ro".format(REPO), image, "bash", "-s"]
+    try:
+        c = subprocess.run(argv, input=container_script(target, exes), capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        subprocess.run(["docker", "kill", name], capture_output=True)
+        sys.stdout.write((e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or ""))
+        print("NATIVE-LINUX {}: FAIL (timed out after {} s; container killed)".format(target, timeout))
+        return False
+    sys.stdout.write(c.stdout)
+    ok = container_rc(c.returncode, c.stdout)
+    if ok is None:
+        sys.stdout.write(c.stderr[-3000:])
+        die("{}: docker run exit {} (is Docker running, and is {} there for {}?)".format(target, c.returncode, image, platform))
+    print("NATIVE-LINUX {}: {} ({} test binaries, vectors, console lines, __test lines, crash cases, lock scenarios)".format(target, "PASS" if ok else "FAIL", len(exes)), flush=True)
+    return ok
+
+
+def main(argv):
+    targets, image, timeout = [], IMAGE, 1500
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            sys.stdout.write(__doc__)
+            return 0
+        if a in ("--target", "--image", "--timeout") and i + 1 < len(argv):
+            v = argv[i + 1]
+            if a == "--target":
+                hit = [t for t in TARGETS if v in (t[0], t[1])]
+                if not hit:
+                    die("--target {}: not one of {}".format(v, ", ".join(t[0] for t in TARGETS)))
+                targets.append(hit[0])
+            elif a == "--image":
+                image = v
+            else:
+                if not v.isdigit() or int(v) < 1:
+                    die("--timeout {}: not a number of seconds".format(v))
+                timeout = int(v)
+            i += 2
+            continue
+        die("usage: tools/native-linux [--target NAME]... [--image REF] [--timeout SECS]")
+    targets = targets or TARGETS
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode != 0:
+        die("the image {} is not here (Docker not running, or not pulled; this tool never pulls)".format(image))
+    ok = True
+    for t, _, platform in targets:
+        ok = one(t, platform, image, timeout) and ok
+    print("NATIVE-LINUX: {}".format("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

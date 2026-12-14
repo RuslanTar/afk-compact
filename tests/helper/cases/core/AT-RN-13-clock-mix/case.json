@@ -1,0 +1,46 @@
+{
+ "id": "AT-RN-13 (one clock per case: a fixed now with a file dated from the real clock is refused, and so is a now ahead of the host's clock)",
+ "note": "The runner refuses a case that pins the helper clock (\"now\" on the case or on any step, STORE_TEST_NOW in the case's or a step's env, a setup run action's own now, the handoff_turn_api builtin's args.now, the now of a step in the hook_load_parity builtin's args.steps) and also dates a file from its own real clock (a setup write with mtime_ago_s, an age action, a dispatch or transcript row with age_s and no ts in a step with no now, in a step's setup list, a step that is itself the action, a then step, the teardown, the setup list of a hook_load_parity step (whose now is its own) or a setups/ file the case runs), with a runner error that names the action and the touch form, before its needs are read: HT-PR-04 dated its old evidence 40 days back on the real clock against a case clock of 2026-11-08 and so failed once the real date ran 26 days past that pin, and a host without links skipped it, so only a run there could have caught it. A now ahead of the host's clock is refused even with a mark: HT-TG-02 pinned 2027-06-01 and read a file written on the host's clock, whose age on the case clock shrank toward prune's cut-off. A case marked \"mtime_clock\": {\"real\": <why>} runs; a mark without a reason, with a blank reason or a key beside real, or on a case that does not mix the clocks, is refused too, and so is, in a case with a pin, a fixture_setup name the check cannot read with the case's plain-text vars filled in (a placeholder only the step fills); a case var in the name is filled in and the file read, and a case with no pin is never refused for such a name: it runs, or skips on its needs, as before the check. A touch on the case clock, and real-clock dating with no now anywhere, are one clock and run. The child run assumes symlinks missing, so a case that needs them is refused, not skipped, while its one-clock control skips",
+ "steps": [
+  {
+   "name": "the inner cases: twenty-one refused, four run, two skipped",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_cm01",
+    "args": ["--assume-missing", "symlinks"],
+    "exit": 1,
+    "stdout_has": [
+     "^not ok \\d+ - AT-RN-13-inner-bad-mark\\n#   runner error: mtime_clock is \\{\"real\": <why the case reads its file ages on the real clock>\\}$",
+     "^not ok \\d+ - AT-RN-13-inner-bad-mark-blank\\n#   runner error: mtime_clock is \\{\"real\": <why the case reads its file ages on the real clock>\\}$",
+     "^not ok \\d+ - AT-RN-13-inner-bad-mark-extra\\n#   runner error: mtime_clock is \\{\"real\": <why the case reads its file ages on the real clock>\\}$",
+     "^not ok \\d+ - AT-RN-13-inner-hlp-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) but dates a file from the runner's real clock \\(would pass: aged: the write of .TMP./old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-hlp-pin\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) but dates a file from the runner's real clock \\(step 1: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-hlp-age\\n#   runner error: clock mix: .*\\(would pass: dispatched: the ts of dispatch a1b2c3d4 \\(age_s, no now\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-setups-unread\\n#   runner error: clock check: cannot read step 1: setups/.OLD as written \\(fixture_setup; a placeholder in the name, filled only when the step runs, or no such file\\), so its clock goes unchecked: name the setups file as it is$",
+     "^not ok \\d+ - AT-RN-13-inner-setups-var\\n#   runner error: clock mix: .*\\(step 1: setups/cm-old\\.json: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-case-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) but dates a file from the runner's real clock \\(step 1: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\), .* date it on the case clock with \\{\"touch\": <path>, \"at\": <ISO>\\}, or mark the case \"mtime_clock\": \\{\"real\": <why>\\} when its ages are read on the real clock$",
+     "^not ok \\d+ - AT-RN-13-inner-setups-file\\n#   runner error: clock mix: .*\\(step 1: setups/cm-old\\.json: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-step-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-10-21T14:20:00\\+03:00\\) but dates a file from the runner's real clock \\(aged: the age of .TMP/f\\)",
+     "^not ok \\d+ - AT-RN-13-inner-action-step\\n#   runner error: clock mix: .*\\(dated: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-teardown\\n#   runner error: clock mix: .*\\(teardown: the age of .TMP/f\\)",
+     "^not ok \\d+ - AT-RN-13-inner-then-step\\n#   runner error: clock mix: .*\\(aged later: the age of .TMP/f\\)",
+     "^not ok \\d+ - AT-RN-13-inner-dispatch-age\\n#   runner error: clock mix: .*\\(dispatched: the ts of dispatch a1b2c3d4 \\(age_s, no now\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-transcript-age\\n#   runner error: clock mix: .*\\(transcript: the ts of a prompt row in the transcript .TMP/t\\.jsonl \\(age_s, no now\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-env-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) .*\\(step 1: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-run-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) .*\\(step 1: the age of .TMP/f\\)",
+     "^not ok \\d+ - AT-RN-13-inner-lib-now\\n#   runner error: clock mix: the case pins the helper clock \\(\"now\" 2026-11-08T12:00:00\\+03:00\\) .*\\(step 1: the write of .TMP/old/run\\.log \\(mtime_ago_s\\)\\)",
+     "^not ok \\d+ - AT-RN-13-inner-ahead\\n#   runner error: clock ahead: the case pins the helper clock at 9999-12-31T00:00:00Z, ahead of this host's clock \\(.*\\): .* pin a now in the past and date the files whose age matters on the case clock with \\{\"touch\": <path>, \"at\": <ISO>\\}$",
+     "^not ok \\d+ - AT-RN-13-inner-stale-mark\\n#   runner error: mtime_clock is set, but the case does not mix the clocks \\(no \"now\" with a file dated from the real clock\\): drop the mark$",
+     "^ok \\d+ - AT-RN-13-inner-marked$",
+     "^ok \\d+ - AT-RN-13-inner-no-now$",
+     "^ok \\d+ - AT-RN-13-inner-touch$",
+     "^ok \\d+ - AT-RN-13-inner-setups-nopin$",
+     "^ok \\d+ - AT-RN-13-inner-setups-missing # SKIP needs symlinks$",
+     "^ok \\d+ - AT-RN-13-inner-skipped # SKIP needs symlinks$",
+     "^# passed 4, failed 21, skipped 2, not run 0$"
+    ]
+   }
+  }
+ ]
+}

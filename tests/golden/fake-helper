@@ -1,0 +1,145 @@
+#!/usr/bin/python3
+"""tests/golden/fake-helper: a stand-in helper that answers from the call records (helper port R0a
+T09 acceptance 3). tools/helper-replay --selftest runs it as `--helper cmd=...` with
+--fake-hints, which puts the record being replayed in STORE_REPLAY_RECORD, its blob folder in
+STORE_REPLAY_BLOBS and the placeholder values in STORE_REPLAY_VALUES (JSON). It writes the
+record's post-state changes, prints its stdout and stderr and exits with its code, so a replay
+of it must pass. It writes a file in place where the recorded call kept it (the same inode) and
+through a new file renamed over it where the recorded call replaced it, and where the recorded
+bytes hold the recording's own temp path after a high-entropy redaction marker it writes this
+replay's (a helper redacts the temp path it runs in). Where the recorded call ran on the real
+clock (no STORE_TEST_NOW) it prints locate's `age:` line for its own now and the `date:` line
+of the same output, as skills/locate.pm does (the age rule checks that line against each side's
+own clock).
+
+  --mutate reply   change one byte of the stdout of every record whose stdout is not empty
+  --mutate type    where stdout is a JSON object with a string member, print that member as a
+                   number instead (the typed check must catch it even where the bytes would be
+                   normalised away)
+"""
+import json, os, re, sys, time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+REDACTED = re.compile(rb"\[redacted:high-entropy\]([^\s\"'`<>|]*)")
+AGE = re.compile(rb"(?<![^\n])age: -?[0-9]+[hd] T[123](?=\n|$)")
+DATE = re.compile(rb"(?<![^\n])date: ([^\n]+)")
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools", "lib"))
+import callrec  # noqa: E402
+import normalize  # noqa: E402
+
+
+def own_age(out):
+    """locate's age line for this process's now, counted from the date line of the same output."""
+    m = DATE.search(out)
+    e = normalize._iso_epoch(m.group(1)) if m else None
+    if e is None:
+        return out
+    return AGE.sub(lambda _: b"age: " + normalize.locate_age(time.time() - e).encode(), out)
+
+
+def main():
+    argv = sys.argv[1:]
+    mutate = None
+    if argv[:1] == ["--mutate"]:
+        mutate, argv = argv[1], argv[2:]
+    rec = callrec.read_record(os.environ["STORE_REPLAY_RECORD"])
+    blobs = callrec.BlobStore(os.environ["STORE_REPLAY_BLOBS"])
+    values = {k: os.fsencode(v) for k, v in json.loads(os.environ["STORE_REPLAY_VALUES"]).items()}
+    ph = callrec.Placeholders(values)
+    sys.stdin.buffer.read()
+    # the recording's test runner -> this replay's (a helper prints the pid it is given, and the
+    # replay gives it its own): whole words in what it writes and prints
+    run = (rec.get("runner") or {}).get("pid")
+    swap = None
+    if isinstance(run, int) and values.get("RUNNER_PID"):
+        swap = (re.compile(rb"(?<![0-9A-Za-z])" + str(run).encode() + rb"(?![0-9A-Za-z])"), values["RUNNER_PID"])
+
+    name = b"/" + callrec.bs_decode(rec["tmp_name"]) if rec.get("tmp_name") else None
+    tmp = values.get("TMP") or b""
+
+    def own_temp(m):
+        # [redacted:high-entropy]<rest of the recording's $TMP>/<tmp_name>... -> this replay's
+        run = m.group(1)
+        i = 0
+        while name:
+            j = run.find(name, i)
+            if j < 0:
+                break
+            end = j + len(name)
+            if end == len(run) or run[end:end + 1] == b"/":
+                span = run[:end]
+                if tmp.endswith(span):
+                    break
+                return m.group(0)[:len(m.group(0)) - len(run)] + tmp[-len(span):] + run[end:]
+            i = j + 1
+        return m.group(0)
+
+    def data(e):
+        b = blobs.get(e["sha"])
+        if b"\0" in b:
+            return b
+        b = ph.decode(b)
+        b = REDACTED.sub(own_temp, b) if name and b"[redacted:" in b else b
+        return swap[0].sub(swap[1], b) if swap else b
+    pre = {json.dumps(e["path"], sort_keys=True): e for e in rec.get("pre", [])}
+    for p in rec["post"].get("removed", []):
+        path = os.fsdecode(ph.decode(callrec.bs_decode(p)))
+        if os.path.isdir(path) and not os.path.islink(path):
+            for d, dirs, files in os.walk(path, topdown=False):
+                for f in files:
+                    os.unlink(os.path.join(d, f))
+                for x in dirs:
+                    os.rmdir(os.path.join(d, x))
+            os.rmdir(path)
+        elif os.path.lexists(path):
+            os.unlink(path)
+    dirs = []
+    for e in sorted(rec["post"].get("changed", []), key=lambda x: len(callrec.bs_decode(x["path"]))):
+        path = os.fsdecode(ph.decode(callrec.bs_decode(e["path"])))
+        if e["kind"] == "dir":
+            os.makedirs(path, exist_ok=True)
+            dirs.append((path, int(e["mode"], 8)))
+        elif e["kind"] == "link":
+            if os.path.lexists(path):
+                os.unlink(path)
+            os.symlink(os.fsdecode(ph.decode(callrec.bs_decode(e["target"]))), path)
+        elif e["kind"] == "file" and e.get("sha"):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            was = pre.get(json.dumps(e["path"], sort_keys=True))
+            replaced = was is not None and isinstance(was.get("ino"), int) and was.get("ino") != e.get("ino")
+            if os.path.exists(path) and not replaced:
+                os.chmod(path, 0o600)
+            dest = path + ".fake-new" if replaced and os.path.exists(path) else path
+            with open(dest, "wb") as f:
+                f.write(data(e))
+            if dest != path:
+                os.replace(dest, path)
+            os.chmod(path, int(e["mode"], 8))
+    for path, mode in sorted(dirs, key=lambda x: -len(x[0])):
+        os.chmod(path, mode)
+    out = data(rec["stdout"]) if rec.get("stdout", {}).get("sha") else b""
+    err = data(rec["stderr"]) if rec.get("stderr", {}).get("sha") else b""
+    if (rec.get("clock") or {}).get("now") is None and b"age: " in out:
+        out = own_age(out)
+    if mutate == "reply" and out:
+        out = out[:-1] + (b"#" if out[-1:] != b"#" else b"%")
+    if mutate == "type" and out.strip().startswith(b"{"):
+        try:
+            j = json.loads(out.decode("utf-8"))
+        except ValueError:
+            j = None
+        if isinstance(j, dict):
+            for k, v in j.items():
+                if isinstance(v, str):
+                    j[k] = 7
+                    out = (json.dumps(j, separators=(",", ":")) + "\n").encode("utf-8")
+                    break
+    sys.stdout.buffer.write(out)
+    sys.stderr.buffer.write(err)
+    sys.stdout.flush()
+    sys.exit(rec["exit"] if isinstance(rec["exit"], int) else 70)
+
+
+if __name__ == "__main__":
+    main()

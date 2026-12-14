@@ -1,0 +1,3 @@
+      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
+  4197334       1 4197334       3030    ?      197609 09:00:00 /c/Users/u/.local/bin/claude
+  4197337       1 4197337       3033    ?      197609 09:00:00 /c/Users/u/.local/bin/claude

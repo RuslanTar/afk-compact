@@ -14,6 +14,8 @@
 # reach the boundaries and the case would pass without the waits reconcile left (budget_waits). That
 # Stop runs with a test-mode minimum watcher window (STORE_TEST_WATCH_MIN_MS), and the case asserts
 # the watcher evaluated its boundaries: no hard-stop sweep_partial, and its sweep row covers all three.
+# The unreadable third stash needs exact-modes (a chmod 0 file stays readable on Git for Windows'
+# noacl mounts): without it that step is not run, and the next Stop saves the third copy too.
 my %got;
 my $o = "\xe2\x9f\xaa";
 my $c = "\xe2\x9f\xab";
@@ -44,6 +46,15 @@ my $compact = sub {
     my $r = main::run_child([main::cli_launcher(), 'hook', 'PostCompact'],
                             $pl->($v, hook_event_name => 'PostCompact', trigger => 'auto', compact_summary => $sum), 'cli PostCompact');
     die "PostCompact $k: exit $r->{exit}\n" if $r->{exit};
+};
+# $stash->(v, k, sub): the sub gets the path of compaction k's stashed copy (pending/<id>.post.md)
+my $stash = sub {
+    my ($v, $k, $do) = @_;
+    for my $f (watch::io::list_dir("$v->{WATCH}/$T::SID/pending")) {
+        next unless $f =~ /\A([0-9a-f]{6}|h[0-9a-f]{5})\.post\.json\z/;
+        my $m = watch::io::read_json_file("$v->{WATCH}/$T::SID/pending/$f") || {};
+        $do->("$v->{WATCH}/$T::SID/pending/$1.post.md") if ($m->{nonce} // '') eq $got{"n$k"};
+    }
 };
 my $snap = sub {
     my ($v, $k) = @_;
@@ -92,15 +103,9 @@ my $snap = sub {
           env => { %env, STORE_TEST_HOOK_START_AGO_MS => '1700' } },
         { call => 'code', code => sub { $snap->($_[0], 'late2') } },
         # the second compaction's stash is lost (its copy will never come); the third's cannot be read
-        { call => 'code', code => sub {
-              my ($v) = @_;
-              for my $f (watch::io::list_dir("$v->{WATCH}/$T::SID/pending")) {
-                  next unless $f =~ /\A([0-9a-f]{6}|h[0-9a-f]{5})\.post\.json\z/;
-                  my $m = watch::io::read_json_file("$v->{WATCH}/$T::SID/pending/$f") || {};
-                  if (($m->{nonce} // '') eq $got{n2}) { unlink "$v->{WATCH}/$T::SID/pending/$1.post.md" or die "unlink: $!"; $got{lost} = 1 }
-                  if (($m->{nonce} // '') eq $got{n3}) { chmod 0, "$v->{WATCH}/$T::SID/pending/$1.post.md" or die "chmod: $!"; $got{unreadable} = 1 }
-              }
-          } },
+        { call => 'code', code => sub { $stash->($_[0], 2, sub { unlink $_[0] or die "unlink: $!"; $got{lost} = 1 }) } },
+        { call => 'code', needs => ['exact-modes'], what => 'the third stash made unreadable by chmod 0',
+          code => sub { $stash->($_[0], 3, sub { chmod 0, $_[0] or die "chmod: $!"; $got{unreadable} = 1 }) } },
         { call => 'cli', at => 70, argv => ['hook', 'Stop'], stdin => $stop, stdin_vars => 1, env => \%env },
         { call => 'code', code => sub { $snap->($_[0], 'next') } },
         { call => 'cli', at => 80, argv => ['status', '--sid', '$SID', '--cwd', '$HOME/work'], any_stdout => 1, env => \%env },
@@ -123,16 +128,24 @@ my $snap = sub {
         my %before = map { ($_ => 1) } map { $_->{uuid} // () } map { @{ $_->{boundaries} || [] } } @{ $got{sweeps_before} || [] };
         $E->is(join(',', grep { $seen{$_} && !$before{$_} } qw(b-late-1 b-late-2 b-late-3)), 'b-late-1,b-late-2,b-late-3',
                "the late Stop's sweep row covers the three boundaries");
-        $E->ok($got{lost} && $got{unreadable}, 'the second stash was removed, the third made unreadable');
-        $E->is($got{copies_next}, 1, 'the next Stop saves the first copy late');
+        # exact-modes: where chmod 0 leaves a file readable (Git for Windows' noacl mounts) the third
+        # stash is not made unreadable, so the next Stop saves its copy too and it raises no A-01
+        my $x = $E->met('exact-modes');
+        $E->ok($got{lost}, 'the second stash was removed');
+        $E->ok($got{unreadable}, 'the third stash was made unreadable') if $x;
+        $E->is($got{copies_next}, $x ? 1 : 2, $x ? 'the next Stop saves the first copy late' : 'the next Stop saves the first and the third copy late');
         my @a = @{ $got{a01_next} || [] };
-        $E->count(\@a, 3, 'three A-01 rows after the next Stop (the planted one is kept)');
+        $E->count(\@a, $x ? 3 : 2, ($x ? 'three' : 'two') . ' A-01 rows after the next Stop (the planted one is kept)');
         my %new = map { ($_->{key}{nonce} => $_) } grep { $_->{alert_id} ne ($got{planted} // '') } @a;
         my $new = $new{ $got{n2} // '' };
         $E->ok($new, 'A-01 for the compaction with no copy and no stash left');
         $E->is($new ? $new->{evidence}{copy} : undef, 'missing', 'its copy is missing');
-        $E->is($new{ $got{n3} // '' } ? $new{ $got{n3} }{evidence}{copy} : undef, 'missing',
-               'A-01 for the compaction whose stash reconcile no longer waits on (it cannot be read)');
+        if ($x) {
+            $E->is($new{ $got{n3} // '' } ? $new{ $got{n3} }{evidence}{copy} : undef, 'missing',
+                   'A-01 for the compaction whose stash reconcile no longer waits on (it cannot be read)');
+        } else {
+            $E->ok(!$new{ $got{n3} // '' }, 'no A-01 for the third compaction (its readable stash was saved)');
+        }
         my @cl = @{ $got{closed_next} || [] };
         $E->is(join(',', map { "$_->{alert_id}/$_->{rule}/$_->{reason}" } @cl), "$got{planted}/A-01/resolved: copy saved",
                'the A-01 whose copy landed is closed as resolved, once');

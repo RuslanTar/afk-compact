@@ -1,0 +1,85 @@
+{
+ "id": "sel-fallback-reasons",
+ "spec": [
+  "SEL-5"
+ ],
+ "note": "a routed call that cannot run natively runs in Perl with STORE_NATIVE_FALLBACK set to the reason, and the note says so",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-binary\n",
+    "note": "helper=perl reason=no-binary"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=platform\n",
+    "note": "helper=perl reason=platform"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "uname": "Darwin 21.6.0 arm64",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=darwin-old\n",
+    "note": "helper=perl reason=darwin-old"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "manifest": [
+    "* interp node 20.0.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=no-runtime\n",
+    "note": "helper=perl reason=no-runtime"
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-skipped",
+ "note": "run by AT-RN-13 only: the control of case-now: the same need, one clock: skipped",
+ "needs": ["symlinks"],
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/old/run.log", "content": "old\n"}, {"touch": "$TMP/old/run.log", "at": "2026-09-01T10:00:00+03:00"}]}
+ ]
+}

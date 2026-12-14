@@ -1,0 +1,102 @@
+{
+ "id": "lock-contention-2",
+ "note": "2 callers at once, each running save-copy 3 times in a row for one session: every save takes seq.lock, so the 6 copies get the seqs 1..6 once each; no caller times out, none sees another's record as stale (a lock_stale row would mean a torn or skipped lock), and the lock ends released",
+ "covers": [
+  "W-LOCK-1"
+ ],
+ "golden": [
+  "AT-M5-04 step 3"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "rounds": 5,
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s11.md",
+   "text": "<summary>\n⟪$BRAND v1 n=11aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=11aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s12.md",
+   "text": "<summary>\n⟪$BRAND v1 n=12aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=12aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s13.md",
+   "text": "<summary>\n⟪$BRAND v1 n=13aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=13aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s21.md",
+   "text": "<summary>\n⟪$BRAND v1 n=21aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=21aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s22.md",
+   "text": "<summary>\n⟪$BRAND v1 n=22aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=22aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s23.md",
+   "text": "<summary>\n⟪$BRAND v1 n=23aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=23aaaaaa⟫\n</summary>\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "count": 2,
+   "repeat": 3,
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "${K}${I}aaaaaa",
+    "--from",
+    "$TMP/s${K}${I}.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_count": {
+   "^Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c[1-9][0-9]*-\\S+\\.md$": 6
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "count": 6,
+    "distinct": "_c([0-9]+)-",
+    "mode": "0400"
+   },
+   {
+    "path": "$ROOT/work/general/compact/*_c6-*.md",
+    "count": 1
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 6,
+    "fields": {
+     "result": "saved"
+    },
+    "distinct": [
+     "seq",
+     "nonce"
+    ]
+   },
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 0
+   }
+  ],
+  "lock_released": "$WATCH/$SID/seq.lock"
+ }
+}

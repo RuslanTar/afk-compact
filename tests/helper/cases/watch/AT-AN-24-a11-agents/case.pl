@@ -9,6 +9,9 @@
 # journal is 20 minutes old while an agent transcript in its run folder grew a minute ago is busy,
 # not stalled (no A-11). A subagent whose kept transcript path is gone by the later Stop cannot be
 # checked and raises nothing.
+# The subagent half needs symlinks (tasks/<id>.output is a link): where links cannot be made (Git
+# for Windows' MSYS perl copies the file) that step is not run, and only the workflows and the
+# teammate are checked.
 my ($aq, $ag, $wq, $wg) = ('a0123456789abcdef', 'afedcba9876543210', 'wquiet001', 'wgrows002');
 my ($rq, $rg) = ('wf_11111111-aaa', 'wf_22222222-bbb');
 my ($wb, $rb, $ax) = ('wbusy0003', 'wf_33333333-ccc', 'a5555555555555555');
@@ -41,10 +44,10 @@ my %got;
     ],
     transcript => [ T::prompt(0), $launch->(1, $wq, $rq), $launch->(2, $wg, $rg), $launch->(3, $wb, $rb), T::assistant_text(5) ],
     steps => [
-        { call => 'code', code => sub {
+        { call => 'code', code => sub { watch::io::mkdir_p("$_[0]{TMP}/cctmp/claude-$</-synthetic-proj/$T::SID/tasks") } },
+        { call => 'code', needs => ['symlinks'], what => "the subagents' tasks/<id>.output links", code => sub {
               my ($v) = @_;
               my $d = "$v->{TMP}/cctmp/claude-$</-synthetic-proj/$T::SID/tasks";
-              watch::io::mkdir_p($d);
               for my $id ($aq, $ag, $ax) { symlink("$v->{PROJ}/$T::SID/subagents/agent-$id.jsonl", "$d/$id.output") or die "symlink: $!" }
           } },
         # a first Stop before stall_min keeps the paths; then the third subagent's transcript goes away
@@ -65,12 +68,21 @@ my %got;
         my @a = $E->alerts('A-11');
         my %by = map { ($_->{alert_id} => $_) } @a;
         my $id = sub { watch::alerts::alert_id('A-11', $T::SID, $_[0]) };
-        $E->is(join(',', sort map { my $x = $_; (grep { $id->($_) eq $x->{alert_id} } $aq, $ag, $ax, $wq, $wg, $wb, 'tteam0001')[0] // '?' } @a),
-               join(',', sort $aq, $wq), 'A-11 for the quiet subagent and the quiet workflow only (not the workflow whose agent is working, not the subagent whose transcript is gone)');
-        $E->ok((($got{kept0}{$ax} // '') =~ m{/subagents/agent-\Q$ax\E\.jsonl\z} ? 1 : 0), "the gone subagent's transcript was kept at the first Stop");
-        $E->is(join(',', map { ($by{ $id->($_) } || {})->{evidence}{source} // '-' } $aq, $wq), 'derived,derived', 'their source is derived');
         my $k = $got{kept} || {};
-        $E->ok((($k->{$aq} // '') =~ m{/subagents/agent-\Q$aq\E\.jsonl\z} ? 1 : 0), "the subagent's transcript is kept as its output path");
+        if ($E->met('symlinks')) {
+            $E->is(join(',', sort map { my $x = $_; (grep { $id->($_) eq $x->{alert_id} } $aq, $ag, $ax, $wq, $wg, $wb, 'tteam0001')[0] // '?' } @a),
+                   join(',', sort $aq, $wq), 'A-11 for the quiet subagent and the quiet workflow only (not the workflow whose agent is working, not the subagent whose transcript is gone)');
+            $E->ok((($got{kept0}{$ax} // '') =~ m{/subagents/agent-\Q$ax\E\.jsonl\z} ? 1 : 0), "the gone subagent's transcript was kept at the first Stop");
+            $E->is(join(',', map { ($by{ $id->($_) } || {})->{evidence}{source} // '-' } $aq, $wq), 'derived,derived', 'their source is derived');
+            $E->ok((($k->{$aq} // '') =~ m{/subagents/agent-\Q$aq\E\.jsonl\z} ? 1 : 0), "the subagent's transcript is kept as its output path");
+        } else {
+            # symlinks: where links cannot be made the subagents have no output link, so they are not
+            # checked; the workflows and the teammate are as above
+            $E->is(join(',', sort map { my $x = $_; (grep { $id->($_) eq $x->{alert_id} } $aq, $ag, $ax, $wq, $wg, $wb, 'tteam0001')[0] // '?' } @a),
+                   $wq, 'A-11 for the quiet workflow only (no subagent has an output link to check)');
+            $E->is(join(',', map { ($by{ $id->($_) } || {})->{evidence}{source} // '-' } $wq), 'derived', 'its source is derived');
+            $E->ok((!grep { exists $k->{$_} || exists $got{kept0}{$_} } $aq, $ag, $ax) ? 1 : 0, 'no output path kept for a subagent with no link');
+        }
         $E->ok((($k->{$wq} // '') =~ m{/subagents/workflows/\Q$rq\E/journal\.jsonl\z} ? 1 : 0), "the workflow's run journal is kept");
         $E->ok(!exists $k->{tteam0001}, 'nothing for the teammate');
     },

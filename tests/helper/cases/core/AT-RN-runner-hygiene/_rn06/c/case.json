@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-06-marked-passes",
+ "known_red": {"windows": {"why": "a known limit", "fails": ["^step 1: "]}},
+ "steps": [
+  {"exec": ["/usr/bin/true"], "expect": {"exit": 0}}
+ ]
+}

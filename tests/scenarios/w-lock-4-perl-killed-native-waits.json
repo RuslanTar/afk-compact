@@ -1,0 +1,104 @@
+{
+ "id": "w-lock-4-perl-killed-native-waits",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/a.md",
+   "text": "<summary>\n⟪$BRAND v1 n=d1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n$BODY⟪/$BRAND n=d1000001⟫\n</summary>\n"
+  }
+ ],
+ "runs_on": [
+  "windows"
+ ],
+ "needs": [
+  "msys-perl",
+  "native"
+ ],
+ "round": "RW",
+ "rule": "W-LOCK-4 (proposed): (b) a native Windows record carries impl native-win and Perl (from R1) never breaks it; (c) native treats a record without impl as cannot-check: it waits, then lock-timeout, unless the record's own ts is over 15 minutes old (reason foreign-age)",
+ "covers": [
+  "W-LOCK-4"
+ ],
+ "note": "a real msys-perl helper killed (TerminateProcess) while it holds seq.lock, then a native save: the Perl record has no impl, so the native contender cannot check it even though its holder is dead: lock-timeout (rule c; the 15-minute age rule is the way out). The kill goes the moment a record without impl appears (the entry's pid is bash.exe's under the shim, and MSYS $$ is not a Windows pid, so a pid match cannot see it), to the whole process tree (taskkill /T)",
+ "vars": {
+  "BODY": {
+   "repeat": "Notes: the retry window keeps the last attempt in view while the fix is reviewed.\n",
+   "times": 12000
+  }
+ },
+ "callers": [
+  {
+   "name": "holder",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "d1000001",
+    "--from",
+    "$TMP/a.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "helper": "msys-perl",
+   "kill_when": {
+    "lock_record": {
+     "file": "$WATCH/$SID/seq.lock",
+     "impl": null
+    }
+   },
+   "kill_tree": true
+  },
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "after": "holder",
+   "helper": "native"
+  }
+ ],
+ "expect": {
+  "exit": 3,
+  "callers": {
+   "holder": {
+    "killed": true
+   },
+   "save": {
+    "stdout_re": "^REFUSED: lock-timeout$",
+    "min_ms": 4900
+   }
+  },
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 0
+   }
+  ]
+ }
+}

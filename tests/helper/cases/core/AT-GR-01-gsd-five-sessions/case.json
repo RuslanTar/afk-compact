@@ -49,7 +49,7 @@
     },
     {
      "write": "$TMP/nest/repo/wt/.git",
-     "content": "gitdir: /nonexistent/.git/worktrees/wt\n"
+     "content": "gitdir: ../gone/.git/worktrees/wt\n"
     },
     {
      "write": "$TMP/nest/repo/wt/README.md",
@@ -33157,7 +33157,7 @@
     },
     {
      "write": "$TMP/other proj/.git",
-     "content": "gitdir: /nonexistent/.git/worktrees/x\n"
+     "content": "gitdir: ../gone/.git/worktrees/x\n"
     },
     {
      "write": "$TMP/Док/.planning/workstreams/workstream-a/STATE.md",
@@ -33165,7 +33165,7 @@
     },
     {
      "write": "$TMP/Док/.git",
-     "content": "gitdir: /nonexistent/.git/worktrees/x\n"
+     "content": "gitdir: ../gone/.git/worktrees/x\n"
     }
    ]
   },

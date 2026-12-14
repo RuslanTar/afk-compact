@@ -1,0 +1,567 @@
+#!/usr/bin/python3
+r"""tools/contract-platform: the platform contract, tests/contract/platform.json (the helper port's
+Windows items).
+
+Usage: tools/contract-platform --check [--strict]   check platform.json
+       tools/contract-platform --write              rewrite platform.json in its canonical form
+                                                    (the same content; --check wants that form)
+       tools/contract-platform --list               print one line per item: id, status, probes,
+                                                    tests (pending ones marked)
+
+platform.json holds one entry per Windows contract item (W-LOCK-1..4, W-PROC-1..5,
+W-PATH-1..7, W-FS-1..7, W-HOOK-1..5, W-MOD-1..3, W-TEXT, W-TIME, W-ENC, W-DIST: 35) and the
+probe list (P-W1a, P-W1b, P-W2..P-W10: 11). Each item has a status (proposed, probed or
+decided), the probes it waits for and at least one test id. A test id is `<kind>:<name>`:
+  scenario:<id>          tests/scenarios/<id>.json (portable scenarios), whose `covers` names the item
+  vector:<file>[#<id>]   tests/vectors/<file> (vectors, regex spans); with #<id>, a line of it with that id
+  case:<id>              tests/launcher/cases/<id>.json, a conformance case (launcher cases)
+  probe:<P-id>           a probe of the probes list, with a heading in
+                         tests/windows/probes/PROBES.md (probe kit)
+
+Checked (standard library only; nothing is run):
+  - the file validates against tests/contract/platform.schema.json (tools/lib/schema.py);
+  - the item ids are the list's 35, in its order, and the count is asserted (`COUNT items`);
+    the probe ids are the list's 11, in its order (`COUNT probes`); P-W1a runs on this Mac, the
+    others on the Windows route;
+  - every test id resolves (acceptance 2):
+      a scenario or vector id must exist now, unless the item's `pending` names it with its
+      owner: `<owner>: <why>`, the owner being the R0a task that writes it (T10, the portable scenarios, for scenarios;
+      T11 or T12, the vectors and regex spans, for vectors; any other T-number is an error), a later round (R0b, R1, RW) or
+      `unassigned` (no task writes it yet; the WARN line counts these); a pending id that exists
+      is an error (drop the mark); a mark that names a later round must name one the item's
+      `round` names (PENDING ROUND), so an R0b item's test is not quietly put off to RW;
+      a case id is pending while tests/launcher/cases/ does not exist (launcher cases not built), and must
+      exist once that folder does; the same for a probe id and PROBES.md (probe kit not built);
+      `pending` may name scenario and vector ids only;
+  - `test_notes` (which part of the rule a test covers, and whether it runs on Windows) and
+    `origin` (a field whose content is this file's own, not the base text's) name the item's own tests
+    and fields only; an origin mark reads `this file's, not the base text's...: <reason>` or `the base text's...: <reason>`
+    (ORIGIN FORM); an item with `also` (notes, most of them this file's own) has an origin.also
+    (ORIGIN ALSO), whose reason starts with which entries are this file's, `entry N of M`, `entries N
+    and K of M` or `no entry of M`, M being the number of `also` entries (ORIGIN FORM <item>
+    also), so a note added to `also` fails until its mark is updated; `plan_test` (the base text's test text for the item, null where it
+    gives none) is required by the schema, and only its presence is checked here: the base text is
+    not in the tree, so tools/lib/test_contract_platform.py pins all 35 values to a copy of its
+    `Test:` lines;
+  - a probe named by `waits_for` or by a probe: test id is in the probes list; a probe: test id
+    is in its item's `waits_for`; every probe is waited for by some item; every probe id on a
+    PROBES.md heading line counts (one heading may name several);
+  - every scenario whose `covers` names a W item is a test of that item, and every spec vector
+    file (lines with "source": "spec", "from": "<item> ...") is a test of the items its
+    lines name, as the whole file or one of its lines;
+  - status: `decided` needs `decided_by` (and only `decided` may have it), a PROBES.md section
+    for every `waits_for` probe (whether the section holds an answer is not checked), and a
+    `review` when the item has a `review_gate` (a review the base text requires before the rule
+    stands: W-LOCK-4, W-FS-1); `probed` needs a `waits_for` probe and PROBES.md (the Windows baseline fills the
+    answers in);
+  - every `src` entry {at: file:lines, has: [texts]} names a file of this tree and lines inside
+    it, each line range holds one of the texts and each text is in one of the ranges, so a
+    reference that drifts off its code fails; a fact is pinned only as far as its texts carry it
+    (exit codes, timeouts and fallbacks are cited by the code that holds them, not by a comment
+    or a neighbouring token);
+  - every helper line citation in an item's own text (any field but src: today, rule, also,
+    origin, test_notes, windows; `util.pm:604,606`, `reconcile.pm:383, :431`, `sweep.pm:18 and
+    :37`) is exactly a line range of one of the item's src entries for that file (CITE), so the
+    citation is held by that entry's texts and a line that moves fails at SRC instead of going
+    stale in prose; the file is the repo path itself when the name holds a `/` and names a file
+    (`plugin/helper/lib/lock.pm:44`, also after `./`), else plugin/helper/<name>, lib/<name> or
+    cmd/<name>, else the one helper file whose path ends in /<name>; a citation right after another
+    version's possessive (`BASELINE's`, `0.1.11's`; the plugin's own version, `0.1.18's` at 0.1.18,
+    and a commit's possessive are read) is not read, nor a bare `:N` that follows other words
+    (README OCG-15); the sections that are no item are held the way tools/lib/contract_cite.py
+    holds every contract's prose: a probe by its own `cites` list [{at, has}], a top-level text
+    (`about`, `plan`, a tag's text) by the contract's top-level `cites`, which holds nothing else;
+  - `windows_runs`: while it says `none yet`, no Windows fact may carry tag M (measured) unless its
+    `from` is `read in the repo` (TAG M), so a fact re-tagged as measured before any Windows run
+    fails; once it names runs (by their ids, `20261101T120035Z`), a Windows fact tagged M is read in
+    the repo or its `from` names one of those runs (TAG M FROM), so a measured fact says where it
+    was measured;
+  - the file is in --write form (byte for byte).
+Pending test ids are listed as `PENDING <item> <id>: <why>`, so they are never hidden in a passing
+run. Those R0a still owes (an R0a task's, `unassigned`, or a case or probe id whose home
+is not built) are counted on a `WARN` line (X-port repeats it); --strict makes them errors: that
+is acceptance 2, which holds once the probe kit and the launcher cases are built and the R0a-owned scenarios and
+vectors are written. An id whose pending mark names a later round (R0b, R1, RW) is that round's
+test, written with that round's runner or route support: it is listed and counted on a `NOTE`
+line, and --strict accepts it. A plain
+--check that passes with a WARN line is not that acceptance: the R0a exit check needs --strict.
+Prints one line per problem and `CONTRACT-PLATFORM: PASS|FAIL (...)`; exit 0, 1 on a problem, 2
+on a usage error.
+
+tests/vectors/json_roundtrip.jsonl holds the sha256 of every *.json under tests/, these two files
+included: after an edit here, run tools/vectors-gen --write too (X-port checks both).
+"""
+import json, os, re, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import schema  # noqa: E402
+import contract_cite  # noqa: E402
+
+CONTRACT = "tests/contract/platform.json"
+SCHEMA = "tests/contract/platform.schema.json"
+SCENARIOS = "tests/scenarios"
+VECTORS = "tests/vectors"
+CASES = "tests/launcher/cases"
+PROBES_MD = "tests/windows/probes/PROBES.md"
+# The Windows items in their order: the ones numbered and the four named alone.
+PLAN_ITEMS = (["W-LOCK-%d" % i for i in range(1, 5)] + ["W-PROC-%d" % i for i in range(1, 6)]
+              + ["W-PATH-%d" % i for i in range(1, 8)] + ["W-FS-%d" % i for i in range(1, 8)]
+              + ["W-HOOK-%d" % i for i in range(1, 6)] + ["W-MOD-%d" % i for i in range(1, 4)]
+              + ["W-TEXT", "W-TIME", "W-ENC", "W-DIST"])
+PLAN_ITEM_COUNT = 35
+PLAN_PROBES = ["P-W1a", "P-W1b"] + ["P-W%d" % i for i in range(2, 11)]
+ON_THIS_MAC = {"P-W1a"}
+SPEC_FROM = re.compile(r"^(W-[A-Z]+(?:-\d+)?)")
+R0A_TASKS = {"T%02d" % i for i in range(1, 26)}
+PENDING_WRITERS = {"scenario": ("T10",), "vector": ("T11", "T12")}
+ORIGIN_MARK = re.compile(r"(this file's, not the base text's|the base text's)[^:]*: (.*)\Z", re.S)
+ALSO_SELECTION = re.compile(r"(?:entry (\d+)|entries (\d+(?:(?:, | and )\d+)+)|no entry) of (\d+)\b(.*)\Z", re.S)
+WORD = re.compile(r"[^\W_]{2}")
+WIDTH = 160
+LATER_ROUNDS = ("R0b", "R1", "RW")
+NO_WINDOWS_RUN = "none yet"
+RUN_ID = re.compile(r"\b\d{8}T\d{6}Z\b")
+REPO_READ = "read in the repo"
+
+
+def dump(v, indent=0):
+    """The canonical form: a value on one line when it fits in WIDTH, else one member per line."""
+    one = json.dumps(v, ensure_ascii=False)
+    if not isinstance(v, (dict, list)) or not v or len(one) + indent <= WIDTH:
+        return one
+    pad = " " * (indent + 1)
+    if isinstance(v, list):
+        return "[\n" + ",\n".join(pad + dump(x, indent + 1) for x in v) + "\n" + " " * indent + "]"
+    return "{\n" + ",\n".join(pad + json.dumps(k, ensure_ascii=False) + ": " + dump(x, indent + 1)
+                              for k, x in v.items()) + "\n" + " " * indent + "}"
+
+
+def canonical(doc):
+    return dump(doc) + "\n"
+
+
+def read(root, rel):
+    with open(os.path.join(root, *rel.split("/")), encoding="utf-8") as f:
+        return f.read()
+
+
+def jsonl_ids(root, rel):
+    ids = []
+    for ln in read(root, rel).splitlines():
+        if ln.strip():
+            try:
+                o = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(o, dict):
+                ids.append(o.get("id"))
+    return ids
+
+
+def scenarios(root):
+    """{id: covers} of tests/scenarios/*.json."""
+    out = {}
+    d = os.path.join(root, *SCENARIOS.split("/"))
+    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if n.endswith(".json"):
+            try:
+                o = json.loads(read(root, SCENARIOS + "/" + n))
+            except ValueError:
+                continue
+            out[n[:-5]] = list(o.get("covers") or []) if isinstance(o, dict) else []
+    return out
+
+
+def spec_vectors(root):
+    """{file: {item: [line ids]}} of the vector files whose lines carry source spec."""
+    out = {}
+    d = os.path.join(root, *VECTORS.split("/"))
+    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not n.endswith(".jsonl"):
+            continue
+        for ln in read(root, VECTORS + "/" + n).splitlines():
+            try:
+                o = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(o, dict) and o.get("source") == "spec":
+                m = SPEC_FROM.search(str(o.get("from", "")))
+                if m:
+                    out.setdefault(n, {}).setdefault(m.group(1), []).append(o.get("id"))
+    return out
+
+
+def probe_headings(root):
+    """The probe ids PROBES.md has a heading for (every id on a heading line), or None when the
+    file does not exist."""
+    p = os.path.join(root, *PROBES_MD.split("/"))
+    if not os.path.isfile(p):
+        return None
+    heads = set()
+    for ln in read(root, PROBES_MD).splitlines():
+        if re.match(r"#+\s", ln):
+            heads.update(re.findall(r"\b(P-W\d+[a-z]?)\b", ln))
+    return heads
+
+
+def resolve(root, tid, probe_ids, cache):
+    """'ok', 'missing: <why>' or 'pending: <why>' for one test id."""
+    kind, _, name = tid.partition(":")
+    if kind == "scenario":
+        if name not in cache["scenarios"]:
+            return "missing: no {}/{}.json".format(SCENARIOS, name)
+        return "ok"
+    if kind == "vector":
+        f, _, lid = name.partition("#")
+        if ".." in f.split("/") or f.startswith("/"):
+            return "missing: {} leaves {}".format(f, VECTORS)
+        if not os.path.isfile(os.path.join(root, *VECTORS.split("/"), *f.split("/"))):
+            return "missing: no {}/{}".format(VECTORS, f)
+        if lid and lid not in jsonl_ids(root, VECTORS + "/" + f):
+            return "missing: {}/{} has no line with id {}".format(VECTORS, f, lid)
+        return "ok"
+    if kind == "case":
+        d = os.path.join(root, *CASES.split("/"))
+        if not os.path.isdir(d):
+            return "pending: {}/ does not exist yet (launcher cases not built)".format(CASES)
+        if not os.path.isfile(os.path.join(d, name + ".json")):
+            return "missing: no {}/{}.json".format(CASES, name)
+        return "ok"
+    if kind == "probe":
+        if name not in probe_ids:
+            return "missing: {} is not in the probes list".format(name)
+        heads = cache["probe_headings"]
+        if heads is None:
+            return "pending: {} does not exist yet (probe kit not built)".format(PROBES_MD)
+        if name not in heads:
+            return "missing: {} has no heading for {}".format(PROBES_MD, name)
+        return "ok"
+    return "missing: unknown kind {}".format(kind)
+
+
+def check_src(root, ref):
+    """None, or what is wrong with one src entry {at: file:lines, has: [texts]}: the file exists,
+    each line range is inside it, each range holds at least one of the texts, and each text is in
+    one of the ranges (so a reference that drifts off its code fails)."""
+    f, _, lines = ref["at"].rpartition(":")
+    p = os.path.join(root, *f.split("/"))
+    if not os.path.isfile(p):
+        return "no file {}".format(f)
+    text = read(root, f).splitlines()
+    n = len(text)
+    found = set()
+    for part in lines.split(","):
+        a, _, b = part.partition("-")
+        a, b = int(a), int(b or a)
+        if not 1 <= a <= b <= n:
+            return "lines {} outside {} ({} lines)".format(part, f, n)
+        chunk = "\n".join(text[a - 1:b])
+        hit = {h for h in ref["has"] if h in chunk}
+        if not hit:
+            return "lines {} hold none of {}".format(part, ref["has"])
+        found |= hit
+    lost = [h for h in ref["has"] if h not in found]
+    if lost:
+        return "{} not in the lines cited".format(lost)
+    return None
+
+
+# Helper line citations (CITE): the one rule of tools/lib/contract_cite.py. An item's citations
+# are held by its own src entries only; the sections that are no item by contract_cite's
+# `cites` list.
+CITE = contract_cite.CITE
+CITE_PAST = contract_cite.CITE_PAST
+helper_file = contract_cite.helper_file
+
+
+def item_texts(x, path):
+    """(field path, text) of every string in an item value, src and the item's id left out."""
+    if path == "" and isinstance(x, dict):
+        x = {k: v for k, v in x.items() if k not in ("id", "src")}
+    return contract_cite.prose(x, (), path)
+
+
+def cite_problems(root, it):
+    """CITE: every helper line citation in the item's own text (all its fields but src) names a
+    line or range that is exactly a range of one of the item's src entries for that file, so a
+    citation is anchored by that entry's `has` texts and a moved line fails at its src (SRC)
+    instead of going stale in prose. A citation right after another version's possessive
+    (CITE_PAST, not the plugin's own version) is not read."""
+    have = {}
+    for ref in it["src"]:
+        f, rs = contract_cite.at_ranges(ref["at"])
+        if f:
+            have.setdefault(f, set()).update(rs)
+    return contract_cite.problems(root, it["id"], item_texts(it, ""), have, what="the item's src",
+                                  hint="give it a src entry {at, has} or cite a src range")
+
+
+def pending_owner(tid, why):
+    """None, or what is wrong with the owner a pending mark names: an R0a task (T01..T25) that
+    writes this kind of test (T10 scenarios, T11/T12 vectors), a later round, or `unassigned`."""
+    owner = why.split(":", 1)[0]
+    if not re.fullmatch(r"T\d\d", owner):
+        return None
+    if owner not in R0A_TASKS:
+        return "{} is not an R0a task (T01..T25)".format(owner)
+    kind = tid.split(":")[0]
+    if owner not in PENDING_WRITERS.get(kind, ()):
+        return "{} does not write {} tests ({} do)".format(owner, kind, "/".join(PENDING_WRITERS.get(kind, ())))
+    return None
+
+
+def origin_mark(field, why, also):
+    """What is wrong with one origin mark: it reads `this file's, not the base text's...: <reason>` or
+    `the base text's...: <reason>`, the reason holding a word; origin.also's reason starts with which of the
+    `also` entries are this file's (`entry N of M`, `entries N, K and L of M`, `no entry of M`), M being
+    len(also), the numbers inside 1..M, a this-file's mark naming at least one entry and a base-text mark
+    none, and a word after that."""
+    m = ORIGIN_MARK.match(why)
+    if not m or not WORD.search(m.group(2)):
+        return ["not `this file's, not the base text's...: <reason>` or `the base text's...: <reason>`"]
+    if field != "also" or not isinstance(also, list):
+        return []
+    s = ALSO_SELECTION.match(m.group(2))
+    if not s:
+        return ["the reason does not start with `entry N of M`, `entries N and K of M` or `no entry of M`"]
+    listed = [int(x) for x in re.findall(r"\d+", s.group(1) or s.group(2) or "")]
+    n, errs = int(s.group(3)), []
+    if n != len(also):
+        errs.append("says of {}, `also` has {} entries".format(n, len(also)))
+    bad = sorted({x for x in listed if not 1 <= x <= len(also)} | {x for x in listed if listed.count(x) > 1})
+    if bad:
+        errs.append("entry numbers {} outside 1..{} or repeated".format(bad, len(also)))
+    if m.group(1).startswith("this file's") and not listed:
+        errs.append("a this-file's mark that names no entry")
+    if m.group(1) == "the base text's" and listed:
+        errs.append("a base-text mark that names this-file entries")
+    if not WORD.search(s.group(4)):
+        errs.append("no reason after the entry numbers")
+    return errs
+
+
+def check(root, strict, out):
+    contract_cite.reset()
+    errs, pend, later = [], [], set()
+    try:
+        text = read(root, CONTRACT)
+        written = json.loads(text)
+        # the rules read the brand tokens filled from brand.json (contract_cite BRAND), so the
+        # renamed copy BT-02 checks reads its own names; the --write form is the contract as written
+        doc = json.loads(contract_cite.expand_brand(root, text))
+        sch = json.loads(read(root, SCHEMA))
+    except (OSError, ValueError) as e:
+        out.write("UNREADABLE: {}\n".format(e))
+        out.write("CONTRACT-PLATFORM: FAIL (unreadable)\n")
+        return 1
+    for e in schema.validate(doc, sch):
+        errs.append("SCHEMA " + e)
+    if errs:
+        for e in errs:
+            out.write(e + "\n")
+        out.write("CONTRACT-PLATFORM: FAIL ({} schema errors)\n".format(len(errs)))
+        return 1
+    items, probes = doc["items"], doc["probes"]
+    ids = [i["id"] for i in items]
+    if len(ids) != PLAN_ITEM_COUNT:
+        errs.append("COUNT items: {}, the list says {}".format(len(ids), PLAN_ITEM_COUNT))
+    for x in PLAN_ITEMS:
+        if x not in ids:
+            errs.append("ITEM MISSING {}: in the Windows items, not in {}".format(x, CONTRACT))
+    for x in ids:
+        if x not in PLAN_ITEMS:
+            errs.append("ITEM EXTRA {}: not a Windows item".format(x))
+    dup = sorted({x for x in ids if ids.count(x) > 1})
+    if dup:
+        errs.append("ITEM DUPLICATE {}".format(", ".join(dup)))
+    if not dup and set(ids) == set(PLAN_ITEMS) and ids != PLAN_ITEMS:
+        errs.append("ITEM ORDER: not the list's order")
+    pids = [p["id"] for p in probes]
+    if pids != PLAN_PROBES:
+        errs.append("COUNT probes: {} ({}), the list says {} ({})".format(
+            len(pids), ", ".join(pids), len(PLAN_PROBES), ", ".join(PLAN_PROBES)))
+    for p in probes:
+        want = "this-mac" if p["id"] in ON_THIS_MAC else "windows-route"
+        if p["where"] != want:
+            errs.append("PROBE WHERE {}: {}, the list says {}".format(p["id"], p["where"], want))
+    if doc["windows_runs"].startswith(NO_WINDOWS_RUN):
+        for it in items:
+            for f in it["windows"]:
+                if f["tag"] == "M" and f.get("from") != REPO_READ:
+                    errs.append("TAG M {}: a Windows fact tagged M (measured) while windows_runs says {}; only a fact "
+                                "whose from is `{}` may carry M: {}".format(it["id"], NO_WINDOWS_RUN, REPO_READ, f["fact"]))
+    else:
+        runs = set(RUN_ID.findall(doc["windows_runs"]))
+        for it in items:
+            for f in it["windows"]:
+                if f["tag"] == "M" and f.get("from") != REPO_READ and not set(RUN_ID.findall(f.get("from", ""))) & runs:
+                    errs.append("TAG M FROM {}: a Windows fact tagged M (measured) whose from names no run of "
+                                "windows_runs ({}): {}".format(it["id"], ", ".join(sorted(runs)) or "none named",
+                                                               f["fact"]))
+    cache = {"scenarios": scenarios(root), "probe_headings": probe_headings(root)}
+    probe_set = set(pids)
+    waited = set()
+    kinds = {}
+    for it in items:
+        iid = it["id"]
+        pending = it.get("pending", {})
+        for p in it["waits_for"]:
+            waited.add(p)
+            if p not in probe_set:
+                errs.append("PROBE UNKNOWN {}: waits_for {}, not in the probes list".format(iid, p))
+        for k in pending:
+            if k not in it["tests"]:
+                errs.append("PENDING STRAY {} {}: not one of its tests".format(iid, k))
+            elif k.split(":")[0] not in ("scenario", "vector"):
+                errs.append("PENDING KIND {} {}: only scenario and vector ids take a pending mark "
+                            "(case and probe ids are pending while the probe kit and launcher cases are not built)".format(iid, k))
+            else:
+                e = pending_owner(k, pending[k])
+                if e:
+                    errs.append("PENDING OWNER {} {}: {}".format(iid, k, e))
+                owner = pending[k].split(":", 1)[0]
+                if owner in LATER_ROUNDS and not re.search(r"\b{}\b".format(owner), it["round"]):
+                    errs.append("PENDING ROUND {} {}: marked for {}, which the item's round ({!r}) does not name; "
+                                "say in round that {} checks it, or give the id to the R0a task that writes it"
+                                .format(iid, k, owner, it["round"], owner))
+        for k in it.get("test_notes", {}):
+            if k not in it["tests"]:
+                errs.append("TEST NOTE STRAY {} {}: not one of its tests".format(iid, k))
+        for k, why in it.get("origin", {}).items():
+            if k not in it or k in ("id", "origin"):
+                errs.append("ORIGIN STRAY {} {}: not a field of the item".format(iid, k))
+            for e in origin_mark(k, why, it.get("also")):
+                errs.append("ORIGIN FORM {} {}: {}".format(iid, k, e))
+        if it.get("also") and "also" not in it.get("origin", {}):
+            errs.append("ORIGIN ALSO {}: `also` has no origin.also saying which of its entries are this file's own"
+                        .format(iid))
+        for tid in it["tests"]:
+            kind = tid.split(":")[0]
+            kinds[kind] = kinds.get(kind, 0) + 1
+            if kind == "probe" and tid[6:] not in it["waits_for"]:
+                errs.append("PROBE NOT WAITED {} {}: a probe test the item does not wait for".format(iid, tid))
+            r = resolve(root, tid, probe_set, cache)
+            if r == "ok":
+                if tid in pending:
+                    errs.append("PENDING EXISTS {} {}: it exists now; drop the pending mark".format(iid, tid))
+                elif kind == "scenario" and iid not in cache["scenarios"][tid[9:]]:
+                    errs.append("SCENARIO COVERS {} {}: its covers list {} does not name the item".format(
+                        iid, tid, cache["scenarios"][tid[9:]]))
+            elif r.startswith("pending: "):
+                pend.append((iid, tid, r[9:]))
+            elif tid in pending:
+                pend.append((iid, tid, pending[tid]))
+                if pending[tid].split(":", 1)[0] in LATER_ROUNDS:
+                    later.add((iid, tid))
+            else:
+                errs.append("TEST MISSING {} {}: {}".format(iid, tid, r[9:]))
+        if it["status"] == "decided" and "decided_by" not in it:
+            errs.append("STATUS {}: decided without decided_by".format(iid))
+        if it["status"] != "decided" and "decided_by" in it:
+            errs.append("STATUS {}: decided_by on a {} item".format(iid, it["status"]))
+        if it["status"] == "probed" and (not it["waits_for"] or cache["probe_headings"] is None):
+            errs.append("STATUS {}: probed needs a waits_for probe and {}".format(iid, PROBES_MD))
+        if it["status"] == "decided":
+            heads = cache["probe_headings"] or set()
+            open_probes = [p for p in it["waits_for"] if p not in heads]
+            if open_probes:
+                errs.append("STATUS {}: decided while {} has no {} section in {}".format(
+                    iid, ", ".join(open_probes), "probe" if len(open_probes) == 1 else "probes", PROBES_MD))
+            if "review_gate" in it and "review" not in it:
+                errs.append("STATUS {}: decided without review (its gate: {})".format(iid, it["review_gate"]))
+        if "review" in it and it["status"] != "decided":
+            errs.append("STATUS {}: review on a {} item".format(iid, it["status"]))
+        if "review" in it and "review_gate" not in it:
+            errs.append("STATUS {}: review without review_gate".format(iid))
+        for ref in it["src"]:
+            e = check_src(root, ref)
+            if e:
+                errs.append("SRC {} {}: {}".format(iid, ref["at"], e))
+        errs += cite_problems(root, it)
+    errs += contract_cite.contract_problems(root, CONTRACT, doc)
+    errs += contract_cite.brand_problems(root, CONTRACT, text)
+    for p in pids:
+        if p not in waited:
+            errs.append("PROBE UNUSED {}: no item waits for it".format(p))
+    by = {i["id"]: i for i in items}
+    for sid, covers in sorted(cache["scenarios"].items()):
+        for c in covers:
+            if c in by and "scenario:" + sid not in by[c]["tests"]:
+                errs.append("SCENARIO UNLISTED {}: covers {}, which does not list scenario:{}".format(sid, c, sid))
+            elif c.startswith("W-") and c not in by:
+                errs.append("SCENARIO COVERS {}: covers {}, not a platform.json item".format(sid, c))
+    for f, per in sorted(spec_vectors(root).items()):
+        for c, lids in sorted(per.items()):
+            if c not in by:
+                errs.append("VECTOR FROM {}: lines name {}, not a platform.json item".format(f, c))
+                continue
+            t = by[c]["tests"]
+            if "vector:" + f not in t and not any("vector:{}#{}".format(f, x) in t for x in lids):
+                errs.append("VECTOR UNLISTED {}: its lines are {} vectors, which does not list vector:{}".format(f, c, f))
+    if text != canonical(written):
+        errs.append("STALE {}: not in --write form".format(CONTRACT))
+    for iid, tid, why in pend:
+        out.write("PENDING {} {}: {}\n".format(iid, tid, why))
+    owed = [p for p in pend if (p[0], p[1]) not in later]
+    deferred = [p for p in pend if (p[0], p[1]) in later]
+    if strict:
+        errs += ["PENDING (strict) {} {}".format(iid, tid) for iid, tid, _ in owed]
+    for e in errs:
+        out.write(e + "\n")
+    shown = ", ".join("{} {}".format(kinds[k], k) for k in ("scenario", "vector", "case", "probe") if k in kinds)
+    summary = "{} items, {} probes, {} test ids: {}; {} pending".format(
+        len(items), len(probes), sum(kinds.values()), shown, len(pend))
+    if deferred:
+        summary += ", {} of them for a later round".format(len(deferred))
+        out.write("NOTE {} test ids pending for a later round, which --strict accepts ({})\n".format(
+            len(deferred), ", ".join("{} {}".format(tid, why.split(":", 1)[0]) for _, tid, why in deferred)))
+    if owed and not strict:
+        by_kind = {}
+        for _, tid, _ in owed:
+            by_kind[tid.split(":")[0]] = by_kind.get(tid.split(":")[0], 0) + 1
+        bare = [it["id"] for it in items if all(tid in {t for i, t, _ in pend if i == it["id"]} for tid in it["tests"])]
+        unowned = [tid for _, tid, why in owed if why.startswith("unassigned:")]
+        out.write("WARN {} test ids pending in R0a ({}); {} with no task that writes them ({}); {} items have no test "
+                  "that exists yet ({}): acceptance 2 holds only with --strict\n".format(
+                      len(owed), ", ".join("{} {}".format(n, k) for k, n in sorted(by_kind.items())),
+                      len(unowned), ", ".join(unowned) or "none", len(bare), ", ".join(bare) or "none"))
+    out.write("CONTRACT-PLATFORM: {} ({})\n".format("FAIL" if errs else "PASS", summary))
+    return 1 if errs else 0
+
+
+def listing(root, out):
+    doc = json.loads(read(root, CONTRACT))
+    cache = {"scenarios": scenarios(root), "probe_headings": probe_headings(root)}
+    probe_set = {p["id"] for p in doc["probes"]}
+    for it in doc["items"]:
+        ts = []
+        for tid in it["tests"]:
+            r = resolve(root, tid, probe_set, cache)
+            ts.append(tid if r == "ok" else tid + ("(pending)" if r.startswith("pending") or tid in it.get("pending", {})
+                                                     else "(MISSING)"))
+        out.write("{}\t{}\t{}\t{}\n".format(it["id"], it["status"], ",".join(it["waits_for"]) or "-", " ".join(ts)))
+    return 0
+
+
+def main(argv, root=REPO, out=sys.stdout):
+    args = [a for a in argv if a != "--strict"]
+    strict = "--strict" in argv
+    if args == ["--check"]:
+        return check(root, strict, out)
+    if args == ["--write"] and not strict:
+        p = os.path.join(root, *CONTRACT.split("/"))
+        doc = json.loads(read(root, CONTRACT))
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(canonical(doc))
+        out.write("wrote {}\n".format(CONTRACT))
+        return 0
+    if args == ["--list"] and not strict:
+        return listing(root, out)
+    sys.stderr.write(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

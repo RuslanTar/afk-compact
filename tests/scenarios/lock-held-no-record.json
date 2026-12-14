@@ -1,0 +1,88 @@
+{
+ "id": "lock-held-no-record",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  }
+ ],
+ "covers": [
+  "W-LOCK-1"
+ ],
+ "note": "the OS lock alone decides: a holder that has locked seq.lock but written no owner record yet (the moment between the lock and the record) still keeps the save out until lock-timeout. A helper whose lock does not see the holder's (another primitive, a mixed Perl and native pair that do not share it) would read the empty record and save",
+ "callers": [
+  {
+   "name": "holder",
+   "hold": {
+    "lock": "$WATCH/$SID/seq.lock",
+    "record": false
+   }
+  },
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "start_ms": 50
+  }
+ ],
+ "expect": {
+  "exit": 3,
+  "callers": {
+   "save": {
+    "stdout_re": "^REFUSED: lock-timeout$",
+    "min_ms": 4900
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "count": 0
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 0
+   },
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 1,
+    "fields": {
+     "result": "failed:lock-timeout"
+    }
+   }
+  ]
+ },
+ "known_red": {
+  "windows": {
+   "why": "a FAIL for good under Git Bash's MSYS Perl (P-W7), marked so the step's verdict reads the other scenarios: MSYS flock does not see the stand-in's LockFileEx hold, and this holder writes no owner record, so the save takes the lock at once and saves (measured on Windows: about 230 ms, no wait). No Perl rule covers a hold that has no record yet (W-LOCK-4), so the mark stays while Perl runs on Windows; a native helper must pass it, and tools/check selftest's planted lock::with without flock still fails it on unix (the planted copy drops every mark)",
+   "fails": [
+    "^caller save: exit 0, want 3; stdout b'.*Saved copy: ",
+    "^caller save: stdout b'.*Saved copy: .*' does not match '\\^REFUSED: lock-timeout\\$'$",
+    "^caller save: ended after \\d+ ms, want at least 4900 \\(it did not wait\\)$",
+    "^files \\$ROOT/work/general/compact/\\*\\.md: 1 found, want 0$",
+    "^rows \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl ev=copy \\{\"result\": \"failed:lock-timeout\"\\}: 0 found, want 1$"
+   ]
+  }
+ }
+}

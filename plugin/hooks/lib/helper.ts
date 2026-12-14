@@ -1,6 +1,7 @@
 // `$.process.run` wrappers for every helper subcommand the mod calls. A call
 // that rejects (cannot start, timed out) or exits non-zero is a failed call; callers fall back.
 import type { Deps, RunResult } from './deps'
+import { WINDOWS_ROUTING, isAbsolute } from './platform'
 import type { RestartReport, RestartSetting } from './restart'
 
 /** 2 s for helper calls. */
@@ -11,6 +12,11 @@ export const CHECKPOINT_MS = 12000
 export const SWEEP_MS = 10000
 
 export async function call(d: Deps, args: readonly string[], timeoutMs = HELPER_MS, stdin?: string): Promise<RunResult> {
+  if (WINDOWS_ROUTING) {
+    const argv = await windowsArgv(d, args)
+    if (argv === null) return { ok: false, exitCode: null, stdout: '', error: 'rejected: no way to start the helper here' }
+    return stdin === undefined ? d.run(argv, timeoutMs) : d.run(argv, timeoutMs, stdin)
+  }
   return stdin === undefined ? d.run([d.helper, ...args], timeoutMs) : d.run([d.helper, ...args], timeoutMs, stdin)
 }
 
@@ -68,7 +74,7 @@ export async function ident(d: Deps, sid: string): Promise<Ident | undefined> {
       pid_lstart: typeof j.pid_lstart === 'string' ? j.pid_lstart : null,
     }
     if (j.watch === null) id.watch = null
-    else if (typeof j.watch === 'string' && j.watch.startsWith('/')) id.watch = j.watch
+    else if (typeof j.watch === 'string' && isAbsolute(j.watch)) id.watch = j.watch
     if (j.restart === 'on' || j.restart === 'shadow' || j.restart === 'off') id.restart = j.restart
     if (Array.isArray(j.restart_reports)) {
       const reps = j.restart_reports.flatMap(x => {
@@ -319,4 +325,14 @@ export async function measure(d: Deps, sid: string, nonce?: string, timeoutMs = 
     ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])]
   const r = await call(d, args, timeoutMs)
   return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
+}
+
+/**
+ * W-MOD-1 (dormant: `call()` uses it only while WINDOWS_ROUTING is on): the argv of one helper
+ * call from `d.helperArgv()`, or null when no way to start the helper exists, which `call()`
+ * answers as a rejected call (exit code null, so callers take the helper-missing path).
+ */
+export async function windowsArgv(d: Deps, args: readonly string[]): Promise<string[] | null> {
+  const head = await d.helperArgv()
+  return head === null ? null : [...head, ...args]
 }

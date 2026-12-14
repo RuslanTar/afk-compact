@@ -1,0 +1,150 @@
+{
+ "id": "pf-trailing-newline",
+ "note": "port fix PF-2 (fix 2): the native helper refuses every argument after the subcommand whose last byte is a newline (a flag, a value, a verb or a positional) before it parses the rest: `usage: an argument ends with a newline` (a getopt subcommand prefixes `<sub>: `), exit 64, nothing written (no row file under the log folder, no once marker or session folder, no dispatch, handoff-turn or staging file). `hook` takes no flags and never refuses. `queue-add` refuses it its own way, which never fails the model's Bash call: `NOT QUEUED (invalid): usage queue-add ...; keep it in Questions` on stdout, exit 0, nothing written. Perl's `$` matches before a final newline, so `dispatch --nonce $'f1000001\\n'` exits 0 and writes dispatch/f1000001\\n.json, `ident --sid $'<sid>\\n'` exits 0, `handoff-turn $'close\\n'` runs as `open`, getopt takes `begin --topic $'x\\n'`, and `queue-add --sid $'<sid>\\n'` runs on (here `NOT QUEUED (off)`) (known red)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  }
+ ],
+ "callers": [
+  {
+   "name": "nonce",
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f1000001\n",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "classic"
+   ]
+  },
+  {
+   "name": "sid",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID\n"
+   ]
+  },
+  {
+   "name": "verb",
+   "argv": [
+    "handoff-turn",
+    "close\n",
+    "--sid",
+    "$SID",
+    "--ht",
+    "a1b2c3d4",
+    "--why",
+    "done"
+   ]
+  },
+  {
+   "name": "topic",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--topic",
+    "retry\n"
+   ],
+   "cwd": "$TMP/work"
+  },
+  {
+   "name": "queue_add",
+   "argv": [
+    "queue-add",
+    "--sid",
+    "$SID\n",
+    "--nonce",
+    "f1000001"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 64,
+  "stderr_empty": false,
+  "callers": {
+   "nonce": {
+    "stderr": "usage: an argument ends with a newline\n"
+   },
+   "sid": {
+    "stderr": "usage: an argument ends with a newline\n"
+   },
+   "verb": {
+    "stderr": "usage: an argument ends with a newline\n"
+   },
+   "topic": {
+    "stderr": "begin: usage: an argument ends with a newline\n"
+   },
+   "queue_add": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "NOT QUEUED (invalid): usage queue-add --sid S --nonce N [--file F]; keep it in Questions\n"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID/dispatch/*",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID/handoff-turn/*",
+    "count": 0
+   },
+   {
+    "path": "$ROOT/work/*/.staging/*",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/*.jsonl",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID/once/*",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID",
+    "count": 0
+   }
+  ]
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-2 (cli.json port_fixes): Perl's `$` takes the final newline: dispatch, ident and begin exit 0, handoff-turn runs `open`",
+   "fails": [
+    "^caller (nonce|sid|topic): exit (0|70), want 64; ",
+    "^caller (nonce|sid|topic): stderr b'.*' is not '(begin: )?usage: an argument ends with a newline\\\\n'$",
+    "^caller verb: stderr b'usage: --reason is required\\\\n' is not 'usage: an argument ends with a newline\\\\n'$",
+    "^caller queue_add: stdout b'NOT QUEUED \\(off\\): keep it in Questions\\\\n' is not 'NOT QUEUED \\(invalid\\)",
+    "^caller queue_add: stderr b'.*'$",
+    "^files \\$WATCH/[0-9a-f-]+(/dispatch/\\*|/once/\\*)?: \\d+ found, want 0$",
+    "^files \\$ROOT/work/\\*/\\.staging/\\*: 1 found, want 0$",
+    "^files \\$WATCH/\\*\\.jsonl: \\d+ found, want 0$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-2 (cli.json port_fixes): Perl's `$` takes the final newline: dispatch, ident and begin exit 0, handoff-turn runs `open` [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^caller (nonce|sid|topic): exit (0|70), want 64; ",
+    "^caller (nonce|sid|topic): stderr b'.*' is not '(begin: )?usage: an argument ends with a newline\\\\n'$",
+    "^caller verb: stderr b'usage: --reason is required\\\\n' is not 'usage: an argument ends with a newline\\\\n'$",
+    "^caller queue_add: stdout b'NOT QUEUED \\(off\\): keep it in Questions\\\\n' is not 'NOT QUEUED \\(invalid\\)",
+    "^caller queue_add: stderr b'.*'$",
+    "^files \\$WATCH/[0-9a-f-]+(/dispatch/\\*|/once/\\*)?: \\d+ found, want 0$",
+    "^files \\$ROOT/work/\\*/\\.staging/\\*: 1 found, want 0$",
+    "^files \\$WATCH/\\*\\.jsonl: \\d+ found, want 0$"
+   ]
+  }
+ }
+}

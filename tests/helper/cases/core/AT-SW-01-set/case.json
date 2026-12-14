@@ -10,8 +10,11 @@
     {
      "write": "$HOME/.claude/settings.json",
      "mode": "0644",
-     "mtime_ago_s": 3600,
      "text": "{\n  \"model\": \"opus\",\n  \"permissions\": {\"allow\": [\"Bash(ls)\"]},\n  \"env\": {\"ZZ_UNRELATED\": \"keep me\"},\n  \"pluginConfigs\": {\n    \"other@m\": {\"options\": {\"compact_target_tokens\": 1}},\n    \"$BRAND@m\": {\n      \"options\": {\n        \"zeta_unknown\": 1,\n        \"compact_target_tokens\": 300000,\n        \"cooldown_ms\": 20000\n      }\n    }\n  },\n  \"alpha\": [1, 2.50, {\"b\": null}],\n  \"note\": \"naïve \\u00e9\"\n}\n"
+    },
+    {
+     "touch": "$HOME/.claude/settings.json",
+     "at": "2026-10-30T08:00:00+02:00"
     },
     {
      "write": "$TMP/expect/orig.json",

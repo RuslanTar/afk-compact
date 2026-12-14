@@ -1,0 +1,865 @@
+#!/usr/bin/python3
+r"""tools/contract-gates: the gate plan, tests/contract/gates.md (the helper port's gate plan).
+
+Usage: tools/contract-gates --check     check gates.md against tools/gates
+       tools/contract-gates --write     rewrite the table's derived cells from tools/gates, keeping
+                                        the hand-written cells (a new gate gets TODO cells, which
+                                        --check reports until someone fills them in)
+       tools/contract-gates --extract   print what is read from tools/gates, as JSON
+
+gates.md holds one table row per gate of `tools/gates --only`, in that list's order. Columns:
+  Gate         the gate name, in backticks (derived)
+  Test ids     the AT-/BT- ids named in the gate's entry of tools/gates' usage text, then those
+               of the usage text's first line that HEADER_IDS maps to the gate, or `—` (derived)
+  Reads        what the gate reads (hand-written; must name every path the gate's code names)
+  Perl source  `yes` when the gate's code reads helper source: it names a helper path
+               (`helper`, `helper/...` or a path with a `helper` folder in it, such as
+               plugin/helper/lib), or it reads every file of the target (its hits are made in
+               main()'s `files_of(target)` loop, or a function it runs walks the whole target
+               (files_of(), os.walk/scandir/listdir of an expression holding target or a local
+               assigned from it, not os.path.join(target, '<name>'); glob.glob of target, a
+               pathlib rglob, iterdir or walk; any call of os, glob, pathlib, shutil, tarfile,
+               zipfile or subprocess, however imported (`import x as y`, `from os import walk`),
+               given the target itself positionally or by keyword (top=, root_dir=, cwd=), but
+               os.path's and WHOLE_TARGET_SAFE's; a tarfile/zipfile archive's .add/.write of
+               it) and a
+               function it runs opens files (open,
+               io.open, codecs.open, os.open, read_text, read_bytes), or a function it runs
+               starts a process given target (subprocess, os.system, os.popen: `grep -r`) or
+               copies it (shutil.copytree, shutil.make_archive); a parameter of a module-level
+               function counts as target when some call passes it the target (`_walk_all(target)`
+               with `def _walk_all(d)`); the plugin target holds plugin/helper/); else `no` (derived)
+  Go, Rust, Node  the native equivalent per candidate (hand-written; `unchanged` when the gate
+               does not read helper code; a gate that reads Perl source names a successor or
+               says it is retired)
+  Round        the rounds it lands in: R0a, R0b, R1, R2, R3, R4, R5, RW, `none` (no change) or
+               `retired` (gone with Perl), each optionally followed by a note in parentheses
+  Windows      what the gate means on Windows (hand-written)
+
+What is read from tools/gates (standard library only; tools/gates is parsed, never run):
+  - the `--only` list in its usage text (the parenthesised names after `--only GATE`);
+  - each gate's entry in the usage text's gate list (an indented line that starts with the gate
+    name), whose AT-/BT- ids give the Test ids;
+  - the ids on the usage text's first line (AT-P-05, BT-01, BT-08 today): each must be a key of
+    HEADER_IDS, which names the gates it covers;
+  - the gates it implements: the names of TEXT_GATES (a gate may appear more than once) and the
+    first argument of every `hit("<gate>", ...)` call in main() (`target` excluded). Both sets
+    must equal the --only list, so a gate added in one place only is reported;
+  - per gate, the module-level functions and constants it runs: TEXT_GATES' functions, and for
+    a gate main() runs itself, the module-level names in the `for` loop iterables and the
+    `if`/`while` tests around its hit() calls (`for path in npm_paths(target)`,
+    `if MARKERS.search(line)`), a local name of main() there standing for what was assigned to it
+    (`found = list(npm_paths(target))` then `for path in found:`); the string constants there count
+    as read too. They are followed
+    through every module-level function and constant they name. Of the string constants reached
+    (a `+` of constants and an f-string of constants read as one string, so 'help' + 'er' is
+    helper; an os.path.join(..., '<folder>', <name>) whose <name> loops over a constant's keys
+    or elements gives `<folder>/<key>` for each, so asset-bytes reads assets/<each ASSET_BYTES key>),
+    one with a `helper` path segment (`helper`, `helper/...`, `plugin/helper/lib`) means the gate
+    reads helper source; each path-like one (`helper/`, `hooks/`, `skills/`,
+    `assets/`, `scripts/`, `.claude-plugin/` followed by a name) must appear in the row's Reads
+    cell. A hit made inside a `for ... in files_of(...)` loop means the gate reads every file of
+    the target, helper source included. So does a gate whose reached functions call files_of()
+    or os.walk(target) (the whole target, not a subfolder of it: `os.walk(os.path.abspath(target))`,
+    `root = target; os.walk(root)` count, `os.path.join(target, 'assets')` does not) and open(),
+    or a process given target (launcher_hits walks
+    files_of(target) and reads each text file); a walk with no open() reads names only (npm);
+  - per gate that names a helper path, the module-level `re.compile(...)` constants it reaches
+    (one per list element for a list of them): their pattern source, for the Patterns section.
+Checked in gates.md:
+  - the table's gate list equals the --only list, in order (acceptance);
+  - the count line (`Gates: N ...`) says the number of gates;
+  - every cell is filled and holds no TODO; Perl source and Test ids match tools/gates; Reads
+    names the gate's paths; Round holds only known tokens; a gate that reads Perl source has a
+    round other than `none` and a native cell other than `unchanged` for each candidate;
+  - the `## R0b` section's numbered list names exactly the gates whose Round holds R0b, with
+    `no-network` first ("R0b, first");
+  - the `## Patterns` section lists, one line per pattern, the patterns of the gates that name a
+    helper path, as tools/gates has them (a pattern changed in tools/gates is reported by name);
+    pattern text anywhere else in gates.md is a hand-written summary and is not checked;
+  - the file is in --write form (byte for byte).
+Prints one line per problem and `CONTRACT-GATES: PASS|FAIL (...)`; exit 0, 1 on a problem, 2 on
+a usage error.
+"""
+import ast, json, os, re, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+CONTRACT = "tests/contract/gates.md"
+GATES_TOOL = "tools/gates"
+COLUMNS = ("Gate", "Test ids", "Reads", "Perl source", "Go", "Rust", "Node", "Round", "Windows")
+DERIVED = ("Gate", "Test ids", "Perl source")
+HAND = tuple(c for c in COLUMNS if c not in DERIVED)
+NATIVE = ("Go", "Rust", "Node")
+ROUNDS = ("R0a", "R0b", "R1", "R2", "R3", "R4", "R5", "RW", "none", "retired")
+R0B_FIRST = "no-network"   # `no-network` lands in "R0b, first"
+NONE_IDS = "—"
+TODO = "TODO"
+# The ids on tools/gates' first usage line, and the gates each covers: AT-P-05 is the names,
+# user-path and marker scan of the built folder (MOD-SPEC AT-P-05), BT-01 the stale-name gate,
+# BT-08 the attribution gate on files and commit messages (BUILD-PLAN's BT list).
+HEADER_IDS = {"AT-P-05": ("names", "user-path", "markers"), "BT-01": ("stale-name",), "BT-08": ("attribution",)}
+EVERY_FILE = "files_of"   # main()'s walk over every file of a target
+# Calls of the reader modules that take a path but read no file of it (whole_target_call()).
+WHOLE_TARGET_SAFE = ("os.stat", "os.lstat", "os.access", "os.makedirs", "os.mkdir", "os.chdir", "os.fspath",
+                     "os.readlink", "os.chmod", "os.utime", "pathlib.Path", "pathlib.PurePath", "shutil.which",
+                     "shutil.disk_usage")
+TEST_ID = re.compile(r"\b(?:AT|BT)-[A-Z0-9]+(?:-\d+)?\b")
+PATTERNS_HEAD = "## Patterns"
+HELPER_PATH = re.compile(r"(?:^|/)helper(?:/|$)")   # `helper`, `helper/...`, `plugin/helper/lib`
+PATH_LIKE = re.compile(r"^(?:[\w.\-]+/)*(?:helper|hooks|skills|assets|scripts|\.claude-plugin)/[\w.\-/]+$")
+COUNT_LINE = re.compile(r"^Gates: \d+\b.*$", re.M)
+ROUND_TOKEN = re.compile(r"\bR\d\w*\b|\b(?:RW|none|retired)\b")
+
+
+class Fail(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- tools/gates
+
+def read_gates(root):
+    """What tools/gates says and does, as a dict (see the module text)."""
+    path = os.path.join(root, *GATES_TOOL.split("/"))
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    tree = ast.parse(src, filename=GATES_TOOL)
+    doc = ast.get_docstring(tree, clean=False) or ""
+    m = re.search(r"--only GATE\s+[^(]*\(([^)]*)\)", doc)
+    if not m:
+        raise Fail("{}: no `--only GATE ... (names)` list in its usage text".format(GATES_TOOL))
+    only = [n.strip() for n in m.group(1).replace("\n", " ").split(",") if n.strip()]
+    header_ids = TEST_ID.findall(doc.lstrip("\n").split("\n", 1)[0])
+
+    # the usage text's gate entries: "  <gate>[ (also)] <text>", continued on deeper lines
+    ids, documented, cur = {}, set(), None
+    for ln in doc.split("\n"):
+        e = re.match(r"^  ([a-z][a-z0-9-]*)(?: \(also\))?(?:\s+(.*))?$", ln)
+        if e and e.group(1) in only:
+            cur = e.group(1)
+            documented.add(cur)
+            ids.setdefault(cur, [])
+            text = e.group(2) or ""
+        elif cur and re.match(r"^ {4,}\S", ln):
+            text = ln
+        else:
+            cur = None
+            continue
+        for i in TEST_ID.findall(text):
+            if i not in ids[cur]:
+                ids[cur].append(i)
+
+    funcs, consts = {}, {}
+    text_gates = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            funcs[node.name] = node
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    consts[t.id] = node.value
+                    if t.id == "TEXT_GATES":
+                        if not isinstance(node.value, ast.List):
+                            raise Fail("{}: TEXT_GATES is not a list literal".format(GATES_TOOL))
+                        for el in node.value.elts:
+                            if not (isinstance(el, ast.Tuple) and len(el.elts) == 2
+                                    and isinstance(el.elts[0], ast.Constant) and isinstance(el.elts[1], ast.Name)):
+                                raise Fail("{}: a TEXT_GATES entry is not (\"<gate>\", <function>)".format(GATES_TOOL))
+                            text_gates.append((el.elts[0].value, el.elts[1].id))
+    # main()'s own gates: per hit("<gate>") call, the `for` loops and `if`/`while` tests around
+    # it. The module-level names in their iterables and tests are what the gate runs, and their
+    # string constants are what it reads; a files_of() loop reads every file.
+    inline, loop_names, loop_strings, every_file = [], {}, {}, set()
+
+    def visit(node, ctx, scope):
+        """ctx: the (loop iterable or test, the local assignments before it) around node; scope:
+        the local names of main() assigned by the statements before node in its blocks."""
+        if isinstance(node, (ast.For, ast.AsyncFor)):
+            visit(node.iter, ctx, scope)
+            visit(node.target, ctx, scope)
+            body(node.body + node.orelse, ctx + [(node.iter, scope)], scope)
+            return
+        if isinstance(node, (ast.If, ast.While)):
+            visit(node.test, ctx, scope)
+            body(node.body + node.orelse, ctx + [(node.test, scope)], scope)
+            return
+        if isinstance(node, (ast.With, ast.AsyncWith, ast.Try)):
+            for child in ast.iter_child_nodes(node):
+                if not isinstance(child, (ast.stmt, ast.excepthandler)):
+                    visit(child, ctx, scope)
+            body(getattr(node, "body", []), ctx, scope)
+            for h in getattr(node, "handlers", []):
+                body(h.body, ctx, scope)
+            body(getattr(node, "orelse", []) + getattr(node, "finalbody", []), ctx, scope)
+            return
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "hit" and node.args
+                and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+                and node.args[0].value != "target"):
+            g = node.args[0].value
+            if g not in inline:
+                inline.append(g)
+            names = loop_names.setdefault(g, [])
+            strs = loop_strings.setdefault(g, set())
+            # a local name in a loop or test stands for what the statements before it assigned
+            # (`found = list(npm_paths(target))`, then `for path in found:`)
+            exprs, seen_local, k = list(ctx), set(), 0
+            while k < len(exprs):
+                e, sc = exprs[k]
+                for n in ast.walk(e):
+                    if isinstance(n, ast.Name) and n.id in sc and (n.id, id(sc)) not in seen_local \
+                            and n.id not in funcs and n.id not in consts:
+                        seen_local.add((n.id, id(sc)))
+                        exprs.append((sc[n.id], sc))
+                k += 1
+            for expr, _sc in exprs:
+                for n in ast.walk(expr):
+                    if isinstance(n, ast.Name) and (n.id in funcs or n.id in consts) and n.id != "main":
+                        if n.id == EVERY_FILE:
+                            every_file.add(g)
+                        elif n.id not in names:
+                            names.append(n.id)
+                    elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+                        strs.add(n.value)
+        for child in ast.iter_child_nodes(node):
+            visit(child, ctx, scope)
+
+    def body(stmts, ctx, scope):
+        scope = dict(scope)
+        for stmt in stmts:
+            visit(stmt, ctx, scope)
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
+                for tg in (stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]):
+                    if isinstance(tg, ast.Name):
+                        scope[tg.id] = stmt.value
+
+    if "main" in funcs:
+        body(funcs["main"].body, [], {})
+        # a gate main() adds for some targets only and runs by name: `(<fn>(target) if gate ==
+        # "<gate>" else ...)` (changelog: a file target named CHANGELOG.md); it runs <fn>
+        for n in ast.walk(funcs["main"]):
+            if (isinstance(n, ast.IfExp) and isinstance(n.test, ast.Compare) and len(n.test.ops) == 1
+                    and isinstance(n.test.ops[0], ast.Eq) and isinstance(n.test.left, ast.Name)
+                    and n.test.left.id == "gate" and isinstance(n.test.comparators[0], ast.Constant)
+                    and isinstance(n.test.comparators[0].value, str) and isinstance(n.body, ast.Call)
+                    and isinstance(n.body.func, ast.Name) and n.body.func.id in funcs):
+                pair = (n.test.comparators[0].value, n.body.func.id)
+                if pair not in text_gates:
+                    text_gates.append(pair)
+
+    def reach(names):
+        """(string constants, module-level names) reached from the named functions and constants,
+        through module-level names."""
+        seen, todo, strings = set(), list(names), set()
+        while todo:
+            name = todo.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            node = funcs.get(name, consts.get(name))
+            if node is None:
+                continue
+            for n in ast.walk(node):
+                if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                    if not (isinstance(node, ast.FunctionDef) and n is _docstring_node(node)):
+                        strings.add(n.value)
+                elif isinstance(n, ast.Name) and n.id != name and (n.id in funcs or n.id in consts):
+                    todo.append(n.id)
+                # 'help' + 'er' (and f-strings of constants) read as one string
+                folded = _fold(n)
+                if folded is not None and not isinstance(n, ast.Constant):
+                    strings.add(folded)
+            if isinstance(node, ast.FunctionDef):
+                strings |= _joined_paths(node, consts)
+        return strings, seen
+
+    def patterns(names):
+        """(constant, pattern source) for every module-level re.compile(...) constant among
+        names, in source order; a list or tuple of them gives one entry per element, `NAME[i]`."""
+        out = []
+        for name in sorted((n for n in names if n in consts), key=lambda n: consts[n].lineno):
+            v = consts[name]
+            elts = [(name, v)] if not isinstance(v, (ast.List, ast.Tuple)) else \
+                [("{}[{}]".format(name, i), e) for i, e in enumerate(v.elts)]
+            for label, e in elts:
+                if (isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr == "compile"
+                        and isinstance(e.func.value, ast.Name) and e.func.value.id == "re" and e.args):
+                    seg = ast.get_source_segment(src, e.args[0]) or ""
+                    out.append((label, " ".join(ln.strip() for ln in seg.split("\n"))))
+        return out
+
+    def names_target(e, tn=("target",)):
+        return any(isinstance(x, ast.Name) and x.id in tn for x in ast.walk(e))
+
+    def lit_vars(fn):
+        """The loop variables of fn that run over a literal list of names (`for sub in ("skills", "assets")`)."""
+        out = set()
+        for n in ast.walk(fn):
+            if (isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.target, ast.Name)
+                    and isinstance(n.iter, (ast.Tuple, ast.List))
+                    and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in n.iter.elts)):
+                out.add(n.target.id)
+        return out
+
+    def subfolder(e, lv=()):
+        """os.path.join(target, '<name>', ...) or `target / '<name>'` (a name, or a loop variable over
+        literal names): one named subfolder, not the whole target."""
+        def named(a):
+            return ((isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.strip("./") != "")
+                    or (isinstance(a, ast.Name) and a.id in lv))
+        if (isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr == "join" and len(e.args) >= 2
+                and all(named(a) for a in e.args[1:])):
+            return True
+        if isinstance(e, ast.BinOp) and isinstance(e.op, ast.Div) and named(e.right):
+            return True
+        return False
+
+    bound = {}    # function name -> its parameters that receive the target (a call passes it)
+
+    def target_names(fn):
+        """`target`, the parameters a call gives the target (bound), and every local assigned from an
+        expression that holds it (`root = target`, `top = os.path.abspath(target)`), but a named
+        subfolder of it."""
+        tn = {"target"} | bound.get(fn.name, set())
+        changed = True
+        while changed:
+            changed = False
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Assign) and names_target(n.value, tn) and not subfolder(n.value, lit_vars(fn)):
+                    for tg in n.targets:
+                        for x in ast.walk(tg):
+                            if isinstance(x, ast.Name) and x.id not in tn:
+                                tn.add(x.id)
+                                changed = True
+        return tn
+
+    # import aliases anywhere in tools/gates: `import subprocess as sp` (sp -> subprocess), `from os
+    # import walk` (walk -> os.walk), `from os import walk as w` (w -> os.walk)
+    aliases = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                aliases[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+            for a in n.names:
+                aliases[a.asname or a.name] = n.module + "." + a.name
+
+    def dotted(f):
+        """The dotted name a call's function resolves to through the import aliases, or None."""
+        parts = []
+        while isinstance(f, ast.Attribute):
+            parts.append(f.attr)
+            f = f.value
+        if not isinstance(f, ast.Name):
+            return None
+        parts.append(aliases.get(f.id, f.id))
+        return ".".join(reversed(parts))
+
+    def whole_target_call(fn):
+        """fn gives the target itself (not a named subfolder), positionally or by keyword (top=,
+        root_dir=, cwd=, ...), to a call of os, glob, pathlib, shutil, tarfile, zipfile or
+        subprocess (however imported; os.path's name functions and os.stat-like calls aside), or
+        to an archive's .add/.write: a read of every file of it."""
+        tn, lv = target_names(fn), lit_vars(fn)
+        for n in ast.walk(fn):
+            if not isinstance(n, ast.Call):
+                continue
+            args = list(n.args) + [k.value for k in n.keywords]
+            if not any(names_target(a, tn) and not subfolder(a, lv) for a in args):
+                continue
+            d = dotted(n.func) or ""
+            mod = d.split(".")[0]
+            if mod in ("os", "glob", "pathlib", "shutil", "tarfile", "zipfile", "subprocess") \
+                    and not d.startswith("os.path.") and d not in WHOLE_TARGET_SAFE:
+                return True
+            if isinstance(n.func, ast.Attribute) and n.func.attr in ("add", "write") and n.args \
+                    and names_target(n.args[0], tn) and not subfolder(n.args[0], lv) and archive(fn, n.func.value):
+                return True
+        return False
+
+    def archive(fn, recv):
+        """recv is an archive object: a tarfile/zipfile call, or a name fn binds to one (`t =
+        tarfile.open(...)`, `with zipfile.ZipFile(...) as z`)."""
+        def is_arc(e):
+            return isinstance(e, ast.Call) and (dotted(e.func) or "").split(".")[0] in ("tarfile", "zipfile")
+        if is_arc(recv):
+            return True
+        if not isinstance(recv, ast.Name):
+            return False
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Assign) and is_arc(n.value) and any(
+                    isinstance(t, ast.Name) and t.id == recv.id for t in n.targets):
+                return True
+            if isinstance(n, ast.withitem) and is_arc(n.context_expr) and isinstance(n.optional_vars, ast.Name) \
+                    and n.optional_vars.id == recv.id:
+                return True
+        return False
+
+    def walks(fn):
+        """fn walks the whole target: files_of(...), os.walk/os.scandir/os.listdir of an expression
+        that holds target or a local assigned from it (`os.walk(os.path.abspath(target))`,
+        `os.walk(str(target))`, `root = target; os.walk(root)`; not os.path.join(target, '<sub>')),
+        glob.glob/iglob of a pattern built from it, or a pathlib walk (`.rglob(...)`, `.iterdir()`,
+        `.walk()`, `.glob('**...')`)."""
+        tn, lv = target_names(fn), lit_vars(fn)
+        if whole_target_call(fn):
+            return True
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call):
+                f = n.func
+                if isinstance(f, ast.Name) and f.id == EVERY_FILE:
+                    return True
+                if (isinstance(f, ast.Attribute) and f.attr in ("walk", "scandir", "listdir")
+                        and isinstance(f.value, ast.Name) and f.value.id == "os" and n.args
+                        and names_target(n.args[0], tn) and not subfolder(n.args[0], lv)):
+                    return True
+                if (isinstance(f, ast.Attribute) and f.attr in ("glob", "iglob") and isinstance(f.value, ast.Name)
+                        and f.value.id == "glob" and n.args and names_target(n.args[0], tn)):
+                    return True
+                if isinstance(f, ast.Attribute) and f.attr in ("rglob", "iterdir") and not (
+                        isinstance(f.value, ast.Name) and f.value.id in ("glob", "os")):
+                    return True
+                if (isinstance(f, ast.Attribute) and f.attr in ("walk", "glob") and names_target(f.value, tn)
+                        and not (isinstance(f.value, ast.Name) and f.value.id in ("glob", "os"))):
+                    return True
+        return False
+
+    def runs_on_target(fn):
+        """fn starts a process given the target (subprocess.*, os.system, os.popen, os.exec*/spawn*):
+        `grep -r ... target` reads every file of it."""
+        tn = target_names(fn)
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name):
+                mod, attr = n.func.value.id, n.func.attr
+                if (mod == "subprocess" or (mod == "os" and (attr in ("system", "popen") or attr.startswith(("exec", "spawn"))))) \
+                        and any(names_target(a, tn) for a in list(n.args) + [k.value for k in n.keywords]):
+                    return True
+        return False
+
+    def opens(fn):
+        """fn reads file contents: open(), io.open, codecs.open, os.open, a Path's read_text,
+        read_bytes or open."""
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call):
+                f = n.func
+                if isinstance(f, ast.Name) and f.id == "open":
+                    return True
+                if isinstance(f, ast.Attribute) and f.attr in ("read_text", "read_bytes"):
+                    return True
+                if isinstance(f, ast.Attribute) and f.attr == "open":
+                    return True
+        return False
+
+    # a module-level function called with the target (or an expression holding it, not a named
+    # subfolder) in some position treats that parameter as the target (`_walk_all(target)` with
+    # `def _walk_all(d)`): bind them to a fixed point
+    changed = True
+    while changed:
+        changed = False
+        for fname, fn in funcs.items():
+            tn, lv = target_names(fn), lit_vars(fn)
+            for n in ast.walk(fn):
+                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in funcs):
+                    continue
+                callee = funcs[n.func.id]
+                params = [a.arg for a in callee.args.args]
+                for i, a in enumerate(n.args):
+                    if i < len(params) and names_target(a, tn) and not subfolder(a, lv) \
+                            and params[i] not in bound.get(callee.name, set()):
+                        bound.setdefault(callee.name, set()).add(params[i])
+                        changed = True
+                for k in n.keywords:
+                    if k.arg in params and names_target(k.value, tn) and not subfolder(k.value, lv) \
+                            and k.arg not in bound.get(callee.name, set()):
+                        bound.setdefault(callee.name, set()).add(k.arg)
+                        changed = True
+
+    def copies_target(fn):
+        """fn copies or archives the whole target (copytree, make_archive, however shutil is reached):
+        every file of it is read."""
+        tn = target_names(fn)
+        for n in ast.walk(fn):
+            f = n.func if isinstance(n, ast.Call) else None
+            if (isinstance(f, (ast.Attribute, ast.Name)) and (f.attr if isinstance(f, ast.Attribute) else f.id)
+                    in ("copytree", "make_archive")
+                    and any(names_target(a, tn) for a in list(n.args) + [k.value for k in n.keywords])):
+                return True
+        return False
+
+    runs = {}
+    for g, fn in text_gates:
+        runs.setdefault(g, []).append(fn)
+    for g in inline:
+        runs.setdefault(g, []).extend(n for n in loop_names.get(g, []) if n not in runs.get(g, []))
+    header = {}
+    for i in header_ids:
+        for g in HEADER_IDS.get(i, ()):
+            header.setdefault(g, []).append(i)
+    gates = []
+    for g in only:
+        strings, reached = reach(runs.get(g, []))
+        strings |= loop_strings.get(g, set())
+        named = any(HELPER_PATH.search(s) for s in strings)
+        # a gate whose own functions walk the whole target and open what they find reads every
+        # file of it, plugin/helper/ included (launcher_hits' files_of() loop); a walk that only
+        # looks at names (npm_paths) is not a read
+        fns = [funcs[n] for n in reached if n in funcs]
+        if (any(walks(f) for f in fns) and any(opens(f) for f in fns)) or any(runs_on_target(f) for f in fns) \
+                or any(copies_target(f) for f in fns):
+            every_file.add(g)
+        perl = named or g in every_file
+        paths = sorted(s for s in strings if PATH_LIKE.match(s))
+        gids = list(ids.get(g, []))
+        gids += [i for i in header.get(g, []) if i not in gids]
+        gates.append({"name": g, "ids": gids, "perl_source": perl, "functions": runs.get(g, []),
+                      "every_file": g in every_file, "names_helper_path": named,
+                      "patterns": patterns(reached) if named else [],
+                      "paths": paths, "documented": g in documented})
+    return {"only": only, "header_ids": header_ids, "text_gates": sorted({g for g, _ in text_gates}),
+            "inline": inline, "gates": gates}
+
+
+def _fold(e):
+    """The string a constant expression gives: 'a' + 'b', an f-string of constants, or None."""
+    if isinstance(e, ast.Constant) and isinstance(e.value, str):
+        return e.value
+    if isinstance(e, ast.BinOp) and isinstance(e.op, ast.Add):
+        a, b = _fold(e.left), _fold(e.right)
+        return a + b if a is not None and b is not None else None
+    if isinstance(e, ast.JoinedStr):
+        parts = [_fold(v) for v in e.values]
+        return "".join(parts) if all(p is not None for p in parts) else None
+    return None
+
+
+def _const_words(e, consts):
+    """The string keys or elements of a module-level dict, list, tuple or set constant that e
+    iterates (`ASSET_BYTES`, `.items()`, `.keys()`, `sorted(...)`), or None."""
+    while isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id in ("sorted", "list", "tuple") and e.args:
+        e = e.args[0]
+    if isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr in ("items", "keys"):
+        e = e.func.value
+    if isinstance(e, ast.Name) and e.id in consts:
+        v = consts[e.id]
+        elts = v.keys if isinstance(v, ast.Dict) else v.elts if isinstance(v, (ast.List, ast.Tuple, ast.Set)) else None
+        if elts is not None and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in elts):
+            return [x.value for x in elts]
+    if isinstance(e, (ast.List, ast.Tuple)) and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in e.elts):
+        return [x.value for x in e.elts]
+    return None
+
+
+def _joined_paths(fn, consts):
+    """`<folder>/<name>` for each os.path.join(..., '<folder>', <var>) in fn whose <var> is a loop
+    variable over a constant's keys or elements (asset-bytes: assets/ + each ASSET_BYTES key)."""
+    loopv = {}
+    for n in ast.walk(fn):
+        if isinstance(n, (ast.For, ast.comprehension)):
+            words = _const_words(n.iter, consts)
+            if words is None:
+                continue
+            tg = n.target.elts[0] if isinstance(n.target, ast.Tuple) and n.target.elts else n.target
+            if isinstance(tg, ast.Name):
+                loopv[tg.id] = words
+    out = set()
+    for n in ast.walk(fn):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "join"
+                and len(n.args) >= 2):
+            for a, b in zip(n.args, n.args[1:]):
+                folder = _fold(a)
+                if folder and isinstance(b, ast.Name) and b.id in loopv:
+                    for w in loopv[b.id]:
+                        out.add(folder.strip("/") + "/" + w)
+    return out
+
+
+def _docstring_node(fn):
+    if fn.body and isinstance(fn.body[0], ast.Expr) and isinstance(fn.body[0].value, ast.Constant) \
+            and isinstance(fn.body[0].value.value, str):
+        return fn.body[0].value
+    return None
+
+
+# ---------------------------------------------------------------- gates.md
+
+def split_row(line):
+    if not (line.startswith("|") and line.rstrip().endswith("|")):
+        return None
+    return [c.strip() for c in line.strip()[1:-1].split("|")]
+
+
+def read_plan(text):
+    """(prefix lines, header index, rows as (cells, line), suffix lines) of gates.md."""
+    lines = text.split("\n")
+    head = "| " + " | ".join(COLUMNS) + " |"
+    if head not in lines:
+        raise Fail("{}: no table header line {!r}".format(CONTRACT, head))
+    h = lines.index(head)
+    if h + 1 >= len(lines) or not re.fullmatch(r"\|(?:\s*:?-+:?\s*\|)+", lines[h + 1].strip()):
+        raise Fail("{}: no separator line after the table header".format(CONTRACT))
+    rows, i = [], h + 2
+    while i < len(lines) and lines[i].startswith("|"):
+        rows.append((split_row(lines[i]), lines[i]))
+        i += 1
+    return lines[:h + 2], rows, lines[i:]
+
+
+def gate_of(cell):
+    m = re.fullmatch(r"`([a-z][a-z0-9-]*)`", cell or "")
+    return m.group(1) if m else None
+
+
+def render(text, info):
+    """gates.md in --write form: the derived cells and the count line from tools/gates."""
+    prefix, rows, suffix = read_plan(text)
+    hand = {}
+    for cells, _line in rows:
+        if cells and len(cells) == len(COLUMNS) and gate_of(cells[0]):
+            hand[gate_of(cells[0])] = dict(zip(COLUMNS, cells))
+    out = []
+    for g in info["gates"]:
+        old = hand.get(g["name"], {})
+        cell = {"Gate": "`{}`".format(g["name"]), "Test ids": ", ".join(g["ids"]) or NONE_IDS,
+                "Perl source": "yes" if g["perl_source"] else "no"}
+        for c in HAND:
+            cell[c] = old.get(c) or TODO
+        out.append("| " + " | ".join(cell[c] for c in COLUMNS) + " |")
+    n = len(info["gates"])
+    pre = "\n".join(prefix)
+    pre = COUNT_LINE.sub(lambda m: re.sub(r"^Gates: \d+", "Gates: {}".format(n), m.group(0)), pre, count=1)
+    return "\n".join([pre] + out + render_patterns(suffix, info))
+
+
+def code(s):
+    """s as one markdown code span."""
+    fence = "`" * (max((len(r) for r in re.findall(r"`+", s)), default=0) + 1)
+    pad = " " if s.startswith("`") or s.endswith("`") else ""
+    return fence + pad + s + pad + fence
+
+
+def pattern_lines(info):
+    return ["- `{}` `{}`: {}".format(g["name"], label, code(pat))
+            for g in info["gates"] for label, pat in g["patterns"]]
+
+
+PATTERN_LINE = re.compile(r"^- `([a-z][a-z0-9-]*)` `([A-Za-z_][\w\[\]]*)`: (.*)$")
+
+
+def patterns_section(lines):
+    """(start, end) line indexes of the `## Patterns` section's body, or None."""
+    for i, ln in enumerate(lines):
+        if ln.startswith(PATTERNS_HEAD):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("## "):
+                j += 1
+            return i + 1, j
+    return None
+
+
+def render_patterns(suffix, info):
+    """suffix with the Patterns section's `- ` lines replaced by the derived ones."""
+    span = patterns_section(suffix)
+    if span is None:
+        return suffix
+    a, b = span
+    body = suffix[a:b]
+    keep = [ln for ln in body if not ln.startswith("- `")]
+    at = next((k for k, ln in enumerate(body) if ln.startswith("- `")), None)
+    if at is None:   # after the intro, one blank line, the list, one blank line
+        at = len(keep)
+        while at > 0 and keep[at - 1] == "":
+            at -= 1
+        return (suffix[:a] + keep[:at] + ([""] if at > 0 else []) + pattern_lines(info)
+                + ([""] if b < len(suffix) or keep[at:] else []) + suffix[b:])
+    at = sum(1 for ln in body[:at] if not ln.startswith("- `"))
+    return suffix[:a] + keep[:at] + pattern_lines(info) + keep[at:] + suffix[b:]
+
+
+def r0b_list(suffix):
+    """The gate names of the `## R0b` section's numbered list, in order (None: no section)."""
+    on, names = False, None
+    for ln in suffix:
+        if re.match(r"^## R0b\b", ln):
+            on, names = True, []
+            continue
+        if on and ln.startswith("## "):
+            break
+        if on:
+            m = re.match(r"^\d+\. `([a-z][a-z0-9-]*)`", ln)
+            if m:
+                names.append(m.group(1))
+    return names
+
+
+def rounds_of(cell):
+    return ROUND_TOKEN.findall(re.sub(r"\([^)]*\)", "", cell))
+
+
+# ---------------------------------------------------------------- check
+
+def check(root, out):
+    problems = []
+    bad = lambda s: problems.append(s)
+    info = read_gates(root)
+    only = info["only"]
+    if len(set(only)) != len(only):
+        bad("GATES DOC --only lists a gate twice: {}".format(sorted({g for g in only if only.count(g) > 1})))
+    implemented = set(info["text_gates"]) | set(info["inline"])
+    for g in only:
+        if g not in implemented:
+            bad("GATES DOC {}: in the --only list, but tools/gates runs no such gate".format(g))
+    for g in sorted(implemented - set(only)):
+        bad("GATES DOC {}: tools/gates runs it, but the --only list does not name it".format(g))
+    for i in info["header_ids"]:
+        if i not in HEADER_IDS:
+            bad("IDS HEADER {}: on tools/gates' first usage line; map it to its gates in HEADER_IDS "
+                "in tools/contract-gates".format(i))
+    for i in sorted(set(HEADER_IDS) - set(info["header_ids"])):
+        bad("IDS HEADER {}: in HEADER_IDS, but not on tools/gates' first usage line".format(i))
+    for i, gs in sorted(HEADER_IDS.items()):
+        for g in gs:
+            if g not in only:
+                bad("IDS HEADER {}: HEADER_IDS maps it to {}, which is not in the --only list".format(i, g))
+    for g in info["gates"]:
+        if not g["documented"]:
+            bad("GATES DOC {}: no entry in tools/gates' gate list".format(g["name"]))
+
+    path = os.path.join(root, *CONTRACT.split("/"))
+    with open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    prefix, rows, suffix = read_plan(text)
+    table = []
+    for cells, line in rows:
+        if cells is None or len(cells) != len(COLUMNS):
+            bad("ROW {!r}: {} cells, want {}".format(line[:60], len(cells or []), len(COLUMNS)))
+            continue
+        g = gate_of(cells[0])
+        if g is None:
+            bad("ROW {!r}: the Gate cell is not a backticked gate name".format(line[:60]))
+            continue
+        table.append((g, dict(zip(COLUMNS, cells))))
+    names = [g for g, _ in table]
+    for g in only:
+        if g not in names:
+            bad("GATE MISSING {}: in tools/gates --only, no row in {}".format(g, CONTRACT))
+    for g in names:
+        if g not in only:
+            bad("GATE EXTRA {}: a row in {}, not in tools/gates --only".format(g, CONTRACT))
+    for g in sorted({g for g in names if names.count(g) > 1}):
+        bad("GATE TWICE {}: {} rows".format(g, names.count(g)))
+    common = [g for g in names if g in only]
+    if common != [g for g in only if g in names]:
+        bad("GATE ORDER: the rows are not in tools/gates --only order")
+    cm = COUNT_LINE.search("\n".join(prefix))
+    if not cm:
+        bad("COUNT {}: no `Gates: N` line before the table".format(CONTRACT))
+    elif int(re.match(r"Gates: (\d+)", cm.group(0)).group(1)) != len(only):
+        bad("COUNT {}: says {}, tools/gates --only has {}".format(CONTRACT, cm.group(0), len(only)))
+
+    by = {g["name"]: g for g in info["gates"]}
+    r0b = []
+    for g, c in table:
+        if g not in by:
+            continue
+        want = by[g]
+        for col in COLUMNS:
+            if not c[col]:
+                bad("CELL {} {}: empty".format(g, col))
+            elif re.search(r"\bTODO\b", c[col]):
+                bad("CELL {} {}: TODO".format(g, col))
+        if c["Perl source"] != ("yes" if want["perl_source"] else "no"):
+            bad("PERL SOURCE {}: the table says {!r}, tools/gates {} helper source".format(
+                g, c["Perl source"], "reads" if want["perl_source"] else "does not read"))
+        ids = [] if c["Test ids"] == NONE_IDS else [x.strip() for x in c["Test ids"].split(",")]
+        if ids != want["ids"]:
+            bad("IDS {}: the table says {}, tools/gates' gate list {}".format(g, ids or NONE_IDS, want["ids"] or NONE_IDS))
+        for p in want["paths"]:
+            if p not in c["Reads"]:
+                bad("READS {}: tools/gates reads {}, the Reads cell does not name it".format(g, p))
+        toks = rounds_of(c["Round"])
+        unknown = [t for t in toks if t not in ROUNDS]
+        if not toks or unknown:
+            bad("ROUND {}: {!r} (want tokens of {})".format(g, c["Round"], ", ".join(ROUNDS)))
+        if want["perl_source"]:
+            if toks == ["none"]:
+                bad("ROUND {}: it reads Perl source, so it needs a round or `retired`, not `none`".format(g))
+            for col in NATIVE:
+                if c[col].lower().startswith("unchanged"):
+                    bad("NATIVE {} {}: it reads Perl source, so `unchanged` is no successor".format(g, col))
+        if "R0b" in toks:
+            r0b.append(g)
+    listed = r0b_list(suffix)
+    if listed is None:
+        bad("R0B {}: no `## R0b` section".format(CONTRACT))
+    else:
+        if sorted(listed) != sorted(r0b) or len(set(listed)) != len(listed):
+            bad("R0B the `## R0b` list {} differs from the rows whose Round holds R0b {}".format(listed, r0b))
+        if not listed or listed[0] != R0B_FIRST:
+            bad("R0B the `## R0b` list does not start with `{}`".format(R0B_FIRST))
+    span = patterns_section(suffix)
+    if span is None:
+        bad("PATTERNS {}: no `{}` section".format(CONTRACT, PATTERNS_HEAD))
+    else:
+        have = {}
+        for ln in suffix[span[0]:span[1]]:
+            m = PATTERN_LINE.match(ln)
+            if m:
+                have[(m.group(1), m.group(2))] = m.group(3)
+            elif ln.startswith("- `"):
+                bad("PATTERN line {!r}: not `- `<gate>` `<NAME>`: <pattern>`".format(ln[:60]))
+        want = {}
+        for g in info["gates"]:
+            for label, pat in g["patterns"]:
+                want[(g["name"], label)] = code(pat)
+        for k in want:
+            if k not in have:
+                bad("PATTERN MISSING {} {}: tools/gates has {}".format(k[0], k[1], want[k]))
+            elif have[k] != want[k]:
+                bad("PATTERN {} {}: tools/gates has {}, {} has {}".format(k[0], k[1], want[k], CONTRACT, have[k]))
+        for k in have:
+            if k not in want:
+                bad("PATTERN EXTRA {} {}: not a pattern of that gate in tools/gates".format(k[0], k[1]))
+    if not problems:
+        try:
+            fresh = render(text, info)
+        except Fail as e:
+            fresh = None
+            bad(str(e))
+        if fresh is not None and fresh != text:
+            bad("STALE {}: not in --write form (run tools/contract-gates --write)".format(CONTRACT))
+    for p in problems:
+        print(p, file=out)
+    perl = [g["name"] for g in info["gates"] if g["perl_source"]]
+    print("CONTRACT-GATES: {} ({} gates, {} read Perl source: {}; R0b: {})".format(
+        "FAIL" if problems else "PASS", len(only), len(perl), ", ".join(perl) or "none",
+        ", ".join(listed or []) or "none"), file=out)
+    return 1 if problems else 0
+
+
+def main(argv, root=REPO, out=sys.stdout):
+    if len(argv) != 1 or argv[0] not in ("--check", "--write", "--extract"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        if argv[0] == "--extract":
+            print(json.dumps(read_gates(root), indent=2), file=out)
+            return 0
+        if argv[0] == "--write":
+            path = os.path.join(root, *CONTRACT.split("/"))
+            with open(path, encoding="utf-8", newline="") as f:
+                text = f.read()
+            fresh = render(text, read_gates(root))
+            if fresh != text:
+                with open(path, "w", encoding="utf-8", newline="") as f:
+                    f.write(fresh)
+                print("WROTE " + CONTRACT, file=out)
+            else:
+                print("UNCHANGED " + CONTRACT, file=out)
+            return 0
+        return check(root, out)
+    except (Fail, OSError, SyntaxError) as e:
+        print("CONTRACT-GATES: FAIL ({})".format(e), file=out)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

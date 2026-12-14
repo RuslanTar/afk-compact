@@ -1,0 +1,888 @@
+"""Tests of tools/contract-env (the environment contract): the branch passes, --write is a no-op on it, the scan finds
+what the acceptance names, and each planted fault in a temp copy of the parts the tool reads makes
+--check exit 1 with its line."""
+import importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+TOOL = os.path.join(REPO, "tools", "contract-env")
+# what the tool reads: the helper, the mod, the hooks and skills, plugin.json, the shim and the
+# recorder, the cases, the contract, itself
+PARTS = ("plugin/helper", "plugin/hooks", "plugin/skills", "plugin/.claude-plugin/plugin.json", "src/launcher.tmpl",
+         "src/recorder.pl", "tests/helper", "tests/fixtures", "tests/launcher", "tests/contract", "tools/contract-env",
+         "brand.json")
+
+
+def load_tool():
+    loader = importlib.machinery.SourceFileLoader("contract_env", TOOL)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("contract_env", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+CE = load_tool()
+# the plugin's name (brand.json): BT-02 runs these tests in a copy renamed to another one; the
+# restart launcher's variable is made from it (tools/build launch_env)
+BRAND = CE.contract_cite.brand_name(REPO)
+LAUNCH_ENV = BRAND.upper().replace("-", "_") + "_LAUNCH"
+
+
+def run(argv, root):
+    out = io.StringIO()
+    code = CE.main(argv, root=root, out=out)
+    return code, out.getvalue()
+
+
+def contract():
+    """env.json as the tool reads it: its brand tokens filled from brand.json."""
+    return CE.load(CE.Tree(REPO))[1]
+
+
+
+def line_of(rel, needle):
+    """The line number in the checkout's rel of the one line that holds needle (the launcher's
+    sites move with every edit above them: a test names its site by content, not by number)."""
+    with open(os.path.join(REPO, rel), encoding="utf-8") as f:
+        hits = [i for i, ln in enumerate(f.read().split("\n"), 1) if needle in ln]
+    if len(hits) != 1:
+        raise AssertionError("{} holds {!r} on {} lines".format(rel, needle, len(hits)))
+    return hits[0]
+
+class Branch(unittest.TestCase):
+    def test_check_passes(self):
+        code, out = run(["--check"], REPO)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^CONTRACT-ENV: PASS \(\d+ variables, \d+ families, \d+ sites; seams: \d+ test-only, ")
+
+    def test_cli_exit_codes(self):
+        r = subprocess.run([sys.executable, "-B", TOOL, "--check"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = subprocess.run([sys.executable, "-B", TOOL, "--bogus"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+    def test_write_is_a_no_op(self):
+        tmp = tempfile.mkdtemp(prefix="contract-env-")
+        self.addCleanup(shutil.rmtree, tmp)
+        d = copy_parts(tmp)
+        before = read(d, CE.CONTRACT)
+        code, out = run(["--write"], d)
+        self.assertEqual(code, 0, out)
+        self.assertIn("is current", out)
+        self.assertEqual(read(d, CE.CONTRACT), before)
+
+    def test_header_holds_the_scan_patterns(self):
+        doc = contract()
+        self.assertEqual(doc["scan"], CE.SCAN)
+        for s in CE.SCAN:
+            for v in s["patterns"].values():
+                re.compile(v)
+
+    def test_acceptance_names_are_found(self):
+        """The three acceptance patterns ($ENV{} in Perl, $.env.get() in the mod, ${VAR in the
+        launcher) find these, and env.json lists each one."""
+        st = CE.extract(CE.Tree(REPO))
+        names = {s["name"] for s in st["sites"] if "name" in s}
+        for want in ("HOME", "TMPDIR", "PATH", "USER", "LOGNAME", "CLAUDE_PLUGIN_ROOT", "CLAUDE_CONFIG_DIR",
+                     "CLAUDE_PLUGIN_DATA", "CLAUDE_CODE_EXECPATH", "STORE_TEST_MODE", "STORE_TEST_NOW",
+                     "STORE_TEST_CLAUDE_PID", "STORE_HELPER", "STORE_NATIVE_SUBS", "STORE_TEST_UNAME",
+                     "PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432", "PERL5LIB", "PERLLIB", "STORE_RECORD_DIR",
+                     "CLAUDE_PLUGIN_OPTION_LOG_DIR", "CLAUDE_PLUGIN_OPTION_HANDOFF_ROOT", "LC_ALL"):
+            self.assertIn(want, names)
+        mod = {s["name"] for s in st["sites"] if s["part"] == "mod" and "name" in s}
+        # HOME, and the Windows reads of the mod's platform code (W-MOD-1, W-MOD-3; dormant until RW); since the 0.1.11 merge
+        # also the idle hint's, the restart route's and the state root's reads; since the 0.1.17 merge
+        # STORE_TEST_MODE too (deps.ts's test stage)
+        self.assertEqual(mod, {"HOME", "OS", "CLAUDE_CODE_GIT_BASH_PATH", "USERPROFILE", LAUNCH_ENV,
+                               "CLAUDE_BG_BACKEND", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS",
+                               "CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL", "CLAUDE_CODE_PROMPT_CACHE_TTL",
+                               "CLAUDE_CODE_RATE_LIMIT_TIER", "CLAUDE_CODE_SESSION_KIND", "CLAUDE_CODE_SUBSCRIPTION_TYPE",
+                               "CLAUDE_CONFIG_DIR", "CLAUDE_JOB_DIR", "DISABLE_AUTO_COMPACT", "DISABLE_COMPACT",
+                               "DISABLE_PROMPT_CACHING", "DISABLE_PROMPT_CACHING_FABLE", "DISABLE_PROMPT_CACHING_HAIKU",
+                               "DISABLE_PROMPT_CACHING_MYTHOS", "DISABLE_PROMPT_CACHING_OPUS",
+                               "DISABLE_PROMPT_CACHING_SONNET", "ENABLE_PROMPT_CACHING_1H", "FORCE_PROMPT_CACHING_5M",
+                               "STORE_TEST_IDLE_CACHE_S", "STORE_TEST_MODE", "TZ", "XDG_STATE_HOME"})
+        fams = {s["family"] for s in st["sites"] if "family" in s}
+        self.assertEqual(fams, {"CLAUDE_PLUGIN_OPTION_"})
+        vs = contract()["vars"]
+        self.assertEqual(sorted(n for n in names if n not in vs), [])
+        for n in ("TZ", "LC_ALL", "PERL5OPT", "PERL_UNICODE", "PERLIO", "PERL5DB"):
+            self.assertIn(n, vs)
+
+    def test_seams_list(self):
+        doc = contract()
+        seams = doc["seams"]
+        self.assertEqual(seams["switch"], "STORE_TEST_MODE")
+        for n in ("STORE_TEST_NOW", "STORE_TEST_CLAUDE_PID", "STORE_TEST_TRACE", "STORE_TEST_UNAME", "STORE_NATIVE_SUBS",
+                  "STORE_RECORD_DIR"):
+            self.assertIn(n, seams["test_only"])
+            self.assertTrue(doc["vars"][n]["seam"]["form"])
+        self.assertIn("STORE_HELPER", seams["partly"])
+        # STORE_TEST_RACE_TMP (0.1.17): HT-PR-04's own race helper reads it, no part of the plugin
+        self.assertEqual(seams["unread"], ["STORE_TEST_HOSTNAME", "STORE_TEST_NATIVE_DO", "STORE_TEST_RACE_TMP",
+                                           "STORE_TEST_SIG"])
+        # 0.1.11 read STORE_TEST_IDLE_CACHE_S outside test mode (the mod and status); 0.1.17 gates both
+        # reads on the test stage, so it is test-only and nothing is ungated
+        self.assertEqual(seams["ungated"], [])
+        for n, e in doc["vars"].items():
+            if n.startswith("STORE_TEST_") and n != "STORE_TEST_MODE":
+                self.assertIs(e["test_only"], n not in seams["ungated"], n)
+
+    def test_sh_blank(self):
+        got = CE.sh_blank(["a='${HOME}' b=$X # ${PATH}", "c=${#} d=${1#x} e=\"#$Y\"", "f='x", "${Z}' g=$W"])
+        self.assertNotIn("HOME", got[0])
+        self.assertIn("$X", got[0])
+        self.assertNotIn("PATH", got[0])
+        self.assertIn("${1#x}", got[1])
+        self.assertIn("$Y", got[1])
+        self.assertNotIn("Z", got[3])
+        self.assertIn("$W", got[3])
+
+
+def read(d, rel):
+    with open(os.path.join(d, *rel.split("/")), encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def write(d, rel, text):
+    with open(os.path.join(d, *rel.split("/")), "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def copy_parts(tmp):
+    d = os.path.join(tmp, "repo")
+    for rel in PARTS:
+        s = os.path.join(REPO, *rel.split("/"))
+        t = os.path.join(d, *rel.split("/"))
+        os.makedirs(os.path.dirname(t), exist_ok=True)
+        if os.path.isdir(s):
+            shutil.copytree(s, t, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy2(s, t)
+    return d
+
+
+class Planted(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="contract-env-")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.d = copy_parts(self.tmp)
+
+    def edit(self, rel, old, new):
+        t = read(self.d, rel)
+        self.assertIn(old, t, "probe text not in " + rel)
+        write(self.d, rel, t.replace(old, new, 1))
+
+    def append(self, rel, text):
+        write(self.d, rel, read(self.d, rel) + text)
+
+    def edit_doc(self, fn):
+        doc = json.loads(read(self.d, CE.CONTRACT))
+        fn(doc)
+        write(self.d, CE.CONTRACT, CE.dump(doc) + "\n")
+
+    def fails_with(self, *patterns):
+        code, out = run(["--check"], self.d)
+        self.assertEqual(code, 1, out)
+        for p in patterns:
+            self.assertRegex(out, "(?m)" + p, out)
+        self.assertRegex(out, r"(?m)^CONTRACT-ENV: FAIL \(")
+        return out
+
+    def test_clean_copy_passes(self):
+        code, out = run(["--check"], self.d)
+        self.assertEqual(code, 0, out)
+
+    def test_brand_tokens(self):
+        """BT-02's renamed copy: env.json names the launcher's variable by the brand token
+        (contract_cite BRAND), the tool fills it from brand.json, and the --write form writes the
+        scan's name as the token; a literal name fails, and so does a name made from the brand that
+        the code does not read"""
+        text = read(self.d, CE.CONTRACT)
+        self.assertIn('    "{{BRAND}}_LAUNCH": {\n', text)
+        self.assertIn("\"anchor\": \"$.env.get('{{BRAND}}_LAUNCH')\"", text)
+        self.assertNotRegex(text, "(?i)(?<![A-Za-z0-9])" + re.escape(BRAND) + "(?![A-Za-z0-9])")
+        code, out = run(["--write"], self.d)
+        self.assertEqual((code, out.strip()), (0, "CONTRACT-ENV: {} is current".format(CE.CONTRACT)))
+        # a hand-written field (a dynamic site's names) and a scanned one (a site's anchor)
+        self.edit(CE.CONTRACT, '"names": ["{{BRAND}}_LAUNCH"]', '"names": ["' + LAUNCH_ENV + '"]')
+        self.fails_with(r"^BRAND tests/contract/env\.json:\d+: `" + re.escape(LAUNCH_ENV.rsplit("_", 1)[0]) +
+                        r"` names the plugin \(brand\.json's name\) literally: ")
+        self.setUp()
+        self.edit(CE.CONTRACT, "$.env.get('{{BRAND}}_LAUNCH')", "$.env.get('" + LAUNCH_ENV + "')")
+        self.fails_with(r"^BRAND tests/contract/env\.json:\d+: ", r"^STALE tests/contract/env\.json: not in --write form")
+        code, out = run(["--write"], self.d)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(self.d, CE.CONTRACT), text)
+        self.edit(CE.CONTRACT, '    "{{BRAND}}_LAUNCH": {\n', '    "{{BRAND}}_LAUNCHED": {\n')
+        self.fails_with(r"^VAR MISSING " + re.escape(LAUNCH_ENV) + r": read at plugin/hooks/lib/launch\.gen\.ts:9, ",
+                        r"^VAR UNUSED " + re.escape(LAUNCH_ENV) + r"ED: ")
+        # brand.json renamed with no build: the code reads the built name, not the filled one
+        self.setUp()
+        bj = json.loads(read(self.d, "brand.json"))
+        bj["name"] = "other-name"
+        write(self.d, "brand.json", json.dumps(bj))
+        self.fails_with(r"^VAR MISSING " + re.escape(LAUNCH_ENV) + r": ", r"^VAR UNUSED OTHER_NAME_LAUNCH: ")
+
+    def test_prose_citations_are_held(self):
+        """CITE over env.json's prose: a stale citation fails, and so does a cites entry whose
+        line moved"""
+        def stale(doc):
+            v = doc["vars"]["LC_ALL"]
+            v["meaning"] = v["meaning"].replace("skills/core.pm:176", "skills/core.pm:166")
+        self.edit_doc(stale)
+        self.fails_with(r"^CITE vars\.LC_ALL meaning: skills/core\.pm:166 is held by no \{src, anchor\} pair, "
+                        r"checked citation or `cites` entry of vars\.LC_ALL ",
+                        r"^CITE UNUSED vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:176: ")
+        self.setUp()
+        self.edit("plugin/helper/lib/skills/core.pm", "sub lstart {\n", "# planted\nsub lstart {\n")
+        self.fails_with(r"^CITE vars\.LC_ALL cites plugin/helper/lib/skills/core\.pm:176: lines 176 hold none of ")
+
+    def test_a_stray_top_level_key_fails(self):
+        """Review: a stray top-level key (`seams.switch`, a map unit's text written back under
+        its unit name) passed every check"""
+        self.edit_doc(lambda doc: doc.update({"seams.switch": "STORE_TEST_MODE"}))
+        self.fails_with(r"^TOP seams\.switch: no top-level key of env\.json ")
+
+    def test_new_perl_read(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return $ENV{'PLANTED_VAR'} }\n")
+        self.fails_with(r"^VAR MISSING PLANTED_VAR: read at plugin/helper/lib/util\.pm:\d+, not in env\.json$",
+                        r"^STALE tests/contract/env\.json")
+
+    def test_new_slice_and_accessor_reads(self):
+        self.append("plugin/helper/lib/skills/export.pm", "\nsub _p { return (@ENV{qw(PLANTED_A)}, skills::util::env('PLANTED_B')) }\n")
+        self.fails_with(r"^VAR MISSING PLANTED_A: ", r"^VAR MISSING PLANTED_B: ")
+
+    def test_main_env_and_length_forms(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return ($::ENV{PLANTED_COLON}, $main::ENV {PLANTED_MAIN}) }\n")
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\n[ ${#PLANTED_LEN} -gt 0 ] || :\n")
+        self.edit("plugin/hooks/hooks.json", "${CLAUDE_PLUGIN_ROOT}", "$PLANTED_HOOK${CLAUDE_PLUGIN_ROOT}")
+        self.fails_with(r"^VAR MISSING PLANTED_COLON: ", r"^VAR MISSING PLANTED_MAIN: ", r"^VAR MISSING PLANTED_LEN: ",
+                        r"^VAR MISSING PLANTED_HOOK: read at plugin/hooks/hooks\.json:\d+")
+
+    def test_new_launcher_read(self):
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\n[ -z \"${PLANTED_SHIM-}\" ] || :\n")
+        self.fails_with(r"^VAR MISSING PLANTED_SHIM: read at src/launcher\.tmpl:\d+, not in env\.json$")
+
+    def test_new_mod_read(self):
+        self.edit("plugin/hooks/lib/deps.ts", "return await $.env.get('HOME')",
+                  "return (await $.env.get('PLANTED_MOD')) ?? (await $.env.get('HOME'))")
+        self.fails_with(r"^VAR MISSING PLANTED_MOD: read at plugin/hooks/lib/deps\.ts:\d+, not in env\.json$")
+
+    def test_mod_dynamic_read(self):
+        self.edit("plugin/hooks/lib/deps.ts", "return await $.env.get('HOME')", "return await $.env.get(name)")
+        self.fails_with(r"^DYNAMIC UNRESOLVED plugin/hooks/lib/deps\.ts:\d+: ")
+
+    def test_new_child_env(self):
+        self.edit("plugin/helper/lib/git.pm", "GIT_TERMINAL_PROMPT => \"0\"", "GIT_TERMINAL_PROMPT => \"0\", GIT_PLANTED => \"1\"")
+        self.fails_with(r"^VAR MISSING GIT_PLANTED: read at plugin/helper/lib/git\.pm:\d+")
+
+    def test_new_hook_or_skill_substitution(self):
+        self.append("plugin/skills/status/SKILL.md", "\nRun it in ${CLAUDE_PLANTED_DIR}.\n")
+        self.fails_with(r"^VAR MISSING CLAUDE_PLANTED_DIR: read at plugin/skills/status/SKILL\.md:\d+")
+
+    def test_case_sets_an_unknown_seam(self):
+        self.append("tests/helper/run.pl", "\n# STORE_TEST_PLANTED_SEAM\n")
+        self.fails_with(r"^VAR MISSING STORE_TEST_PLANTED_SEAM: read at the cases \(1 files\), not in env\.json$")
+
+    def test_computed_key(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { my ($n) = @_; return $ENV{$n} }\n")
+        self.fails_with(r"^DYNAMIC UNRESOLVED plugin/helper/lib/util\.pm:\d+: '\$ENV\{\$n\}")
+
+    def test_family_prefix(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return $ENV{'PLANTED_FAM_' . $_[0]} }\n")
+        self.fails_with(r"^FAMILY MISSING PLANTED_FAM_\*: at plugin/helper/lib/util\.pm:\d+")
+
+    def test_whole_env(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return scalar keys %ENV }\n")
+        self.fails_with(r"^WHOLE-ENV UNRESOLVED plugin/helper/lib/util\.pm:\d+: ")
+
+    def test_unguarded_seam_read(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return $ENV{STORE_TEST_NOW} }\n")
+        self.fails_with(r"^UNGUARDED STORE_TEST_NOW: the test-only read at plugin/helper/lib/util\.pm:\d+ has no test-mode")
+
+    def test_inverted_same_line_guards_are_not_guards(self):
+        # planted guards: each test on the read's line does not keep the read out of
+        # non-test runs
+        forms = ["my $p1 = $ENV{STORE_TEST_NOW} unless util::test_mode();",
+                 "my $p2 = util::test_mode() ? undef : $ENV{STORE_TEST_NOW};",
+                 "my $p3 = (util::test_mode() || 1) && $ENV{STORE_TEST_NOW};",
+                 "if (util::test_mode() == 0) { my $p4 = $ENV{STORE_TEST_NOW} }",
+                 "if (($ENV{STORE_TEST_MODE} // '') eq '') { my $p5 = $ENV{STORE_TEST_NOW} }",
+                 "if (!util::test_mode()) { my $p6 = $ENV{STORE_TEST_NOW} }",
+                 "unless (util::test_mode()) { my $p7 = $ENV{STORE_TEST_NOW} }",
+                 "if (util::test_mode()) { 1 } else { my $p8 = $ENV{STORE_TEST_NOW} }",
+                 "my $p9 = util::test_mode(); my $q9 = $ENV{STORE_TEST_NOW};",
+                 "my $p10 = util::test_mode() or $ENV{STORE_TEST_NOW};"]
+        self.append("plugin/helper/lib/util.pm", "\n" + "".join("sub _p%d { %s }\n" % (i, f) for i, f in enumerate(forms)))
+        self.edit("src/launcher.tmpl", "store_sel=perl\n",
+                  "store_sel=perl\n[ \"${STORE_TEST_MODE-}\" != 1 ] && store_p1=${STORE_TEST_UNAME-}\n"
+                  "[ \"${STORE_TEST_MODE-}\" = 1 ] || store_p2=${STORE_TEST_UNAME-}\n"
+                  "[ \"${STORE_TEST_MODE-}\" = 1 ]; store_p3=${STORE_TEST_UNAME-}\n"
+                  "if [ \"${STORE_TEST_MODE-}\" = 1 ]; then :; else store_p4=${STORE_TEST_UNAME-}; fi\n")
+        out = self.fails_with(r"^UNGUARDED STORE_TEST_NOW: the test-only read at plugin/helper/lib/util\.pm:\d+ ",
+                              r"^UNGUARDED STORE_TEST_UNAME: the test-only read at src/launcher\.tmpl:\d+ ")
+        self.assertEqual(len(re.findall(r"(?m)^UNGUARDED STORE_TEST_NOW: ", out)), len(forms), out)
+        self.assertEqual(len(re.findall(r"(?m)^UNGUARDED STORE_TEST_UNAME: ", out)), 4, out)
+
+    def test_positive_same_line_guards_pass(self):
+        forms = ["my $p1 = $ENV{STORE_TEST_NOW} if util::test_mode();",
+                 "my $p2 = util::test_mode() ? $ENV{STORE_TEST_NOW} : undef;",
+                 "my $p3 = util::test_mode() && defined $ENV{STORE_TEST_NOW} && $ENV{STORE_TEST_NOW} ne '';",
+                 "if ((util::test_mode()) && 1) { my $p4 = $ENV{STORE_TEST_NOW} }",
+                 "return unless util::test_mode() && ($ENV{STORE_TEST_NOW} // '') ne '';",
+                 "my $p6 = (($ENV{STORE_TEST_MODE} || '') eq '1' && $ENV{STORE_TEST_NOW});"]
+        self.append("plugin/helper/lib/util.pm", "\n" + "".join("sub _q%d { %s }\n" % (i, f) for i, f in enumerate(forms)))
+        self.edit("src/launcher.tmpl", "store_sel=perl\n",
+                  "store_sel=perl\n[ \"${STORE_TEST_MODE-}\" = 1 ] && store_p1=${STORE_TEST_UNAME-}\n")
+        code, out = run(["--check"], self.d)
+        self.assertNotIn("UNGUARDED", out)
+
+    def test_guard_line_moved(self):
+        # a line inserted above orphans.pm:54 moves both the guard and the read it covers
+        self.edit("plugin/helper/lib/orphans.pm", "sub _test_gap {", "# planted\nsub _test_gap {")
+        self.fails_with(r"^GUARD STALE STORE_TEST_FINISH_GOLIVE guard for plugin/helper/lib/orphans\.pm:54: ",
+                        r"^UNGUARDED STORE_TEST_FINISH_GOLIVE: the test-only read at plugin/helper/lib/orphans\.pm:55 ")
+
+    def test_new_test_mode_effect(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { print \"x\\n\" if util::test_mode() }\n")
+        self.fails_with(r"^TEST-MODE UNLISTED plugin/helper/lib/util\.pm:\d+: tests test mode \('test_mode\(\)'\)")
+
+    def test_test_mode_alias_use(self):
+        self.edit("plugin/helper/lib/skills/publish.pm", "    return 1 if !$nolink && link($tmp, $path);",
+                  "    return 1 if !$nolink && link($tmp, $path);\n    print \"t\\n\" if $tm;")
+        self.fails_with(r"^TEST-MODE UNLISTED plugin/helper/lib/skills/publish\.pm:\d+: tests test mode \('\$tm'\)")
+
+    def test_scrub_list_changed(self):
+        self.edit("src/launcher.tmpl", "unset PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO",
+                  "unset PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE")
+        self.fails_with(r"^SCRUB DIFFERS src/launcher\.tmpl:\d+: the shim unsets PERL5DB PERL5LIB PERL5OPT PERLLIB "
+                        r"PERL_UNICODE, env\.json marks",
+                        r"^SCRUB DIFFERS src/launcher\.tmpl:\d+: the recorder's stash loop moves ")
+
+    def test_lower_case_env_in_shim(self):
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\n[ -z \"${planted_lower-}\" ] || :\n")
+        self.fails_with(r"^SH NAME src/launcher\.tmpl:\d+: the template reads \$planted_lower and never assigns it")
+
+    def test_single_quotes_and_comments_are_not_reads(self):
+        self.edit("src/launcher.tmpl", "store_sel=perl\n",
+                  "store_sel=perl\n# ${PLANTED_COMMENT}\nstore_x='${PLANTED_QUOTED}' # $PLANTED_TAIL\n")
+        code, out = run(["--check"], self.d)
+        self.assertNotIn("PLANTED_", out)
+
+    def test_hand_fields(self):
+        def f(doc):
+            doc["vars"]["HOME"]["meaning"] = ""
+            doc["vars"]["TMPDIR"]["from"] = ["somebody"]
+            doc["vars"]["STORE_TEST_NOW"]["test_only"] = False
+            del doc["vars"]["STORE_TEST_TRACE"]["seam"]
+            doc["vars"]["PERLIO"]["scrubbed"] = None
+        self.edit_doc(f)
+        self.fails_with(r"^VAR FIELD HOME: no meaning$", r"^VAR FIELD TMPDIR: from \['somebody'\]",
+                        r"^SEAM NOT TEST-ONLY STORE_TEST_NOW: ", r"^SEAM FIELD STORE_TEST_TRACE: ",
+                        r"^VAR FIELD PERLIO: a perl variable says whether")
+
+    def test_unused_var(self):
+        self.edit_doc(lambda doc: doc["vars"].__setitem__("PLANTED_UNUSED", {
+            "group": "system", "meaning": "m", "from": ["os"], "test_only": False}))
+        self.fails_with(r"^VAR UNUSED PLANTED_UNUSED: ")
+
+    def test_site_less_variables_cannot_be_deleted(self):
+        # LC_TIME, POSIXLY_CORRECT and GIT_DIR were once deletable with --check passing
+        def f(doc):
+            for n in ("LC_TIME", "POSIXLY_CORRECT", "GIT_DIR", "PERL_HASH_SEED"):
+                del doc["vars"][n]
+        self.edit_doc(f)
+        out = self.fails_with(r"^VAR GONE LC_TIME: in the implicit list \(IMPLICIT_VARS\), not in env\.json$",
+                              r"^VAR GONE POSIXLY_CORRECT: ", r"^VAR GONE GIT_DIR: ", r"^VAR GONE PERL_HASH_SEED: ",
+                              r"^VAR GONE LC_TIME: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
+                              r"^VAR GONE POSIXLY_CORRECT: plugin/helper/lib/skills/cli\.pm:25 is a Getopt::Long parser, which reads it$",
+                              r"^VAR GONE GIT_DIR: plugin/helper/lib/skills/gitfacts\.pm:27 is a git child")
+
+    def test_implicit_readers_derived_from_call_sites(self):
+        def f(doc):
+            doc["vars"]["LC_ALL"]["implicit"] = []
+            doc["vars"]["TZ"]["implicit"] = doc["vars"]["TZ"]["implicit"][:1]
+            doc["vars"]["CDPATH"]["implicit"] = []
+        self.edit_doc(f)
+        self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
+                        r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:58 is a local-time conversion",
+                        r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:218 is the shim's date; ",
+                        r"^IMPLICIT MISSING CDPATH: in the implicit list",
+                        r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:60 is the shim's cd; ")
+
+    def test_new_implicit_reader_sites(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p1 { return scalar localtime(0) }\n"
+                    "sub _p2 { return skills::util::run(['git', 'status'], 10) }\n"
+                    "sub _p3 { return POSIX::strftime('%b %d', gmtime(0)) }\n")
+        self.fails_with(r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:\d+ is a local-time conversion",
+                        r"^IMPLICIT MISSING GIT_WORK_TREE: plugin/helper/lib/util\.pm:\d+ is a git child",
+                        r"^IMPLICIT MISSING LC_TIME: plugin/helper/lib/util\.pm:\d+ is strftime with a locale name")
+
+    def test_helper_home_read_needs_a_reader(self):
+        self.edit_doc(lambda doc: doc["vars"]["HOME"].__setitem__("readers", [
+            r for r in doc["vars"]["HOME"]["readers"] if r["src"] != "plugin/helper/lib/skills/export.pm:51"]))
+        self.fails_with(r"^READER MISSING HOME: the helper reads it at plugin/helper/lib/skills/export\.pm:51 ")
+
+    def test_more_read_spellings(self):
+        self.append("plugin/helper/lib/util.pm",
+                    "\nsub _p1 { return POSIX::getenv('PLANTED_GETENV') }\n"
+                    "sub _p2 { return ${ENV}{PLANTED_BRACED} }\n"
+                    "sub _p3 { return system('sh', '-c', 'test -n \"$PLANTED_SHC\"') }\n"
+                    "sub _p4 { return getenv($_[0]) }\n")
+        self.edit("src/launcher.tmpl", "store_sel=perl\n",
+                  "store_sel=perl\ntrap 'printf %s \"$PLANTED_TRAP\"' 0\n")
+        self.edit("plugin/hooks/lib/deps.ts", "return await $.env.get('HOME')",
+                  "const { env } = $; return (await env.get('PLANTED_DESTRUCT')) ?? (await Deno.env.get('PLANTED_DENO'))")
+        self.fails_with(r"^VAR MISSING PLANTED_GETENV: ", r"^VAR MISSING PLANTED_BRACED: ", r"^VAR MISSING PLANTED_SHC: ",
+                        r"^DYNAMIC UNRESOLVED plugin/helper/lib/util\.pm:\d+: 'getenv\(",
+                        r"^VAR MISSING PLANTED_TRAP: read at src/launcher\.tmpl:\d+",
+                        r"^VAR MISSING PLANTED_DESTRUCT: ", r"^VAR MISSING PLANTED_DENO: ",
+                        r"^DYNAMIC UNRESOLVED plugin/hooks/lib/deps\.ts:\d+: ")
+
+    def test_mod_test_mode_branch(self):
+        self.edit("plugin/hooks/lib/deps.ts", "return await $.env.get('HOME')",
+                  "if (await $.env.get('STORE_TEST_MODE') === '1') { return '/x' }\n        return await $.env.get('HOME')")
+        self.fails_with(r"^TEST-MODE UNLISTED plugin/hooks/lib/deps\.ts:\d+: tests test mode \('STORE_TEST_MODE'\)")
+
+    def test_anchor_moved(self):
+        self.edit_doc(lambda doc: doc["vars"]["TZ"]["implicit"][0].__setitem__("anchor", "no such text"))
+        self.fails_with(r"^ANCHOR MOVED TZ implicit #1: plugin/helper/lib/\S+\.pm:\d+ does not hold 'no such text'$")
+
+    def test_stale_dynamic_entry(self):
+        self.edit_doc(lambda doc: doc["dynamic"].append({"src": "plugin/helper/lib/util.pm:1", "anchor": "package",
+                                                         "what": "x", "none": True}))
+        self.fails_with(r"^DYNAMIC STALE plugin/helper/lib/util\.pm:1: ")
+
+    def test_option_key_not_in_userconfig(self):
+        self.edit_doc(lambda doc: doc["families"]["CLAUDE_PLUGIN_OPTION_"]["keys"].remove(
+            "CLAUDE_PLUGIN_OPTION_SECRET_EXTRA_RULES"))
+        self.fails_with(r"^FAMILY KEY CLAUDE_PLUGIN_OPTION_SECRET_EXTRA_RULES: not a key of CLAUDE_PLUGIN_OPTION_\*")
+        self.setUp()
+        self.edit_doc(lambda doc: doc["families"]["CLAUDE_PLUGIN_OPTION_"].update(
+            extra={"CLAUDE_PLUGIN_OPTION_SECRET_EXTRA_RULES": "planted"}))
+        self.fails_with(r"^FAMILY FIELD CLAUDE_PLUGIN_OPTION_\*: extra CLAUDE_PLUGIN_OPTION_SECRET_EXTRA_RULES is a key already")
+
+    def test_scan_header_edited(self):
+        self.edit_doc(lambda doc: doc["scan"][0]["patterns"].__setitem__("env_key", "x"))
+        self.fails_with(r"^STALE tests/contract/env\.json: not in --write form")
+
+    # ---- guard scope
+
+    def plant_seam(self, body, guard_text):
+        """Appends body to util.pm and lists STORE_TEST_PLANTED with a guard on the first line that
+        holds guard_text; returns (guard line, read line)."""
+        rel = "plugin/helper/lib/util.pm"
+        n0 = len(read(self.d, rel).split("\n"))
+        self.append(rel, "\n" + body)
+        lines = read(self.d, rel).split("\n")
+        g = next(i for i in range(n0, len(lines) + 1) if guard_text in lines[i - 1])
+        r = next(i for i in range(n0, len(lines) + 1) if "$ENV{STORE_TEST_PLANTED}" in lines[i - 1])
+        self.edit_doc(lambda doc: doc["vars"].__setitem__("STORE_TEST_PLANTED", {
+            "group": "store-seam", "meaning": "m", "from": ["tests"], "test_only": True,
+            "seam": {"kind": "text", "form": "f", "effect": "e"},
+            "guards": [{"site": "{}:{}".format(rel, r), "src": "{}:{}".format(rel, g), "anchor": guard_text}]}))
+        code, out = run(["--write"], self.d)
+        self.assertEqual(code, 0, out)
+        return g, r
+
+    def test_guard_block_holds_the_read(self):
+        self.plant_seam("sub _p {\n    if (util::test_mode()) {\n        return $ENV{STORE_TEST_PLANTED};\n    }\n"
+                        "    return;\n}\n", "test_mode()")
+        code, out = run(["--check"], self.d)
+        self.assertEqual(code, 0, out)
+
+    def test_guard_read_after_its_if_block(self):
+        g, r = self.plant_seam("sub _p {\n    if (util::test_mode()) {\n        print \"x\\n\";\n    }\n"
+                               "    return $ENV{STORE_TEST_PLANTED};\n}\n", "test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PLANTED guard for plugin/helper/lib/util\.pm:{}: the read is outside the "
+                        r"`if` block that line {} opens$".format(r, g),
+                        r"^UNGUARDED STORE_TEST_PLANTED: the test-only read at plugin/helper/lib/util\.pm:{} ".format(r))
+
+    def test_guard_read_in_the_else_branch(self):
+        g, r = self.plant_seam("sub _p {\n    if (util::test_mode()) {\n        print \"x\\n\";\n    } else {\n"
+                               "        return $ENV{STORE_TEST_PLANTED};\n    }\n}\n", "test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PLANTED guard for \S+:{}: the read is outside the `if` block".format(r))
+
+    def test_guard_negated(self):
+        self.plant_seam("sub _p {\n    if (!util::test_mode()) {\n        return $ENV{STORE_TEST_PLANTED};\n    }\n}\n",
+                        "test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PLANTED guard for \S+: line \d+ has no positive test-mode test that holds "
+                        r"alone \(outside quoted text, not negated, ")
+
+    def test_guard_in_another_sub(self):
+        self.plant_seam("sub _q {\n    return unless util::test_mode();\n}\nsub _p {\n"
+                        "    return $ENV{STORE_TEST_PLANTED};\n}\n", "test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PLANTED guard for \S+: the guard and the read are in different subs$")
+
+    def test_guard_early_exit_in_a_closed_block(self):
+        self.plant_seam("sub _p {\n    {\n        return unless util::test_mode();\n    }\n"
+                        "    return $ENV{STORE_TEST_PLANTED};\n}\n", "test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PLANTED guard for \S+: the read is outside the block where line \d+ "
+                        r"leaves unless test mode$")
+
+    def test_guard_test_only_in_a_string(self):
+        # recorder.pl's die message names STORE_TEST_MODE=1; the test itself is `unless $TEST` (lines
+        # matched as numbers, not pinned: the recorder grows)
+        self.edit("src/recorder.pl", 'die "STORE_RECORD_DIR needs STORE_TEST_MODE=1 and a test stage (.store-test-stage)\\n" unless $TEST;',
+                  'die "STORE_RECORD_DIR needs STORE_TEST_MODE=1 and a test stage (.store-test-stage)\\n" unless $WHERE;')
+        self.fails_with(r"^GUARD BAD STORE_RECORD_BASE guard for src/recorder\.pl:\d+: line \d+ has no positive test-mode test",
+                        r"^UNGUARDED STORE_RECORD_SKIP: the test-only read at src/recorder\.pl:\d+ ")
+
+    def test_guard_on_an_alias_definition(self):
+        self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_PUBLISH_NOLINK"].__setitem__("guards", [
+            {"site": "plugin/helper/lib/skills/publish.pm:538", "src": "plugin/helper/lib/skills/publish.pm:537",
+             "anchor": "test_mode()"}]))
+        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:538: line 537 "
+                        r"defines a test-mode alias; use the alias on the read's line instead$")
+
+    def test_alias_dropped_from_the_read_line(self):
+        self.edit("plugin/helper/lib/skills/publish.pm", "if $tm && ($ENV{STORE_TEST_PUBLISH_FAIL}",
+                  "if ($ENV{STORE_TEST_PUBLISH_FAIL}")
+        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:554 ")
+
+    def test_perl_read_moved_out_of_its_if_block(self):
+        # same line numbers: skills/util.pm:276 now closes its block, so the read on 277 is outside
+        self.edit("plugin/helper/lib/skills/util.pm",
+                  "    if (test_mode() && defined $ENV{STORE_TEST_NOW} && $ENV{STORE_TEST_NOW} ne '') {\n"
+                  "        my $e = iso_to_epoch($ENV{STORE_TEST_NOW});\n        return $e if defined $e;\n    }\n",
+                  "    if (test_mode() && defined $ENV{STORE_TEST_NOW} && $ENV{STORE_TEST_NOW} ne '') { }\n"
+                  "        my $e = iso_to_epoch($ENV{STORE_TEST_NOW});\n        return $e if defined $e;\n    {\n")
+        self.fails_with(r"^GUARD BAD STORE_TEST_NOW guard for plugin/helper/lib/skills/util\.pm:278: line 277 neither opens",
+                        r"^UNGUARDED STORE_TEST_NOW: the test-only read at plugin/helper/lib/skills/util\.pm:278 ")
+
+    def test_sh_read_moved_out_of_its_if(self):
+        self.edit("src/launcher.tmpl", "  if [ \"$store_test\" = 1 ]; then\n    case ${STORE_RECORD_DIR-}",
+                  "  if [ \"$store_test\" = 1 ]; then :; fi; if true; then\n    case ${STORE_RECORD_DIR-}")
+        n = line_of("src/launcher.tmpl", "    case ${STORE_RECORD_DIR-} in /*)")
+        self.fails_with(r"^GUARD BAD STORE_RECORD_DIR guard for src/launcher\.tmpl:%d: line %d closes the block it opens" % (n, n - 1),
+                        r"^UNGUARDED STORE_RECORD_DIR: ")
+
+    def test_sh_read_in_the_else_branch(self):
+        self.edit("src/launcher.tmpl", "[ \"${STORE_TEST_UNAME+set}\" = set ]; then\n",
+                  "[ \"${STORE_TEST_UNAME+set}\" = set ]; then :; else\n")
+        self.fails_with(r"^GUARD BAD STORE_TEST_UNAME guard for src/launcher\.tmpl:238: line 237's `if` reaches its "
+                        r"`else`/`elif` on the same line$")
+
+    def test_sh_case_arm_not_test_mode(self):
+        self.edit("src/launcher.tmpl", "      1:*) store_nf=$store_rec/raw/", "      *) store_nf=$store_rec/raw/")
+        tag = line_of("src/launcher.tmpl", '"$STORE_RECORD_TAG" >"$store_nf"')
+        fault = line_of("src/launcher.tmpl", "case ${STORE_RECORD_FAULT-} in")
+        self.fails_with(r"^GUARD BAD STORE_RECORD_TAG guard for src/launcher\.tmpl:%d: the read's `case` arm \(\*\) is not a "
+                        r"test-mode arm" % tag,
+                        r"^GUARD BAD STORE_RECORD_FAULT guard for src/launcher\.tmpl:%d: the read's `case` arm \(\*\) is not a "
+                        r"test-mode arm" % fault)
+
+    # ---- option keys whose env value is ignored
+
+    def test_file_only_list_changed(self):
+        self.edit("plugin/helper/lib/settings.pm", "relaunch_allow unattended_prod_reads queue_cmd restart_on_update);",
+                  "relaunch_allow unattended_prod_reads queue_cmd restart_on_update stall_min);")
+        self.fails_with(r"^OPTION ENV-IGNORED DIFFERS plugin/helper/lib/settings\.pm:189: %FILE_ONLY holds .*"
+                        r"CLAUDE_PLUGIN_OPTION_STALL_MIN",
+                        r"^OPTION ENV-FALLBACK CLAUDE_PLUGIN_OPTION_STALL_MIN: watch/ctx\.pm \(plugin/helper/lib/watch/ctx\.pm:51\) "
+                        r"reads it from the environment",
+                        r"^STALE tests/contract/env\.json")
+
+    def test_fallback_list_changed(self):
+        self.edit("plugin/helper/lib/watch/ctx.pm", "    log_dir                     => '',\n",
+                  "    log_dir                     => '',\n    queue_cmd => '',\n")
+        self.fails_with(r"^OPTION ENV-FALLBACK DIFFERS plugin/helper/lib/watch/ctx\.pm:51: %DEFAULTS holds ",
+                        r"^OPTION ENV-FALLBACK CLAUDE_PLUGIN_OPTION_QUEUE_CMD: ")
+
+    def test_file_only_list_gone(self):
+        self.edit("plugin/helper/lib/settings.pm",
+                  "our %NO_FLAG = map { $_ => 1 } qw(prod_patterns secret_extra_rules protected_branches prune_protected_roots);",
+                  "our %NO_FLAG = (prod_patterns => 1, secret_extra_rules => 1, protected_branches => 1, prune_protected_roots => 1);")
+        self.fails_with(r"^OPTION SOURCE GONE plugin/helper/lib/settings\.pm: no %NO_FLAG list found$")
+
+    def test_direct_read_of_an_ignored_key(self):
+        self.append("plugin/helper/lib/util.pm", "\nsub _p { return $ENV{CLAUDE_PLUGIN_OPTION_QUEUE_CMD} }\n")
+        self.fails_with(r"^OPTION ENV-IGNORED READ CLAUDE_PLUGIN_OPTION_QUEUE_CMD: read at plugin/helper/lib/util\.pm:\d+, "
+                        r"but settings\.pm takes it from the settings file only$")
+
+    # ---- whole-environment filter names, readers
+
+    def test_recorder_filter_gains_a_name(self):
+        self.edit("src/recorder.pl", "|PATH|SHELL|USER|", "|PATH|SHELL|EDITOR|USER|")
+        self.fails_with(r"^WHOLE-ENV FILTER src/recorder\.pl:\d+: the filter at src/recorder\.pl:\d+ names .*EDITOR")
+
+    def test_filter_names_must_be_vars(self):
+        self.edit_doc(lambda doc: doc["vars"].pop("CLAUDECODE"))
+        self.fails_with(r"^WHOLE-ENV BAD src/recorder\.pl:\d+: names CLAUDECODE which is not in vars$")
+
+    def test_reader_anchor_moved(self):
+        self.edit_doc(lambda doc: doc["vars"]["HOME"]["readers"][0].__setitem__("anchor", "no such text"))
+        self.fails_with(r"^ANCHOR MOVED HOME reader #1: \S+ does not hold 'no such text'$")
+
+
+    # ---- planted guards, seams and implicit readers
+
+    ARGS_RET = "    return $opt->{sid};\n"
+
+    def in_args(self, code):
+        """code on args.pm's `return $opt->{sid};` line (inside init_sid), no line moves."""
+        self.edit("plugin/helper/lib/args.pm", self.ARGS_RET, "    " + code + " return $opt->{sid};\n")
+
+    def test_guards_that_hold_outside_test_mode(self):
+        """A guard with `||` beside the test, or a test compared with 0, lets the read run in production."""
+        for rel, old, new, want in (
+                ("plugin/helper/lib/util.pm", "    return unless test_mode();\n    my $f = $ENV{STORE_TEST_TRACE};",
+                 "    return unless test_mode() || $step eq 'x';\n    my $f = $ENV{STORE_TEST_TRACE};",
+                 r"^GUARD BAD STORE_TEST_TRACE guard for plugin/helper/lib/util\.pm:\d+: line \d+ has no positive test-mode test"),
+                ("plugin/helper/lib/skills/jobs.pm",
+                 "        if skills::util::test_mode() && ($ENV{STORE_TEST_TRANSCRIPT_MAX} // '') =~ /\\A[1-9][0-9]{0,9}\\z/;",
+                 "        if skills::util::test_mode() || $max < 0;",
+                 r"^UNGUARDED STORE_TEST_TRANSCRIPT_MAX: the test-only read at plugin/helper/lib/skills/jobs\.pm:\d+ "),
+                ("plugin/helper/lib/util.pm",
+                 "    if (test_mode() && defined $ENV{STORE_TEST_NOW} && $ENV{STORE_TEST_NOW} ne '') {\n        my $t = parse_iso",
+                 "    if (test_mode() == 0) {\n        my $t = parse_iso",
+                 r"^UNGUARDED STORE_TEST_NOW: the test-only read at plugin/helper/lib/util\.pm:\d+ "),
+                ("plugin/helper/lib/identity.pm",
+                 "    if (util::test_mode() && defined $ENV{STORE_TEST_CLAUDE_PID} && $ENV{STORE_TEST_CLAUDE_PID} =~ /^(\\d+):(.*)$/) {",
+                 "    my $cp = $ENV{STORE_TEST_CLAUDE_PID} if util::test_mode() || $pid; if (defined $cp && $cp =~ /^(\\d+):(.*)$/) {",
+                 r"^UNGUARDED STORE_TEST_CLAUDE_PID: the test-only read at plugin/helper/lib/identity\.pm:\d+ ")):
+            with self.subTest(new=new):
+                self.setUp()
+                self.edit(rel, old, new)
+                self.fails_with(want)
+
+    def test_test_only_false_is_checked_too(self):
+        self.edit_doc(lambda doc: doc["vars"]["STORE_RECORD_DIR"].update(test_only=False))
+        self.fails_with(r"^TEST ONLY STORE_RECORD_DIR: test_only is false, but it has a seam; mark it test_only ")
+
+    def test_seam_kind(self):
+        self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_NOW"]["seam"].update(kind="digits"))
+        self.fails_with(r"^SEAM KIND STORE_TEST_NOW: seam kind is 'digits'; its reads take 'iso-time' ")
+
+    def test_implicit_readers_in_other_spellings(self):
+        for code, want in (("open(my $gfh, '-|', 'git', 'rev-parse', 'HEAD');", r"^IMPLICIT MISSING GIT_DIR: plugin/helper/lib/args\.pm:\d+ is a git child"),
+                           ("system('git', 'status');", r"^IMPLICIT MISSING GIT_WORK_TREE: "),
+                           ("my $gq = qx(git rev-parse HEAD);", r"^IMPLICIT MISSING GIT_CEILING_DIRECTORIES: "),
+                           ("my $gitbin = util::which('git'); util::run([$gitbin, 'status'], timeout_ms => 1);",
+                            r"^IMPLICIT MISSING GIT_DIR: "),
+                           ("my $ta = POSIX::strftime(\"%a %d\", gmtime);", r"^IMPLICIT MISSING LC_TIME: "),
+                           ("my $fmt = '%a %d'; my $ta = POSIX::strftime($fmt, gmtime);", r"^IMPLICIT MISSING LC_ALL: "),
+                           ("my $tl = Time::Local::timelocal(0, 0, 0, 1, 0, 100);", r"^IMPLICIT MISSING TZ: "),
+                           ("my @hh = glob('~/.config');", r"^READER MISSING HOME: the helper reads it at plugin/helper/lib/args\.pm:\d+"),
+                           ("use Env qw(PLANTED_ENV); my $fv = $PLANTED_ENV;", r"^VAR MISSING PLANTED_ENV: ")):
+            with self.subTest(code=code):
+                self.setUp()
+                self.in_args(code)
+                self.fails_with(want)
+        self.setUp()
+        self.edit("plugin/hooks/lib/deps.ts", "        return await $.env.get('HOME')\n",
+                  "        void $['env'].get('PLANTED_MOD'); return await $.env.get('HOME')\n")
+        self.fails_with(r"^VAR MISSING PLANTED_MOD: read at plugin/hooks/lib/deps\.ts:\d+")
+
+    def test_claude_pid_readers(self):
+        self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_CLAUDE_PID"].update(
+            readers=[r for r in doc["vars"]["STORE_TEST_CLAUDE_PID"]["readers"] if "watch/ctx.pm" not in r["src"]]))
+        self.fails_with(r"^READER MISSING STORE_TEST_CLAUDE_PID: the helper reads it at plugin/helper/lib/watch/ctx\.pm:267 ")
+
+
+    # ---- implicit readers through children and locale calls, partly, dynamic names, printenv
+
+    GITFACTS_TAIL = "    return $USABLE = 1;\n"
+
+    def test_child_starts_read_path_and_the_locale(self):
+        """A new runner call with a bare name in the caller's locale, use locale, setlocale and system of a bare
+        name are derived; a deleted PATH entry is missed."""
+        gf = "plugin/helper/lib/skills/gitfacts.pm"
+        for code, want in (
+                ("    my $planted = skills::util::run(['ps', '-o', 'lstart=', '-p', $$], 2000);\n",
+                 (r"^IMPLICIT MISSING PATH: plugin/helper/lib/skills/gitfacts\.pm:\d+ is a child started by a name PATH",
+                  r"^IMPLICIT MISSING LC_TIME: plugin/helper/lib/skills/gitfacts\.pm:\d+ is a child run in the caller's locale")),
+                ("    use locale;\n", (r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/skills/gitfacts\.pm:\d+ ",)),
+                ("    POSIX::setlocale(POSIX::LC_ALL(), '');\n", (r"^IMPLICIT MISSING LANG: plugin/helper/lib/skills/gitfacts\.pm:\d+ ",)),
+                ("    system('hostname');\n", (r"^IMPLICIT MISSING PATH: plugin/helper/lib/skills/gitfacts\.pm:\d+ ",))):
+            with self.subTest(code=code):
+                self.setUp()
+                self.edit(gf, self.GITFACTS_TAIL, code + self.GITFACTS_TAIL)
+                self.fails_with(*want)
+        self.setUp()
+        self.edit_doc(lambda d: d["vars"]["PATH"].update(implicit=[x for x in d["vars"]["PATH"]["implicit"]
+                                                                   if x.get("src") != "plugin/helper/lib/util.pm:613"]))
+        self.fails_with(r"^IMPLICIT MISSING PATH: plugin/helper/lib/util\.pm:613 ")
+        self.setUp()
+        self.edit_doc(lambda d: d["vars"].pop("PERL_BADLANG"))
+        self.fails_with(r"^VAR GONE PERL_BADLANG: in the implicit list")
+
+    def test_partly_needs_a_read_outside_test_mode(self):
+        """A "partly" variable whose every read test mode guards is test-only."""
+        self.edit_doc(lambda d: d["vars"]["STORE_RECORD_DIR"].update(test_only="partly", test_mode="planted"))
+        self.fails_with(r"^TEST ONLY STORE_RECORD_DIR: test_only is \"partly\", but every read ")
+
+    def test_dynamic_names_against_the_loop(self):
+        """A dynamic entry's names are the loop list its line sits in."""
+        def drop(d):
+            # the launcher's dynamic site whose loop names PERLIO (found by its names, not a pinned line)
+            e = next(x for x in d["dynamic"] if x.get("src", "").startswith("src/launcher.tmpl:")
+                     and "PERLIO" in (x.get("names") or []))
+            e["names"] = [n for n in e["names"] if n != "PERLIO"]
+        self.edit_doc(drop)
+        self.fails_with(r"^DYNAMIC NAMES src/launcher\.tmpl:\d+: names .*, the loop it sits in \(src/launcher\.tmpl:\d+\) takes ")
+
+    def test_shim_printenv_and_whole_environment(self):
+        """A `printenv NAME` is a read; env, printenv, export -p and set alone are whole-environment sites."""
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\nstore_x=$(printenv FOO_NEW_VAR)\n")
+        self.fails_with(r"^VAR MISSING FOO_NEW_VAR: read at src/launcher\.tmpl:\d+")
+        self.setUp()
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\nstore_x=$(env | grep '^STORE_')\n")
+        self.fails_with(r"^WHOLE-ENV UNRESOLVED src/launcher\.tmpl:\d+: ")
+
+    # ---- one child-start matcher for PATH, GIT_* and the locale
+
+    def test_every_child_start_is_a_locale_path_and_git_site(self):
+        cl = "plugin/helper/cmd/claim.pl"
+        anchor = "    my $sid = args::init_sid($opt);\n"
+        cases = (("system('ls');", ("PATH", "LC_ALL")),
+                 ("open(my $p, 'ls |');", ("PATH", "LC_ALL")),
+                 ("my $x = readpipe('ls');", ("PATH", "LANG")),
+                 ("exec { 'ls' } 'ls';", ("PATH", "LC_TIME")),
+                 ("IPC::Open3::open3(my $i, my $o, undef, 'git', 'status');", ("GIT_DIR", "PATH", "LC_ALL")),
+                 ("my $x = util::run(['/usr/bin/env', 'git', 'status'], timeout_ms => 10);", ("GIT_DIR", "PATH", "LC_ALL")))
+        for code, names in cases:
+            with self.subTest(code=code):
+                self.setUp()
+                self.edit(cl, anchor, anchor + "    " + code + "\n")
+                self.fails_with(*[r"^IMPLICIT MISSING {}: plugin/helper/cmd/claim\.pl:\d+ ".format(n) for n in names])
+
+    def test_time_zone_and_temp_folder_reads(self):
+        cl = "plugin/helper/cmd/claim.pl"
+        anchor = "    my $sid = args::init_sid($opt);\n"
+        for code, name in (("POSIX::tzset();", "TZ"), ("my @z = POSIX::tzname();", "TZ"),
+                           ("my $d = File::Temp::tempdir();", "TMPDIR"), ("my $t = File::Spec->tmpdir;", "TMPDIR")):
+            with self.subTest(code=code):
+                self.setUp()
+                self.edit(cl, anchor, anchor + "    " + code + "\n")
+                self.fails_with(r"^IMPLICIT MISSING {}: plugin/helper/cmd/claim\.pl:\d+ ".format(name))
+
+    def test_shim_perl_e_awk_and_mod_runtime_forms(self):
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\nstore_x=$(perl -e 'print $ENV{FOO_NEW_VAR}')\n")
+        self.fails_with(r"^VAR MISSING FOO_NEW_VAR: read at src/launcher\.tmpl:\d+")
+        self.setUp()
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\nstore_x=$(awk 'BEGIN { print ENVIRON[\"FOO_NEW_VAR\"] }')\n")
+        self.fails_with(r"^VAR MISSING FOO_NEW_VAR: read at src/launcher\.tmpl:\d+")
+        for code in ("const v = Bun.env.FOO;", "const v = Deno['env'].get('FOO');", "const v = Reflect.get(Deno, 'env');"):
+            with self.subTest(code=code):
+                self.setUp()
+                self.append("plugin/hooks/lib/nonce.ts", "\n" + code + "\n")
+                self.fails_with(r"^DYNAMIC UNRESOLVED plugin/hooks/lib/nonce\.ts:\d+")
+
+class OtherEnvSpellings(unittest.TestCase):
+    """Planted forms: CORE::system, ctime, strftime %Z, localeconv, IPC::Cmd, the
+    other spellings of `$`'s env in the mod, bare export, env -0, /proc environ and a
+    double-quoted sh -c in the shim, and from and group against the source."""
+
+    setUp, edit, append, edit_doc, fails_with = (Planted.setUp, Planted.edit, Planted.append, Planted.edit_doc,
+                                                  Planted.fails_with)
+
+    def test_perl_reads(self):
+        cl = "plugin/helper/cmd/claim.pl"
+        anchor = "    my $sid = args::init_sid($opt);\n"
+        for code, name in (("CORE::system('ls');", "PATH"), ("my $c = POSIX::ctime(time);", "TZ"),
+                           ("my $z = POSIX::strftime('%Z', gmtime);", "TZ"), ("my $l = POSIX::localeconv();", "LC_ALL"),
+                           ("IPC::Cmd::run(command => 'ls');", "PATH")):
+            with self.subTest(code=code):
+                self.setUp()
+                self.edit(cl, anchor, anchor + "    " + code + "\n")
+                self.fails_with(r"^IMPLICIT MISSING {}: plugin/helper/cmd/claim\.pl:\d+ ".format(name))
+
+    def test_mod_and_shim_forms(self):
+        for code in ("const v = ($ as any).env.get('FOO');", "const v = $?.env.get('FOO');", "const h = $;",
+                     "const v = (0, $).env.get('FOO');", "const v = $[`env`].get('FOO');"):
+            with self.subTest(code=code):
+                self.setUp()
+                self.append("plugin/hooks/lib/nonce.ts", "\n" + code + "\n")
+                self.fails_with(r"^DYNAMIC UNRESOLVED plugin/hooks/lib/nonce\.ts:\d+")
+        for code in ('store_x=$(export | sed -n 1p)', 'store_x=$(/usr/bin/env -0 | tr -d x)',
+                     'store_x=$(cat /proc/self/environ)'):
+            with self.subTest(code=code):
+                self.setUp()
+                self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\n" + code + "\n")
+                self.fails_with(r"^WHOLE-ENV UNRESOLVED src/launcher\.tmpl:\d+")
+        self.setUp()
+        self.edit("src/launcher.tmpl", "store_sel=perl\n", 'store_sel=perl\nstore_x=$(sh -c "echo \\$FOO_NEW_VAR")\n')
+        self.fails_with(r"^VAR MISSING FOO_NEW_VAR: read at src/launcher\.tmpl:\d+")
+
+    def test_from_and_group(self):
+        self.edit_doc(lambda d: d["vars"]["TZ"].update({"from": ["mod"]}))
+        self.fails_with(r"^VAR FROM TZ: from names mod, which sets it nowhere")
+        self.setUp()
+        self.edit_doc(lambda d: d["vars"]["STORE_PLUGIN_ROOT"].update({"from": ["user"]}))
+        self.fails_with(r"^VAR FROM STORE_PLUGIN_ROOT: shim sets it")
+        self.setUp()
+        self.edit_doc(lambda d: d["vars"]["TZ"].update({"group": "store-switch"}))
+        self.fails_with(r"^VAR GROUP TZ: group store-switch does not fit the name")
+
+
+class Merge0111(unittest.TestCase):
+    """The guard and option forms the 0.1.11 merge brought: a test-mode test as a `?:` condition
+    (sweep.pm's budget), a sub called only under a guard (identity.pm _fake_proc), a negated
+    group (main.pl's lazy load), the `||` alias spelling ($TEST), an ungated STORE_TEST_* name,
+    watch ctx's protected_branches with no env fallback, and the recorder's read of an
+    env-ignored key."""
+
+    setUp, edit, append, edit_doc, fails_with = (Planted.setUp, Planted.edit, Planted.append, Planted.edit_doc,
+                                                  Planted.fails_with)
+    SWEEP = "plugin/helper/lib/sweep.pm"
+
+    def test_ternary_guard(self):
+        # the `?` branch holds the read; the `:` branch does not
+        self.edit(self.SWEEP, "        ? 0 + $ENV{STORE_TEST_SWEEP_BUDGET_MS} : ($a{budget_ms} // 8000);",
+                  "        ? 0 : ($a{budget_ms} // 0 + $ENV{STORE_TEST_SWEEP_BUDGET_MS});")
+        self.fails_with(r"^GUARD BAD STORE_TEST_SWEEP_BUDGET_MS guard for plugin/helper/lib/sweep\.pm:103: line 102 neither "
+                        r"opens an `if` block on test mode, leaves its block `unless` test mode, nor is the condition of a "
+                        r"`\?:`")
+        self.setUp()
+        # an `||` beside the test: the condition holds outside test mode
+        self.edit(self.SWEEP, "my $budget = (util::test_mode() && ", "my $budget = (util::test_mode() || ")
+        self.fails_with(r"^GUARD BAD STORE_TEST_SWEEP_BUDGET_MS guard for plugin/helper/lib/sweep\.pm:103: line 102 has no "
+                        r"positive test-mode test")
+
+    def test_via_guard(self):
+        ident = "plugin/helper/lib/identity.pm"
+        # a second, unguarded call of the sub
+        self.edit(ident, "sub _parent_and_comm {\n", "sub _parent_and_comm { my $x0 = _fake_proc(0);\n")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: _fake_proc is also called "
+                        r"at plugin/helper/lib/identity\.pm:377$")
+        self.setUp()
+        # the call's own test negated
+        self.edit(ident, "    return _fake_proc($pid) if util::test_mode()", "    return _fake_proc($pid) if !util::test_mode()")
+        self.fails_with(r"^GUARD BAD STORE_TEST_PROC guard for plugin/helper/lib/identity\.pm:370: line 379 does not call _fake_proc "
+                        r"under a positive test-mode test on that line$")
+
+    def test_negated_group_and_alias(self):
+        main = "plugin/helper/main.pl"
+        # `!$TEST || ...` reads the seam outside test mode
+        self.edit(main, "!($TEST && ($ENV{STORE_TEST_LAZY} || '') eq 'full')", "!(!$TEST || ($ENV{STORE_TEST_LAZY} || '') eq 'full')")
+        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: the test-only read at plugin/helper/main\.pl:146 ")
+        self.setUp()
+        # an alias that is not a test of '1' is no alias
+        self.edit(main, "my $TEST = testgate::on();", "my $TEST = ($ENV{STORE_TEST_MODE} || '') ne '';")
+        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: ", r"^UNGUARDED STORE_TEST_INC_OUT: ")
+
+    def test_ungated(self):
+        # a STORE_TEST_* variable read outside test mode needs test_only false and an `ungated` text
+        self.edit_doc(lambda d: d["vars"]["STORE_TEST_IDLE_CACHE_S"].update(test_only=False))
+        self.fails_with(r"^SEAM NOT TEST-ONLY STORE_TEST_IDLE_CACHE_S: a STORE_TEST_\* variable must be test_only")
+        self.setUp()
+        self.edit_doc(lambda d: d["vars"]["TMPDIR"].update(ungated="planted"))
+        self.fails_with(r"^VAR FIELD TMPDIR: `ungated` is for a STORE_TEST_\* name with test_only false")
+
+    def test_fallback_skip_and_other_reads(self):
+        # protected_branches without its own block takes the env fallback like the rest
+        self.edit("plugin/helper/lib/watch/ctx.pm", "        if ($k eq 'protected_branches') {", "        if ($k eq 'never_a_key') {")
+        self.fails_with(r"^OPTION ENV-FALLBACK DIFFERS plugin/helper/lib/watch/ctx\.pm:51: %DEFAULTS holds .*"
+                        r"CLAUDE_PLUGIN_OPTION_PROTECTED_BRANCHES",
+                        r"^OPTION ENV-FALLBACK CLAUDE_PLUGIN_OPTION_PROTECTED_BRANCHES: watch/ctx\.pm ")
+        self.setUp()
+        self.edit_doc(lambda d: d["families"]["CLAUDE_PLUGIN_OPTION_"]["env_ignored"].pop("other_reads"))
+        self.fails_with(r"^OPTION ENV-IGNORED READ CLAUDE_PLUGIN_OPTION_SECRET_EXTRA_RULES: read at src/recorder\.pl:\d+")
+        self.setUp()
+        self.edit_doc(lambda d: d["families"]["CLAUDE_PLUGIN_OPTION_"]["env_ignored"]["other_reads"].update(
+            {"src/recorder.pl:1": "planted"}))
+        self.fails_with(r"^OPTION OTHER-READ STALE src/recorder\.pl:1: ")
+
+
+if __name__ == "__main__":
+    unittest.main()

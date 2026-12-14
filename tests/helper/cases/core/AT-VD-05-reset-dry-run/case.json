@@ -6,8 +6,9 @@
  "tz": "Etc/GMT-2",
  "steps": [
   {"setup": [
-    {"write": "$HOME/.claude/settings.json", "mode": "0644", "mtime_ago_s": 3600,
-     "text": "{\n  \"model\": \"opus\",\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"compact_target_tokens\": 350000,\n        \"ticket_pattern\": \"ZZTICKET-[0-9]+\",\n        \"secret_extra_rules\": \"HARD:zzsecret1\",\n        \"relaunch_auto\": \"off\",\n        \"resume_proceed\": \"confirm\",\n        \"watcher\": \"false\"\n      }\n    }\n  }\n}\n"}
+    {"write": "$HOME/.claude/settings.json", "mode": "0644",
+     "text": "{\n  \"model\": \"opus\",\n  \"pluginConfigs\": {\n    \"$BRAND@m\": {\n      \"options\": {\n        \"compact_target_tokens\": 350000,\n        \"ticket_pattern\": \"ZZTICKET-[0-9]+\",\n        \"secret_extra_rules\": \"HARD:zzsecret1\",\n        \"relaunch_auto\": \"off\",\n        \"resume_proceed\": \"confirm\",\n        \"watcher\": \"false\"\n      }\n    }\n  }\n}\n"},
+    {"touch": "$HOME/.claude/settings.json", "at": "2026-10-30T08:00:00+02:00"}
   ]},
   {"name": "snapshot", "argv": ["settings", "show"],
    "expect": {"exit": 0, "files": [{"path": "$HOME/.claude/settings.json", "snapshot": "orig"}]}},

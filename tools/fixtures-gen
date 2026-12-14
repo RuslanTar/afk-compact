@@ -97,6 +97,8 @@ import datetime, hashlib, json, math, os, re, shutil, stat, subprocess, sys, tem
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import hostrun  # noqa: E402  (scripts and PATH stubs started as the host can: Windows runs no #! line)
 FIX = os.path.join(REPO, "tests", "fixtures")
 GEN_REL = os.path.join("plugin", "tests", "unit", "_gen")
 GEN_FILES = ("brand.gen.ts", "corpus.gen.ts", "payloads.gen.ts", "paths.gen.ts")
@@ -745,6 +747,12 @@ def render(b, rows=None):
 
 # ---------------------------------------------------------------- checks
 
+def rel_of(p):
+    """p relative to the repo, `/` between parts on every host (the keys of LEGACY_TIME_OK and
+    INTENDED_MALFORMED are written so)."""
+    return os.path.relpath(p, REPO).replace(os.sep, "/")
+
+
 def walk(base):
     for d, dirs, files in os.walk(base):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
@@ -1081,10 +1089,10 @@ LEGACY_TIME_OK = {
 def check_stamps():
     problems, seen_legacy, nfiles = [], set(), 0
     for p in walk(FIX):
-        rel = os.path.relpath(p, REPO)
-        if rel.startswith(os.path.join("tests", "fixtures", "assembly", "expected") + os.sep):
+        rel = rel_of(p)
+        if rel.startswith("tests/fixtures/assembly/expected/"):
             continue   # goldens: tools/assemble renders them from runtime.json, which is scanned
-        if rel == os.path.join("tests", "fixtures", "README.md"):
+        if rel == "tests/fixtures/README.md":
             continue   # documents the rule, so it quotes the short forms
         try:
             text = read(p)
@@ -1149,13 +1157,25 @@ def parse_iso(s):
     return t
 
 
+NO_LSTART = "Thu Jan  1 00:00:00 1970"
+
+
+class NotHere(Exception):
+    """A setup step this host cannot build (a symlink without the right to make one): the recipe
+    is NOT RUN here, which is no problem of the recipe."""
+
+
 def process_lstart(pid):
+    """`ps -o lstart=` of pid, one space between words, or NO_LSTART. Windows: NO_LSTART without
+    running ps (Git's MSYS ps has no -o, and a Windows pid has no such start time)."""
+    if hostrun.windows():
+        return NO_LSTART
     try:
         r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                            universal_newlines=True, timeout=10)
-        return " ".join(r.stdout.split()) or "Thu Jan  1 00:00:00 1970"
+        return " ".join(r.stdout.split()) or NO_LSTART
     except (OSError, subprocess.SubprocessError):
-        return "Thu Jan  1 00:00:00 1970"
+        return NO_LSTART
 
 
 class Scenario:
@@ -1168,7 +1188,7 @@ class Scenario:
         os.makedirs(home)
         root = home + "/.local/state/" + b["name"] + "/handoffs"    # the default handoff_root, as tests/helper/run.pl
         self.v = {"TMP": self.tmp, "HOME": home, "ROOT": root, "WATCH": root + "/.watch", "SID": sid, "SID8": sid[:8],
-                  "BRAND": b["name"], "FIX": FIX, "FIXTURES": FIX, "LSTART1": process_lstart(1), "HOST": os.uname().nodename}
+                  "BRAND": b["name"], "FIX": FIX, "FIXTURES": FIX, "LSTART1": process_lstart(1), "HOST": hostrun.host()}
         self.touched = {}
 
     def sub(self, x):
@@ -1186,7 +1206,9 @@ class Scenario:
              "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
              "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
              "GIT_AUTHOR_DATE": GIT_DATE, "GIT_COMMITTER_DATE": GIT_DATE}
-        return e
+        # Windows: git.exe and the stubs run under Git's sh need the system variables (SYSTEMROOT ...)
+        # too; every child here gets this env or one built on it
+        return hostrun.child_env(e)
 
     def git(self, cwd, *args):
         r = subprocess.run(["git", "-C", cwd] + list(args), env=self.env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -1237,7 +1259,15 @@ class Scenario:
             os.makedirs(s["mkdir"], exist_ok=True)
         elif "symlink" in s:
             os.makedirs(os.path.dirname(s["symlink"]), exist_ok=True)
-            os.symlink(s["to"], s["symlink"])
+            # Windows makes a folder link and a file link apart (POSIX ignores the flag), and
+            # makes neither without the symlink right (no Developer Mode): NOT RUN there.
+            to = s["to"] if os.path.isabs(s["to"]) else os.path.join(os.path.dirname(s["symlink"]), s["to"])
+            try:
+                os.symlink(s["to"], s["symlink"], target_is_directory=os.path.isdir(to))
+            except OSError as e:
+                if getattr(e, "winerror", None) == hostrun.ERROR_PRIVILEGE_NOT_HELD:
+                    raise NotHere("needs symlinks, which this Windows account cannot make (no Developer Mode)")
+                raise
         elif "copy" in s:
             text = read(os.path.join(FIX, s["copy"]))
             self.write(s["to"], self.sub(text) if s.get("subst") else text, s.get("mode", "0600"))
@@ -1251,7 +1281,26 @@ class Scenario:
             raise RuntimeError("unknown setup action: " + ",".join(sorted(s)))
 
     def done(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        rmtree_quiet(self.tmp)
+
+
+def rmtree_quiet(path):
+    """Remove a temp folder, errors ignored. On Windows a read-only file (a recipe's 0400 copy)
+    cannot be removed until it is made writable, so that is done first there."""
+    if not hostrun.windows():
+        shutil.rmtree(path, ignore_errors=True)
+        return
+
+    def writable(func, p, _exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+    try:
+        shutil.rmtree(path, **{"onexc" if sys.version_info >= (3, 12) else "onerror": writable})
+    except OSError:
+        pass
 
 
 def read_jsonl(path):
@@ -1429,7 +1478,10 @@ def rm_semantics(doc, sc):
     if id_ == "rm-worktrees":
         listing = sc.git(top, "worktree", "list", "--porcelain")
         paths = [l[len("worktree "):] for l in listing.split("\n") if l.startswith("worktree ")]
-        if sorted(os.path.realpath(x) for x in paths) != sorted(sc.tmp + "/" + n for n in ("example-repo", "example-repo-old", "example-repo-wt")):
+        want = [sc.tmp + "/" + n for n in ("example-repo", "example-repo-old", "example-repo-wt")]
+        # Git for Windows names a worktree C:/...; the real path there is C:\..., any letter case
+        same = (lambda x: os.path.normcase(os.path.realpath(x))) if hostrun.windows() else (lambda x: x)
+        if sorted(same(os.path.realpath(x)) for x in paths) != sorted(same(x) for x in want):
             p.append("git worktree list names {}".format(paths))
         if not os.path.exists(sc.tmp + "/example-repo-wt/.claude/handoffs.json"):
             p.append("the declared worktree has no declaration")
@@ -1500,7 +1552,11 @@ def rm_semantics(doc, sc):
 
 
 def pid_state(pid, lstart):
-    """live (pid alive, same start time), restarted (alive, another start time) or dead."""
+    """live (pid alive, same start time), restarted (alive, another start time) or dead; None on
+    Windows, which has no pid 1 and no ps start time to read (and whose os.kill(pid, 0) sends a
+    Ctrl+C event rather than testing the pid)."""
+    if hostrun.windows():
+        return None
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -1530,6 +1586,7 @@ def st_semantics(doc, sc):
     if doc["id"] == "st-05-finish-records":
         byp = sc.v["ROOT"] + "/.sessions/by-pid"
         files = sorted(os.listdir(byp)) if os.path.isdir(byp) else []
+        unread = []    # live records whose pid state this host cannot read (pid_state None)
         for sid8, want in sorted(doc["expect"]["records"].items()):
             live = [f for f in files if f.endswith(".live-{}.json".format(sid8))]
             ended = [f for f in files if f.endswith(".ended-{}.json".format(sid8))]
@@ -1541,16 +1598,21 @@ def st_semantics(doc, sc):
                 host = d.get("host")
                 if host is not None and host != sc.v["HOST"]:
                     p.append("{}: host {!r} is not this machine's node name".format(sid8, host))
-            if state != want["state"]:
+            if state is None:
+                unread.append(sid8)
+            elif state != want["state"]:
                 p.append("{}: the record reads {}, the recipe says {}".format(sid8, state, want["state"]))
             if "host" in want and (host is not None) != want["host"]:
                 p.append("{}: host {} but the recipe says {}".format(sid8, "present" if host else "absent", want["host"]))
             if "ended" in want and bool(ended) != want["ended"]:
                 p.append("{}: ended- record {} but the recipe says {}".format(sid8, bool(ended), want["ended"]))
-            if "eligible" in want:
+            if "eligible" in want and (state is not None or ended):
                 rule = bool(ended) or (state in ("dead", "restarted") and host is not None)
                 if rule != want["eligible"]:
                     p.append("{}: the finish reading gives eligible={}, the recipe says {}".format(sid8, rule, want["eligible"]))
+        if unread:
+            print("setups: {}: the pid states of {} not compared (this host has no pid 1 and no ps start time: "
+                  "Windows)".format(doc["id"], ", ".join(unread)))
     elif doc["id"] == "st-13-agent-output":
         sid = doc["invoke"]["argv"][doc["invoke"]["argv"].index("--sid") + 1]
         slot = json.loads(read(sc.v["WATCH"] + "/" + sid + "/bg/slot-0.json"))
@@ -1573,7 +1635,7 @@ def st_semantics(doc, sc):
                 continue
             link = os.path.islink(out)
             real = os.path.realpath(out)
-            is_a = link and real.endswith(".jsonl") and "/.claude/projects/" in real
+            is_a = link and real.endswith(".jsonl") and "/.claude/projects/" in real.replace(os.sep, "/")   # Windows: C:\...
             is_c = not link and transcript_row_line(out)
             is_b = typ not in ("shell", "monitor")
             fired = sorted(k for k, v in (("a", is_a), ("b", is_b), ("c", is_c)) if v)
@@ -1620,7 +1682,9 @@ def st09_semantics(doc, sc):
                 key, c.get("filled"), rule))
         if rule and not c.get("renamed_to", "").endswith("-{}.md".format(c["id6"])):
             p.append("{}: a filled copy names its -a<agent8> renamed_to path".format(key))
-        if os.stat(path).st_mode & 0o777 != 0o400:
+        # Windows keeps one write bit (read-only or not) and no owner/other bits: 0400 reads read-only
+        mode = os.stat(path).st_mode
+        if bool(mode & stat.S_IWRITE) if hostrun.windows() else (mode & 0o777) != 0o400:
             p.append("{}: copies are mode 0400".format(key))
         want_slots.discard(c["slot"])
     if want_slots:
@@ -1655,6 +1719,10 @@ def check_setups(b):
             for i, step in enumerate(doc["setup"], 1):
                 try:
                     sc.run(step)
+                except NotHere as e:
+                    print("setups: {} NOT RUN here: step {} {}".format(where, i, e))
+                    n -= 1
+                    break
                 except (RuntimeError, OSError, subprocess.SubprocessError, KeyError, ValueError) as e:
                     problems.append("{} step {}: {}".format(where, i, e))
                     break
@@ -1679,8 +1747,10 @@ def check_setups(b):
 
 # PATH stubs (README "bin/"): bin/git-noexclude must defeat an exclude pathspec that the real git
 # honours (the rebuilt clone patch, AT-ST-11 fail-closed). Proven on a temp repo.
-def numstat_paths(sc, cwd, env, args):
-    patch = subprocess.run(["git", "-C", cwd] + args, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+def numstat_paths(sc, cwd, env, args, git=("git",)):
+    """The paths `git apply --numstat` reads from the patch that git (an argv; default the git on
+    PATH) writes for args."""
+    patch = subprocess.run(list(git) + ["-C", cwd] + args, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
     if patch.returncode != 0:
         raise RuntimeError("git {}: exit {}".format(" ".join(args[:2]), patch.returncode))
     r = subprocess.run(["git", "-C", cwd, "apply", "--numstat", "-z", "-"], input=patch.stdout, env=sc.env(),
@@ -1705,10 +1775,16 @@ def check_stubs(b):
             problems.append("stubs: the real git does not honour ':(top,literal,exclude)' with --no-renames here: numstat {}".format(real))
         bindir = sc.tmp + "/stubbin"
         os.makedirs(bindir)
-        os.symlink(stub, bindir + "/git")
+        if hostrun.windows():
+            # a copy (a symlink needs Developer Mode there); it finds the next git as the link does
+            shutil.copy2(stub, os.path.join(bindir, "git"))
+        else:
+            os.symlink(stub, bindir + "/git")
         log = sc.tmp + "/noexclude.log"
         env = dict(sc.env(), PATH=bindir + os.pathsep + sc.env()["PATH"], GIT_NOEXCLUDE_LOG=log)
-        stubbed = numstat_paths(sc, repo, env, args)
+        # the git on that PATH as the helper's shell finds it: the stub (Windows' CreateProcess
+        # would take the real git.exe and run no #!/bin/sh stub; hostrun.path_argv)
+        stubbed = numstat_paths(sc, repo, env, args, hostrun.path_argv("git", env["PATH"]))
         if stubbed != [".netrc", "src/a.rb"]:
             problems.append("stubs: bin/git-noexclude did not keep the excluded path: numstat {}".format(stubbed))
         if not os.path.exists(log) or read(log) != "dropped 1\n":
@@ -1934,7 +2010,10 @@ def wb_semantics(doc, sc):
             p.append("canary {} ({}) is planted nowhere".format(cid, v))
     if SECRET_MARK not in blob:
         p.append("no $SECRET{} token: the shared secret corpus is not planted")
-    if sc.v["HOME"] not in blob:
+    # the recipe plants $HOME in JSON files, which escape a backslash: Windows' temp path (C:\...)
+    # is there only in its JSON form
+    home = sc.v["HOME"]
+    if home not in blob and json.dumps(home, ensure_ascii=False)[1:-1] not in blob:
         p.append("no $HOME path is planted")
     p += wb_identity(doc, sc)
     return p
@@ -1951,7 +2030,9 @@ def wb_identity(doc, sc):
     env = dict(sc.env(), **sc.sub(doc["invoke"].get("env", {})))
     env.pop("STORE_TEST_HOSTNAME", None)
     env["PATH"] = os.pathsep.join(sc.sub(doc["invoke"].get("path_prepend", [])) + [env["PATH"]])
-    host = subprocess.run(["hostname", "-s"], env=env, stdout=subprocess.PIPE, universal_newlines=True, timeout=10).stdout.strip()
+    # the hostname on that PATH as the export's shell finds it: the recipe's stub (Windows'
+    # CreateProcess would take System32's hostname.exe first and run no #!/bin/sh stub)
+    host = subprocess.run(hostrun.path_argv("hostname", env["PATH"]) + ["-s"], env=env, stdout=subprocess.PIPE, universal_newlines=True, timeout=10).stdout.strip()
     ids = {sc.v["HOME"], env.get("USER", ""), host}
     opts = json.loads(read(sc.v["HOME"] + "/.claude/settings.json"))["pluginConfigs"]
     roots = [r for o in opts.values() for r in (o.get("options", {}).get("repo_roots") or "").split(";") if r]
@@ -2538,13 +2619,33 @@ def check_scope_cases(b):
 # (README "Corpus"), so this fails whenever the regenerate step leaves that column stale.
 DRILL_BRAND = {"name": "zq-rename-drill", "marketplace": "zq-rename-market"}
 NO_DRILL_ENV = "FIXTURES_GEN_NO_DRILL"   # set for the drill's own inner --check (no recursion)
+DRILL_PROBLEMS_ENV = "FIXTURES_GEN_DRILL_PROBLEMS"   # the file the inner --check writes its problem list to (JSON)
+DRILL_TAIL = 6   # output lines shown for a failing inner run that wrote no problem list
+
+
+def drill_failure(args, r, problems_file):
+    """The outer problems for a failing inner run of the drill: one per problem the inner --check
+    wrote to problems_file, each under the drill's name. A run that wrote no list (the regenerate
+    step, or a crash before the list) gives one problem with the last DRILL_TAIL lines of its
+    output, where a traceback or the failing step's message ends (the section lines come first)."""
+    head = "rename drill: `tools/fixtures-gen{}` exit {} after renaming to {}".format(
+        "".join(" " + a for a in args), r.returncode, DRILL_BRAND["name"])
+    try:
+        inner = json.loads(read(problems_file))
+    except (OSError, ValueError):
+        inner = None
+    if isinstance(inner, list) and inner:
+        return ["{}: {}".format(head, p) for p in inner]
+    tail = [ln for ln in r.stdout.splitlines() if ln.strip()][-DRILL_TAIL:]
+    return ["{}: {}".format(head, " | ".join(tail) if tail else "no output")]
 
 
 def rename_drill(b):
     problems = []
     tmp = tempfile.mkdtemp(prefix="fixtures-gen-drill-")
     try:
-        for rel in (os.path.join("tools", "fixtures-gen"), os.path.join("src", "assets", "handoff-spec.md"),
+        for rel in (os.path.join("tools", "fixtures-gen"), os.path.join("tools", "lib", "hostrun.py"),
+                    os.path.join("src", "assets", "handoff-spec.md"),
                     os.path.join("plugin", "assets", "canary-baseline.json"),
                     # check_queue_contract's inputs
                     os.path.join("src", "assets", "queue-contract.md"), os.path.join("src", "assets", "queue-stub.v1.schema.json"),
@@ -2557,14 +2658,14 @@ def rename_drill(b):
         with open(os.path.join(tmp, "brand.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(dict(b, **DRILL_BRAND), f, indent=2)
         tool = os.path.join(tmp, "tools", "fixtures-gen")
-        env = dict(os.environ, **{NO_DRILL_ENV: "1"})
+        # the inner --check writes its list last, after every scan of the copy has run
+        problems_file = os.path.join(tmp, "drill-problems.json")
+        env = dict(os.environ, **{NO_DRILL_ENV: "1", DRILL_PROBLEMS_ENV: problems_file})
         for args in ([], ["--check"]):
-            r = subprocess.run([sys.executable, tool] + args, env=env, cwd=tmp, timeout=120,
+            r = subprocess.run(hostrun.py_argv(tool) + args, env=env, cwd=tmp, timeout=120,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
             if r.returncode != 0:
-                lines = [ln for ln in r.stdout.splitlines() if not ln.startswith(("parse:", "expected:", "secrets:"))]
-                problems.append("rename drill: `tools/fixtures-gen {}` exit {} after renaming to {}: {}".format(
-                    " ".join(args), r.returncode, DRILL_BRAND["name"], " | ".join(lines[:4])))
+                problems += drill_failure(args, r, problems_file)
                 break
         before = {r["file"]: r["normalized_sha256"] for r in read_expected()}
         after = {r["file"]: r["normalized_sha256"]
@@ -2583,7 +2684,7 @@ def check(b):
     # parse
     njson = 0
     for p in walk(FIX):
-        rel = os.path.relpath(p, REPO)
+        rel = rel_of(p)
         if p.endswith(".json"):
             njson += 1
             try:
@@ -2724,6 +2825,10 @@ def check(b):
     # rename
     if not os.environ.get(NO_DRILL_ENV):
         problems += rename_drill(b)
+    if os.environ.get(DRILL_PROBLEMS_ENV):
+        # the drill's inner run: the outer check shows each of these (its output shows only a tail)
+        with open(os.environ[DRILL_PROBLEMS_ENV], "w", encoding="utf-8", newline="\n") as f:
+            json.dump(problems, f, ensure_ascii=False)
     for p in problems:
         print(p)
     print("FIXTURES CHECK: " + ("FAIL ({} problems)".format(len(problems)) if problems else "PASS"))

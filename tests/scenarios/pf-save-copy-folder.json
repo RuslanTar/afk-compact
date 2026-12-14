@@ -1,0 +1,50 @@
+{
+ "id": "pf-save-copy-folder",
+ "note": "port fix PF-5 (small flaw 1): `save-copy --from <folder>` is refused as an unreadable source (`usage: --from cannot be read`, exit 64) and no copy is written. Perl's util::read_file opens the folder, reads nothing, saves an empty copy and exits 0 (known red)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$TMP/a-folder"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "-",
+    "--from",
+    "$TMP/a-folder",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 64,
+  "stderr_empty": false,
+  "callers": {
+   "save": {
+    "stderr": "usage: --from cannot be read\n",
+    "stdout_lacks_re": "Saved copy"
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/*/*/compact/*",
+    "count": 0
+   }
+  ]
+ }
+}

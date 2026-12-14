@@ -1,0 +1,6 @@
+{
+ "id": "AT-RN-11-inner-after-die",
+ "note": "run by AT-RN-11 only: the case after one whose needs check died still runs",
+ "exec": ["/bin/sh", "-c", "exit 0"],
+ "expect": {"exit": 0}
+}

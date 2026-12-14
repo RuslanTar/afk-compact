@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-08-kept-folder-a",
+ "note": "a link in an earlier failed case's folder, case a: a sandboxed step leaves $TMP/sid/handoff-turn a link to the stand-in's .claude; the case then fails, so its folder stays for the rest of the run",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../../plant.sh", "$TMP", "sid/handoff-turn", ""], "expect": {"exit": 0}},
+  {"exec": ["/bin/sh", "-c", "exit 1"], "expect": {"exit": 0}}
+ ]
+}

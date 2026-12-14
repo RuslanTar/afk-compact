@@ -10,11 +10,11 @@
     {"write": "$TMP/proc/stat", "text": "cpu 0\nbtime 1792573200\n"},
     {"write": "$TMP/proc/self/stat", "text": "4242 (perl) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"},
     {"write": "$TMP/proc/$RUNNER_PID/stat", "text": "$RUNNER_PID (perl) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"},
-    {"write": "$TMP/winpids", "text": "999998 $RUNNER_PID\n"},
-    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  5194303       0       0     999999  ?              0 08:00:00 C:\\Windows\\System32\\svchost.exe\n"},
+    {"write": "$TMP/winpids", "text": "$DEAD_PID{999998} $RUNNER_PID\n"},
+    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  5194303       0       0     $DEAD_PID{999999}  ?              0 08:00:00 C:\\Windows\\System32\\svchost.exe\n"},
     {"dispatch": {"nonce": "c1000001", "actor": "main", "channel": "mod-hook", "trigger": "auto", "age_s": 20, "midturn": false}},
     {"write": "$TMP/s1.md", "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>"},
-    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": 999999, "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
+    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": "$DEAD_PID{999999}", "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
    ],
    "env": {"STORE_TEST_OS": "msys", "STORE_TEST_PROC_ROOT": "$TMP/proc", "STORE_TEST_WINPIDS": "$TMP/winpids", "STORE_TEST_PS_W": "$TMP/psw"},
    "argv": ["save-copy", "--sid", "$SID", "--nonce", "c1000001", "--from", "$TMP/s1.md", "--writer", "mod", "--scope", "main", "--cwd", "$TMP/work"],
@@ -24,7 +24,7 @@
    "setup": [
     {"dispatch": {"nonce": "c2000002", "actor": "main", "channel": "mod-hook", "trigger": "auto", "age_s": 20, "midturn": false}},
     {"write": "$TMP/s2.md", "text": "<summary>\n⟪$BRAND v1 n=c2000002 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c2000002⟫\n</summary>"},
-    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": 999999, "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
+    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": "$DEAD_PID{999999}", "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
    ],
    "env": {"STORE_TEST_OS": "msys", "STORE_TEST_PROC_ROOT": "$TMP/proc", "STORE_TEST_WINPIDS": "$TMP/winpids", "STORE_TEST_PS_W": "$TMP/no-such-listing"},
    "argv": ["save-copy", "--sid", "$SID", "--nonce", "c2000002", "--from", "$TMP/s2.md", "--writer", "mod", "--scope", "main", "--cwd", "$TMP/work"],
@@ -34,7 +34,7 @@
    "setup": [
     {"dispatch": {"nonce": "c3000003", "actor": "main", "channel": "mod-hook", "trigger": "auto", "age_s": 20, "midturn": false}},
     {"write": "$TMP/s3.md", "text": "<summary>\n⟪$BRAND v1 n=c3000003 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c3000003⟫\n</summary>"},
-    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": 999998, "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
+    {"write": "$WATCH/$SID/seq.lock", "json": {"sid": "$SID", "actor": "main", "pid": "$DEAD_PID{999998}", "pid_lstart": "Wed Oct 21 09:00:00 2026", "host": "$HOST", "ts": "2026-10-21T09:10:00+00:00"}}
    ],
    "env": {"STORE_TEST_OS": "msys", "STORE_TEST_PROC_ROOT": "$TMP/proc", "STORE_TEST_WINPIDS": "$TMP/winpids", "STORE_TEST_PS_W": "$TMP/psw"},
    "argv": ["save-copy", "--sid", "$SID", "--nonce", "c3000003", "--from", "$TMP/s3.md", "--writer", "mod", "--scope", "main", "--cwd", "$TMP/work"],

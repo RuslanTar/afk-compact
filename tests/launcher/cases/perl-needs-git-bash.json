@@ -1,0 +1,101 @@
+{
+ "id": "perl-needs-git-bash",
+ "spec": [
+  "PERL-2",
+  "MISS-1"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "the Windows entry with main.pl present but no Git Bash Perl takes the helper-missing path: a hook writes the row and exits 0, a command refuses. The row is one line ended by LF. Step 3: a 432 KB payload through a pipe, which the Windows entry reads to the end (MISS-1)",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "perl": "none",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "none",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-runtime\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "perl": "none",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    },
+    "stdin_drained": true
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\"}\n",
+    "count": 8000
+   }
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "id": "restart-claim-race",
+ "note": "AT-RS-24 (0.1.x restart on update, background route): two new loads claim one sent restart record at once (cmd/restart.pl claim --bg): exactly one wins, so one restart.claimed-<load>.json is left and restart.json is gone (5 rounds)",
+ "golden": [
+  "AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 65"
+ ],
+ "now": "2026-10-21T14:07:15+03:00",
+ "tz": "Etc/GMT-3",
+ "rounds": 5,
+ "setup": [
+  {
+   "write": "$WATCH/$SID/restart.json",
+   "json": {
+    "v": 1,
+    "route": "bg",
+    "state": "sent",
+    "sid": "$SID",
+    "nonce": "9999aaaabbbbcccc",
+    "from": "2.1.311",
+    "to": "2.1.313",
+    "at": 1792580830000,
+    "exiting_at": null,
+    "continue": true,
+    "launch_token": null,
+    "job_short": "job1",
+    "load_id": null
+   }
+  }
+ ],
+ "callers": [
+  {
+   "name": "c1",
+   "argv": [
+    "restart",
+    "claim",
+    "--sid",
+    "$SID",
+    "--load-id",
+    "c1a1",
+    "--bg",
+    "--now-ms",
+    "1792580835000"
+   ]
+  },
+  {
+   "name": "c2",
+   "argv": [
+    "restart",
+    "claim",
+    "--sid",
+    "$SID",
+    "--load-id",
+    "c1a2",
+    "--bg",
+    "--now-ms",
+    "1792580835000"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "files": [
+   {
+    "path": "$WATCH/$SID/restart.claimed-*.json",
+    "count": 1
+   },
+   {
+    "path": "$WATCH/$SID/restart.json",
+    "count": 0
+   }
+  ]
+ }
+}

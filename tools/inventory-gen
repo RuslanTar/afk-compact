@@ -1,0 +1,2630 @@
+#!/usr/bin/python3
+r"""tools/inventory-gen: the per-site checklists of the helper port (the regex, JSON, stat, cap
+and Windows-item audits).
+
+Usage: tools/inventory-gen --check    check tests/contract/inventory/*.tsv against the source
+       tools/inventory-gen --write    rewrite them, keeping the hand-written columns
+       tools/inventory-gen --list     print each list's name, scans and counts
+
+Each list is one TSV file with one row per source line (a site) of plugin/helper/**/*.pm|*.pl
+that a scan matches. A scan is one ripgrep command, printed in the file's header with the
+count it gives, so a reviewer can run it and get the same number. Full-line comments are not
+sites. Every file has an empty `decision` column for R0b and the slices to fill in; links.tsv
+also has a hand-written `fallback` column and listing.tsv a hand-written `order` column. --write keeps a hand-written cell while its row's
+path and code text stay the same (the n-th row with the same text in a file keeps the n-th
+cell), so lines moving up or down keep their decisions; --write prints each cell it drops
+(DROPPED), and a MOVED line when the number of rows sharing a path and code text changes while
+one of them has a hand cell (the cells stay in order, so one may now sit on another such row).
+
+The lists (LISTS below holds their scans and columns; each file's header explains its columns):
+  regex.tsv        lines with =~, !~ or qr, with the audit columns of the per-regex audit
+  regex-other.tsv  the other regex literals: split /.../, grep { /.../ }, map { s///r }, s/// for;
+                   match positions (pos(), @-, @+); patterns held in strings
+  json-emit.tsv    JSON encoder calls, row writers and hand-written JSON, with the encode mode,
+                   each field's type source, the printer of each jsonc::obj and cli.json's types
+  stat.tsv         lstat/-l, stat, file tests, abs_path/real_path, readlink/symlink
+  caps.tsv         byte and character measures and caps (length, substr, index, read, named caps,
+                   inline sizes, reader size arguments)
+  paths.tsv        path-building sites (strings joined with /)                       W-PATH-1
+  names.tsv        file names built from user data                                   W-FS-5
+  modes.tsv        umask, chmod, mkdir, sysopen and octal mode literals              W-FS-1
+  process.tsv      signals, kill, fork, exec, setpgrp, alarm, wait, system           W-PROC-3/4
+  devices.tsv      /dev/*, getpwuid, $<, $^O, uname                                  W-FS-7, W-PROC-5
+  links.tsv        link() sites and their fallback                                   W-FS-3
+  listing.tsv      readdir sites and list_dir_max calls, with each site's order rule  W-FS (ROOT 45)
+
+The columns that say what a site is (kind, in, sub, the regex audit, the JSON fields) come from
+tools/lib/perllex.py, which marks code, strings, comments, regex literals and file tests. Its
+regex literals (count and pattern text) and its file tests and stat calls (count) are checked
+against perl's own compiled ops in the unit tests (tools/lib/test_inventory_gen.py, through
+tools/lib/B/InvOps.pm), file by file, anonymous subs included.
+
+--check reports, one line each, then `INVENTORY: PASS|FAIL (...)`; exit 0, 1 on a problem, 2 on a
+usage error:
+  STALE <file>                      the file is not what --write makes (then one line per site:
+                                    `SITE NEW|GONE <list> <site>: <code>` or
+                                    `SITE CHANGED <list> <site>: <column> ...`)
+  SCAN <list> <scan>: rg counts N, the header says M   (when rg and sh are on PATH; else the
+                                    summary says the scan commands were not run)
+  REGEX UNLISTED <site>             a regex literal on a line neither regex list holds
+  CAPS WRAPPER UNLISTED <site>      a sub whose body returns a length that CAPS_LENGTH_WRAPPERS
+                                    does not name (its calls are byte or character measures)
+  STAT WRAPPER UNLISTED <site>      a sub whose body returns getcwd, abs_path or realpath that
+                                    STAT_WRAPPERS does not name (its calls resolve a path)
+  STAT UNLISTED <site>: <kind> in <code>   a file test or a stat, lstat, readlink or symlink call
+                                    (as the lexer finds them) on a line stat.tsv does not hold
+  PROC UNLISTED <site>: <word> in <code>   a process call (any spelling whose last name part is
+                                    a process word), or a qx or backtick string, the lexer finds
+                                    on a line process.tsv does not hold
+  DEV UNLISTED <site>: <word> in <code>    the same for getpw*, getgr*, getlogin, uname (devices.tsv)
+  JSON UNLISTED <site>: <word> in <code>   a JSON library (JSON::PP, JSON::XS, Cpanel::JSON::XS,
+                                    encode_json ...), or a jsonc:: function that is neither one
+                                    of the encoders JSON_QUAL scans nor JSONC_OTHERS, on a line
+                                    json-emit.tsv does not hold
+  JSON CLI DIFFERS <reply> <src>: ...   a JSON reply of tests/contract/cli.json whose keys (or a
+                                    key's concrete type: num, str, bool, null, obj, arr) differ
+                                    from the value the row at its line prints; replies joined
+                                    another way are listed in the header (`Not compared:`)
+  LINK NO FALLBACK <site>           a link() call whose fallback cell is empty
+  LISTING NO ORDER <site>           a readdir or list_dir_max call whose order cell is not sort, set
+                                    or ordered (each optionally followed by `: <why>`)
+"""
+import bisect, collections, json, os, re, shutil, subprocess, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import perllex  # noqa: E402
+
+SRC = "plugin/helper"
+OUT = "tests/contract/inventory"
+SCHEMA_FILE = "plugin/helper/lib/watch/export_schema.pm"
+RG = "rg --no-config"
+RG_FILES = "{} -N -I -g '*.pm' -g '*.pl'".format(RG)
+COMMENT = r"^\s*#"
+HAND = ("fallback", "order", "decision")
+CODE_MAX = 240
+PATTERN_MAX = 200
+
+
+class Fail(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- source files
+
+class Source:
+    def __init__(self, root):
+        self.root = root
+        self.files = []          # relative paths, sorted
+        self.text = {}
+        self.lines = {}
+        self._lexed = {}
+        base = os.path.join(root, *SRC.split("/"))
+        for d, dirs, files in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+            for f in sorted(files):
+                p = os.path.join(d, f)
+                if f.startswith(".") or not f.endswith((".pm", ".pl")) or os.path.islink(p):
+                    continue
+                rel = os.path.relpath(p, root).replace(os.sep, "/")
+                with open(p, "rb") as fh:
+                    t = fh.read().decode("utf-8", "surrogateescape")
+                self.files.append(rel)
+                self.text[rel] = t
+                ls = t.split("\n")
+                if ls and ls[-1] == "":
+                    ls.pop()
+                self.lines[rel] = ls
+        self.files.sort()
+
+    def lexed(self, rel):
+        if rel not in self._lexed:
+            try:
+                self._lexed[rel] = perllex.lex(self.text[rel])
+            except perllex.LexError as e:
+                raise Fail("{}: {}".format(rel, e))
+        return self._lexed[rel]
+
+    def offset(self, rel, no):
+        return self.lexed(rel).line_starts[no - 1]
+
+
+# ---------------------------------------------------------------- scans
+
+class Scan:
+    """One ripgrep scan: pattern over files, full-line comments dropped; `also` and `without`
+    patterns filter the remaining lines (each one more stage of the pipeline)."""
+
+    def __init__(self, sid, what, pattern, files=None, also=(), without=()):
+        self.id, self.what, self.pattern = sid, what, pattern
+        self.files = files or [SRC]
+        self.also, self.without = list(also), list(without)
+        self.rx = re.compile(pattern)
+        self.also_rx = [re.compile(p) for p in self.also]
+        self.without_rx = [re.compile(p) for p in self.without]
+
+    def command(self):
+        parts = ["{} -e '{}' {}".format(RG_FILES, self.pattern, " ".join(self.files)),
+                 "{} -v -e '{}'".format(RG, COMMENT)]
+        parts += ["{} -e '{}'".format(RG, p) for p in self.also]
+        parts += ["{} -v -e '{}'".format(RG, p) for p in self.without]
+        return " | ".join(parts) + " | wc -l"
+
+    def hits(self, src):
+        """[(rel, line number, text)] in file and line order."""
+        out = []
+        for rel in src.files:
+            if not any(rel == f or rel.startswith(f.rstrip("/") + "/") for f in self.files):
+                continue
+            for no, ln in enumerate(src.lines[rel], 1):
+                if not self.rx.search(ln) or re.match(COMMENT, ln):
+                    continue
+                if all(r.search(ln) for r in self.also_rx) and not any(r.search(ln) for r in self.without_rx):
+                    out.append((rel, no, ln))
+        return out
+
+
+def cell(s, limit=None):
+    s = "" if s is None else str(s)
+    s = s.replace("\t", "⇥").replace("\r", "␍").replace("\n", "↵")
+    if limit and len(s) > limit:
+        s = s[:limit - 1] + "…"
+    return s if s != "" else "-"
+
+
+def code_of(text):
+    return cell(text.strip(), CODE_MAX)
+
+
+def where_set(L, offs):
+    seen = []
+    for o in offs:
+        w = L.where(o)
+        if w not in seen:
+            seen.append(w)
+    return ",".join(seen) or "-"
+
+
+def is_key(L, a, b):
+    """The word at a..b is a hash key or a hash subscript, not a call."""
+    t = L.text
+    k = b
+    while k < len(t) and t[k] in " \t":
+        k += 1
+    if t.startswith("=>", k):
+        return True
+    j = a - 1
+    while j >= 0 and t[j] in " \t":
+        j -= 1
+    if not (k < len(t) and t[k] == "}" and j >= 0 and t[j] == "{"):
+        return False
+    # $h{word}, $r->{word}, $a[0]{word}: the brace follows its term with no space; a block
+    # such as `grep { length }` has a word and a space before its brace
+    return j > 0 and (t[j - 1].isalnum() or t[j - 1] in "_}]>")
+
+
+# ---------------------------------------------------------------- regex audit
+
+ANCHOR_NEXT = set(")|")
+FANCY_GROUPS = (("(?<=", "lookbehind"), ("(?<!", "lookbehind"), ("(?=", "lookahead"), ("(?!", "lookahead"),
+                ("(?>", "atomic"), ("(?|", "branch-reset"), ("(?(", "conditional"), ("(?{", "code"),
+                ("(??{", "code"), ("(?R)", "recursion"), ("(?&", "recursion"), ("(?P>", "recursion"))
+UNICODE_ESC = set("dDwWbBX")
+SPACE_ESC = set("sShHvVR")
+CASE_ESC = set("LUluF")
+
+
+def pattern_features(lit):
+    """The audit facts of one regex literal (the per-regex audit)."""
+    pat, flags = lit.pattern, lit.flags
+    xflag = "x" in flags
+    interp = lit.open != "'"
+    f = collections.OrderedDict((k, []) for k in ("dollar", "space", "g", "unicode", "case", "fancy", "interp"))
+
+    def add(k, v):
+        if v not in f[k]:
+            f[k].append(v)
+
+    i, n = 0, len(pat)
+    in_class = False
+    class_start = 0
+    quoted = False
+    while i < n:
+        c = pat[i]
+        if c == "\\" and i + 1 < n:
+            e = pat[i + 1]
+            j = i + 2
+            if e in "pP":
+                if j < n and pat[j] == "{":
+                    k = pat.find("}", j)
+                    j = n if k < 0 else k + 1
+                else:
+                    j += 1
+                add("unicode", pat[i:j])
+            elif e in "NxogkK" and j < n and pat[j] in "{<'":
+                close = {"{": "}", "<": ">", "'": "'"}[pat[j]]
+                k = pat.find(close, j + 1)
+                j = n if k < 0 else k + 1
+                if e in "gk":
+                    add("fancy", "backref")
+                elif e == "N":
+                    add("unicode", pat[i:j])
+            elif e == "g" and j < n and (pat[j].isdigit() or pat[j] == "-"):
+                while j < n and (pat[j].isdigit() or pat[j] == "-"):
+                    j += 1
+                add("fancy", "backref")
+            if e == "Q":
+                quoted = True
+            elif e == "E":
+                quoted = False
+            elif not quoted:
+                if e in UNICODE_ESC and not (in_class and e == "b"):
+                    add("unicode", "\\" + e)
+                if e in SPACE_ESC:
+                    add("space", "\\" + e)
+                if e == "G":
+                    add("g", "\\G")
+                    add("fancy", "\\G")
+                if e == "K":
+                    add("fancy", "\\K")
+                if e == "Z" and not in_class:
+                    add("dollar", "\\Z")
+                if e in CASE_ESC:
+                    add("case", "\\" + e)
+                if e in "123456789" and not in_class:
+                    add("fancy", "backref")
+            i = j
+            continue
+        if interp and c in "$@" and i + 1 < n:
+            m = re.compile(r"[$@](?:\{[^}]*\}|::)?[A-Za-z_][\w:]*(?:->)?(?:\[[^\]]*\]|\{[^}]*\})*").match(pat, i)
+            if m and (c == "$" or m.end() > i + 1):
+                add("interp", ("\\Q" if quoted else "") + m.group(0))
+                i = m.end()
+                continue
+        if quoted:
+            i += 1
+            continue
+        if in_class:
+            if c == "[" and pat.startswith("[:", i):
+                k = pat.find(":]", i + 2)
+                if k > 0:
+                    name = pat[i:k + 2]
+                    if "space" in name or "blank" in name:
+                        add("space", name)
+                    else:
+                        add("unicode", name)
+                    i = k + 2
+                    continue
+            if c == "]" and i > class_start:
+                in_class = False
+            i += 1
+            continue
+        if c == "[":
+            in_class = True
+            class_start = i + 1
+            if class_start < n and pat[class_start] == "^":
+                class_start += 1
+            if class_start < n and pat[class_start] == "]":
+                class_start += 1
+            i += 1
+            continue
+        if c == "#" and xflag:
+            k = pat.find("\n", i)
+            i = n if k < 0 else k + 1
+            continue
+        if c == "$":
+            nxt = pat[i + 1] if i + 1 < n else ""
+            if nxt == "" or nxt in ANCHOR_NEXT or (xflag and nxt.isspace()):
+                add("dollar", "$")
+            i += 1
+            continue
+        if c == "(" and pat.startswith("(?", i):
+            for tok, name in FANCY_GROUPS:
+                if pat.startswith(tok, i):
+                    add("fancy", name)
+                    break
+            m = re.compile(r"\(\?\^?([a-zA-Z]*)(?:-([a-zA-Z]*))?[:)]").match(pat, i)
+            if m and "i" in (m.group(1) or ""):
+                add("case", "(?i)")
+            if re.compile(r"\(\?[0-9+-]").match(pat, i):
+                add("fancy", "recursion")
+            i += 2
+            continue
+        if c == "(" and pat.startswith("(*", i):
+            add("fancy", "verb")
+        if c in "*+?}" and i + 1 < n and pat[i + 1] == "+":
+            add("fancy", "possessive")
+            i += 2
+            continue
+        i += 1
+    return f
+
+
+POS_PAT = r"\bpos\s*\(|\$[-+]\[|\$#[-+]"
+STRING_RE_PAT = r"\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]"
+
+
+def pos_tokens(text):
+    """The match-position manipulations on a line: pos(), $-[..], $+[..], $#+/$#-."""
+    out = []
+    for m in re.finditer(POS_PAT, text):
+        g = m.group(0)
+        tok = "pos()" if g.startswith("pos") else (g + "..]") if g.endswith("[") else g
+        if tok not in out:
+            out.append(tok)
+    return out
+
+
+def string_patterns(L, lo, hi):
+    """Pseudo literals for the patterns held in a string on lo..hi (`re => '...'`,
+    `$NAME_RE = '...'`): the string a later qr// or =~ compiles."""
+    out = []
+    for m in re.finditer(STRING_RE_PAT, L.text[lo:hi]):
+        q = lo + m.end() - 1
+        if L.where(lo + m.start()) != "code" or L.where(q) != "string":
+            continue
+        for a, b, kind in L.regions:
+            if a == q and kind == "string":
+                lit = perllex.Literal("", L.text[q], L.text[q], L.text[q + 1:b - 1], None, "", a, b, L.line_of(a))
+                out.append(lit)
+                break
+    return out
+
+
+def regex_cells(lit, L, line_text):
+    """The audit cells of one literal: kind, flags, dollar, space, g, unicode, case, ge, engine,
+    interp, pattern."""
+    if lit.op in ("tr", "y"):
+        return dict(kind="tr", flags=lit.flags or "-", dollar="-", space="-", g="-", unicode="-", case="-",
+                    ge="-", engine="tr", interp="-", pattern=lit.pattern + " -> " + (lit.replacement or ""))
+    f = pattern_features(lit)
+    kind = lit.kind()
+    before = L.text[max(0, lit.start - 40):lit.start]
+    if kind == "match" and re.search(r"\bsplit\s*\(?\s*$", before):
+        kind = "split"
+    flags = lit.flags
+    dollar = ",".join(f["dollar"]) if f["dollar"] and "m" not in flags else ("-" if not f["dollar"] else "/m")
+    if "\\Z" in f["dollar"] and "m" in flags:
+        dollar = "\\Z,/m"
+    g = list(f["g"])
+    for tok in pos_tokens(line_text):
+        g.append(tok)
+    if "g" in flags and "c" in flags:
+        g.append("/gc")
+    uni = ",".join(f["unicode"])
+    cls = [x for x in "aul" if x in flags]
+    if uni and cls:
+        uni += " /" + "".join(cls) + ("a" if flags.count("a") > 1 else "")
+    case = list(f["case"])
+    if "i" in flags:
+        case.insert(0, "/i")
+    ge = "-"
+    if kind == "subst":
+        e = flags.count("e")
+        ge = ("g" if "g" in flags else "") + "e" * e if e else "-"
+        if "r" in flags:
+            ge = ge + " /r" if ge != "-" else "/r"
+    dyn = [v for v in f["interp"] if not v.startswith("\\Q")]
+    if dyn:
+        engine = "dynamic+fancy:" + ",".join(f["fancy"]) if f["fancy"] else "dynamic"
+    elif f["fancy"]:
+        engine = "fancy:" + ",".join(f["fancy"])
+    else:
+        engine = "linear"
+    return dict(kind=kind, flags=flags or "-", dollar=dollar, space=",".join(f["space"]) or "-",
+                g=",".join(g) or "-", unicode=uni or "-", case=",".join(case) or "-", ge=ge, engine=engine,
+                interp=",".join(f["interp"]) or "-", pattern=pattern_text(lit))
+
+
+def pattern_text(lit):
+    if lit.op == "s":
+        body = "s{}{}{}{}{}".format(lit.open, lit.pattern, lit.close, lit.replacement or "", lit.close)
+    elif lit.op:
+        body = "{}{}{}{}".format(lit.op, lit.open, lit.pattern, lit.close)
+    else:
+        body = "/{}/".format(lit.pattern)
+    return body + lit.flags
+
+
+REGEX_COLS = ("kind", "flags", "dollar", "space", "g", "unicode", "case", "ge", "engine", "interp", "pattern")
+
+
+def regex_sites(src):
+    """{(rel, line): [cells per literal or dynamic operand]} for every regex in code."""
+    out = collections.OrderedDict()
+    for rel in src.files:
+        L = src.lexed(rel)
+        bound = {}
+        for lit in L.literals:
+            if lit.bind:
+                bound[lit.bind[1]] = lit
+        items = []
+        for lit in L.literals:
+            ln = L.line_of(lit.bind[1]) if lit.bind else lit.line
+            items.append((lit.start, ln, regex_cells(lit, L, L.line_text(ln))))
+        for op, off in L.binds:
+            if off in bound:
+                continue
+            m = re.compile(r"\s*(\(?[\w:$@%{}\[\]>-]+\)?)").match(L.text, off + 2)
+            operand = m.group(1) if m else "?"
+            items.append((off, L.line_of(off), dict(kind="dyn " + op, flags="-", dollar="?", space="?", g="?",
+                                                    unicode="?", case="?", ge="-", engine="dynamic", interp=operand,
+                                                    pattern=operand)))
+        for _, ln, c in sorted(items, key=lambda x: x[0]):
+            out.setdefault((rel, ln), []).append(c)
+    return out
+
+
+def regex_row(src, rel, no, text, sites):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    lits = list(sites.get((rel, no), []))
+    for lit in string_patterns(L, lo, lo + len(text)):
+        c = regex_cells(lit, L, text)
+        c["kind"] = "string"
+        c["pattern"] = lit.open + lit.pattern + lit.close
+        lits.append(c)
+    row = {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "n": str(len(lits))}
+    for k in REGEX_COLS:
+        vals = [c[k] for c in lits]
+        row[k] = cell(" ; ".join(vals), PATTERN_MAX if k == "pattern" else None) if vals else "-"
+    if not lits:
+        toks = [m for m in re.finditer(POS_PAT, text) if L.where(lo + m.start()) == "code"]
+        if toks and not TOKEN_RX.search(text):
+            row["kind"] = "pos"
+            row["g"] = ",".join(pos_tokens(text))
+        else:
+            row["kind"] = "none (" + where_set(L, [m.start() + lo for m in TOKEN_RX.finditer(text)]) + ")"
+    row["code"] = code_of(text)
+    return row
+
+
+TOKEN_RX = re.compile(r"=~|!~|\bqr\b")
+
+# ---------------------------------------------------------------- JSON emit sites
+
+# name -> (mode, index of the ev argument or None, index of the fields argument or None,
+#          role) ; role: encode (an encoder call), obj (an ordered object), row (a row writer),
+#          append (writes a row built elsewhere)
+WRITERS = collections.OrderedDict([
+    ("jsonc::encode", ("encode", None, 0, "encode")),
+    ("jsonc::encode_bytes", ("encode_bytes", None, 0, "encode")),
+    ("jsonc::encode_pretty", ("encode_pretty", None, 0, "encode")),
+    ("jsonc::obj", ("obj", None, "all", "obj")),
+    ("watch::json::encode", ("watch-json", None, 0, "encode")),
+    ("skills::util::json_encode", ("skills-json", None, 0, "encode")),
+    ("rc::emit", ("encode_bytes (log::append)", 0, 1, "row")),
+    ("emit", ("encode_bytes (log::append)", 0, 1, "row")),
+    ("log::row", ("obj (log::row envelope)", 0, 1, "row")),
+    ("log::append", ("encode_bytes", None, 1, "append")),
+    ("skills::core::log_event", ("encode_bytes (log::append)", 1, 2, "row")),
+    ("->log", ("encode_bytes (log::append)", 0, 1, "row")),        # $ctx->log(ev, fields): skills::ctx::log
+    ("skills::ctx::log", ("encode_bytes (log::append)", 1, 2, "row")),
+    ("watch::ctx::log_row", ("watch-json (watch::io::append_row)", 1, 2, "row")),
+    ("log_row", ("watch-json (watch::io::append_row)", 1, 2, "row")),
+    ("watch::ctx::row", ("watch-json (watch::io::append_row)", 1, 2, "row")),
+    ("row", ("watch-json (watch::io::append_row)", 1, 2, "row")),
+    ("watch::ctx::error_row", ("watch-json (watch::io::append_row)", None, None, "row")),
+    ("watch::ctx::write_row", ("watch-json (watch::io::append_row)", None, 2, "append")),
+    ("write_row", ("watch-json (watch::io::append_row)", None, 2, "append")),
+    ("watch::io::append_row", ("watch-json", None, 1, "append")),
+])
+JSON_QUAL = (r"\b(?:jsonc::(?:encode_bytes|encode_pretty|encode|obj)|watch::json::encode|skills::util::json_encode"
+             r"|rc::emit|log::row|log::append|skills::core::log_event|skills::ctx::log|watch::ctx::(?:log_row|row|error_row|write_row)"
+             r"|watch::io::append_row)\s*\(")
+JSON_METHOD = r"->log\s*\("
+JSON_RC = r"(?:^|[^:\w>$&])emit\s*\("
+JSON_WCTX = r"(?:^|[^:\w>$&])(?:log_row|row|write_row)\s*\("
+NUM_LIT = re.compile(r"-?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d+)?(?:[eE][-+]?\d+)?|\.\d+)\Z")
+BOOL_RX = re.compile(r"(?:jsonc::(?:true|false)(?:\(\))?|\$jsonc::(?:true|false)|jsonc::bool\s*\(.*\)|\\\s*[01]"
+                     r"|(?:skills::util::)?json_(?:true|false)\s*(?:\(\))?)\Z", re.S)
+NUM_FUNCS = re.compile(r"(?:int|length|scalar|abs|hex|oct|sqrt|time|util::now|util::now_ms|POSIX::floor|POSIX::ceil"
+                       r"|sum0?|List::Util::sum0?|max|min)\b")
+STR_FUNCS = re.compile(r"(?:sprintf|join|lc|uc|lcfirst|ucfirst|substr|quotemeta|ref)\b")
+
+
+def schema_classes(src):
+    """{ev: {field: class word}} from watch/export_schema.pm %SCHEMA, and the envelope's."""
+    rel = SCHEMA_FILE
+    if rel not in src.text:
+        return {}, {}
+    L = src.lexed(rel)
+    t = L.text
+
+    def table(start_rx):
+        m = re.compile(start_rx, re.M).search(t)
+        if not m:
+            return []
+        a = m.end() - 1
+        if a not in L.parens:
+            return []
+        return split_items(L, a + 1, L.parens[a])
+
+    def fields_of(a, b):
+        out = {}
+        items = split_items(L, a, b)
+        for key, val in pairs(L, items):
+            v = t[slice(*trim_span(L, val[0], val[1]))]
+            m = re.match(r"'([^']*)'|\[\s*(\w+)\s*=>|\$(\w+)", v)
+            out[key] = (m.group(1) or m.group(2) or ("$" + m.group(3))) if m else "?"
+        return out
+
+    schema = {}
+    for key, val in pairs(L, table(r"^our %SCHEMA = \(")):
+        v0, _ = trim_span(L, val[0], val[1])
+        if t[v0:v0 + 1] == "{":
+            close = matching(L, v0)
+            schema[key] = fields_of(v0 + 1, close)
+    env = {}
+    for key, val in pairs(L, table(r"^my %ENVELOPE = \(")):
+        v = t[slice(*trim_span(L, val[0], val[1]))]
+        m = re.match(r"'([^']*)'|\[\s*(\w+)\s*=>", v)
+        env[key] = (m.group(1) or m.group(2)) if m else "?"
+    return schema, env
+
+
+def matching(L, a):
+    """The offset of the bracket that closes the code bracket at a."""
+    t = L.text
+    open_ = t[a]
+    close = perllex.PAIRS[open_]
+    depth = 0
+    i = a
+    while i < len(t):
+        if L.where(i) != "code":
+            i = skip_region(L, i)
+            continue
+        if t[i] in "([{":
+            depth += 1
+        elif t[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return len(t)
+
+
+def skip_region(L, i):
+    j = i
+    while j < len(L.text) and L.where(j) != "code" and L.where(j) != "data":
+        j += 1
+    return max(j, i + 1)
+
+
+def trim_span(L, a, b):
+    """a..b without leading and trailing whitespace and comments."""
+    while a < b and (L.text[a] in perllex.WS or L.where(a) in ("comment", "pod")):
+        a += 1
+    while b > a and (L.text[b - 1] in perllex.WS or L.where(b - 1) in ("comment", "pod")):
+        b -= 1
+    return a, b
+
+
+def split_items(L, a, b):
+    """Top-level items of the list a..b: [(start, end, separator after it: ',', '=>' or '')]."""
+    t = L.text
+    out = []
+    depth = 0
+    start = a
+    i = a
+    while i < b:
+        if L.where(i) != "code":
+            i = skip_region(L, i)
+            continue
+        c = t[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif depth == 0 and c == ",":
+            out.append((start, i, ","))
+            start = i + 1
+        elif depth == 0 and t.startswith("=>", i):
+            out.append((start, i, "=>"))
+            start = i + 2
+            i += 2
+            continue
+        i += 1
+    if t[start:b].strip():
+        out.append((start, b, ""))
+    return [x for x in out if t[x[0]:x[1]].strip() or x[2] == "=>"]
+
+
+def pairs(L, items):
+    """[(key, (value start, value end))] for `key => value` items; other items give key None."""
+    t = L.text
+    out = []
+    i = 0
+    while i < len(items):
+        a, b, sep = items[i]
+        if sep == "=>" and i + 1 < len(items):
+            ka, kb = trim_span(L, a, b)
+            k = t[ka:kb]
+            m = re.match(r"""^(?:'([^']*)'|"([^"$@]*)"|(-?[A-Za-z_]\w*))$""", k)
+            key = (m.group(1) if m.group(1) is not None else m.group(2) if m.group(2) is not None else m.group(3)) if m else "?" + k
+            out.append((key, (items[i + 1][0], items[i + 1][1])))
+            i += 2
+            continue
+        out.append((None, (a, b)))
+        i += 1
+    return out
+
+
+def top_ops(L, a, b):
+    """Binary operators at depth 0 of the expression a..b (code only): [(op, offset)]. A sigil,
+    a unary minus or not at the start, a number, a word and a `::` are not operators."""
+    t = L.text
+    ops = []
+    depth = 0
+    i = a
+    prev_term = False      # the last thing seen at depth 0 was a term (so `-`, `%` are binary)
+    while i < b:
+        if L.where(i) != "code":
+            i = skip_region(L, i)
+            prev_term = True
+            continue
+        c = t[i]
+        if c in perllex.WS:
+            i += 1
+            continue
+        if c in "([{":
+            depth += 1
+            i += 1
+            continue
+        if c in ")]}":
+            depth -= 1
+            i += 1
+            prev_term = True
+            continue
+        if depth > 0:
+            i += 1
+            continue
+        if c in "$@%&" and not (prev_term and c in "%&"):
+            m = re.compile(r"[$@%&]+(?:#)?(?:\{|\^?\w+(?:::\w+)*|[^\w\s])?").match(t, i)
+            i = m.end() if m and m.end() > i else i + 1
+            prev_term = True
+            continue
+        m = re.compile(r"\d[\d_]*(?:\.\d+)?(?:[eE][-+]?\d+)?|\.\d+").match(t, i)
+        if m and not (c == "." and prev_term):
+            i = m.end()
+            prev_term = True
+            continue
+        m = re.compile(r"[A-Za-z_]\w*(?:::\w+)*").match(t, i)
+        if m:
+            w = m.group(0)
+            if w in ("eq", "ne", "lt", "gt", "le", "ge", "cmp", "x", "and", "or", "xor") and prev_term:
+                ops.append((w, i))
+                prev_term = False
+            elif w == "not":
+                ops.append((w, i))
+                prev_term = False
+            else:
+                prev_term = True
+            i = m.end()
+            continue
+        if t.startswith("->", i):
+            i += 2
+            prev_term = True       # a method or a subscript follows; the chain stays one term
+            continue
+        for op in ("<=>", "//", "||", "&&", "==", "!=", "<=", ">=", "=~", "!~", "..", "**", "?", ":",
+                   ".", "+", "-", "*", "/", "%", "<", ">", "!"):
+            if t.startswith(op, i):
+                if op in ("-", "+", "!") and not prev_term:
+                    ops.append(("unary" + op, i))
+                else:
+                    ops.append((op, i))
+                i += len(op)
+                prev_term = False
+                break
+        else:
+            i += 1
+    return ops
+
+
+def vclass(L, a, b):
+    """The static source of a JSON value's type (the heuristic the header explains)."""
+    t = L.text
+    a, b = trim_span(L, a, b)
+    s = t[a:b]
+    if not s:
+        return "?"
+    if s[0] == "(" and L.where(a) == "code" and a in L.parens and L.parens[a] == b - 1:
+        return vclass(L, a + 1, b - 1)
+    if s in ("undef", "undef()"):
+        return "null"
+    if BOOL_RX.match(s):
+        return "bool"
+    if NUM_LIT.match(s):
+        return "num"
+    ops = top_ops(L, a, b)
+    names = [o for o, _ in ops]
+    if "?" in names and ":" in names:
+        q = next(i for o, i in ops if o == "?")
+        cpos = [i for o, i in ops if o == ":" and i > q]
+        if cpos:
+            c = cpos[-1] if names.count("?") > 1 else cpos[0]
+            parts = [vclass(L, q + 1, c), vclass(L, c + 1, b)]
+            uniq = []
+            for p in parts:
+                for x in p.split("|"):
+                    if x not in uniq:
+                        uniq.append(x)
+            return "|".join(uniq)
+    for op in ("//", "||"):
+        if op in names:
+            i = next(i for o, i in ops if o == op)
+            left = vclass(L, a, i)
+            right = vclass(L, i + len(op), b)
+            uniq = []
+            for x in (left + "|" + right).split("|"):
+                if x not in uniq:
+                    uniq.append(x)
+            return "|".join(uniq)
+    if any(o in ("==", "!=", "<=", ">=", "<", ">", "eq", "ne", "lt", "gt", "le", "ge", "&&", "and", "or", "not", "=~", "!~")
+           for o in names):
+        return "dual"
+    if any(o in (".", "x") for o in names):
+        return "str"
+    if any(o in ("+", "-", "*", "/", "%", "**", "<=>", "cmp") for o in names):
+        return "num"
+    if ops and ops[0][1] == a and ops[0][0] in ("unary!", "not"):
+        return "dual"
+    if ops and ops[0][1] == a and ops[0][0] in ("unary-", "unary+"):
+        return "num"
+    w = L.where(a)
+    if w == "string":
+        return "str"
+    if w == "regex":
+        return "dual"
+    if s.startswith("{"):
+        return "obj"
+    if s.startswith("["):
+        return "arr"
+    if s.startswith("\\%") or s.startswith("\\{"):
+        return "obj"
+    if s.startswith("\\@"):
+        return "arr"
+    if s.startswith("jsonc::obj"):
+        return "obj"
+    if s.startswith("!") or re.match(r"(?:defined|exists)\b", s):
+        return "dual"
+    if s.startswith("@") or s.startswith("%"):
+        return "list!"
+    if NUM_FUNCS.match(s) and not re.match(r"\w+::", s[len(NUM_FUNCS.match(s).group(0)):]):
+        return "num"
+    if STR_FUNCS.match(s):
+        return "str"
+    return "flow"
+
+
+def field_list(L, a, b, schema_fields, env):
+    """`key:class` items of a fields list a..b (the inside of {...}, [...] or obj(...))."""
+    out = []
+    for key, (va, vb) in pairs(L, split_items(L, a, b)):
+        if key is None:
+            ta, tb = trim_span(L, va, vb)
+            out.append("+" + cell(L.text[ta:tb], 40))
+            continue
+        c = vclass(L, va, vb)
+        if schema_fields is not None:
+            sc = schema_fields.get(key, env.get(key))
+            c += "=" + (sc if sc else "none")
+        out.append("{}:{}".format(key, c))
+    return out
+
+
+def container(L, a, b):
+    """The fields list inside one argument a..b: (inner start, inner end, form) or None."""
+    t = L.text
+    a, b = trim_span(L, a, b)
+    if a >= b:
+        return None
+    if t[a] in "{[" and L.where(a) == "code":
+        close = matching(L, a)
+        if t[close + 1:b].strip() == "":
+            return (a + 1, close, "{}" if t[a] == "{" else "[]")
+    m = re.compile(r"jsonc::obj\s*\(").match(t, a)
+    if m and (m.end() - 1) in L.parens:
+        close = L.parens[m.end() - 1]
+        if t[close + 1:b].strip() == "":
+            return (m.end(), close, "obj")
+    return None
+
+
+def json_calls(src, rel, no):
+    """The encoder and writer calls that start on one line: [(name, offset, `(`, after `)`)]."""
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    hi = lo + len(src.lines[rel][no - 1])
+    names = list(WRITERS)
+    found = []
+    for name, off, po, pc in perllex.calls(L, names):
+        if not (lo <= off < hi):
+            continue
+        # the unqualified names are the writers' own calls inside their package
+        if name == "emit" and not rel.endswith("lib/rc.pm"):
+            continue
+        if name in ("log_row", "row", "write_row") and not rel.endswith("lib/watch/ctx.pm"):
+            continue
+        found.append((name, off, po, pc))
+    # ->log(...) is a method: perllex.calls skips methods, so find it here
+    for m in re.finditer(JSON_METHOD, src.lines[rel][no - 1]):
+        off = lo + m.start() + 2
+        if L.where(off) != "code":
+            continue
+        po = lo + m.end() - 1
+        if po in L.parens:
+            found.append(("->log", off, po, L.parens[po] + 1))
+    found.sort(key=lambda x: x[1])
+    return found
+
+
+JSON_HAND = (r'\{\\?"(?:[A-Za-z_]\w*|%s)\\?"\s*:|[\x27\x22][\[{][\x27\x22]\s*\.\s*join\b'
+             r'|[\x27\x22][\[{][\x27\x22]\s*\.\s*[\x27\x22]\\?"')
+JSON_HAND_KEY = re.compile(r'\\?"([A-Za-z_]\w*|%s)\\?"\s*:')
+
+
+def hand_json(L, lo, hi):
+    """(offset, [keys]) when a string literal in lo..hi holds JSON object text, else None: the
+    keys written in the line's string literals, in order."""
+    t = L.text
+    first = None
+    for m in re.finditer(JSON_HAND, t[lo:hi]):
+        if L.where(lo + m.start()) == "string":
+            first = lo + m.start()
+            break
+    if first is None:
+        return None
+    keys = []
+    for m in JSON_HAND_KEY.finditer(t[lo:hi]):
+        if L.where(lo + m.start()) == "string" and m.group(1) not in keys:
+            keys.append(m.group(1))
+    return first, keys
+
+
+def json_row(src, rel, no, text, schema, env):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    found = json_calls(src, rel, no)
+    calls, modes, evs, fields, sch = [], [], [], [], []
+    for name, off, po, pc in found:
+        mode, evi, fi, role = WRITERS[name]
+        calls.append(name)
+        modes.append(mode)
+        ev = "-"
+        if po is not None and evi is not None:
+            plain = split_items(L, po + 1, pc - 1)
+            if evi < len(plain):
+                a, b = trim_span(L, plain[evi][0], plain[evi][1])
+                s = L.text[a:b]
+                m = re.match(r"""^'([a-z][a-z0-9_]*)'$|^"([a-z][a-z0-9_]*)"$""", s)
+                ev = (m.group(1) or m.group(2)) if m else "dyn:" + cell(s, 30)
+        if name == "watch::ctx::error_row":
+            ev = "watch_error"
+        evs.append(ev)
+        sf = None
+        if role == "row":
+            if ev in schema:
+                sch.append("yes")
+                sf = schema[ev]
+            elif ev.startswith("dyn:") or ev == "-":
+                sch.append("dyn")
+            else:
+                sch.append("no")
+        else:
+            sch.append("-")
+        fl = "-"
+        if po is not None:
+            if fi == "all":
+                items = field_list(L, po + 1, pc - 1, sf, env)
+                fl = ", ".join(items) if items else "(empty)"
+            elif fi is not None:
+                plain = split_items(L, po + 1, pc - 1)
+                if fi < len(plain):
+                    a, b, _ = plain[fi]
+                    cont = container(L, a, b)
+                    if cont:
+                        items = field_list(L, cont[0], cont[1], sf, env)
+                        fl = (", ".join(items) if items else "(empty)")
+                        if cont[2] == "obj":
+                            fl = "obj(" + fl + ")"
+                    else:
+                        fl = "(from " + cell(L.text[slice(*trim_span(L, a, b))], 40) + ")"
+                else:
+                    fl = "(none)"
+        if name == "watch::ctx::error_row":
+            fl = "stage:flow, error_class:str (fixed by error_row)"
+        fields.append(fl)
+
+    hand = hand_json(L, lo, lo + len(text))
+    if hand:
+        at = hand[0]
+        i = sum(1 for x in found if x[1] < at)
+        calls.insert(i, "hand")
+        modes.insert(i, "hand")
+        evs.insert(i, "-")
+        sch.insert(i, "-")
+        fields.insert(i, "hand(" + ", ".join(hand[1]) + ")")
+
+    def joined(vals):
+        return cell((" ; " if len(vals) > 1 else "").join(vals)) if vals else "-"
+
+    offs = []
+    for rx in (JSON_QUAL, JSON_METHOD, JSON_RC, JSON_WCTX, JSON_HAND):
+        for m in re.finditer(rx, text):
+            offs.append(lo + m.start() + (0 if m.group(0)[0].isalnum() or m.group(0)[0] == "-" else 1))
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": where_set(L, sorted(offs)),
+            "calls": joined(calls), "mode": joined(modes), "ev": joined(evs), "schema": joined(sch),
+            "fields": joined(fields), "code": code_of(text)}
+
+
+def bracket_state(L, a, p):
+    """The code brackets open at p when scanning from a, and the statement start at each depth:
+    (open bracket offsets, starts) with len(starts) == len(open) + 1."""
+    t = L.text
+    stack, starts = [], [a]
+    i = a
+    while i < p:
+        if L.where(i) != "code":
+            i = skip_region(L, i)
+            continue
+        c = t[i]
+        if c in "([{":
+            stack.append(i)
+            starts.append(i + 1)
+        elif c in ")]}":
+            if stack:
+                stack.pop()
+                starts.pop()
+            if c == "}":
+                starts[-1] = i + 1
+        elif c == ";":
+            starts[-1] = i + 1
+        i += 1
+    return stack, starts
+
+
+ASSIGN_RX = re.compile(r"(?:\b(?:my|our|local)\s+)?([$@%])\{?(\w+)\}?(?:->)?(?:\{[^{}]*\}|\[[^\[\]]*\])*\s*(?:\.|//|\|\|)?=\s*\Z")
+PUSH_RX = re.compile(r"\b(?:push|unshift)\s*\(?\s*(@)\{?\$?(\w+)\}?\s*,\s*\Z")
+CALL_BEFORE_RX = re.compile(r"(->log|[A-Za-z_][\w:]*)\s*\Z")
+
+
+class JsonIndex:
+    """The json-emit rows of each file, for following a value from where it is built to the
+    encoder or writer that prints it."""
+
+    def __init__(self, src, rows):
+        self.src = src
+        self.by_file = collections.defaultdict(dict)
+        for _sid, rel, no, r in rows:
+            self.by_file[rel][no] = r
+
+    def calls_at(self, rel, no):
+        return json_calls(self.src, rel, no)
+
+    def printing(self, rel, no):
+        """The row at rel:no when it calls an encoder or writer (not only jsonc::obj)."""
+        r = self.by_file[rel].get(no)
+        if r and any(WRITERS[c[0]][3] != "obj" for c in self.calls_at(rel, no)):
+            return r
+        if r and r.get("calls", "").startswith("hand"):
+            return r
+        return None
+
+    def follow(self, rel, p, depth=0):
+        """(row, how) for the value whose expression contains offset p: the encoder call around
+        it, or the next row in the same sub that names the variable it is stored in;
+        (None, how) when it is returned or not found."""
+        if depth > 8:
+            return None, "unresolved (too deep)"
+        L = self.src.lexed(rel)
+        t = L.text
+        sub = L.sub_at(p)
+        a = 0
+        for s, e, name in L.subs:
+            if s <= p < e:
+                a = s + 1
+        stack, starts = bracket_state(L, a, p)
+        cur = p
+        while True:
+            pre = t[starts[len(stack)]:cur]
+            m = ASSIGN_RX.search(pre) or PUSH_RX.search(pre)
+            if m:
+                return self.var_user(rel, m.group(1) + m.group(2), L.line_of(cur), sub, depth)
+            if re.search(r"\breturn\s*\(?\s*\Z", pre):
+                return None, "returned by {}".format(sub or "the file")
+            if not stack:
+                return None, "unresolved"
+            b = stack.pop()
+            m = CALL_BEFORE_RX.search(t[starts[len(stack)]:b])
+            if m and m.group(1) in WRITERS:
+                off = starts[len(stack)] + m.start(1)
+                no = L.line_of(off)
+                row = self.printing(rel, no)
+                if WRITERS[m.group(1)][3] != "obj" and row:
+                    return row, "inside"
+                if WRITERS[m.group(1)][3] == "obj":
+                    return self.follow(rel, off, depth + 1)
+            cur = b
+
+    def var_user(self, rel, var, after, sub, depth):
+        """The first later line in the same sub that names the variable var (with its sigil) and
+        prints it, builds it into another value, or returns it."""
+        L = self.src.lexed(rel)
+        rx = re.compile(r"[$@%]\{?\s*" + re.escape(var[1:]) + r"\b")
+        for no in range(after + 1, len(self.src.lines[rel]) + 1):
+            lo = self.src.offset(rel, no)
+            if (L.sub_at(lo) or "") != (sub or ""):
+                if no > after + 1 and sub and not any(s <= lo < e for s, e, n in L.subs if n == sub):
+                    break
+                continue
+            m = rx.search(self.src.lines[rel][no - 1])
+            if not m or L.where(lo + m.start()) != "code":
+                continue
+            ln_text = self.src.lines[rel][no - 1]
+            if not ln_text[:m.start()].strip() and re.match(r"\s*=(?![=~>])", ln_text[m.end():]):
+                continue    # `$o = ...` again (another branch's value): the printing line is further on
+            row = self.printing(rel, no)
+            if row:
+                return row, "via " + var
+            calls = self.calls_at(rel, no) if no in self.by_file[rel] else []
+            if calls:
+                return self.follow(rel, calls[0][1], depth + 1)
+            if re.search(r"\breturn\b", self.src.lines[rel][no - 1]):
+                return None, "returned by {} (via {})".format(sub or "the file", var)
+        return None, "unresolved ({} is not printed or returned later in {})".format(var, sub or "the file")
+
+
+def json_printers(src, rows):
+    """Fill the printer cell of every row whose calls are all jsonc::obj."""
+    idx = JsonIndex(src, rows)
+    for _sid, rel, no, r in rows:
+        calls = idx.calls_at(rel, no)
+        if not calls or idx.printing(rel, no):
+            r["printer"] = "-"
+            continue
+        row, how = idx.follow(rel, calls[0][1])
+        r["printer"] = "{} at :{} ({})".format(row["calls"].split(" ; ")[-1] if row["calls"] != "-" else "?",
+                                               row["site"].rsplit(":", 1)[1], how) if row else how
+    return idx
+
+
+CLI_FILE = "tests/contract/cli.json"
+
+
+def cli_replies(root):
+    """[(subcommand name, src, anchor, {key: [types]})] of the JSON replies in cli.json."""
+    return [x[:4] for x in cli_replies_sites(root)]
+
+
+def cli_replies_sites(root):
+    """cli_replies() with each reply's `sites` (the other lines that print the same reply) as a
+    fifth item."""
+    p = os.path.join(root, *CLI_FILE.split("/"))
+    try:
+        with open(p, encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return []
+    out = []
+    for name, sc in (j.get("subcommands") or {}).items():
+        groups = [(name, sc.get("replies") or [])]
+        for verb, v in (sc.get("verbs") or {}).items():
+            if isinstance(v, dict):
+                groups.append(("{} {}".format(name, verb), v.get("replies") or []))
+        for label, reps in groups:
+            for rep in reps:
+                if isinstance(rep, dict) and isinstance(rep.get("json"), dict) and rep.get("src"):
+                    sites = [s for s in rep.get("sites") or [] if isinstance(s, str)]
+                    out.append((label, rep["src"], rep.get("anchor") or "", rep["json"], sites))
+    return out
+
+
+CONCRETE = {"num": "number", "str": "string", "bool": "boolean", "null": "null", "obj": "object", "arr": "array"}
+
+
+def fields_keys(cellv):
+    """{key: type source} of the first group of a row's fields cell that lists keys (the value the
+    outermost call prints), or None when that value's keys are not static (`(from $x)`, a
+    flattened list!)."""
+    for g in (x.strip() for x in cellv.split(" ; ")):
+        if g in ("-", ""):
+            continue
+        if g.startswith("(from") or "list!" in g:
+            return None
+        m = re.fullmatch(r"(?:obj|hand)\((.*)\)", g)
+        out = {}
+        for kv in (m.group(1) if m else g).split(", "):
+            k, _, ty = kv.partition(":")
+            if not re.fullmatch(r"[A-Za-z_]\w*", k.strip()):
+                return None
+            out[k.strip()] = ty.split("=")[0]
+        return out
+    return None
+
+
+def literal_at(L, start, end):
+    """(inner start, inner end) of the first hash literal `{...}` or jsonc::obj(...) whose opening
+    bracket is code in start..end and follows `(`, `=` or `=>` (the value printed or stored), or None."""
+    t = L.text
+    for i in range(start, min(end, len(t))):
+        if L.where(i) != "code":
+            continue
+        if t[i] == "{" and re.search(r"(?:\(|=|=>)\s*\Z", t[max(0, i - 40):i]):
+            return i + 1, matching(L, i)
+        m = re.compile(r"jsonc::obj\s*\(").match(t, i)
+        if m and (m.end() - 1) in L.parens:
+            return m.end(), L.parens[m.end() - 1]
+    return None
+
+
+def enclosing_literal(L, p):
+    """(inner start, inner end) of the hash literal whose `{` (after `=`, `(` or `=>`) is the
+    nearest unclosed code bracket before offset p, or None."""
+    t = L.text
+    depth = 0
+    i = p - 1
+    while i >= 0:
+        if L.where(i) == "code":
+            c = t[i]
+            if c in ")]}":
+                depth += 1
+            elif c in "([{":
+                if depth == 0:
+                    if c == "{" and re.search(r"(?:\(|=|=>)\s*\Z", t[max(0, i - 40):i]):
+                        return i + 1, matching(L, i)
+                    return None
+                depth -= 1
+        i -= 1
+    return None
+
+
+def literal_keys(L, a, b):
+    """{key: nested {key: ...} or None} of a hash literal's inside a..b, one level of nesting read
+    (a value that is itself `{...}` or jsonc::obj(...)); None for a key that is not static."""
+    out = {}
+    for key, (va, vb) in pairs(L, split_items(L, a, b)):
+        if key is None or key.startswith("?"):
+            return None
+        ta, tb = trim_span(L, va, vb)
+        inner = None
+        if ta < tb and L.text[ta] == "{" and L.where(ta) == "code" and matching(L, ta) == tb - 1:
+            inner = {k: None for k, _ in pairs(L, split_items(L, ta + 1, tb - 1))}
+        else:
+            m = re.compile(r"jsonc::obj\s*\(").match(L.text, ta)
+            if m and (m.end() - 1) in L.parens and L.parens[m.end() - 1] == tb - 1:
+                inner = {k: None for k, _ in pairs(L, split_items(L, m.end(), tb - 1))}
+        if inner is not None and any(k is None or k.startswith("?") for k in inner):
+            inner = None
+        out[key] = inner
+    return out
+
+
+def nested_differs(label, site, fields, keys):
+    """The dotted cli.json keys (`a.b`) against the nested literal keys of the printed value."""
+    out = []
+    if not keys:
+        return out
+    for top, inner in sorted(keys.items()):
+        if inner is None:
+            continue
+        want = {k.split(".", 1)[1] for k in fields if k.startswith(top + ".") and k.count(".") == 1 and "[" not in k}
+        if not want:
+            continue
+        for k in sorted(want - set(inner)):
+            out.append("{} {}: cli.json lists key {}.{}, the printed value has no such key".format(label, site, top, k))
+        for k in sorted(set(inner) - want):
+            out.append("{} {}: the printed value has key {}.{}, cli.json does not list it".format(label, site, top, k))
+    return out
+
+
+def cli_differs(label, site, fields, row):
+    """The differences between a cli.json JSON reply (fields: {key: types}) and the keys and
+    concrete type sources of the row that prints it at its own line: [text]."""
+    have = fields_keys(row.get("fields", "-"))
+    if have is None:
+        return None
+    # top-level keys only (`a.b` is nested, `a[]` an array's elements: cli.json's notation)
+    top = {k: (v if isinstance(v, list) else [v]) for k, v in fields.items() if "." not in k and "[" not in k}
+    out = []
+    for k in sorted(set(top) - set(have)):
+        out.append("{} {}: cli.json lists key {}, the printed value has no such key".format(label, site, k))
+    for k in sorted(set(have) - set(top)):
+        out.append("{} {}: the printed value has key {}, cli.json does not list it".format(label, site, k))
+    for k in sorted(set(top) & set(have)):
+        want = CONCRETE.get(have[k])
+        if want and want not in top[k]:
+            out.append("{} {}: key {} is {} in the source ({}), cli.json says {}".format(
+                label, site, k, want, have[k], "|".join(top[k])))
+    return out
+
+
+def json_cli(src, rows, idx, root):
+    """Fill the cli cell: the reply types tests/contract/cli.json gives for the value a row
+    prints. Returns (the replies no row was found for, the differences between a reply and the
+    row printing it at its line, the joined replies not compared)."""
+    for _sid, _rel, _no, r in rows:
+        r["cli"] = "-"
+    missed, differs, uncompared = [], [], []
+    for label, site, anchor, fields, more in cli_replies_sites(root):
+        rel, _, no = site.rpartition(":")
+        if rel not in src.lines or not no.isdigit():
+            missed.append("{} {}: not a helper source line".format(label, site))
+            continue
+        no = int(no)
+        row = idx.printing(rel, no)
+        how = "at its line"
+        if not row:
+            L = src.lexed(rel)
+            line = src.lines[rel][no - 1]
+            k = line.find(anchor) if anchor else -1
+            p = src.offset(rel, no) + (k if k >= 0 else len(line) - len(line.lstrip()))
+            # an anchor that starts at the statement (`$o = jsonc::obj(...`): follow from inside the
+            # value it builds, so the assignment before it is seen
+            mo = re.compile(r"\bjsonc::(?:obj|encode\w*)\s*\(").search(line, max(k, 0))
+            if mo:
+                p = src.offset(rel, no) + mo.end()
+            row, how = idx.follow(rel, p)
+        if not row:
+            L = src.lexed(rel)
+            lo = src.offset(rel, no)
+            subs = {name: (s, e) for s, e, name in L.subs}
+            for a, b, word, arrow in L.idents:
+                if lo <= a < lo + len(src.lines[rel][no - 1]) and not arrow and word in subs:
+                    s, e = subs[word]
+                    for n2 in sorted(idx.by_file[rel]):
+                        if s <= src.offset(rel, n2) < e and idx.printing(rel, n2):
+                            row, how = idx.printing(rel, n2), "in {}()".format(word)
+                            break
+                if row:
+                    break
+        if not row:
+            missed.append("{} {}: {}".format(label, site, how))
+            continue
+        if how in ("at its line", "inside"):
+            diff = cli_differs(label, site, fields, row)
+            if diff is not None and more:
+                # a reply printed at more lines (`sites`): a key it lists may come from one of
+                # them, so a listed key the src line lacks counts only when every site's keys are
+                # static and none of them prints it either (trial-measure: {state, why} at its
+                # line, the `on` replies at :31 with a spread)
+                extra = set()
+                for s2 in more:
+                    r2, _, n2 = s2.rpartition(":")
+                    row2 = idx.printing(r2, int(n2)) if r2 in src.lines and n2.isdigit() else None
+                    keys2 = fields_keys(row2.get("fields", "-")) if row2 else None
+                    if keys2 is None:
+                        extra = None
+                        break
+                    extra |= set(keys2)
+                lack = re.compile(r".* cli\.json lists key (\S+), the printed value has no such key$")
+                if extra is None:
+                    uncompared.append("{} {}: a listed key its line lacks is not compared (its other sites {} print "
+                                      "keys that are not static)".format(label, site, ", ".join(more)))
+                    diff = [d for d in diff if not lack.match(d)]
+                else:
+                    diff = [d for d in diff if not (lack.match(d) and lack.match(d).group(1) in extra)]
+            if diff is None:
+                uncompared.append("{} {}: the printed value's keys are not static".format(label, site))
+            else:
+                differs.extend(diff)
+                L = src.lexed(row["site"].rpartition(":")[0])
+                prel, _, pno = row["site"].rpartition(":")
+                lo = src.offset(prel, int(pno))
+                lit = literal_at(L, lo, lo + 4 * len(src.lines[prel][int(pno) - 1]) + 200)
+                if lit:
+                    differs.extend(nested_differs(label, site, fields, literal_keys(L, lit[0], lit[1])))
+        elif how.startswith("via $"):
+            # the value is a hash literal stored in a variable at the reply's line, then printed:
+            # compare that literal's keys (and one level of nested keys)
+            L = src.lexed(rel)
+            lo = src.offset(rel, no)
+            lit = literal_at(L, lo, lo + len(src.lines[rel][no - 1])) or enclosing_literal(L, lo)
+            keys = literal_keys(L, lit[0], lit[1]) if lit else None
+            if keys is None:
+                uncompared.append("{} {}: joined {}, not at the line that prints it".format(label, site, how))
+            else:
+                pseudo = {"fields": ", ".join("{}:{}".format(k, "obj" if v is not None else "flow") for k, v in keys.items())}
+                differs.extend(cli_differs(label, site, fields, pseudo) or [])
+                differs.extend(nested_differs(label, site, fields, keys))
+        else:
+            uncompared.append("{} {}: joined {}, not at the line that prints it".format(label, site, how))
+        cellv = "{} ({}, {}): {}".format(label, site.rsplit("/", 1)[-1], how,
+                                         ", ".join("{}:{}".format(k, "|".join(v) if isinstance(v, list) else v)
+                                                   for k, v in fields.items()))
+        r = row
+        r["cli"] = cellv if r.get("cli", "-") == "-" else r["cli"] + " ; " + cellv
+    for _sid, _rel, _no, r in rows:
+        r["cli"] = cell(r["cli"])
+    return missed, differs, uncompared
+
+
+# ---------------------------------------------------------------- the other lists
+
+STAT_PAT = (r"\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b"
+            r"|\bcwd\s*\("
+            r"|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)"
+            r"|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})")
+STAT_RX = re.compile(STAT_PAT)
+STAT_WORDS = ("stat", "lstat", "readlink", "symlink")
+# The subs whose body returns a resolved path (getcwd, abs_path, realpath): their calls resolve the
+# path the same way, so each is listed and its calls are in scan S1 (STAT WRAPPER UNLISTED otherwise).
+STAT_WRAPPERS = {("plugin/helper/lib/skills/util.pm", "cwd"): "S1 (`cwd(`)",
+                 ("plugin/helper/lib/skills/util.pm", "abs_path"): "S1 (`abs_path`)",
+                 ("plugin/helper/lib/util.pm", "real_path"): "S1 (`real_path`)",
+                 ("plugin/helper/lib/skills/core.pm", "real"): "S1 (`real`)",
+                 ("plugin/helper/lib/skills/project_cmd.pm", "_cwd"): "S2",
+                 ("plugin/helper/lib/watch/export.pm", "out_dir"): "S2",
+                 # 0.1.11: three file-local `_real` subs (Cwd::realpath of a path, undef when it fails)
+                 ("plugin/helper/lib/plugver.pm", "_real"): "S2",
+                 ("plugin/helper/lib/settings_write.pm", "_real"): "S2",
+                 ("plugin/helper/lib/trial.pm", "_real"): "S2",
+                 # 0.1.13: statusline's project folder (CLAUDE_PROJECT_DIR when absolute, else getcwd)
+                 ("plugin/helper/lib/statusline.pm", "project_dir"): "S2"}
+STAT_WRAP = r"(?:^|[^\w$:>])(?:_cwd|out_dir|_real|project_dir)\s*\("
+STAT_WRAP_FILES = ["plugin/helper/lib/skills/project_cmd.pm", "plugin/helper/lib/watch/export.pm",
+                   "plugin/helper/lib/plugver.pm", "plugin/helper/lib/settings_write.pm", "plugin/helper/lib/trial.pm",
+                   "plugin/helper/lib/statusline.pm"]
+
+
+def matches(rx, text):
+    """(start, end, text) of each match, with a leading context character trimmed."""
+    out = []
+    for m in rx.finditer(text):
+        s, e = m.start(), m.end()
+        g = m.group(0)
+        if g and not (g[0].isalnum() or g[0] in "_-$\\/@%") :
+            s += 1
+            g = g[1:]
+        out.append((s, e, g))
+    return out
+
+
+def stat_events(L):
+    """The stat calls of one file in source order, from the lexer: [(offset, kind, reads `_`)]
+    for each file test and each stat, lstat, readlink or symlink call in code."""
+    ev = []
+    for off, letter in L.filetests:
+        ev.append((off, "-" + letter, bool(re.compile(r"[ \t]*_\b").match(L.text, off + 2))))
+    for a, b, word, arrow in L.idents:
+        if word.split("::")[-1] in STAT_WORDS and word.split("::")[0] in (word.split("::")[-1], "CORE", "File", "POSIX") \
+                and not arrow and not is_key(L, a, b) and L.text[max(0, a - 1):a] not in ("&", "$", "@", "%"):
+            word = word.split("::")[-1]
+            ev.append((a, word, bool(re.compile(r"\s*\(?\s*_\b").match(L.text, b))))
+    ev.sort()
+    return ev
+
+
+MODIFIER_RX = re.compile(r"\b(?:if|unless|while|until)\b")
+
+
+def statement_end(L, off):
+    """The offset of the `;` (in code) that ends the statement holding off, or the file's end."""
+    i = off
+    while i < len(L.text):
+        if L.text[i] == ";" and L.where(i) == "code":
+            return i
+        i += 1
+    return len(L.text)
+
+
+def stat_fillers(L):
+    """{offset of a `_` stat call: the call that filled the stat buffer it reads}: the last stat,
+    lstat or file test on an expression before it in the same named sub, in source order (None
+    when the sub has none). A statement modifier runs first: in `-s _ if lstat($p);` the buffer
+    comes from the lstat after `if`, so a call on an expression after an if/unless/while/until
+    of the same statement fills it."""
+    if hasattr(L, "_fillers"):
+        return L._fillers
+    last = {}
+    out = {}
+    events = [e for e in stat_events(L) if e[1] not in ("readlink", "symlink")]
+    for i, (off, kind, cache) in enumerate(events):
+        sub = L.sub_at(off)
+        if cache:
+            end = statement_end(L, off)
+            mod = next((m.start() for m in MODIFIER_RX.finditer(L.text, off, end) if L.where(m.start()) == "code"), None)
+            later = [k for o, k, c in events[i + 1:] if mod is not None and mod < o < end and not c]
+            out[off] = later[-1] if later else last.get(sub)
+        else:
+            last[sub] = kind
+    L._fillers = out
+    return out
+
+
+HANDLE_OPEN = r"\b(?:open|sysopen|opendir)\s*\(?\s*(?:my\s+)?\${}\b"
+
+
+def is_handle(L, off, rest):
+    """rest (the operand text after a file test or a stat word at off) starts with a filehandle:
+    STDIN, STDOUT or STDERR, or a scalar the same named sub (or the file, outside a sub) opens
+    with open, sysopen or opendir."""
+    rest = re.sub(r"^\s*\(?\s*", "", rest)
+    if re.match(r"\*?STD(?:IN|OUT|ERR)\b", rest):
+        return True
+    m = re.match(r"\$(\w+)\b(?!\s*(?:[\[{]|->))", rest)
+    if not m:
+        return False
+    span = (0, len(L.text))
+    for a, b, _n in L.subs:
+        if a <= off < b:
+            span = (a, b)
+    body = L.text[span[0]:span[1]]
+    return any(L.where(span[0] + h.start()) == "code" for h in re.finditer(HANDLE_OPEN.format(m.group(1)), body))
+
+
+def stat_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    fillers = stat_fillers(L)
+    kinds, follows, tests, wins, ins, operand = [], [], [], [], [], []
+    hits = matches(STAT_RX, text)
+    if rel in STAT_WRAP_FILES:
+        hits = sorted(hits + matches(re.compile(STAT_WRAP), text))
+    for s, e, g in hits:
+        word = re.match(r"[A-Za-z_]+", g)
+        if word and text[s + len(word.group(0)):].startswith("::"):
+            continue    # a package name (`File::stat::lstat`): the call is the last name part
+        off = lo + s
+        w = L.where(off)
+        ins.append(w)
+        if g.startswith("-"):
+            letter = g[1]
+            k = "-" + letter
+            rest = text[s + 2:].lstrip()
+            if re.match(r"_\b", rest):
+                filler = fillers.get(off)
+                op = "_ (from {})".format(filler) if filler else "_ (no stat before it in the sub)"
+                if letter == "l" or filler in ("lstat", "-l"):
+                    fol = "no"
+                elif filler:
+                    fol = "yes"
+                else:
+                    fol = "?"
+            elif rest.startswith("}"):
+                # `grep { -d } ...`: a file test on $_, the block's whole body
+                op = "$_"
+                fol = "no" if letter == "l" else "yes"
+            elif is_handle(L, off, text[s + 2:]):
+                op = "fh"
+                fol = "n/a (fstat)"
+            else:
+                op = "expr"
+                fol = "no" if letter == "l" else "yes"
+        elif word.group(0) in ("stat", "lstat") and re.match(r"\s*\(?\s*_\b", text[s + len(word.group(0)):]):
+            # `stat _` / `stat(_)`: the buffer of the stat before it, like a `-f _`
+            k = word.group(0)
+            filler = fillers.get(off)
+            op = "_ (from {})".format(filler) if filler else "_ (no stat before it in the sub)"
+            fol = "no" if k == "lstat" or filler in ("lstat", "-l") else ("yes" if filler else "?")
+        else:
+            k = word.group(0)
+            op = "-"
+            if s > 0 and text[s - 1] in "$@%&":
+                # a variable or sub named like the call (`$stat`, `&stat`): no stat
+                k = "var:" + k
+                fol = "-"
+            elif is_key(L, lo + s, lo + s + len(k)):
+                k = "key:" + k
+                fol = "-"
+            elif k in ("stat", "lstat") and is_handle(L, off, text[s + len(k):]):
+                fol = "n/a (fstat)"
+                op = "fh"
+            else:
+                fol = {"lstat": "no", "stat": "yes", "abs_path": "resolves", "realpath": "resolves",
+                       "fast_abs_path": "resolves", "fast_realpath": "resolves",
+                       "real_path": "resolves", "readlink": "reads", "symlink": "makes",
+                       "getcwd": "resolves", "cwd": "resolves", "_cwd": "resolves", "out_dir": "resolves",
+                       "_real": "resolves", "project_dir": "resolves"}[k]
+        if w != "code":
+            fol = "-"
+            k = w + ":" + k
+        kinds.append(k)
+        follows.append(fol)
+        operand.append(op)
+        wins.append("W-FS-4" if k in ("lstat", "-l", "readlink", "symlink") or fol == "resolves" else "-")
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(kinds), "follows": ",".join(follows), "operand": ",".join(operand),
+            "windows": ",".join(dedupe([x for x in wins if x != "-"])) or "-", "code": code_of(text)}
+
+
+def dedupe(xs):
+    out = []
+    for x in xs:
+        if x not in out:
+            out.append(x)
+    return out
+
+
+# measures and cuts: length, substr, index, rindex, read, sysread, the seek offsets (a tail read
+# from N bytes before the end), and skills::util::blen (a byte length)
+# (a builtin with or without parentheses: `substr $x, 0, 3000` as `substr($x, 0, 3000)`; truncate)
+CAPS_MEASURE = (r"(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)"
+                r"(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)"
+                r"|\bskills::util::blen\s*\(|\b\w+::length\b")
+CAPS_WORD = re.compile(r"(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate|length)")
+# The subs whose body returns a length (a byte or character measure under another name): each
+# is listed here, and the calls of a file-local one are scan S5 (CAPS WRAPPER UNLISTED otherwise).
+CAPS_LENGTH_WRAPPERS = {("plugin/helper/lib/skills/util.pm", "blen"): "S1 (skills::util::blen, blen)",
+                        ("plugin/helper/lib/skills/lint.pm", "_chars"): "S5",
+                        ("plugin/helper/cmd/queue-add.pl", "_bytes"): "S5"}
+CAPS_WRAP = r"(?:^|[^\w$:>])(?:_chars|_bytes)\s*\("
+CAPS_WRAP_FILES = ["plugin/helper/lib/skills/lint.pm", "plugin/helper/cmd/queue-add.pl"]
+# a scalar or an array count compared with a 4+ digit literal (`$size > 8192`, `@rows > 5000`,
+# `$count >= 4096`): size caps, and the token clamps, time budgets and bands written the same way
+# (the literal on either side, `$#a`, a hex, `_` or exponent literal: `1000 < @a`, `$#a > 999`,
+# `0x1000 > $x`, `4e3 < $x`), and a repetition, splice or slice bound of 4+ digits (`'x' x 4096`,
+# `splice(@a, 2000)`, `@a[0 .. 999]`). No look-around: rg runs these patterns too.
+CAPS_NUM = r"(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)"
+CAPS_VAR = (r"(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?"
+            r"|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)")
+CAPS_COMPARE = (CAPS_VAR + r"\s*(?:>=?|<=?|==|!=)\s*" + CAPS_NUM + r"\b"
+                r"|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b"
+                r"|\b" + CAPS_NUM + r"\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)"
+                r"|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]")
+# a named cap: a MAX/_max/cap/limit name, a `max =>`, `cap =>` or `limit =>` option key (`max => 3000 - 40`
+# caps measure::compact's text), a record size read (`$/ = \65536`), a pack/unpack field width (`A200`)
+CAPS_NAMED = (r"\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b"
+              r"|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+")
+# a printf precision that cuts a string to N characters (`%.200s`), in a format string
+CAPS_PRECISION = r"%-?[0-9]*\.[0-9]+s"
+CAPS_PAT = CAPS_MEASURE + "|" + CAPS_NAMED + "|" + CAPS_PRECISION
+# a size written inline: N * 1024 (and longer products), N << M (`5 << 20`, `256 << 20`)
+CAPS_SIZE = r"\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b"
+CAPS_SIZE_RX = re.compile(r"\d[\d_]*(?:\s*\*\s*\d[\d_]*)*\s*\*\s*10(?:24|00)\b(?:\s*\*\s*\d[\d_]*)*"
+                          r"|\b\d[\d_]*\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b")
+# the readers whose second argument caps the bytes (or lines) they read or keep, and the
+# `tail => bytes` option of rollup::stream_rows and transcript::boundaries: watch/hooks.pm's
+# _summary_texts (a tail read of that many bytes), evidence.pm's _excerpt (a line cap) and
+# measure::cap (a UTF-8 byte cap on joined lines) cut by their second argument too
+CAPS_READERS = ("read_file", "read_tail", "slurp", "read_text", "tail_rows", "_shrink_json", "_summary_texts",
+                "_excerpt")
+CAPS_QUALIFIED = ("measure::cap",)   # a reader only under its package name (`cap` is a common word)
+CAPS_READER = (r"\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\("
+               r"|\bmeasure::cap\s*\(|\btail\s*=>")
+
+
+def reader_sizes(L, lo, hi):
+    """`reader:size argument` for each reader call and `tail => x` option that starts in lo..hi."""
+    out = []
+    t = L.text
+    for a, b, word, arrow in L.idents:
+        if not (lo <= a < hi) or arrow or (word.split("::")[-1] not in CAPS_READERS and word not in CAPS_QUALIFIED):
+            continue
+        k = b
+        while k < len(t) and t[k] in " \t":
+            k += 1
+        if k not in L.parens:
+            continue
+        items = split_items(L, k + 1, L.parens[k])
+        size = cell(t[slice(*trim_span(L, items[1][0], items[1][1]))], 40) if len(items) > 1 else "(none)"
+        out.append("{}:{}".format(word if word in CAPS_QUALIFIED else word.split("::")[-1], size))
+    for m in re.finditer(r"\btail\s*=>", t[lo:hi]):
+        off = lo + m.start()
+        if L.where(off) != "code":
+            continue
+        a = lo + m.end()
+        b = a
+        depth = 0
+        while b < len(t):
+            if L.where(b) == "code":
+                c = t[b]
+                if c in "([{":
+                    depth += 1
+                elif c in ")]}":
+                    if depth == 0:
+                        break
+                    depth -= 1
+                elif c in ",;" and depth == 0:
+                    break
+            b += 1
+        out.append("tail=>:" + cell(t[slice(*trim_span(L, a, b))], 40))
+    return out
+
+
+def caps_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    measures, caps, ins, nums, kinds = [], [], [], [], []
+    for m in re.finditer(CAPS_PAT, text):
+        g = m.group(0)
+        mw = CAPS_WORD.search(g) if re.match(CAPS_MEASURE, g) else None
+        off = lo + m.start() + (mw.start() if mw else 0)
+        w = L.where(off)
+        ins.append(w)
+        if mw:
+            if w == "code" and not is_key(L, off, off + len(mw.group(0))):
+                measures.append(mw.group(0))
+        elif w in ("code", "string") and g not in caps:
+            caps.append(g)
+    sizes = []
+    for m in CAPS_SIZE_RX.finditer(text):
+        w = L.where(lo + m.start())
+        ins.append(w)
+        if w == "code":
+            sizes.append(re.sub(r"\s+", " ", m.group(0)))
+    for m in re.finditer(CAPS_READER, text):
+        ins.append(L.where(lo + m.start()))
+    readers = reader_sizes(L, lo, lo + len(text))
+    if rel in CAPS_WRAP_FILES:
+        for m in re.finditer(CAPS_WRAP, text):
+            mw = re.search(r"_chars|_bytes", m.group(0))
+            w = L.where(lo + m.start() + mw.start())
+            ins.append(w)
+            if w == "code":
+                measures.append(mw.group(0))
+    compares = []
+    for m in re.finditer(CAPS_COMPARE, text):
+        w = L.where(lo + m.start())
+        ins.append(w)
+        if w == "code":
+            compares.append(re.sub(r"\s+", " ", m.group(0)))
+    real_sizes = list(sizes)
+    sizes += [c for c in compares if c not in sizes]
+    for m in re.finditer(r"(?<![\w.$])\d[\d_]{2,}(?![\w.])", text):
+        if L.where(lo + m.start()) == "code" and m.group(0) not in nums:
+            nums.append(m.group(0))
+    if measures:
+        kinds.append("measure")
+    if caps:
+        kinds.append("named")
+    if real_sizes:
+        kinds.append("size")
+    if readers:
+        kinds.append("reader")
+    if compares:
+        kinds.append("compare")
+    byte = []
+    if re.search(r"\butf8::encode\b|:raw\b|\bsysread\b|(?<![:$>])\bread\s*\(|(?<![\w-])-s\s", text):
+        byte.append("bytes")
+    if re.search(r"\butf8::decode\b|\b(?:util|skills::util)::text\b", text):
+        byte.append("chars")
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(kinds) or "-", "measure": ",".join(dedupe(measures)) or "-", "caps": ",".join(caps) or "-",
+            "size": cell(", ".join(dedupe(sizes + readers))), "numbers": ",".join(nums) or "-",
+            "hint": ",".join(byte) or "-", "code": code_of(text)}
+
+
+PATHS_PAT = (r"[\x22\x27][^\x22\x27]*%-?\d*[sd]/[^\x22\x27]*[\x22\x27]|[\x22\x27][^\x22\x27]*/%-?\d*[sd][^\x22\x27]*[\x22\x27]"
+             r"|\x22[^\x22]*[$@][^\x22]*/[^\x22]*\x22|\x22[^\x22]*/[^\x22]*[$@][^\x22]*\x22"
+             r"|\.\s*[\x22\x27]/|[\x22\x27]/[\x22\x27]\s*\.|\bjoin\s*\(?\s*[\x22\x27]/[\x22\x27]"
+             r"|\bqq\s*\{[^{}]*[$@][^{}]*/[^{}]*\}|\bqq\s*\{[^{}]*/[^{}]*[$@][^{}]*\}"
+             r"|\bqq\s*\([^()]*[$@][^()]*/[^()]*\)|\bqq\s*\([^()]*/[^()]*[$@][^()]*\)"
+             r"|\bqq\s*\[[^\[\]]*[$@][^\[\]]*/[^\[\]]*\]|\bqq\s*\[[^\[\]]*/[^\[\]]*[$@][^\[\]]*\]"
+             r"|\bqq\s*<[^<>]*[$@][^<>]*/[^<>]*>|\bqq\s*<[^<>]*/[^<>]*[$@][^<>]*>"
+             r"|\bqq\s*\|[^|]*[$@][^|]*/[^|]*\||\bqq\s*\|[^|]*/[^|]*[$@][^|]*\|"
+             r"|\bqq\s*![^!]*[$@][^!]*/[^!]*!|\bqq\s*![^!]*/[^!]*[$@][^!]*!"
+             r"|\bsprintf\s*\(\s*[\x22\x27][^\x22\x27]*%s/|\bcat(?:file|dir)\b|File::Spec"
+             r"|\bchr\s*\(\s*(?:47|0x2[fF]|057)\s*\)|\bsprintf\s*\([^;]*,\s*[\x22\x27]/[\x22\x27]")
+USER_WORDS = r"\w*(?:ticket|branch|lane|bucket|stem|slug|title|label|project|topic)\w*"
+USER_PAT = r"\$\{?" + USER_WORDS + r"|\{\s*[\x27\x22]?" + USER_WORDS + r"[\x27\x22]?\s*\}"
+
+
+def paths_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    forms, ins = [], []
+    for m in re.finditer(PATHS_PAT, text):
+        g = m.group(0)
+        if g.startswith('"') or g.startswith("qq"):
+            f = "interp"
+        elif g.startswith("join"):
+            f = "join"
+        elif g.startswith("sprintf"):
+            f = "sprintf"
+        elif "cat" in g or "File::Spec" in g:
+            f = "File::Spec"
+        else:
+            f = "concat"
+        forms.append(f)
+        ins.append(L.where(lo + m.start() + (1 if g.startswith(".") else 0)))
+    user = []
+    for m in re.finditer(USER_PAT, text):
+        g = m.group(0)
+        if g.startswith("{"):
+            # a hash subscript: name it with the term before it ($s->{stem}, $a{stem})
+            k = m.start()
+            j = k
+            while j > 0 and (text[j - 1].isalnum() or text[j - 1] in "_$>-[]"):
+                j -= 1
+            g = text[j:k] + re.sub(r"\s+", "", g)
+            if not re.match(r"\$\w", g):
+                continue
+        if g not in user:
+            user.append(g)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "form": ",".join(dedupe(forms)), "user_data": ",".join(user) or "-", "code": code_of(text)}
+
+
+def names_row(src, rel, no, text):
+    r = paths_row(src, rel, no, text)
+    return {"site": r["site"], "sub": r["sub"], "in": r["in"], "user_data": r["user_data"], "form": r["form"],
+            "code": r["code"]}
+
+
+MODES_PAT = r"\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b"
+
+
+def modes_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    kinds, ins, modes = [], [], []
+    for m in re.finditer(MODES_PAT, text):
+        g = m.group(0)
+        w = L.where(lo + m.start())
+        ins.append(w)
+        if g[0] == "0" or g.startswith("S_I"):
+            if w == "code":
+                modes.append(g)
+        elif w == "code" and not is_key(L, lo + m.start(), lo + m.end()) and L.text[lo + m.start() - 2:lo + m.start()] != "->":
+            kinds.append(g)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(dedupe(kinds)) or "-", "modes": ",".join(dedupe(modes)) or "-", "code": code_of(text)}
+
+
+PIPE_OPEN = (r"\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]"
+             r"|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)")
+PROC_PAT = (PIPE_OPEN + r"|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b"
+            r"|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2"
+            r"|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b"
+            r"|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid"
+            r"|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b")
+# the barewords of process calls, for the lexer cross-check (PROC UNLISTED): a call whose last
+# name part is one of them, in any spelling the scan does not read
+PROC_WORDS = {"kill", "fork", "exec", "setpgrp", "setsid", "getpgrp", "alarm", "ualarm", "waitpid", "wait", "system",
+              "pipe", "open3", "open2", "getppid", "setpgid", "sigaction", "sigprocmask", "_exit", "pause", "readpipe"}
+DEV_WORDS = {"getpwuid", "getpwnam", "getpwent", "getlogin", "getgrgid", "getgrnam", "getgrent", "getgroups", "uname",
+             "getuid", "geteuid", "getgid", "getegid"}
+JSON_WORDS = re.compile(r"^(?:JSON(?:::\w+)*|Cpanel::JSON::XS|Mojo::JSON|encode_json|decode_json|to_json|from_json)$")
+# jsonc's own functions: the encoders JSON_QUAL scans, and the rest (no JSON text out); any other
+# jsonc:: call is JSON UNLISTED (a new encoder would otherwise get no row)
+JSONC_ENCODERS = ("encode_bytes", "encode_pretty", "encode", "obj")
+JSONC_OTHERS = ("decode", "true", "false", "bool", "is_bool", "_is_number")
+NOT_CALL_BEFORE = re.compile(r"\b(?:package|use|no|require|sub)\s+\Z")
+
+
+def proc_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    kinds, ins, wins = [], [], []
+    for m in re.finditer(PROC_PAT, text):
+        g = m.group(0)
+        start = m.start()
+        if g and not (g[0].isalnum() or g[0] in "$%_"):
+            g = g[1:]
+            start += 1
+        off = lo + start
+        w = L.where(off)
+        ins.append(w)
+        if g == "qx" and region_at(L, off):
+            kinds.append("qx (fork+exec)")
+            wins.append("W-PROC-4")
+            continue
+        if w != "code" or is_key(L, off, off + len(g)) or L.text[off - 2:off] == "->" or g == "qx":
+            continue
+        k = g.rstrip("{")
+        if re.match(PIPE_OPEN, g):
+            # open with '-|' or '|-' forks: alone it is a fork, with a command after it is fork + exec
+            rest = text[start + len(g):]
+            k = "fork (pipe open)" if re.match(r"\s*\)", rest) else "fork+exec (pipe open)"
+            wins.append("W-PROC-4")
+            kinds.append(k)
+            continue
+        if k == "$SIG" or k == "%SIG":
+            sig = re.match(r"\$SIG\{\s*['\x22]?(\w+)", text[start:])
+            k = "$SIG{" + (sig.group(1) if sig else "?") + "}"
+        if g.split("::")[-1] == "kill" and re.match(r"(?:[\w:]*::)?kill\s*\(?\s*0\s*,", text[start:]):
+            k = "kill 0"
+            wins.append("W-PROC-3")
+        elif g.split("::")[-1] == "getppid":
+            wins.append("W-PROC-2")
+        elif k in ("$SIG{__DIE__}", "$SIG{__WARN__}"):
+            wins.append("perl hook")
+        else:
+            wins.append("W-PROC-4")
+        kinds.append(k)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(dedupe(kinds)) or "-", "windows": ",".join(dedupe(wins)) or "-", "code": code_of(text)}
+
+
+DEV_PAT = (r"/dev/|/proc/|\bgetpw(?:uid|nam|ent)\b|\bgetlogin\b|\bgetgr\w+\b|\$\^O\b|\$<|\$>|\buname\b"
+           r"|\bgete?[ug]id\b|(?:^|[^|(\\$])\$[()]"
+           r"|\$Config\{|\bConfig::|\bSys::Hostname\b|(?:^|[^$@%&:>\w])hostname\s*\(")
+
+
+def dev_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    kinds, ins, wins = [], [], []
+    for m in re.finditer(DEV_PAT, text):
+        g = m.group(0)
+        w = L.where(lo + m.start())
+        ins.append(w)
+        if g == "/dev/":
+            d = re.match(r"/dev/\w+", text[m.start():])
+            k = d.group(0) if d else g
+            wins.append("W-FS-7")
+        elif g == "/proc/":
+            d = re.match(r"/proc/(?:\$\w+|\w+)(?:/\w+)?", text[m.start():])
+            k = d.group(0) if d else g
+            wins.append("W-PROC-1, W-PROC-2")
+        elif g == "$>":
+            k = "$> (euid)"
+            wins.append("W-FS-7")
+        elif g in ("$Config{", "Config::"):
+            k = "Config"
+            wins.append("platform branch")
+        elif g == "uname":
+            k = g
+            wins.append("W-PROC-5")
+        elif g == "$^O":
+            k = g
+            wins.append("platform branch")
+        elif g == "$<":
+            k = "$< (uid)"
+            wins.append("W-FS-7" if "getpw" in text else "W-PATH-5" if "/" in text[m.end():m.end() + 2] else "W-FS-7")
+        else:
+            k = g
+            wins.append("W-FS-7")
+        kinds.append(k)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(dedupe(kinds)), "windows": ",".join(dedupe(wins)), "code": code_of(text)}
+
+
+LINK_PAT = r"\blink\b"
+LISTING_PAT = r"\breaddir\b|\blist_dir_max\s*\("
+LISTING_ORDER = re.compile(r"\A(sort|set|ordered)(: .+)?\Z")
+
+
+def link_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    ins, kinds = [], []
+    for m in re.finditer(LINK_PAT, text):
+        off = lo + m.start()
+        w = L.where(off)
+        ins.append(w)
+        kinds.append("call" if w == "code" and re.match(r"link\s*\(", text[m.start():]) else w)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(dedupe(kinds)), "code": code_of(text)}
+
+
+def listing_row(src, rel, no, text):
+    L = src.lexed(rel)
+    lo = src.offset(rel, no)
+    ins, kinds = [], []
+    for m in re.finditer(LISTING_PAT, text):
+        w = L.where(lo + m.start())
+        ins.append(w)
+        word = "readdir" if m.group(0) == "readdir" else "list_dir_max"
+        defn = word == "list_dir_max" and re.search(r"\bsub\s+list_dir_max\b", text)
+        kinds.append(w if w != "code" else "sub" if defn else word)
+    return {"site": "{}:{}".format(rel, no), "sub": L.sub_at(lo) or "-", "in": ",".join(dedupe(ins)),
+            "kind": ",".join(dedupe(kinds)), "code": code_of(text)}
+
+
+# ---------------------------------------------------------------- the lists
+
+REGEX_HEAD = """\
+One row per source line with =~, !~ or qr (the audit of every internal site, closed per
+slice). A line's literals are the regex literals that start on it, or that its =~/!~ binds;
+several literals on one line are listed in source order, separated by ` ; `.
+Columns:
+  site      path:line
+  sub       the named sub the line's first match is in (`-` at file level)
+  n         regex literals and dynamic operands on the line
+  kind      match, subst, qr, split, tr, `dyn =~`/`dyn !~` (the pattern is a variable or a call:
+            where that value is a qr// or a regex literal, the literal is listed where it is
+            built; a pattern held in a plain string is listed only in the forms regex-other.tsv
+            scan S3 finds; patterns read from plugin/assets/*.json at run time, spec::re and the
+            copy trailers, are in no list), string (regex-other.tsv: a pattern held in a string),
+            pos (regex-other.tsv: a line that only moves or reads match positions),
+            `none (<where>)` (the token is only in a string or comment)
+  flags     the literal's flags
+  dollar    `$` (an end anchor) or `\\Z` without /m: both match before a final newline in Perl,
+            while Rust's `$` is the end of the text and Rust has no `\\Z`; `/m` when the pattern
+            has `$` with /m
+  space     \\s, \\S, \\h, \\v, \\R, [:space:]: Perl's \\s on a character string is Unicode
+            whitespace (plan: write it as an explicit [\\t\\n\\v\\f\\r ])
+  g         \\G, /gc, and the position reads and writes on the line: pos(), $-[..], $+[..], $#+:
+            tokenizers that become hand-written scanners (Rust's find_iter steps past an empty
+            match by itself; Perl code such as secrets.pm sets pos() for that)
+  unicode   \\d \\w \\b \\X \\p{..} \\N{..} and POSIX classes, then the /a /u /l flags if any: Unicode
+            in Perl on character strings unless /a
+  case      /i, (?i), and the \\L \\U \\l \\u \\F case escapes
+  ge        for s///: the g and e flags (`ge` evaluates the replacement per match, in order), and /r
+  engine    linear (no lookaround, backreference, \\G, \\K, atomic or possessive group, recursion,
+            conditional or code block: the `regex` crate's feature set; it may still need the
+            rewrites the other columns flag: \\Q..\\E through regex::escape, `$`/`\\Z` (dollar), \\s
+            (space), Unicode classes, case escapes), fancy:<features> (those features),
+            dynamic (it interpolates a variable outside \\Q..\\E), dynamic+fancy:<features> (both:
+            the literal text has those features and a variable is spliced in), tr (not a regex)
+  interp    the variables it interpolates (\\Q marks a quoted one)
+  pattern   the literal as written (cut at {max} characters)
+  code      the source line
+  decision  empty: the R0b/slice decision for the site"""
+
+REGEX_OTHER_HEAD = """\
+One row per source line without =~, !~ or qr that holds a regex literal (scan S1: split /.../,
+grep { /.../ }, map { s///r } and map({ ... }), `s/// for`, a bare /.../ on $_, also as a
+`while (/.../g)` or `if (/.../)` condition), moves or reads a match position
+(S2: pos(), $-[..], $+[..], $#+; kind `pos`), or holds a pattern in a string (S3: `re => '...'`
+and `$NAME_RE = '...'`, by those names; kind `string`, the audit cells read the string as the
+pattern a later qr// compiles). The check fails if the lexer finds a regex literal on a line
+that neither regex.tsv nor this file lists (`REGEX UNLISTED`).
+Columns: as in regex.tsv."""
+
+JSON_HEAD = """\
+One row per source line that calls a JSON encoder or a row writer (every
+jsonc::encode/obj call and every row writer), or writes JSON text by hand in string literals
+(scan S5; call and mode `hand`). Several calls on a line are listed in source order, separated
+by ` ; `.
+The encoders, and how each decides number or string (the source of every `flow` type below):
+  jsonc::encode         _is_number: a scalar that perl holds as a number (`'' & $v` is numeric),
+                        whose `0 + $v` prints the same and is finite; strings pass as they are
+  jsonc::encode_bytes   the same, plus the Latin-1 step for byte strings that are not UTF-8 (whole
+                        string), and UTF-8 output; also the mode of log::append (every rc::emit,
+                        log::row and skills row), with its 4,096-byte row cap
+  jsonc::encode_pretty  sorted keys, two-space indent; leaves through jsonc::encode (no Latin-1 step)
+  jsonc::obj            an ordered object; the encoder that prints it decides the rest
+  watch::json::encode   _is_num: `$v ^ $v eq '0'` and JSON number syntax; no Latin-1 step; the mode of
+                        watch::io::append_row (watch::ctx::log_row, row, write_row, error_row),
+                        with its MAX_ROW cap
+  skills::util::json_encode  _is_num: up to 16 digits, no exponent, and the xor test
+  hand                  JSON text in string literals, joined with values: it bypasses every
+                        encoder, so its spacing, key order and escaping are as written. Facts for
+                        R0b: skills/project_cmd.pm writes the repo declaration in a spaced form,
+                        `{"version": 1, "mode": "repo", "root": "<root>"}`, with the root not
+                        escaped; that is safe because the root is the default or passed
+                        repomode::valid_root (components of [A-Za-z0-9._-] joined by /), so no
+                        character needs escaping, but the bytes differ from every encoder's.
+                        watch/cache.pm writes its cache lines `{"s":..,"r":<raw row>}` and
+                        `{"f":..,"r":<row>,"s":..}` around a row's raw text
+Row writers add the envelope first (log::row: v, ts, ev, sid, actor, writer, pid, plugin_version,
+cc_version, turn_seq; watch::ctx::row the same keys).
+Columns:
+  site, sub, in   as in regex.tsv; `in` is code, string or comment for the matched names
+  calls     the encoder or writer called (->log is skills::ctx::log, a method on the skills ctx)
+  mode      the encode mode that prints the value (`obj` for jsonc::obj: see printer)
+  ev        the row's ev when it is a literal, `dyn:<expr>` when not, `-` for encoder calls
+  schema    yes (the ev has a watch/export_schema.pm %SCHEMA entry), no, dyn, or `-`
+  fields    each field of a literal {...}, [...] or jsonc::obj(...) argument as key:type-source, then
+            `=<class>` with the export-schema class of the field (`=none`: the export drops it);
+            `(from $x)` when the fields come from a variable. Type sources (static, from the
+            value expression; the recorded outputs and the typed replay check them at
+            run time):
+              null, bool (jsonc::bool/true/false, \\1, \\0), num (a numeric literal, arithmetic, or
+              int/length/scalar/time...), str (a string literal, an interpolation, `.` or `x`,
+              sprintf/join/lc/uc/substr/ref), obj, arr, dual (a comparison, defined, exists, !,
+              a match: perl's 1 or "", which jsonc prints as the number 1 or the string ""),
+              list! (an array or hash flattened into the list), flow (a variable or a call: the
+              type is the scalar's flags at run time), a|b (a ternary, // or ||), +<expr>
+              (a list spliced into the fields); `hand(<keys>)` for hand-written JSON: the keys
+              written in the line's strings. The runtime types of the `flow` fields are not
+              joined here yet: the recorded outputs give them
+  printer   for a row whose calls are all jsonc::obj: the encoder or writer row that prints the
+            object (`<call> at :<line> (inside)` when the obj is an argument of that call,
+            `(via $x)` when it is stored in $x or pushed onto @x and a later line of the same sub
+            prints it), `returned by <sub>` (the caller prints it), or `unresolved`; `-` otherwise
+  cli       the reply types tests/contract/cli.json gives (from the mod's reads, where its
+            reply names one) for the value this row prints: `<subcommand> (<src>, <how>): key:types`,
+            joined at the reply's src line, through the value it builds (as for printer), or in
+            the same-file sub that line calls (`in <sub>()`); a header line `Not joined:` names
+            each cli.json JSON reply no row was found for. For a reply joined at its line
+            (`at its line`, `inside`), --check compares its top-level keys and each concrete type
+            (num, str, bool, null, obj, arr) with the row's fields (JSON CLI DIFFERS); a header
+            line `Not compared:` names the other joined replies
+  code      the source line
+  decision  empty: the typed-value decision for the site"""
+
+STAT_HEAD = """\
+One row per source line with lstat, stat, a file test (-e -f -d -l -s ...), abs_path, realpath,
+real_path, readlink, symlink, getcwd or a cwd() call (Cwd::cwd, skills::util::cwd), and (scan S2) a
+call of a file-local sub that returns a resolved path (STAT_WRAPPERS: project_cmd.pm _cwd, export.pm
+out_dir) (assign Stat or Lstat per site; W-FS-4). A package name (`File::stat::lstat`)
+is not a call of its own. readdir sites are in listing.tsv (a folder's listing order is the
+platform's). Not in any list: File::Copy (off the helper's floor modules, util.pm:3; util.pm's own
+stream copy opens the source, a stat site of its own).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      lstat, stat, -X (the file test), abs_path, realpath, real_path, readlink, symlink, or
+            key:<word> (a hash key, not a call), or var:<word> (a variable or sub of that name: `$stat`)
+  follows   for a call on an expression: no (lstat, -l), yes (stat and the other file tests);
+            for a file test on `_`, which reads the last stat buffer: no when the call that filled
+            the buffer was lstat or -l (and always for -l _), yes when it was stat or another file
+            test, `?` when no stat call comes before it in the sub; resolves (abs_path, realpath,
+            real_path), reads/makes (readlink/symlink), `-` outside code; `n/a (fstat)` for a
+            stat or file test on an open handle (operand `fh`): it reads the open file, so a port
+            calls File::metadata() on the handle, never fs::metadata() on its path, which would
+            reopen the race a dev/ino check guards against (-t on a handle is isatty)
+  operand   for a file test, and for `stat _` or `stat(_)` (which reuse the buffer too):
+            `_ (from <call>)`, the call that filled the buffer: the last
+            lstat, stat or file test on an expression before it in the same named sub, in source
+            order (a branch or a loop may run them in another order; the decision says), or
+            `_ (no stat before it in the sub)`; `fh` for an open handle (STDIN, STDOUT, STDERR,
+            or a scalar the same sub opens with open, sysopen or opendir); `$_` for a test that is
+            a block's whole body (`grep { -d } ...`); else expr. For stat and
+            lstat: `fh` for an open handle, else `-`. File tests on any operand count: a
+            variable, `_`, a bracket, a string, a function call (`-e marker(...)`) or STDIN/STDOUT/STDERR.
+            A statement modifier runs first, so in `-s _ if lstat($p);` the buffer is the lstat's
+  windows   W-FS-4 for the link checks and path resolution (symlinks and junctions both count as
+            links on Windows)
+  code, decision  as in regex.tsv (decision: Stat, Lstat, or not a file check)
+The check fails if the lexer finds a file test or a stat, lstat, readlink or symlink call on a
+line this file does not list (`STAT UNLISTED`), or a sub whose body returns getcwd, abs_path or
+realpath that STAT_WRAPPERS does not name (`STAT WRAPPER UNLISTED`)."""
+
+CAPS_HEAD = """\
+One row per source line that measures or cuts text (scan S1: length, or a call of substr,
+index, rindex, read, sysread, syswrite, seek, sysseek or blen, not a method, a package function or a
+variable of that name, and skills::util::blen; S5: the file-local length wrappers, lint.pm's
+_chars and queue-add.pl's _bytes; every sub whose body returns a length is in
+CAPS_LENGTH_WRAPPERS, else `CAPS WRAPPER UNLISTED`; a package's length, `bytes::length`, too),
+compares a scalar or an array count with a 4+ digit literal (S4: `$size > 8192`, `@rows > 5000`,
+`$count >= 4096`, through a reference too: `@{$r} > 1000`, `scalar(@{$r})`, `$#{$r} > 999`, and a
+hash's `keys(%h) > 5000`; time budgets and bands written so are rows too),
+names a cap (S1: an identifier with MAX, max_, _max, CAP, cap_, _cap, LIMIT, limit_, a `max =>`,
+`cap =>` or `limit =>` option key such as checkpoint.pm's `max => 3000 - 40`, a record size read
+`$/ = \\N`, a pack/unpack field width `A200`, or a printf precision that cuts a string, `%.200s`),
+writes a
+size inline (S2: `N * 1024`, `N * 1000` and longer products, `N << M`, `N ** M`, a literal with
+`_` groups such as 1_048_576), or calls a reader whose size argument
+caps what it reads or keeps (S3: read_file, read_tail, slurp, read_text, tail_rows, _shrink_json,
+_summary_texts (a tail read), _excerpt (a line cap), measure::cap (a UTF-8 byte cap), and the
+`tail => bytes` option of rollup::stream_rows and transcript::boundaries)
+(character caps count runes for valid UTF-8 and bytes otherwise; byte caps count
+bytes; each cap gets a native helper and a test).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      what the line holds, whatever scan found it: measure, named (a cap name), size (an
+            inline size), reader (a reader call or tail =>), compare (a size compared with a
+            literal)
+  measure   the measuring functions called on the line (code only)
+  caps      the cap names on the line (code and strings)
+  size      the inline sizes in code and the size comparisons (`$size > 8192`), then
+            `<reader>:<size argument>` per reader call
+            (`(none)`: no size argument, the reader reads the whole file) and `tail=>:<bytes>`
+  numbers   integer literals of 3+ digits in code (the cap values written inline)
+  hint      bytes (utf8::encode, :raw, read/sysread, -s on the line), chars (utf8::decode or
+            util::text on the line): a hint only, the decision says which the cap counts
+  code      the source line
+  decision  empty: bytes, chars, or not a cap"""
+
+PATHS_HEAD = """\
+One row per source line that builds a path with `/`: a "..." string holding both a variable and
+a `/` (or a qq{...} one), a concatenation with a string starting with `/`, join('/', ...) with
+or without the parenthesis, sprintf('%s/...') or a sprintf given '/' as an argument, a slash
+written as chr(47), File::Spec (W-PATH-1: one output form, forward slashes and an upper-case
+drive letter). A slash written as an escape inside a string ("\\x2f", "\\057") is not read.
+The scan is textual: a `"` string the pattern spans may not be one string (`in` shows where the
+match starts), and a URL or a message text may match.
+Columns:
+  site, sub, in   as in regex.tsv
+  form      interp, concat, join, sprintf, File::Spec
+  user_data the variables on the line named like user data (see names.tsv)
+  code, decision  as in regex.tsv"""
+
+NAMES_HEAD = """\
+The rows of paths.tsv whose line also holds a variable or a hash field named like user data:
+ticket, branch, lane, bucket, stem, slug, title, label, project or topic, as `$name`, `${name}`,
+`$x->{name}` or `$x{name}` (W-FS-5: file names built from user data escape the
+Windows-forbidden characters on Windows only, in a reversible %XX form). The name match is a
+heuristic: a site whose user data has another name is missed, so the decision column of
+paths.tsv is the full review.
+Columns:
+  site, sub, in   as in regex.tsv
+  user_data the matching variables and fields
+  form      as in paths.tsv
+  code, decision  as in regex.tsv (decision: escape on Windows, or not a file name)"""
+
+MODES_HEAD = """\
+One row per source line with umask, chmod, mkdir, sysopen, make_path/mkpath, chown, utime, a
+4-digit octal mode literal (0700 or 0o700) or an Fcntl S_I* mode constant (W-FS-1: modes mean
+nothing on Windows; access comes from ACLs; chown and utime set owner and times).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      the calls on the line (code only)
+  modes     the octal literals and S_I* constants in code
+  code, decision  as in regex.tsv"""
+
+PROC_HEAD = """\
+One row per source line with %SIG/$SIG{...}, kill, fork, exec, setpgrp, setsid, getpgrp, alarm,
+waitpid, wait, system, pipe, open2/open3, POSIX::_exit, WNOHANG, getppid, setpgid, sigaction,
+sigprocmask, ualarm, qx, syscall, their POSIX::, CORE:: and Time::HiRes:: spellings, or an open with a
+'-|' or '|-' mode (W-PROC-3, W-PROC-4: no process groups, no TERM or HUP on Windows; a Job
+Object per child; W-PROC-2: getppid, the Claude Code parent lookup). --check also lists a call
+the lexer finds whose last name part is one of these, or a qx or backtick string, on a line
+this file does not hold (`PROC UNLISTED`).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      the calls in code (`kill 0` is a liveness check; `fork (pipe open)` is open(FH, '-|')
+            with no command, an implicit fork; `fork+exec (pipe open)` has a command; hash keys,
+            methods and variables of those names are left out)
+  windows   W-PROC-3 (kill 0), W-PROC-2 (getppid), W-PROC-4, or `perl hook` ($SIG{__DIE__},
+            $SIG{__WARN__}: not a signal)
+  code, decision  as in regex.tsv"""
+
+DEV_HEAD = """\
+One row per source line with /dev/, /proc/, getpwuid/getpwnam/getpwent, getlogin, getgr*, $^O,
+$<, $>, $Config{...}, uname, Sys::Hostname or a hostname() call (W-FS-7 devices and the account
+name; W-PROC-5 host; $^O and
+Config branches; W-PATH-5 where the uid names a temp folder; W-PROC-1 and W-PROC-2 for the
+Linux /proc reads of start time, parent and executable). --check also lists a getpw*, getgr*,
+getlogin or uname call the lexer finds on a line this file does not hold (`DEV UNLISTED`).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      /dev/<name>, /proc/<part>, getpwuid, $< (uid), $> (euid), $^O, Config, uname, ...
+  windows   the plan item
+  code, decision  as in regex.tsv"""
+
+LINK_HEAD = """\
+One row per source line with the word link (W-FS-3: NTFS has hard links within a volume; FAT,
+exFAT and some network shares do not; keep each site's existing fallback when the link fails).
+Every row whose kind is `call` names its fallback, or says none (the check fails otherwise).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      call (a link() call in code), or where the word is (string, comment)
+  code      the source line
+  fallback  hand-written: what the site does when link() fails for a reason other than an
+            existing name, or `none`
+  decision  empty: as in regex.tsv"""
+
+
+LISTING_HEAD = """\
+One row per source line with readdir or a list_dir_max call (root decision ROOT 45): a
+folder's listing order is the file system's (APFS returns names sorted, ext4 in hash order, NTFS
+sorted by its own collation), so each site says what the native helper must do with the order.
+Every row whose kind is `readdir` or `list_dir_max` names its order (the check fails otherwise).
+The three list_dir subs (util.pm, skills/util.pm, watch/io.pm) sort, so their many callers get a
+byte-wise sorted list on every platform and need no row of their own.
+Not listed: src/recorder.pl, the call recorder of a test build, which the native helper
+does not port (RW's Windows entry records from its own code). Its three readdir sites, for RW:
+own_root (set: a test that the folder is empty but for its mark), tree_size (set: a sum of sizes)
+and manifest (sort: the names are sorted before use).
+Columns:
+  site, sub, in   as in regex.tsv
+  kind      readdir (a readdir in code), list_dir_max (a call), sub (a definition of list_dir_max
+            with a prototype), or where the word is (string, comment)
+  order     hand-written: sort (the result is sorted byte-wise before use: the native helper sorts
+            the UTF-8 bytes of the names), set (the result is used as a set: counts, sums, the
+            newest mtime, a membership test; order cannot show) or ordered (the OS order shows in
+            the result; the native helper keeps the OS order and the result may differ by
+            platform); then `: <why>`
+  decision  empty: as in regex.tsv"""
+
+
+REGEX_OTHER_S1 = (r"\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)"
+                  r"|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)")
+
+
+def lists():
+    """name -> spec: title, header text, scans, columns, row builder."""
+    common = ("site", "sub", "in")
+    return collections.OrderedDict([
+        ("regex", dict(head=REGEX_HEAD.replace("{max}", str(PATTERN_MAX)),
+                       scans=[Scan("S1", "lines with =~, !~ or qr", r"=~|!~|\bqr\b")],
+                       cols=("site", "sub", "n") + REGEX_COLS + ("decision", "code"), row="regex")),
+        ("regex-other", dict(head=REGEX_OTHER_HEAD,
+                             scans=[Scan("S1", "split, grep/map blocks and s/// statements with a regex literal",
+                                         REGEX_OTHER_S1, without=[r"=~|!~|\bqr\b"]),
+                                    Scan("S2", "match positions: pos(), $-[..], $+[..], $#+", POS_PAT,
+                                         without=[r"=~|!~|\bqr\b", REGEX_OTHER_S1]),
+                                    Scan("S3", "patterns held in strings: re => '...', $NAME_RE = '...'", STRING_RE_PAT,
+                                         without=[r"=~|!~|\bqr\b", REGEX_OTHER_S1, POS_PAT])],
+                             cols=("site", "sub", "n") + REGEX_COLS + ("decision", "code"), row="regex")),
+        ("json-emit", dict(head=JSON_HEAD,
+                           scans=[Scan("S1", "qualified encoder and row-writer calls", JSON_QUAL),
+                                  Scan("S2", "->log( method calls (skills::ctx::log)", JSON_METHOD,
+                                       without=[JSON_QUAL]),
+                                  Scan("S3", "rc.pm's own emit( calls", JSON_RC, files=["plugin/helper/lib/rc.pm"],
+                                       without=[JSON_QUAL, JSON_METHOD]),
+                                  Scan("S4", "watch/ctx.pm's own log_row(, row(, write_row( calls", JSON_WCTX,
+                                       files=["plugin/helper/lib/watch/ctx.pm"], without=[JSON_QUAL, JSON_METHOD]),
+                                  Scan("S5", "JSON object text in a string literal (built by hand)", JSON_HAND,
+                                       without=[JSON_QUAL, JSON_METHOD])],
+                           cols=common + ("calls", "mode", "ev", "schema", "fields", "printer", "cli", "decision", "code"),
+                           row="json")),
+        ("stat", dict(head=STAT_HEAD, scans=[Scan("S1", "stat, lstat, file tests, path resolution", STAT_PAT),
+                                             Scan("S2", "calls of the file-local path resolvers (project_cmd.pm _cwd, "
+                                                  "export.pm out_dir, the _real of plugver.pm, settings_write.pm "
+                                                  "and trial.pm)", STAT_WRAP, files=STAT_WRAP_FILES,
+                                                  without=[STAT_PAT])],
+                      cols=common + ("kind", "follows", "operand", "windows", "decision", "code"), row="stat")),
+        ("caps", dict(head=CAPS_HEAD, scans=[Scan("S1", "measures and named caps", CAPS_PAT),
+                                             Scan("S2", "sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576)", CAPS_SIZE,
+                                                  without=[CAPS_PAT]),
+                                             Scan("S3", "reader calls with a size argument, tail =>", CAPS_READER,
+                                                  without=[CAPS_PAT, CAPS_SIZE]),
+                                             Scan("S4", "a size variable compared with a 4+ digit literal (either side; hex, _ and exponent literals, "
+                                                  "$#a with 3+ digits) and 4+ digit repetition, splice and slice bounds", CAPS_COMPARE,
+                                                  without=[CAPS_PAT, CAPS_SIZE, CAPS_READER]),
+                                             Scan("S5", "calls of the file-local length wrappers (lint.pm _chars, queue-add.pl _bytes)",
+                                                  CAPS_WRAP, files=CAPS_WRAP_FILES,
+                                                  without=[CAPS_PAT, CAPS_SIZE, CAPS_READER, CAPS_COMPARE])],
+                      cols=common + ("kind", "measure", "caps", "size", "numbers", "hint", "decision", "code"), row="caps")),
+        ("paths", dict(head=PATHS_HEAD, scans=[Scan("S1", "path joins with /", PATHS_PAT)],
+                       cols=common + ("form", "user_data", "decision", "code"), row="paths")),
+        ("names", dict(head=NAMES_HEAD, scans=[Scan("S1", "path joins with a user-data variable", PATHS_PAT,
+                                                    also=[USER_PAT])],
+                       cols=common + ("user_data", "form", "decision", "code"), row="names")),
+        ("modes", dict(head=MODES_HEAD, scans=[Scan("S1", "mode calls and octal modes", MODES_PAT)],
+                       cols=common + ("kind", "modes", "decision", "code"), row="modes")),
+        ("process", dict(head=PROC_HEAD, scans=[Scan("S1", "signals and process calls", PROC_PAT)],
+                         cols=common + ("kind", "windows", "decision", "code"), row="proc")),
+        ("devices", dict(head=DEV_HEAD, scans=[Scan("S1", "devices, account, platform", DEV_PAT)],
+                         cols=common + ("kind", "windows", "decision", "code"), row="dev")),
+        ("links", dict(head=LINK_HEAD, scans=[Scan("S1", "the word link", LINK_PAT)],
+                       cols=common + ("kind", "fallback", "decision", "code"), row="link")),
+        ("listing", dict(head=LISTING_HEAD, scans=[Scan("S1", "readdir and list_dir_max", LISTING_PAT)],
+                         cols=common + ("kind", "order", "decision", "code"), row="listing")),
+    ])
+
+
+# ---------------------------------------------------------------- build and render
+
+def build(root):
+    """{name: (spec, [(scan id, row dict)])}"""
+    src = Source(root)
+    schema, env = schema_classes(src)
+    sites = regex_sites(src)
+    out = collections.OrderedDict()
+    for name, spec in lists().items():
+        rows = []
+        for sc in spec["scans"]:
+            for rel, no, text in sc.hits(src):
+                kind = spec["row"]
+                if kind == "regex":
+                    r = regex_row(src, rel, no, text, sites)
+                elif kind == "json":
+                    r = json_row(src, rel, no, text, schema, env)
+                elif kind == "stat":
+                    r = stat_row(src, rel, no, text)
+                elif kind == "caps":
+                    r = caps_row(src, rel, no, text)
+                elif kind == "paths":
+                    r = paths_row(src, rel, no, text)
+                elif kind == "names":
+                    r = names_row(src, rel, no, text)
+                elif kind == "modes":
+                    r = modes_row(src, rel, no, text)
+                elif kind == "proc":
+                    r = proc_row(src, rel, no, text)
+                elif kind == "dev":
+                    r = dev_row(src, rel, no, text)
+                elif kind == "listing":
+                    r = listing_row(src, rel, no, text)
+                else:
+                    r = link_row(src, rel, no, text)
+                # the sub of the first match, not of the line start (a one-line sub's body starts
+                # after its name)
+                r["sub"] = src.lexed(rel).sub_at(src.offset(rel, no) + sc.rx.search(text).end() - 1) or "-"
+                if len(spec["scans"]) > 1:
+                    r["scan"] = sc.id
+                rows.append((sc.id, rel, no, r))
+        rows.sort(key=lambda x: (x[1], x[2]))
+        if name == "json-emit":
+            idx = json_printers(src, rows)
+            missed, differs, uncompared = json_cli(src, rows, idx, root)
+            spec = dict(spec, notes=missed, uncompared=uncompared, differs=differs)
+        out[name] = (spec, rows)
+    return src, sites, out
+
+
+def columns(spec):
+    cols = list(spec["cols"])
+    if len(spec["scans"]) > 1:
+        cols.insert(1, "scan")
+    return cols
+
+
+def parse_tsv(text):
+    """(header lines, columns, rows as dicts) of an inventory file."""
+    head, cols, rows = [], None, []
+    for ln in text.split("\n"):
+        if ln == "":
+            continue
+        if ln.startswith("#"):
+            head.append(ln)
+            continue
+        cells = ln.split("\t")
+        if cols is None:
+            cols = cells
+            continue
+        rows.append(dict(zip(cols, cells + [""] * (len(cols) - len(cells)))))
+    return head, cols or [], rows
+
+
+def hand_cells(old_rows):
+    """{(path, code): [hand cells per occurrence]}"""
+    out = collections.defaultdict(list)
+    for r in old_rows:
+        path = r.get("site", "").rsplit(":", 1)[0]
+        out[(path, r.get("code", ""))].append({k: r.get(k, "") for k in HAND if k in r})
+    return out
+
+
+def render(name, spec, rows, old_text):
+    cols = columns(spec)
+    kept = hand_cells(parse_tsv(old_text)[2]) if old_text else {}
+    used = collections.Counter()
+    dropped = []
+    lines = ["# inventory: {}. Generated by tools/inventory-gen from {}/**/*.pm and *.pl;".format(name, SRC),
+             "# only the hand-written columns (decision{}) are edited by hand.".format(
+                 ", fallback" if "fallback" in cols else ", order" if "order" in cols else "")]
+    for ln in spec["head"].split("\n"):
+        lines.append("# " + ln if ln else "#")
+    for note in spec.get("notes") or []:
+        lines.append("# Not joined: " + note)
+    for note in spec.get("uncompared") or []:
+        lines.append("# Not compared: " + note)
+    lines.append("# Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.")
+    lines.append("# Scans (run from the repo root; each prints the number of rows it finds):")
+    for sc in spec["scans"]:
+        n = sum(1 for sid, _, _, _ in rows if sid == sc.id)
+        lines.append("#   {} {}: {}".format(sc.id, sc.what, n))
+        lines.append("#     " + sc.command())
+    lines.append("# Rows: {}".format(len(rows)))
+    lines.append("\t".join(cols))
+    for sid, rel, no, r in rows:
+        key = (rel, r["code"])
+        occ = used[key]
+        used[key] += 1
+        prev = kept.get(key, [])
+        h = prev[occ] if occ < len(prev) else {}
+        vals = []
+        for c in cols:
+            if c in HAND:
+                v = h.get(c, "")
+                vals.append(v if v not in ("", "-") else "")
+            else:
+                vals.append(r.get(c, "-"))
+        lines.append("\t".join(vals))
+    for key, cells in kept.items():
+        for i, h in enumerate(cells):
+            if i >= used.get(key, 0) and any(v not in ("", "-") for v in h.values()):
+                dropped.append("DROPPED hand cell {} {}: {} {}".format(name, key[0], key[1][:80], h))
+        # rows that share a path and code text keep their cells in order; when their number
+        # changes, a cell may now sit on another of those rows
+        if used.get(key, 0) != len(cells) and used.get(key, 0) > 0 and any(
+                v not in ("", "-") for h in cells for v in h.values()):
+            sites = [r["site"].rsplit(":", 1)[1] for _sid, rel, _no, r in rows if (rel, r["code"]) == key]
+            dropped.append("MOVED hand cells {} {}: {} rows had this code, now {} (lines {}): check which "
+                           "row each cell belongs to: {}".format(name, key[0], len(cells), used[key], ",".join(sites),
+                                                                  key[1][:80]))
+    return "\n".join(lines) + "\n", dropped
+
+
+def out_path(root, name):
+    return os.path.join(root, *OUT.split("/"), name + ".tsv")
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def write(root, out):
+    _src, _sites, built = build(root)
+    os.makedirs(os.path.join(root, *OUT.split("/")), exist_ok=True)
+    for name, (spec, rows) in built.items():
+        p = out_path(root, name)
+        old = read(p)
+        fresh, dropped = render(name, spec, rows, old)
+        for d in dropped:
+            print(d, file=out)
+        if fresh != old:
+            with open(p, "w", encoding="utf-8", newline="") as f:
+                f.write(fresh)
+            print("WROTE {}/{}.tsv ({} rows)".format(OUT, name, len(rows)), file=out)
+        else:
+            print("UNCHANGED {}/{}.tsv ({} rows)".format(OUT, name, len(rows)), file=out)
+    return 0
+
+
+def site_diff(name, old_text, fresh, out):
+    _h, cols, old_rows = parse_tsv(old_text or "")
+    _h2, cols2, new_rows = parse_tsv(fresh)
+    om = collections.OrderedDict((r.get("site"), r) for r in old_rows)
+    nm = collections.OrderedDict((r.get("site"), r) for r in new_rows)
+    for s, r in nm.items():
+        if s not in om:
+            print("SITE NEW {} {}: {}".format(name, s, r.get("code", "")[:120]), file=out)
+        else:
+            diff = [c for c in cols2 if c not in HAND and om[s].get(c) != r.get(c)]
+            if diff:
+                print("SITE CHANGED {} {}: {}".format(name, s, ", ".join(diff)), file=out)
+    for s, r in om.items():
+        if s not in nm:
+            print("SITE GONE {} {}: {}".format(name, s, r.get("code", "")[:120]), file=out)
+
+
+def run_scans(root, built):
+    """[(name, scan id, header count, rg count)] or None when rg or sh is missing."""
+    if not shutil.which("rg") or not shutil.which("sh"):
+        return None
+    res = []
+    for name, (spec, rows) in built.items():
+        for sc in spec["scans"]:
+            want = sum(1 for sid, _, _, _ in rows if sid == sc.id)
+            r = subprocess.run(["sh", "-c", sc.command()], cwd=root, capture_output=True, text=True)
+            got = int(r.stdout.strip() or "-1") if r.returncode == 0 else -1
+            res.append((name, sc.id, want, got))
+    return res
+
+
+def region_at(L, off):
+    """A string region (qx, backticks) starts at off."""
+    i = bisect.bisect_right(L._starts(), off) - 1
+    return i >= 0 and L.regions[i][0] == off and L.regions[i][2] == "string"
+
+
+def _calls_of(L, words):
+    """[(line, word)] for each bareword in code whose last name part is in words (or that the
+    regex words matches), that is not a method, a hash key, a sub, package or use name, or a
+    variable."""
+    out = []
+    for a, b, word, arrow in L.idents:
+        last = word.split("::")[-1]
+        hit = word if hasattr(words, "match") and words.match(word) else (last if not hasattr(words, "match") and last in words else None)
+        if not hit or arrow or is_key(L, a, b) or L.text[max(0, a - 1):a] in ("&", "$", "@", "%"):
+            continue
+        if NOT_CALL_BEFORE.search(L.text[max(0, a - 20):a]):
+            continue
+        out.append((L.line_of(a), hit))
+    return out
+
+
+def proc_unlisted(L):
+    out = _calls_of(L, PROC_WORDS)
+    for a, _b, kind in L.regions:
+        if kind == "string" and (L.text.startswith("`", a) or re.match(r"qx\s*\W", L.text[a:a + 4])):
+            out.append((L.line_of(a), "qx" if L.text[a] == "q" else "backticks"))
+    return out
+
+
+def dev_unlisted(L):
+    return _calls_of(L, DEV_WORDS)
+
+
+def json_unlisted(L):
+    out = _calls_of(L, JSON_WORDS)
+    for m in re.finditer(r"\bjsonc::(\w+)\s*\(", L.text):
+        if L.where(m.start()) == "code" and m.group(1) not in JSONC_ENCODERS + JSONC_OTHERS:
+            out.append((L.line_of(m.start()), "jsonc::" + m.group(1)))
+    return out
+
+
+def stat_wrappers_unlisted(src):
+    """(site, sub) of the subs whose body returns getcwd, abs_path or realpath (a resolved path) that
+    STAT_WRAPPERS does not name."""
+    out = []
+    for rel in src.files:
+        L = src.lexed(rel)
+        for a, b, name in L.subs:
+            body = L.text[a:b]
+            if re.search(r"\breturn\b[^;]*\b(?:getcwd|abs_path|realpath|fast_abs_path|real_path)\b", body) \
+                    and body.count(";") <= 6 and (rel, name) not in STAT_WRAPPERS:
+                out.append(("{}:{}".format(rel, L.line_of(a)), name))
+    return out
+
+
+def check(root, out):
+    src, sites, built = build(root)
+    problems = 0
+    total = 0
+    for name, (spec, rows) in built.items():
+        total += len(rows)
+        p = out_path(root, name)
+        old = read(p)
+        fresh, _dropped = render(name, spec, rows, old)
+        if old is None:
+            print("MISSING {}/{}.tsv".format(OUT, name), file=out)
+            problems += 1
+            continue
+        if fresh != old:
+            print("STALE {}/{}.tsv: not what --write makes".format(OUT, name), file=out)
+            site_diff(name, old, fresh, out)
+            problems += 1
+        for d in spec.get("differs") or []:
+            print("JSON CLI DIFFERS " + d, file=out)
+            problems += 1
+        if name == "links":
+            _h, _c, file_rows = parse_tsv(old)
+            for r in file_rows:
+                if r.get("kind", "").split(",")[0] == "call" and r.get("fallback", "").strip() in ("", "-"):
+                    print("LINK NO FALLBACK {}: {}".format(r.get("site"), r.get("code", "")[:100]), file=out)
+                    problems += 1
+        if name == "listing":
+            _h, _c, file_rows = parse_tsv(old)
+            for r in file_rows:
+                if r.get("kind", "").split(",")[0] in ("readdir", "list_dir_max") \
+                        and not LISTING_ORDER.match(r.get("order", "").strip()):
+                    print("LISTING NO ORDER {}: {}".format(r.get("site"), r.get("code", "")[:100]), file=out)
+                    problems += 1
+    listed = set()
+    for name in ("regex", "regex-other"):
+        for _sid, rel, no, _r in built[name][1]:
+            listed.add((rel, no))
+    for (rel, no) in sites:
+        if (rel, no) not in listed:
+            print("REGEX UNLISTED {}:{}: {}".format(rel, no, src.lines[rel][no - 1].strip()[:100]), file=out)
+            problems += 1
+    for rel in src.files:
+        L = src.lexed(rel)
+        for a, b, name in L.subs:
+            body = L.text[a:b]
+            if re.search(r"\breturn\s+length\b[^;?]*;?\s*\}?\s*$", body.rstrip()) and body.count(";") <= 4 \
+                    and (rel, name) not in CAPS_LENGTH_WRAPPERS:
+                print("CAPS WRAPPER UNLISTED {}:{}: sub {} returns a length; list it in CAPS_LENGTH_WRAPPERS and scan its "
+                      "calls".format(rel, L.line_of(a), name), file=out)
+                problems += 1
+    for site, name in stat_wrappers_unlisted(src):
+        print("STAT WRAPPER UNLISTED {}: sub {} returns a resolved path; list it in STAT_WRAPPERS and scan its "
+              "calls".format(site, name), file=out)
+        problems += 1
+    stat_listed = set((rel, no) for _sid, rel, no, _r in built["stat"][1])
+    for rel in src.files:
+        L = src.lexed(rel)
+        for off, kind, _cache in stat_events(L):
+            no = L.line_of(off)
+            if (rel, no) not in stat_listed:
+                print("STAT UNLISTED {}:{}: {} in {}".format(rel, no, kind, src.lines[rel][no - 1].strip()[:100]), file=out)
+                problems += 1
+                stat_listed.add((rel, no))
+    for name, label, hit in (("process", "PROC", proc_unlisted), ("devices", "DEV", dev_unlisted),
+                             ("json-emit", "JSON", json_unlisted)):
+        have = set((rel, no) for _sid, rel, no, _r in built[name][1])
+        for rel in src.files:
+            for no, what in hit(src.lexed(rel)):
+                if (rel, no) not in have:
+                    print("{} UNLISTED {}:{}: {} in {}".format(label, rel, no, what, src.lines[rel][no - 1].strip()[:100]),
+                          file=out)
+                    problems += 1
+                    have.add((rel, no))
+    scans = run_scans(root, built)
+    if scans is None:
+        scan_note = "scan commands not run: rg or sh not on PATH"
+    else:
+        for name, sid, want, got in scans:
+            if want != got:
+                print("SCAN {} {}: rg counts {}, the header says {}".format(name, sid, got, want), file=out)
+                problems += 1
+        scan_note = "{} scan commands run".format(len(scans))
+    counts = ", ".join("{} {}".format(n, len(r)) for n, (_s, r) in built.items())
+    verdict = "PASS" if problems == 0 else "FAIL"
+    print("INVENTORY: {} ({} lists, {} rows: {}; {} regex sites; {})".format(
+        verdict, len(built), total, counts, sum(len(v) for v in sites.values()), scan_note), file=out)
+    return 0 if problems == 0 else 1
+
+
+def list_lists(root, out):
+    _src, _sites, built = build(root)
+    for name, (spec, rows) in built.items():
+        print("{} ({} rows)".format(name, len(rows)), file=out)
+        for sc in spec["scans"]:
+            print("  {} {}: {}".format(sc.id, sc.what, sum(1 for sid, _, _, _ in rows if sid == sc.id)), file=out)
+            print("    " + sc.command(), file=out)
+    return 0
+
+
+def main(argv, root=REPO, out=sys.stdout):
+    if len(argv) != 1 or argv[0] not in ("--check", "--write", "--list"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        if argv[0] == "--write":
+            return write(root, out)
+        if argv[0] == "--list":
+            return list_lists(root, out)
+        return check(root, out)
+    except (Fail, OSError) as e:
+        print("INVENTORY: FAIL ({})".format(e), file=out)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

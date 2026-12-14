@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-12-inner-live",
+ "note": "A dead pid token whose number a live process has (pid 1): its value is a number no process has",
+ "steps": [
+  {"name": "the token in a file", "write": "$TMP/pid", "text": "$DEAD_PID{1}\n"}
+ ]
+}

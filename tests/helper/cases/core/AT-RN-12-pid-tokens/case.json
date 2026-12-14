@@ -1,0 +1,193 @@
+{
+ "id": "AT-RN-12 (pid tokens: a pid that means another process is never the runner's own)",
+ "note": "Cases write pids that mean another process (WIN-ID-01's 22192: a claude with no MSYS pid; 33333: a gone one) beside a stand-in /proc keyed by the runner's own pid ($RUNNER_PID). Written as fixed numbers they read as the runner's whenever the runner runs as one (a runner running as pid 22192 would fail WIN-ID-01, -07 and -09). They are tokens now, $FOREIGN_PID{N} and $DEAD_PID{N}, whose value the runner picks per case: N, unless N is its own pid (or, for a dead one, any live pid), then another number (run.pl pid_tokens). Each child run here starts as the very pid its case's token wants (runner_child as_pid: a perl writes the case with its own pid, then execs the runner): the token moves off it and the case passes, -v printing the value. Without the pick the runner's stand-in /proc entry answers for the token's pid and the case fails. A case that writes such a pid bare where its stand-in world reads one (_bare, and _lint: each place pid_lint reads, from env pids and record members to names, /proc keys, argv, winpid files, the stand-in tables given by a write, a copy or a file the case's folder or the fixtures hold that the env value names, and a table a step makes), or a token's number bare beside the token (_half, and in such a table file), is refused on every run. That is the guard's whole scope, stated in run.pl's pid_lint note with its known limits (a pid through a case var, a stand-in /proc tree the case's folder holds, a table at a host path nothing gives, any pid place in a case with no stand-in world): a case that writes a pid only there is not refused. The one offset skips a bare number the case holds and moves a token a copied file holds (_near). It is found by trying every offset in the host's pid range, upward and then wrapped at its top pid, with no cap, so the pick never fails because the host's pids climbed. A dead token stays off the runner's next pids (_next, and pid_window: the three windows above the runner's pid and its highest and last spawned pids, not the span between, which a suite's finished children fill; the runner at 990000 with its children at 1100000 keeps 999999; a window at the top wraps the pick; the real runner's pid, live on every host, with the runner laid out elsewhere), a start-time table's rows are linted with no stand-in world (_starts), and a number in a date or a clock time is no pid (_date). The inner cases' own pids are all tokens near the child's pid, so no child pid makes one collide with itself",
+ "steps": [
+  {
+   "name": "a foreign pid token that wants the runner's own pid gets another value, and the case's six other tokens move with it: alive-unknown, as a PowerShell claude",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_tok",
+    "as_pid": true,
+    "args": ["-v"],
+    "exit": 0,
+    "stdout_has": [
+     "^#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\1$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\2$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\3$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\4$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\5$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\6$)\\d+\\n#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(?!\\7$)\\d+$",
+     "^ok 1 - AT-RN-12-inner-tok$",
+     "^# passed 1, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a dead pid token that wants the runner's own pid gets a number no process has: gone",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_dead",
+    "as_pid": true,
+    "args": ["-v"],
+    "exit": 0,
+    "stdout_has": [
+     "^#   \\[pids\\] \\$DEAD_PID\\{(\\d+)\\}=(?!\\1$)\\d+$",
+     "^ok 1 - AT-RN-12-inner-dead$",
+     "^# passed 1, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a dead pid token whose number a live process has (pid 1): another value, kill 0 neither reaches nor is refused",
+   "needs": ["unix-pid1"],
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_live",
+    "args": ["-v"],
+    "exit": 0,
+    "stdout_has": [
+     "^#   \\[pids\\] \\$DEAD_PID\\{1\\}=(?!1$)\\d+$",
+     "^ok 1 - AT-RN-12-inner-live$"
+    ]
+   }
+  },
+  {
+   "name": "the runner's own pid written bare where the stand-in world reads a pid: refused, the token named",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_bare",
+    "as_pid": true,
+    "exit": 1,
+    "stdout_has": [
+     "^not ok 1 - AT-RN-12-inner-bare\\n#   runner error: pid tokens: env CLAUDE_PID holds the bare pid (\\d+); the case: a \"pid\" member holds the bare pid \\1; the ps -W rows of .TMP/psw holds the bare pid \\1 \\(the runner itself may be any such pid, since a stand-in process world keys its own: write each as \\$FOREIGN_PID\\{N\\}, \\$DEAD_PID\\{N\\} or .RUNNER_PID\\)$",
+     "^# passed 0, failed 1, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a token's number bare beside the token: refused",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_half",
+    "exit": 1,
+    "stdout_has": [
+     "^not ok 1 - AT-RN-12-inner-half\\n#   runner error: pid tokens: the case writes 999999 bare and as \\$DEAD_PID\\{999999\\}: write the token wherever 999999 means that process \\(its value may differ from 999999\\)$",
+     "^# passed 0, failed 1, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "every place a stand-in world reads a pid, each written bare with its own number: refused before any step, each place named",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_lint",
+    "exit": 1,
+    "stdout_has": [
+     "^not ok 1 - AT-RN-12-inner-lint\\n#   runner error: pid tokens: (?![^\\n]*retries)",
+     "[:;] env STORE_TEST_CLAUDE_PID holds the bare pid 3003;",
+     "; env STORE_TEST_PPID holds the bare pid 3002;",
+     "; env CLAUDE_PID holds the bare pid 3001;",
+     "; the write of .TMP/rec\\.json: pid holds the bare pid 3004;",
+     "; the write of .TMP/rec\\.json: ppid holds the bare pid 3005;",
+     "; the write of .TMP/t\\.jsonl: claude_pid holds the bare pid 3006;",
+     "; the write of .TMP/lock\\.json: a \"pid\" member holds the bare pid 3007;",
+     "; the write of .TMP/h\\.md: a claude_pid line holds the bare pid 3008;",
+     "; the write of .ROOT/\\.sessions/by-pid/3009-1792573200\\.live-c0c0c0c0\\.json: a <pid>-<start> name holds the bare pid 3009;",
+     "; the write of .ROOT/\\.sessions/loads/1792573200_3010-1792573190_0\\.1\\.3_abcd1234\\.json: a <pid>-<start> name holds the bare pid 3010;",
+     "; the write of .TMP/proc/3011/stat: a /proc/<pid> path holds the bare pid 3011;",
+     "; the write of .TMP/p2/3012/stat: a stand-in /proc key holds the bare pid 3012;",
+     "; argv --claude-pid holds the bare pid 3013;",
+     "; argv --holder-pid=3014 holds the bare pid 3014;",
+     "; .TMP/proc/.RUNNER_PID/winpid, a file of one number, holds the bare pid 3015;",
+     "; the winpids rows of .TMP/winpids holds the bare pid 3016;",
+     "; the winpids rows of .TMP/winpids holds the bare pid 3017;",
+     "; the ps -W rows of .TMP/psw holds the bare pid 3018;",
+     "; the ptable rows of .TMP/ptable holds the bare pid 3019;",
+     "; the ptable rows of .TMP/ptable holds the bare pid 3020;",
+     "; the starts rows of .TMP/starts holds the bare pid 3021;",
+     "; the file winpids2\\.txt: the winpids rows of .TMP/winpids2 holds the bare pid 3022;",
+     "; the file winpids2\\.txt: the winpids rows of .TMP/winpids2 holds the bare pid 3023;",
+     "; the file rec\\.txt: a \"claude_pid\" member holds the bare pid 3024;",
+     "; the case: a pid-<x>:<pid> wait holds the bare pid 3025;",
+     "; the case: a CLAUDE_PID= word holds the bare pid 3026;",
+     "; the case: a /proc/<pid> path holds the bare pid 3037;",
+     "; the case: a stand-in /proc key holds the bare pid 3027;",
+     "; the case: a stand-in /proc key holds the bare pid 3036;",
+     "; the write of .TMP/rec3\\.json: holder_pid holds the bare pid 3028;",
+     "; the write of .TMP/lock2\\.json: a \"pid\" member holds the bare pid 3029;",
+     "; the ps -W rows of .CASE/psw\\.txt holds the bare pid 3030;",
+     "; the ps -W rows of .CASE/psw\\.txt holds the bare pid 3033;",
+     "; the winpids rows of .\\{CASE\\}/winpids\\.txt holds the bare pid 3031;",
+     "; the winpids rows of .\\{CASE\\}/winpids\\.txt holds the bare pid 3032;",
+     "; the ptable rows of .PTAB2 holds the bare pid 3034;",
+     "; the ptable rows of .PTAB2 holds the bare pid 3035;",
+     "\\); the case writes 3033 bare and as \\$FOREIGN_PID\\{3033\\}: write the token wherever 3033 means that process",
+     "; the stand-in table .TMP/psw3 \\(a step makes it, but no write or copy, so its pids cannot be read\\) \\(the runner itself may be",
+     "^# passed 0, failed 1, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a token that wants the runner's own pid, beside a bare number one above it and a token in a copied file: one offset of 2 for all, the bare number skipped; a lone token in a record is a number",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_near",
+    "as_pid": true,
+    "args": ["-v"],
+    "exit": 0,
+    "stdout_has": [
+     "^#   \\[pids\\] \\$FOREIGN_PID\\{(\\d+)\\}=(\\d+)\\n#   \\[pids\\] \\$FOREIGN_PID\\{\\2\\}=(\\d+)\\n#   \\[pids\\] \\$FOREIGN_PID\\{\\3\\}=\\d+$",
+     "^ok 1 - AT-RN-12-inner-near$",
+     "^# passed 1, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a dead pid token that wants the pid just above the runner's (its next child's on a host with rising pids): a value more than 4096 pids past the runner's, counted as pid_near does around the host's top pid (a runner near the top gets a small value past the wrapped window)",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_next",
+    "as_pid": true,
+    "args": ["-v"],
+    "exit": 0,
+    "stdout_has": [
+     "^#   \\[pids\\] \\$DEAD_PID\\{(\\d+)\\}=(?!\\1$)\\d+$",
+     "^ok 1 - AT-RN-12-inner-next$"
+    ]
+   }
+  },
+  {
+   "name": "the pick of a dead pid token's value always finds one, on laid-out hosts: off the three windows above the runner's pid and its highest and last spawned pids, not pushed past the highest (the runner 990000 with children at 1100000 keeps 999999), wrapped at the host's top pid, off a live pid that is not the runner's",
+   "lib": "pid_window"
+  },
+  {
+   "name": "a start-time table with no stand-in world: its bare row is refused (the runner's own row would lose to it), its other rows and a bare pid elsewhere are not",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_starts",
+    "exit": 1,
+    "stdout_has": [
+     "^not ok 1 - AT-RN-12-inner-starts\\n#   runner error: pid tokens: the starts rows of .TMP/starts holds the bare pid 3101 \\(the runner itself may be",
+     "^# passed 0, failed 1, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "tokens whose numbers a date, an lstart and a clock time hold too: no refusal, a date's numbers are no pids",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_date",
+    "exit": 0,
+    "stdout_has": [
+     "^ok 1 - AT-RN-12-inner-date$",
+     "^# passed 1, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  }
+ ]
+}

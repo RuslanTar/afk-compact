@@ -8,7 +8,7 @@
   "fixture:settings/relaunch-allow-make-test.json",
   "fixture:settings/relaunch-allow-reindex-prod.json"
  ],
- "note": "AT-PR-01..04, AT-RA-01, -02: the 17 recorded commands of tests/fixtures/settings/prod-cases.json, each as a job of this session (k1..k17, in the file's order), with a published auto recipe holding expected outputs exactly when the file says so; heal-check prints the file's effects class under its settings file (copied from tests/fixtures, none = no options), which the class order gives: unknown > outward > prod-write > prod-read > none > local > unknown. unknown and prod-write never print run:. Generated from the fixture; regenerate when it changes.",
+ "note": "AT-PR-01..04, AT-RA-01, -02: the 17 recorded commands of tests/fixtures/settings/prod-cases.json, each as a job of this session (k1..k17, in the file's order), with a published auto recipe holding expected outputs exactly when the file says so; heal-check prints the file's effects class under its settings file (copied from tests/fixtures, none = no options), which the class order gives: unknown > outward > prod-write > prod-read > none > local > unknown. unknown and prod-write never print run:. Every step runs on the case clock: the outputs are touched 60 minutes before the now that each heal-check step carries, and each step checks its own V5 quiet line, so a step whose output reads as written fails by itself. Generated from the fixture; regenerate when it changes.",
  "tz": "Etc/GMT-3",
  "steps": [
   {
@@ -48,136 +48,136 @@
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k1.output",
-     "minutes": 60
+     "touch": "$TMP/out/k1.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k2.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k2.output",
-     "minutes": 60
+     "touch": "$TMP/out/k2.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k3.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k3.output",
-     "minutes": 60
+     "touch": "$TMP/out/k3.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k4.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k4.output",
-     "minutes": 60
+     "touch": "$TMP/out/k4.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k5.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k5.output",
-     "minutes": 60
+     "touch": "$TMP/out/k5.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k6.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k6.output",
-     "minutes": 60
+     "touch": "$TMP/out/k6.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k7.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k7.output",
-     "minutes": 60
+     "touch": "$TMP/out/k7.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k8.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k8.output",
-     "minutes": 60
+     "touch": "$TMP/out/k8.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k9.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k9.output",
-     "minutes": 60
+     "touch": "$TMP/out/k9.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k10.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k10.output",
-     "minutes": 60
+     "touch": "$TMP/out/k10.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k11.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k11.output",
-     "minutes": 60
+     "touch": "$TMP/out/k11.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k12.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k12.output",
-     "minutes": 60
+     "touch": "$TMP/out/k12.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k13.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k13.output",
-     "minutes": 60
+     "touch": "$TMP/out/k13.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k14.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k14.output",
-     "minutes": 60
+     "touch": "$TMP/out/k14.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k15.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k15.output",
-     "minutes": 60
+     "touch": "$TMP/out/k15.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k16.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k16.output",
-     "minutes": 60
+     "touch": "$TMP/out/k16.output",
+     "at": "2026-10-21T13:05:12+03:00"
     },
     {
      "write": "$TMP/out/k17.output",
      "content": "x\n"
     },
     {
-     "age": "$TMP/out/k17.output",
-     "minutes": 60
+     "touch": "$TMP/out/k17.output",
+     "at": "2026-10-21T13:05:12+03:00"
     }
    ]
   },
@@ -314,6 +314,7 @@
   {
    "name": "prod-cases pr-read (k1): AT-PR-01, AT-PR-02 under no settings file: effects prod-read (forbid: REFUSED: effects-prod-read plus ask-command:; allow (file placement): ok plus run:)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -326,6 +327,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects prod-read$"
     ],
     "stdout_lacks": [
@@ -345,6 +347,7 @@
   {
    "name": "prod-cases pr-read-allow (k2): AT-PR-02 under settings/prod-reads-allow.json: effects prod-read",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -357,6 +360,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects prod-read$"
     ],
     "stdout_lacks": [
@@ -376,6 +380,7 @@
   {
    "name": "prod-cases pr-write-allowlisted (k3): AT-PR-03 under settings/relaunch-allow-reindex-prod.json: effects prod-write (a production match outranks the relaunch_allow match; refused under allow; never local)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -388,6 +393,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects prod-write$"
     ],
     "stdout_lacks": [
@@ -408,6 +414,7 @@
   {
    "name": "prod-cases pr-pattern-hit (k4): AT-PR-04 under settings/prod-patterns.json: effects prod-read",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -420,6 +427,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects prod-read$"
     ],
     "stdout_lacks": [
@@ -438,6 +446,7 @@
   {
    "name": "prod-cases pr-pattern-none (k5): AT-PR-04 under no settings file: effects none (without the pattern the same command is plain read-only)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -450,6 +459,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects none$"
     ],
     "stdout_lacks": [
@@ -469,6 +479,7 @@
   {
    "name": "prod-cases pr-pattern-dropped (k6): AT-PR-04 under settings/prod-patterns-invalid.json: effects prod-read (the valid 4th pattern survives the three bad ones)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -481,6 +492,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects prod-read$"
     ],
     "stdout_lacks": [
@@ -499,6 +511,7 @@
   {
    "name": "prod-cases pr-product (k7): AT-PR-04 under no settings file: effects none (product-build does not match prod-token)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -511,6 +524,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects none$"
     ],
     "stdout_lacks": [
@@ -530,6 +544,7 @@
   {
    "name": "prod-cases ra-local (k8): AT-RA-01, AT-RA-02 under settings/relaunch-allow-make-test.json: effects local",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -542,6 +557,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects local$"
     ],
     "stdout_lacks": [
@@ -552,6 +568,7 @@
   {
    "name": "prod-cases ra-quoted-semicolon (k9): AT-RA-02 under settings/relaunch-allow-make-test.json: effects local (a quoted ; is no chaining)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -564,6 +581,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects local$"
     ],
     "stdout_lacks": [
@@ -574,6 +592,7 @@
   {
    "name": "prod-cases ra-and (k10): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -586,6 +605,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -597,6 +617,7 @@
   {
    "name": "prod-cases ra-semicolon (k11): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -609,6 +630,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -620,6 +642,7 @@
   {
    "name": "prod-cases ra-pipe (k12): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -632,6 +655,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -643,6 +667,7 @@
   {
    "name": "prod-cases ra-subst (k13): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -655,6 +680,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -666,6 +692,7 @@
   {
    "name": "prod-cases ra-backquote (k14): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -678,6 +705,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -689,6 +717,7 @@
   {
    "name": "prod-cases ra-or (k15): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -701,6 +730,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -712,6 +742,7 @@
   {
    "name": "prod-cases ra-background (k16): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -724,6 +755,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [
@@ -735,6 +767,7 @@
   {
    "name": "prod-cases ra-no-recipe (k17): AT-RA-02 under settings/relaunch-allow-make-test.json: effects unknown (no recipe with expected outputs)",
    "cwd": "$TMP/repo",
+   "now": "2026-10-21T14:05:12+03:00",
    "argv": [
     "heal-check",
     "--origin",
@@ -747,6 +780,7 @@
    },
    "expect": {
     "stdout_has": [
+     "^signal: V5 quiet pass \\(quiet since 2026-10-21 13:05 \\+0300\\)$",
      "^verdict: [A-Z-]+ · confidence (high|low) · effects unknown$"
     ],
     "stdout_lacks": [

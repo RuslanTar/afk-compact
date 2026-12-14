@@ -1,0 +1,36 @@
+{
+ "id": "plugin-root-drive-form",
+ "spec": [
+  "ENT-2"
+ ],
+ "covers": [
+  "W-HOOK-5",
+  "W-PATH-1"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "on Windows STORE_PLUGIN_ROOT is in the W-PATH-1 form: an upper-case drive letter and forward slashes, no \\\\?\\ prefix",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n",
+    "stdout_re": "root=[A-Z]:/[^\\\\\\\\]* fallback="
+   }
+  }
+ ]
+}

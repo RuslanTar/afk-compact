@@ -1,0 +1,332 @@
+//! store: the native helper (helper port, R0b skeleton).
+//!
+//! argv dispatch over the 44 subcommands of tests/contract/cli.json (`hook` included), the
+//! test-mode `__test` surface (testcmd.rs), and the hook-mode guard (exit.rs). The order follows
+//! plugin/helper/main.pl:
+//! 1. umask 077 (unix).
+//! 2. An unknown or missing subcommand, and `__test` outside test mode: `usage: <subcommand>
+//!    [args]` on stderr, exit 64 (main.pl:45).
+//! 3. `hook`: stderr to the null device, SIGPIPE ignored, the watchdog at the event's
+//!    hooks.json timeout minus 0.3 s, panics and TERM/INT/HUP end in exit 0 (main.pl:49-54,
+//!    hook mode). Every other subcommand: SIGPIPE at its default (Perl dies by it), a panic
+//!    exits 70 with one stderr line, TERM/INT/HUP exit 128 + the signal (exit.rs).
+//! 4. The test seam STORE_TEST_NATIVE_DO (seams.rs; test mode only) runs its actions.
+//! 5. The subcommand. One not ported yet answers as Perl does for a missing cmd/<sub>.pl
+//!    (main.pl:71-74): `<sub>: not yet ported` on stderr and exit 70; `hook` drains stdin and
+//!    exits 0.
+//!
+//! The leaf modules (jsonc, args, sha, timefmt, lock, proc, rx, secrets, plat) are stubs that
+//! later R0b steps fill; each owns its `__test` builtins (testcmd.rs registry).
+
+// The skeleton's leaf APIs (exit.rs, seams.rs, plat) are used by the steps that follow.
+#![allow(dead_code)]
+
+mod args;
+mod exit;
+mod jsonc;
+mod lock;
+mod plat;
+mod proc;
+mod rx;
+mod seams;
+mod secrets;
+mod sha;
+mod skills;
+mod testcmd;
+mod testkit;
+mod timefmt;
+mod watch;
+mod watchexport;
+
+use std::ffi::OsString;
+use std::io::Read;
+
+/// A subcommand's entry: argv after the subcommand name in, exit code out.
+pub type Run = fn(&[OsString]) -> i32;
+
+/// One row per subcommand of tests/contract/cli.json (a test checks the list). `run` is None
+/// until the slice that ports it sets it.
+pub struct Sub {
+    pub name: &'static str,
+    pub run: Option<Run>,
+}
+
+pub const SUBCOMMANDS: &[Sub] = &[
+    Sub {
+        name: "begin",
+        run: None,
+    },
+    Sub {
+        name: "cache",
+        run: None,
+    },
+    Sub {
+        name: "checkpoint",
+        run: None,
+    },
+    Sub {
+        name: "claim",
+        run: None,
+    },
+    Sub {
+        name: "dispatch",
+        run: None,
+    },
+    Sub {
+        name: "evidence",
+        run: None,
+    },
+    Sub {
+        name: "handoff-state",
+        run: None,
+    },
+    Sub {
+        name: "handoff-turn",
+        run: None,
+    },
+    Sub {
+        name: "heal-check",
+        run: None,
+    },
+    Sub {
+        name: "hook",
+        run: None,
+    },
+    Sub {
+        name: "ident",
+        run: None,
+    },
+    Sub {
+        name: "inventory",
+        run: None,
+    },
+    Sub {
+        name: "lane",
+        run: None,
+    },
+    Sub {
+        name: "locate",
+        run: None,
+    },
+    Sub {
+        name: "log",
+        run: None,
+    },
+    Sub {
+        name: "measure",
+        run: None,
+    },
+    Sub {
+        name: "migrate",
+        run: None,
+    },
+    Sub {
+        name: "notice",
+        run: None,
+    },
+    Sub {
+        name: "pin",
+        run: None,
+    },
+    Sub {
+        name: "prev-copy",
+        run: None,
+    },
+    Sub {
+        name: "project",
+        run: None,
+    },
+    Sub {
+        name: "prune",
+        run: None,
+    },
+    Sub {
+        name: "publish",
+        run: None,
+    },
+    Sub {
+        name: "queue",
+        run: None,
+    },
+    Sub {
+        name: "queue-add",
+        run: None,
+    },
+    Sub {
+        name: "receipt",
+        run: None,
+    },
+    Sub {
+        name: "reconcile",
+        run: None,
+    },
+    Sub {
+        name: "report",
+        run: None,
+    },
+    Sub {
+        name: "restart",
+        run: None,
+    },
+    Sub {
+        name: "restore-evidence",
+        run: None,
+    },
+    Sub {
+        name: "risk",
+        run: None,
+    },
+    Sub {
+        name: "save-copy",
+        run: None,
+    },
+    Sub {
+        name: "settings",
+        run: None,
+    },
+    Sub {
+        name: "smoke",
+        run: None,
+    },
+    Sub {
+        name: "stamp",
+        run: None,
+    },
+    Sub {
+        name: "stash",
+        run: None,
+    },
+    Sub {
+        name: "status",
+        run: None,
+    },
+    Sub {
+        name: "sweep",
+        run: None,
+    },
+    Sub {
+        name: "trial-measure",
+        run: None,
+    },
+    Sub {
+        name: "trial-save",
+        run: None,
+    },
+    Sub {
+        name: "usage",
+        run: None,
+    },
+    Sub {
+        name: "verify",
+        run: None,
+    },
+    Sub {
+        name: "wait",
+        run: None,
+    },
+    Sub {
+        name: "watch",
+        run: None,
+    },
+];
+
+/// The exit code and stderr line of a subcommand that is not ported yet (Perl's missing
+/// cmd/<sub>.pl: an internal error, exit 70).
+pub const NOT_PORTED_EXIT: i32 = 70;
+
+fn find(name: &[u8]) -> Option<&'static Sub> {
+    SUBCOMMANDS.iter().find(|s| s.name.as_bytes() == name)
+}
+
+fn usage() -> ! {
+    exit::err_line("usage: <subcommand> [args]");
+    exit::exit(64)
+}
+
+/// The plugin root: STORE_PLUGIN_ROOT (the launcher sets it, a physical path), else the folder
+/// two levels above this binary (<root>/scripts/native/<bin>), in W-PATH-1's output form
+/// (`plat::out_path`: on Windows canonicalize's `\\?\` prefix dropped, `C:/...`;
+/// ROOT 6's R0b backstop).
+pub fn plugin_root() -> Option<std::path::PathBuf> {
+    if let Some(r) = seams::env("STORE_PLUGIN_ROOT")
+        && !r.is_empty()
+    {
+        return Some(r.into());
+    }
+    Some(plat::out_path(seams::exe_root()?))
+}
+
+fn main() {
+    plat::set_umask_077();
+    let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let Some(first) = argv.first() else { usage() };
+    let name = first.as_encoded_bytes();
+    if name == b"__test" {
+        if !seams::test_mode() {
+            usage();
+        }
+        exit::install(exit::Mode::Command, "__test");
+        let code = testcmd::main(&argv[1..]);
+        exit::exit(code);
+    }
+    let Some(sub) = find(name) else { usage() };
+    if sub.name == "hook" {
+        exit::install(exit::Mode::Hook, "hook");
+        let event = argv.get(1).map(|e| e.as_encoded_bytes()).unwrap_or(b"");
+        exit::watchdog(exit::hook_deadline(event));
+    } else {
+        exit::install(exit::Mode::Command, sub.name);
+    }
+    // STORE_TEST_MODE=1 outside a test stage: every test switch is ignored; say so once, as
+    // main.pl does (testgate::note_ignored), except in a hook or the status-line meter
+    if sub.name != "hook" && !(sub.name == "cache" && argv[1..].iter().any(|a| a == "--bar")) {
+        seams::note_ignored(sub.name);
+    }
+    seams::run_native_do(&argv);
+    let code = match sub.run {
+        Some(run) => run(&argv[1..]),
+        None if sub.name == "hook" => {
+            let mut sink = Vec::new();
+            let _ = std::io::stdin().lock().read_to_end(&mut sink);
+            0
+        }
+        None => {
+            exit::err_line(&format!("{}: not yet ported", sub.name));
+            NOT_PORTED_EXIT
+        }
+    };
+    exit::exit(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo_file(rel: &str) -> String {
+        let p = testkit::repo_dir().join(rel);
+        std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+    }
+
+    #[test]
+    fn subcommands_match_the_cli_contract() {
+        let cli = testkit::Tv::parse(repo_file("tests/contract/cli.json").as_bytes()).unwrap();
+        let subs = cli.get("subcommands").expect("subcommands");
+        let mut want: Vec<&str> = subs.keys().collect();
+        want.sort();
+        let mut have: Vec<&str> = SUBCOMMANDS.iter().map(|s| s.name).collect();
+        have.sort();
+        assert_eq!(have, want);
+        let count = cli
+            .get("subcommand_count")
+            .and_then(|c| c.as_i64())
+            .unwrap();
+        assert_eq!(SUBCOMMANDS.len() as i64, count);
+    }
+
+    #[test]
+    fn subcommands_are_sorted_and_unique() {
+        for w in SUBCOMMANDS.windows(2) {
+            assert!(w[0].name < w[1].name, "{} before {}", w[0].name, w[1].name);
+        }
+    }
+}
