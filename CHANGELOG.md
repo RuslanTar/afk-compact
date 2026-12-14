@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-15
+
+afk-compact 0.1.23 brings the experimental `rulings_pages` setting, still off by default, the fixes of its later review rounds: with it on, a page counts as delivered only when its own row reaches the model, a `/clear` count and `rulings show` read every input of yours again or say they could not, and a fork reads its parent from its own copy. With it off, the hook output, the compaction instructions and the resume block are those of 0.1.22. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
+
 ### Changed
 
 - With `rulings_pages` on, the compaction instructions leave your rulings to the pages only once every input of yours is filed and the session's last render of the pages since its newest compaction reached the model; a late render or pages still owed keep the earlier words.
@@ -698,7 +702,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...HEAD
+[0.1.23]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/RuslanTar/afk-compact/compare/v0.1.19...v0.1.20
