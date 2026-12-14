@@ -1,6 +1,6 @@
 {
  "id": "RP-92d",
- "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 2, P2; R15L-01, R15L-02): VERDICT-15's hook probe vf15 win and the round-15 loses-a-ruling reviewer's rest forms, through the hooks. In a successor's next-input window an input in answer position qualifies the window whatever its words: after another session's reply that shows anything, or after this session's reply that asks or states an order, the owner's yes, ok or emoji may take the successor back, so the summary's pair ends nothing and the earlier ruling stays in force in full (with the model's superseded note), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at a6e1ea4b, R15L-01/R15L-02): vf15 win.ffobj: the same; an own-id fork with forkedFrom on every row",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 2, P2; R15L-01, R15L-02): VERDICT-15's hook probe vf15 win and the round-15 loses-a-ruling reviewer's rest forms, through the hooks. In a successor's next-input window an input in answer position qualifies the window whatever its words: after another session's reply that shows anything, or after this session's reply that asks or states an order, the owner's yes, ok or emoji may take the successor back, so the summary's pair ends nothing and the earlier ruling stays in force in full (with the model's superseded note), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at a6e1ea4b, R15L-01/R15L-02): vf15 win.ffobj: the same; an own-id fork with forkedFrom on every row Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,110 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the gadwall cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r16b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the gadwall cache at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9d9d9d9d-2e2e-4f3f-8a4a-b1b1c2c2d3d3",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r16b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I go back to the 6 GB cap on the gadwall cache?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r16b-6",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r16b-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -281,6 +385,110 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the gadwall cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r16b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the gadwall cache at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r16b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I go back to the 6 GB cap on the gadwall cache?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r16b-6",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r16b-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -446,7 +654,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

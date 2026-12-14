@@ -1,6 +1,6 @@
 {
  "id": "RP-71c",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's X03 case, count 1. Control (passes before the rule too), the limit R13L-01 (a leading ask and answer of another session read as copied history; on the loss list): foreign first rows: an ask and a yes timed after own rows, filed as U-5",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's X03 case, count 1. Control (passes before the rule too), the limit R13L-01 (a leading ask and answer of another session read as copied history; on the loss list): foreign first rows: an ask and a yes timed after own rows, filed as U-5 Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -184,6 +184,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a",
+       "timestamp": "2026-10-21T11:20:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the curlew archive under 3 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a",
+       "timestamp": "2026-10-21T11:21:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
     }
    ]
   },
@@ -266,7 +299,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

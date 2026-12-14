@@ -1,6 +1,6 @@
 {
  "id": "RP-124eu",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's C36b case, count 1. Control (prints the same before the rule): a summary row holds the successor words, filed and paired",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's C36b case, count 1. Control (prints the same before the rule): a summary row holds the successor words, filed and paired Round 24 (lane A's round-23 open call, the root's ruling): a compaction summary row holds the summary writer's words, so it is no relay source; the row those words file reads `not found in the transcript`.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -233,7 +233,7 @@
     "exit": 0,
     "stdout_has": [
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not the owner's typing \\(a relay, an SDK prompt or a tool result\\)$",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not found in the transcript$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\"",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\"",
      "^\\- U\\-2: \"write the bramble notes in short lines\""
@@ -301,7 +301,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-77a",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): vf13 none: no fork, X's row after this session's rows (the R12L-04 control) Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 2 (unfiled 1 before the rule).",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): vf13 none: no fork, X's row after this session's rows (the R12L-04 control) Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 2 (unfiled 1 before the rule). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-3 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -259,7 +259,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the wren digest at 20 pages\" · said 2026-10-21 09:04 · owner's next message may take this back; unverified · may be pasted or taken back; unverified\n",
+     "- U-3: \"cap the wren digest at 20 pages\" — user, 11111111 2026-10-21 09:04 +0300 · not checked (another session's line)\n",
      "- U-2: \"cap the wren digest at 12 pages\" · said 2026-10-21 09:02 · model says: superseded by U-3; unverified\n",
      "- U-1: \"keep the kestrel exports under 40 GB\" · said 2026-10-21 09:00\n",
      "Not in these pages: the rulings in this session's rows from before its first start the plugin saw (copied from a session it does not know, or typed before it ran). They are only in the summary."
@@ -276,7 +276,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

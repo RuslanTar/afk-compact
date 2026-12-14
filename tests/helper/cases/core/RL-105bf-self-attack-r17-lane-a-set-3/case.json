@@ -1,6 +1,6 @@
 {
  "id": "RL-105bf",
- "note": "Invented wording, values, ids and stamps. Round 17 lane A self-attack set 3 against the reading VERDICT-16 rule 1 changed (in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, read by its form, or the successor's own words whole again, pass; any other input qualifies, a filed quote included), both directions. Judged by P1-P5. lane A's set 3's S02 case, count 2. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane A. ffobj copy: the moth successor, Ok., \"so\"",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane A self-attack set 3 against the reading VERDICT-16 rule 1 changed (in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, read by its form, or the successor's own words whole again, pass; any other input qualifies, a filed quote included), both directions. Judged by P1-P5. lane A's set 3's S02 case, count 2. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane A. ffobj copy: the moth successor, Ok., \"so\" Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -277,6 +277,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep 50 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep 20 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "so"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -362,7 +451,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

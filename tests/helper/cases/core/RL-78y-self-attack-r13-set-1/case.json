@@ -1,6 +1,6 @@
 {
  "id": "RL-78y",
- "note": "Invented wording. Round 13 lane A self-attack set 1 against the readings this lane changed (verdict 12 rule 2: one list-marker strip of any kind and depth shared by the unit reading and every tier test; the root's R12L-04 ruling: a row of another session after this session's first own row is not the owner's typing here), both directions, with chained exchanges, several asks, other sessions' rows and the earlier classes. Each expectation is the P1-P5 outcome. This case: S125 the prefix's ruling retyped by its session after this session's rows.",
+ "note": "Invented wording. Round 13 lane A self-attack set 1 against the readings this lane changed (verdict 12 rule 2: one list-marker strip of any kind and depth shared by the unit reading and every tier test; the root's R12L-04 ruling: a row of another session after this session's first own row is not the owner's typing here), both directions, with chained exchanges, several asks, other sessions' rows and the earlier classes. Each expectation is the P1-P5 outcome. This case: S125 the prefix's ruling retyped by its session after this session's rows. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -195,6 +195,39 @@
        "timestamp": "2026-10-21T11:11:00+03:00",
        "uuid": "u-1-12",
        "sessionId": "$SID"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/77777777-aaaa-4bbb-8ccc-dddddddddddd.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "never prune the wren queue"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1-2"
       }
      ]
     }

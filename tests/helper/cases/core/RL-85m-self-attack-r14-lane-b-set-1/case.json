@@ -1,6 +1,6 @@
 {
  "id": "RL-85m",
- "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): A12 ffobj copy: the parent's rows under this session's id with forkedFrom; a third session's row keeps its id and forkedFrom names the parent; its 9 GB filed as successor",
+ "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): A12 ffobj copy: the parent's rows under this session's id with forkedFrom; a third session's row keeps its id and forkedFrom names the parent; its 9 GB filed as successor Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -241,6 +241,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c.jsonl",
+     "rows": [
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "m-u297",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the vireo cache at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "m-a15",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "m-u297",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the vireo cache at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "m-a15",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -278,7 +339,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-5: \"cap the vireo cache at 5 GB\" · said 2026-10-21 09:00(?![^\\n]*may be pasted or taken back; unverified)",
-     "^- U\\-6: \"cap the vireo cache at 9 GB\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-6: \"cap the vireo cache at 9 GB\" — user, 11111111 2026\\-10\\-21 09:02 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-5\\b"

@@ -1,6 +1,6 @@
 {
  "id": "RP-112l",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): in a successor's window every row of the owner's that records an input or an action is an input (a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. Decided by the row's form and its session, never by the text left once markup is set aside. the round-17 loses-a-ruling reviewer's D1 case, count 0. Gate (fails at 92e5f360): a command with no argument last in the copied rows (psid)",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): in a successor's window every row of the owner's that records an input or an action is an input (a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. Decided by the row's form and its session, never by the text left once markup is set aside. the round-17 loses-a-ruling reviewer's D1 case, count 0. Gate (fails at 92e5f360): a command with no argument last in the copied rows (psid) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -27,6 +27,179 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep 12 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "<command-message>undo</command-message>\n<command-name>/undo</command-name>"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -272,6 +445,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -281,7 +470,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

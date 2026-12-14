@@ -1,6 +1,6 @@
 {
  "id": "RL-91i",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A109 case, count 3. Gate (fails at 6d45cf62): nested psid with a compaction in the middle fork: an XS ask after GS compacts; the GS owner yes",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A109 case, count 3. Gate (fails at 6d45cf62): nested psid with a compaction in the middle fork: an XS ask after GS compacts; the GS owner yes Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -300,6 +300,250 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:30:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike logs for 5 days"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:31:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-l-11",
+       "isSidechain": false,
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:35:00+03:00",
+       "uuid": "b-12",
+       "version": "2.1.306",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       }
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:35:00+03:00",
+       "uuid": "s-13",
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation."
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:40:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I rotate the stilt mirror every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:41:00+03:00",
+       "uuid": "u-15",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:42:00+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:30:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike logs for 5 days"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:31:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-l-11",
+       "isSidechain": false,
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:35:00+03:00",
+       "uuid": "b-12",
+       "version": "2.1.306",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       }
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:35:00+03:00",
+       "uuid": "s-13",
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation."
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:40:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I rotate the stilt mirror every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:41:00+03:00",
+       "uuid": "u-15",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:42:00+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-17",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -383,7 +627,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

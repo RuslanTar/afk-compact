@@ -1,6 +1,6 @@
 {
  "id": "RL-63g",
- "note": "Invented wording. Verdict 10 rule 1 (P1, P3, P4), as the root ruled it: a row whose words are part of a message that holds more than one unit (sentence or line) shows the whole message, the filed words only in its model says note; only a row whose filed words are the whole message or its only unit pins that unit. A unit inside a multi-unit message replaces nothing and moves no said. No listed word, present or absent, decides it. This family: the successor power and said follow the unit. This case: RB05 control: U-4 typed again whole moves said.",
+ "note": "Invented wording. Verdict 10 rule 1 (P1, P3, P4), as the root ruled it: a row whose words are part of a message that holds more than one unit (sentence or line) shows the whole message, the filed words only in its model says note; only a row whose filed words are the whole message or its only unit pins that unit. A unit inside a multi-unit message replaces nothing and moves no said. No listed word, present or absent, decides it. This family: the successor power and said follow the unit. This case: RB05 control: U-4 typed again whole moves said. Round 23 (VERDICT-22 rule 5): a retype after a turn that holds reply text other than a courtesy or assent alone no longer moves `said`; the line keeps the earlier time and shows `typed again <time> after a reply` (or `after a question`), the fail-safe cost the root accepted. The steps that read the moved time now read both.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -186,7 +186,7 @@
    }
   },
   {
-   "name": "RB05 control: U-4 typed again whole moves said",
+   "name": "RB05 control: U-4 typed again whole keep said and show the typing again (rule 5)",
    "argv": [
     "rulings",
     "pages",
@@ -203,7 +203,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-4: \"never\\ purge\\ the\\ marl\\ logs\" · said [^\\n]*",
-     "^- U\\-4: [^\\n]*· said 2026-10-21 11:10(?:[^0-9]|$)"
+     "^- U\\-4: [^\\n]*· said 2026-10-21 09:55 · typed again 2026-10-21 11:10 after a reply(?:[^0-9]|$)"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-4\\b"

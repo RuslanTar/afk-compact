@@ -1,0 +1,138 @@
+{
+ "id": "RP-184b",
+ "note": "Invented wording, values, ids, nonces and stamps (the plover dock, the dunlin index). Round 25 (P2; VERDICT-24 must-fix 1, lane A's fresh set 3): a row of this session with quoted words that no check has read yet (a later summary added it and no check ran since) may be the owner's ruling, so a pair ends nothing there, whatever read its successor: whether the successor replaces it is decided as for a row the check found, so not before its check runs. Both stay in force, the older with `model says: superseded by U-2; unverified`. Decided by what the check read, never by words. Gate (fails at 73e279540): as a, the pair as a status line `- U-1: superseded by U-2`.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c59.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1791\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1791 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-2: \"rebuild the dunlin index every night\" — user, 11111111 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1791⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dock quota at 40 TB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "f5-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "f5-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "rebuild the dunlin index every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "f5-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "f5-4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_12-30-00_11111111_c2-7c7c5a.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1792\ndate: 2026-10-21T12:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1792 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"rebuild the dunlin index every night\" — user, 11111111 2026-10-21 09:02 +0300\n- U-1: superseded by U-2\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1792⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 \\+0300 · not checked yet · model says: superseded by U-2; unverified$",
+     "^- U-2: \"rebuild the dunlin index every night\" · said 2026-10-21 09:02$"
+    ],
+    "stdout_lacks": [
+     "Not in force here: .*U-1"
+    ]
+   }
+  }
+ ]
+}

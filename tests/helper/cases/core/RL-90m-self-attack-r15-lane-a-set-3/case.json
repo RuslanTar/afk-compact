@@ -1,6 +1,6 @@
 {
  "id": "RL-90m",
- "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 3 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 3's C320 case, count 2. Gate (fails at 6d45cf62): psid: P rows; this session's first row has its id written with escapes in the value; an XS ask after; the owner yes",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 3 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 3's C320 case, count 2. Gate (fails at 6d45cf62): psid: P rows; this session's first row has its id written with escapes in the value; an XS ask after; the owner yes Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; unfiled 3; count unfiled 3.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -66,7 +66,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"keep the sandpiper index under 700 MB\" · said 2026\\-10\\-21 08:00$",
+     "^\\- U\\-5: \"keep the sandpiper index under 700 MB\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-6: \"yes\" · question not checked · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(answer to \"Should I keep the curlew cache under 5 GB from now on\\?\"\\); unverified$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
@@ -95,7 +95,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 2
+       "unfiled": 3
       }
      }
     ]
@@ -111,12 +111,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 2$"
+     "^unfiled 3$"
     ]
    }
   },

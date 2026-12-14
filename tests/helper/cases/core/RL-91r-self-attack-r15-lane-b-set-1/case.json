@@ -1,6 +1,6 @@
 {
  "id": "RL-91r",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's B103 case, count 3. Control (prints the same at 6d45cf62): psid: XS tool results before and after a new PS ruling",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's B103 case, count 3. Control (prints the same at 6d45cf62): psid: XS tool results before and after a new PS ruling Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -272,6 +272,240 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "cap the bittern cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "cap the bittern cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:55:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b1a",
+          "content": "ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "never compress the wagtail exports"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b1b",
+          "content": "ok"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "cap the bittern cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:55:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b1a",
+          "content": "ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "never compress the wagtail exports"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b1b",
+          "content": "ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -312,7 +546,7 @@
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-5: \"cap the bittern cache at 4 GB\" · said 2026\\-10\\-21 07:50$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-6: \"never compress the wagtail exports\" · said 2026\\-10\\-21 08:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"never compress the wagtail exports\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
    }
@@ -355,7 +589,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

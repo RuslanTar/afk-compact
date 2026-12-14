@@ -1,6 +1,6 @@
 {
  "id": "RP-96m",
- "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery lrask-ffobj.typed: the parent's own standing ask between two typed rows of the grandparent, the owner's yes, a ffobj fork files it (RDC15-02: question not checked, counted: the control)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery lrask-ffobj.typed: the parent's own standing ask between two typed rows of the grandparent, the owner's yes, a ffobj fork files it (RDC15-02: question not checked, counted: the control) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -70,6 +70,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -81,6 +114,182 @@
     },
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r16b-51",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I prune the teal archive every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r16b-53",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r16b-54",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r16b-55",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r16b-51",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I prune the teal archive every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r16b-53",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -336,6 +545,108 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r16b-51",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I prune the teal archive every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r16b-53",
+       "message": {
+        "role": "user",
+        "content": "teal sync is done"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r16b-54",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r16b-55",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -499,7 +810,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-98l",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 1, P1, P2, P5; R16L-01): in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, or the successor's own words whole again, may pass; any other input qualifies the window, the words of a filed ruling included, so a take-back a summary files as its own row keeps the ruling it took back in force. Decided by form, never by the words. the round-16 loses-a-ruling reviewer's W05 case, count 0. Gate (fails at 5a879473): take-back filed alone",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 1, P1, P2, P5; R16L-01): in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, or the successor's own words whole again, may pass; any other input qualifies the window, the words of a filed ruling included, so a take-back a summary files as its own row keeps the ruling it took back in force. Decided by form, never by the words. the round-16 loses-a-ruling reviewer's W05 case, count 0. Gate (fails at 5a879473): take-back filed alone Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -258,6 +258,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -267,7 +283,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

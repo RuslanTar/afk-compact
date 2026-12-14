@@ -1,0 +1,128 @@
+{
+ "id": "RP-192q",
+ "note": "Invented wording, values, ids, nonces and stamps (the heron archive). Round 26 (P2; VERDICT-25 must-fix 1, R25L-03): a row a summary files as the owner's (its U- prefix, its `— user` provenance) leaves force only by rule 1's checked successor, whatever marks surround its words; the summary writer's reading (a pair or status word ends a row) stays only for rows that claim no owner (D- and X- rows). A row that claims the owner but has no double-quoted words is never read by the check, so it stays in force as filed, not checked, and its pairs and status words show as `model says …; unverified`. Decided by the row's claim, never by its quote characters. Control (passes at 9721f8dce too): U-1 in `«»` with no pair and no status word shows in force as filed, not checked.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c9c19.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c9c1921\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c9c1921 s=main⟫\n# EG-1 — heron work\n## Resume here (≤5 lines)\nStep 1: `make heron` — for \"run the heron sync\"\n## User constraints\n- U-1: «keep the heron archive cap at 12 GB» — user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next heron sync\n⟪/$BRAND n=7c9c1921⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the heron archive cap at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p192-71"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p192-72"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p192-73"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "p192-74"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: «keep the heron archive cap at 12 GB» — user, 11111111 2026-10-21 09:00 \\+0300 · no quoted words$"
+    ],
+    "stdout_lacks": [
+     "Not in force here.*U-1"
+    ]
+   }
+  }
+ ]
+}

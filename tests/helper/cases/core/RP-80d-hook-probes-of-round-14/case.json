@@ -1,6 +1,6 @@
 {
  "id": "RP-80d",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at 6d45cf62, R14L-01): vf14 fask.ffobj: the same; an own-id fork with forkedFrom on every row",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at 6d45cf62, R14L-01): vf14 fask.ffobj: the same; an own-id fork with forkedFrom on every row Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,82 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15a-1",
+       "message": {
+        "role": "user",
+        "content": "keep the lapwing cache under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2e2e2e2e-1f1f-4a0a-8b9b-c8c8d7d7e6e6",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r15a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I trim the lapwing cache every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r15a-4",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r15a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -217,6 +293,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15a-1",
+       "message": {
+        "role": "user",
+        "content": "keep the lapwing cache under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r15a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I trim the lapwing cache every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r15a-4",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r15a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -380,7 +532,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

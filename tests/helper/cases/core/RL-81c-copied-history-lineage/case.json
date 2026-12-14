@@ -1,6 +1,6 @@
 {
  "id": "RL-81c",
- "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. nested with a compaction in the middle fork F: its boundary and summary rows, then a third session's row answered by F, filed with a pair Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. nested with a compaction in the middle fork F: its boundary and summary rows, then a third session's row answered by F, filed with a pair Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-7 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -333,6 +333,264 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the gannet exports under 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin digest at 9 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "u-b12-5",
+       "message": {
+        "role": "user",
+        "content": "go on with the gannet export"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "a-b12-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the gannet exports under 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin digest at 9 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "u-b12-5",
+       "message": {
+        "role": "user",
+        "content": "go on with the gannet export"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "a-b12-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-b12-7",
+       "message": {
+        "role": "user",
+        "content": "in this fork, carry on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-b12-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Carrying on."
+         }
+        ]
+       }
+      },
+      {
+       "sessionId": "6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "r-b12-9",
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "sessionId": "6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "r-b12-10",
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation."
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:25:00+03:00",
+       "uuid": "u-b12-11",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin digest at 16 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-8a8a-4b9b-8c0c-1d1d2e2e3f3f",
+       "timestamp": "2026-10-21T09:26:00+03:00",
+       "uuid": "a-b12-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -370,7 +628,7 @@
     "exit": 0,
     "stdout_has": [
      "^\\- U\\-6: \"cap the puffin digest at 9 pages\" · said 2026-10-21 09:05",
-     "^\\- U\\-7: \"cap the puffin digest at 16 pages\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-7: \"cap the puffin digest at 16 pages\" — user, 11111111 2026\\-10\\-21 09:25 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-6\\b",
@@ -416,7 +674,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

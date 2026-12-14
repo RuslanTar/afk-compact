@@ -1,6 +1,6 @@
 {
  "id": "RL-83w",
- "note": "Invented wording. Round 14 self-attack set 2 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): T12 ffobj copy of a psid parent: this session's id and forkedFrom on the parent's rows; another session's row keeps its id and gets forkedFrom",
+ "note": "Invented wording. Round 14 self-attack set 2 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): T12 ffobj copy of a psid parent: this session's id and forkedFrom on the parent's rows; another session's row keeps its id and gets forkedFrom Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -222,6 +222,52 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "m-r14-3",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the skua archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "m-r14-4",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the skua archive at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "m-r14-5",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -259,7 +305,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-5: \"keep the skua archive at 3 GB\" · said 2026-10-21 09:00(?![^\\n]*may be pasted or taken back; unverified)",
-     "^- U\\-6: \"keep the skua archive at 7 GB\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-6: \"keep the skua archive at 7 GB\" — user, 11111111 2026\\-10\\-21 09:02 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-5\\b"

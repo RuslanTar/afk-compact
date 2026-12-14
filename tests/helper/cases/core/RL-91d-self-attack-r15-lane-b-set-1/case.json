@@ -1,6 +1,6 @@
 {
  "id": "RL-91d",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A104 case, count 2. Gate (fails at 6d45cf62): psid: an XS ask under an escaped key in the PS run; the PS owner yes filed with it",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A104 case, count 2. Gate (fails at 6d45cf62): psid: an XS ask under an escaped key in the PS run; the PS owner yes filed with it Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-6 another session's line; unfiled 4; count unfiled 4.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -66,10 +66,10 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"keep the shrike logs for 5 days\" · said 2026\\-10\\-21 07:50$",
+     "^\\- U\\-5: \"keep the shrike logs for 5 days\" — user, 11111111 2026\\-10\\-21 07:50 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-6: \"yes\" · question not checked · said 2026\\-10\\-21 07:56 · model says: \"…\" \\(answer to \"Should I rotate the stilt mirror every week from now on\\?\"\\); unverified$"
+     "^\\- U\\-6: \"yes\" \\(answer to \"Should I rotate the stilt mirror every week from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 07:56 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },
@@ -95,7 +95,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 2
+       "unfiled": 4
       }
      }
     ]
@@ -111,12 +111,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 2$"
+     "^unfiled 4$"
     ]
    }
   },

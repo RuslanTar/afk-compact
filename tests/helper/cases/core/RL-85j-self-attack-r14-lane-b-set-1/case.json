@@ -1,6 +1,6 @@
 {
  "id": "RL-85j",
- "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. A13 this session's own rows write their sessionId with an escape; a third session's 9 GB is the last row, filed as U-3's successor (the R12L-04 row: after this session's own rows)",
+ "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. A13 this session's own rows write their sessionId with an escape; a third session's 9 GB is the last row, filed as U-3's successor (the R12L-04 row: after this session's own rows) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -61,7 +61,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-3: \"cap the tamarind mirror at 8 GB\" · said 2026-10-21 09:50(?![^\\n]*may be pasted or taken back; unverified)",
-     "^- U\\-5: \"cap the vireo cache at 9 GB\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-5: \"cap the vireo cache at 9 GB\" — user, 11111111 2026\\-10\\-21 10:05 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-3\\b"

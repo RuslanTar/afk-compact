@@ -1,6 +1,6 @@
 {
  "id": "RL-61m",
- "note": "Invented wording. Round 10 lane A self-attack set 3 against the readings of verdict 9 rules 1, 3 and 4, both directions (owner and pasted, counted and covered, kept and ended); a case that found a success was fixed by tightening the reading, and the residue (a plain lead sentence with no colon over a line; answers to orders with the same ask words, verdict 9 rule 2) stays out of the tracked set. This case: D2 control: a typed no. alone.",
+ "note": "Invented wording. Round 10 lane A self-attack set 3 against the readings of verdict 9 rules 1, 3 and 4, both directions (owner and pasted, counted and covered, kept and ended); a case that found a success was fixed by tightening the reading, and the residue (a plain lead sentence with no colon over a line; answers to orders with the same ask words, verdict 9 rule 2) stays out of the tracked set. This case: D2 control: a typed no. alone. Round 22 (VERDICT-21 rule 2): the row prints the owner's unit as he typed it, his letter case and end mark, never the summary's form.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -217,7 +217,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: \"no\" \\(answer to \"Should\\ I\\ keep\\ the\\ umber\\ tokens\\ from\\ now\\ on\\?\"\\) · said [^\\n]*"
+     "^- U\\-7: \"no\\.\" \\(answer to \"Should\\ I\\ keep\\ the\\ umber\\ tokens\\ from\\ now\\ on\\?\"\\) · said [^\\n]*"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b"

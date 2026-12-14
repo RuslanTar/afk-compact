@@ -2,7 +2,7 @@
  "tz": "Etc/GMT-3",
  "now": "2026-10-21T14:05:12+03:00",
  "id": "RP-16 (round 4, P1, P3, P5, rules 4 and 8: what the pages say about owner-checked rows)",
- "note": "Invented rulings. An owner-checked ruling keeps its line as first filed: a later filing in ask form is a dated `model says (…): …; unverified` note (rule 4), a model `closed` a `model says closed` note (P2), an owner-typed ask is a ruling (P1); an answer whose question is not the one it followed says `question not checked` (P3); a row whose stamp is not the owner's time shows the pinned time (rule 8). Nothing is silently absent (P5): a used approval stays named by id, an unchecked ask is counted, and this session's rows out of force (an unchecked row a summary closed, a row the owner replaced) are named by id with the command. The second bucket's 1,980-char budget allows for the next-input note (verdict 6 rule 2) on its consecutive rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented rulings. An owner-checked ruling keeps its line as first filed: a later filing in ask form is a dated `model says (…): …; unverified` note (rule 4), a model `closed` a `model says closed` note (P2), an owner-typed ask is a ruling (P1); an answer whose question is not the one it followed says `question not checked` (P3); a row whose stamp is not the owner's time shows the pinned time (rule 8). Nothing is silently absent (P5): a used approval stays named by id, an unchecked ask is counted, and this session's rows out of force (a row the owner replaced) are named by id with the command. The second bucket's 1,980-char budget allows for the next-input note (verdict 6 rule 2) on its consecutive rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 26 (VERDICT-25 rule 1: a row's claim decides, never its quote characters or what the check found of it): U-45, filed as the owner's and closed by a summary while its words are not in the transcript, stays in force as filed under the not-checked heading, `not found in the transcript`, with `closed` as the model's note: only a checked successor ends a U- row.",
  "steps": [
   {
    "setup": [
@@ -64,14 +64,15 @@
      "^- U-42: \"2\" · question not checked · said 2026-10-21 09:42 · model says: \"…\" \\(answer to \"Keep the kiln cap at 20 GB \\(1\\) or raise it to 90 GB \\(2\\)\\?\"\\) — scope kiln cap; unverified$",
      "^- U-43: \"keep the bisque log at 3 GB\" · said 2026-10-21 09:55 · model says: scope bisque log; user, $SID8 2026-10-21 09:35 \\+0300; unverified$",
      "^- U\\-44: \"yes, push it\" · said ",
-     "^Not in these pages: 1 open ask \\(in the summary and the handoff\\)\\.$"
+     "^Not in these pages: 1 open ask \\(in the summary and the handoff\\)\\.$",
+     "^- U-45: \"keep the slab log at 2 GB\" — scope slab log; user, $SID8 2026-10-21 09:45 \\+0300 · not found in the transcript · model says: closed; unverified$"
     ],
     "stdout_absent": [
-     "- U-45:",
      "- U-46:"
     ],
     "stdout_lacks": [
-     "^Read by the plugin as approvals"
+     "^Read by the plugin as approvals",
+     "^Not in force here"
     ]
    }
   },

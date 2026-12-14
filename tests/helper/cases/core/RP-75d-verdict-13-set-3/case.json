@@ -1,6 +1,6 @@
 {
  "id": "RP-75d",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S304 case, count 3. Control (passes before the rule too; held at 81d923f5 by VERDICT-13's judging): control: the parent answers a one-time ask then the standing ask with yes, inside the prefix; filed with it",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S304 case, count 3. Control (passes before the rule too; held at 81d923f5 by VERDICT-13's judging): control: the parent answers a one-time ask then the standing ask with yes, inside the prefix; filed with it Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -240,6 +240,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I pack it?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Packed. Should I keep the curlew archive at 2 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -322,7 +398,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

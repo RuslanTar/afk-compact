@@ -1,6 +1,6 @@
 {
  "id": "RP-111bj",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): in a successor's window every row of the owner's that records an input or an action is an input (a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. Decided by the row's form and its session, never by the text left once markup is set aside. VERDICT-17's X-m12-zsum-i08-cmdnoargs case, count 0. Gate (fails at 92e5f360): successor U-5, context m12-zsum, input i08-cmdnoargs",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): in a successor's window every row of the owner's that records an input or an action is an input (a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. Decided by the row's form and its session, never by the text left once markup is set aside. VERDICT-17's X-m12-zsum-i08-cmdnoargs case, count 0. Gate (fails at 92e5f360): successor U-5, context m12-zsum, input i08-cmdnoargs Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -284,6 +284,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -293,7 +309,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

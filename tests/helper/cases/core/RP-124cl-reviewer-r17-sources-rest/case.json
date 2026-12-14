@@ -1,6 +1,6 @@
 {
  "id": "RP-124cl",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's B40 case, count 0. Control (prints the same before the rule): the successor in the copied rows, the filed take-back in the child",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's B40 case, count 0. Control (prints the same before the rule): the successor in the copied rows, the filed take-back in the child Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; pair moved to lacks; unfiled 2; count unfiled 2; the PreCompact keeps the 0.1.18 words while 2 inputs are unfiled.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -205,6 +205,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep 12 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -241,14 +274,16 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-6: \"Return to the earlier amount\\.\" · said 2026\\-10\\-21 10:01$",
-     "^Not linked by the owner \\(check the scope before acting on either value\\):$",
-     "^\\- U\\-5 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\"",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\"",
      "^\\- U\\-4: \"never purge the marten logs\"",
      "^\\- U\\-2: \"write the bramble notes in short lines\""
+    ],
+    "stdout_lacks": [
+     "^Not linked by the owner \\(check the scope before acting on either value\\):$",
+     "^\\- U\\-5 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$"
     ]
    }
   },
@@ -298,9 +333,25 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 0
+       "unfiled": 2
       }
      }
+    ]
+   }
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
     ]
    }
   },
@@ -314,12 +365,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^filed$"
+     "^unfiled 2$"
     ]
    }
   },
@@ -338,7 +390,8 @@
    },
    "expect": {
     "exit": 0,
-    "stdout_has": [
+    "stdout_has": [],
+    "stdout_lacks": [
      "U\\- limit rows"
     ]
    }

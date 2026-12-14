@@ -1,6 +1,6 @@
 {
  "id": "RL-84o",
- "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): T16 psid: the parent's owner answers his own standing ask after another session's row was answered by the parent: checked",
+ "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): T16 psid: the parent's owner answers his own standing ask after another session's row was answered by the parent: checked Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -229,6 +229,100 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T10:01:00+03:00",
        "uuid": "a-b12-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "cap the kittiwake digest at 9 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "cap the kittiwake digest at 9 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-b12-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the fulmar cache under 6 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-b12-4",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-b12-5",
        "message": {
         "role": "assistant",
         "content": [

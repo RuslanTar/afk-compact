@@ -1,6 +1,6 @@
 {
  "id": "RP-123z",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. VERDICT-17's R case, count 0. Control (prints the same before the rule): the successor row itself carries a raw session id T1ESC, filed with the pair",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. VERDICT-17's R case, count 0. Control (prints the same before the rule): the successor row itself carries a raw session id T1ESC, filed with the pair Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -122,6 +122,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -131,7 +147,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

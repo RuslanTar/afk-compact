@@ -1,6 +1,6 @@
 {
  "id": "RP-136c",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 6): vf18's pre and post kinds and the delivery review's single-miss forms through the hooks, one control per kind, hook order and input-form class: after an owner input given since B (before C1, between C1 and C2, or between C1 and a C2 one of whose window checks is out of time) the compaction start pages and the next prompt's page keep A in force; a page names A not in force only when the check it rests on read no owner input after B. Control (passes before the rule too): vf18 pre.cmd (C1 and C2 PostCompact first): x before C1, then C1, `next step`, C2 and `status?`",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 6): vf18's pre and post kinds and the delivery review's single-miss forms through the hooks, one control per kind, hook order and input-form class: after an owner input given since B (before C1, between C1 and C2, or between C1 and a C2 one of whose window checks is out of time) the compaction start pages and the next prompt's page keep A in force; a page names A not in force only when the check it rests on read no owner input after B. Control (passes before the rule too): vf18 pre.cmd (C1 and C2 PostCompact first): x before C1, then C1, `next step`, C2 and `status?` Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -279,6 +279,22 @@
    "now": "2026-10-21T09:30:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for C1 $SID",
    "argv": [
     "rulings",
@@ -288,7 +304,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
@@ -472,7 +489,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

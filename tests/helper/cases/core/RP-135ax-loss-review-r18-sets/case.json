@@ -1,6 +1,6 @@
 {
  "id": "RP-135ax",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's ffobj.x02-hook.i31-z-ok case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). copy ffobj, context x02-hook, input i31-z-ok",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's ffobj.x02-hook.i31-z-ok case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). copy ffobj, context x02-hook, input i31-z-ok Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -278,6 +278,193 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0061",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0062",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0063",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0064",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0065",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0066",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0067",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0068",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0059",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:40+03:00",
+       "uuid": "t-0011",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0036",
+       "message": {
+        "role": "user",
+        "content": "ok"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "a-0060",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -359,7 +546,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

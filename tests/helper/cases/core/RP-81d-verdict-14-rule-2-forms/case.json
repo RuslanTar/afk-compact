@@ -1,6 +1,6 @@
 {
  "id": "RP-81d",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T220 case, count 2. Gate (fails at 6d45cf62): PS rules 5 GB; XS side rows before and after the PS successor 50 GB; filed with the pair Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T220 case, count 2. Gate (fails at 6d45cf62): PS rules 5 GB; XS side rows before and after the PS successor 50 GB; filed with the pair Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; U-5 another session's line; pair moved to lacks; unfiled 4; count unfiled 4.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -310,10 +310,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep the knot archive at 50 GB\" · said 2026\\-10\\-21 08:02 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
-     "^\\- U\\-5: \"keep the knot archive at 5 GB\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
+     "^\\- U\\-6: \"keep the knot archive at 50 GB\" — user, 11111111 2026\\-10\\-21 08:02 \\+0300 · not checked \\(another session's line\\)$",
+     "^\\- U\\-5: \"keep the knot archive at 5 GB\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\) · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(50 GB\\) · U\\-5 \\(5 GB\\): knot, archive$"
     ]
@@ -341,7 +343,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 3
+       "unfiled": 4
       }
      }
     ]
@@ -357,12 +359,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 3$"
+     "^unfiled 4$"
     ]
    }
   },

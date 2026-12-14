@@ -291,13 +291,17 @@ export async function forkUnknown(d: Deps, sid: string): Promise<boolean> {
  * check is newer than the transcript's newest compaction, which only the helper reads
  * (`rulings filed`: sessions::rulings_unfiled, the classic PreCompact's reader), so a count written
  * before compactions made while the setting was off (when nothing marks it stale) reads as none.
+ * VERDICT-21 rule 1 (R21DC-02, default deny on delivery): and only while this session's last render
+ * of the pages since the newest compaction reached the model (`--delivered`: the helper's
+ * rulingspages::delivered, the classic PreCompact's reader); a render that missed its deadline,
+ * pages still owed or no render yet prints `undelivered …` and keeps the 0.1.18 words.
  */
 export async function rulingsFiled(d: Deps, sid: string): Promise<boolean> {
   const w = await vettedWatch(d, sid)
   if (w === undefined) return false
   const j = parseRecord(await d.read(`${w}/${sid}/rulings/unfiled.json`))
   if (!(j !== undefined && j.v === 1 && j.sid === sid && j.read === true && j.count === 0)) return false
-  const r = await call(d, ['rulings', 'filed', '--sid', sid])
+  const r = await call(d, ['rulings', 'filed', '--sid', sid, '--delivered'])
   return r.ok && r.stdout.trim() === 'filed'
 }
 

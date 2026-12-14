@@ -1,6 +1,6 @@
 {
  "id": "RL-93a",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E301 case, count 3. Gate (fails at 6d45cf62): own-id copy: GS's question dialog after the PS rows under this id; the owner's pick, filed with it",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E301 case, count 3. Gate (fails at 6d45cf62): own-id copy: GS's question dialog after the PS rows under this id; the owner's pick, filed with it Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -305,6 +305,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "keep the ibis exports for 4 days"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -388,7 +421,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

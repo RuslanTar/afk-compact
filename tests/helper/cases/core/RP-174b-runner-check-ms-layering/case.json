@@ -1,0 +1,164 @@
+{
+ "id": "RP-174b",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 24 (lane B's round-23 item 3, the root's long-term option; test tooling only): the runner passes an outer STORE_TEST_RULINGS_CHECK_MS (the rulings check's deadline in test mode, digits only) to every helper call it starts, under the case's and the step's own env, which win (a step's over the case's), so a deadline-class rerun with a real 30,000 ms check needs no edit of the cases. These cases pin the layering by the check's own outcome (a miss leaves the stale mark and no count); run with an outer value of 60, RP-174c misses too, which shows the outer value reaches the helper. Control: the case's env sets 60 ms and the step's 30,000: the step's wins, the check finishes (a count, no stale mark).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the sorrel cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the plover notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the tansy testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PostCompact: the summary files all three; the check runs 400 ms",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# SORREL — export\n## Resume here (≤5 lines)\nStep 1: `make sorrel` — for \"run the sorrel export\"\n## User constraints\n- U-1: \"keep the sorrel cache cap at 7 GB\" — scope sorrel work; user, 11111111\n- U-2: \"write the plover notes in plain English\" — scope sorrel work; user, 11111111\n- U-3: \"answer the tansy testers in Dutch\" — scope sorrel work; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_CHECK_DELAY_MS": "400",
+    "STORE_TEST_RULINGS_CHECK_MS": "30000"
+   }
+  },
+  {
+   "name": "no stale mark",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"stale\":true",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 1
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "the count",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"count\"",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  }
+ ],
+ "env": {
+  "STORE_TEST_RULINGS_CHECK_MS": "60"
+ }
+}

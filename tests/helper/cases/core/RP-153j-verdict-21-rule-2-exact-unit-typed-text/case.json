@@ -1,0 +1,154 @@
+{
+ "id": "RP-153j",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 22 (VERDICT-21 must-fix 2, P1, P3; R21RV-02): an owner-checked row prints the owner's unit as he typed it, never a summary form equal to it only once folded (letter case, quote style, spacing, end dots or marks): an exact unit keeps its typed text as its words of record, in full, in the quoted tail and in `rulings show`. gate: end dots dropped (review C03).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5a5a22.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5a5a2201\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5a5a2201 s=main⟫\n# EG-1 — egret work\n## Resume here (≤5 lines)\nStep 1: `make egret` — for \"run the egret batch\"\n## User constraints\n- U-1: \"move the egret vault to cold storage\" — scope egret; user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"write the egret notes in short lines\" — scope egret; user, 11111111 2026-10-21 09:05 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next egret batch\n⟪/$BRAND n=5a5a2201⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "move the egret vault to cold storage..."
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r22-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r22-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "write the egret notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "r22-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:30+03:00",
+       "uuid": "r22-4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"move the egret vault to cold storage\\.\\.\\.\" · said 2026-10-21 09:00 · model says: scope egret; unverified$",
+     "^- U-2: \"write the egret notes in short lines\" · said 2026-10-21 09:05 · model says: scope egret; unverified$"
+    ],
+    "stdout_lacks": [
+     "^- U-1: \"move the egret vault to cold storage\""
+    ]
+   }
+  },
+  {
+   "name": "show",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "U-1",
+    "U-2"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"move the egret vault to cold storage\\.\\.\\.\"$",
+     "^- U-2: \"write the egret notes in short lines\"$"
+    ],
+    "stdout_lacks": [
+     "^- U-1: \"move the egret vault to cold storage\""
+    ]
+   }
+  }
+ ]
+}

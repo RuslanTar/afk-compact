@@ -1,6 +1,6 @@
 {
  "id": "RL-91e",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A105 case, count 2. Gate (fails at 6d45cf62): psid: an XS question dialog in the PS run; the PS owner picks weekly; filed as its answer",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 1 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 1's A105 case, count 2. Gate (fails at 6d45cf62): psid: an XS question dialog in the PS run; the PS owner picks weekly; filed as its answer Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -277,6 +277,119 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike logs for 5 days"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:55:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_b1d",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "How often should I rotate the stilt mirror from now on?",
+             "header": "Pick",
+             "options": [
+              {
+               "label": "weekly",
+               "description": ""
+              },
+              {
+               "label": "monthly",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T07:56:00+03:00",
+       "uuid": "u-12",
+       "sourceToolAssistantUUID": "a-9",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b1d",
+          "content": "User has answered your questions: \"How often should I rotate the stilt mirror from now on?\"=\"weekly\". You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "How often should I rotate the stilt mirror from now on?"
+         }
+        ],
+        "answers": {
+         "How often should I rotate the stilt mirror from now on?": "weekly"
+        }
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T07:57:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -360,7 +473,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

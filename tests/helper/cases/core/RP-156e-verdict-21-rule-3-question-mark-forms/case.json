@@ -1,0 +1,168 @@
+{
+ "id": "RP-156e",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 22 (VERDICT-21 must-fix 3, P1, P3; fresh set 1 of lane A): `said` moves only to a later typing with no question before it. A question stands when the turn holds a question mark that ends a phrase (before a space, the line's end, a closing bracket, quote, emphasis mark or another stop), in any script's form (`?`, a full-width or Arabic question mark, an interrobang), outside fenced, quoted and inline code; default deny where the question reader reads no ask. A mark inside a word, a link or code asks nothing. control: a `?` inside inline code asks nothing: U-1 moves to 09:02. Round 23 (VERDICT-22 rule 5): a retype after a turn that holds reply text other than a courtesy or assent alone no longer moves `said`; the line keeps the earlier time and shows `typed again <time> after a reply` (or `after a question`), the fail-safe cost the root accepted. The steps that read the moved time now read both.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5a5a22.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5a5a2201\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5a5a2201 s=main⟫\n# EG-1 — egret work\n## Resume here (≤5 lines)\nStep 1: `make egret` — for \"run the egret batch\"\n## User constraints\n- U-1: \"archive the egret logs every night\" — scope egret; user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next egret batch\n⟪/$BRAND n=5a5a2201⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the egret logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r22-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r22-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what is next?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r22-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Building."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "r22-4"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ran `egret --which-job?` there; it lists nothing."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:40+03:00",
+       "uuid": "r22-5"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the egret logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r22-6"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Understood, never alone."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "r22-7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"archive the egret logs every night\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:02 after a reply"
+    ]
+   }
+  }
+ ]
+}

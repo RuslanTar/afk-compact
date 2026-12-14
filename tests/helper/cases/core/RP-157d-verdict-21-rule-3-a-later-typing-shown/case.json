@@ -1,0 +1,191 @@
+{
+ "id": "RP-157d",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 22 (VERDICT-21 must-fix 3, P2, P5; R22A-02 from the focused suite's RL-61r and RP-127ey forms): a row's `said` stays at a typing whose checked facts match the row's, and a later typing of the same words whole that did not move it (after a question, or as a reason for rejecting a tool call) still makes the row the newer ruling; the line now shows that typing's time and form as a code note, so a ruling restated after its replacement never reads as the older one. control: U-1 typed once at 09:00 and replaced by U-2 at 09:01, never typed again: `said 09:00` and no later-typing note on either line.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7b7b22.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7b7b2201\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7b7b2201 s=main⟫\n# HE-1 — heron work\n## Resume here (≤5 lines)\nStep 1: `make heron` — for \"size the heron cache\"\n## User constraints\n- U-1: \"keep the heron cache at 4 GB\" — scope heron; user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"keep the heron cache at 6 GB\" — scope heron; user, 11111111 2026-10-21 09:01 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- size the heron cache\n⟪/$BRAND n=7b7b2201⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the heron cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r22h-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r22h-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the heron cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r22h-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "r22h-4"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I go back to 4 GB on the heron cache?"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:50+03:00",
+       "uuid": "r22h-5"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "not now"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r22h-6"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "r22h-7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"keep the heron cache at 4 GB\" · said 2026-10-21 09:00 · model says: "
+    ],
+    "stdout_lacks": [
+     "typed again"
+    ]
+   }
+  },
+  {
+   "name": "show",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "U-1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "typed again"
+    ]
+   }
+  }
+ ]
+}

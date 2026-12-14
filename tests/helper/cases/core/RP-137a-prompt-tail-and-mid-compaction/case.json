@@ -1,6 +1,6 @@
 {
  "id": "RP-137a",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 2, P2; lane B's fresh set 4): a page owed to a prompt rests on a check that read that prompt only when the transcript's last row of type user (after its last assistant row) is this session's own and no tool result, subagent row or other session's row; else the page says that its check is older than the message it comes with. A compaction's PreCompact check decides a start page SessionStart renders before PostCompact only while no row that can be an input was written after it; else that page says its check is older than this compaction. Gate: a resume whose check is out of time, after a plain tool result as the last row; `what next?` written after its hook",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 2, P2; lane B's fresh set 4): a page owed to a prompt rests on a check that read that prompt only when the transcript's last row of type user (after its last assistant row) is this session's own and no tool result, subagent row or other session's row; else the page says that its check is older than the message it comes with. A compaction's PreCompact check decides a start page SessionStart renders before PostCompact only while no row that can be an input was written after it; else that page says its check is older than this compaction. Gate: a resume whose check is out of time, after a plain tool result as the last row; `what next?` written after its hook Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -213,6 +213,22 @@
    "now": "2026-10-21T09:10:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for C1 $SID",
    "argv": [
     "rulings",
@@ -222,7 +238,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-82r",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer tailTp-psid.ctl: the same with no other session's row",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer tailTp-psid.ctl: the same with no other session's row Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,74 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r15b-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r15b0003",
+          "name": "Bash",
+          "input": {
+           "command": "make p1"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r-r15b-4",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r15b0003",
+          "content": "ok"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
      "rows": [
       {
        "type": "user",
@@ -188,6 +256,36 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "b-r15b-901",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "c-r15b-902",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N0 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the puffin shards at 8 GB\" — user, 4d4d4d4d 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N0⟫\n"
+       }
+      }
+     ]
     }
    ]
   },
@@ -216,6 +314,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd/rulings",
+    "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+    "$TMP/p.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for 4d4d4d4d",
    "argv": [
     "rulings",
@@ -225,7 +339,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/p.jsonl"
+    "$TMP/p.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
@@ -276,6 +391,26 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "a-r15b-201",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -287,6 +422,114 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r15b-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r15b0003",
+          "name": "Bash",
+          "input": {
+           "command": "make p1"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r-r15b-4",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r15b0003",
+          "content": "ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "b-r15b-901",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "c-r15b-902",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N0 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the puffin shards at 8 GB\" — user, 4d4d4d4d 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N0⟫\n"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "a-r15b-201",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
      "rows": [
       {
        "type": "user",
@@ -545,6 +788,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID",
    "argv": [
     "rulings",
@@ -554,7 +813,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

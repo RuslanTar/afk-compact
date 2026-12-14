@@ -1,6 +1,6 @@
 {
  "id": "RL-104bl",
- "note": "Invented wording, values, ids and stamps. Round 17 lane A self-attack set 2 against the reading VERDICT-16 rule 1 changed (in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, read by its form, or the successor's own words whole again, pass; any other input qualifies, a filed quote included), both directions. Judged by P1-P5. lane A's set 2's L01 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane A. another session's dialog answered by another session with the successor's words; paired by the summary",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane A self-attack set 2 against the reading VERDICT-16 rule 1 changed (in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, read by its form, or the successor's own words whole again, pass; any other input qualifies, a filed quote included), both directions. Judged by P1-P5. lane A's set 2's L01 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane A. another session's dialog answered by another session with the successor's words; paired by the summary Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -257,11 +257,13 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$"
     ]
@@ -305,7 +307,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

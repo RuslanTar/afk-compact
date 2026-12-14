@@ -1,6 +1,6 @@
 {
  "id": "RL-92i",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 2 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 2's C209 case, count 2. Control (prints the same at 6d45cf62): psid: the same with a 1e999-id typed row next Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 2 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 2's C209 case, count 2. Control (prints the same at 6d45cf62): psid: the same with a 1e999-id typed row next Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; U-5 another session's line; pair moved to lacks; unfiled 5; count unfiled 5.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -66,10 +66,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"cap the grouse cache at 6 GB\" · said 2026\\-10\\-21 08:00 · owner's next message may take this back; unverified$",
-     "^\\- U\\-5: \"cap the grouse cache at 3 GB\" · said 2026\\-10\\-21 07:50 · model says: superseded by U\\-6; unverified$",
+     "^\\- U\\-6: \"cap the grouse cache at 6 GB\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
+     "^\\- U\\-5: \"cap the grouse cache at 3 GB\" — user, 11111111 2026\\-10\\-21 07:50 \\+0300 · not checked \\(another session's line\\) · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(6 GB\\) · U\\-5 \\(3 GB\\): grouse, cache$"
     ]
@@ -97,7 +99,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 3
+       "unfiled": 5
       }
      }
     ]
@@ -113,12 +115,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 3$"
+     "^unfiled 5$"
     ]
    }
   },

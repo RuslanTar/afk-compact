@@ -1,6 +1,6 @@
 {
  "id": "RP-130t",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 3, P2; R18L-02): in a successor's window a row of this session whose form is the owner's typed or queued input (a user row of the main thread with a person's origin, or a queued command) is an input whatever its content: one with no part (content [], null or missing, a queued prompt []) keeps the ruling the successor replaced in force, with the conflict line, as a blank part does. Decided by the row's form and its session, never by whether a part exists; another session's such row decides nothing. VERDICT-18's zact case, count 0. Gate (fails at 71bbfb52): window context zact, input empty",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 3, P2; R18L-02): in a successor's window a row of this session whose form is the owner's typed or queued input (a user row of the main thread with a person's origin, or a queued command) is an input whatever its content: one with no part (content [], null or missing, a queued prompt []) keeps the ruling the successor replaced in force, with the conflict line, as a blank part does. Decided by the row's form and its session, never by whether a part exists; another session's such row decides nothing. VERDICT-18's zact case, count 0. Gate (fails at 71bbfb52): window context zact, input empty Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -307,6 +307,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -316,7 +332,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

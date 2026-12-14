@@ -1,6 +1,6 @@
 {
  "id": "RL-81z",
- "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. Control (passes before the rule too): control S202 (root ruling: keeps reading as copied history): another session's row is the last copied row",
+ "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. Control (passes before the rule too): control S202 (root ruling: keeps reading as copied history): another session's row is the last copied row Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -207,6 +207,85 @@
           "text": "Ok."
          }
         ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike archive at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
        }
       }
      ]

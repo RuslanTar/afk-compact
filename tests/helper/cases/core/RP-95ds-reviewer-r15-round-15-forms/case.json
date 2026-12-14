@@ -1,6 +1,6 @@
 {
  "id": "RP-95ds",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L322 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. another session answers this session dialog",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L322 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. another session answers this session dialog Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -257,7 +257,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"30 days\" \\(answer to \"How long should I keep the shrike logs from now on\\?\"\\) · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"30 days\" \\(answer to \"How long should I keep the shrike logs from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 10:01 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -303,7 +303,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

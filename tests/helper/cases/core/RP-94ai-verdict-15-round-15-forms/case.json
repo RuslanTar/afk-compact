@@ -1,6 +1,6 @@
 {
  "id": "RP-94ai",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). VERDICT-15's M2 case, count 1. Control (prints the same at a6e1ea4b): control: ffobj copy, the parent's successor ends 5 GB",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). VERDICT-15's M2 case, count 1. Control (prints the same at a6e1ea4b): control: ffobj copy, the parent's successor ends 5 GB Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; U-7 another session's line; unfiled 5; count unfiled 5.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -340,9 +340,9 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep the skua shards under 7 GB\" · said 2026\\-10\\-21 08:02 · owner's next message may take this back; unverified$",
+     "^\\- U\\-6: \"keep the skua shards under 7 GB\" — user, 11111111 2026\\-10\\-21 08:02 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-7: \"never gzip the grebe logs\" · said 2026\\-10\\-21 08:04$",
+     "^\\- U\\-7: \"never gzip the grebe logs\" — user, 11111111 2026\\-10\\-21 08:04 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
    }
@@ -369,7 +369,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 5
       }
      }
     ]
@@ -385,12 +385,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 1$"
+     "^unfiled 5$"
     ]
    }
   },

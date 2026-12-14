@@ -1,6 +1,6 @@
 {
  "id": "RP-121h",
- "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 3, P2; RDC17-02): when SessionStart runs before PostCompact, a compaction's start page states no row out of force on a window outcome an input typed since the last check can change: PreCompact's quote check reads the owner's inputs up to the compaction, and when it does not finish in time the page's header says that a row it names as retired, replaced or not in force may be back in force. So after C1 a retype of the replaced ruling, a new order, or any input after a successor whose window is still open keeps the 7 GB ruling on the C2 start page in both hook orders. Gate (fails at 92e5f360, RDC17-02): vf17 rdcn.ffobj SessionStart first: after C1 the owner types a new order no summary filed before C2",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 3, P2; RDC17-02): when SessionStart runs before PostCompact, a compaction's start page states no row out of force on a window outcome an input typed since the last check can change: PreCompact's quote check reads the owner's inputs up to the compaction, and when it does not finish in time the page's header says that a row it names as retired, replaced or not in force may be back in force. So after C1 a retype of the replaced ruling, a new order, or any input after a successor whose window is still open keeps the 7 GB ruling on the C2 start page in both hook orders. Gate (fails at 92e5f360, RDC17-02): vf17 rdcn.ffobj SessionStart first: after C1 the owner types a new order no summary filed before C2 Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,67 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
      "rows": [
       {
        "type": "user",
@@ -180,6 +241,67 @@
        "forkedFrom": {
         "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
         "messageUuid": "a-r18b-4"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
        }
       }
      ]
@@ -331,7 +453,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0
@@ -502,7 +625,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

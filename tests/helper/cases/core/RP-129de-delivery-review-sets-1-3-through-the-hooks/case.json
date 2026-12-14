@@ -1,6 +1,6 @@
 {
  "id": "RP-129de",
- "note": "Invented wording, values, ids, nonces and stamps (the round-17 delivery review's tern shards and petrel logs). Round 18 (VERDICT-17 must-fix 5), through the hooks, traced from the reviewer's harness: VERDICT-17 must-fix 1 (RDC17-01): a closing run of marks beside an assent (ok..., thanks..., ok!!, Thanks!!!, ok.!) keeps the replaced ruling in force; the window after every row kind of either session with the owner's input forms, the hook paths, the copy models, nested forks and raw id forms hold as before (a cover of the reviewer's sets 1-3: every copy model, row kind, input form and path at least once). Where the page quotes the owner's whole row (a separator, a tag, an unclosed tag, an opener before the take-back), the ruling is in force in his words. Control (passes before the rule too): delivery review y1-models v-psid.frej_Bag, classic path, PostCompact first",
+ "note": "Invented wording, values, ids, nonces and stamps (the round-17 delivery review's tern shards and petrel logs). Round 18 (VERDICT-17 must-fix 5), through the hooks, traced from the reviewer's harness: VERDICT-17 must-fix 1 (RDC17-01): a closing run of marks beside an assent (ok..., thanks..., ok!!, Thanks!!!, ok.!) keeps the replaced ruling in force; the window after every row kind of either session with the owner's input forms, the hook paths, the copy models, nested forks and raw id forms hold as before (a cover of the reviewer's sets 1-3: every copy model, row kind, input form and path at least once). Where the page quotes the owner's whole row (a separator, a tag, an unclosed tag, an opener before the take-back), the ruling is in force in his words. Control (passes before the rule too): delivery review y1-models v-psid.frej_Bag, classic path, PostCompact first Round 22 (VERDICT-21 rule 3, R22A-02): a later typing of the words whole with a question before it, or as a reason for rejecting a tool call, no longer moves `said`; the line keeps the earlier time and shows that typing as `typed again <time> after a question` (or `as a reason for rejecting a tool call`), so the row still reads as the newer ruling it is.",
  "now": "2026-10-21T09:00:00+02:00",
  "tz": "Etc/GMT-2",
  "sid": "9b9b9b9b-5656-4767-8989-ababababcdcd",
@@ -839,7 +839,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:02",
+     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01 · typed again 2026-10-21 09:02 after a question",
      "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00"
     ]
    }
@@ -1089,7 +1089,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:02",
+     "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01 · typed again 2026-10-21 09:02 after a question",
      "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00"
     ]
    }

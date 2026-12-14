@@ -172,7 +172,8 @@
     "--sid",
     "$SID",
     "--cwd",
-    "$TMP/work"
+    "$TMP/work",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

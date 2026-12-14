@@ -1,6 +1,6 @@
 {
  "id": "RP-135o",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's x04-zreply.ffobj.e1 case, count 0. Gate (fails at 71bbfb52): Invented wording (round-18 loss review). copy ffobj, context x04-zreply, an owner row with an empty part list",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's x04-zreply.ffobj.e1 case, count 0. Gate (fails at 71bbfb52): Invented wording (round-18 loss review). copy ffobj, context x04-zreply, an owner row with an empty part list Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -279,6 +279,194 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0011",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0012",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0003",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:40+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done with the wren queue."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0002",
+       "message": {
+        "role": "user",
+        "content": []
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "a-0003",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -354,6 +542,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -363,7 +567,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

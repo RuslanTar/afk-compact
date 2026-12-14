@@ -1,6 +1,6 @@
 {
  "id": "RL-116pi",
- "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 2 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 2's Y-own-d00-ok-k10-side-human-thanks case, count 0. Gate (fails at 92e5f360): copy model own: successor, context d00-ok, input k10-side-human-thanks",
+ "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 2 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 2's Y-own-d00-ok-k10-side-human-thanks case, count 0. Gate (fails at 92e5f360): copy model own: successor, context d00-ok, input k10-side-human-thanks Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -304,6 +304,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -313,7 +329,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

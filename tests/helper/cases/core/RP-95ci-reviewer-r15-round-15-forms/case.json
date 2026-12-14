@@ -1,6 +1,6 @@
 {
  "id": "RP-95ci",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L218 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. psid: a parent row holding this session id in a nested object, then a parent successor",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L218 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. psid: a parent row holding this session id in a nested object, then a parent successor Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -236,6 +236,106 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_l218",
+          "name": "Bash",
+          "input": {
+           "command": "ls"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_l218",
+          "content": "ok"
+         }
+        ]
+       },
+       "toolUseResult": {
+        "sessionId": "$SID",
+        "status": "done"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -318,7 +418,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

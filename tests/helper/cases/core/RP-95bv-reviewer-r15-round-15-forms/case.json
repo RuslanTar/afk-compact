@@ -1,6 +1,6 @@
 {
  "id": "RP-95bv",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L205 case, count 2. Gate (fails at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. own hook row before the psid prefix: parent standing ask and yes",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L205 case, count 2. Gate (fails at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. own hook row before the psid prefix: parent standing ask and yes Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -238,7 +238,7 @@
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-5: \"yes\" · question not checked · said 2026\\-10\\-21 08:01 · may be pasted or taken back; unverified · model says: \"…\" \\(answer to \"Should I rotate the heron cache logs weekly from now on\\?\"\\); unverified$"
+     "^\\- U\\-5: \"yes\" \\(answer to \"Should I rotate the heron cache logs weekly from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 08:01 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },
@@ -280,7 +280,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

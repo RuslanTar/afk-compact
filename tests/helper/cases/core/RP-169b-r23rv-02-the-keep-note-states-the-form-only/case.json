@@ -1,0 +1,168 @@
+{
+ "id": "RP-169b",
+ "note": "Invented wording, values, ids, nonces and stamps (the crake ledger). Round 24 (R23RV-02, the root's long-term option; VERDICT-11's lesson): a later message or tool call rejection's reason that holds a ruling's words inside longer text keeps the row newer without moving `said`, and the line says so by form only: `its words appear inside a later message at <time>` (or `… inside a later reason for rejecting a tool call at <time>`), never `typed again`, which read as a restatement even when the later message negated the words. Gate (fails at 0923d2035): the words inside a longer reason for rejecting a tool call.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5b5b23.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5b5b2301\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5b5b2301 s=main⟫\n# EG-1 — crake work\n## Resume here (≤5 lines)\nStep 1: `make crake` — for \"run the crake batch\"\n## User constraints\n- U-1: \"rotate the crake ledger every Monday\" — scope crake; user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next crake batch\n⟪/$BRAND n=5b5b2301⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "rotate the crake ledger every Monday"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r23-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r23-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what is next?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r23-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r23k1",
+          "name": "Bash",
+          "input": {
+           "command": "rm -rf crake-ledger/old"
+          }
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "r23-4"
+      },
+      {
+       "type": "user",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r23k1",
+          "is_error": true,
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nno, keep them: rotate the crake ledger every Monday and keep the old ones too"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r23-5"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Understood."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "r23-6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"rotate the crake ledger every Monday\" · said 2026-10-21 09:00 · its words appear inside a later reason for rejecting a tool call at 2026-10-21 09:02 · model says: scope crake; unverified$"
+    ],
+    "stdout_lacks": [
+     "said 2026-10-21 09:02",
+     "typed again"
+    ]
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "id": "RP-23 (verdict 5 rule 5: the compaction words let a summary leave out only rows a saved summary or handoff already holds)",
- "note": "A session files three owner rulings (one limit, two others). Its first compaction has no checked summary or handoff, so the classic PreCompact keeps the 0.1.18 words byte for byte (RP-05's golden). After its PostCompact check found every owner message filed, the second compaction gets the pages' words, which keep in full every row no earlier summary or plugin handoff holds (here the new ruling about the heron charts) and leave only the others to the pages. That summary leaves the new ruling out, its check counts one unfiled message, and the third compaction is back to the 0.1.18 words. A check file of another session reads as none. The mod path reads the same file (rulings-pages.test.ts).",
+ "note": "A session files three owner rulings (one limit, two others). Its first compaction has no checked summary or handoff, so the classic PreCompact keeps the 0.1.18 words byte for byte (RP-05's golden). After its PostCompact check found every owner message filed, the second compaction gets the pages' words, which keep in full every row no earlier summary or plugin handoff holds (here the new ruling about the heron charts) and leave only the others to the pages. That summary leaves the new ruling out, its check counts one unfiled message, and the third compaction is back to the 0.1.18 words. A check file of another session reads as none. The mod path reads the same file (rulings-pages.test.ts). Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -230,6 +230,22 @@
    "now": "2026-10-21T09:20:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "second compaction: the pages' words, which keep in full every row no earlier summary or plugin handoff holds",
    "argv": [
     "hook",
@@ -402,6 +418,22 @@
     }
    ],
    "now": "2026-10-21T09:58:00+03:00"
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "with that check: the pages' words",

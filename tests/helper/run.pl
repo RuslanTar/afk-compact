@@ -59,10 +59,6 @@
 #   step "capture"           {VAR: "json:<dotted path>" | "re:<regex, one group>"} from stdout
 #   case / step "options"  {key: value}: plugin options in $HOME/.claude/settings.json
 #                            (pluginConfigs["<brand>@m"].options, merged), for file-only keys
-#   rulings suites           a case whose id starts CH-, RH-, RL- or RP- runs its helper calls with
-#                            CLAUDE_PLUGIN_OPTION_RULINGS_PAGES=true (the setting is off by default,
-#                            verdict 8 §9) unless its text names a "rulings_pages" key; the case's
-#                            and the step's env override it (rulings_suite_on)
 #   case "stage_overlay"   {"<path under plugin/>": "<file>"}: a staged copy with those files replaced
 #   case "plugin_at"       "<folder>": the staged copy moved there ($PLUGIN its real path, $PLUGIN_PARENT
 #                            the folder above it); setup sha_tag <text> + var: 8 hex of its sha256
@@ -213,7 +209,8 @@ require "sha.pm";
 # written (the run dir, the staged plugin and the case folders would land in it). Then the
 # caller's Claude Code, XDG, helper, git and shell start-up variables go (homeguard::drop_env: a
 # runner started in a Claude Code session or a plugin hook passes no CLAUDE_PLUGIN_DATA,
-# XDG_STATE_HOME, CLAUDE_PLUGIN_OPTION_* or STORE_TEST_* to a builtin run in-process or a command
+# XDG_STATE_HOME, CLAUDE_PLUGIN_OPTION_* or STORE_TEST_* (but a STORE_TEST_RULINGS_CHECK_MS of digits, which each
+# helper call gets under its case's and step's own env) to a builtin run in-process or a command
 # it starts, one started from a git hook no GIT_DIR or GIT_INDEX_FILE to the fixture git commands,
 # and none passes a BASH_ENV, ENV or ZDOTDIR; a helper call's environment is built fresh anyway,
 # child_env). Once its run dir exists the runner itself runs with a temp HOME ($RUN_TMP/home),
@@ -227,6 +224,12 @@ eval { homeguard::init(); 1 } or do { print STDERR $@; exit 2 };
 # the docker config folder of the real HOME, read for its endpoint once (docker_endpoint, below:
 # only when no DOCKER_CONFIG is given, which the children then read themselves)
 my $DOCKER_CONFIG_DIR = defined $ENV{HOME} && $ENV{HOME} =~ m{\A/} ? "$ENV{HOME}/.docker" : undef;
+# (round 24, lane B's round-23 item 3, the root's long-term option: the one STORE_* name the runner keeps is an outer
+# STORE_TEST_RULINGS_CHECK_MS, the rulings check's deadline in test mode, digits only; child_env passes it to every
+# helper call under the case's and the step's own env, which win, so a deadline-class rerun with a real 30,000 ms check
+# needs no edit of the cases. RP-174a-c)
+my $OUTER_CHECK_MS = defined $ENV{STORE_TEST_RULINGS_CHECK_MS} && $ENV{STORE_TEST_RULINGS_CHECK_MS} =~ /\A[0-9]{1,5}\z/
+                   ? $ENV{STORE_TEST_RULINGS_CHECK_MS} : undef;
 homeguard::drop_env(\%ENV);
 my ($REAL_HOME, $REAL_CONFIG_DIR, $ACCOUNT_HOME) = @homeguard::REAL{qw(home config_dir account)};
 
@@ -876,8 +879,6 @@ sub run_case {
     # "tmp_norm": false (a JSON false; any other value keeps the count)
     $V{TMP_NORM} = $tb eq 'repo' || (jsonc::is_bool($case->{tmp_norm}) && !$case->{tmp_norm}) ? 0 : 1;
     $V{HOME} = "$V{TMP}/home";
-    # verdict 8 §9: a rulings suite case runs with the setting turned on (child_env, rulings_suite_on)
-    $V{' rulings_on'} = rulings_suite_on($case);
     # HOME-GUARD: the case's temp HOME for everything the case runs, in-process (builtins) or as
     # a child (a helper call gets it through child_env; git, ps and child runs inherit it)
     local $ENV{HOME} = $V{HOME};
@@ -1637,16 +1638,11 @@ sub child_env {
     $e{STORE_TEST_CLAUDE_PID} = $DEFAULT_PID;
     my $now = $st->{now} // $case->{now};
     $e{STORE_TEST_NOW} = $now if defined $now;
+    $e{STORE_TEST_RULINGS_CHECK_MS} = $OUTER_CHECK_MS if defined $OUTER_CHECK_MS;
     # T-8 (0.1.4): a repo-based case's work folder (tmp_base "repo", under the repo's tmp/) is not an
     # ephemeral path to the publish lint, so a checkout under /tmp runs these cases as any other;
     # every other temp path in such a case stays ephemeral (lib/skills/lint.pm _test_exempt)
     $e{STORE_TEST_EPHEMERAL_EXEMPT} = $V->{TMP} if ($case->{tmp_base} // '') eq 'repo';
-    # Verdict 8 §9: rulings_pages is experimental and off by default, so the rulings suites (case ids
-    # CH-, RH-, RL- and RP-) run with it turned on through the plugin option, below the case's and
-    # the step's own env; a case that sets it in the settings file ("rulings_pages" as a key anywhere
-    # in its text) gets nothing, since the option would win over that file. Every other case runs at
-    # the shipped default. (run_case reads it once per case into $V{' rulings_on'}.)
-    $e{CLAUDE_PLUGIN_OPTION_RULINGS_PAGES} = 'true' if $V->{' rulings_on'};
     my %ce = (%{ $case->{env} || {} }, %{ $st->{env} || {} });
     for my $k (keys %ce) {
         # a name may be a placeholder too ($LAUNCH_ENV)
@@ -1657,16 +1653,6 @@ sub child_env {
     # a fixed-offset zone the host has no tz database file for: its exact POSIX form
     $e{TZ} = host_zone($e{TZ}) if defined $e{TZ};
     return \%e;
-}
-
-# rulings_suite_on(case) -> 1 for a rulings suite case (id CH-, RH-, RL- or RP-) whose text names no
-# "rulings_pages" key (a settings-file value of its own), else 0. run_case calls it once per case and
-# keeps the answer in that case's own variables (never a cache keyed by the case's address, which a
-# later case can reuse).
-sub rulings_suite_on {
-    my ($case) = @_;
-    my $id = $case->{id} // '';
-    return $id =~ /\A(?:CH|RH|RL|RP)-/ && jsonc::encode_bytes($case) !~ /"rulings_pages"\s*:/ ? 1 : 0;
 }
 
 sub stdin_of {

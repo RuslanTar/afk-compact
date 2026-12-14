@@ -1,6 +1,6 @@
 {
  "id": "RL-112e",
- "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 1 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 1's A05 case, count 1. Gate (fails at 5a879473): Round-17 lane B. successor, own tool call, rejected with the successor's words as the reason (either reading)",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 1 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 1's A05 case, count 1. Gate (fails at 5a879473): Round-17 lane B. successor, own tool call, rejected with the successor's words as the reason (either reading) Round 22 (VERDICT-21 rule 3, R22A-02): a later typing of the words whole with a question before it, or as a reason for rejecting a tool call, no longer moves `said`; the line keeps the earlier time and shows that typing as `typed again <time> after a question` (or `as a reason for rejecting a tool call`), so the row still reads as the newer ruling it is.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -241,7 +241,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · typed again 2026\\-10\\-21 10:00 as a reason for rejecting a tool call · owner's next message may take this back; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -289,7 +289,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

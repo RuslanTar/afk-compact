@@ -1,6 +1,6 @@
 {
  "id": "RP-77v",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkfirstx-ffobj: the same, an own-id fork with forkedFrom (R13L-01)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkfirstx-ffobj: the same, an own-id fork with forkedFrom (R13L-01) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: unfiled 4; U-3 another session's line; U-1 another session's line; U-5 another session's line; pair absent; count unfiled 4.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -319,7 +319,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 4
       }
      }
     ]
@@ -378,12 +378,14 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the osprey mirror at 6 GB\" · said 2026-10-21 09:02 · model says: user, 6f6f6f6f 2026-10-21 09:02 +0300; unverified\n",
-     "- U-1: \"keep 30 GB free on the juniper volume\" · said 2026-10-21 09:00 · model says: user, 6f6f6f6f 2026-10-21 09:00 +0300; unverified\n",
-     "- U-5: \"cap the osprey mirror at 11 GB\" · said 2026-10-21 08:50 · model says: user, 6f6f6f6f 2026-10-21 08:50 +0300; unverified\n",
-     "Not linked by the owner (check the scope before acting on either value):",
-     "- U-3 (6 GB) · U-5 (11 GB): osprey, mirror\n",
+     "- U-3: \"cap the osprey mirror at 6 GB\" — user, 6f6f6f6f 2026-10-21 09:02 +0300 · not checked (another session's line)\n",
+     "- U-1: \"keep 30 GB free on the juniper volume\" — user, 6f6f6f6f 2026-10-21 09:00 +0300 · not checked (another session's line)\n",
+     "- U-5: \"cap the osprey mirror at 11 GB\" — user, 6f6f6f6f 2026-10-21 08:50 +0300 · not checked (another session's line)\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "context_absent": [
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-3 (6 GB) · U-5 (11 GB): osprey, mirror\n"
     ]
    }
   },
@@ -397,12 +399,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 1$"
+     "^unfiled 4$"
     ]
    }
   },

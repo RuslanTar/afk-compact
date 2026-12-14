@@ -1,6 +1,6 @@
 {
  "id": "RP-77n",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkforeign2-psid: the same, then a psid fork Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkforeign2-psid: the same, then a psid fork Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -154,6 +154,123 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-1212-4343-8565-878787878787.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 11 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-r14b-7",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-r14b-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -165,6 +282,123 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 11 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-r14b-7",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-r14b-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-1212-4343-8565-878787878787.jsonl",
      "rows": [
       {
        "type": "user",
@@ -456,7 +690,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

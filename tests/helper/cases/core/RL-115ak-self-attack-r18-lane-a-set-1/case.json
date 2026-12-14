@@ -1,6 +1,6 @@
 {
  "id": "RL-115ak",
- "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 1 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 1's X-c00-ok-j02-cmdsucc case, count 1. Gate (fails at 92e5f360): successor U-5, context c00-ok, input j02-cmdsucc",
+ "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 1 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 1's X-c00-ok-j02-cmdsucc case, count 1. Gate (fails at 92e5f360): successor U-5, context c00-ok, input j02-cmdsucc Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -233,7 +233,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5\\: \\\"cap the osprey mirror at 9 GB\\\" · said 2026\\-10\\-21 10\\:00 · its words appear inside a later message at 2026\\-10\\-21 10\\:01 · owner\\'s next message may take this back\\; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -281,7 +281,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

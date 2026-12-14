@@ -1,0 +1,3844 @@
+{
+ "id": "RP-148n",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 21 (VERDICT-20 must-fix 1, P1; R20L-02): a line that shows an owner-checked ruling's words shows its words of record, in full or quoted, never the summary's quote. Past the page budget the quoted tail prints what the row's line in full prints (the whole message a cut was filed from) under the same 300-character bound; a row whose words of record were not read back or run past the bound is counted, not quoted; a row filed by the model keeps the summary's quote with the mark its line in full carries. gate: in vt20 ctl, U-50 replaces U-49 by a Superseded pair and the owner's next message is `wow`: U-50 carries the take-back note its line in full carries. Round 23 (VERDICT-22 rule 2): page 3 keeps room for the line naming page 4, so U-53, the last row in full on page 3, moves to page 4.",
+ "now": "2026-10-21T12:20:12+03:00",
+ "sid": "7a7a7a7a-1b1b-4c2c-8d3d-9e9e0f0f1a1a",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-20-00_7a7a7a7a_c140-5e5e21.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5e5e2178\ndate: 2026-10-21T11:20:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5e5e2178 s=main⟫\n# GA-2 — gull work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel batch\"\n## User constraints\n- U-1: \"don't move gull archive 01 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:02 +0300\n- U-2: \"don't move gull archive 02 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:03 +0300\n- U-3: \"don't move gull archive 03 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:04 +0300\n- U-4: \"don't move gull archive 04 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:05 +0300\n- U-5: \"don't move gull archive 05 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:06 +0300\n- U-6: \"don't move gull archive 06 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:07 +0300\n- U-7: \"don't move gull archive 07 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:08 +0300\n- U-8: \"don't move gull archive 08 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:09 +0300\n- U-9: \"don't move gull archive 09 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:10 +0300\n- U-10: \"don't move gull archive 10 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:11 +0300\n- U-11: \"don't move gull archive 11 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:12 +0300\n- U-12: \"don't move gull archive 12 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:13 +0300\n- U-13: \"don't move gull archive 13 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:14 +0300\n- U-14: \"don't move gull archive 14 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:15 +0300\n- U-15: \"don't move gull archive 15 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:16 +0300\n- U-16: \"don't move gull archive 16 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:17 +0300\n- U-17: \"don't move gull archive 17 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:18 +0300\n- U-18: \"don't move gull archive 18 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:19 +0300\n- U-19: \"don't move gull archive 19 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:20 +0300\n- U-20: \"don't move gull archive 20 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:21 +0300\n- U-21: \"don't move gull archive 21 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:22 +0300\n- U-22: \"don't move gull archive 22 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:23 +0300\n- U-23: \"don't move gull archive 23 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:24 +0300\n- U-24: \"don't move gull archive 24 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:25 +0300\n- U-25: \"don't move gull archive 25 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:26 +0300\n- U-26: \"don't move gull archive 26 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:27 +0300\n- U-27: \"don't move gull archive 27 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:28 +0300\n- U-28: \"don't move gull archive 28 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:29 +0300\n- U-29: \"don't move gull archive 29 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:30 +0300\n- U-30: \"don't move gull archive 30 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:31 +0300\n- U-31: \"don't move gull archive 31 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:32 +0300\n- U-32: \"don't move gull archive 32 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:33 +0300\n- U-33: \"don't move gull archive 33 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:34 +0300\n- U-34: \"don't move gull archive 34 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:35 +0300\n- U-35: \"don't move gull archive 35 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:36 +0300\n- U-36: \"don't move gull archive 36 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:37 +0300\n- U-37: \"don't move gull archive 37 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:38 +0300\n- U-38: \"don't move gull archive 38 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:39 +0300\n- U-39: \"don't move gull archive 39 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:40 +0300\n- U-40: \"don't move gull archive 40 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:41 +0300\n- U-41: \"don't move gull archive 41 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:42 +0300\n- U-42: \"don't move gull archive 42 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:43 +0300\n- U-43: \"don't move gull archive 43 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:44 +0300\n- U-44: \"don't move gull archive 44 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:45 +0300\n- U-45: \"don't move gull archive 45 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:46 +0300\n- U-46: \"don't move gull archive 46 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:47 +0300\n- U-47: \"don't move gull archive 47 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:48 +0300\n- U-48: \"don't move gull archive 48 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:49 +0300\n- U-49: \"cap the otter queue at 15 GB\" — scope gull; user, 7a7a7a7a 2026-10-21 09:50 +0300\n- U-50: \"cap the otter queue at 5 GB\" — scope gull; user, 7a7a7a7a 2026-10-21 09:51 +0300\n- U-51: \"don't move gull archive 51 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:52 +0300\n- U-52: \"don't move gull archive 52 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:53 +0300\n- U-53: \"don't move gull archive 53 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:54 +0300\n- U-54: \"don't move gull archive 54 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:55 +0300\n- U-55: \"don't move gull archive 55 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:56 +0300\n- U-56: \"don't move gull archive 56 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:57 +0300\n- U-57: \"don't move gull archive 57 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:58 +0300\n- U-58: \"don't move gull archive 58 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 09:59 +0300\n- U-59: \"don't move gull archive 59 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:00 +0300\n- U-60: \"don't move gull archive 60 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:01 +0300\n- U-61: \"don't move gull archive 61 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:02 +0300\n- U-62: \"don't move gull archive 62 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:03 +0300\n- U-63: \"don't move gull archive 63 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:04 +0300\n- U-64: \"don't move gull archive 64 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:05 +0300\n- U-65: \"don't move gull archive 65 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:06 +0300\n- U-66: \"don't move gull archive 66 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:07 +0300\n- U-67: \"don't move gull archive 67 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:08 +0300\n- U-68: \"don't move gull archive 68 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:09 +0300\n- U-69: \"don't move gull archive 69 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:10 +0300\n- U-70: \"don't move gull archive 70 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:11 +0300\n- U-71: \"don't move gull archive 71 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:12 +0300\n- U-72: \"don't move gull archive 72 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:13 +0300\n- U-73: \"don't move gull archive 73 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:14 +0300\n- U-74: \"don't move gull archive 74 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:15 +0300\n- U-75: \"don't move gull archive 75 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:16 +0300\n- U-76: \"don't move gull archive 76 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:17 +0300\n- U-77: \"don't move gull archive 77 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:18 +0300\n- U-78: \"don't move gull archive 78 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:19 +0300\n- U-79: \"don't move gull archive 79 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:20 +0300\n- U-80: \"don't move gull archive 80 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:21 +0300\n- U-81: \"don't move gull archive 81 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:22 +0300\n- U-82: \"don't move gull archive 82 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:23 +0300\n- U-83: \"don't move gull archive 83 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:24 +0300\n- U-84: \"don't move gull archive 84 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:25 +0300\n- U-85: \"don't move gull archive 85 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:26 +0300\n- U-86: \"don't move gull archive 86 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:27 +0300\n- U-87: \"don't move gull archive 87 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:28 +0300\n- U-88: \"don't move gull archive 88 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:29 +0300\n- U-89: \"don't move gull archive 89 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:30 +0300\n- U-90: \"don't move gull archive 90 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:31 +0300\n- U-91: \"don't move gull archive 91 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:32 +0300\n- U-92: \"don't move gull archive 92 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:33 +0300\n- U-93: \"don't move gull archive 93 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:34 +0300\n- U-94: \"don't move gull archive 94 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:35 +0300\n- U-95: \"don't move gull archive 95 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:36 +0300\n- U-96: \"don't move gull archive 96 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:37 +0300\n- U-97: \"don't move gull archive 97 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:38 +0300\n- U-98: \"don't move gull archive 98 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:39 +0300\n- U-99: \"don't move gull archive 99 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:40 +0300\n- U-100: \"don't move gull archive 100 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:41 +0300\n- U-101: \"don't move gull archive 101 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:42 +0300\n- U-102: \"don't move gull archive 102 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:43 +0300\n- U-103: \"don't move gull archive 103 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:44 +0300\n- U-104: \"don't move gull archive 104 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:45 +0300\n- U-105: \"don't move gull archive 105 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:46 +0300\n- U-106: \"don't move gull archive 106 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:47 +0300\n- U-107: \"don't move gull archive 107 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:48 +0300\n- U-108: \"don't move gull archive 108 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:49 +0300\n- U-109: \"don't move gull archive 109 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:50 +0300\n- U-110: \"don't move gull archive 110 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:51 +0300\n- U-111: \"don't move gull archive 111 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:52 +0300\n- U-112: \"don't move gull archive 112 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:53 +0300\n- U-113: \"don't move gull archive 113 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:54 +0300\n- U-114: \"don't move gull archive 114 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:55 +0300\n- U-115: \"don't move gull archive 115 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:56 +0300\n- U-116: \"don't move gull archive 116 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:57 +0300\n- U-117: \"don't move gull archive 117 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:58 +0300\n- U-118: \"don't move gull archive 118 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 10:59 +0300\n- U-119: \"don't move gull archive 119 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:00 +0300\n- U-120: \"don't move gull archive 120 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:01 +0300\n- U-121: \"don't move gull archive 121 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:02 +0300\n- U-122: \"don't move gull archive 122 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:03 +0300\n- U-123: \"don't move gull archive 123 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:04 +0300\n- U-124: \"don't move gull archive 124 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:05 +0300\n- U-125: \"don't move gull archive 125 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:06 +0300\n- U-126: \"don't move gull archive 126 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:07 +0300\n- U-127: \"don't move gull archive 127 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:08 +0300\n- U-128: \"don't move gull archive 128 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:09 +0300\n- U-129: \"don't move gull archive 129 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:10 +0300\n- U-130: \"don't move gull archive 130 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" — scope gull; user, 7a7a7a7a 2026-10-21 11:11 +0300\n- Superseded: U-49 by U-50 (2026-10-21 11:15 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next kestrel batch\n⟪/$BRAND n=5e5e2178⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 01 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 02 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:30+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 03 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:30+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 04 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:30+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 05 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 06 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:30+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 07 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:30+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "u-15",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 08 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:30+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-17",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 09 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:30+03:00",
+       "uuid": "a-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "u-19",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 10 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:30+03:00",
+       "uuid": "a-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-21",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 11 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:30+03:00",
+       "uuid": "a-22",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "u-23",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 12 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:30+03:00",
+       "uuid": "a-24",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-25",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 13 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:30+03:00",
+       "uuid": "a-26",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "u-27",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 14 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:30+03:00",
+       "uuid": "a-28",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "u-29",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 15 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:30+03:00",
+       "uuid": "a-30",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "u-31",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 16 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:30+03:00",
+       "uuid": "a-32",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "u-33",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 17 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:30+03:00",
+       "uuid": "a-34",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:19:00+03:00",
+       "uuid": "u-35",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 18 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:19:30+03:00",
+       "uuid": "a-36",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-37",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 19 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:30+03:00",
+       "uuid": "a-38",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "u-39",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 20 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:30+03:00",
+       "uuid": "a-40",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "u-41",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 21 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:30+03:00",
+       "uuid": "a-42",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:00+03:00",
+       "uuid": "u-43",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 22 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:30+03:00",
+       "uuid": "a-44",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:24:00+03:00",
+       "uuid": "u-45",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 23 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:24:30+03:00",
+       "uuid": "a-46",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:25:00+03:00",
+       "uuid": "u-47",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 24 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:25:30+03:00",
+       "uuid": "a-48",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:26:00+03:00",
+       "uuid": "u-49",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 25 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:26:30+03:00",
+       "uuid": "a-50",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:27:00+03:00",
+       "uuid": "u-51",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 26 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:27:30+03:00",
+       "uuid": "a-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:28:00+03:00",
+       "uuid": "u-53",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 27 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:28:30+03:00",
+       "uuid": "a-54",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:29:00+03:00",
+       "uuid": "u-55",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 28 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:29:30+03:00",
+       "uuid": "a-56",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-57",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 29 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:30+03:00",
+       "uuid": "a-58",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "u-59",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 30 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:31:30+03:00",
+       "uuid": "a-60",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:32:00+03:00",
+       "uuid": "u-61",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 31 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:32:30+03:00",
+       "uuid": "a-62",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:33:00+03:00",
+       "uuid": "u-63",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 32 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:33:30+03:00",
+       "uuid": "a-64",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:34:00+03:00",
+       "uuid": "u-65",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 33 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:34:30+03:00",
+       "uuid": "a-66",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:00+03:00",
+       "uuid": "u-67",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 34 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:30+03:00",
+       "uuid": "a-68",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:36:00+03:00",
+       "uuid": "u-69",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 35 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:36:30+03:00",
+       "uuid": "a-70",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:37:00+03:00",
+       "uuid": "u-71",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 36 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:37:30+03:00",
+       "uuid": "a-72",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:38:00+03:00",
+       "uuid": "u-73",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 37 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:38:30+03:00",
+       "uuid": "a-74",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:39:00+03:00",
+       "uuid": "u-75",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 38 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:39:30+03:00",
+       "uuid": "a-76",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-77",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 39 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:30+03:00",
+       "uuid": "a-78",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "u-79",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 40 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:30+03:00",
+       "uuid": "a-80",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:42:00+03:00",
+       "uuid": "u-81",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 41 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:42:30+03:00",
+       "uuid": "a-82",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:43:00+03:00",
+       "uuid": "u-83",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 42 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:43:30+03:00",
+       "uuid": "a-84",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:44:00+03:00",
+       "uuid": "u-85",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 43 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:44:30+03:00",
+       "uuid": "a-86",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-87",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 44 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:30+03:00",
+       "uuid": "a-88",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "u-89",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 45 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:30+03:00",
+       "uuid": "a-90",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:47:00+03:00",
+       "uuid": "u-91",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 46 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:47:30+03:00",
+       "uuid": "a-92",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:48:00+03:00",
+       "uuid": "u-93",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 47 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:48:30+03:00",
+       "uuid": "a-94",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:49:00+03:00",
+       "uuid": "u-95",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 48 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:49:30+03:00",
+       "uuid": "a-96",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-97",
+       "message": {
+        "role": "user",
+        "content": "cap the otter queue at 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:30+03:00",
+       "uuid": "a-98",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "u-99",
+       "message": {
+        "role": "user",
+        "content": "cap the otter queue at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:30+03:00",
+       "uuid": "a-100",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:40+03:00",
+       "uuid": "u-101",
+       "message": {
+        "role": "user",
+        "content": "wow"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:50+03:00",
+       "uuid": "a-102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:52:00+03:00",
+       "uuid": "u-103",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 51 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:52:30+03:00",
+       "uuid": "a-104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:53:00+03:00",
+       "uuid": "u-105",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 52 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:53:30+03:00",
+       "uuid": "a-106",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:54:00+03:00",
+       "uuid": "u-107",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 53 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:54:30+03:00",
+       "uuid": "a-108",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-109",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 54 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:30+03:00",
+       "uuid": "a-110",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "u-111",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 55 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:30+03:00",
+       "uuid": "a-112",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:57:00+03:00",
+       "uuid": "u-113",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 56 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:57:30+03:00",
+       "uuid": "a-114",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:58:00+03:00",
+       "uuid": "u-115",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 57 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:58:30+03:00",
+       "uuid": "a-116",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:59:00+03:00",
+       "uuid": "u-117",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 58 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:59:30+03:00",
+       "uuid": "a-118",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-119",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 59 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-120",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-121",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 60 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "a-122",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-123",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 61 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:30+03:00",
+       "uuid": "a-124",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:00+03:00",
+       "uuid": "u-125",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 62 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:30+03:00",
+       "uuid": "a-126",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:00+03:00",
+       "uuid": "u-127",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 63 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:30+03:00",
+       "uuid": "a-128",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:00+03:00",
+       "uuid": "u-129",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 64 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:30+03:00",
+       "uuid": "a-130",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:00+03:00",
+       "uuid": "u-131",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 65 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:30+03:00",
+       "uuid": "a-132",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:00+03:00",
+       "uuid": "u-133",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 66 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:30+03:00",
+       "uuid": "a-134",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:00+03:00",
+       "uuid": "u-135",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 67 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:30+03:00",
+       "uuid": "a-136",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:00+03:00",
+       "uuid": "u-137",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 68 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:30+03:00",
+       "uuid": "a-138",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-139",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 69 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:30+03:00",
+       "uuid": "a-140",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "u-141",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 70 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:30+03:00",
+       "uuid": "a-142",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-143",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 71 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:30+03:00",
+       "uuid": "a-144",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:00+03:00",
+       "uuid": "u-145",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 72 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:30+03:00",
+       "uuid": "a-146",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-147",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 73 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:30+03:00",
+       "uuid": "a-148",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:00+03:00",
+       "uuid": "u-149",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 74 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:30+03:00",
+       "uuid": "a-150",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:00+03:00",
+       "uuid": "u-151",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 75 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:30+03:00",
+       "uuid": "a-152",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:00+03:00",
+       "uuid": "u-153",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 76 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:30+03:00",
+       "uuid": "a-154",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:00+03:00",
+       "uuid": "u-155",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 77 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:30+03:00",
+       "uuid": "a-156",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:00+03:00",
+       "uuid": "u-157",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 78 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:30+03:00",
+       "uuid": "a-158",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-159",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 79 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:30+03:00",
+       "uuid": "a-160",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "u-161",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 80 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:30+03:00",
+       "uuid": "a-162",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:00+03:00",
+       "uuid": "u-163",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 81 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:30+03:00",
+       "uuid": "a-164",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:00+03:00",
+       "uuid": "u-165",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 82 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:30+03:00",
+       "uuid": "a-166",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:00+03:00",
+       "uuid": "u-167",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 83 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:30+03:00",
+       "uuid": "a-168",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:00+03:00",
+       "uuid": "u-169",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 84 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:30+03:00",
+       "uuid": "a-170",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:00+03:00",
+       "uuid": "u-171",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 85 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:30+03:00",
+       "uuid": "a-172",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:00+03:00",
+       "uuid": "u-173",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 86 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:30+03:00",
+       "uuid": "a-174",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:00+03:00",
+       "uuid": "u-175",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 87 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:30+03:00",
+       "uuid": "a-176",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:29:00+03:00",
+       "uuid": "u-177",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 88 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:29:30+03:00",
+       "uuid": "a-178",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "u-179",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 89 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:30+03:00",
+       "uuid": "a-180",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:00+03:00",
+       "uuid": "u-181",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 90 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:30+03:00",
+       "uuid": "a-182",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:32:00+03:00",
+       "uuid": "u-183",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 91 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:32:30+03:00",
+       "uuid": "a-184",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:00+03:00",
+       "uuid": "u-185",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 92 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:30+03:00",
+       "uuid": "a-186",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:34:00+03:00",
+       "uuid": "u-187",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 93 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:34:30+03:00",
+       "uuid": "a-188",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:00+03:00",
+       "uuid": "u-189",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 94 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:30+03:00",
+       "uuid": "a-190",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:36:00+03:00",
+       "uuid": "u-191",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 95 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:36:30+03:00",
+       "uuid": "a-192",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:37:00+03:00",
+       "uuid": "u-193",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 96 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:37:30+03:00",
+       "uuid": "a-194",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:38:00+03:00",
+       "uuid": "u-195",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 97 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:38:30+03:00",
+       "uuid": "a-196",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:39:00+03:00",
+       "uuid": "u-197",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 98 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:39:30+03:00",
+       "uuid": "a-198",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "u-199",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 99 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:30+03:00",
+       "uuid": "a-200",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-201",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 100 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:30+03:00",
+       "uuid": "a-202",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-203",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 101 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:42:30+03:00",
+       "uuid": "a-204",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-205",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 102 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:43:30+03:00",
+       "uuid": "a-206",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-207",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 103 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:44:30+03:00",
+       "uuid": "a-208",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:45:00+03:00",
+       "uuid": "u-209",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 104 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:45:30+03:00",
+       "uuid": "a-210",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:46:00+03:00",
+       "uuid": "u-211",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 105 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:46:30+03:00",
+       "uuid": "a-212",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:47:00+03:00",
+       "uuid": "u-213",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 106 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:47:30+03:00",
+       "uuid": "a-214",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:48:00+03:00",
+       "uuid": "u-215",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 107 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:48:30+03:00",
+       "uuid": "a-216",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:49:00+03:00",
+       "uuid": "u-217",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 108 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:49:30+03:00",
+       "uuid": "a-218",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:50:00+03:00",
+       "uuid": "u-219",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 109 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:50:30+03:00",
+       "uuid": "a-220",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:51:00+03:00",
+       "uuid": "u-221",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 110 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:51:30+03:00",
+       "uuid": "a-222",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:52:00+03:00",
+       "uuid": "u-223",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 111 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:52:30+03:00",
+       "uuid": "a-224",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:53:00+03:00",
+       "uuid": "u-225",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 112 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:53:30+03:00",
+       "uuid": "a-226",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:54:00+03:00",
+       "uuid": "u-227",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 113 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:54:30+03:00",
+       "uuid": "a-228",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:55:00+03:00",
+       "uuid": "u-229",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 114 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:55:30+03:00",
+       "uuid": "a-230",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:56:00+03:00",
+       "uuid": "u-231",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 115 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:56:30+03:00",
+       "uuid": "a-232",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:57:00+03:00",
+       "uuid": "u-233",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 116 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:57:30+03:00",
+       "uuid": "a-234",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:58:00+03:00",
+       "uuid": "u-235",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 117 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:58:30+03:00",
+       "uuid": "a-236",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:59:00+03:00",
+       "uuid": "u-237",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 118 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:59:30+03:00",
+       "uuid": "a-238",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-239",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 119 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:30+03:00",
+       "uuid": "a-240",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:00+03:00",
+       "uuid": "u-241",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 120 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:30+03:00",
+       "uuid": "a-242",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:02:00+03:00",
+       "uuid": "u-243",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 121 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:02:30+03:00",
+       "uuid": "a-244",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:03:00+03:00",
+       "uuid": "u-245",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 122 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:03:30+03:00",
+       "uuid": "a-246",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:04:00+03:00",
+       "uuid": "u-247",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 123 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:04:30+03:00",
+       "uuid": "a-248",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:05:00+03:00",
+       "uuid": "u-249",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 124 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:05:30+03:00",
+       "uuid": "a-250",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:06:00+03:00",
+       "uuid": "u-251",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 125 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:06:30+03:00",
+       "uuid": "a-252",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:07:00+03:00",
+       "uuid": "u-253",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 126 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:07:30+03:00",
+       "uuid": "a-254",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:08:00+03:00",
+       "uuid": "u-255",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 127 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:08:30+03:00",
+       "uuid": "a-256",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:09:00+03:00",
+       "uuid": "u-257",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 128 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:09:30+03:00",
+       "uuid": "a-258",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:10:00+03:00",
+       "uuid": "u-259",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 129 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:10:30+03:00",
+       "uuid": "a-260",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:11:00+03:00",
+       "uuid": "u-261",
+       "message": {
+        "role": "user",
+        "content": "don't move gull archive 130 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:11:30+03:00",
+       "uuid": "a-262",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "page 1",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-130: \"don't move gull archive 130 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 11:11 · ",
+     "^- U-129: \"don't move gull archive 129 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 11:10 · ",
+     "^- U-107: \"don't move gull archive 107 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:48 · "
+    ]
+   }
+  },
+  {
+   "name": "page 2",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "2"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-106: \"don't move gull archive 106 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:47 · ",
+     "^- U-105: \"don't move gull archive 105 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:46 · ",
+     "^- U-80: \"don't move gull archive 80 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:21 · "
+    ]
+   }
+  },
+  {
+   "name": "page 3",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "3"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-79: \"don't move gull archive 79 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:20 · ",
+     "^- U-78: \"don't move gull archive 78 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" · said 2026-10-21 10:19 · "
+    ]
+   }
+  },
+  {
+   "name": "page 4",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "4"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Past the page budget, as their exact quoted words \\(`.* rulings show \\-\\-sid [0-9a-f\\-]+ <ids>` prints them in full\\):$",
+     "^- U-52 \"don't move gull archive 52 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-51 \"don't move gull archive 51 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-50 \"cap the otter queue at 5 GB\" \\(otter, queue\\) · owner's next message may take this back; unverified$",
+     "^- U-49 \"cap the otter queue at 15 GB\" \\(otter, queue\\)$",
+     "^- U-48 \"don't move gull archive 48 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-47 \"don't move gull archive 47 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-46 \"don't move gull archive 46 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-45 \"don't move gull archive 45 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-44 \"don't move gull archive 44 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^- U-43 \"don't move gull archive 43 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\" \\(move, gull, archive\\)$",
+     "^\\+[0-9]+ more rulings? (?:and [0-9]+ retired-value or pair lines? )?not shown here: ",
+     "^- U-53[: ]"
+    ],
+    "stdout_lacks": [
+     "^- U-50 \"[^\"]*\" \\([^)]*\\)$"
+    ]
+   }
+  },
+  {
+   "name": "show",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "U-49",
+    "U-50",
+    "U-51"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-49: \"cap the otter queue at 15 GB\"",
+     "^- U-50: \"cap the otter queue at 5 GB\"",
+     "^- U-51: \"don't move gull archive 51 to cold storage before the audit closes, and keep the gull feed mirror, its weekly checksum list, the shard map for the east racks and the retry ledger exactly where they are now so the next on-call person can find them without asking anyone\""
+    ]
+   }
+  }
+ ]
+}

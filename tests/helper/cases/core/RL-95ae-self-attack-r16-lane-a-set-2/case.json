@@ -1,6 +1,6 @@
 {
  "id": "RL-95ae",
- "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 2 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 2's T231 case, count 2. Control (prints the same before the rule): Round-16 lane A. another session's typed order, own Ok., the owner ok; filed as the owner's ruling",
+ "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 2 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 2's T231 case, count 2. Control (prints the same before the rule): Round-16 lane A. another session's typed order, own Ok., the owner ok; filed as the owner's ruling Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -235,7 +235,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"never compress the grebe snapshots\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"never compress the grebe snapshots\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -279,7 +279,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

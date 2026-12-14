@@ -1,0 +1,196 @@
+{
+ "id": "RP-154k",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 22 (VERDICT-21 must-fix 3, P1, P3; R21RV-01): a row's `said` moves only to a later typing whose checked facts match the row's, both ways: no question before that typing other than the row's own `answer to`, or none for a row with none (a cut turn, another session's reply, a question dialog or Claude Code's permission prompt that a rejection answers stand for one). A later typing with another question is its own input, still counted, and the row keeps its own time. control: only the printed time changes: U-1, typed at 09:00 and again at 09:02 as the answer, keeps 09:00 on its line and still orders as the newer row, before U-2 (09:01:40), as it did before the rule. Round 22 (R22A-02): the line also shows the later typing as `typed again 09:02 after a question`, so the newer order it keeps is not silently absent.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5a5a22.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5a5a2201\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5a5a2201 s=main⟫\n# EG-1 — egret work\n## Resume here (≤5 lines)\nStep 1: `make egret` — for \"run the egret batch\"\n## User constraints\n- U-1: \"archive the egret logs every night\" — scope egret; user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"write the egret notes in short lines\" — scope egret; user, 11111111 2026-10-21 09:01 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next egret batch\n⟪/$BRAND n=5a5a2201⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the egret logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r22-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r22-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what is next?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r22-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Building."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "r22-4"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "write the egret notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:40+03:00",
+       "uuid": "r22-5"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:45+03:00",
+       "uuid": "r22-6"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Which job must I never run without you watching?"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:50+03:00",
+       "uuid": "r22-7"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the egret logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r22-8"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Understood, never alone."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "r22-9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"archive the egret logs every night\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:02 after a question · model says: scope egret; unverified\n- U-2: "
+    ]
+   }
+  }
+ ]
+}

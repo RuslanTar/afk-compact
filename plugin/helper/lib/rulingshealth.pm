@@ -198,7 +198,8 @@ sub _newer_owner_words {
     my $p = $pins->{"$id\t$k"} or return 0;
     # (verdict 8 rule 1: words inside a unit of his pin that unit; the unit is newer owner words too)
     return 0 unless ($p->{prov} // '') =~ /\A(?:owner|dialog)\z/;
-    my $pe = util::parse_iso($p->{last} // $p->{at} // '') // 0;
+    # (VERDICT-21 rule 3: the order time `lo` first, as before that rule)
+    my $pe = util::parse_iso($p->{lo} // $p->{last} // $p->{at} // q{}) // 0;
     return $pe && $pe > ($e // 0) ? 1 : 0;
 }
 
@@ -370,7 +371,8 @@ sub unfiled {
         next unless defined $q && length $q;
         my $live = rulingspages::_in_force($r);
         my $end = $live ? 9e18 : $end{ $r->{id} } // next;
-        my $le = util::parse_iso($r->{last} // $r->{at} // '') // next;
+        # (VERDICT-21 rule 3: up to the order time `lo`, the latest typing this reading took before that rule)
+        my $le = util::parse_iso($r->{lo} // $r->{last} // $r->{at} // q{}) // next;
         # (self-attack set 2: words filed as the answer to a question, `the first one`, `both`, are answer-like too)
         my $al = $q =~ $BARE_YES || rulings::_bare($q) || rulings::_chatter($q) || rulings::_appr_form($q) || defined $r->{qa} ? 1 : 0;
         # verdict 9 rule 2 (P2, P3, P5): an answer row covers only the whole order it was checked against: a row whose

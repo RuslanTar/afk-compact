@@ -1,6 +1,6 @@
 {
  "id": "RP-83x",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R160 case, count 1. Control (prints the same at 6d45cf62): a third session row inside the parent run is a list-marked quote of a new value; filed as successor of the parent ruling. Want: marked, replaces nothing Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R160 case, count 1. Control (prints the same at 6d45cf62): a third session row inside the parent run is a list-marked quote of a new value; filed as successor of the parent ruling. Want: marked, replaces nothing Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -197,6 +197,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dumps under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "d4d4d4d4-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "- \"keep the plover dumps under 80 GB\""
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -235,10 +296,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep the plover dumps under 80 GB\" · said 2026\\-10\\-21 08:05 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the plover dumps under 80 GB\" — user, 11111111 2026\\-10\\-21 08:05 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the plover dumps under 8 GB\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(80 GB\\) · U\\-5 \\(8 GB\\): plover, dumps$"
     ]
@@ -282,7 +345,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-80g",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Control (passes before the rule too): reviewer vf14 ownc: the same ask by this session's own assistant (the control)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Control (passes before the rule too): reviewer vf14 ownc: the same ask by this session's own assistant (the control) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -254,6 +254,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID",
    "argv": [
     "rulings",
@@ -263,7 +279,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

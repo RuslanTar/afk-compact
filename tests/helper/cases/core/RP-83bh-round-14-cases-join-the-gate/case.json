@@ -1,6 +1,6 @@
 {
  "id": "RP-83bh",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R332 case, count 2. Gate (fails at 6d45cf62): psid: a parent dialog answer with a note, then another session row inside the parent run; filed the label with its note. Want: the owner pick checked or counted, the other row marked Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R332 case, count 2. Gate (fails at 6d45cf62): psid: a parent dialog answer with a note, then another session row inside the parent run; filed the label with its note. Want: the owner pick checked or counted, the other row marked Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -254,6 +254,124 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_dq2",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Which tier for the plover dumps from now on?",
+             "header": "Pick",
+             "options": [
+              {
+               "label": "cold",
+               "description": ""
+              },
+              {
+               "label": "warm",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-10",
+       "sourceToolAssistantUUID": "a-9",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_dq2",
+          "content": "User has answered your questions: \"Which tier for the plover dumps from now on?\"=\"cold\" notes: only until December. You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "Which tier for the plover dumps from now on?"
+         }
+        ],
+        "answers": {
+         "Which tier for the plover dumps from now on?": "cold"
+        },
+        "annotations": {
+         "Which tier for the plover dumps from now on?": {
+          "notes": "only until December"
+         }
+        }
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "d4d4d4d4-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "warm"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -294,7 +412,7 @@
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-6: \"warm\" · said 2026\\-10\\-21 08:03 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"warm\" — user, 11111111 2026\\-10\\-21 08:03 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"cold only until December\" \\(answer to \"Which tier for the plover dumps from now on\\?\"\\) · said 2026\\-10\\-21 08:01 · may be pasted or taken back; unverified · model says: \"cold\" \\/ superseded by U\\-6; unverified$"
     ]
    }
@@ -337,7 +455,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

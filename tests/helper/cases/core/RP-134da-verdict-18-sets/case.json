@@ -1,6 +1,6 @@
 {
  "id": "RP-134da",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). VERDICT-18's S25-zsucc-filed-plain case, count 1. Control (passes before the rule too): another session's typed ruling filed as a new owner ruling U-6 (no pair): never plain in force",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). VERDICT-18's S25-zsucc-filed-plain case, count 1. Control (passes before the rule too): another session's typed ruling filed as a new owner ruling U-6 (no pair): never plain in force Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -207,7 +207,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"never purge the heron spool\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"never purge the heron spool\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -251,7 +251,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

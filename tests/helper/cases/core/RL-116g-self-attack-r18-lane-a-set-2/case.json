@@ -1,6 +1,6 @@
 {
  "id": "RL-116g",
- "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 2 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 2's P04 case, count 1. Control (prints the same before the rule): the successor words come from a non-plain form (P04-zqueued-bash-succ), filed as U-5 with the pair",
+ "note": "Invented wording, values, ids and stamps. Round 18 lane A self-attack set 2 against the readings VERDICT-17 rule 1 changed (in a successor's window every row of the owner's that records an input or an action is an input: a typed or queued message, a command record with or without arguments, a blank part, an interrupt row, a dialog answer, a rejection, of the main thread or of a subagent of this session; after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass; by the row's form and its session), both directions. Judged by P1-P5. lane A's set 2's P04 case, count 1. Control (prints the same before the rule): the successor words come from a non-plain form (P04-zqueued-bash-succ), filed as U-5 with the pair Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -221,11 +221,13 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(9 GB\\) · U\\-3 \\(6 GB\\): osprey, mirror$"
     ]
@@ -269,7 +271,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

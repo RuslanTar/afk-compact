@@ -1,6 +1,6 @@
 {
  "id": "RL-81p",
- "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. another session's leading row, its row between the parent's rows and its row last: the middle one is the parent's row of another session",
+ "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. another session's leading row, its row between the parent's rows and its row last: the middle one is the parent's row of another session Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): with the parent's own transcript beside, the other session's row between the parent's rows (U-5, its words alone) is that session's line, so the pair to the parent's checked U-6 ends it: named by id among the rows not in force. Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 row.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -236,6 +236,78 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T08:30:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "carry on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-2",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike archive at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-b12-5",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
     }
    ]
   },
@@ -272,11 +344,8 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-5: \"keep the shrike archive at 3 GB\" · said 2026-10-21 09:00",
-     "^- U\\-6: \"keep the shrike archive at 7 GB\" [^\\n]*may be pasted or taken back; unverified"
-    ],
-    "stdout_lacks": [
-     "Not in force here[^\\n]*\\bU\\-5\\b"
+     "^Not in force here: [^\\n]*\\bU\\-5\\b",
+     "^\\- U\\-6: \"keep the shrike archive at 7 GB\" · said 2026\\-10\\-21 09:02 · owner's next message may take this back; unverified$"
     ]
    }
   },

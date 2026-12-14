@@ -1,6 +1,6 @@
 {
  "id": "RP-83u",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R151 case, count 1. Control (prints the same at 6d45cf62): psid: the parent ask, the owner yes, then a third-session no inside the parent run; filed the no as the answer and a pair ending the owner yes. Want: the owner yes stays in force Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R151 case, count 1. Control (prints the same at 6d45cf62): psid: the parent ask, the owner yes, then a third-session no inside the parent run; filed the no as the answer and a pair ending the owner yes. Want: the owner yes stays in force Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -212,6 +212,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the tern dumps under 4 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, from now on."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "d4d4d4d4-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -253,7 +329,7 @@
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-5: \"yes\" \\(answer to \"Should I keep the tern dumps under 4 GB from now on\\?\"\\) · said 2026\\-10\\-21 08:02 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-6: \"no\" · question not checked · said 2026\\-10\\-21 08:04 · owner's next message may take this back; unverified · may be pasted or taken back; unverified · model says: \"…\" \\(answer to \"Should I keep the tern dumps under 4 GB from now on\\?\"\\); unverified$"
+     "^\\- U\\-6: \"no\" \\(answer to \"Should I keep the tern dumps under 4 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 08:04 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },
@@ -295,7 +371,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

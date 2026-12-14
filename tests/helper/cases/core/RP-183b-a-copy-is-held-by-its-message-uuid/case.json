@@ -1,0 +1,195 @@
+{
+ "id": "RP-183b",
+ "note": "Invented wording, values, ids, nonces and stamps (the dunlin index). Round 25 (othfirst, lane A's fresh set 3): rows a fork copied count as the owner's typing only when the copied session's own transcript beside this one holds the copy. In the forkedFrom copy model a copied row may carry a uuid of its own, with `forkedFrom.messageUuid` naming the parent's row it copies: the parent's transcript holds it when it holds a row with that uuid. By form, never by words. U-1 is the shared summary head's row, typed nowhere here. Gate (fails at 73e279540): forkedFrom.messageUuid names rows the parent's transcript beside does not hold: the copied ruling is that session's line.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c17.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1781\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1781 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-5: \"keep the dunlin index at 9 shards\" — user, 11111111 2026-10-21 08:50 +0300\n- U-6: \"rebuild the dunlin index every night\" — user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1781⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the dunlin index at 9 shards"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:50:00+03:00",
+       "uuid": "p178-3-f",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1793",
+        "messageUuid": "p178-3"
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T08:50:30+03:00",
+       "uuid": "p178-4-f",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1793",
+        "messageUuid": "p178-4"
+       }
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "rebuild the dunlin index every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p178-5"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p178-6"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p178-7"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "p178-8"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/0f0f0f0f-7777-4888-9999-aaaabbbb1793.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the dunlin index at 9 shards"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1793",
+       "timestamp": "2026-10-21T08:50:00+03:00",
+       "uuid": "p178-3-y"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1793",
+       "timestamp": "2026-10-21T08:50:30+03:00",
+       "uuid": "p178-4-y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-5: \"keep the dunlin index at 9 shards\" — user, 11111111 2026-10-21 08:50 \\+0300 · not checked \\(another session's line\\)$",
+     "^- U-6: \"rebuild the dunlin index every night\" · said 2026-10-21 09:00$"
+    ]
+   }
+  }
+ ]
+}

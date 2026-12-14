@@ -1,6 +1,6 @@
 {
  "id": "RL-65p",
- "note": "Invented wording. Verdict 10 rule 4 (P4): a fence pairs as Markdown pairs it: it closes only with the same character, at least as long as its opener, with nothing but spaces after it; inner shorter fences are content. A message whose fences do not pair (an opener with no closer, a fence line inside a fence) carries the paste mark on the whole message. This case: FC2 control: an order with no fence.",
+ "note": "Invented wording. Verdict 10 rule 4 (P4): a fence pairs as Markdown pairs it: it closes only with the same character, at least as long as its opener, with nothing but spaces after it; inner shorter fences are content. A message whose fences do not pair (an opener with no closer, a fence line inside a fence) carries the paste mark on the whole message. This case: FC2 control: an order with no fence. Round 22 (VERDICT-21 rule 2): the row prints the owner's unit as he typed it, his letter case and end mark, never the summary's form.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -202,7 +202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: \"rotate\\ the\\ teal\\ tokens\" · said"
+     "^- U\\-7: \"Rotate\\ the\\ teal\\ tokens\\.\" · said"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b",

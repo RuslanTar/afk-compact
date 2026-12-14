@@ -1,6 +1,6 @@
 {
  "id": "RP-27c (self-attack set 2: a count written 0.0 is 0 on both paths: the pages words)",
- "note": "Lane B, round 6: a count written 0.0 is 0 on both paths: the pages words",
+ "note": "Lane B, round 6: a count written 0.0 is 0 on both paths: the pages words Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -111,6 +111,22 @@
      "content": "{\"ts\":0,\"ds\":\"0:0\",\"tp\":\"$TMP/t.jsonl\",\"v\":1,\"sid\":\"$SID\",\"since\":null,\"count\":0.0,\"read\":true,\"pending\":[]}\n"
     }
    ]
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "a count written 0.0 is 0 on both paths: the pages words",

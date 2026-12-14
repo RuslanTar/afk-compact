@@ -1,6 +1,6 @@
 {
  "id": "RP-106g",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 2, P2; R16L-02): a rejection row of the owner's, with a reason or without one, never another session's, is an input in answer position: it qualifies every open next-input window, as a dialog answer does, so a replacement followed by the owner's rejection of a tool call keeps the ruling it replaced in force, with the conflict line. Decided by the row's form and its session, never by the reason's words. VERDICT-16's J04 case, count 2. Control (passes before the rule too, named by VERDICT-16 section 7): the rejection inside a psid copy",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 2, P2; R16L-02): a rejection row of the owner's, with a reason or without one, never another session's, is an input in answer position: it qualifies every open next-input window, as a dialog answer does, so a replacement followed by the owner's rejection of a tool call keeps the ruling it replaced in force, with the conflict line. Decided by the row's form and its session, never by the reason's words. VERDICT-16's J04 case, count 2. Control (passes before the rule too, named by VERDICT-16 section 7): the rejection inside a psid copy Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -261,6 +261,103 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the heron disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep 15 GB free on the heron disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:20+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_rj4",
+          "name": "Bash",
+          "input": {
+           "command": "make heron-trim"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:40+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_rj4",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nno, return to the earlier amount"
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -346,7 +443,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-135bt",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's ffobj.x08-ask.i21-sub-dlg case, count 0. Control (passes before the rule too): Invented wording (round-18 loss review). copy ffobj, context x08-ask, input i21-sub-dlg",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's ffobj.x08-ask.i21-sub-dlg case, count 0. Control (passes before the rule too): Invented wording (round-18 loss review). copy ffobj, context x08-ask, input i21-sub-dlg Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -318,6 +318,233 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0061",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0062",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0063",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0064",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0065",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0066",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0067",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0068",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0059",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0024",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I also cap the finch reports?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:00:50+03:00",
+       "uuid": "a-0001",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_sq1",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Which heron folder first?",
+             "header": "Pick",
+             "options": [
+              {
+               "label": "cold",
+               "description": ""
+              },
+              {
+               "label": "warm",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       },
+       "isSidechain": true
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0002",
+       "sourceToolAssistantUUID": "a-0001",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_sq1",
+          "content": "User has answered your questions: \"Which heron folder first?\"=\"cold\". You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "Which heron folder first?"
+         }
+        ],
+        "answers": {
+         "Which heron folder first?": "cold"
+        }
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "isSidechain": true
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "a-0060",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -393,6 +620,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -402,7 +645,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RL-86p",
- "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): D5 psid: the parent's wordless input (an image) between its ask and its answer after a third session's row: the answer still checked Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): D5 psid: the parent's wordless input (an image) between its ask and its answer after a third session's row: the answer still checked Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -264,6 +264,117 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T10:01:00+03:00",
        "uuid": "a-b12-17",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the auk ledger at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7e7e7e7e-8f8f-4a0a-9b1b-2c2c3d3d4e4e",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "write the pipit notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the ibis mirror under 4 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "r-b12-5",
+       "type": "user",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "image",
+          "source": {
+           "type": "base64",
+           "media_type": "image/png",
+           "data": "iVBORw0KGgoAAAANSUhEUgAAAAM="
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-b12-6",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-b12-7",
        "message": {
         "role": "assistant",
         "content": [

@@ -1,6 +1,6 @@
 {
  "id": "RL-81g",
- "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. S205 form: the parent asks a standing ask, a third session answers yes, the parent goes on; filed as its answer",
+ "note": "Invented wording. VERDICT-13 must-fix 1 (P1, P2, P3, P4): copied history is the owner's typing only along its lineage. The rows before this session's first own row read as runs by sessionId, oldest first, the parent's last; a row of another session standing where a copied session's rows resume after it stood after that session's own rows, so it is that session's row of another session: shown whole with the paste mark, never plain, no successor power and no said, read by the count as any input; foreign in a parent stays foreign in every fork copied from it, nested ones included. Decided by sessionId and position only. S205 form: the parent asks a standing ask, a third session answers yes, the parent goes on; filed as its answer Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -212,6 +212,54 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "a-b12-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the bittern cache under 5 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-b12-2",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-b12-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -248,7 +296,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-5: \"yes\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-5: \"yes\" \\(answer to \"Should I keep the bittern cache under 5 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 09:01 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^- U\\-5: \"yes\" \\(answer to \"Should I keep the bittern cache under 5 GB from now on\\?\"\\) · said 2026-10-21 09:01(?![^\\n]*may be pasted or taken back; unverified)"

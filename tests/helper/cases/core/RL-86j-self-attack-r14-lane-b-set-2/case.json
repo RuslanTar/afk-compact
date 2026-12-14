@@ -1,6 +1,6 @@
 {
  "id": "RL-86j",
- "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): C10 psid: a third session's numbered quote `1. \"…\"` retyping the parent's ruling at a later time inside the parent's run: said stays",
+ "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): C10 psid: a third session's numbered quote `1. \"…\"` retyping the parent's ruling at a later time inside the parent's run: said stays Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -214,6 +214,67 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T10:01:00+03:00",
        "uuid": "a-b12-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the auk ledger at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7e7e7e7e-8f8f-4a0a-9b1b-2c2c3d3d4e4e",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "1. \"keep the auk ledger at 3 GB\""
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "a-b12-4",
        "message": {
         "role": "assistant",
         "content": [

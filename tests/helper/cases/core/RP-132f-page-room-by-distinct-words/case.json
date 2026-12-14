@@ -1,6 +1,6 @@
 {
  "id": "RP-132f",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 4, P1; R18L-01): page room is given by distinct owner words. A row of this session whose printed words are the same as those of an owner-checked ruling placed before it (or, for an owner-checked row, cut from them in the same typing), with no question or plugin note of its own beyond that ruling's, shows by id beside that ruling (these words, or a part of them, filed again as N rows) wherever it goes, and takes no row of the page budget however many there are; so a summary's repeats never decide which distinct owner ruling shows its words. the round-18 loss review's q case, count 0. Gate (fails at 71bbfb52): Invented wording (round-18 loss review). 350 duplicates of U-1 with 480-character notes",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 4, P1; R18L-01): page room is given by distinct owner words. A row of this session whose printed words are the same as those of an owner-checked ruling placed before it (or, for an owner-checked row, cut from them in the same typing), with no question or plugin note of its own beyond that ruling's, shows by id beside that ruling (these words, or a part of them, filed again as N rows) wherever it goes, and takes no row of the page budget however many there are; so a summary's repeats never decide which distinct owner ruling shows its words. the round-18 loss review's q case, count 0. Gate (fails at 71bbfb52): Invented wording (round-18 loss review). 350 duplicates of U-1 with 480-character notes Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -213,6 +213,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -222,7 +238,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,0 +1,119 @@
+{
+ "id": "RP-173c",
+ "note": "Invented wording, values, ids, nonces and stamps (the godwit cache, in Japanese). Round 24 (lane A's round-23 open call, the root's ruling, P1, P5): an order in a script with no spaces that a summary files as a cut of the owner's message is never checked (the check reads whole sentences and lines); its row shows the summary's words with the neutral `not found in the transcript`, never the relay label, and the input stays counted. A compaction summary row holds the summary writer's words, so words found there prove no relay. Control (passes at 0923d2035 too): the cut also stands in a teammate's relayed row: the relay label stays.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5b5b23.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5b5b2301\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5b5b2301 s=main⟫\n# EG-1 — godwit work\n## Resume here (≤5 lines)\nStep 1: `make godwit` — for \"run the godwit batch\"\n## User constraints\n- U-1: \"ゴドウィットのキャッシュは消さない\" — scope godwit; user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next godwit batch\n⟪/$BRAND n=5b5b2301⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "ゴドウィットのキャッシュは消さないでね？"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "j24-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "j24-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<teammate-message>ゴドウィットのキャッシュは消さない</teammate-message>"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "j24-r"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued.\n## User constraints\n- U-1: \"ゴドウィットのキャッシュは消さない\" — scope godwit"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "j24-s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: .*not the owner's typing \\(a relay, an SDK prompt or a tool result\\)"
+    ]
+   }
+  }
+ ]
+}

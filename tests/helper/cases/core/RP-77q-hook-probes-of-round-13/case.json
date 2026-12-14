@@ -1,6 +1,6 @@
 {
  "id": "RP-77q",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkownfirst-x: P's 6 GB and own 9 GB (a pair); a psid fork whose file opens with an own system row (RDC13-03, fail safe: the copied rows read pasted) Round 15 (VERDICT-14 rule 1): another session's reply ends the turn and the input right after it stays counted: with this session's own row first, every copied reply reads as another session's, so the inputs right after them are answers no row covers (count 3, 1 in round 14). Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 4 (unfiled 3 before the rule).",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkownfirst-x: P's 6 GB and own 9 GB (a pair); a psid fork whose file opens with an own system row (RDC13-03, fail safe: the copied rows read pasted) Round 15 (VERDICT-14 rule 1): another session's reply ends the turn and the input right after it stays counted: with this session's own row first, every copied reply reads as another session's, so the inputs right after them are answers no row covers (count 3, 1 in round 14). Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 4 (unfiled 3 before the rule). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-3 another session's line; U-1 another session's line; pair absent.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,95 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-1212-4343-8565-878787878787.jsonl",
      "rows": [
       {
        "type": "user",
@@ -392,12 +481,14 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-5: \"cap the osprey mirror at 9 GB\" · said 2026-10-21 09:04 · owner's next message may take this back; unverified · may be pasted or taken back; unverified · model says: user, 6f6f6f6f 2026-10-21 09:04 +0300; unverified",
-     "- U-3: \"cap the osprey mirror at 6 GB\" · said 2026-10-21 09:02 · may be pasted or taken back; unverified · model says: user, 6f6f6f6f 2026-10-21 09:02 +0300 / superseded by U-5; unverified\n",
-     "- U-1: \"keep 30 GB free on the juniper volume\" · said 2026-10-21 09:00 · may be pasted or taken back; unverified · model says: user, 6f6f6f6f 2026-10-21 09:00 +0300; unverified",
-     "Not linked by the owner (check the scope before acting on either value):",
-     "- U-5 (9 GB) · U-3 (6 GB): osprey, mirror\n",
+     "- U-5: \"cap the osprey mirror at 9 GB\" — user, 6f6f6f6f 2026-10-21 09:04 +0300 · not checked (another session's line)",
+     "- U-3: \"cap the osprey mirror at 6 GB\" — user, 6f6f6f6f 2026-10-21 09:02 +0300 · not checked (another session's line) · model says: superseded by U-5; unverified\n",
+     "- U-1: \"keep 30 GB free on the juniper volume\" — user, 6f6f6f6f 2026-10-21 09:00 +0300 · not checked (another session's line)",
      "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "context_absent": [
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-5 (9 GB) · U-3 (6 GB): osprey, mirror\n"
     ]
    }
   },
@@ -411,7 +502,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

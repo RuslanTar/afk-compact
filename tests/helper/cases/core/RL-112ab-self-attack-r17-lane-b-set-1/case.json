@@ -1,6 +1,6 @@
 {
  "id": "RL-112ab",
- "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 1 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 1's C06 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane B. psid copy of the parent's successor and Ok.; the child's own call rejected with a take-back",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 1 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 1's C06 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): Round-17 lane B. psid copy of the parent's successor and Ok.; the child's own call rejected with a take-back Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -248,6 +248,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep 50 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep 20 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -333,7 +394,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

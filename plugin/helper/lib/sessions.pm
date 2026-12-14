@@ -168,6 +168,8 @@ sub lineage {
 # also says unknown for a fork whose parent's lineage does not reach a session whose rows are its own
 # (cause `chain`), and for a session of another start source whose transcript holds copied rows that
 # name no session (cause `rows`); `own` notes a session whose rows are its own.
+# Round 23: a fork whose parent is known counts too while its rulings/copied.json notes a copied summary
+# that no document its pages read holds (`open`).
 sub fork_unknown {
     my ($sid) = @_;
     return 0 unless defined $sid && !ref $sid && args::valid_sid($sid);
@@ -177,6 +179,11 @@ sub fork_unknown {
     if (ref $j eq 'HASH') {
         return 1 if $j->{unknown};
         return 0 if $j->{own};
+        # round 23 (P5): a known parent, but a summary the fork copied that no document its pages read holds, as its
+        # last render noted (rulings::copied_uncovered): those rulings are only in the summary too
+        my $cr = util::read_file("$w/$sid/rulings/copied.json", 65536);
+        my $cj = defined $cr ? eval { jsonc::decode($cr) } : undef;
+        return 1 if ref $cj eq 'HASH' && defined $cj->{open} && !ref $cj->{open} && $cj->{open} =~ /\A[1-9][0-9]{0,2}\z/;
         my $ps = $j->{parent};
         return 0 if defined $ps && !ref $ps && args::valid_sid($ps) && !args::reserved_sid($ps) && $ps ne $sid;
     }
@@ -188,7 +195,8 @@ sub fork_unknown {
 # saved summary or handoff left it (<watch>/<sid>/rulings/unfiled.json, lib/rulingshealth.pm: every
 # main PostCompact and handoff publish), or undef when no such check ran (no saved summary or
 # handoff of this session was read). Verdict 5 rule 5 (R5V-01): the compaction words let a summary
-# leave rows to the pages only when this is 0 (lib/assemble.pm rulings_main_tokens).
+# leave rows to the pages only when this is 0 (lib/assemble.pm rulings_main_tokens), and VERDICT-21 rule 1 only while
+# the pages reached the model too (rulingspages::delivered).
 #
 # Verdict 9 rule 5 (P5; RDC9-02): the count is read only when its check is newer than the transcript's newest
 # compaction (count_fresh), so a count written before compactions it did not see (made while the setting was off,
@@ -213,7 +221,8 @@ sub rulings_unfiled {
                      && $raw =~ /"count"\s*:\s*(-?(?:0|[1-9][0-9]{0,8})(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?)\s*[,}]/ && $1 == $n;
     $tpath = rulings_transcript($sid, $j) unless defined $tpath && $tpath ne '' && -f $tpath;
     return undef unless count_fresh($j, $tpath);
-    return 0 + $n;
+    # (in list context, the transcript the count was read against too: the delivery reader reads the same one)
+    return wantarray ? (0 + $n, $tpath) : 0 + $n;
 }
 
 # rulings_transcript(sid, count record) -> the transcript the count's check read (its `tp`), else the session's own as

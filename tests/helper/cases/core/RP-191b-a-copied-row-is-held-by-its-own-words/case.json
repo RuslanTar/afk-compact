@@ -1,0 +1,228 @@
+{
+  "id": "RP-191b",
+  "note": "Invented wording, values, ids, nonces and stamps (the dunlin index). Round 25 (lane B attack set A2 on othfirst; P1, P3, the fail-safe direction): a row a fork copied counts as the owner's typing only when the session it was copied from holds that row in its own transcript beside this one: a row there with the copy's uuid (or the message its forkedFrom object names) whose message is the copy's, compared as decoded values. The lineage proof reads only the copy's first and last rows, so a row between them with other words than the parent's row of that uuid read as the owner's typing. Gate (fails at 73e279540 and 39b471195): the same in the ffobj form (the fork's own id and a forkedFrom object naming the parent's message).",
+  "now": "2026-10-21T13:05:12+03:00",
+  "tz": "Etc/GMT-3",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+  },
+  "steps": [
+    {
+      "setup": [
+        {
+          "mkdir": "$TMP/work"
+        },
+        {
+          "write": "$TMP/t.jsonl",
+          "content": ""
+        },
+        {
+          "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c19.md",
+          "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1911\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1911 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"never resize the dunlin index\" — user, 11111111 2026-10-21 08:50 +0300\n- U-3: \"keep the dunlin index at 9 shards\" — user, 11111111 2026-10-21 08:51 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1911⟫\n",
+          "mode": "0400"
+        },
+        {
+          "transcript": "$TMP/t.jsonl",
+          "rows": [
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "never resize the dunlin index"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T08:50:00+03:00",
+              "uuid": "p180-c1",
+              "forkedFrom": {
+                "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+                "messageUuid": "p180-c1"
+              }
+            },
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "keep the dunlin index at 9 shards"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T08:51:00+03:00",
+              "uuid": "p191-c3",
+              "forkedFrom": {
+                "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+                "messageUuid": "p191-c3"
+              }
+            },
+            {
+              "type": "assistant",
+              "message": {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Ok."
+                  }
+                ]
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T08:50:30+03:00",
+              "uuid": "p180-c2",
+              "forkedFrom": {
+                "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+                "messageUuid": "p180-c2"
+              }
+            },
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "keep the plover dock quota at 40 TB"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T09:00:00+03:00",
+              "uuid": "p178-5"
+            },
+            {
+              "type": "assistant",
+              "message": {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Ok, I will."
+                  }
+                ]
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T09:00:30+03:00",
+              "uuid": "p178-6"
+            },
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "status?"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T09:01:00+03:00",
+              "uuid": "p178-7"
+            },
+            {
+              "type": "assistant",
+              "message": {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Ok."
+                  }
+                ]
+              },
+              "sessionId": "$SID",
+              "timestamp": "2026-10-21T09:01:30+03:00",
+              "uuid": "p178-8"
+            }
+          ]
+        },
+        {
+          "transcript": "$TMP/0f0f0f0f-7777-4888-9999-aaaabbbb1801.jsonl",
+          "rows": [
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "never resize the dunlin index"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+              "timestamp": "2026-10-21T08:50:00+03:00",
+              "uuid": "p180-c1"
+            },
+            {
+              "type": "user",
+              "message": {
+                "role": "user",
+                "content": "keep the dunlin index at 3 shards"
+              },
+              "origin": {
+                "kind": "human"
+              },
+              "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+              "timestamp": "2026-10-21T08:51:00+03:00",
+              "uuid": "p191-c3"
+            },
+            {
+              "type": "assistant",
+              "message": {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Ok."
+                  }
+                ]
+              },
+              "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1801",
+              "timestamp": "2026-10-21T08:50:30+03:00",
+              "uuid": "p180-c2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the check",
+      "argv": [
+        "rulings",
+        "check",
+        "--sid",
+        "$SID",
+        "--cwd",
+        "$TMP/work",
+        "--transcript",
+        "$TMP/t.jsonl"
+      ],
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "name": "the page",
+      "argv": [
+        "rulings",
+        "pages",
+        "--sid",
+        "$SID",
+        "--cwd",
+        "$TMP/work",
+        "--transcript",
+        "$TMP/t.jsonl",
+        "--page",
+        "1"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout_lacks": [
+          "^- U-3: .*said "
+        ],
+        "stdout_has": [
+          "^- U-2: \"never resize the dunlin index\" · said 2026-10-21 08:50",
+          "^- U-3: \"keep the dunlin index at 9 shards\" — user, 11111111 2026-10-21 08:51 \\+0300 · not checked \\(another session's line\\)$"
+        ]
+      }
+    }
+  ]
+}

@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- With `rulings_pages` on, the compaction instructions leave your rulings to the pages only once every input of yours is filed and the session's last render of the pages since its newest compaction reached the model; a late render or pages still owed keep the earlier words.
+- The limits page now says what `rulings_pages` is designed to do, as an intent and not a guarantee, and lists in one section every form found so far that can lose, hide or delay a ruling with it on, and what the pages cost.
+
+### Fixed
+
+- With `rulings_pages` on, after a `/clear` the plugin links, the count of the earlier session's rulings on every page now rests on a check that read every input of yours there, run again when it missed one; it was taken once at the first page. A check that cannot finish says so.
+- `rulings show` now runs that check too, within a session as well, or says that its check is older than an input or that a checked session's transcript cannot be found; it printed the last check's outcome.
+- With `rulings_pages` on, past the page budget a ruling of yours that a summary filed as a cut of your message shows your whole message, or is only counted when it runs over 300 characters or was not read back, so a `don't`, a condition or a question frame no longer drops out.
+- With `rulings_pages` on, a ruling whose words a later row of yours repeats with a question, a dialog pick or the take-back note keeps its own row: a row shows by id beside another only when both rows' checked facts are the same both ways.
+- With `rulings_pages` on, a compaction whose SessionStart ran with the setting off, after its PreCompact ran with it on, now owes its pages to your next prompt that runs with the setting on, unless a later compaction's pages come first; none were owed.
+- With `rulings_pages` on, a page counts as delivered only when its own hook row, holding the whole page, lies on the transcript's live branch, so a page a rewind left behind, or one whose text another row only repeats, now goes again with your next prompts.
+- With `rulings_pages` on, a page whose render misses its 2 s deadline shows a notice line with the counts it read and the `rulings pages` command, and the last start page names a page still owed to your next prompt; neither was named.
+- With `rulings_pages` on, an order you type in a question form (`…, ok?`, `Could you … from now on?`) that a summary files whole stays a ruling in force, with the note `typed as a question` when your message holds a question mark.
+- With `rulings_pages` on, a ruling a summary filed in another letter case, quote style or spacing, or without its end marks, now shows your words as you typed them, emphasis and code marks aside.
+- With `rulings_pages` on, a ruling's `said` time moves only to a later typing of its words right after a turn of courtesy or assent alone; after any other turn, a dialog pick or a rejection's reason it stays, with `typed again <time>` beside it.
+- With `rulings_pages` on, a fork's parent is now the session whose transcript beside the fork's holds its copy, not the session of the last copied row, and rows copied under another session's id or with a `forkedFrom` count as your typing only when that transcript holds them.
+- With `rulings_pages` on, a fork made between its parent's compaction and the Stop that saves that compaction's copy keeps the parent's rulings of that copy until the parent has compacted eight more times; they dropped out once the copy was saved.
+- With `rulings_pages` on, a fork whose copied history holds a compaction summary that no saved copy holds names those rulings in one line and keeps the earlier compaction words; it showed nothing of them.
+- With `rulings_pages` on, a summary's `Superseded:` pair now ends a ruling filed as yours only when the check found its successor as your typing, and a status word such as `done` ends none, unless the row stands behind a `[from …]` tag the check did not find.
+- With `rulings_pages` on, a row a summary files with words found only in another session's live row (a relay or a teammate) reads as that session's line, not checked, and replaces nothing.
+- With `rulings_pages` on, a rulings check run inside another's time limit no longer lets the outer one run past its limit, or cuts its own cleanup short.
+
 ## [0.1.22] - 2026-12-10
 
 afk-compact 0.1.22 restarts more background sessions on update: one carrying `--launch-model-request` is restarted onto a Claude Code version the plugin has not checked yet, and restart on update knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.

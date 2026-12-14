@@ -67,7 +67,7 @@ use warnings;
 use utf8;
 use idrange ();
 
-our $V = 7;
+our $V = 8;
 our $PRIME = "\x{2032}";
 our $AT_RISK_DAYS = 7;
 # the name the command was called by (`ledger` is an alias of `rulings`)
@@ -682,7 +682,8 @@ sub changes_of {
 # it was first filed in. A line stamp counts only for rows no check found as the owner's.
 sub _epoch {
     my ($r) = @_;
-    for my $k ($r->{oc} ? qw(last at) : qw(stamp at first_seen)) {
+    # (VERDICT-21 rule 3: the order time `lo` first, the latest typing that moved `said` before that rule)
+    for my $k ($r->{oc} ? qw(lo last at) : qw(stamp at first_seen)) {
         my $e = defined $r->{$k} ? util::parse_iso($r->{$k}) : undef;
         return $e if $e;
     }
@@ -1550,7 +1551,7 @@ sub fold_docs {
             # unasked) succeeds nothing; rule 5: only words the owner typed as a plain order (the pin's
             # ctx: no condition lead, no question and no take-back in his message) succeed another row
             my $qa = $qf ? 'asked' : (defined question_of($cf->{text}) || _bare($cq)) ? 'unasked' : undef;
-            $fact{ $it->{id} } = { c => $c, qf => $qf, at => $p->{at}, last => $p->{last} // $p->{at}, kl => $p->{kl}, qs => $cf->{qs}, rul => 1, qo => $p->{qo},
+            $fact{ $it->{id} } = { c => $c, qf => $qf, at => $p->{at}, last => $p->{last} // $p->{at}, kl => $p->{kl}, klf => $p->{klf}, lo => $p->{lo}, lof => $p->{lof}, qs => $cf->{qs}, rul => 1, qo => $p->{qo},
                                    qa => $qa, ctx => $p->{ctx} // ($pin->($it->{base}, $cf->{q}) // {})->{ctx},
                                    nb => ($p->{nb} // ($pin->($it->{base}, $cf->{q}) // {})->{nb}) ? 1 : 0,
                                    # verdict 7 rules 1 and 4: the paste mark, and a standing question the words answered
@@ -1560,6 +1561,10 @@ sub fold_docs {
                                    aq => (grep { ($_->{aq} // '') eq 'standing' } $p, $pin->($it->{base}, $cf->{q}) // {}) ? 'standing' : undef,
                                    # verdict 8 rule 1: the whole unit of record when the filed words are only part of it
                                    us => $p->{us}, uo => $p->{uo},
+                                   # (VERDICT-21 rule 2: an exact unit typed in another form than the filed words)
+                                   ue => $p->{ue},
+                                   # (VERDICT-22 rule 1: the typed unit of record holds a question mark)
+                                   uq => $p->{uq} ? 1 : undef,
                                    ct => qq{"$cq"} . ($qf ? ' (answer to "' . question_of($qf->{text}) . '")' : '') };
         } else {
             ($c) = grep { !$fil[$_]{carried} } 0 .. $#fil;
@@ -1634,6 +1639,10 @@ sub fold_docs {
         my @cand = grep { defined } $s, (defined $s ? $impl{$s} : undef);
         my ($bk) = grep { $fact{$_} } @cand;
         $e->{at} = $fact{$bk}{at} if defined $bk && defined $fact{$bk}{at};
+        # VERDICT-24 rule 1 (P2; R24RV-01): whether the successor is checked as the owner's typing (`sck`), read for every
+        # pair: a successor no check read (`not checked yet`: the check ran out of time), one it did not find (`not found in
+        # the transcript`) or found only as another session's line is no owner's typing, so its pair ends nothing
+        $e->{sck} = defined $bk && !grep { $_ eq ($e->{old_it} // "\0") } @cand ? 1 : 0;
         next unless defined $e->{old_it} && $fact{ $e->{old_it} } && !$e->{part};
         my $self = grep { $_ eq $e->{old_it} } @cand;
         ($e->{back}) = $self ? () : grep { $succeeds->($e->{old_it}, $_) } @cand;
@@ -1693,16 +1702,35 @@ sub fold_docs {
             # a bare answer with no question filed is no more checked than one with an unmatched question (P3)
             $r->{qa} = $qf ? 'asked' : 'unasked' if $qf || defined question_of($cf->{text}) || _bare(quote_of($cf->{text}));
             @$r{qw(at last)} = ($fa->{at}, $fa->{last});
+            @$r{qw(lo lof)} = @$fa{qw(lo lof)} if defined $fa->{lo};
+            @$r{qw(kl klf)} = @$fa{qw(kl klf)} if defined $fa->{kl};
             $r->{nb} = 1 if $fa->{nb};
             $r->{pm} = 1 if $fa->{pm};
             $r->{lf} = 1 if $fa->{lf};
+            $r->{uq} = 1 if $fa->{uq};
             $r->{aq} = $fa->{aq} if defined $fa->{aq};
             @$r{qw(us uo)} = @$fa{qw(us uo)} if defined $fa->{us};
+            @$r{qw(ue uo)} = @$fa{qw(ue uo)} if !defined $fa->{us} && defined $fa->{ue};
             $r->{qo} = $fa->{qo} if defined $fa->{qo};
         } else {
             # the summary writer's reading (no filing found as the owner's words)
             my $cur = $cf;
-            my (%keeps, %tstate);
+            my (%keeps, %tstate, $msaid);
+            # Round 25 (P2; rule 1's sibling, R24RV-01's class: a decision taken when its check did not run): a row of
+            # this session with quoted words that no check has read yet (no pin either way: the compaction's check ran
+            # out of time) may be the owner's ruling, so a summary's status word (`done`, `withdrawn`, `scope ended`, a
+            # status line) ends nothing there: it is the summary writer's note, `model says: …; unverified`, as when the
+            # check runs in time and finds the words. Decided by what the check read of the row, never by its words.
+            # VERDICT-25 rule 1 (P2; R25L-03): a row of this session that claims the owner (its owner prefix, U-: the row
+            # form the pages show as his rulings) leaves force only by rule 1's checked successor, whatever marks surround
+            # its words: the summary writer's reading (a pair or status word ends a row) stays only for rows that claim no
+            # owner (D- and X- rows, whatever source they name; the pages never show them as rulings). A claimed row with
+            # no double-quoted words is never read by the check (`$unread` for good), so it stays in force as filed and its
+            # pairs and status words are `model says …; unverified` notes. Decided by the row's claim, never by its quote
+            # characters.
+            my $oclaim = !defined $it->{ns} && $cf && $it->{base} =~ /\AU-/ ? 1 : 0;
+            my $unread = !defined $it->{ns} && $cf && (defined $cf->{q} ? !$pin->($it->{base}, $cf->{q}) : $oclaim);
+            my $ends = sub { my ($s, $b) = @_; return 0 if !($unread || $oclaim) || $s =~ /\A(?:active|open|partly)\z/; $msaid = $s . (defined $b ? " by $b" : ''); return 1 };
             for my $e (@tl) {
                 if ($e->{type} eq 'fil') {
                     my $f = $fil[ $e->{i} ];
@@ -1715,12 +1743,12 @@ sub fold_docs {
                     # the line may move to a later filing that keeps the words, question and values
                     if ($e->{i} > $c) { $cur = $f; @$r{qw(text doc line)} = ($f->{line}, $f->{doc}, $f->{n}) }
                     my ($st, $by, $ask) = @{ $tstate{ $f->{text} } //= [ (_text_state($f->{text}))[0, 1], ledger::_form($f->{text}) eq 'ask' ] };
-                    if (!$sup && ($st ne 'active' || $ask)) {
+                    if (!$sup && ($st ne 'active' || $ask) && !$ends->($st, $by)) {
                         $r->{state} = $st;
                         if (defined $by) { $r->{by} = (defined $it->{ns} ? "$it->{ns}:" : '') . $by } else { delete $r->{by} }
                     }
                 } elsif ($e->{type} eq 'status') {
-                    next if $sup;
+                    next if $sup || $ends->($e->{state}, $e->{by});
                     $r->{state} = $e->{state};
                     if (defined $e->{by}) { $r->{by} = $e->{by} } else { delete $r->{by} }
                     $sup = 1 if $e->{state} eq 'superseded';
@@ -1729,11 +1757,26 @@ sub fold_docs {
                     _drift_doc($r, $e->{doc});
                 } elsif ($e->{type} eq 'sup') {
                     if ($e->{part}) { push @{ $r->{part_by} }, $e->{by} if defined $e->{by} && !grep { $_ eq $e->{by} } @{ $r->{part_by} }; next }
+                    # VERDICT-24 rule 1 (P2; R24RV-01): a pair ends a row of this session only when its successor is
+                    # checked as the owner's typing (`sck`); else both stay in force and the pair is the summary writer's
+                    # note on the older row, `model says: superseded by U-n; unverified`, as when the check ran in time.
+                    # Decided by what the check found of the successor, never by its words or the pair's. (A row with no
+                    # quoted words is never checked as the owner's, P1, so no ruling of his is at stake there: the summary
+                    # writer's pair stands, as before; decided by the row's form)
+                    # (round 25 set 3: nor on a row no check has read yet, `$unread`, whatever read its successor: whether
+                    # the successor replaces it is decided as for a row the check found, so not before its check runs)
+                    # (VERDICT-25 rule 1: on a row that claims the owner too, whatever its quote characters)
+                    if (!defined $it->{ns} && (!$e->{sck} || $unread) && $cf && (defined $cf->{q} || $oclaim)) {
+                        $e->{applied} = 0;
+                        $msaid = 'superseded' . (defined $e->{by} ? " by $e->{by}" : '') unless $sup;
+                        next;
+                    }
                     $sup = 1;
                     $r->{state} = 'superseded';
                     if (defined $e->{by}) { $r->{by} = $e->{by} } else { delete $r->{by} }
                 }
             }
+            $r->{msaid} = $msaid if defined $msaid && !$sup;
         }
         $r->{text} //= undef;
         my $p = $cf ? $pin->($it->{base}, $cf->{q}) : undef;
@@ -1841,7 +1884,12 @@ sub derive {
         # and with or without an owner claim (its prefix and prose are the summary writer's)
         # (round 8 self-attack set 2: an assent whose transcript question was a standing one is a ruling, shown with
         # `question not checked`, never named as words that state nothing)
-        $r->{ruling} = jsonc::bool($r->{oc} ? (defined $r->{us} || (!$r->{approval} && !_question_back(quote_of($line)) && !(($r->{qa} // '') ne 'asked' && ($r->{aq} // '') ne 'standing' && _chatter(quote_of($line)))))
+        # VERDICT-22 rule 1 (P1, P2, P5; R22RV-01, R22RV-02): no reading of a question in the words ends an owner-checked
+        # row: an order typed in a question form (`…, ok?`, `Could you … from now on?`, `Is that clear: …`) stays a ruling in
+        # force, shown in full, until a successor pair ends it. Whether the owner typed it as a question is read from his
+        # typed unit at the check (`uq`, oc_word_notes) and shown as a note, never from the summary's quote, and it decides
+        # nothing (default deny)
+        $r->{ruling} = jsonc::bool($r->{oc} ? (defined $r->{us} || (!$r->{approval} && !(($r->{qa} // '') ne 'asked' && ($r->{aq} // '') ne 'standing' && _chatter(quote_of($line)))))
                                              : ($r->{base} =~ /\AU-/ && $r->{kind} eq 'constraint' && !$r->{approval} && !$r->{approval_like}));
         if ($r->{kind} eq 'decision') {
             $r->{user_sourced} = jsonc::bool($text =~ /\(user\b/ || $text =~ /\bbecause of U-[0-9]+/);
@@ -1971,13 +2019,18 @@ sub derive {
 # input, the words are that whole unit (`uw`, read back by words_of_record), never the cut; a unit not
 # read back here shows as such, the filed words only in the `model says` note.
 our $UNREAD = '(the whole sentence of the owner that holds the filed words; not read back here)';
+# VERDICT-21 rule 2 (P1, P3; R21RV-02): an exact unit the owner typed in another form than the filed words (letter case,
+# quote style, spacing, end dots or marks: the forms fold sets aside) keeps his typed text as its words of record (`ue`,
+# its hash, and `uo`, the row's offset; `uw`, read back at render, as for a cut); the summary's form is never printed as
+# his words: not read back here, the row says so and the filed words go to its `model says` note.
+our $UNREAD_X = "(the owner's words as he typed them, which the summary filed in another form; not read back here)";
 # fact_text(row) -> checked_text from the filed words (the readings that run before the words of record are read)
-sub fact_text { my ($r) = @_; return checked_text({ %$r, us => undef }) }
+sub fact_text { my ($r) = @_; return checked_text({ %$r, us => undef, ue => undef }) }
 sub checked_text {
     my ($r) = @_;
     my $q = quote_of($r->{text} // '') // '';
-    if (defined $r->{us}) { $q = defined $r->{uw} ? $r->{uw} : undef }
-    return $UNREAD unless defined $q;
+    if (defined $r->{us} || defined $r->{ue}) { $q = defined $r->{uw} ? $r->{uw} : undef }
+    return (defined $r->{us} ? $UNREAD : $UNREAD_X) unless defined $q;
     my $qq = ($r->{qa} // '') eq 'asked' ? question_of($r->{qref} ? $r->{qref}{text} // '' : $r->{text} // '') : undef;
     return qq{"$q"} . (defined $qq ? qq{ (answer to "$qq")} : '');
 }
@@ -2140,6 +2193,13 @@ sub fork_parent {
 # first start (sessions::own_start: a copy carried over under the new id keeps the parent's times;
 # with no start record yet, now), 0 when the head holds own rows with a time and neither, undef when
 # this cannot be told (no transcript, no own row with a readable time).
+# R23RV-01, the root's long-term option: copied history stands first in a copy's transcript, so another session's row
+# makes the session a copy only before its first own message row at or after its start (a user or assistant row, not a
+# meta or sidechain row; an own hook or system row there decides nothing), or when it is older than the start (copied
+# history keeps its own times) or has no time. Past that row, another session's row of a later time is a live row (a
+# relay, a teammate), not copied history. Rows that are copied history by their own form still make a copy wherever they
+# stand in the head (self-attack set 1, RP-26a and RP-26c): a row naming a forkedFrom session, an own row older than the
+# start.
 sub _copied {
     my ($sid, $tp) = @_;
     return undef unless defined $tp && !ref $tp && -f $tp;
@@ -2149,20 +2209,28 @@ sub _copied {
     my $st = eval { sessions::own_start($sid) };
     my $since = ref $st eq 'HASH' ? $st->{since} : util::now();
     return undef unless defined $since;
-    # default deny (self-attack set 1): the whole head is read; any copied row, or any own row older
-    # than the start, makes it a copy; it is the session's own only when the head holds an own row
-    # with a time and neither
-    my ($n, $own) = (0, 0);
+    # default deny (self-attack set 1): the whole head is read; a forkedFrom row or an own row older than the start
+    # anywhere, or another session's row before the first own message row or not later than the start, makes it a copy;
+    # it is the session's own only when the head holds an own row with a time and neither
+    my ($n, $own, $first) = (0, 0, 0);
+    my $at = sub { my ($r) = @_; return ref $r eq 'HASH' && defined $r->{timestamp} && !ref $r->{timestamp} ? util::parse_iso($r->{timestamp}) : undef };
     while (defined(my $l = <$fh>)) {
         $n += length $l;
         my ($o, $from) = _fork_row($l, $sid);
-        return 'sid' if defined $from || (!$o && index($l, '"forkedFrom"') >= 0 && $l =~ /"forkedFrom"\s*:/);
+        return 'sid' if !$o && index($l, '"forkedFrom"') >= 0 && $l =~ /"forkedFrom"\s*:/;
+        if (defined $from) {
+            return 'sid' unless $first;
+            my $fe = $at->(eval { jsonc::decode($l) });
+            return 'sid' unless defined $fe && $fe >= $since;
+        }
         if ($o) {
             my $r = eval { jsonc::decode($l) };
-            my $e = ref $r eq 'HASH' && defined $r->{timestamp} && !ref $r->{timestamp} ? util::parse_iso($r->{timestamp}) : undef;
+            my $e = $at->($r);
             if (defined $e) {
                 return 'time' if $e < $since;
                 $own = 1;
+                $first = 1 if $e >= $since && ($r->{type} // '') =~ /\A(?:user|assistant)\z/
+                              && !$r->{isMeta} && !$r->{isSidechain};
             }
         }
         last if $n >= $FORK_TAIL;
@@ -2194,7 +2262,7 @@ sub _chain_known {
 }
 
 # _transcript_parent(sid, path) -> (the nearest session a fork's transcript copied rows from |
-# undef, 1 when the transcript was read). Verdict 4 rule 10 (R4D-02): the last other session id,
+# undef, 1 when the transcript was read, that session when its own transcript confirms it: _own_copy_parent). Verdict 4 rule 10 (R4D-02): the last other session id,
 # or a row's forkedFrom session, before the fork's own rows (a row with the fork's id and no
 # forkedFrom), never the oldest one: a fork of a fork copies its grandparent's rows first. A
 # fork's copied rows come first and its own after them, so the last $FORK_TAIL bytes are read
@@ -2206,7 +2274,9 @@ sub _transcript_parent {
     return (undef, 0) unless defined $tp && !ref $tp && -f $tp;
     open(my $fh, '<:raw', $tp) or return (undef, 0);
     my $size = -s $fh // 0;
-    my $last;
+    my ($last, $first, $lastl, @ids);
+    # (R22A-04: the copied sessions in the order they last stand, the first and the last copied row)
+    my $see = sub { my ($from, $l) = @_; $first //= $l; $lastl = $l; @ids = ((grep { $_ ne $from } @ids), $from) };
     if ($size > $FORK_TAIL) {
         seek($fh, $size - $FORK_TAIL, 0);
         my $skip = <$fh>;
@@ -2219,9 +2289,23 @@ sub _transcript_parent {
             next unless defined $from;
             $mixed = 1 if $own_seen;
             $last = $from;
+            $see->($from, $l);
         }
-        return ($last, 1) if defined $last && !$mixed;
-        $last = undef;
+        if (defined $last && !$mixed) {
+            # (the copy's first row stands at the transcript's start)
+            seek($fh, 0, 0);
+            my $n = 0;
+            $first = undef;
+            while (defined(my $l = <$fh>)) {
+                $n += length $l;
+                my ($own, $from) = _fork_row($l, $sid);
+                if (defined $from) { $first = $l; last }
+                last if $own || $n >= $FORK_TAIL;
+            }
+            my $c = _own_copy_parent($tp, $sid, \@ids, $first, $lastl);
+            return ($c // $last, 1, $c);
+        }
+        ($last, $first, $lastl, @ids) = (undef, undef, undef);
         seek($fh, 0, 0);
     }
     my $n = 0;
@@ -2229,10 +2313,58 @@ sub _transcript_parent {
         $n += length $l;
         my ($own, $from) = _fork_row($l, $sid);
         last if $own;
-        $last = $from if defined $from;
+        if (defined $from) { $last = $from; $see->($from, $l) }
         last if $n >= $FORK_SCAN_MAX;
     }
-    return ($last, 1);
+    my $c = defined $last ? _own_copy_parent($tp, $sid, \@ids, $first, $lastl) : undef;
+    return ($c // $last, 1, $c);
+}
+
+# R22A-04 (P1, P2; the root's call, the long-term option): _own_copy_parent(transcript, sid, [copied session ids, the one
+# that stands last at the end], first copied row, last copied row) -> the fork's parent read from that session's own
+# copied rows, or undef: the nearest copied session, from the last copied row back, whose own transcript beside this one
+# holds both the copy's first and its last row (by the row's uuid, else the whole line). A fork copies its parent's whole
+# transcript, so another session's rows that stood last in it (a queued or typed message of another session there) name
+# no parent, and a fork of a fork still names the fork it copied (its transcript holds the grandparent's rows too). By
+# position and form, never by words; with no transcript that holds both, the caller keeps the last row's session.
+sub _own_copy_parent {
+    my ($tp, $sid, $ids, $first, $lastl) = @_;
+    return undef unless defined $first && defined $lastl && ref $ids eq 'ARRAY' && @$ids;
+    my ($dir) = $tp =~ m{\A(.*)/[^/]+\z} or return undef;
+    # (round 25, othfirst: a row whose top-level forkedFrom object names the message it copies, `messageUuid`, is held by
+    # the row with that uuid, so a copy model that gives copied rows uuids of their own is still read; by form)
+    my $key = sub {
+        my ($l) = @_;
+        my $j = eval { jsonc::decode($l) };
+        my $m = ref $j eq 'HASH' && ref $j->{forkedFrom} eq 'HASH' ? $j->{forkedFrom}{messageUuid} : undef;
+        return [ $m, undef ] if defined $m && !ref $m && length $m;
+        my $u = ref $j eq 'HASH' && defined $j->{uuid} && !ref $j->{uuid} && length $j->{uuid} ? $j->{uuid} : undef;
+        return defined $u ? [ $u, undef ] : [ undef, $l =~ s/[\r\n]+\z//r ];
+    };
+    my @want = map { $key->($_) } $first, $lastl;
+    my $holds = sub {
+        my ($l, $w) = @_;
+        if (defined $w->[0]) {
+            return 0 unless index($l, $w->[0]) >= 0;
+            my $j = eval { jsonc::decode($l) };
+            return ref $j eq 'HASH' && defined $j->{uuid} && !ref $j->{uuid} && $j->{uuid} eq $w->[0] ? 1 : 0;
+        }
+        return ($l =~ s/[\r\n]+\z//r) eq $w->[1] ? 1 : 0;
+    };
+    for my $s (reverse @$ids) {
+        next unless real_sid($s, $sid);
+        my $p = "$dir/$s.jsonl";
+        next if -l $p || !-f $p;
+        open(my $fh, '<:raw', $p) or next;
+        my ($n, @got) = (0, 0, 0);
+        while (defined(my $l = <$fh>)) {
+            $n += length $l;
+            for my $k (0, 1) { $got[$k] ||= $holds->($l, $want[$k]) }
+            return $s if $got[0] && $got[1];
+            last if $n >= $FORK_SCAN_MAX;
+        }
+    }
+    return undef;
 }
 
 # _fork_row(line, sid) -> (1 when the row is the fork's own, the session it was copied from | undef)
@@ -2298,13 +2430,160 @@ sub _lineage {
 # VERDICT-14 rule 2 (P2, P5; RDC14-01): a row this test reads as another session's covers no input, its own typing
 # included (`lf`), wherever it stands (round 15 lane B set 2: in the own-id and forkedFrom copy models a fork's copied rows
 # stand after its first own row, so the same copied row of another session is read there by the later-row test).
+# R22A-04 (P1, P2; the root's call, the long-term option): _own_lineage(path, sid) -> {session id => 1} of the sessions
+# a fork's copied rows were confirmed from by their own transcripts (_own_copy_parent): the fork's parent, then that
+# parent's own parent read the same way from its transcript beside this one, up to $FORK_DEPTH; {} when no parent is
+# confirmed (no transcript there holds the copy: the copied rows are then read by position alone, as before).
+my %OWNL;
+sub _own_lineage {
+    my ($path, $sid) = @_;
+    my @st = stat($path);
+    my $ck = join "\0", $path, $sid, $st[7] // -1, $st[9] // -1, $st[1] // -1;
+    return $OWNL{$ck} if $OWNL{$ck};
+    my %l;
+    my ($dir) = $path =~ m{\A(.*)/[^/]+\z};
+    my ($s, $p) = ($sid, $path);
+    for (1 .. $FORK_DEPTH) {
+        last unless defined $dir;
+        my (undef, undef, $c) = _transcript_parent($s, $p);
+        last unless defined $c && !$l{$c} && $c ne $sid;
+        $l{$c} = 1;
+        ($s, $p) = ($c, "$dir/$c.jsonl");
+        last if -l $p || !-f $p;
+    }
+    %OWNL = () if keys %OWNL > 8;
+    return $OWNL{$ck} = \%l;
+}
+
+# _copy_held(dir, session, line) -> 1 when the lineage session's own transcript beside this one holds that copied row:
+# a row there whose top-level uuid is the copy's own (or the message a top-level forkedFrom object names, `messageUuid`)
+# and whose `message` is the copy's, compared as decoded values (P1, P3: othfirst holds per row, so a copied row of
+# yours counts as your typing only when the session it was copied from holds that row, its words included; round 25
+# lane B attack set A2: the lineage proof reads only the copy's first and last rows, and a row between them with
+# other words read as yours). A row with no `"user"` text cannot be your typing and is not read. By form: decoded
+# values, never words; not held (no transcript, no such row, other words, a read cut at $FORK_SCAN_MAX) reads 0.
+#
+# VERDICT-25 rule 2 (P1, P2; R25L-01, R25L-02): the session it names holds the row as that session's own typing. The row
+# there passes that transcript's own session test (its session id is that session's, or a copy of its own lineage that
+# the lineage holds in turn, up to $FORK_DEPTH), so another session's row in it (a relay, a teammate, its queued message)
+# holds no copy the fork wrote under its own id. Its whole input is the copy's, compared as decoded values: the row type,
+# the message, a queued command's attachment, the origin and the meta and sidechain marks. Every row form is read: there
+# is no `"user"`-token shortcut, so a copied queued message is held only by that row with those words.
+my %HELDX;
+our $HELD_D = 0;
+my @HELD_KEYS = qw(type message attachment origin isMeta isSidechain);
+sub _copy_held {
+    my ($dir, $s, $l, $seen) = @_;
+    return 0 unless defined $dir;
+    return 0 if $HELD_D >= $FORK_DEPTH;
+    local $HELD_D = $HELD_D + 1;
+    my $p = "$dir/$s.jsonl";
+    # (the transcript is stat'ed and opened once per test, `$seen`, its index made once per process and version)
+    my $h = ($seen //= {})->{$p} //= do {
+        my @st = -l $p || !-f $p ? () : stat($p);
+        my $fh;
+        @st && open($fh, '<:raw', $p) ? { ck => join("\0", $p, $st[7] // -1, $st[9] // -1, $st[1] // -1), fh => $fh } : {};
+    };
+    return 0 unless $h->{fh};
+    my $ck = $h->{ck};
+    my $ix = $HELDX{$ck};
+    unless ($ix) {
+        %HELDX = () if keys %HELDX > 8;
+        $ix = $HELDX{$ck} = {};
+        my $fh = $h->{fh};
+        seek($fh, 0, 0) or return 0;
+        my $n = 0;
+        while (defined(my $r = <$fh>)) {
+            # (every row form: a queued message, a reply and a system row are copied too)
+            push @{ $ix->{$1} }, $n while $r =~ /"uuid"\s*:\s*"([^"\\]{1,128})"/g;
+            $n += length $r;
+            last if $n >= $FORK_SCAN_MAX;
+        }
+    }
+    my $fh = $h->{fh};
+    my $at = sub {
+        my ($o) = @_;
+        seek($fh, $o, 0) or return undef;
+        my $r = <$fh>;
+        return $r;
+    };
+    # (fast, unread: a copy whose line equals a row's there but for the session, uuid and forkedFrom keys, that row
+    # found by a uuid the copy's line names, is held: the psid copy is the same line, the ffobj copy the same line
+    # with the fork's id and the object. Else both rows are decoded and their messages compared.)
+    my $norm = sub {
+        my $x = $_[0] =~ s/[\r\n]+\z//r;
+        $x =~ s/"sessionId"\s*:\s*(?:"[^"\\]*"|null)//g;
+        $x =~ s/"uuid"\s*:\s*(?:"[^"\\]*"|null)//g;
+        $x =~ s/"parentUuid"\s*:\s*(?:"[^"\\]*"|null)//g;
+        $x =~ s/"forkedFrom"\s*:\s*\{[^{}"]*(?:"[^"\\]*"[^{}"]*)*\}//g;
+        $x =~ s/,(?:\s*,)+/,/g;
+        $x =~ s/\{\s*,/{/g;
+        $x =~ s/,\s*\}/}/g;
+        return $x;
+    };
+    # (the row there must be that session's own typing in its own transcript: its own session test, made once per test
+    # and transcript, `$seen`; asked out of file order it can only read a row as another session's, the fail-safe side)
+    my $own = sub { my ($r, $o) = @_; my $t = $seen->{"\0st\0$p"} //= session_test($p, $s); return !$t->($r, $o) };
+    my $lw;
+    my %k;
+    $k{$1} = 1 while $l =~ /"uuid"\s*:\s*"([^"\\]{1,128})"/g;
+    $k{$1} = 1 while $l =~ /"messageUuid"\s*:\s*"([^"\\]{1,128})"/g;
+    for my $k (keys %k) {
+        for my $o (@{ $ix->{$k} || [] }) {
+            my $r = $at->($o);
+            next unless defined $r;
+            return $own->($r, $o) ? 1 : 0 if $r eq $l || ($norm->($r) eq ($lw //= $norm->($l)));
+        }
+    }
+    my $j = eval { jsonc::decode($l) };
+    return 0 unless ref $j eq 'HASH';
+    my $f = $j->{forkedFrom};
+    my $k = ref $f eq 'HASH' && defined $f->{messageUuid} && !ref $f->{messageUuid} ? $f->{messageUuid} : $j->{uuid};
+    return 0 unless defined $k && !ref $k && length $k;
+    my $want = jsonc::encode([ map { $j->{$_} } @HELD_KEYS ]);
+    for my $o (@{ $ix->{$k} || [] }) {
+        my $r = $at->($o);
+        my $pj = defined $r ? eval { jsonc::decode($r) } : undef;
+        next unless ref $pj eq 'HASH' && defined $pj->{uuid} && !ref $pj->{uuid} && $pj->{uuid} eq $k;
+        return $own->($r, $o) ? 1 : 0 if jsonc::encode([ map { $pj->{$_} } @HELD_KEYS ]) eq $want;
+    }
+    return 0;
+}
+
 sub session_test {
     my ($path, $sid) = @_;
     my ($lin, $own) = _lineage($path, $sid);
     my $lst = {};
+    # (R22A-04: with a lineage its own transcripts confirm, a copied row of a session outside it is another session's row
+    # in the lineage's transcript, wherever it stands, and a lineage row is read against the lineage's own spans only, so
+    # another session's rows around it, or last before the fork, never make it foreign or a parent)
+    my $ol = _own_lineage($path, $sid);
+    my $olin = %$ol ? [ grep { $ol->{ $_->[2] } } @$lin ] : undef;
+    my ($dir) = $path =~ m{\A(.*)/[^/]+\z};
+    my (%held, $hseen);
+    my $held = sub { my ($s, $l, $at) = @_; return $held{ $at // $l } //= _copy_held($dir, $s, $l, $hseen //= {}) };
     return sub {
         my ($l, $at) = @_;
         return 0 unless defined $l;
+        # othfirst (round 25, the root's call on lane A's round-24 open call 1; P1, the fail-safe direction): a row copied
+        # from another session counts as the owner's typing only when that session's own transcript beside this one holds
+        # the copy (`$ol`, _own_lineage). A row whose top-level forkedFrom names a session outside that lineage is that
+        # session's row, whatever its sessionId (the forkedFrom copy model writes the fork's own id on it). By form only
+        # (the key in its literal form, as _copied and _fork_row read it; decoded only when the raw read cannot settle it:
+        # one forkedFrom key, no escape, naming a lineage session reads as the row's sessionId reads, whether that key is
+        # the top-level one or a nested one)
+        my $fk = index($l, '"forkedFrom"');
+        if ($fk >= 0) {
+            my $raw = index($l, '"forkedFrom"', $fk + 1) < 0 && index($l, '\\u') < 0 ? (_fork_row($l, $sid))[1] : undef;
+            my $ls = defined $raw && $ol->{$raw} ? $raw : undef;
+            unless (defined $ls) {
+                my $f = _row_from($l, $sid);
+                return 1 if defined $f && !$ol->{$f};
+                $ls = $f;
+            }
+            # (othfirst per row, _copy_held: a copy naming a lineage session is yours only when that session holds it)
+            return 1 if defined $ls && !$held->($ls, $l, $at);
+        }
         if (defined $own && $at >= $own) {
             # (no escape and one sessionId key on the line, this session's: the top-level key is that one or there is
             # none, and both read 0, as _row_sid would)
@@ -2319,8 +2598,26 @@ sub session_test {
         return 0 unless $has;
         return 1 unless defined $s;
         return $s ne $sid ? 1 : 0 if defined $own && $at >= $own;
-        return _lin_foreign($lin, $lst, $at, $s);
+        if ($olin) {
+            return 1 if !$ol->{$s} || _lin_foreign($olin, $lst, $at, $s);
+            return $held->($s, $l, $at) ? 0 : 1;
+        }
+        # (othfirst: with no session's own transcript holding the copy, every copied row of another session is that
+        # session's row: copied rows first in a transcript are no longer read as the owner's typing by position alone)
+        return 1;
     };
+}
+
+# _row_from(line, sid) -> the session a row's top-level `forkedFrom` names (its `sessionId` when it is an object, the value
+# when it is a string), when that is a real session id other than sid; else undef. Decoded, so a key inside a nested object
+# or a string is never it.
+sub _row_from {
+    my ($l, $sid) = @_;
+    my $j = eval { jsonc::decode($l) };
+    return undef unless ref $j eq 'HASH' && exists $j->{forkedFrom};
+    my $f = $j->{forkedFrom};
+    $f = $f->{sessionId} if ref $f eq 'HASH';
+    return defined $f && !ref $f && real_sid($f, $sid) ? $f : undef;
 }
 
 # _lin_foreign(spans, state, offset, session) -> 1 when another session's rows stand both before and after the row at
@@ -2398,7 +2695,87 @@ sub _fork_docs {
     my $since = eval { sessions::own_since($sid) };
     $cut = $since if defined $since && (!defined $cut || $since < $cut);
     my ($pd) = docs_for($ps, undef, depth => $depth + 1, seen => { %{ $o{seen} || {} }, $sid => 1 });
-    return [ map { { %$_, import => $_->{import} // $ps } } grep { !defined $cut || ($_->{epoch} // 0) <= $cut } @$pd ];
+    return [ map { { %$_, import => $_->{import} // $ps } } grep { !defined $cut || ($_->{cepoch} // $_->{epoch} // 0) <= $cut } @$pd ];
+}
+
+# Round 23 (P5; by form and position, never by words): copied_uncovered(sid, transcript, write => 1) -> how many
+# compaction summaries in the session's copied history no document its pages read holds. The copied history is every
+# row older than the session's first start (sessions::own_start; with no start record yet, now), whatever its
+# sessionId (a fork's copy keeps its parent's times in every copy model), read from the transcript's start up to the
+# first row of its own at or after that start (at most $FORK_SCAN_MAX bytes); a summary there is a main user row with
+# isCompactSummary (transcript::summary_facts: its marker nonce and normalized body sha256). A document holds it when
+# its nonce or its body sha256 is that summary's, as reconcile proves a copy. So a fork whose parent's summary was
+# never saved (the setting off at that PostCompact, a fork before the parent's next Stop), or whose copied rows name a
+# session further back than the one that wrote the summary (an own-id copy of a fork made with another copy model), is
+# named by a line instead of nothing. The summaries' facts (no text) and how many no document holds (`open`) are noted
+# in rulings/copied.json; the transcript is read again until a scan reached a row the session wrote after its start
+# (`end`: copied rows never change after that). While `open` is not 0 the fork's compaction words and resume block keep
+# the 0.1.18 words (sessions::fork_unknown), as for a fork whose parent is not known: its pages cannot show those rulings.
+sub _copied_note { my ($sid) = @_; my $wd = rc::watch(); return defined $wd && real_sid($sid) ? "$wd/$sid/rulings/copied.json" : undef }
+
+sub _copied_facts {
+    my ($sid, $tp) = @_;
+    my $np = _copied_note($sid);
+    my $j = defined $np && -f $np ? eval { jsonc::decode(util::read_file($np, 65536) // '') } : undef;
+    $j = undef unless ref $j eq 'HASH' && ref $j->{sums} eq 'ARRAY';
+    return ($j->{sums}, $j, 1) if $j && $j->{end};
+    return (undef, $j, 0) unless defined $tp && !ref $tp && -f $tp;
+    my $st = eval { sessions::own_start($sid) };
+    my $since = ref $st eq 'HASH' && defined $st->{since} ? $st->{since} : util::now();
+    open(my $fh, '<:raw', $tp) or return undef;
+    my ($n, $end, @s) = (0, 0);
+    while (defined(my $l = <$fh>)) {
+        die "rulings-deadline\n" if $rulingspages::LATE;
+        $n += length $l;
+        my ($own) = _fork_row($l, $sid);
+        if ($own && $l =~ /"timestamp"\s*:\s*"([^"]{10,40})"/) {
+            my $e = util::parse_iso($1);
+            if (defined $e && $e >= $since) { $end = 1; last }
+        }
+        if (index($l, 'isCompactSummary') >= 0) {
+            my $j = eval { jsonc::decode($l) };
+            if (ref $j eq 'HASH' && !$j->{isSidechain}) {
+                my $e = defined $j->{timestamp} && !ref $j->{timestamp} ? util::parse_iso($j->{timestamp}) : undef;
+                my $f = !defined $e || $e < $since ? transcript::summary_facts($l) : undef;
+                push @s, { n => $f->{n}, h => $f->{h} } if $f;
+            }
+        }
+        last if $n >= $FORK_SCAN_MAX || @s >= 64;
+    }
+    close $fh;
+    return (\@s, $j, $end);
+}
+
+sub copied_uncovered {
+    my ($sid, $tp, %a) = @_;
+    my ($s, $j, $end) = _copied_facts($sid, $tp);
+    my $k = ref $s eq 'ARRAY' && @$s ? _uncovered($sid, $s) : 0;
+    my $np = _copied_note($sid);
+    if ($a{write} && defined $np && ref $s eq 'ARRAY' && (!$j || !$j->{end} != !$end || ($j->{open} // -1) != $k || @{ $j->{sums} } != @$s)) {
+        eval { util::write_atomic($np, jsonc::encode_bytes(jsonc::obj(v => 1, sums => [ map { jsonc::obj(n => $_->{n}, h => $_->{h}) } @$s ],
+                                                                       end => jsonc::bool($end ? 1 : 0), open => $k, at => util::iso(util::now()))) . "\n", 0600) };
+    }
+    return $k;
+}
+
+sub _uncovered {
+    my ($sid, $s) = @_;
+    my ($docs) = docs_for($sid, undef);
+    my (%n, %h);
+    for my $d (@$docs) {
+        next if ($d->{kind} // '') eq 'handoff' || !defined $d->{path};
+        my ($sha, $fm) = eval { copies::copy_sha($d->{path}) };
+        if (ref $fm eq 'HASH' && %$fm) {
+            $n{ $fm->{nonce} } = 1 if defined $fm->{nonce} && !ref $fm->{nonce} && length $fm->{nonce};
+            $h{$sha} = 1 if defined $sha;
+            next;
+        }
+        my $raw = util::read_file($d->{path}) // next;
+        my $x = detect::scan($raw);
+        $n{ $x->{nonce} } = 1 if defined $x->{nonce};
+        $h{ sha::hex256($x->{normalized}) } = 1 if defined $x->{normalized};
+    }
+    return scalar grep { !((defined $_->{n} && $n{ $_->{n} }) || (defined $_->{h} && $h{ $_->{h} })) } @$s;
 }
 
 # The pins of the sessions a document list imports from (the nearest parent's first).
@@ -2467,7 +2844,12 @@ sub _stash_docs {
     for my $n (@$notes) {
         for my $d (grep { ($_->{kind} // '') eq 'copy' && ($_->{epoch} // 0) >= $n->{epoch} - 2 } @$docs) {
             my ($sha) = copies::copy_sha($d->{path});
-            $held{ $n->{id6} } = 1 if defined $sha && $sha eq $n->{sha};
+            next unless defined $sha && $sha eq $n->{sha};
+            $held{ $n->{id6} } = 1;
+            # (round 20, P5; lane B's S3-01: a copy saved after its compaction holds that compaction's summary, so it
+            # belongs to the session's history from the compaction on: `cepoch`, the noted time, is what a fork's cut
+            # and a linked session's cut read, so a fork made between the compaction and the copy's save keeps it)
+            $d->{cepoch} = $n->{epoch} if $n->{epoch} < ($d->{cepoch} // $d->{epoch} // 0);
         }
         next if $held{ $n->{id6} };
         my $p = "$w/$sid/pending/$n->{id6}.post.md";
@@ -2585,14 +2967,23 @@ sub unread_since {
     my ($sid, $tp) = @_;
     my $c = checked($sid) or return 1;
     return 1 unless defined $tp && $c->{tp} eq (util::text($tp) // '');
+    return inputs_after($tp, $c->{size});
+}
+
+# inputs_after(transcript path (bytes), size) -> 0 when no row of that transcript after size can be an owner input, else 1
+# (no such file, a shorter or rewritten file, a tail past $SINCE_MAX, a line that does not decode): unread_since's test
+# for a check whose size is kept elsewhere (VERDICT-20 rule 2: the check that backed a /clear link, rulingspages::linked).
+sub inputs_after {
+    my ($tp, $from) = @_;
+    return 1 unless defined $tp && defined $from && $from =~ /\A[0-9]+\z/;
     my $size = -s $tp;
-    return 1 unless defined $size && $size >= $c->{size};
-    return 0 if $size == $c->{size};
-    return 1 if $size - $c->{size} > $SINCE_MAX;
+    return 1 unless defined $size && $size >= $from;
+    return 0 if $size == $from;
+    return 1 if $size - $from > $SINCE_MAX;
     open(my $fh, '<:raw', $tp) or return 1;
     my $prev = '';
-    if ($c->{size} > 0) { seek($fh, $c->{size} - 1, 0) or return 1; read($fh, $prev, 1) }
-    return 1 if $c->{size} > 0 && $prev ne "\n";
+    if ($from > 0) { seek($fh, $from - 1, 0) or return 1; read($fh, $prev, 1) }
+    return 1 if $from > 0 && $prev ne "\n";
     # (rows appended while it reads are read too, up to the same bound)
     my $read = 0;
     while (my $line = <$fh>) {
@@ -2652,21 +3043,28 @@ sub _write_pins {
     my ($sid, $pins, $tsize) = @_;
     my $p = pins_path() // return;
     my @l = map { my $x = $pins->{$_}; jsonc::obj(id => $x->{id}, q => $x->{q}, prov => $x->{prov}, at => $x->{at}, checked => $x->{checked},
-                                                  (defined $x->{last} ? (last => $x->{last}) : ()), (defined $x->{kl} ? (kl => $x->{kl}) : ()),
+                                                  (defined $x->{last} ? (last => $x->{last}) : ()), (defined $x->{lo} ? (lo => $x->{lo}, (defined $x->{lof} ? (lof => $x->{lof}) : ())) : ()), (defined $x->{kl} ? (kl => $x->{kl}, (defined $x->{klf} ? (klf => $x->{klf}) : ())) : ()),
                                                   (defined $x->{qa} ? (qa => $x->{qa}) : ()), (defined $x->{qo} ? (qo => $x->{qo}) : ()),
                                                   (defined $x->{ctx} ? (ctx => $x->{ctx}) : ()), ($x->{nb} ? (nb => jsonc::true()) : ()),
                                                   ($x->{pm} ? (pm => jsonc::true()) : ()), ($x->{lf} ? (lf => jsonc::true()) : ()),
                                                   (defined $x->{aq} ? (aq => $x->{aq}) : ()),
                                                   # verdict 8 rule 1: the unit of record, as a hash and the row's offset (no text)
-                                                  (defined $x->{us} ? (us => $x->{us}, (defined $x->{uo} ? (uo => 0 + $x->{uo}) : ())) : ())) }
+                                                  (defined $x->{us} ? (us => $x->{us}, (defined $x->{uo} ? (uo => 0 + $x->{uo}) : ())) : ()),
+                                                  # (VERDICT-21 rule 2: an exact unit typed in another form, as a hash and the offset)
+                                                  (!defined $x->{us} && defined $x->{ue} ? (ue => $x->{ue}, (defined $x->{uo} ? (uo => 0 + $x->{uo}) : ())) : ()),
+                                                  # (VERDICT-22 rule 1: the typed unit of record holds a question mark)
+                                                  ($x->{uq} ? (uq => jsonc::true()) : ())) }
             sort keys %$pins;
     # tsize: the transcript's size at the check (verdict 7 rule 2: a grown transcript rechecks the pins)
     util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, sid => $sid, (defined $tsize ? (tsize => 0 + $tsize) : ()), pins => \@l)) . "\n", 0600);
 }
 
-# _pins_tsize() -> the transcript size pins.json was last checked at, or undef.
+# _pins_tsize([sid]) -> the transcript size pins.json (this session's, or sid's) was last checked at, or undef.
 sub _pins_tsize {
-    my $p = pins_path() // return undef;
+    my ($of) = @_;
+    my $w = defined $of ? rc::watch() : undef;
+    return undef if defined $of && (!defined $w || !real_sid($of));
+    my $p = (defined $of ? "$w/$of/rulings/pins.json" : pins_path()) // return undef;
     my $raw = util::read_file($p) // return undef;
     my $j = eval { jsonc::decode($raw) };
     return ref $j eq 'HASH' && defined $j->{tsize} && !ref $j->{tsize} && $j->{tsize} =~ /\A[0-9]+\z/ ? 0 + $j->{tsize} : undef;
@@ -2690,19 +3088,22 @@ sub _digests {
 
 sub _key {
     my ($dig, $pins) = @_;
-    # the marks nb, pm and lf by truth: a pin check just made holds 1, the same pin read back from pins.json a JSON
-    # true, and both must give one key, so the index check caches matches the next reader's.
+    # the marks nb, pm, uq and lf by truth: a pin check just made holds 1, the same pin read back from pins.json a
+    # JSON true, and both must give one key, so the index check caches matches the next reader's.
     # Every pin field the fold or a reader of the index reads is in the key, so a check that changes only one of them
     # builds the index anew (RL-128c): kl, the keep time (verdict 9 rule 3), is the time an older successor must beat
     # to replace the row, and a typing that holds the row's words inside a longer unit moves it alone, `at` and `last`
-    # unchanged; lf (VERDICT-14 rule 2) marks a row read as another session's, which covers no input in the unfiled
-    # count (rulingshealth::unfiled reads it from the index rows), and the transcript's growth alone can set it; qo,
-    # the order an asked answer was checked against, is copied to the row the unfiled count reads too. Only checked
-    # (when the pin was checked) stays out: the fold never reads it.
+    # unchanged; klf, lo and lof are that typing's form and the order time with its form; ue is an exact unit typed in
+    # another form, uq marks a typed unit of record that holds a question mark; lf (VERDICT-14 rule 2) marks a row read
+    # as another session's, which covers no input in the unfiled count (rulingshealth::unfiled reads it from the index
+    # rows), and the transcript's growth alone can set it; qo, the order an asked answer was checked against, is copied
+    # to the row the unfiled count reads too. Only checked (when the pin was checked) stays out: the fold never reads
+    # it.
     my $s = join "\n", (map { "$_->{path}\t$_->{sha}" } sort { $a->{path} cmp $b->{path} } @$dig),
                        map { my $p = $pins->{$_};
                              join "\t", (map { $_ // '' } @$p{qw(id q prov qa at last ctx)}), ($p->{nb} ? 1 : ''), ($p->{pm} ? 1 : ''),
-                                        (map { $_ // '' } @$p{qw(aq us uo kl qo)}), ($p->{lf} ? 1 : '') } sort keys %$pins;
+                                        (map { $_ // '' } @$p{qw(aq us uo ue lo lof kl klf qo)}), ($p->{uq} ? 1 : ''),
+                                        ($p->{lf} ? 1 : '') } sort keys %$pins;
     return sha::hex256($s);
 }
 
@@ -2797,10 +3198,11 @@ sub _cache_obj {
                    lsha => (defined $r->{text} ? _lsha($r->{text}) : undef), first_seen => $r->{first_seen}, q => $r->{q},
                    state => $r->{state}, by => $r->{by}, part_by => $r->{part_by} || [], drift => $r->{drift} // 0,
                    drift_docs => $r->{drift_docs} || [], prov => $r->{prov}, at => $r->{at}, checked_doc => $r->{checked_doc},
-                   approval => jsonc::bool($r->{approval}), said => $r->{said}, tag => jsonc::bool($r->{tag}),
-                   oc => jsonc::bool($r->{oc}), qa => $r->{qa}, last => $r->{last}, ($r->{nb} ? (nb => jsonc::true()) : ()),
+                   approval => jsonc::bool($r->{approval}), said => $r->{said}, (defined $r->{msaid} ? (msaid => $r->{msaid}) : ()), tag => jsonc::bool($r->{tag}),
+                   oc => jsonc::bool($r->{oc}), qa => $r->{qa}, last => $r->{last}, (defined $r->{kl} ? (kl => $r->{kl}, (defined $r->{klf} ? (klf => $r->{klf}) : ())) : ()), (defined $r->{lo} ? (lo => $r->{lo}, (defined $r->{lof} ? (lof => $r->{lof}) : ())) : ()), ($r->{nb} ? (nb => jsonc::true()) : ()),
                    ($r->{pm} ? (pm => jsonc::true()) : ()), ($r->{lf} ? (lf => jsonc::true()) : ()), (defined $r->{aq} ? (aq => $r->{aq}) : ()),
-                   (defined $r->{us} ? (us => $r->{us}, uo => $r->{uo}) : ()), (defined $r->{qo} ? (qo => $r->{qo}) : ()),
+                   (defined $r->{us} ? (us => $r->{us}, uo => $r->{uo}) : defined $r->{ue} ? (ue => $r->{ue}, uo => $r->{uo}) : ()),
+                   (defined $r->{qo} ? (qo => $r->{qo}) : ()), ($r->{uq} ? (uq => jsonc::true()) : ()),
                    rev => _ref_obj($r->{rev}), qref => _ref_obj($r->{qref}))
     } @{ $ix->{rows} || [] };
     return jsonc::obj(v => $V, sid => $ix->{sid}, built_at => $ix->{built_at}, key => $ix->{key}, newest => $ix->{newest},
@@ -3254,13 +3656,7 @@ sub _units {
     my (@ul, %useen);
     my $add = sub {
         my ($x, $tier) = @_;
-        # (verdict 12 rule 2: the list marker the tier test reads past too, lm_strip)
-        my $w = lm_strip($x);
-        $w =~ s/\A\s*(?:>\s*)+//;
-        # (a quote mark around the whole unit is no word of it)
-        $w =~ s/\A\s*["\x{201c}\x{201e}\x{ab}]\s*([^"\x{201c}\x{201d}\x{ab}\x{bb}]+?)\s*["\x{201d}\x{bb}]\s*([.!]?)\s*\z/$1$2/;
-        $w =~ s/\s+/ /g;
-        $w =~ s/\A | \z//g;
+        my $w = _unit_text($x);
         my $f = fold($w);
         return unless length $f;
         return if $partial{$f} || $ledf{$f};
@@ -3298,6 +3694,19 @@ sub _units {
     return (\%u, fold(join "\n", @keep), \%p, fold(join "\n", @$pasted, @back),
             { sents => \@info, under => $under || [], alone => _open_strip(fold($t)), all => _all_sents($t), units => \@ul,
               wf => fold($whole), u0 => \%u0 });
+}
+
+# _unit_text(text) -> a unit's words as typed, as _units keeps them: past its list marker (verdict 12 rule 2, the one the
+# tier test reads past too, lm_strip) and `>` marks, a quote mark around the whole unit set aside (no word of it), spacing
+# folded
+sub _unit_text {
+    my ($x) = @_;
+    my $w = lm_strip($x);
+    $w =~ s/\A\s*(?:>\s*)+//;
+    $w =~ s/\A\s*["\x{201c}\x{201e}\x{ab}]\s*([^"\x{201c}\x{201d}\x{ab}\x{bb}]+?)\s*["\x{201d}\x{bb}]\s*([.!]?)\s*\z/$1$2/;
+    $w =~ s/\s+/ /g;
+    $w =~ s/\A | \z//g;
+    return $w;
 }
 
 # _occ(info of a message, quote index entry) -> how many times the quote's words stand in the whole message
@@ -3385,7 +3794,8 @@ sub _unit_texts {
 # else the row with its pinned time); the unit's hash (`us`) must match. In memory only: no text is kept.
 sub words_of_record {
     my ($ix, $tpath) = @_;
-    my @need = grep { $_->{oc} && defined $_->{us} && !defined $_->{uw} } @{ ref $ix eq 'HASH' ? $ix->{rows} || [] : [] };
+    # (VERDICT-21 rule 2: and a row whose exact unit the owner typed in another form, `ue`, read back the same way)
+    my @need = grep { $_->{oc} && (defined $_->{us} || defined $_->{ue}) && !defined $_->{uw} } @{ ref $ix eq 'HASH' ? $ix->{rows} || [] : [] };
     return 0 unless @need && defined $tpath && -f $tpath && -r _;
     open(my $fh, '<:raw', $tpath) or return 0;
     my $n = 0;
@@ -3396,7 +3806,7 @@ sub words_of_record {
         for my $t (_unit_texts($j)) {
             my (undef, undef, undef, undef, $info) = _units($t);
             for my $x (@{ $info->{units} || [] }) {
-                next unless (qsha($x->{t}) // '') eq $r->{us};
+                next unless (qsha($x->{t}) // '') eq ($r->{us} // $r->{ue});
                 $r->{uw} = $x->{t};
                 return 1;
             }
@@ -3520,7 +3930,7 @@ sub _qtok { my ($s) = @_; $s = lc _demark($s // ''); $s =~ tr/\x{2018}\x{2019}\x
 # or two runs and no `?`, leave the question unknown (default deny: no span).
 # _q_spans(text) -> [[token…]…]: the token runs a filed question may be.
 sub _q_spans {
-    my ($text, $askref) = @_;
+    my ($text, $askref, $runsref) = @_;
     my @seg;
     my @ls = split /\n/, _chars_of($text // '');
     # (round 12 root ruling: the fences pair as Markdown pairs them, _fences)
@@ -3568,6 +3978,8 @@ sub _q_spans {
     }
     my ($a) = grep { $seg[$_]{k} eq 'ask' } reverse 0 .. $#seg;
     $$askref = defined $a ? 1 : 0 if ref $askref;
+    # (VERDICT-21 rule 3: the option runs too, for the reader of whether any question stands before a typing)
+    $$runsref = scalar @runs if ref $runsref;
     my (@s, @e);
     my $extra = [];
     if (defined $a) {
@@ -3604,6 +4016,76 @@ sub _q_spans {
     my @out;
     for my $x (@s) { for my $y (@e) { push @out, [ map { @{ _qtok($seg[$_]{s}) } } $x .. $y ] } }
     return [ @out, @$extra ];
+}
+# VERDICT-21 rule 3 (P1, P3; R21RV-01): _turn_asks(turn text) -> 1 when a question may stand in the turn before an
+# owner input, as the question reader reads one: a `?` sentence or any option run (one run is the question; two with no
+# `?` leave it unknown, so default deny reads one as standing). Fenced and `>` lines hold none. By form, never by a word.
+# (round 22 lane A, fresh set 1, P1 default deny where the question reader reads no ask: a question mark that ends a
+# phrase, before a space, the line's end, a closing bracket or quote, an emphasis mark or another stop, in any script's
+# form, outside fenced, `>` lines and inline code, stands for a question too: `(which one?)`, `**Which one?!**`, a
+# full-width one. A mark inside a word, a link or code asks nothing: `logs?day=1`, `` `--which?` ``. Characters only, no
+# \p{} class: AT-P-11)
+our $QMARK = "?\x{FF1F}\x{061F}\x{FE56}\x{2047}\x{2048}\x{2049}\x{203D}\x{1367}\x{055E}\x{2E2E}";
+our $QEND = ")\\]}\"'\x{201D}\x{2019}\x{BB}\x{203A}\x{300D}\x{300F}\x{3011}\x{FF09}*_~.,!;:\x{2026}\x{3002}\x{FF01}";
+my $QM_RE = qr/[\Q$QMARK\E](?=\z|\s|[\Q$QMARK$QEND\E])/;
+# VERDICT-22 rule 1 (P1, P5): _typed_q(unit as typed) -> 1 when the owner's typed unit holds a question mark of any form
+# the plugin knows, anywhere in it (code too): only a note's reading, `typed as a question`, that never decides a tier,
+# so a mark read where no question stands errs toward the note
+my $TYPED_Q_RE = qr/[\Q$QMARK\E\x{00BF}\x{037E}\x{2753}\x{2754}]/;
+sub _typed_q { my ($t) = @_; return defined $t && $t =~ $TYPED_Q_RE ? 1 : 0 }
+# VERDICT-22 rule 5 (P1, P3; R22RV-03): _turn_quiet(turn text) -> 1 when the turn since the owner's previous input holds no
+# reply text but a courtesy or assent alone: every sentence of it (split after a `.` or `!` only) the ruled courtesy or
+# assent words whole with at most one closing `.` or `!` (`Ok.`, `Thanks!`, `Got it.`), or none. Default deny, by form:
+# a report, a question in any mark or script, an option list, a word outside those forms keeps `said` where it is.
+sub _turn_quiet {
+    my ($t) = @_;
+    for my $l (split /\n/, _chars_of($t // '')) {
+        for my $s (split /(?<=[.!])\s+/, $l) {
+            next unless $s =~ /\S/;
+            return 0 unless _courtesy_whole($s) && _alone_marks($s);
+        }
+    }
+    return 1;
+}
+# (round 24, the root's ruling on lane A's round-23 open call, P1, P3, default deny: the turn's whole content decides by
+# form, so a turn that holds other rows than reply text is no courtesy turn, whatever its text.) _turn_other(row) -> 1 for
+# a row of the turn that is no reply text: any sidechain row, a meta row, a user row holding a tool result, an assistant
+# row holding any block that is no text (a tool call, a thinking part, an unknown block). An attachment, system or
+# progress row is Claude Code's record (a hook's output, a notice), no content of the reply. $TURN_OTHER_RE finds the
+# lines worth decoding for it: by form only, a line it misses holds none of those forms.
+our $TURN_OTHER_RE = qr/"(?:isSidechain|isMeta)"\s*:\s*true|"tool_use_id"|"type"\s*:\s*"(?!(?:text|assistant|user|message)")/;
+sub _turn_other {
+    my ($j) = @_;
+    return 1 unless ref $j eq 'HASH';
+    return 1 if $j->{isSidechain};
+    my $t = $j->{type} // '';
+    return 0 unless $t eq 'user' || $t eq 'assistant';
+    return 1 if $t eq 'user' && $j->{isMeta};
+    my $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
+    return 0 unless ref $c eq 'ARRAY';
+    for my $b (@$c) {
+        return 1 unless ref $b eq 'HASH';
+        my $bt = $b->{type} // '';
+        return 1 if $t eq 'user' ? $bt eq 'tool_result' : $bt ne 'text';
+    }
+    return 0;
+}
+# _tq_form(tq) -> the form a kept `said` time's note names: `p` after a reply that is more than a courtesy (rule 5), else
+# `q` (a question, a dialog or plan, a cut turn, another session's row: the note's older form)
+sub _tq_form { my ($tq) = @_; return ($tq // q{}) eq q{p} ? q{p} : q{q} }
+sub _turn_asks {
+    my ($t) = @_;
+    my ($ask, $runs) = (0, 0);
+    my $sp = _q_spans($t // '', \$ask, \$runs);
+    return 1 if $ask || $runs || @$sp;
+    my @ls = split /\n/, _chars_of($t // '');
+    my ($fm) = _fences(\@ls);
+    for my $i (0 .. $#ls) {
+        next if $fm->{$i} || $ls[$i] =~ /\A\s*>/;
+        (my $l = $ls[$i]) =~ s/(`+).*?\1//g;
+        return 1 if $l =~ $QM_RE;
+    }
+    return 0;
 }
 sub _asked {
     my ($qt, $text, $dialog, $qn) = @_;
@@ -3730,19 +4212,33 @@ sub check_quotes {
           # verdict 8 rule 4: answer-like words (an assent, a pick, a short value) are the same order only with
           # the question they answer (self-attack set 2: so are any words filed as the answer to a question,
           # `the first one`, `both`: the order is the words and the question)
-          al => ($ap || $qt || _bare($x->{q}) || _chatter($x->{q} // '')) ? 1 : 0 }
+          al => ($ap || $qt || _bare($x->{q}) || _chatter($x->{q} // '')) ? 1 : 0,
+          # (VERDICT-21 rule 2: the filed words as a unit keeps them, to tell an exact unit typed in another form)
+          w => _unit_text(_demark($x->{q} // '')) }
     } @$quotes;
     my $need_q = grep { $_->{qt} } @q;
     # $exact->(unit set, info, i): the quote's words are a whole unit of the input (self-attack set 1: for words filed as
     # an answer, with their question, only with no listed opener or take-back marker set aside, since that is the answer)
     my $exact = sub { my ($us, $info, $i) = @_; return $us->{ $q[$i]{f} } && (!$q[$i]{qt} || (ref $info eq 'HASH' && ($info->{u0} || {})->{ $q[$i]{f} })) ? 1 : 0 };
+    # VERDICT-21 rule 2 (P1, P3; R21RV-02): $exu->(info, i) -> {ue => the unit's hash} when the exact unit that holds the
+    # filed words was typed in another form than them (the forms fold sets aside: letter case, quote style, spacing, end
+    # dots or marks), else undef: the unit's typed text is then its words of record, read back at render (no text kept).
+    # By the unit's characters against the filed words', never by a word.
+    my $exu = sub {
+        my ($info, $i) = @_;
+        my ($x) = grep { $_->{f} eq $q[$i]{f} } @{ ref $info eq 'HASH' ? $info->{units} || [] : [] };
+        return $x && $x->{t} ne $q[$i]{w} ? { ue => qsha($x->{t}) } : undef;
+    };
+    # ($exn->(unit, i): the same for a unit _unit_of found exact, the filed words whole in a quoted or pasted line)
+    my $exn = sub { my ($x, $i) = @_; return $x && $x->{exact} && $x->{t} ne $q[$i]{w} ? { ue => qsha($x->{t}) } : undef };
     my @res = map { { prov => 'not_found', rk => 0 } } @q;
     # verdict 7 rule 1: `pasted` (words in a pasted, quoted or taken-back line of an owner input) leaves the
     # check as the owner's (or the dialog's) words with the mark `pm`: the tier adds a mark, never a weaker
     # state. Verdict 8 rule 1: words found inside a whole unit of an owner input (a sentence, line or list
     # item, else the message) pin that unit (`cut`: its hash `us`, the row's offset `uo`), never the cut;
     # there is no fragment tier. At one tier the typing that holds the words whole ranks first.
-    my %rank = (not_found => 0, relayed => 1, pasted => 3, dialog => 4, owner => 5);
+    # (VERDICT-24 rule 2: `other`, words found only in another session's row, ranks above a relay and below the owner's)
+    my %rank = (not_found => 0, relayed => 1, other => 2, pasted => 3, dialog => 4, owner => 5);
     # ctx (verdict 4 rule 5): for the owner's words, `plain` when a message that holds them is a plain
     # order (no condition or other lead before their line, no question and no take-back or hedge in
     # the rest of the message), else `qualified`; a dialog answer is plain
@@ -3781,10 +4277,22 @@ sub check_quotes {
         # marks, a marked row such as a slash command's arguments) never moves `said`: only the old words whole at the
         # owner's own tier do; it still keeps the row newer than an older successor
         my $said_ok = $p ne 'pasted' || !$cur->{rk} ? 1 : 0;
+        # VERDICT-21 rule 3 (P1, P3; R21RV-01): `said` moves only to a later typing whose checked facts match the row's, both
+        # ways: a row that is no answer has no question, so a later typing with a question before it (`tq`: the turn asks
+        # or lists options, is cut, holds another session's reply or this session's dialog; a dialog pick; a rejection's
+        # reason, which answers Claude Code's permission prompt) is its own input, counted as before, and the row keeps its
+        # own time (an answer-like row never moves: verdict 10 rule 2). It still keeps the row newer than an older successor.
+        # By the typing's position and form, never by a word.
+        # The row's order time (`lo`, read by _epoch: which row is newer, the retired values, the pages' order) keeps the
+        # reading it had, so only the printed time changes.
+        my $said_ok0 = $said_ok;
+        $said_ok = 0 if $cur->{rk} && $x->{tq};
         if ($rank{$p} >= $rank{pasted} && defined $ts && ($kp || $rk > $cur->{rk})) {
             my $e = util::parse_iso($ts);
             if (defined $e && $said_ok && ($same || $rk > $cur->{rk}) && (!defined $cur->{oe} || $e > $cur->{oe})) { $cur->{oe} = $e; $cur->{olast} = $ts }
-            if (defined $e && (!defined $cur->{ke} || $e > $cur->{ke})) { $cur->{ke} = $e; $cur->{klast} = $ts }
+            # (R22A-02: with the typing's form, `q` for one with a question before it, so the line can show it)
+            if (defined $e && $said_ok0 && ($same || $rk > $cur->{rk}) && (!defined $cur->{loe} || $e > $cur->{loe})) { $cur->{loe} = $e; $cur->{lolast} = $ts; $cur->{loef} = $said_ok ? undef : _tq_form($x->{tq}) }
+            if (defined $e && (!defined $cur->{ke} || $e > $cur->{ke})) { $cur->{ke} = $e; $cur->{klast} = $ts; $cur->{kef} = q{m} }
             # (verdict 6 rule 2's keep direction: a later typing that holds the words with more around them qualifies
             # them, so such a row replaces nothing)
             $cur->{ctx} = 'qualified' if !$same && $cur->{rk} && defined $cur->{ctx} && ($cur->{prov} // '') =~ /\A(?:owner|dialog|pasted)\z/;
@@ -3809,16 +4317,18 @@ sub check_quotes {
         # a newer message of the owner wins; the older unit stays counted)
         if ($rk > $cur->{rk} || ($cut && !$same && $rk == $cur->{rk})) {
             my $keep = $cur->{rk} && !$q[$i]{al} && !$cut && !defined $cur->{us} ? $cur->{st} : undef;
-            $res[$i] = { prov => $p, at => $ts, last => $ts, rk => $rk, oe => $cur->{oe}, olast => $cur->{olast}, ke => $cur->{ke}, klast => $cur->{klast}, st => ($st || $keep ? 1 : undef),
+            $res[$i] = { prov => $p, at => $ts, last => $ts, rk => $rk, oe => $cur->{oe}, olast => $cur->{olast}, loe => $cur->{loe}, lolast => $cur->{lolast}, loef => $cur->{loef}, lol => $ts, ke => $cur->{ke}, klast => $cur->{klast}, kef => $cur->{kef}, st => ($st || $keep ? 1 : undef),
                          ($p eq 'pasted' ? (psrc => $x->{src} // 'owner') : ()), ($lfrow && $p ne 'relayed' ? (lf => 1) : ()),
                          ($q[$i]{qt} && $rank{$p} >= $rank{pasted} ? (qa => ($asked ? 'asked' : 'unasked'), ($asked && defined $x->{qo} ? (qo => $x->{qo}) : ())) : ()),
-                         ($cut ? (us => $cut->{us}, uo => $x->{uo}) : ()),
+                         ($cut ? (us => $cut->{us}, uo => $x->{uo}) : $x->{ex} ? (ue => $x->{ex}{ue}, uo => $x->{uo}) : ()),
+                         (_typed_q($x->{ut}) ? (uq => 1) : ()),
                          (defined $ctx ? (ctx => ($cut ? 'qualified' : $ctx)) : ()) };
             return 1;
         }
         return 0 unless $same;
         if ($rk == $cur->{rk}) {
             $cur->{last} = $ts if defined $ts && $said_ok;
+            ($cur->{lol}, $cur->{lolf}) = ($ts, $said_ok ? undef : _tq_form($x->{tq})) if defined $ts && $said_ok0;
             # verdict 6 rule 2: a later qualified typing of the same words wins at equal rank
             $cur->{ctx} = 'qualified' if ($ctx // '') eq 'qualified';
         }
@@ -3843,21 +4353,24 @@ sub check_quotes {
             my (undef, undef, undef, undef, $info) = _units(util::text($rt) // '');
             my @uf = map { $_->{f} } @{ $info->{units} || [] };
             my %uh = map { ((qsha($_->{t}) // '') => 1) } @{ $info->{units} || [] };
-            # (verdict 11 rules 1 and 2: only a unit at his own tier, its words whole with no opener aside, re-times)
-            # (round 13 root ruling on R12L-04: another session's reason is no typing of the owner's here, so it never re-times)
-            my @own = $fr ? () : grep { ($_->{tier} // '') eq 'own' } @{ $info->{units} || [] };
-            my %uw = map { ($_->{f} => 1) } @own;
-            my %uho = map { ((qsha($_->{t}) // '') => 1) } @own;
+            # (verdict 9 rule 3, verdict 11 rules 1 and 2: a unit at his own tier, its words whole with no opener aside; the
+            # round 13 root ruling on R12L-04: another session's reason is none. Since VERDICT-21 rule 3 such a unit moves only
+            # the row's order time, `lo`, never the `said` time it prints)
+            my @own = $fr ? () : grep { ($_->{tier} // q{}) eq q{own} } @{ $info->{units} || [] };
+            my %uwo = map { ($_->{f} => 1) } @own;
+            my %uho = map { ((qsha($_->{t}) // q{}) => 1) } @own;
             for my $i (0 .. $#q) {
                 my $cur = $res[$i];
                 next if $q[$i]{al} || ($cur->{prov} // '') !~ /\A(?:owner|dialog|pasted)\z/;
                 # (self-attack set 1: the words whole anywhere in a unit, as a typed restatement keeps, `no — <words>`)
                 next unless defined $cur->{us} ? $uh{ $cur->{us} } : grep { $_ =~ $q[$i]{re} } @uf;
-                if (!defined $cur->{ke} || $e > $cur->{ke}) { $cur->{ke} = $e; $cur->{klast} = $ts }
-                # verdict 9 rule 3 (P3): a reason prints as the row's `said` only when a unit of it is the row's words
-                # whole (its unit of record again, or its words), at his own tier (verdict 11 rule 2); else it only keeps
-                next unless defined $cur->{us} ? $uho{ $cur->{us} } : $uw{ $q[$i]{f} };
-                if (!defined $cur->{oe} || $e > $cur->{oe}) { $cur->{oe} = $e; $cur->{olast} = $ts }
+                if (!defined $cur->{ke} || $e > $cur->{ke}) { $cur->{ke} = $e; $cur->{klast} = $ts; $cur->{kef} = q{r} }
+                # (VERDICT-21 rule 3, P1, P3: a reason answers Claude Code's permission prompt, a question no row holds, so it
+                # never moves the `said` time a row prints, which verdict 9 rule 3 let a unit of it that is the row's words
+                # whole do: it only keeps the row newer than an older successor)
+                next unless defined $cur->{us} ? $uho{ $cur->{us} } : $uwo{ $q[$i]{f} };
+                # (R22A-02: the form `r`, a reason for rejecting a tool call, so the line can show it)
+                if (!defined $cur->{loe} || $e > $cur->{loe}) { $cur->{loe} = $e; $cur->{lolast} = $ts; $cur->{loef} = 'r' }
             }
         }
     };
@@ -3882,6 +4395,12 @@ sub check_quotes {
     # and the count keeps it (rulingshealth::unfiled, `$tfor`). Decided by position, never by a word; a pick in this
     # session's own dialog is tied to that dialog by its tool call id and stays checked against it.
     my $afor = 0;
+    # (VERDICT-21 rule 3: `$tdlg`, the turn since the owner's previous input holds a dialog or a plan of this session's main
+    # thread: a question before his next typing; reset where the turn is)
+    my $tdlg = 0;
+    # (round 24: `$toth`, the turn since the owner's previous input holds a row that is no reply text, _turn_other; reset
+    # where the turn is)
+    my $toth = 0;
     # VERDICT-15 rule 2 (P2; R15L-01, R15L-02): `$wact`, a reply of this session in a successor's next-input window that
     # acts (a tool call, an agent call or a dialog: asst_acts, as the count's `$tact` reads it); read only while a window
     # is open, and reset where the turn is
@@ -3913,12 +4432,16 @@ sub check_quotes {
     my $dlg_reg = sub {
         my ($j) = @_;
         my $c = ref $j->{message} eq 'HASH' ? $j->{message}{content} : undef;
-        return unless ref $c eq 'ARRAY';
+        return 0 unless ref $c eq 'ARRAY';
+        my $k = 0;
         for my $it (@$c) {
             next unless ref $it eq 'HASH' && ($it->{type} // '') eq 'tool_use' && defined $it->{id} && !ref $it->{id};
             my $n = $it->{name} // '';
-            $dlg{ $it->{id} } = 1 if !ref $n && ($n eq "AskUserQuestion" || $n eq "ExitPlanMode");
+            next unless !ref $n && ($n eq "AskUserQuestion" || $n eq "ExitPlanMode");
+            $dlg{ $it->{id} } = 1;
+            $k++;
         }
+        return $k;
     };
     my $dlg_ans = sub {
         my ($j) = @_;
@@ -3936,6 +4459,10 @@ sub check_quotes {
         $lfrow = 0;
         my $isu = index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
         my $isa = index($line, '"assistant"') >= 0;
+        if (!$toth && ($isu || $isa) && $line =~ $TURN_OTHER_RE) {
+            my $oj = eval { jsonc::decode($line) };
+            $toth = 1 if _turn_other($oj);
+        }
         if (!$isu) {
             next unless $isa;
             if ($line =~ /"type"\s*:\s*"assistant"/) {
@@ -3947,8 +4474,9 @@ sub check_quotes {
             my $j = eval { jsonc::decode($line) } or next;
             next unless ($j->{type} // '') eq 'assistant';
             if ($foreign->($line, $off)) { $fturn->($j) unless $j->{isSidechain}; next }
-            $dlg_reg->($j);
+            my $nd = $dlg_reg->($j);
             next if $j->{isSidechain};
+            $tdlg = 1 if $nd;
             transcript::_dialogs_asked($j, \%asked, \@order) if index($line, '"AskUserQuestion"') >= 0;
             next;
         }
@@ -3961,7 +4489,7 @@ sub check_quotes {
         if (($j->{type} // '') eq 'assistant') {
             if ($j->{isSidechain}) { $dlg_reg->($j) if index($line, '"tool_use"') >= 0 && !$foreign->($line, $off); next }
             if ($foreign->($line, $off)) { $fturn->($j); next }
-            $dlg_reg->($j) if index($line, '"tool_use"') >= 0;
+            $tdlg = 1 if index($line, '"tool_use"') >= 0 && $dlg_reg->($j);
             $wact = 1 if @win && !$wact && $wacts->($j);
             asst_push(\@abuf, $j, \$acut);
             transcript::_dialogs_asked($j, \%asked, \@order) if index($line, '"AskUserQuestion"') >= 0;
@@ -4024,13 +4552,19 @@ sub check_quotes {
                     my $asked = !$fq && $q[$i]{qt} && _asked($q[$i]{qt}, $d->{ctx}, 1, $q[$i]{qn});
                     # (self-attack set 2: words that stand twice in the answer pin the unit that holds both)
                     my $one = _occ($info, $q[$i]) <= 1;
+                    # (VERDICT-24 rule 2, round 25 set 1: another session's answer to a dialog is a live row of that
+                    # session too, so words found only there are that session's line, `other`, as its typed rows are)
+                    if ($fr) {
+                        $set->($i, 'other', $j, $asked) if (($exact->($u, $info, $i) || $exact->($pu, $info, $i)) && $one) || _unit_of($info, $q[$i]);
+                        next;
+                    }
                     if (!$exact->($u, $info, $i) || !$one) {
                         # verdict 7 rule 1: a pasted line of an answer keeps the dialog's protection, marked
-                        if ($exact->($pu, $info, $i) && $one) { push @new, $i if $set->($i, 'pasted', $j, $asked, 'qualified', { src => 'dialog', standing => $st, uo => $off, qo => $dqo }) }
+                        if ($exact->($pu, $info, $i) && $one) { push @new, $i if $set->($i, 'pasted', $j, $asked, 'qualified', { src => 'dialog', ut => $d->{text}, standing => $st, uo => $off, qo => $dqo, ex => $exu->($info, $i), tq => 1 }) }
                         # verdict 8 rule 1: words inside a unit of an answer pin that whole unit (a pasted one marked)
                         elsif (my $x = _unit_of($info, $q[$i])) {
-                            push @new, $i if $set->($i, $x->{tier} eq 'own' && !$fr ? 'dialog' : 'pasted', $j, $asked, 'qualified',
-                                                    { src => 'dialog', standing => $st, uo => $off, qo => $dqo, cut => _cut($x) });
+                            push @new, $i if $set->($i, $x->{tier} eq 'own' ? 'dialog' : 'pasted', $j, $asked, 'qualified',
+                                                    { src => 'dialog', ut => $d->{text}, standing => $st, uo => $off, qo => $dqo, cut => _cut($x), ex => $exn->($x, $i), tq => 1 });
                         }
                         next;
                     }
@@ -4041,9 +4575,7 @@ sub check_quotes {
                     # qualifies it whatever its words); notes, free text and a response are read as typed text
                     my $dctx = ($d->{picks} // 1) > 1 || ($d->{kind} // '') eq 'multi' ? 'qualified'
                              : ($d->{kind} // 'label') eq 'label' ? (($d->{noted} || grep { $_ != $d } @ans) ? 'qualified' : 'plain') : undef;
-                    # (R12L-04: another session's answer is at the pasted tier, as its typed rows are)
-                    if ($fr) { push @new, $i if $set->($i, 'pasted', $j, $asked, 'qualified', { src => 'dialog', standing => $st, uo => $off, qo => $dqo }); next }
-                    push @new, $i if $set->($i, 'dialog', $j, $asked, $dctx // _ctx($info, $q[$i]{f}), { standing => $st, uo => $off, qo => $dqo });
+                    push @new, $i if $set->($i, 'dialog', $j, $asked, $dctx // _ctx($info, $q[$i]{f}), { ut => $d->{text}, standing => $st, uo => $off, qo => $dqo, ex => $exu->($info, $i), tq => 1 });
                 }
             }
             @win = @new;
@@ -4169,26 +4701,48 @@ sub check_quotes {
             # verdict 9 rule 2: the whole order the input answers (the turn's text read whole), once per input
             my $tq;
             my $tqo = sub { return undef unless $need_q; $tq //= [ answer_order($actx, $acut, undef, $pin) ]; return $tq->[0] };
+            # (VERDICT-21 rule 3: whether a question may stand before this typing, once per input: a cut turn, another
+            # session's reply or input since his previous input, this session's dialog or plan, or an ask the question reader reads)
+            my $tqa;
+            # (VERDICT-22 rule 5, P1, P3; R22RV-03: default deny on the time: `said` moves only past a turn that holds no reply
+            # text but a courtesy or assent alone, `_turn_quiet`, read by form; any other reply text keeps it too, `p`, so no
+            # question-mark list decides it. The older readings name the note's form, `q`, `after a question`. Round 24: a
+            # turn holding a row that is no reply text, `$toth`, is no courtesy turn either, `p`)
+            my $tqf = sub { $tqa //= ($acut || $afor || $tdlg || _turn_asks($actx)) ? q{q} : ($toth || !_turn_quiet($actx)) ? q{p} : 0 };
             for my $i (0 .. $#q) {
                 next if $q[$i]{f} eq '';
-                my $sti = $q[$i]{ap} ? sub { $standing->() || !$whole->() ? 1 : 0 } : $standing;
                 # (self-attack set 2: words that stand twice in the message pin the unit that holds both)
                 my $one = _occ($info, $q[$i]) <= 1;
+                # VERDICT-24 rule 2 (P1; R24RV-02): words found in a row the session test reads as another session's (a live
+                # row of a relay or a teammate after this session's first own row, or a copied row with other sessions' rows
+                # around it) are that session's line, never the owner's typing, pasted or not: `other`, read as the pages read
+                # a `[from …]` row the check does not find (not checked, no `said`, no owner protection, and it replaces
+                # nothing). Found by the same unit reading as the owner's rows; decided by the row's sessionId form and
+                # position, never by its words
+                # (round 25 lane A, rule 2 set 3: an answer of that session is matched to its question as every answer is,
+                # `$ok`, so a row binds to the typing whose own turn holds its question, VERDICT-12 rule 1, never to an
+                # earlier identical typing of the owner's that answers another question)
+                if ($lfrow) {
+                    my $ok = $q[$i]{qt} && !$afor ? _asked($q[$i]{qt}, $actx, 0, $q[$i]{qn}) : 0;
+                    $set->($i, 'other', $j, $ok) if (($exact->($u, $info, $i) || $exact->($pu, $info, $i)) && $one) || _unit_of($info, $q[$i]);
+                    next;
+                }
+                my $sti = $q[$i]{ap} ? sub { $standing->() || !$whole->() ? 1 : 0 } : $standing;
                 if ($exact->($u, $info, $i) && !$mk && $one) {
                     my $ok = $q[$i]{qt} && !$afor ? _asked($q[$i]{qt}, $actx, 0, $q[$i]{qn}) : 0;
                     # rule 5: a successor's message with another part is no plain order alone
-                    push @win, $i if $set->($i, 'owner', $j, $ok, $other ? 'qualified' : _ctx($info, $q[$i]{f}), { standing => $sti->(), uo => $off, qo => $tqo->() });
+                    push @win, $i if $set->($i, 'owner', $j, $ok, $other ? 'qualified' : _ctx($info, $q[$i]{f}), { ut => $t, standing => $sti->(), uo => $off, qo => $tqo->(), ex => $exu->($info, $i), tq => $tqf->() });
                 } elsif (($exact->($u, $info, $i) || $exact->($pu, $info, $i)) && $one) {
                     # verdict 7 rule 1: a pasted, quoted or taken-back line (verdict 8 rule 2: or a marked row's):
                     # the owner-row protection, marked, never a plain order; his next input may qualify it too
                     my $ok = $q[$i]{qt} && !$afor ? _asked($q[$i]{qt}, $actx, 0, $q[$i]{qn}) : 0;
-                    push @win, $i if $set->($i, 'pasted', $j, $ok, 'qualified', { standing => $sti->(), uo => $off, qo => $tqo->() });
+                    push @win, $i if $set->($i, 'pasted', $j, $ok, 'qualified', { ut => $t, standing => $sti->(), uo => $off, qo => $tqo->(), ex => $exu->($info, $i), tq => $tqf->() });
                 } elsif (my $x = _unit_of($info, $q[$i])) {
                     # verdict 8 rule 1 (P1, P4): words inside a unit pin that whole unit, never the cut: the owner-row
                     # protection (a pasted unit's or a marked row's with the mark), never a plain order
                     my $ok = $q[$i]{qt} && !$afor ? _asked($q[$i]{qt}, $actx, 0, $q[$i]{qn}) : 0;
                     push @win, $i if $set->($i, $x->{tier} eq 'own' && !$mk ? 'owner' : 'pasted', $j, $ok, 'qualified',
-                                            { standing => $sti->(), uo => $off, qo => $tqo->(), cut => _cut($x) });
+                                            { ut => $t, standing => $sti->(), uo => $off, qo => $tqo->(), cut => _cut($x), ex => $exn->($x, $i), tq => $tqf->() });
                 }
             }
             # (VERDICT-12 rule 1, P2, P3, P5: any input with text, an assent, a courtesy or an emoji alone too, ends the
@@ -4202,11 +4756,17 @@ sub check_quotes {
                 @abuf = ();
                 $acut = 0;
                 $afor = 0;
+                $tdlg = 0;
+                $toth = 0;
                 $wact = 0;
                 $pin = $tin;
             }
             next;
         }
+        # (round 24, the root's ruling on lane A's round-23 open call, P1: a compaction summary row holds the summary
+        # writer's words, the very text being checked, so words found there prove no relay; such a row is no source here,
+        # and a filed line found nowhere else reads `not found in the transcript`, a CJK cut the check never reads whole too)
+        next if ($j->{type} // '') eq 'user' && $j->{isCompactSummary};
         my $raw = defined $t ? $t : transcript::_row_text($j);
         $raw = join("\n", transcript::_text_parts($j->{attachment}{prompt})) if ($j->{type} // '') eq 'attachment' && ref $j->{attachment} eq 'HASH';
         my $ft = fold(_demark(transcript::_chars($raw // '')));
@@ -4228,23 +4788,32 @@ sub check_quotes {
             $r->{last} = $r->{olast} if defined $r->{oe} && $r->{oe} > $le;
             # (verdict 9 rule 3: the keep time, when a typing that holds the words inside a longer unit is later)
             my $le2 = util::parse_iso($r->{last} // '') // 0;
-            $r->{kl} = $r->{klast} if defined $r->{ke} && $r->{ke} > $le2;
+            ($r->{kl}, $r->{klf}) = ($r->{klast}, $r->{kef}) if defined $r->{ke} && $r->{ke} > $le2;
+            # (VERDICT-21 rule 3: the order time, the latest typing that moved `said` before that rule, when later than `said`)
+            my ($lo, $lof) = (grep { defined } map { util::parse_iso($_ // q{}) } $r->{lol}) ? ($r->{lol}, $r->{lolf}) : ();
+            ($lo, $lof) = ($r->{lolast}, $r->{loef}) if defined $r->{loe} && (!defined $lo || $r->{loe} > (util::parse_iso($lo) // 0));
+            # (R22A-02, P5: with that typing's form, `q` or `r`, which the line shows beside `said`)
+            ($r->{lo}, $r->{lof}) = ($lo, $lof) if defined $lo && (util::parse_iso($lo) // 0) > (util::parse_iso($r->{last} // q{}) // 0);
             $r->{aq} = 'standing' if $r->{st};
         } else {
-            delete @$r{qw(us uo)};
+            delete @$r{qw(us ue uo)};
         }
-        delete @$r{qw(rk oe olast ke klast st psrc)};
+        delete @$r{qw(rk oe olast loe lolast loef lol lolf ke klast kef st psrc)};
     }
     return \@res;
 }
 
 # check(sid, bucket, transcript path, write => 1) -> (index, {checked, owner, dialog, fragment,
-# relayed, not_found}): checks the quotes no pin holds yet, writes their pins (with write) and
+# relayed, not_found}, pins): checks the quotes no pin holds yet, writes their pins (with write) and
 # returns the index rebuilt with them (with write, every index it builds is cached). Rows of a
 # transcript that is gone stay unchecked.
+# VERDICT-19 rule 2 (P2, P5; R19DC-01): with `of => 1` it is another session's window check (the session before a /clear
+# the lineage links, rulingspages::linked), run on that session's own transcript from that session's stored pins, as its
+# own check would run: nothing is written (write is ignored), and the pins it read are returned.
 sub check {
     my ($sid, $bucket, $tpath, %a) = @_;
-    my $pins = pins();
+    delete $a{write} if $a{of};
+    my $pins = $a{of} ? pins_of($sid) : pins();
     # with write, a new build is cached here too: a check that pins nothing new returns this index, and its caller
     # (PostCompact) needs no second fold of the same documents to cache it
     my ($ix) = index_for($sid, $bucket, pins => $pins, write => $a{write});
@@ -4255,7 +4824,7 @@ sub check {
     # checked filing and the filing whose question was matched) are read again whenever the transcript
     # grew since the last check (its size is kept, no text)
     my $tsize = defined $tpath && -f $tpath ? -s _ : undef;
-    my $grew = defined $tsize && (_pins_tsize() // -1) != $tsize;
+    my $grew = defined $tsize && (_pins_tsize($a{of} ? $sid : undef) // -1) != $tsize;
     my $nnew = @todo;
     # VERDICT-18 rule 1 (P2; R18L-03): a row this session imports from its parent leaves force only on a window read in
     # this session's own transcript. The index holds the parent's pins (index_for: _import_pins) beside this session's
@@ -4280,7 +4849,7 @@ sub check {
             }
         }
     }
-    return ($ix, \%n) unless @todo;
+    return ($ix, \%n, $pins) unless @todo;
     # the quotes, read back from their documents (no text is kept in the cache)
     my %lines;
     my $docs = docs_for($sid, $bucket);
@@ -4303,16 +4872,16 @@ sub check {
         push @quotes, { q => $q, question => $qq };
         push @keep, $u;
     }
-    my $res = check_quotes($tpath, \@quotes, $sid) or return ($ix, \%n);
+    my $res = check_quotes($tpath, \@quotes, $sid) or return ($ix, \%n, $pins);
     my $now = util::iso(util::now());
-    my %rk = (not_found => 0, relayed => 1, pasted => 2, fragment => 2, dialog => 4, owner => 5);
+    my %rk = (not_found => 0, relayed => 1, other => 1.5, pasted => 2, fragment => 2, dialog => 4, owner => 5);
     for my $i (0 .. $#keep) {
         my ($u, $r) = ($keep[$i], $res->[$i]);
         my $k = "$u->{id}\t$u->{q}";
-        my $new = { id => $u->{id}, q => $u->{q}, prov => $r->{prov}, at => $r->{at}, last => $r->{last}, (defined $r->{kl} ? (kl => $r->{kl}) : ()),
+        my $new = { id => $u->{id}, q => $u->{q}, prov => $r->{prov}, at => $r->{at}, last => $r->{last}, (defined $r->{lo} ? (lo => $r->{lo}, (defined $r->{lof} ? (lof => $r->{lof}) : ())) : ()), (defined $r->{kl} ? (kl => $r->{kl}, (defined $r->{klf} ? (klf => $r->{klf}) : ())) : ()),
                     qa => $r->{qa}, ctx => $r->{ctx}, (defined $r->{qo} ? (qo => $r->{qo}) : ()),
                     ($r->{nb} ? (nb => 1) : ()), ($r->{pm} ? (pm => 1) : ()), ($r->{lf} ? (lf => 1) : ()), (defined $r->{aq} ? (aq => $r->{aq}) : ()),
-                    (defined $r->{us} ? (us => $r->{us}, uo => $r->{uo}) : ()), checked => $now };
+                    (defined $r->{us} ? (us => $r->{us}, uo => $r->{uo}) : defined $r->{ue} ? (ue => $r->{ue}, uo => $r->{uo}) : ()), ($r->{uq} ? (uq => 1) : ()), checked => $now };
         if ($u->{re}) {
             # a recheck never lowers a pin: the transcript only grows, so the new reading holds the old
             # one; at least its latest typing, a qualifier, a mark and a standing question stay (an imported pin, read
@@ -4330,8 +4899,10 @@ sub check {
                     && (util::parse_iso($p->{at}) // 9e18) < (util::parse_iso($r->{at} // '') // 9e18)) {
                     # (the unit of record goes with its typing: verdict 8 rule 1)
                     $new->{at} = $p->{at};
-                    delete @$new{qw(us uo)};
+                    delete @$new{qw(us ue uo uq)};
                     @$new{qw(us uo)} = @$p{qw(us uo)} if defined $p->{us};
+                    @$new{qw(ue uo)} = @$p{qw(ue uo)} if !defined $p->{us} && defined $p->{ue};
+                    $new->{uq} = 1 if $p->{uq};
                     # (verdict 9 rule 2: so does the order it was checked against)
                     delete $new->{qo};
                     $new->{qo} = $p->{qo} if defined $p->{qo};
@@ -4346,7 +4917,10 @@ sub check {
             $new->{last} = $p->{last} // $p->{at} if $pl > $nl;
             # (verdict 9 rule 3: the keep time never lowers either)
             my ($pk, $nk) = map { util::parse_iso($_ // '') // 0 } $p->{kl}, $new->{kl} // $new->{last} // $new->{at};
-            $new->{kl} = $p->{kl} if $pk > $nk;
+            @$new{qw(kl klf)} = @$p{qw(kl klf)} if $pk > $nk;
+            # (VERDICT-21 rule 3: nor does the order time)
+            my ($po, $no) = map { util::parse_iso($_ // '') // 0 } $p->{lo}, $new->{lo} // $new->{last} // $new->{at};
+            @$new{qw(lo lof)} = @$p{qw(lo lof)} if $po > $no;
             $pins->{$k} = $new;
             next;
         }
@@ -4356,7 +4930,7 @@ sub check {
     }
     _write_pins($sid, $pins, $tsize) if $a{write};
     my ($ix2) = index_for($sid, $bucket, pins => $pins, write => $a{write});
-    return ($ix2, \%n);
+    return ($ix2, \%n, $pins);
 }
 
 # counts(index) -> the content-free counts `rulings index` prints.
@@ -4375,6 +4949,7 @@ sub counts {
             drift => $ix->{drift} // 0, pairs => scalar @{ $ix->{pairs} || [] }, retired => scalar @{ $ix->{retired} || [] },
             owner => $p{owner} // 0, dialog => $p{dialog} // 0, unchecked => $p{unchecked} // 0,
             relayed => $p{relayed} // 0, not_found => $p{not_found} // 0, fragment => $p{fragment} // 0, pasted => $p{pasted} // 0,
+            other => $p{other} // 0,
             open_q => scalar @{ $ix->{open_q} || [] }, supersede => scalar @{ $ix->{supersede} || [] },
             unverified => scalar(grep { defined $_->{said} } @r), ambiguous => scalar @{ $ix->{ambiguous} || [] });
 }
@@ -4434,7 +5009,8 @@ sub _minute {
 
 # oc_notes(row) -> the notes code adds beside an owner-checked row (P1, P3, rule 8), in order: `only
 # the first quoted words were checked`; `question not checked` (its `answer to` question is not the
-# one the answer followed); `said <minute>` (the pinned owner time: verdict 4 rule 1, always).
+# one the answer followed); `said <minute>` (the pinned owner time: verdict 4 rule 1, always); `typed again <minute> …`
+# (a later typing that keeps the row newer without moving `said`, R22A-02).
 sub oc_notes {
     my ($r) = @_;
     return () unless $r->{oc};
@@ -4445,6 +5021,33 @@ sub oc_notes {
     push @n, 'question not checked' if ($r->{qa} // '') eq 'unasked';
     my $t = $r->{last} // $r->{at};
     push @n, 'said ' . _minute($t) if defined _minute($t);
+    # (R22A-02, P2, P5: VERDICT-21 rule 3 keeps `said` at a typing whose checked facts match the row's; a later typing of
+    # the words whole with a question before it, or as a reason for rejecting a tool call, still makes the row the newer
+    # ruling (`lo`), so the line shows that typing's time and form, checked by code: never a newer ruling read as the older)
+    my $lm = _minute($r->{lo});
+    # (VERDICT-22 rule 5: `p`, after a reply that held more than a courtesy or assent alone)
+    my $lf = $r->{lof} // q{};
+    push @n, "typed again $lm " . ($lf eq 'r' ? 'as a reason for rejecting a tool call' : $lf eq 'p' ? 'after a reply' : 'after a question')
+        if defined $lm && (util::parse_iso($r->{lo}) // 0) > (util::parse_iso($t // q{}) // 0);
+    # (R22A-03, the root's call, by rule 5's default deny: a later typing that holds the words inside a longer or quoted
+    # message, or inside a reason for rejecting a tool call, keeps the row newer, `kl`, without moving `said`; the line
+    # shows it, so the row never reads as older than a replacement it outranks. R23RV-02, the root's long-term option:
+    # the note states the form only, where the words appear, never a restatement, since the longer message may negate them)
+    my $km = _minute($r->{kl});
+    my $ke = util::parse_iso($r->{kl} // q{}) // 0;
+    push @n, 'its words appear inside a later ' . (($r->{klf} // q{}) eq 'r' ? 'reason for rejecting a tool call' : 'message') . " at $km"
+        if defined $km && $ke > (util::parse_iso($t // q{}) // 0) && $ke > (util::parse_iso($r->{lo} // q{}) // 0);
+    push @n, oc_word_notes($r);
+    return @n;
+}
+
+# oc_word_notes(row) -> the notes of oc_notes on the owner's words themselves, whether they stand and whose they are, in
+# its order; the quoted tail prints them beside the words too (round 21, VERDICT-20 rule 1: a line that shows the words
+# carries what the check found of them).
+sub oc_word_notes {
+    my ($r) = @_;
+    return () unless $r->{oc};
+    my @n;
     # residue 1 (the root's ruling): the owner's next message opened with a take-back, a hedge or a
     # qualifier; the row stays in force, never unpinned silently
     # (round 18, the root's call: printed only on a row a `Superseded:` pair names as the successor, `sby`; the
@@ -4453,6 +5056,9 @@ sub oc_notes {
     # verdict 7 rule 1: the words are in a pasted, quoted or taken-back part of his message (a mark only:
     # the row keeps the owner-row protection)
     push @n, 'may be pasted or taken back; unverified' if $r->{pm};
+    # VERDICT-22 rule 1 (P1, P5): the owner's typed unit of record holds a question mark (`uq`, read at the check from the
+    # unit as typed, never from the summary's quote); the row stays a ruling in force, shown in full
+    push @n, 'typed as a question' if $r->{uq};
     return @n;
 }
 
@@ -4473,7 +5079,9 @@ sub oc_model {
     my @p;
     my $first = _model_rest($r, $r->{text}, ($r->{qa} // '') eq 'asked' && !$r->{qref}, $sid8);
     # verdict 8 rule 1: the filed words, where they are only part of the unit of record, are the model's
-    if (defined $r->{us}) {
+    # (VERDICT-21 rule 2: so are the filed words of an exact unit typed in another form, while its typed text is not read
+    # back here: the line then says so, P1)
+    if (defined $r->{us} || (defined $r->{ue} && !defined $r->{uw})) {
         my $fq = qq{"} . (quote_of($r->{text} // '') // '') . qq{"};
         $first = !length $first ? $fq : $first =~ /\A"\x{2026}"/ ? $first =~ s/\A"\x{2026}"/$fq/r : "$fq \x{2014} $first";
     }
@@ -4529,7 +5137,7 @@ sub _stamp_iso {
 # `not found`, `fragment`, `unchecked`), `drift <n>` and `from <sid8>` for another session's row.
 my %PROV_WORDS = (owner => 'owner typed', dialog => 'dialog answer', relayed => 'relayed', not_found => 'not found in the transcript',
                   fragment => 'fragment', unchecked => 'unchecked', no_quote => 'no quoted words',
-                  pasted => "pasted, quoted or taken back in the owner's message");
+                  pasted => "pasted, quoted or taken back in the owner's message", other => "another session's line");
 sub show_lines {
     my ($ix, $ids) = @_;
     my %o = _opts();
@@ -4559,6 +5167,7 @@ sub show_lines {
             push @m, "drift $r->{drift}" if $r->{drift};
             push @m, "from $r->{ns}" if defined $r->{ns};
             push @m, oc_model($r, $sid8) // () if $r->{oc};
+            push @m, "model says: $r->{msaid}; unverified" if !$r->{oc} && defined $r->{msaid};
             push @out, "  \x{b7} " . join(" \x{b7} ", @m) if @m;
         } elsif (my $qr = $q{$id}) {
             push @out, $qr->{text};
@@ -4570,6 +5179,37 @@ sub show_lines {
     return (\@out, \@missing);
 }
 
+# VERDICT-19 rule 2 (P2, P5; R19DC-01): `show`'s window check. Its share (RULINGS_SHOW_CHECK_MS; test seam, STORE_TEST_MODE
+# only: STORE_TEST_RULINGS_SHOW_MS), the transcript it reads (the one the session's last finished check read, else the
+# session's own as gsd::transcript_path finds it from the working folder) and the line that heads the rows when no check
+# read every input (by form: the check is older than an input row, or none could run).
+our $SHOW_CHECK_MS = 3000;
+sub show_check_ms {
+    my $t = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_SHOW_MS} // '') : '';
+    return $t =~ /\A[0-9]{1,5}\z/ ? 0 + $t : $SHOW_CHECK_MS;
+}
+sub show_transcript {
+    my ($sid, $cwd) = @_;
+    my $c = checked($sid);
+    my $t = $c ? util::fsb($c->{tp}) : undef;
+    return $t if defined $t && $t ne '' && -f $t;
+    return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, $cwd // eval { require Cwd; Cwd::getcwd() }) };
+}
+sub show_caveat {
+    my ($s8) = @_;
+    return "The plugin's last check of the owner's inputs in session $s8 is older than its transcript's last row that can be an"
+         . ' input, and no check of them could run now: a row named below as retired, replaced or not in force may be back in'
+         . ' force through an input he gave since that check.';
+}
+# (round 20 lane B, S4-01, P5: a session with a finished check whose transcript the plugin cannot find now: the line says
+# that, in true words; a session with no check and no transcript gets none, since no row of the owner's there left force)
+sub show_caveat_notp {
+    my ($s8) = @_;
+    return "The plugin cannot find the transcript of session $s8 now, so no check of the owner's inputs since its last check"
+         . ' could run: a row named below as retired, replaced or not in force may be back in force through an input he gave'
+         . ' since that check.';
+}
+
 # ---------------------------------------------------------------- the command
 
 # cli(verb, argv…) -> exit code: `rulings show|index|check` (cmd/rulings.pl; cmd/ledger.pl is its
@@ -4578,20 +5218,29 @@ sub cli {
     my ($verb, @argv) = @_;
     die "usage: $CMD show|index|check|filed --sid S [--cwd DIR] [--transcript PATH] [ids | --bucket]\n"
         unless defined $verb && $verb =~ /\A(?:show|index|check|filed)\z/;
-    my ($opt, $rest) = args::parse(\@argv, known => [qw(sid cwd root log-dir transcript)], bools => ['bucket']);
+    my ($opt, $rest) = args::parse(\@argv, known => [qw(sid cwd root log-dir transcript)], bools => [qw(bucket delivered)]);
     die "usage: --bucket goes with show only\n" if $opt->{bucket} && $verb ne 'show';
+    die "usage: --delivered goes with filed only\n" if $opt->{delivered} && $verb ne 'filed';
     if ($verb eq 'filed') {
         # verdict 9 rule 5 (P5): the mod's compaction words read the count here, as the classic PreCompact does
         # (sessions::rulings_unfiled: only a count newer than the transcript's newest compaction). Prints `filed` (a
         # finished check found every owner message filed), `unfiled N`, or `none`; writes nothing.
+        # VERDICT-21 rule 1 (P5; R21DC-02): with --delivered (the mod's compaction words), `filed` also needs this
+        # session's last render of the pages since the newest compaction delivered (rulingspages::delivered, the classic
+        # PreCompact's reader); else `undelivered <why>` (owed, none, missed, older).
         die "usage: --sid is required (this command reads one session's count)\n" if args::no_sid($opt->{sid});
         die "usage: --sid is not a session id\n" unless args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid});
         die "usage: $CMD filed takes no ids\n" if @$rest;
         rc::init(sid => $opt->{sid}, writer => 'helper', flags => settings::flags_from($opt));
         my $tp = defined $opt->{transcript} ? util::fsb($opt->{transcript})
                : undef;
-        my $n = eval { require "sessions.pm"; sessions::rulings_unfiled($opt->{sid}, $tp) };
-        args::out(!defined $n ? 'none' : $n == 0 ? 'filed' : "unfiled $n");
+        my ($n, $ctp) = eval { require "sessions.pm"; sessions::rulings_unfiled($opt->{sid}, $tp) };
+        my $out = !defined $n ? 'none' : $n == 0 ? 'filed' : "unfiled $n";
+        if ($opt->{delivered} && defined $n && $n == 0) {
+            my ($ok, $why) = eval { require "rulingspages.pm"; rulingspages::delivered(defined $tp && -f $tp ? $tp : $ctp) };
+            $out = 'undelivered ' . ($why // 'error') unless $ok;
+        }
+        args::out($out);
         return 0;
     }
     my $sid;
@@ -4612,7 +5261,7 @@ sub cli {
     if ($verb eq 'check') {
         my ($ix, $n) = check($sid, $bk->{path}, util::fsb($opt->{transcript}), write => 1);
         args::out(jsonc::encode(jsonc::obj(index => util::abbrev(cache_path() // ''), docs => $ix->{docs},
-                                           map({ ("checked_$_" => $n->{$_} // 0) } qw(checked owner dialog fragment pasted relayed not_found)),
+                                           map({ ("checked_$_" => $n->{$_} // 0) } qw(checked owner dialog fragment pasted relayed not_found other)),
                                            counts($ix))));
         return 0;
     }
@@ -4635,11 +5284,31 @@ sub cli {
                                            docs => $ix->{docs}, counts($ix))));
         return 0;
     }
-    # verdict 8 rule 1: with --transcript, the whole units of record are read back for the rows that need them
-    words_of_record($ix, util::fsb($opt->{transcript})) if defined $opt->{transcript};
+    # VERDICT-19 rule 2 (P2, P5; R19DC-01): the states show prints rest on a window check that read every row of the session's
+    # transcript that can be an input: its last finished check when none follows it (unread_since), else the same check run
+    # now on that transcript (in memory: show writes nothing); when neither holds (no transcript found, the check did not
+    # finish in its share), a first line says by form that a row named not in force may be back in force (S4-01: with no
+    # transcript found, only when the session has a finished check, in words that say the transcript was not found)
+    my $stp = defined $opt->{transcript} ? util::fsb($opt->{transcript}) : show_transcript($sid, $opt->{cwd});
+    my ($fresh, $cav) = (0, undef);
+    if (defined $stp && -f $stp) {
+        $fresh = !(eval { unread_since($sid, $stp) } // 1) ? 1 : 0;
+        if (!$fresh) {
+            my ($x) = rulingspages::deadline(show_check_ms(), sub { my ($i) = check($sid, $bk->{path}, $stp, write => 0); return $i });
+            ($ix, $fresh) = ($x, 1) if ref $x eq 'HASH';
+        }
+        $cav = show_caveat(substr($sid, 0, 8)) unless $fresh;
+    } elsif (checked($sid)) {
+        $cav = show_caveat_notp(substr($sid, 0, 8));
+    }
+    # verdict 8 rule 1: the whole units of record are read back for the rows that need them (VERDICT-21 rule 2, P1: from
+    # the transcript show reads for its states, --transcript's or the one it finds, so show prints a row's words of record
+    # whenever the pages could; only a transcript it cannot find leaves a row not read back)
+    words_of_record($ix, $stp) if defined $stp && -f $stp;
     my ($ids, $bad) = expand_ids($ix, @$rest);
     die util::to_bytes('usage: not an id: ' . join(' ', @$bad)) . "\n" if @$bad;
     my ($lines, $missing) = show_lines($ix, $ids);
+    args::out($cav) if defined $cav;
     args::out(@$lines);
     args::out('not in the rulings index: ' . join(', ', @$missing)) if @$missing;
     return 0;

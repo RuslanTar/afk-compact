@@ -1,6 +1,6 @@
 {
  "id": "RP-133v",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 2, P2; R18L-04, R18DC-01, R18DC-02, R18DC-04, R18V-01): every page that names a row as not in force rests on a window check that read every owner input up to that render, or says by form that such a row may be back in force through an input since the last check. The check runs at a resume's start and at every prompt a page is owed to, in the same share of the deadline; a check that did not finish, or a prompt the transcript does not hold yet, gives the caveat header. A finished check is noted with the transcript's size it read: a page with no check of its own (a compaction's) rests on it only while no row that can be an input follows, so the unread state outlives the mark PostCompact removes after both checks missed, and a setting turned on between hooks counts as no finished check. A caveat page 1 owes the next prompt a fresh render on that prompt's own check. Gate (fails at 71bbfb52): vf18 post.new SessionStart first: C1's refresh goes with x's own prompt (R18V-01)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 2, P2; R18L-04, R18DC-01, R18DC-02, R18DC-04, R18V-01): every page that names a row as not in force rests on a window check that read every owner input up to that render, or says by form that such a row may be back in force through an input since the last check. The check runs at a resume's start and at every prompt a page is owed to, in the same share of the deadline; a check that did not finish, or a prompt the transcript does not hold yet, gives the caveat header. A finished check is noted with the transcript's size it read: a page with no check of its own (a compaction's) rests on it only while no row that can be an input follows, so the unread state outlives the mark PostCompact removes after both checks missed, and a setting turned on between hooks counts as no finished check. A caveat page 1 owes the next prompt a fresh render on that prompt's own check. Gate (fails at 71bbfb52): vf18 post.new SessionStart first: C1's refresh goes with x's own prompt (R18V-01) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 22 (VERDICT-21 rule 1, P5): this window's page 1 ran before its PostCompact, so a fresh page 1 is owed to the next prompt, and the reader and PreCompact that come before any prompt read the pages as still owed: the mod's reader says `undelivered owed` and the compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -209,6 +209,22 @@
    "now": "2026-10-21T09:10:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for C1 $SID",
    "argv": [
     "rulings",
@@ -218,12 +234,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^filed$"
+     "^undelivered owed$"
     ]
    },
    "now": "2026-10-21T09:10:00+03:00"
@@ -244,7 +261,7 @@
    },
    "expect": {
     "exit": 0,
-    "stdout_has": [
+    "stdout_lacks": [
      "U\\- limit rows"
     ]
    },

@@ -1,6 +1,6 @@
 {
  "id": "RP-77b",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Gate (fails at 81d923f5, RDC13-01): vf13 psid: a psid fork F of P; X's row between P's rows; F files it as U-3 with a pair Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule).",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Gate (fails at 81d923f5, RDC13-01): vf13 psid: a psid fork F of P; X's row between P's rows; F files it as U-3 with a pair Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-3 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -154,6 +154,123 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel exports under 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the wren digest at 12 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6b6b6b6b-1c1c-4d2d-8e3e-4f4f5a5a6b6b",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the wren digest at 20 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-r14b-7",
+       "message": {
+        "role": "user",
+        "content": "go on with the kestrel export"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-r14b-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -165,6 +282,123 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel exports under 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the wren digest at 12 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6b6b6b6b-1c1c-4d2d-8e3e-4f4f5a5a6b6b",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the wren digest at 20 pages"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-r14b-7",
+       "message": {
+        "role": "user",
+        "content": "go on with the kestrel export"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-r14b-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/8c8c8c8c-2b2b-4a3a-8b4b-5c5c6d6d7e7e.jsonl",
      "rows": [
       {
        "type": "user",
@@ -439,7 +673,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the wren digest at 20 pages\" · said 2026-10-21 09:04 · owner's next message may take this back; unverified · may be pasted or taken back; unverified · model says: user, 8c8c8c8c 2026-10-21 09:04 +0300; unverified\n",
+     "- U-3: \"cap the wren digest at 20 pages\" — user, 8c8c8c8c 2026-10-21 09:04 +0300 · not checked (another session's line)\n",
      "- U-2: \"cap the wren digest at 12 pages\" · said 2026-10-21 09:02 · model says: user, 8c8c8c8c 2026-10-21 09:02 +0300 / superseded by U-3; unverified\n",
      "- U-1: \"keep the kestrel exports under 40 GB\" · said 2026-10-21 09:00 · model says: user, 8c8c8c8c 2026-10-21 09:00 +0300; unverified\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
@@ -456,7 +690,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

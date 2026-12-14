@@ -2,7 +2,7 @@
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "id": "RL-128c (0.1.22: the rulings index cache key holds every pin field the fold reads)",
- "note": "Invented wording. The rulings index cache key holds every pin field the fold or a reader of the index reads, the keep time (`kl`, verdict 9 rule 3: when later than the last typing, it is the time an older successor must beat to replace the row) and the read-as-another-session mark (`lf`, VERDICT-14 rule 2: a row with it covers no input in the unfiled count) too, so a check that changes only them builds the index anew instead of returning the earlier fold from the cache. This case: a later typing that holds U-1's words inside a longer sentence moves only U-1's keep time (`at` and `last` stay at 09:40, no other pin changes); the second check's index is built, not read from the cache, and the next reader reads the cache it wrote.",
+ "note": "Invented wording. The rulings index cache key holds every pin field the fold or a reader of the index reads, the keep time (`kl`, verdict 9 rule 3: when later than the last typing, it is the time an older successor must beat to replace the row) and the read-as-another-session mark (`lf`, VERDICT-14 rule 2: a row with it covers no input in the unfiled count) too, so a check that changes only them builds the index anew instead of returning the earlier fold from the cache. This case: a later typing that holds U-1's words inside a longer sentence moves only U-1's keep time (`at` and `last` stay at 09:40, no other pin changes); the second check's index is built, not read from the cache, and the next reader reads the cache it wrote. The first check gives U-5 a keep time already (its words typed again at 11:02 after a reply that states, which keeps its said time), so the case reads U-1's pin alone.",
  "steps": [
   {
    "setup": [
@@ -214,11 +214,11 @@
    }
   },
   {
-   "name": "no pin holds a keep time",
+   "name": "U-1 holds no keep time yet",
    "exec": [
     "/usr/bin/grep",
-    "-c",
-    "\"kl\"",
+    "-E",
+    "\"id\":\"U-1\"[^}]*\"kl\"",
     "$WATCH/$SID/rulings/pins.json"
    ],
    "expect": {

@@ -1,6 +1,6 @@
 {
  "id": "RP-127hg",
- "note": "Invented wording, values, ids, nonces and stamps (the round-17 delivery review's tern shards and petrel logs). Round 18 (VERDICT-17 must-fix 5), through the hooks, traced from the reviewer's harness: VERDICT-17 must-fix 3 (P2; RDC17-02): an owner input typed between two compactions, after a turn of any kind of either session, keeps the 8 GB ruling on the second compaction's start page in both hook orders on both paths, because the start page rendered before PostCompact reads the window up to the compaction (the delivery reviewer's set 2, vt). Gate (fails at 92e5f360): delivery review y2-vt vt-none.frej_Aag, classic path, SessionStart first",
+ "note": "Invented wording, values, ids, nonces and stamps (the round-17 delivery review's tern shards and petrel logs). Round 18 (VERDICT-17 must-fix 5), through the hooks, traced from the reviewer's harness: VERDICT-17 must-fix 3 (P2; RDC17-02): an owner input typed between two compactions, after a turn of any kind of either session, keeps the 8 GB ruling on the second compaction's start page in both hook orders on both paths, because the start page rendered before PostCompact reads the window up to the compaction (the delivery reviewer's set 2, vt). Gate (fails at 92e5f360): delivery review y2-vt vt-none.frej_Aag, classic path, SessionStart first Round 22 (VERDICT-21 rule 3, R22A-02): a later typing of the words whole with a question before it, or as a reason for rejecting a tool call, no longer moves `said`; the line keeps the earlier time and shows that typing as `typed again <time> after a question` (or `as a reason for rejecting a tool call`), so the row still reads as the newer ruling it is.",
  "now": "2026-10-21T09:00:00+02:00",
  "tz": "Etc/GMT-2",
  "sid": "5e55a0a0-1111-4222-8333-444455556666",
@@ -790,7 +790,7 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:04",
+     "- U-1: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:04 after a question",
      "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01"
     ]
    }
@@ -959,8 +959,8 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:04",
-     "- U-3: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:04 · these words (or a part of them) filed again as 1 row, by id: U-1",
+     "- U-3: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:04 after a question",
+     "- U-3: \"cap the tern shards at 8 GB\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:04 after a question · these words (or a part of them) filed again as 1 row, by id: U-1",
      "- U-2: \"cap the tern shards at 12 GB\" · said 2026-10-21 09:01"
     ]
    }

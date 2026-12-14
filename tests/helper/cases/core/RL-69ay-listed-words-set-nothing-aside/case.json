@@ -1,6 +1,6 @@
 {
  "id": "RL-69ay",
- "note": "Invented wording. Verdict 11 rule 1 (P1, P3, P4): nothing is set aside by its words. A row pins its filed words alone only when they are the owner's whole message, apart from marks that carry no words (a list marker, enclosing quote marks, >). A take-back marker, an opener or a label is a unit of the message: a row whose filed words leave out a word shows the whole message, the filed words only as model says, replaces nothing and moves no said. No listed word, present or absent, decides it. This family: a row filed without the take-back marker, opener or label of a one-sentence message, or without a take-back sentence. This case: X1 control: the take-back filed with the order whole.",
+ "note": "Invented wording. Verdict 11 rule 1 (P1, P3, P4): nothing is set aside by its words. A row pins its filed words alone only when they are the owner's whole message, apart from marks that carry no words (a list marker, enclosing quote marks, >). A take-back marker, an opener or a label is a unit of the message: a row whose filed words leave out a word shows the whole message, the filed words only as model says, replaces nothing and moves no said. No listed word, present or absent, decides it. This family: a row filed without the take-back marker, opener or label of a one-sentence message, or without a take-back sentence. This case: X1 control: the take-back filed with the order whole. Round 22 (VERDICT-21 rule 2): the row prints the owner's unit as he typed it, his letter case and end mark, never the summary's form.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -202,7 +202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: \"Cancel\\ this:\\ purge\\ the\\ sorrel\\ caches\\ nightly\" · said [^\\n]*",
+     "^- U\\-7: \"Cancel\\ this:\\ purge\\ the\\ sorrel\\ caches\\ nightly\\.\" · said [^\\n]*",
      "^- U\\-7: [^\\n]*· said 2026-10-21 11:00(?:[^0-9]|$)"
     ],
     "stdout_lacks": [

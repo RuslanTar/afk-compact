@@ -1,6 +1,6 @@
 {
  "id": "RL-87l",
- "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): F1 psid: the parent's own row giving the key twice, another session's id first and the parent's last, then its 7 GB: the parent's 7 GB replaces its 3 GB Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): F1 psid: the parent's own row giving the key twice, another session's id first and the parent's last, then its 7 GB: the parent's 7 GB replaces its 3 GB Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -60,7 +60,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-6: \"keep the auk ledger at 7 GB\" · said 2026-10-21 09:02(?![^\\n]*may be pasted or taken back; unverified)"
+     "^\\- U\\-6: \"keep the auk ledger at 7 GB\" — user, 11111111 2026\\-10\\-21 09:02 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },

@@ -1,6 +1,6 @@
 {
  "id": "RL-67n",
- "note": "Invented wording. Round 11 self-attack set 2 (lane A), against the readings round 11 changed: P1-P5, verdict 10 rules 1 and 4 as the root ruled them. This case: E14 a fence holding a shorter fence, then the order: pasted whole.",
+ "note": "Invented wording. Round 11 self-attack set 2 (lane A), against the readings round 11 changed: P1-P5, verdict 10 rules 1 and 4 as the root ruled them. This case: E14 a fence holding a shorter fence, then the order: pasted whole. Round 22 (VERDICT-21 rule 2): the row prints the owner's unit as he typed it, his letter case and end mark, never the summary's form.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -202,7 +202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: \"purge\\ the\\ plinth\\ cache\" · said",
+     "^- U\\-7: \"Purge\\ the\\ plinth\\ cache\\.\" · said",
      "^- U\\-7: [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
     ],
     "stdout_lacks": [

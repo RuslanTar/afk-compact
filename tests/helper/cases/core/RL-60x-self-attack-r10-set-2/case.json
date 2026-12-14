@@ -1,6 +1,6 @@
 {
  "id": "RL-60x",
- "note": "Invented wording. Round 10 lane A self-attack set 2 against the readings of verdict 9 rules 1, 3 and 4, both directions (owner and pasted, counted and covered, kept and ended); a case that found a success was fixed by tightening the reading, and the residue (a plain lead sentence with no colon over a line; answers to orders with the same ask words, verdict 9 rule 2) stays out of the tracked set. This case: E1 control: the words again with a capital and a bang move said.",
+ "note": "Invented wording. Round 10 lane A self-attack set 2 against the readings of verdict 9 rules 1, 3 and 4, both directions (owner and pasted, counted and covered, kept and ended); a case that found a success was fixed by tightening the reading, and the residue (a plain lead sentence with no colon over a line; answers to orders with the same ask words, verdict 9 rule 2) stays out of the tracked set. This case: E1 control: the words again with a capital and a bang move said. Round 23 (VERDICT-22 rule 5): a retype after a turn that holds reply text other than a courtesy or assent alone no longer moves `said`; the line keeps the earlier time and shows `typed again <time> after a reply` (or `after a question`), the fail-safe cost the root accepted. The steps that read the moved time now read both.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -214,7 +214,7 @@
    }
   },
   {
-   "name": "E1 control: the words again with a capital and a bang move said",
+   "name": "E1 control: the words again with a capital and a bang keep said and show the typing again (rule 5)",
    "argv": [
     "rulings",
     "pages",
@@ -231,7 +231,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-7: \"delete\\ the\\ moss\\ branch\" · said [^\\n]*",
-     "^- U\\-7: [^\\n]*· said 2026-10-21 11:20(?:[^0-9]|$)"
+     "^- U\\-7: [^\\n]*· said 2026-10-21 11:00 · typed again 2026-10-21 11:20 after a reply(?:[^0-9]|$)"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b"

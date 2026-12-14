@@ -1,6 +1,6 @@
 {
  "id": "RP-131au",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Control (passes before the rule too): vf18 frk.rej.own (the control: the own-id copy, its parent not known)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Control (passes before the rule too): vf18 frk.rej.own (the control: the own-id copy, its parent not known) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -213,6 +213,22 @@
    "now": "2026-10-21T09:10:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c/rulings",
+    "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+    "$TMP/p.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for C1 7d7d7d7d",
    "argv": [
     "rulings",
@@ -222,7 +238,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/p.jsonl"
+    "$TMP/p.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
@@ -687,7 +704,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

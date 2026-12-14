@@ -174,7 +174,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t2.jsonl"
+    "$TMP/t2.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

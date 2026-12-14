@@ -1,6 +1,6 @@
 {
  "id": "RL-78v",
- "note": "Invented wording. Round 13 lane A self-attack set 1 against the readings this lane changed (verdict 12 rule 2: one list-marker strip of any kind and depth shared by the unit reading and every tier test; the root's R12L-04 ruling: a row of another session after this session's first own row is not the owner's typing here), both directions, with chained exchanges, several asks, other sessions' rows and the earlier classes. Each expectation is the P1-P5 outcome. This case: S122 another session's yes to this session's standing ask.",
+ "note": "Invented wording. Round 13 lane A self-attack set 1 against the readings this lane changed (verdict 12 rule 2: one list-marker strip of any kind and depth shared by the unit reading and every tier test; the root's R12L-04 ruling: a row of another session after this session's first own row is not the owner's typing here), both directions, with chained exchanges, several asks, other sessions' rows and the earlier classes. Each expectation is the P1-P5 outcome. This case: S122 another session's yes to this session's standing ask. Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-7 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -220,7 +220,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
+     "^\\- U\\-7: \"yes\" \\(answer to \"Should I rotate the teal tokens every week from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 11:01 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b"

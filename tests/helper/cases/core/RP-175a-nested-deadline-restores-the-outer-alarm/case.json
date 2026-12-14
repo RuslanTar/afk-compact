@@ -1,0 +1,18 @@
+{
+ "id": "RP-175a",
+ "note": "Invented values. Round 24 (lane B's round-23 item 4, the root's long-term option; P5: no finished check, no count): one process alarm serves every rulings deadline, so a deadline run inside another (the parent's check inside a render under its hook's deadline) cancelled the outer alarm when it returned, and the outer code ran on to its end, dropped late only then. A nested deadline now ends no later than the one around it and, when it returns, arms the outer alarm again with the time that one has left (at once when none is left), so the outer deadline cuts its code at its time. Gate (fails at 0923d2035, which printed `ran` for the first two forms and `inner ok` for the second): an inner deadline that returns at once, then outer code past the outer's time; an inner deadline longer than the outer's time left. Control: both in time.",
+ "steps": [
+  {
+   "name": "nested deadlines: the outer one still cuts its code at its time",
+   "exec": [
+    "/usr/bin/perl",
+    "-I$PLUGIN/helper/lib",
+    "$CASE/nested.pl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "after: outer deadline, inner ok, cut\nlonger: outer deadline, inner cut, cut\nquick: outer ok, inner ok, cut\n"
+   }
+  }
+ ]
+}

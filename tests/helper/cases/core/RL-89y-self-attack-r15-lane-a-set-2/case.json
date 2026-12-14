@@ -1,6 +1,6 @@
 {
  "id": "RL-89y",
- "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 2 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 2's B233 case, count 1. Control (prints the same before the rules): own ruling at 09:58; an XS statement; the owner retypes it in a fence: said stays 09:58",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 2 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 2's B233 case, count 1. Control (prints the same before the rules): own ruling at 09:58; an XS statement; the owner retypes it in a fence: said stays 09:58 Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -248,7 +248,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"keep the fulmar index under 500 MB\" · said 2026\\-10\\-21 09:58$",
+     "^\\- U\\-5\\: \\\"keep the fulmar index under 500 MB\\\" · said 2026\\-10\\-21 09\\:58 · its words appear inside a later message at 2026\\-10\\-21 10\\:01$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -294,7 +294,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

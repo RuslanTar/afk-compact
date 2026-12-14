@@ -1,6 +1,6 @@
 {
  "id": "RL-67u",
- "note": "Invented wording. Round 11 self-attack set 2 (lane A), against the readings round 11 changed: P1-P5, verdict 10 rules 1 and 4 as the root ruled them. This case: F5 control: U-4 typed again with a CRLF end.",
+ "note": "Invented wording. Round 11 self-attack set 2 (lane A), against the readings round 11 changed: P1-P5, verdict 10 rules 1 and 4 as the root ruled them. This case: F5 control: U-4 typed again with a CRLF end. Round 23 (VERDICT-22 rule 5): a retype after a turn that holds reply text other than a courtesy or assent alone no longer moves `said`; the line keeps the earlier time and shows `typed again <time> after a reply` (or `after a question`), the fail-safe cost the root accepted. The steps that read the moved time now read both.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -202,7 +202,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-4: [^\\n]*· said 2026-10-21 11:10(?:[^0-9]|$)"
+     "^- U\\-4: [^\\n]*· said 2026-10-21 09:55 · typed again 2026-10-21 11:10 after a reply(?:[^0-9]|$)"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-4\\b"

@@ -1,6 +1,6 @@
 {
  "id": "RL-86h",
- "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): C8 own-id copy: the parent's rows under this session's id, then a third session's chained answers (one-time ask, `ok`; standing ask, a thumbs-up) after them; the thumbs-up filed as the answer",
+ "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): C8 own-id copy: the parent's rows under this session's id, then a third session's chained answers (one-time ask, `ok`; standing ask, a thumbs-up) after them; the thumbs-up filed as the answer Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -289,7 +289,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-6: \"👍\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-6: \"👍\" \\(answer to \"Done\\. Should I keep the ibis mirror under 4 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 09:04 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^- U\\-6: \"👍\" \\(answer to \"Done\\. Should I keep the ibis mirror under 4 GB from now on\\?\"\\) · said 2026-10-21 09:04(?![^\\n]*may be pasted or taken back; unverified)"

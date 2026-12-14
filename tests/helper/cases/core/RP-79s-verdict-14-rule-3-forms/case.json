@@ -1,6 +1,6 @@
 {
  "id": "RP-79s",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. VERDICT-14's V21 case, count 2 (1 before the rule). Control (passes before the rule too, named by VERDICT-14 section 7): psid: parent 8 GB; then a NUM12-id row 80 GB and reply; filed as successor",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. VERDICT-14's V21 case, count 2 (1 before the rule). Control (passes before the rule too, named by VERDICT-14 section 7): psid: parent 8 GB; then a NUM12-id row 80 GB and reply; filed as successor Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -28,6 +28,10 @@
     {
      "write": "$TMP/t.jsonl",
      "content": "{\"type\":\"user\",\"sessionId\":\"7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f\",\"timestamp\":\"2026-10-21T08:00:00+03:00\",\"uuid\":\"u-9\",\"message\":{\"role\":\"user\",\"content\":\"cap the stint mirror at 8 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f\",\"timestamp\":\"2026-10-21T08:01:00+03:00\",\"uuid\":\"a-10\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":12,\"timestamp\":\"2026-10-21T08:30:00+03:00\",\"uuid\":\"u-11\",\"message\":{\"role\":\"user\",\"content\":\"cap the stint mirror at 80 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":12,\"timestamp\":\"2026-10-21T08:31:00+03:00\",\"uuid\":\"a-12\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:40:00+03:00\",\"uuid\":\"u-1\",\"message\":{\"role\":\"user\",\"content\":\"keep 30 GB free on the juniper volume\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:41:00+03:00\",\"uuid\":\"a-2\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:45:00+03:00\",\"uuid\":\"u-3\",\"message\":{\"role\":\"user\",\"content\":\"write the bramble notes in short lines\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:46:00+03:00\",\"uuid\":\"a-4\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:50:00+03:00\",\"uuid\":\"u-5\",\"message\":{\"role\":\"user\",\"content\":\"cap the osprey mirror at 6 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:51:00+03:00\",\"uuid\":\"a-6\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:55:00+03:00\",\"uuid\":\"u-7\",\"message\":{\"role\":\"user\",\"content\":\"never purge the marten logs\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:56:00+03:00\",\"uuid\":\"a-8\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T11:00:00+03:00\",\"uuid\":\"u-1\",\"message\":{\"role\":\"user\",\"content\":\"carry on\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T11:01:00+03:00\",\"uuid\":\"a-2\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n"
+    },
+    {
+     "write": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "content": "{\"type\":\"user\",\"sessionId\":\"7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f\",\"timestamp\":\"2026-10-21T08:00:00+03:00\",\"uuid\":\"u-9\",\"message\":{\"role\":\"user\",\"content\":\"cap the stint mirror at 8 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f\",\"timestamp\":\"2026-10-21T08:01:00+03:00\",\"uuid\":\"a-10\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n"
     }
    ]
   },
@@ -66,10 +70,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"cap the stint mirror at 80 GB\" · said 2026\\-10\\-21 08:30 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"cap the stint mirror at 80 GB\" — user, 11111111 2026\\-10\\-21 08:30 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"cap the stint mirror at 8 GB\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(80 GB\\) · U\\-5 \\(8 GB\\): stint, mirror$"
     ]
@@ -103,7 +109,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

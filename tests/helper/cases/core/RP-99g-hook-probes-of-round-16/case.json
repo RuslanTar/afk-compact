@@ -1,6 +1,6 @@
 {
  "id": "RP-99g",
- "note": "Invented wording, values, ids, nonces and stamps. Round 17 (VERDICT-16 must-fix 1, P1, P2, P5; R16L-01): VERDICT-16's hook probe vf16 fb and the round-16 loses-a-ruling reviewer's fb form, through the hooks. In a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, or the successor's own words whole again, may pass; any other input qualifies the window, the words of a filed ruling included. So the owner's take-back after `Ok.`, filed by the summary as its own row, keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows. Control (passes before the rule too): vf16 fbc.psid: the take-back not filed, in a psid fork (the control)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 17 (VERDICT-16 must-fix 1, P1, P2, P5; R16L-01): VERDICT-16's hook probe vf16 fb and the round-16 loses-a-ruling reviewer's fb form, through the hooks. In a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, or the successor's own words whole again, may pass; any other input qualifies the window, the words of a filed ruling included. So the owner's take-back after `Ok.`, filed by the summary as its own row, keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows. Control (passes before the rule too): vf16 fbc.psid: the take-back not filed, in a psid fork (the control) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -126,6 +126,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r17a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r17a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r17a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r17a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r17a-5",
+       "message": {
+        "role": "user",
+        "content": "Return to the earlier amount."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r17a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -137,6 +226,95 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r17a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r17a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r17a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r17a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r17a-5",
+       "message": {
+        "role": "user",
+        "content": "Return to the earlier amount."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r17a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
      "rows": [
       {
        "type": "user",
@@ -388,7 +566,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

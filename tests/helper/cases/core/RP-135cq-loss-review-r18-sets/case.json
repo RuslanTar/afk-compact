@@ -1,6 +1,6 @@
 {
  "id": "RP-135cq",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's m14-quote-line case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). a > quoted line and a question",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's m14-quote-line case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). a > quoted line and a question Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -205,7 +205,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the heron archive at 12 GB is this what the runbook says\\?\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified · model says: \"cap the heron archive at 12 GB\"; unverified$",
+     "^\\- U\\-5\\: \\\"cap the heron archive at 12 GB is this what the runbook says\\?\\\" · said 2026\\-10\\-21 10\\:00 · may be pasted or taken back\\; unverified · typed as a question · model says\\: \\\"cap the heron archive at 12 GB\\\"\\; unverified$",
      "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
@@ -253,7 +253,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-24 (verdict 5 rule 6: a fork's lineage reaches a session whose rows are its own, or the fork counts as one whose parent is not known)",
- "note": "A parent files three rulings and compacts; its page notes its rows as its own. Fork F is Claude Code's own-id copy (parent not known). Fork G copies F before F compacts, keeping F's id: G's page names F and says in one line that a session further back is not known, its note says so, and its PreCompact and resume block keep the 0.1.18 words even with every owner message filed. A chain of noted forks: four sessions back are read (E4 shows the parent's rulings, control); five back is past the depth the plugin reads, so E5 says so in the same line. Fork K, whose copy names the parent, keeps the pages' words (control).",
+ "note": "A parent files three rulings and compacts; its page notes its rows as its own. Fork F is Claude Code's own-id copy (parent not known). Fork G copies F before F compacts, keeping F's id: G's page names F and says in one line that a session further back is not known, its note says so, and its PreCompact and resume block keep the 0.1.18 words even with every owner message filed. A chain of noted forks: four sessions back are read (E4 shows the parent's rulings, control); five back is past the depth the plugin reads, so E5 says so in the same line. Fork K, whose copy names the parent, keeps the pages' words (control). Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -1116,6 +1116,22 @@
     }
    ],
    "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/bbbbbbbb-1111-4222-8333-444444444444/rulings",
+    "bbbbbbbb-1111-4222-8333-444444444444",
+    "$TMP/k.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "fork K: PreCompact has the pages' words (control)",

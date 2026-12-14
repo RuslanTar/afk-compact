@@ -1,6 +1,6 @@
 {
  "id": "RL-64c",
- "note": "Invented wording. Verdict 10 rule 1's cost measure, as the root ruled it: the renderer prints a message once for all rows that share it; a later row whose words of record are a message a row above already printed names that row instead, with its own notes and model says note. This case: SH3 the same message typed twice, one row from each typing.",
+ "note": "Invented wording. Verdict 10 rule 1's cost measure, as the root ruled it: the renderer prints a message once for all rows that share it; a later row whose words of record are a message a row above already printed names that row instead, with its own notes and model says note. This case: SH3 the same message typed twice, one row from each typing. Round 23 (VERDICT-22 rule 5): the second typing follows a turn whose reply (`Noted.`) is no ruled courtesy or assent alone, so `said` stays 11:00 with `typed again 11:10 after a reply`; the summary's own stamp (11:10) then differs from `said` and prints in the model says note, unverified.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -231,7 +231,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-[789]: \"Delete\\ the\\ fern\\ branch\\.\\ Rotate\\ the\\ teal\\ tokens\\.\" · said 2026\\-10\\-21 ",
-     "^\\- U\\-8: \"Delete the fern branch\\. Rotate the teal tokens\\.\" · said 2026\\-10\\-21 11:10 · these words \\(or a part of them\\) filed again as 1 row, by id: U\\-7 · model says: \"rotate the teal tokens\"; unverified$",
+     "^\\- U\\-8: \"Delete the fern branch\\. Rotate the teal tokens\\.\" · said 2026\\-10\\-21 11:00 · typed again 2026\\-10\\-21 11:10 after a reply · these words \\(or a part of them\\) filed again as 1 row, by id: U\\-7 · model says: \"rotate the teal tokens\" — user, 11111111 2026\\-10\\-21 11:10 \\+0300; unverified$",
      "^- U\\-8: [^\\n]*model\\ says:\\ \"rotate\\ the\\ teal\\ tokens\""
     ],
     "stdout_lacks": [

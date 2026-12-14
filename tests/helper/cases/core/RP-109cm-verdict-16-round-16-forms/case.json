@@ -1,6 +1,6 @@
 {
  "id": "RP-109cm",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). VERDICT-16's P08 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): successor, Ok., \"Can we use the original amount?\" filed",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). VERDICT-16's P08 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): successor, Ok., \"Can we use the original amount?\" filed Round 23 (VERDICT-22 rule 1, P1, P2, P5; R22RV-01): no reading of a question in an owner-checked row's words ends it: such a row is a ruling in force, shown in full (with the code note `typed as a question` when the owner's typed unit holds a question mark, read at the check), so it covers its own typing; it still replaces nothing.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -240,7 +240,10 @@
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$",
-     "^Not in force here: 1 more row of this session \\(ended, replaced or not a ruling\\), by id only: U\\-6 \\(`"
+     "^\\- U\\-6: \"Can we use the original amount\\?\" · said 2026\\-10\\-21 10:01 · typed as a question$"
+    ],
+    "stdout_lacks": [
+     "^Not in force here"
     ]
    }
   },
@@ -266,7 +269,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 0
       }
      }
     ]
@@ -282,12 +285,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 1$"
+     "^undelivered none$"
     ]
    }
   },
