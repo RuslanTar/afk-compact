@@ -1,7 +1,7 @@
 {
  "id": "AT-VD-07 (visible defaults: settings show)",
  "owner": "core",
- "note": "0.1.2 visible defaults (spec Behaviour 3): `settings show` is read-only and prints, after a header line naming the settings file and the plugin's options key, every one of the 45 keys in @KEYS order, one line each: `<key> <value> (<source>; default <default>)`, or `<key> <value> (default)` for a default the plugin fills in; a value set equal to its default still names its source (`triggers true (your settings.json; default true)`), while the status block counts it at its default by the value; a path's control characters print as spaces; then the warnings and notes and the line naming settings set and settings reset. Never the ticket pattern's or a list's text. The settings file is not written.",
+ "note": "0.1.2 visible defaults (spec Behaviour 3): `settings show` is read-only and prints, after a header line naming the settings file and the plugin's options key, every one of the 45 keys in @KEYS order, one line each: `<key> <value> (<source>; default <default>)`, or `<key> <value> (default)` for a default the plugin fills in; a value set equal to its default still names its source (`triggers true (your settings.json; default true)`), while the status block counts it at its default by the value; a path's control characters print as spaces; then the warnings and notes and the line naming settings set and settings reset. Never the ticket pattern's or a list's text. The settings file is not written. Verdict 8 section 9: rulings_pages is experimental, default false; with no settings file `settings show` prints `rulings_pages false (default)` and status `rulings pages: off (the default; experimental)`.",
  "now": "2026-10-30T09:00:00+02:00",
  "tz": "Etc/GMT-2",
  "steps": [
@@ -94,7 +94,8 @@
     "exit": 0,
     "stdout_has": [
      "\\Asettings file: ~/\\.claude/settings\\.json \\(none\\) · no plugin options saved$",
-     "^cooldown_ms 30000 \\(default\\)$"
+     "^cooldown_ms 30000 \\(default\\)$",
+     "^rulings_pages false \\(default\\)$"
     ]
    }
   },
@@ -149,7 +150,8 @@
     "stdout_has": [
      "^settings values: 1 not at default, 46 at default$",
      "^  otel_log_path [^\\n]*/ot el\\.log \\(your settings\\.json; default empty\\)$",
-     "^  at default: [^\\n]*triggers=true"
+     "^  at default: [^\\n]*triggers=true",
+     "^rulings pages: off \\(the default; experimental\\)$"
     ],
     "stdout_lacks": [
      "^  triggers ",

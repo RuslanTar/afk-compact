@@ -170,7 +170,7 @@ sub run {
 
     my $last_row = (sort map { $_->{ts} // '' } @$classic)[-1];
     push @out, 'last hook row: ' . ($last_row // 'none');
-    push @out, health_lines($classic, $sid);
+    push @out, rulings_setting_line(), health_lines($classic, $sid);
     push @out, watch_lines($sid);
     args::out(@out);
     return 0;
@@ -316,6 +316,17 @@ sub legacy_lines {
     }
     push @out, '  migrate (user-run, above) lists what it would copy into the new folders; --apply copies; nothing is deleted' if @out && grep { /read-only/ } @out;
     return @out;
+}
+
+# Verdict 8 §9 (off by default): the rulings pages setting is experimental, so status names its state
+# on one line before the health line: `rulings pages: off (the default; experimental)` at its default,
+# `rulings pages: off` when set off, `rulings pages: on (experimental: it can lose a ruling; see the
+# limitations page)` when on.
+sub rulings_setting_line {
+    my $v = eval { rc::val('rulings_pages') };
+    my $src = eval { rc::settings()->{source}{rulings_pages} } // 'default';
+    return 'rulings pages: on (experimental: it can lose a ruling; see the limitations page)' if $v;
+    return 'rulings pages: off' . ($src eq 'default' ? ' (the default; experimental)' : '');
 }
 
 # 0.1.20 rulings health (lib/rulingshealth.pm; design §6.2): one `health:` line from this session's

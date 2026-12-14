@@ -97,7 +97,7 @@ our $SEE_HANDOFF_OFF = 'Where the summary says `see handoff`, read that part the
 sub rulings_tokens {
     my (%a) = @_;
     my $v = eval { rc::val('rulings_pages') };
-    my $on = !defined $v || $v ? 1 : 0;
+    my $on = $v ? 1 : 0;    # off when false, its default, or not read
     my $pg = $on && !$a{sub} && !$a{fork_unknown} ? 1 : 0;
     return (rulings_words => ($pg ? $RULINGS_WORDS : ''), saved_copy_rule => ($pg ? '' : $SAVED_COPY_RULE),
             see_handoff => ($on ? $SEE_HANDOFF_ON : $SEE_HANDOFF_OFF));

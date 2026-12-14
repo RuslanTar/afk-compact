@@ -1,6 +1,6 @@
 {
  "id": "RP-15 (design §7.2, Stage 1: no ruling lines in subagent PreCompact)",
- "note": "A classic PreCompact whose payload names its subagent (agent_id) prints the subagent form alone, as the mod path does: no U- constraint or approval lines. The main session's PreCompact keeps the main form with the subagent form after it. With the rulings setting off, a subagent gets the earlier release's combined form.",
+ "note": "A classic PreCompact whose payload names its subagent (agent_id) prints the subagent form alone, as the mod path does: no U- constraint or approval lines. The main session's PreCompact keeps the main form with the subagent form after it. With the rulings setting off, a subagent gets the earlier release's combined form. Verdict 8 section 9 (off by default): the first step turns rulings_pages on in the settings file; the off step turns it off there.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -44,6 +44,9 @@
      "Approvals",
      "Only if this is a subagent's assigned task"
     ]
+   },
+   "options": {
+    "rulings_pages": true
    }
   },
   {

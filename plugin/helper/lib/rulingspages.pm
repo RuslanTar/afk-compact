@@ -67,11 +67,12 @@ sub deadline_ms { return $DEADLINE_MS }
 sub ss_pages { return $SS_PAGES }
 sub page_max { return $PAGE_MAX }
 
-# enabled() -> 1 unless the setting `rulings_pages` is false (the off switch: every output is then
-# the earlier release's byte for byte).
+# enabled() -> 1 only when the setting `rulings_pages` is true (off, its default since verdict 8 §9:
+# experimental; every output is then the earlier release's byte for byte). No settings read (no run
+# context) reads as the default, off.
 sub enabled {
     my $v = eval { rc::val('rulings_pages') };
-    return 1 unless defined $v;
+    return 0 unless defined $v;
     return $v ? 1 : 0;
 }
 

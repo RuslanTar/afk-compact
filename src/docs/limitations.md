@@ -21,7 +21,7 @@ What this version does not do, or has not been run on yet. Each line links to th
 
 ## Rulings pages (experimental)
 
-The feature is experimental and can lose, hide or delay a ruling in forms not listed here; the listed forms are those found so far. The setting `rulings_pages` is on by default: with it on, the compaction instructions leave your rulings to the pages whenever the plugin counts none of your inputs unfiled and the session's last render of the pages since its newest compaction reached the model, so a ruling that count misses, or one a summary left out before a render that cannot deliver, can be lost; off, the hook output, the compaction instructions and the resume block are those of 0.1.19, but for the approval line, which now names its action, and `status` can still name the rulings alerts A-30 and A-31. The setting's row is under [Configuration](configuration.md#all-settings).
+The feature is experimental and can lose, hide or delay a ruling in forms not listed here; the listed forms are those found so far. The setting `rulings_pages` is off by default: with it on, the compaction instructions leave your rulings to the pages whenever the plugin counts none of your inputs unfiled and the session's last render of the pages since its newest compaction reached the model, so a ruling that count misses, or one a summary left out before a render that cannot deliver, can be lost; off, the hook output, the compaction instructions and the resume block are those of 0.1.19, but for the approval line, which now names its action, and `status` can still name the rulings alerts A-30 and A-31. The setting's row is under [Configuration](configuration.md#all-settings).
 
 ### What rulings pages are designed to do (not a guarantee)
 

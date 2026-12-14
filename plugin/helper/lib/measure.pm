@@ -219,12 +219,12 @@ sub compact {
     return $text;
 }
 
-# cut_cmd(sid) -> the command a cut note names, or undef (the rulings setting off: the earlier
-# release's `(+N lines)`; no store word: the note has no command either way)
+# cut_cmd(sid) -> the command a cut note names, or undef (the rulings setting off, its default, or
+# not read: the earlier release's `(+N lines)`; no store word: the note has no command either way)
 sub cut_cmd {
     my ($sid) = @_;
     my $v = eval { rc::val('rulings_pages') };
-    return undef if defined $v && !$v;
+    return undef unless $v;
     return defined ctx::store_cmd() ? "<store> measure --sid $sid --compact --all" : undef;
 }
 

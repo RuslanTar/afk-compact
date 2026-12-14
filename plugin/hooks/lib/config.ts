@@ -18,7 +18,7 @@ export type Config = {
   max_auto_continues_per_hour: number
   measured_block: boolean
   auto_evidence: boolean
-  /** 0.1.20: the rulings pages after each compaction (helper lib/rulingspages.pm); false gives the 0.1.18 texts. */
+  /** 0.1.20: the rulings pages after each compaction (helper lib/rulingspages.pm); false (the default: experimental, verdict 8 §9) gives the 0.1.18 texts. */
   rulings_pages: boolean
   warn_ui: boolean
   /** `halt`: a last cycle gets a handoff turn before its compaction; `off`: none. */
@@ -95,7 +95,7 @@ export const DEFAULTS: Config = {
   max_auto_continues_per_hour: 6,
   measured_block: false,
   auto_evidence: true,
-  rulings_pages: true,
+  rulings_pages: false,
   warn_ui: true,
   handoff_turn: 'halt',
   handoff_turn_max_tokens: 64000,

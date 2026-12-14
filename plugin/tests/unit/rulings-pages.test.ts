@@ -46,8 +46,10 @@ describe('rulings pages: the resume block words', () => {
     expect(t).not.toMatch(/@[a-z_]+@/)
   })
 
-  test('the setting: default true, false read as off', () => {
-    expect(parseOptions({}).rulings_pages).toBe(true)
+  test('the setting: default false (experimental, verdict 8 §9), true read as on, false read as off', () => {
+    expect(parseOptions({}).rulings_pages).toBe(false)
+    expect(parseOptions({ rulings_pages: true }).rulings_pages).toBe(true)
+    expect(parseOptions({ rulings_pages: 'true' }).rulings_pages).toBe(true)
     expect(parseOptions({ rulings_pages: false }).rulings_pages).toBe(false)
     expect(parseOptions({ rulings_pages: 'false' }).rulings_pages).toBe(false)
   })
@@ -55,13 +57,13 @@ describe('rulings pages: the resume block words', () => {
   test('the setting: one table of values for the mod, the helper and the launcher (tests/fixtures/settings/rulings-pages-values.json; RP-18 holds the helper and the launcher to it)', () => {
     expect(RULINGS_PAGES_VALUES.length > 20).toBe(true)
     for (const r of RULINGS_PAGES_VALUES) {
-      const want = r.reads === 'default' ? true : r.reads
+      const want = r.reads === 'default' ? false : r.reads
       expect([r.why, parseOptions({ rulings_pages: r.value as string | number | boolean }).rulings_pages]).toEqual([r.why, want])
       expect([r.why, onOff(r.value, false)]).toEqual([r.why, r.reads === 'default' ? false : r.reads])
     }
   })
 
-  test('on (the default): the mod block names the pages and drops the saved-copy clause', async ($, on) => {
+  test('on (turned on; experimental): the mod block names the pages and drops the saved-copy clause', { options: { rulings_pages: true } }, async ($, on) => {
     const w = new World().install(on)
     await w.start($)
     await w.userTurn($)
@@ -71,6 +73,18 @@ describe('rulings pages: the resume block words', () => {
     expect(b).toContain(ON_STEP1)
     expect(b).toContain(ON_STEP6)
     expect(b).not.toContain('skip the saved copy')
+  })
+
+  test('the default (off): the mod block keeps the 0.1.18 words', async ($, on) => {
+    const w = new World().install(on)
+    await w.start($)
+    await w.userTurn($)
+    await raiseCompact($, { trigger: 'auto' })
+    const b = await nextBlock($, w)
+    expect(b).toBeDefined()
+    expect(b).toContain(OFF_STEP1)
+    expect(b).toContain(OFF_STEP6)
+    expect(b).not.toContain('rulings pages')
   })
 
   test('off: the mod block keeps the 0.1.18 words', { options: { rulings_pages: false } }, async ($, on) => {
@@ -92,7 +106,7 @@ describe('rulings pages: the compaction words (verdict 5 rule 5)', () => {
     expect(rulingsMainTokens(true)).toEqual({ u_rows: 'U- limit rows', u_rule: U_RULE })
     expect(U_RULE).toBe(' Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer.')
   })
-  test('no checked summary or handoff yet (the first compaction): the mod text keeps the 0.1.18 words', async ($, on) => {
+  test('the setting on, no checked summary or handoff yet (the first compaction): the mod text keeps the 0.1.18 words', { options: { rulings_pages: true } }, async ($, on) => {
     const w = new World().install(on)
     await w.start($)
     await w.userTurn($)
@@ -102,7 +116,7 @@ describe('rulings pages: the compaction words (verdict 5 rule 5)', () => {
     expect(t).not.toContain('plugin handoff holds')
   })
   for (const [count, pages] of [[0, true], [1, false]] as const) {
-    test(`the last check counted ${count} unfiled owner messages: the ${pages ? 'pages' : '0.1.18'} words`, async ($, on) => {
+    test(`the setting on, the last check counted ${count} unfiled owner messages: the ${pages ? 'pages' : '0.1.18'} words`, { options: { rulings_pages: true } }, async ($, on) => {
       const w = new World().install(on)
       // The mod asks the helper's `rulings filed` (the count's freshness, which only the helper reads)
       // after unfiled.json; the fake helper answers as the helper prints it.
