@@ -11,7 +11,7 @@
     "Port fixes (`port_fixes`): where a ruling has the native helper differ from Perl, the entry gives the native rule, Perl's behaviour and the Perl line it changes; everything else in this file describes Perl, which the native helper copies. A flag, form, rule or vector that a port fix overrides still pins Perl (the replay and these checks run Perl) and names the fix in `port_fix` (\"PF-n\" or a list; a rule may name it in its fact instead): a port built from this file takes the fix's native text there, not the entry's Perl answer. A tagged vector also gives `native`, the native helper's answer to the same input (the keys its own answer uses); `tools/contract-cli --check --vectors --helper cmd=<native>` runs the argv vectors with the native helper and checks a tagged one against `native`, every other one against its own answer. `tools/contract-cli --check` requires the tag where it can tell the contradiction (its header lists the cases), and on a vector refuses a tag of such a fix that the input does not call for, `native` on an untagged vector and a `native` that repeats Perl's answer. Each fix has a PORT-DEBT.md row keyed by its id (pending until the native helper meets it) and scenarios in tests/scenarios that Perl fails (known red) or that need a native helper, or tests/vectors lines tagged with it (`out` native, `perl_out` Perl's). A fix Perl gains later gives `perl_has` (the commit) and its scenarios lose the known_red mark.",
     "Line order (`order`, per subcommand: {\"<exit>\": [[pattern, ...], ...]}): for the outputs the mod parses or a skill routes on (save-copy, heal-check, sweep, publish), the slots of that exit's lines in print order, each the first pattern of the replies that may stand there; a slot may be skipped, and a lines reply's slot may repeat. tools/contract-cli checks that every line or lines reply of that exit is listed and that every case step's stdout follows the order. Other subcommands' line order is left to the golden replay, which compares stdout byte for byte."
   ],
-  "subcommand_count": 44,
+  "subcommand_count": 47,
   "rules": [
     {
       "id": "unknown-subcommand",
@@ -530,14 +530,14 @@
       "name": "locale-quiet",
       "perl_has": "640644a4",
       "ruling": "small flaw 6; env.json had marked it an open call; today's launcher fixes it in 0.1.1",
-      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:144-145, plugin/scripts/{{brand}}-store:117-118), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
+      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:144-145, plugin/scripts/{{brand}}-store:134-135), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) the launcher's Perl route sets PERL_BADLANG=0, so no helper call prints perl's locale warning, as `native` says. Before it, perl printed `perl: warning: Setting locale failed.` and four more lines for every non-hook subcommand (env.json PERL_BADLANG).",
       "src": "src/launcher.tmpl:156",
       "anchor": "exec \"$perl\" \"$root/helper/main.pl\" \"$@\"",
       "subcommands": ["*"],
       "scenarios": ["pf-locale-quiet"],
       "cites": [
-        {"at": "plugin/scripts/{{brand}}-store:117-118", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
+        {"at": "plugin/scripts/{{brand}}-store:134-135", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
         {"at": "src/launcher.tmpl:144-145", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
       ]
     },
@@ -674,14 +674,14 @@
       "known_src": "plugin/helper/main.pl:69",
       "parser": "event",
       "verbs": {
-        "PreCompact": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "PreCompact"},
-        "PostCompact": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "PostCompact"},
-        "SessionStart": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "SessionStart"},
-        "SessionEnd": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "SessionEnd"},
-        "Stop": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "Stop"},
-        "SubagentStop": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "SubagentStop"},
-        "StopFailure": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "StopFailure"},
-        "PermissionDenied": {"src": "plugin/helper/cmd/hook.pl:15", "anchor": "PermissionDenied"}
+        "PreCompact": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "PreCompact"},
+        "PostCompact": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "PostCompact"},
+        "SessionStart": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "SessionStart"},
+        "SessionEnd": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "SessionEnd"},
+        "Stop": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "Stop"},
+        "SubagentStop": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "SubagentStop"},
+        "StopFailure": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "StopFailure"},
+        "PermissionDenied": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "PermissionDenied"}
       },
       "positionals": [],
       "flags": [],
@@ -717,10 +717,10 @@
               "stdin": "{\"session_id\":\"abc12345\",\"hook_event_name\":\"SessionStart\",\"source\":\"compact\",\"cwd\":\"<cwd>\"}",
               "exit": 0,
               "json_has": {"hookSpecificOutput.hookEventName": "SessionStart"},
-              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:399, :347)",
+              "note": "no dispatch in the last 600 s: the hook draws a nonce, claims the resume block and prints it (hook.pl:399, :411)",
               "cites": [
                 {"at": "plugin/helper/cmd/hook.pl:399", "has": ["$nonce = nonce::draw($sid);"]},
-                {"at": "plugin/helper/cmd/hook.pl:347", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
+                {"at": "plugin/helper/cmd/hook.pl:411", "has": ["my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart',"]}
               ]
             }
           ]
@@ -1980,7 +1980,15 @@
           "src": "plugin/helper/cmd/measure.pl:25"
         },
         {"name": "compact", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:24"},
-        {"name": "brief", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:24"}
+        {"name": "brief", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/measure.pl:24"},
+        {
+          "name": "all",
+          "takes": "bool",
+          "repeatable": false,
+          "required": false,
+          "note": "with --compact (0.1.20): the re-measure block keeps every measured line, the one a cut note in the resume block names",
+          "src": "plugin/helper/cmd/measure.pl:24"
+        }
       ],
       "stdin": {"read": false},
       "replies": [
@@ -2043,14 +2051,20 @@
         {
           "rule": "needs",
           "flags": ["copy", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:43",
-          "anchor": "--copy and --brief need --compact"
+          "src": "plugin/helper/cmd/measure.pl:47",
+          "anchor": "--copy, --brief and --all need --compact"
         },
         {
           "rule": "needs",
           "flags": ["brief", "compact"],
-          "src": "plugin/helper/cmd/measure.pl:43",
-          "anchor": "--copy and --brief need --compact"
+          "src": "plugin/helper/cmd/measure.pl:47",
+          "anchor": "--copy, --brief and --all need --compact"
+        },
+        {
+          "rule": "needs",
+          "flags": ["all", "compact"],
+          "src": "plugin/helper/cmd/measure.pl:47",
+          "anchor": "--copy, --brief and --all need --compact"
         }
       ]
     },
@@ -2501,7 +2515,7 @@
           "note": "the status lines (watcher line first, thresholds, compactions, escalations, halt, smoke, policy, roots, mode, relaunch, notes, alerts); never content",
           "src": "plugin/helper/cmd/status.pl:175",
           "anchor": "args::out(@out);",
-          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:116), `escalations: ` (:148), `halt: %s · continues this hour` (:157) and smoke_lines' `smokeDue: none` (:181, pushed at :161), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
+          "loose": "the status lines are pushed onto @out by many `push @out` lines, with fixed texts such as `thresholds: ` (status.pl:116), `escalations: ` (:149), `halt: %s · continues this hour` (:158) and smoke_lines' `smokeDue: none` (:183, pushed at :162), and printed by one args::out(@out); the format tracer does not follow `push @var`, so a port prints those texts, which this pattern only bounds",
           "sites": ["plugin/helper/cmd/status.pl:91"],
           "cites": [
             {"at": "plugin/helper/cmd/status.pl:116", "has": ["push @out, 'thresholds: ' . join(' · ', @parts) . $state;"]},
@@ -4133,7 +4147,7 @@
           "exit": 0,
           "form": "lines",
           "pattern": ["^[a-z][a-z_ -]*: .*$", "^repository has [0-9]+ handoff exports under .+; not read \\(repo mode .+\\)$"],
-          "note": "then key: value lines (pick, relation, age, integrity, date, session, title, export, source, foreign, evidence, in-flight, parent, warn, newer, candidate, production, queue, state-file, draft); and the note `repository has N handoff exports under R; not read (repo mode X)` (locate.pm:73), printed with the other notes after pick",
+          "note": "then key: value lines (pick, relation, age, integrity, cut (0.1.20: a pick read to 4 MiB only), date, session, title, parts (0.1.20: a pick over one part of `handoff read`), export, source, foreign, evidence, in-flight, parent, warn, newer, candidate, production, queue, state-file, draft); and the note `repository has N handoff exports under R; not read (repo mode X)` (locate.pm:73), printed with the other notes after pick",
           "src": "plugin/helper/lib/skills/locate.pm:152",
           "anchor": "skills::cli::say(\"pick: \" . ($pick ? $pick->{path} : 'none'));",
           "sites": [
@@ -4142,11 +4156,13 @@
             "plugin/helper/lib/skills/locate.pm:163",
             "plugin/helper/lib/skills/locate.pm:164",
             "plugin/helper/lib/skills/locate.pm:165",
+            "plugin/helper/lib/skills/locate.pm:169",
             "plugin/helper/lib/skills/locate.pm:171",
             "plugin/helper/lib/skills/locate.pm:172",
             "plugin/helper/lib/skills/locate.pm:172",
             "plugin/helper/lib/skills/locate.pm:173",
             "plugin/helper/lib/skills/locate.pm:175",
+            "plugin/helper/lib/skills/locate.pm:179",
             "plugin/helper/lib/skills/locate.pm:180",
             "plugin/helper/lib/skills/locate.pm:180",
             "plugin/helper/lib/skills/locate.pm:183",
@@ -8196,6 +8212,36 @@
       },
       "positionals_extra": {"when": "any word is the usage line on stderr and nothing on stdout, exit 0 (usage.pl:16-19)"},
       "cites": [{"at": "plugin/helper/cmd/usage.pl:16-19", "has": ["my @argv = @_;", "print STDERR \"usage: usage [--sid <id>] [--stdin]\\n\";"]}]
+    },
+    "ledger": {
+      "file": "plugin/helper/cmd/ledger.pl",
+      "known_src": "plugin/helper/main.pl:74",
+      "verbs": null,
+      "positionals": [],
+      "flags": [],
+      "stdin": null,
+      "replies": null,
+      "exits": null
+    },
+    "rulings": {
+      "file": "plugin/helper/cmd/rulings.pl",
+      "known_src": "plugin/helper/main.pl:74",
+      "verbs": null,
+      "positionals": [],
+      "flags": [],
+      "stdin": null,
+      "replies": null,
+      "exits": null
+    },
+    "handoff": {
+      "file": "plugin/helper/cmd/handoff.pl",
+      "known_src": "plugin/helper/main.pl:74",
+      "verbs": null,
+      "positionals": [],
+      "flags": [],
+      "stdin": null,
+      "replies": null,
+      "exits": null
     }
   }
 }

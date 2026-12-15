@@ -1689,7 +1689,7 @@
           "anchor": "my $dir = watch::ctx::sid_dir($ctx) . '/bg';"
         },
         {
-          "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:205, :202) and sweep (sweep.pm:63)",
+          "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:205, :245) and sweep (sweep.pm:63)",
           "src": "plugin/helper/lib/sidecar.pm:107",
           "anchor": "my $raw = util::read_file(\"$sid_dir/bg/$f\") // next;",
           "cites": [
@@ -5968,7 +5968,7 @@
       "id": "read.cc_project_transcript",
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl",
       "form": "JSON lines: a session's transcript (found by name, tested with -f): an origin session's for the jobs; since 0.1.16 each session's on the own line for the carried approvals",
-      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:115, and the hook's approvals line when the hook gave no transcript, measure.pl:63) and pin (session_cmds.pm:114), through skills::approvals::transcript_path (approvals.pm:1572) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1756), read by transcript::denied_calls and skills::core::quotes_found",
+      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:115, and the hook's approvals line when the hook gave no transcript, measure.pl:63) and pin (session_cmds.pm:114), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found",
       "src": "plugin/helper/lib/skills/jobs.pm:454",
       "anchor": "my $p = \"$cfg/projects/$slug/$origin.jsonl\";",
       "also": [
@@ -6887,7 +6887,7 @@
             "anchor": "my $dir = watch::ctx::sid_dir($ctx) . '/bg';"
           },
           {
-            "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:205, :202) and sweep (sweep.pm:63)",
+            "who": "sidecar::newest, for evidence (evidence.pm:170), checkpoint (checkpoint.pm:42), measure (measure.pm:205, :245) and sweep (sweep.pm:63)",
             "src": "plugin/helper/lib/sidecar.pm:107",
             "anchor": "my $raw = util::read_file(\"$sid_dir/bg/$f\") // next;"
           }
