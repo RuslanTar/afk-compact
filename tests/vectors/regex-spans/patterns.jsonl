@@ -19,6 +19,7 @@
 {"id":"lane_adopt_re","path":"lane_adopt_re","class":"time","re":"^lane:[A-Za-z0-9._/-]+$","chars":false,"features":[]}
 {"id":"lane_re","path":"lane_re","class":"time","re":"^(lane|auto):[A-Za-z0-9._/-]+$","chars":false,"features":[]}
 {"id":"marker_re","path":"marker_re","class":"marker","re":"^⟪plugin v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$","chars":true,"features":[]}
+{"id":"marker_scopeless_re","path":"marker_scopeless_re","class":"marker","re":"^⟪plugin v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?⟫$","chars":true,"features":[]}
 {"id":"more_compaction_re","path":"more_compaction_re","class":"ledger","re":"\\+[0-9]+ more: B-[0-9]+(, B-[0-9]+)*","chars":false,"features":[]}
 {"id":"more_handoff_re","path":"more_handoff_re","class":"ledger","re":"^\\+[0-9]+ more: B-[0-9]+(, B-[0-9]+)*; see evidence/[^ ]+/inflight\\.md$","chars":false,"features":[]}
 {"id":"outward_classes.env-write","path":"outward_classes.0.re","name":"env-write","class":"class","re":"\\b(gh|glab)[ \\t]+(secret|variable)[ \\t]+(set|delete|remove)\\b|\\bheroku[ \\t]+config:(set|unset)\\b|\\bvercel[ \\t]+env[ \\t]+(add|rm)\\b|\\bfly(ctl)?[ \\t]+secrets[ \\t]+(set|unset|import)\\b|\\bkubectl[ \\t]+(create|delete)[ \\t]+(secret|configmap)\\b|\\baws[ \\t]+(ssm[ \\t]+(put|delete)-parameter|secretsmanager[ \\t]+(create|put|update|delete)-secret(-value)?)\\b","chars":false,"features":[]}

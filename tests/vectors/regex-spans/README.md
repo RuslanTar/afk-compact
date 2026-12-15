@@ -1,7 +1,7 @@
 # Regex span goldens
 
 Perl's match spans, in bytes, for every spec pattern (the helper port's regex span goldens).
-R0b's regex layer must give the same spans: zero differences on all 74 patterns is its exit
+R0b's regex layer must give the same spans: zero differences on all 75 patterns is its exit
 check. Perl's results are the expected values.
 
 - `tools/regex-spans-gen --write` writes the `.jsonl` files here; `tools/regex-spans-gen --check`
@@ -14,13 +14,14 @@ check. Perl's results are the expected values.
 ## The patterns
 
 A spec pattern is a string under a key named `re`, `*_re` or `*regex` in
-`plugin/assets/handoff-spec.json`. There are 74 (the first spec had 63; the 0.1.11 merge's spec adds the 3 `risk_classes` with a pattern of their own, `approval_re`, `approval_context_re`, `readonly_cmd_re`, `test_build_re`, `protected_branch_re` and `outward_classes.env-write`; the 0.1.17 merge adds 0.1.16's `standing_words_re`), and `--check` fails on any other count. Each is
+`plugin/assets/handoff-spec.json`. There are 75 (the first spec had 63; the 0.1.11 merge's spec adds the 3 `risk_classes` with a pattern of their own, `approval_re`, `approval_context_re`, `readonly_cmd_re`, `test_build_re`, `protected_branch_re` and `outward_classes.env-write`; the 0.1.17 merge adds 0.1.16's `standing_words_re`, the 0.1.22 merge 0.1.19's `marker_scopeless_re`), and `--check` fails on any other count. Each is
 compiled the way `spec.pm` compiles it: `jsonc::decode` of the file, then `qr/$src/` with no
 flags.
 
-**The goldens record this one reading (core `spec.pm`) only.** The helper reads the same 74
+**The goldens record this one reading (core `spec.pm`) only.** The helper reads the same 75
 strings other ways too (below, "Readers": two other decoders, and `/i` or `/m` at some
-sites), and they give other spans. Recomputed under the watcher's reading, 77 of the 17,957
+sites), and they give other spans. Recomputed under the watcher's reading (on the 74-pattern goldens, before
+0.1.19's `marker_scopeless_re`), 77 of the 17,957
 span lines differ; under the skills reading (every string as characters), 6; with skills'
 `/i` on the outward classes, 1; with the watcher's `/m` on the clutter and outward classes, 2.
 A port tuned to zero diffs on these files with one reader for every site therefore changes
@@ -57,7 +58,7 @@ These strings are patterns the helper runs on user argv and handoff bodies; R0b'
 The helper decodes `handoff-spec.json` three ways, and compiles the strings with or without
 flags. Paths are under `plugin/helper/lib/`.
 
-| Reading | Decoder | How the 74 strings come out | Flags |
+| Reading | Decoder | How the 75 strings come out | Flags |
 |---|---|---|---|
 | **core** (these goldens) | `spec::load` (`spec.pm:18`, `jsonc::decode`) | ASCII strings as bytes, `(?^:...)`; the 8 with a non-ASCII literal as characters, `(?^u:...)` | none (`spec.pm:39` `re`, `spec.pm:61` `secret_rules`, `settings.pm:1024-1027` prod classes) |
 | **skills** | `skills::spec::load` (`skills/spec.pm:12-21`, `skills::util::json_decode`, which runs `text()` on the whole file, `skills/util.pm:101`) | every string as characters, `(?^u:...)`: an ASCII pattern then uses Unicode rules on a byte string too (`\s` takes the bytes `A0` and `85`, `\w` and `\b` see the byte `E9` as a letter) | none, except `/i` on the outward classes (`skills/spec.pm:195`) |
@@ -69,9 +70,10 @@ it; none: no helper code compiles it):
 | Patterns | core | skills | watch |
 |---|---|---|---|
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
-| `marker_re` | `spec.pm:39` (`detect.pm:146`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
-| `sentinel_re` | `spec.pm:39` (`detect.pm:105,147`, `handoff_turn.pm:163`, `copies.pm:551`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
-| `instr_marker_re` | `spec.pm:39` (`detect.pm:296`) | - | `watch/spec.pm:54` (`watch/hooks.pm:41,62`) |
+| `marker_re` | `spec.pm:39` (`detect.pm:146`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:149`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `sentinel_re` | `spec.pm:39` (`detect.pm:105,147`, `handoff_turn.pm:163`, `copies.pm:551`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `instr_marker_re` | `spec.pm:39` (`detect.pm:296`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
 | `fold_line_re` | `spec.pm:39` (`copies.pm:569`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:296`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:324`) |
@@ -96,7 +98,7 @@ So no helper site compiles the 9 outward classes with no flags: their goldens he
 reading no call site uses. The written corpus has no upper-case command, so the `/i` reading
 (case folding) is not exercised either. Outside the helper, the TypeScript
 hooks compile `marker_re`, `sentinel_re` and `instr_marker_re` from their own copy
-(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:67,227`); that
+(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:73,227`); that
 is a fourth reading, which these goldens do not pin either.
 
 What the other readings change, from the T12 review's probes (re-run for the fix; the core
@@ -116,9 +118,9 @@ These are the per-class corpora. Each class has a span file `<class>.jsonl`:
 | Class | Patterns | Corpus |
 |---|---|---|
 | `secret` | the 18 `secret_rules` | `tests/fixtures/secrets/corpus.json`: each entry's fragments joined, and each `files` text with its `$SECRET{id}` values. Then written lines: the rules the corpus lacks (github-pat, npm-token), near misses, the bench's edge shapes (40- and 46-character runs at the start, a run before `=`, two runs one space apart, a glued run, unterminated, nested and mismatched PEM blocks, PEM in JSON and with CRLF), and UTF-8 values, NEL and NBSP. The bench files themselves are not run ("Not pinned") |
-| `marker` | marker, sentinel, instr, fold-line, the 3 `wait.exit_markers` (7) | written lines |
+| `marker` | marker, scopeless marker (0.1.19), sentinel, instr, fold-line, the 3 `wait.exit_markers` (8) | written lines |
 | `class` | clutter (7), outward (9), private-path (4), prod (1) | written lines |
-| `time` | `time_re`, `time_legacy_re`, `lane_re`, `lane_adopt_re`, the 2 receipts (6) | written lines. Rule 4 also names "wait markers" here; read as the `wait.exit_markers`, which are in `marker` with the other markers. The `marker:` form of `wait.cond_res` is not one of the 74 (T12-Q2) |
+| `time` | `time_re`, `time_legacy_re`, `lane_re`, `lane_adopt_re`, the 2 receipts (6) | written lines. Rule 4 also names "wait markers" here; read as the `wait.exit_markers`, which are in `marker` with the other markers. The `marker:` form of `wait.cond_res` is not one of the 75 (T12-Q2) |
 | `ledger` | the patterns rule 4 does not name: `acuity_re`, the 3 `claim_tags`, `id_range_re`, `question_owners_re`, `question_status_re`, `inflight_compact_row_re`, `more_handoff_re`, `more_compaction_re`, `carry.tag_re` (11) | written lines |
 | `risk` | the 0.1.x command risk classes with a pattern of their own (`risk_classes.credential-read`, `.network`, `.opaque`), `approval_re`, `approval_context_re`, `readonly_cmd_re`, `test_build_re`, `protected_branch_re` (8; merged with 0.1.11), `standing_words_re` (0.1.16, merged with 0.1.17) | written lines |
 
@@ -261,7 +263,7 @@ These are facts of the core reading ("Readers"). The other readings differ as no
 
 - The other readings of the 63 ("Readers"): skills (every string as characters; `/i` on the
   outward classes) and watch (byte strings; `/m` on the clutter and outward classes). Recomputed
-  on the 17,957 lines: watch 77 differ, skills 6, skills `/i` 1, watch `/m` 2. No input here
+  on the 17,957 lines of the 74-pattern goldens: watch 77 differ, skills 6, skills `/i` 1, watch `/m` 2. No input here
   is in upper case, so case folding is barely exercised.
 - The regex strings outside the key rule ("Not counted"): `wait.cond_res`, `wait.guard_res`
   and the `^` none forms (T12-Q2).
@@ -300,10 +302,11 @@ copies.pm:551 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
 copies.pm:567 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
 copies.pm:569 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
 detect.pm:105 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
-plugin/hooks/lib/detect.ts:67 return { marker: new RegExp(marker), sentinel: new RegExp(sentinel), instr }
+plugin/hooks/lib/detect.ts:73 return { marker: new RegExp(marker), scopeless: new RegExp(scopeless)
 plugin/hooks/lib/detect.ts:227 const re = new RegExp(grammar(plugin).instr, 'g')
 detect.pm:146 my $mre = $o{mre} // spec::re('marker_re');
 detect.pm:147 my $sre = $o{sre} // spec::re('sentinel_re');
+detect.pm:149 : (($o{scopeless} // 1) && spec::has('marker_scopeless_re')) ? spec::re('marker_scopeless_re') : undef;
 detect.pm:235 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
 detect.pm:296 my $re = spec::re('instr_marker_re');
 handoff_turn.pm:163 my $sre = eval { spec::re('sentinel_re') } or return 1;
@@ -364,7 +367,7 @@ spec.pm:61 my $re = eval { qr/$src/ } or next;
 trial.pm:532 my $rules = eval { spec::secret_rules() };
 watch/ctx.pm:273-278 sub load_spec { ... return ref $spec eq 'HASH' ? $spec : {};\n}
 watch/export.pm:612 my $re = eval { qr/$src/ } or next;
-watch/hooks.pm:41 my @ours = grep { defined } map { watch::spec::regex($spec, $_)
+watch/hooks.pm:42 my @ours = grep { defined } map { watch::spec::regex($spec, $_)
 watch/hooks.pm:62 my $rx = watch::spec::regex($ctx->{spec}, 'instr_marker_re');
 watch/shape.pm:83 my $full = watch::spec::regex($spec || {}, 'time_re') ||
 watch/shape.pm:84 my $legacy = watch::spec::regex($spec || {}, 'time_legacy_re')

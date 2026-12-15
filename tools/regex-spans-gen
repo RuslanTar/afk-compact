@@ -28,7 +28,7 @@
 # bytes (mode `bytes`, the evidence path) and as util::text() gives it (mode `text`, characters;
 # offsets mapped back to bytes).
 #
-# Checks: exactly 74 patterns (acceptance 1: the 63 of the first spec, the 10 0.1.11's spec adds and 0.1.16's standing_words_re); each pattern has a line with a match and a line
+# Checks: exactly 75 patterns (acceptance 1: the 63 of the first spec, the 10 0.1.11's spec adds, 0.1.16's standing_words_re and 0.1.19's marker_scopeless_re); each pattern has a line with a match and a line
 # without one (acceptance 2); no written input holds a whole secret-shaped value or a home or temp
 # folder path (inputs are stored in parts, as tests/fixtures/secrets/corpus.json stores its
 # fragments); the brand is written as the stand-in word `plugin`, so a rename changes no file;
@@ -55,7 +55,7 @@ my $BRAND = ctx::brand();
 my $STAND_IN = 'plugin';          # the brand inside patterns and inputs (README "Brand")
 my $SDIR = "$REPO/tests/vectors/regex-spans";
 my $FIX = "$REPO/tests/fixtures";
-my $PATTERNS_WANT = 74;           # acceptance 1 (63 first; 0.1.11's spec adds 10; 0.1.16 adds standing_words_re)
+my $PATTERNS_WANT = 75;           # acceptance 1 (63 first; 0.1.11's spec adds 10; 0.1.16 adds standing_words_re; 0.1.19 marker_scopeless_re)
 my $MAX_MATCHES = 1000;           # per line; more means an input to shorten
 my $PAD = 'lorem ipsum ';         # the long-line padding unit
 my $PAD_N = 5462;                 # 65,544 bytes on each side
@@ -66,8 +66,8 @@ my $PAD_N = 5462;                 # 65,544 bytes on each side
 # `marker:` form of wait.cond_res is not under the key rule (README "Not counted").
 my @CLASSES = (
     [secret => 'secret rules', qr/\Asecret_rules\./],
-    [marker => 'marker, sentinel, instr, fold-line and exit markers',
-     qr/\A(?:marker_re|sentinel_re|instr_marker_re|fold_line_re|wait\.exit_markers\.[^.]+)\z/],
+    [marker => 'marker, scopeless marker, sentinel, instr, fold-line and exit markers',
+     qr/\A(?:marker_re|marker_scopeless_re|sentinel_re|instr_marker_re|fold_line_re|wait\.exit_markers\.[^.]+)\z/],
     [class  => 'clutter, outward, private-path and prod classes',
      qr/\A(?:clutter_classes|outward_classes|private_path_classes|prod_classes)\./],
     [time   => 'time_re, lanes and receipts',
@@ -233,6 +233,9 @@ my %WRITTEN = (
         ['other-name', "${M}fixture-notes v1 n=1a2b3c4d s=main$E"],
         ['v2', "${M}plugin v2 n=1a2b3c4d s=main$E"],
         ['scope-other', "${M}plugin v1 n=1a2b3c4d s=mainx$E"],
+        ['scope-missing', "${M}plugin v1 n=1a2b3c4d$E"],
+        ['scope-empty', "${M}plugin v1 n=1a2b3c4d s=$E"],
+        ['scope-space', "${M}plugin v1 n=1a2b3c4d s=ma in$E"],
         ['ascii-brackets', '<<plugin v1 n=1a2b3c4d s=main>>'],
         ['in-text', "Resume here ${M}plugin v1 n=1a2b3c4d s=sub$E then go"],
         ['two-in-line', "${M}plugin v1 n=1a2b3c4d s=main$E${M}plugin v1 n=5e6f7081 s=sub$E"],
