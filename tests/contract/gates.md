@@ -313,7 +313,7 @@ names any pattern that changed, so a change in tools/gates (finding 2's fix, say
 - `store-flags` `HEAL_HEADER`: `r"^\|\s*#\s*\|\s*Finding \(first matching row wins\)\s*\|"`
 - `store-flags` `RELAUNCH_LINE`: `r"foreign handoff['’]s recipe is never relaunched"`
 - `store-flags` `RESUME_STEP3`: `r"^(?:\[[a-z-]+\] )?3\. "`
-- `store-flags` `HOOK_CMD`: `r'^"\$\{CLAUDE_PLUGIN_ROOT\}/([^/"]+)/([^/"]+)-store" hook ([A-Za-z]+)$'`
+- `store-flags` `HOOK_CMD`: `r'^"\$\{CLAUDE_PLUGIN_ROOT\}/([^/"]+)/([^/"]+)-store" hook ([A-Za-z]+)( --page [1-3])?$'`
 - `store-flags` `BASH_PATH`: `r"\bon the Bash PATH\b"`
 - `store-flags` `NATIVE_EXE`: `r"^store-(darwin|linux|windows)-(amd64|arm64)(\.exe)?$"`
 - `store-flags` `TEMPLATE_GONE`: `r"^- \*\*(Caps|Where|Secret gate|Manifest|Blocking|Advisory)\b"`

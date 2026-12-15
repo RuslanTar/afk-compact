@@ -36,17 +36,17 @@
 #   decision  empty: bytes, chars, or not a cap
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 measures and named caps: 1068
+#   S1 measures and named caps: 1347
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-#   S2 sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576): 66
+#   S2 sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576): 67
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | wc -l
-#   S3 reader calls with a size argument, tail =>: 147
+#   S3 reader calls with a size argument, tail =>: 174
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | wc -l
 #   S4 a size variable compared with a 4+ digit literal (either side; hex, _ and exponent literals, $#a with 3+ digits) and 4+ digit repetition, splice and slice bounds: 40
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | wc -l
 #   S5 calls of the file-local length wrappers (lint.pm _chars, queue-add.pl _bytes): 1
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_chars|_bytes)\s*\(' plugin/helper/lib/skills/lint.pm plugin/helper/cmd/queue-add.pl | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | rg --no-config -v -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' | wc -l
-# Rows: 1322
+# Rows: 1629
 site	scan	sub	in	kind	measure	caps	size	numbers	hint	decision	code
 plugin/helper/cmd/cache.pl:18	S1	-	code	named,size	-	STDIN_MAX	1024 * 1024	1024	-		our $STDIN_MAX = 1024 * 1024;
 plugin/helper/cmd/cache.pl:33	S1	run	code	measure,named	read	STDIN_MAX	-	-	bytes		my $n = read(STDIN, $raw, $STDIN_MAX + 1) // 0;
@@ -54,26 +54,43 @@ plugin/helper/cmd/cache.pl:34	S1	run	code	named	-	STDIN_MAX	-	-	-		$in = eval { 
 plugin/helper/cmd/checkpoint.pl:17	S4	run	code	compare	-	-	$budget > 10000	10000	-		$budget = 10000 if $budget > 10000;
 plugin/helper/cmd/handoff-turn.pl:51	S1	run	code	named	-	max_calls	-	-	-		rc::emit('handoff_turn_open', [ht => $opt->{ht}, reason => $opt->{reason}, max_calls => 0 + $opt->{'max-calls'},
 plugin/helper/cmd/handoff-turn.pl:52	S1	run	code	named	-	max_tokens	-	-	-		max_tokens => 0 + $opt->{'max-tokens'}], actor => 'main');
-plugin/helper/cmd/hook.pl:43	S2	-	code	size	-	-	1 << 20	-	-		our $GSD_WARM_LAG = 1 << 20;
-plugin/helper/cmd/hook.pl:160	S1	run	code	measure	length	-	-	-	-		if (defined $out && length $out) {
-plugin/helper/cmd/hook.pl:188	S1	on_PreCompact	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c); length $c };
-plugin/helper/cmd/hook.pl:196	S1	on_PreCompact	code	measure	substr	-	-	-	-		instructions_sha8 => substr(sha::hex256($text), 0, 8), instructions_bytes => $bytes,
-plugin/helper/cmd/hook.pl:262	S3	on_SessionStart	code	reader	-	-	read_file:(none)	-	-		my $last = util::read_file("$pd/last-version");
-plugin/helper/cmd/hook.pl:347	S1	session_compact	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok));
-plugin/helper/cmd/hook.pl:350	S1	session_compact	code	measure	length	-	-	-	-		return ("$json\n", { dispatch => $nonce, resume_bytes => length($block) });
-plugin/helper/cmd/hook.pl:432	S2	_warm_gsd	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
-plugin/helper/cmd/hook.pl:499	S1	-	code	named	-	GUARD_MAX	-	-	-		our $GUARD_MAX = 32;
-plugin/helper/cmd/hook.pl:509	S1	_guard_rules	code	named	-	GUARD_MAX	-	-	-		last if $n > $GUARD_MAX;
-plugin/helper/cmd/hook.pl:513	S1	_guard_rules	code	measure	substr	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
-plugin/helper/cmd/hook.pl:514	S1	_guard_rules	code	measure	index	-	-	-	-		next if $src eq '' || index($src, "\n") >= 0;
-plugin/helper/cmd/hook.pl:542	S3	_turn_kind	code	reader	-	-	read_file:(none)	-	-		my $ls = util::read_file("$d/last-stop");
-plugin/helper/cmd/hook.pl:556	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $classic = rollup::stream_rows(rc::stream_path('classic'), evs => ['resume_receipt', 'heal', 'copy'], tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:559	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:567	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $mod = rollup::stream_rows(rc::stream_path('mod'), evs => ['nudge'], tail => 256 * 1024);
-plugin/helper/cmd/hook.pl:583	S3	_pending_post	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pending/$f") // next;
-plugin/helper/cmd/hook.pl:599	S1	_pending_post	code	measure	index	-	-	-	-		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
-plugin/helper/cmd/hook.pl:614	S2	_tail512	code	size,reader	-	-	512 * 1024, read_tail:512 * 1024	512,1024	-		return util::read_tail($path, 512 * 1024);
-plugin/helper/cmd/hook.pl:624	S1	_calls_since	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0;
+plugin/helper/cmd/hook.pl:46	S2	-	code	size	-	-	1 << 20	-	-		our $GSD_WARM_LAG = 1 << 20;
+plugin/helper/cmd/hook.pl:157	S1	run	code	measure	length	-	-	-	-		if (defined $r && length $r) {
+plugin/helper/cmd/hook.pl:197	S1	run	code	measure	length	-	-	-	-		$out = $note if defined $note && !ref $note && $note =~ /\A\{/ && !$script && !(defined $out && length $out);
+plugin/helper/cmd/hook.pl:207	S1	run	code	measure	length	-	-	-	-		if (defined $out && length $out) {
+plugin/helper/cmd/hook.pl:247	S1	on_PreCompact	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c); length $c };
+plugin/helper/cmd/hook.pl:255	S1	on_PreCompact	code	measure	substr	-	-	-	-		instructions_sha8 => substr(sha::hex256($text), 0, 8), instructions_bytes => $bytes,
+plugin/helper/cmd/hook.pl:324	S3	on_SessionStart	code	reader	-	-	read_file:(none)	-	-		my $last = util::read_file("$pd/last-version");
+plugin/helper/cmd/hook.pl:411	S1	session_compact	code	measure	length	-	-	-	-		my ($r) = resumeblock::claim($sid, $nonce, 'sessionstart', bytes => length($block), nonok_note => jsonc::bool($nonok),
+plugin/helper/cmd/hook.pl:415	S1	session_compact	code	measure	length	-	-	-	-		return ("$json\n", { dispatch => $nonce, resume_bytes => length($block) });
+plugin/helper/cmd/hook.pl:451	S3	_rulings_mark	code	reader	-	-	read_file:64	-	-		my $w = util::read_file("$d/rulings/window", 64) // '';
+plugin/helper/cmd/hook.pl:517	S3	_subagent_how	code	reader	-	-	read_file:65536	65536	-		my $head = util::read_file(util::fsb($tp), 65536) // return undef;
+plugin/helper/cmd/hook.pl:546	S1	_parent8	code	measure	substr	-	-	-	-		sub _parent8 { my ($sid) = @_; my $ps = eval { scalar rulings::fork_parent($sid) }; return defined $ps ? substr($ps, 0, 8) : undef }
+plugin/helper/cmd/hook.pl:596	S2	-	code	size	-	-	1 << 20	-	-		our $PROMPT_TAIL = 1 << 20;
+plugin/helper/cmd/hook.pl:615	S1	_prompt_seen	code	measure	seek	-	-	-	-		seek($fh, $from, 0) or return 0;
+plugin/helper/cmd/hook.pl:731	S1	prompt_page	code	measure	length	-	-	-	-		my $check = $has_c ? _prompt_check(length $page) : '';
+plugin/helper/cmd/hook.pl:732	S1	prompt_page	code	measure	length	-	-	-	-		my $ctx = join "\n\n", grep { length } $page, $check;
+plugin/helper/cmd/hook.pl:734	S1	prompt_page	code	measure	length	-	-	-	-		return '' unless length $ctx || length $again;
+plugin/helper/cmd/hook.pl:735	S1	prompt_page	code	measure	length	-	-	-	-		return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),
+plugin/helper/cmd/hook.pl:736	S1	prompt_page	code	measure	length	-	-	-	-		(length $ctx ? (hookSpecificOutput => jsonc::obj(hookEventName => 'UserPromptSubmit', additionalContext => $ctx)) : ()))) . "\n";
+plugin/helper/cmd/hook.pl:750	S1	_prompt_check	code	measure,named	length	page_max	-	-	-		return '' if length $t && $used + length($t) + 2 > rulingspages::page_max();
+plugin/helper/cmd/hook.pl:752	S1	_prompt_check	code	measure	length	-	-	-	-		rc::emit('summary_check_shown', [gen => $s->{gen}, chars => length $t, in_force => $s->{in_force}, full => $s->{full},
+plugin/helper/cmd/hook.pl:754	S1	_prompt_check	code	measure	length	-	-	-	-		at_risk => scalar @{ $s->{risk} || [] }, stale => scalar @{ $s->{stale} || [] }]) if length $t;
+plugin/helper/cmd/hook.pl:767	S1	_notice_again	code	measure	length	-	-	-	-		rc::emit('notice_again', [shown => scalar(() = $m =~ /\(([a-z0-9]+-[0-9a-f]{8})\)$/mg)]) if length $m;
+plugin/helper/cmd/hook.pl:991	S3	_summary_text	code	reader	-	-	read_file:(none)	-	-		my $raw = $last ? util::read_file($last->{path}) : undef;
+plugin/helper/cmd/hook.pl:1084	S2	_warm_gsd	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
+plugin/helper/cmd/hook.pl:1151	S1	-	code	named	-	GUARD_MAX	-	-	-		our $GUARD_MAX = 32;
+plugin/helper/cmd/hook.pl:1161	S1	_guard_rules	code	named	-	GUARD_MAX	-	-	-		last if $n > $GUARD_MAX;
+plugin/helper/cmd/hook.pl:1165	S1	_guard_rules	code	measure	substr	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
+plugin/helper/cmd/hook.pl:1166	S1	_guard_rules	code	measure	index	-	-	-	-		next if $src eq '' || index($src, "\n") >= 0;
+plugin/helper/cmd/hook.pl:1194	S3	_turn_kind	code	reader	-	-	read_file:(none)	-	-		my $ls = util::read_file("$d/last-stop");
+plugin/helper/cmd/hook.pl:1208	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $classic = rollup::stream_rows(rc::stream_path('classic'), evs => ['resume_receipt', 'heal', 'copy'], tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1211	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $rolls = rollup::stream_rows("$d/compactions.jsonl", tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1219	S2	_turn_kind	code	size,reader	-	-	256 * 1024, tail=>:256 * 1024	256,1024	-		my $mod = rollup::stream_rows(rc::stream_path('mod'), evs => ['nudge'], tail => 256 * 1024);
+plugin/helper/cmd/hook.pl:1235	S3	_pending_post	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pending/$f") // next;
+plugin/helper/cmd/hook.pl:1251	S1	_pending_post	code	measure	index	-	-	-	-		next unless index($line, q{compact_boundary}) >= 0 && $line !~ m{"isSidechain"\s*:\s*true};
+plugin/helper/cmd/hook.pl:1266	S2	_tail512	code	size,reader	-	-	512 * 1024, read_tail:512 * 1024	512,1024	-		return util::read_tail($path, 512 * 1024);
+plugin/helper/cmd/hook.pl:1276	S1	_calls_since	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0;
 plugin/helper/cmd/log.pl:22	S1	-	code	named,size	-	BATCH_MAX	1024 * 1024	1024	-		our $BATCH_MAX = 1024 * 1024;
 plugin/helper/cmd/log.pl:28	S1	_check	code	measure	index	-	-	-	-		return (undef, "usage: $what must be one line") if index($line, "\n") >= 0;
 plugin/helper/cmd/log.pl:34	S1	_check	code	measure,named	length	MAX	-	-	-		return (undef, 'REFUSED: row-too-large') if length($bytes) + 1 > $log::MAX;
@@ -82,7 +99,7 @@ plugin/helper/cmd/log.pl:75	S1	run	code	measure,named	read	BATCH_MAX	-	-	bytes		
 plugin/helper/cmd/log.pl:76	S1	run	code	named	-	BATCH_MAX	-	-	-		if ($n > $BATCH_MAX) { args::out('REFUSED: batch-too-large'); return 3 }
 plugin/helper/cmd/log.pl:111	S1	_read_stdin	code	measure,named	read	BATCH_MAX	-	-	bytes		my $n = read(STDIN, $raw, $BATCH_MAX + 1) // 0;
 plugin/helper/cmd/log.pl:112	S1	_read_stdin	code	named	-	BATCH_MAX	-	-	-		return $n > $BATCH_MAX ? undef : $raw;
-plugin/helper/cmd/measure.pl:56	S2	_approvals	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
+plugin/helper/cmd/measure.pl:60	S2	_approvals	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
 plugin/helper/cmd/migrate.pl:33	S1	-	code	named	-	LIST_MAX	-	-	-		our $LIST_MAX = 10;
 plugin/helper/cmd/migrate.pl:86	S1	_walk	code	measure	substr	-	-	-	-		if (-f _ && defined(my $ls = _live_file($r, $live))) { $acc->{live}{ substr($ls, 0, 8) }++; next }
 plugin/helper/cmd/migrate.pl:123	S1	_list	code	named	-	LIST_MAX	-	-	chars		my @out = map { "    $label: " . util::text($_) } @l[0 .. ($#l < $LIST_MAX - 1 ? $#l : $LIST_MAX - 1)];
@@ -134,40 +151,41 @@ plugin/helper/cmd/smoke.pl:216	S1	decl_hash	code	measure	substr	-	-	-	-		return 
 plugin/helper/cmd/smoke.pl:225	S3	run	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
 plugin/helper/cmd/smoke.pl:258	S3	run	code	reader	-	-	read_file:(none)	-	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
 plugin/helper/cmd/smoke.pl:284	S3	run	code	reader	-	-	read_file:(none)	-	-		my $vr = util::read_file($vf);
-plugin/helper/cmd/status.pl:86	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
-plugin/helper/cmd/status.pl:103	S1	run	string	named	-	soft_max	-	-	-		for my $k (qw(target soft_max window native_trigger)) {
-plugin/helper/cmd/status.pl:119	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
-plugin/helper/cmd/status.pl:151	S3	run	code	reader	-	-	read_file:(none)	-	-		my $hraw = util::read_file("$d/halt.json");
-plugin/helper/cmd/status.pl:159	S1	run	string	named	-	max_auto_continues_per_hour	-	-	-		$cont, (eval { settings::num_clamped('max_auto_continues_per_hour') })[0] // rc::val('max_auto_continues_per_hour'));
-plugin/helper/cmd/status.pl:179	S3	smoke_lines	code	reader	-	-	read_file:(none)	-	-		my $vraw = util::read_file(rc::watch() . '/version.json');
-plugin/helper/cmd/status.pl:210	S1	root_lines	code	measure	index,length	-	-	-	-		return index($real, $top) == 0 && length($real) > length($top);
-plugin/helper/cmd/status.pl:221	S1	root_lines	code	measure	index	-	-	-	-		my $dir = (defined $state && index("$at/", "$state/") == 0 && $inside->(util::real_path($state) // $state, $wt))
-plugin/helper/cmd/status.pl:223	S1	root_lines	code	measure	index	-	-	-	-		my ($f) = grep { $_->{wt} eq $wt && index("$dir/", "$_->{dir}/") == 0 } @fix;
-plugin/helper/cmd/status.pl:241	S1	root_lines	code	measure	substr,length	-	-	-	chars		? ' (the line /' . util::text(substr($real, length($top))) . '/ in ' . _home_form("$top.gitignore") . ')' : '';
-plugin/helper/cmd/status.pl:253	S1	_home_form	code	measure	substr,length,index	-	-	-	chars		return '~/' . util::text(substr($p, length($h) + 1)) if index($p, "$h/") == 0;
-plugin/helper/cmd/status.pl:410	S1	-	code	named	-	cap =>	-	-	-		cap => '3 restarts in the last hour', 'no-terminal' => 'no terminal to start it in',
-plugin/helper/cmd/status.pl:477	S4	restart_lines	code	compare	-	-	1000 < $restart	1000	-		next unless defined $r->{sid} && $now - $r->{at} * 1000 < $restart::REPORT_MS;
-plugin/helper/cmd/status.pl:479	S1	restart_lines	code	measure	substr	-	-	-	-		push @l, '  launcher did not restart session ' . substr($r->{sid}, 0, 8) . " ($r->{reason}" . (defined $why ? ": $why" : '')
-plugin/helper/cmd/status.pl:531	S2	_watch_size	code	size	-	-	100_000	100_000	-		while (@stack && ($n // 0) < 100_000) {
-plugin/helper/cmd/status.pl:547	S4	_size	code	compare	-	-	$b < 1024	1024	-		return "$b B" if $b < 1024;
-plugin/helper/cmd/status.pl:548	S2	_size	code	size,compare	-	-	1024 * 1024, $b < 1024	1024	-		return sprintf('%d KB', int($b / 1024 + 0.5)) if $b < 1024 * 1024;
-plugin/helper/cmd/status.pl:549	S2	_size	code	size,compare	-	-	1024 * 1024, 1024 * 1024 * 1024, $b < 1024	1024	-		return sprintf('%.1f MB', $b / (1024 * 1024)) if $b < 1024 * 1024 * 1024;
-plugin/helper/cmd/status.pl:550	S2	_size	code	size	-	-	1024 * 1024 * 1024	1024	-		return sprintf('%.1f GB', $b / (1024 * 1024 * 1024));
-plugin/helper/cmd/status.pl:561	S1	-	code	named	-	handoff_tokens_max	-	20000,150000	-		handoff_tokens_min => 20000, handoff_tokens_max => 150000);
-plugin/helper/cmd/status.pl:576	S1	min_window	string	named	-	compact_soft_max_tokens	-	-	-		my $soft = rc::val('compact_soft_max_tokens') // 0;
-plugin/helper/cmd/status.pl:580	S1	min_window	string	named	-	handoff_turn_max_tokens	-	64000	-		my $h = settings::whole('handoff_turn_max_tokens', rc::val('handoff_turn_max_tokens') // 64000);
-plugin/helper/cmd/status.pl:582	S1	min_window	code	named	-	handoff_tokens_max	-	-	-		$h = $c->{handoff_tokens_max} if $h > $c->{handoff_tokens_max};
-plugin/helper/cmd/status.pl:628	S1	small_window_line	string	named	-	compact_soft_max_tokens	-	-	-		return 'plugin compactions off: no window turns them on with these settings (compact_target_tokens or compact_soft_max_tokens too low)'
-plugin/helper/cmd/status.pl:673	S2	_rule_folders	code	size,reader	-	-	4 * 1024 * 1024, read_file:4 * 1024 * 1024	1024	-		my $raw = util::read_file($f, 4 * 1024 * 1024) // return ();
-plugin/helper/cmd/status.pl:683	S1	_rule_folders	code	measure	index	-	-	-	-		while ((my $i = index($s, $tail, $pos)) >= 0) {
-plugin/helper/cmd/status.pl:684	S1	_rule_folders	code	measure	substr	-	-	-	-		my $before = substr($s, 0, $i);
-plugin/helper/cmd/status.pl:687	S1	_rule_folders	code	measure	length	-	-	-	-		$pos = $i + length $tail;
-plugin/helper/cmd/status.pl:793	S4	_compact_min	code	compare	-	-	$v < 100000	100000	-		return $v < 100000 ? 100000 : $v + 0;
-plugin/helper/cmd/status.pl:801	S4	_cache_s	code	compare	-	-	$v <= 3600	120,3600	-		return $v >= 120 && $v <= 3600 ? $v + 0 : undef;
-plugin/helper/cmd/status.pl:810	S3	_user_native	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
-plugin/helper/cmd/status.pl:1033	S4	usage_lines	code	compare	-	-	$x < 3600, $x < 172800	3600,172800,86400	-		my $ago = sub { my $x = $_[0] < 0 ? 0 : int($_[0]); return $x < 60 ? "${x}s" : $x < 3600 ? int($x / 60) . 'm' : $x < 172800 ? int($x / 3600) . 'h' : int($x / 86400) . 'd' };
-plugin/helper/cmd/status.pl:1068	S1	settings_keys_line	string	named	-	evidence_total_max_mb	-	-	-		qw(handoff_reuse_window_min evidence_total_max_mb watch_quota_mb);
-plugin/helper/cmd/status.pl:1069	S1	settings_keys_line	string	named	-	evidence_total_max_mb	-	-	-		return (sprintf('settings: resume_proceed %s (%s) · handoff_reuse_window_min %s · ticket_pattern %s · secret_extra_rules %d · evidence_total_max_mb %s · watch_quota_mb %s',
+plugin/helper/cmd/status.pl:87	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
+plugin/helper/cmd/status.pl:104	S1	run	string	named	-	soft_max	-	-	-		for my $k (qw(target soft_max window native_trigger)) {
+plugin/helper/cmd/status.pl:120	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
+plugin/helper/cmd/status.pl:152	S3	run	code	reader	-	-	read_file:(none)	-	-		my $hraw = util::read_file("$d/halt.json");
+plugin/helper/cmd/status.pl:160	S1	run	string	named	-	max_auto_continues_per_hour	-	-	-		$cont, (eval { settings::num_clamped('max_auto_continues_per_hour') })[0] // rc::val('max_auto_continues_per_hour'));
+plugin/helper/cmd/status.pl:181	S3	smoke_lines	code	reader	-	-	read_file:(none)	-	-		my $vraw = util::read_file(rc::watch() . '/version.json');
+plugin/helper/cmd/status.pl:212	S1	root_lines	code	measure	index,length	-	-	-	-		return index($real, $top) == 0 && length($real) > length($top);
+plugin/helper/cmd/status.pl:223	S1	root_lines	code	measure	index	-	-	-	-		my $dir = (defined $state && index("$at/", "$state/") == 0 && $inside->(util::real_path($state) // $state, $wt))
+plugin/helper/cmd/status.pl:225	S1	root_lines	code	measure	index	-	-	-	-		my ($f) = grep { $_->{wt} eq $wt && index("$dir/", "$_->{dir}/") == 0 } @fix;
+plugin/helper/cmd/status.pl:243	S1	root_lines	code	measure	substr,length	-	-	-	chars		? ' (the line /' . util::text(substr($real, length($top))) . '/ in ' . _home_form("$top.gitignore") . ')' : '';
+plugin/helper/cmd/status.pl:255	S1	_home_form	code	measure	substr,length,index	-	-	-	chars		return '~/' . util::text(substr($p, length($h) + 1)) if index($p, "$h/") == 0;
+plugin/helper/cmd/status.pl:378	S3	_unfiled_now	code	reader	-	-	read_file:65536	65536	-		my $raw = util::read_file("$w/$sid/rulings/unfiled.json", 65536) // return undef;
+plugin/helper/cmd/status.pl:481	S1	-	code	named	-	cap =>	-	-	-		cap => '3 restarts in the last hour', 'no-terminal' => 'no terminal to start it in',
+plugin/helper/cmd/status.pl:548	S4	restart_lines	code	compare	-	-	1000 < $restart	1000	-		next unless defined $r->{sid} && $now - $r->{at} * 1000 < $restart::REPORT_MS;
+plugin/helper/cmd/status.pl:550	S1	restart_lines	code	measure	substr	-	-	-	-		push @l, '  launcher did not restart session ' . substr($r->{sid}, 0, 8) . " ($r->{reason}" . (defined $why ? ": $why" : '')
+plugin/helper/cmd/status.pl:602	S2	_watch_size	code	size	-	-	100_000	100_000	-		while (@stack && ($n // 0) < 100_000) {
+plugin/helper/cmd/status.pl:618	S4	_size	code	compare	-	-	$b < 1024	1024	-		return "$b B" if $b < 1024;
+plugin/helper/cmd/status.pl:619	S2	_size	code	size,compare	-	-	1024 * 1024, $b < 1024	1024	-		return sprintf('%d KB', int($b / 1024 + 0.5)) if $b < 1024 * 1024;
+plugin/helper/cmd/status.pl:620	S2	_size	code	size,compare	-	-	1024 * 1024, 1024 * 1024 * 1024, $b < 1024	1024	-		return sprintf('%.1f MB', $b / (1024 * 1024)) if $b < 1024 * 1024 * 1024;
+plugin/helper/cmd/status.pl:621	S2	_size	code	size	-	-	1024 * 1024 * 1024	1024	-		return sprintf('%.1f GB', $b / (1024 * 1024 * 1024));
+plugin/helper/cmd/status.pl:632	S1	-	code	named	-	handoff_tokens_max	-	20000,150000	-		handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+plugin/helper/cmd/status.pl:647	S1	min_window	string	named	-	compact_soft_max_tokens	-	-	-		my $soft = rc::val('compact_soft_max_tokens') // 0;
+plugin/helper/cmd/status.pl:651	S1	min_window	string	named	-	handoff_turn_max_tokens	-	64000	-		my $h = settings::whole('handoff_turn_max_tokens', rc::val('handoff_turn_max_tokens') // 64000);
+plugin/helper/cmd/status.pl:653	S1	min_window	code	named	-	handoff_tokens_max	-	-	-		$h = $c->{handoff_tokens_max} if $h > $c->{handoff_tokens_max};
+plugin/helper/cmd/status.pl:699	S1	small_window_line	string	named	-	compact_soft_max_tokens	-	-	-		return 'plugin compactions off: no window turns them on with these settings (compact_target_tokens or compact_soft_max_tokens too low)'
+plugin/helper/cmd/status.pl:744	S2	_rule_folders	code	size,reader	-	-	4 * 1024 * 1024, read_file:4 * 1024 * 1024	1024	-		my $raw = util::read_file($f, 4 * 1024 * 1024) // return ();
+plugin/helper/cmd/status.pl:754	S1	_rule_folders	code	measure	index	-	-	-	-		while ((my $i = index($s, $tail, $pos)) >= 0) {
+plugin/helper/cmd/status.pl:755	S1	_rule_folders	code	measure	substr	-	-	-	-		my $before = substr($s, 0, $i);
+plugin/helper/cmd/status.pl:758	S1	_rule_folders	code	measure	length	-	-	-	-		$pos = $i + length $tail;
+plugin/helper/cmd/status.pl:864	S4	_compact_min	code	compare	-	-	$v < 100000	100000	-		return $v < 100000 ? 100000 : $v + 0;
+plugin/helper/cmd/status.pl:872	S4	_cache_s	code	compare	-	-	$v <= 3600	120,3600	-		return $v >= 120 && $v <= 3600 ? $v + 0 : undef;
+plugin/helper/cmd/status.pl:881	S3	_user_native	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
+plugin/helper/cmd/status.pl:1104	S4	usage_lines	code	compare	-	-	$x < 3600, $x < 172800	3600,172800,86400	-		my $ago = sub { my $x = $_[0] < 0 ? 0 : int($_[0]); return $x < 60 ? "${x}s" : $x < 3600 ? int($x / 60) . 'm' : $x < 172800 ? int($x / 3600) . 'h' : int($x / 86400) . 'd' };
+plugin/helper/cmd/status.pl:1139	S1	settings_keys_line	string	named	-	evidence_total_max_mb	-	-	-		qw(handoff_reuse_window_min evidence_total_max_mb watch_quota_mb);
+plugin/helper/cmd/status.pl:1140	S1	settings_keys_line	string	named	-	evidence_total_max_mb	-	-	-		return (sprintf('settings: resume_proceed %s (%s) · handoff_reuse_window_min %s · ticket_pattern %s · secret_extra_rules %d · evidence_total_max_mb %s · watch_quota_mb %s',
 plugin/helper/cmd/sweep.pl:17	S1	run	code	measure	substr	-	-	-	-		my $id6 = substr($opt->{nonce}, 0, 6);
 plugin/helper/cmd/sweep.pl:20	S1	run	code	measure	substr	-	-	-	-		$stem = util::file_stamp(util::now()) . '_' . substr($sid, 0, 8) . "-$id6" if $stem eq '';
 plugin/helper/cmd/trial-save.pl:37	S1	run	code	measure,named	read	REPLY_MAX	-	-	bytes		my $n = read(STDIN, $raw, 4 * $trial::REPLY_MAX + 1) // 0;
@@ -216,39 +234,41 @@ plugin/helper/lib/checkpoint.pm:82	S1	run	code	measure	substr	-	-	-	-		? sweep::
 plugin/helper/lib/checkpoint.pm:92	S1	run	code	named	-	max =>	-	3000	-		evidence_rows => $sw->{rows}, max => 3000 - 40, quiet => 1);
 plugin/helper/lib/checkpoint.pm:93	S3	run	code	reader	-	-	measure::cap:3000	3000	-		$block = measure::cap(["Measured facts (" . util::iso(util::now()) . "):", split(/\n/, $facts)], 3000);
 plugin/helper/lib/checkpoint.pm:112	S2	run	code	size,reader	-	-	6 * 1024, _shrink_json:6 * 1024	1024	-		my $json = _shrink_json($obj, 6 * 1024);
-plugin/helper/lib/copies.pm:32	S1	id6	code	measure	substr	-	-	-	-		return substr($nonce, 0, 6) if nonce::valid($nonce);
-plugin/helper/lib/copies.pm:33	S1	id6	code	measure	substr	-	-	-	-		return 'h' . substr($sha, 0, 5);
-plugin/helper/lib/copies.pm:50	S3	copy_sha	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($path) // return (undef, {});
-plugin/helper/lib/copies.pm:117	S3	settle_mismatch	code	reader	-	-	read_file:(none)	-	-		my $text = util::read_file($path) // return undef;
-plugin/helper/lib/copies.pm:123	S1	settle_mismatch	code	measure	substr	-	-	-	-		my $id6 = $save->{id6} // ($kind eq 'mod' ? substr($stem, 0, 6) : $stem);
-plugin/helper/lib/copies.pm:177	S3	attribute	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($old) // return { why => 'unreadable' };
-plugin/helper/lib/copies.pm:184	S1	attribute	code	measure	substr	-	-	-	-		my $tag = '-a' . substr($agent, 0, 8);
-plugin/helper/lib/copies.pm:202	S3	attribute	code	reader	-	-	read_file:(none)	-	-		my $back = util::read_file($new);
-plugin/helper/lib/copies.pm:214	S1	attribute	code	measure	substr,length	-	-	-	-		$out->{rel} = substr($out->{path}, length(rc::root()) + 1) if $out->{ok};
-plugin/helper/lib/copies.pm:224	S3	_test_corrupt	code	reader	-	-	read_file:(none)	-	-		my $d = util::read_file($p) // return;
-plugin/helper/lib/copies.pm:225	S1	_test_corrupt	code	measure	substr	-	-	-	-		substr($d, -2, 1) = substr($d, -2, 1) eq 'x' ? 'y' : 'x';
-plugin/helper/lib/copies.pm:339	S1	_section	code	measure	index	-	-	-	-		my $c = index($head, ':');
-plugin/helper/lib/copies.pm:340	S1	_section	code	measure	substr	-	-	-	-		push @out, _trim(substr($head, $c + 1)) if $c >= 0 && _trim(substr($head, $c + 1)) ne '';
-plugin/helper/lib/copies.pm:342	S1	_section	code	measure	index	-	-	-	-		last if $l =~ /\A#{1,2} / || index($l, '⟪/') == 0 || index($l, '</summary>') == 0;
-plugin/helper/lib/copies.pm:369	S1	_depth_at	code	measure	substr	-	-	-	-		for my $c (split //, substr($text, 0, $at)) {
-plugin/helper/lib/copies.pm:393	S1	_items	code	measure	substr	-	-	-	-		my $cur = substr($line, $start, $at - $start);
-plugin/helper/lib/copies.pm:399	S1	_items	code	measure	substr	-	-	-	-		push @out, _trim(substr($line, $start));
-plugin/helper/lib/copies.pm:454	S1	session_copies	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
-plugin/helper/lib/copies.pm:471	S3	session_copies	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file("$dir/$f", 8192) // next;
-plugin/helper/lib/copies.pm:506	S3	_ledger	code	reader	-	-	read_file:(none)	-	-		my (undef, $pbody) = frontmatter::read(util::read_file($prev) // '');
-plugin/helper/lib/copies.pm:579	S1	save	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
-plugin/helper/lib/copies.pm:581	S1	save	code	measure	substr	-	-	-	-		my $actor_tag = ($scope eq 'sub' && defined $a{agent} && $a{agent} =~ /^[A-Za-z0-9]/) ? '-a' . substr($a{agent}, 0, 8) : '';
-plugin/helper/lib/copies.pm:667	S3	save	code	reader	-	-	read_file:(none)	-	-		my $back = util::read_file($path);
-plugin/helper/lib/copies.pm:678	S1	save	code	measure	substr,length	-	-	-	-		my $rel = substr($out->{path}, length(rc::root()) + 1);
+plugin/helper/lib/copies.pm:33	S1	id6	code	measure	substr	-	-	-	-		return substr($nonce, 0, 6) if nonce::valid($nonce);
+plugin/helper/lib/copies.pm:34	S1	id6	code	measure	substr	-	-	-	-		return 'h' . substr($sha, 0, 5);
+plugin/helper/lib/copies.pm:51	S3	copy_sha	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($path) // return (undef, {});
+plugin/helper/lib/copies.pm:118	S3	settle_mismatch	code	reader	-	-	read_file:(none)	-	-		my $text = util::read_file($path) // return undef;
+plugin/helper/lib/copies.pm:124	S1	settle_mismatch	code	measure	substr	-	-	-	-		my $id6 = $save->{id6} // ($kind eq 'mod' ? substr($stem, 0, 6) : $stem);
+plugin/helper/lib/copies.pm:178	S3	attribute	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($old) // return { why => 'unreadable' };
+plugin/helper/lib/copies.pm:185	S1	attribute	code	measure	substr	-	-	-	-		my $tag = '-a' . substr($agent, 0, 8);
+plugin/helper/lib/copies.pm:203	S3	attribute	code	reader	-	-	read_file:(none)	-	-		my $back = util::read_file($new);
+plugin/helper/lib/copies.pm:215	S1	attribute	code	measure	substr,length	-	-	-	-		$out->{rel} = substr($out->{path}, length(rc::root()) + 1) if $out->{ok};
+plugin/helper/lib/copies.pm:225	S3	_test_corrupt	code	reader	-	-	read_file:(none)	-	-		my $d = util::read_file($p) // return;
+plugin/helper/lib/copies.pm:226	S1	_test_corrupt	code	measure	substr	-	-	-	-		substr($d, -2, 1) = substr($d, -2, 1) eq 'x' ? 'y' : 'x';
+plugin/helper/lib/copies.pm:340	S1	_section	code	measure	index	-	-	-	-		my $c = index($head, ':');
+plugin/helper/lib/copies.pm:341	S1	_section	code	measure	substr	-	-	-	-		push @out, _trim(substr($head, $c + 1)) if $c >= 0 && _trim(substr($head, $c + 1)) ne '';
+plugin/helper/lib/copies.pm:343	S1	_section	code	measure	index	-	-	-	-		last if $l =~ /\A#{1,2} / || index($l, '⟪/') == 0 || index($l, '</summary>') == 0;
+plugin/helper/lib/copies.pm:370	S1	_depth_at	code	measure	substr	-	-	-	-		for my $c (split //, substr($text, 0, $at)) {
+plugin/helper/lib/copies.pm:394	S1	_items	code	measure	substr	-	-	-	-		my $cur = substr($line, $start, $at - $start);
+plugin/helper/lib/copies.pm:400	S1	_items	code	measure	substr	-	-	-	-		push @out, _trim(substr($line, $start));
+plugin/helper/lib/copies.pm:455	S1	session_copies	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
+plugin/helper/lib/copies.pm:472	S3	session_copies	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file("$dir/$f", 8192) // next;
+plugin/helper/lib/copies.pm:488	S1	session_handoffs	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
+plugin/helper/lib/copies.pm:503	S3	session_handoffs	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file("$bk/$f", 8192) // next;
+plugin/helper/lib/copies.pm:544	S3	_ledger	code	reader	-	-	read_file:(none)	-	-		my (undef, $pbody) = frontmatter::read(util::read_file($prev) // '');
+plugin/helper/lib/copies.pm:617	S1	save	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
+plugin/helper/lib/copies.pm:619	S1	save	code	measure	substr	-	-	-	-		my $actor_tag = ($scope eq 'sub' && defined $a{agent} && $a{agent} =~ /^[A-Za-z0-9]/) ? '-a' . substr($a{agent}, 0, 8) : '';
+plugin/helper/lib/copies.pm:705	S3	save	code	reader	-	-	read_file:(none)	-	-		my $back = util::read_file($path);
+plugin/helper/lib/copies.pm:716	S1	save	code	measure	substr,length	-	-	-	-		my $rel = substr($out->{path}, length(rc::root()) + 1);
 plugin/helper/lib/ctx.pm:16	S3	init	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$ROOT/.claude-plugin/plugin.json");
 plugin/helper/lib/ctx.pm:44	S1	store_word	code	measure	index	-	-	-	-		return "'$p'" unless index($p, "'") >= 0;
-plugin/helper/lib/detect.pm:31	S3	_trailers	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
-plugin/helper/lib/detect.pm:141	S1	scan	code	measure	length	-	-	-	-		my %r = (lines => $b, normalized => $norm, chars => length($norm));
-plugin/helper/lib/detect.pm:165	S1	scan	code	measure	index	-	-	-	-		$r{has_main_heading} = (grep { index($_, $first) == 0 } @$b) ? 1 : 0;
-plugin/helper/lib/detect.pm:184	S1	unclosed	code	measure	index	-	-	-	-		$j++ while $j < @$b && index($b->[$j], $h) != 0;
-plugin/helper/lib/detect.pm:188	S1	unclosed	code	measure	substr,length	-	-	-	-		return 1 if substr($b->[$j - 1], length $heads->[-1]) =~ /:\s*\S/;
-plugin/helper/lib/detect.pm:205	S1	alias_scan	code	measure	index	-	-	-	-		my $i = index($src, $brand);
-plugin/helper/lib/detect.pm:207	S1	alias_scan	code	measure	substr,length	-	-	-	-		substr($src, $i, length $brand) = quotemeta $name;
+plugin/helper/lib/detect.pm:32	S3	_trailers	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
+plugin/helper/lib/detect.pm:150	S1	scan	code	measure	length	-	-	-	-		my %r = (lines => $b, normalized => $norm, chars => length($norm));
+plugin/helper/lib/detect.pm:182	S1	scan	code	measure	index	-	-	-	-		$r{has_main_heading} = (grep { index($_, $first) == 0 } @$b) ? 1 : 0;
+plugin/helper/lib/detect.pm:201	S1	unclosed	code	measure	index	-	-	-	-		$j++ while $j < @$b && index($b->[$j], $h) != 0;
+plugin/helper/lib/detect.pm:205	S1	unclosed	code	measure	substr,length	-	-	-	-		return 1 if substr($b->[$j - 1], length $heads->[-1]) =~ /:\s*\S/;
+plugin/helper/lib/detect.pm:223	S1	alias_scan	code	measure	index	-	-	-	-		my $i = index($src, $brand);
+plugin/helper/lib/detect.pm:225	S1	alias_scan	code	measure	substr,length	-	-	-	-		substr($src, $i, length $brand) = quotemeta $name;
 plugin/helper/lib/dispatch.pm:72	S3	read	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(path($watch, $sid, $nonce)) // return undef;
 plugin/helper/lib/evidence.pm:14	S1	-	code	named,size	-	FILE_MAX	10 * 1024 * 1024	1024	-		our $FILE_MAX = 10 * 1024 * 1024;
 plugin/helper/lib/evidence.pm:15	S1	-	code,comment	named,size	-	TOTAL_MAX	50 * 1024 * 1024	1024	-		our $TOTAL_MAX = 50 * 1024 * 1024;    # the evidence_total_max_mb fallback
@@ -283,55 +303,55 @@ plugin/helper/lib/gsd.pm:850	S1	_skill_text	code	measure	substr	-	-	-	-		$t = su
 plugin/helper/lib/gsd.pm:867	S1	_runs_gsd	code	measure	index	-	-	-	-		return 0 unless index($t, 'gsd_run') >= 0 || index($t, 'gsd-tools') >= 0;
 plugin/helper/lib/gsd.pm:879	S1	_own	code	measure	index	-	-	-	-		return $b ne '' && index($name, "$b:") == 0 ? 1 : 0;
 plugin/helper/lib/gsd.pm:964	S1	_invoked	code	measure	substr	-	-	-	-		my $ca = _chain_args(substr($args, pos($args)));
-plugin/helper/lib/gsd.pm:1113	S1	_row	code	measure	index	-	-	-	-		next unless index($p, '.planning/') >= 0;
-plugin/helper/lib/gsd.pm:1383	S1	_note	code	measure	index	-	-	-	-		return index($1, 'the session was compacted at the checkpoint') == 0 ? 'continue' : 'turn';
-plugin/helper/lib/gsd.pm:1510	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"type":"queued_command"') >= 0;
-plugin/helper/lib/gsd.pm:1511	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"type":"queue-operation"') >= 0 && index($l, '"operation":"enqueue"') >= 0;
-plugin/helper/lib/gsd.pm:1513	S1	_long_opener	code	measure	index	-	-	-	-		return 0 unless index($l, '"type":"user"') >= 0 && index($l, '"tool_use_id"') < 0 && index($l, '"isCompactSummary":true') < 0;
-plugin/helper/lib/gsd.pm:1514	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"isMeta":true') < 0;
-plugin/helper/lib/gsd.pm:1515	S1	_long_opener	code	measure	index	-	-	-	-		return (index($l, '"kind":"peer"') >= 0 || index($l, '[Cross-session ') >= 0) ? 1 : 0;
-plugin/helper/lib/gsd.pm:1521	S1	_long_ts	code	measure	index	-	-	-	-		my $i = index($l, '"timestamp":"');
-plugin/helper/lib/gsd.pm:1523	S1	_long_ts	code	measure	substr	-	-	-	-		my ($v) = substr($l, $i + 13, 40) =~ /\A([0-9T:.+Z-]+)"/ or return undef;
-plugin/helper/lib/gsd.pm:1534	S1	_team_notice	code	measure	index	-	-	-	-		return 0 unless defined $t && !ref $t && index($t, '<teammate-message') >= 0;
-plugin/helper/lib/gsd.pm:1558	S1	_sched	code	measure	substr	-	-	400	-		$k = substr(sha::hex256(substr($k, 0, 400)), 0, 16);
-plugin/helper/lib/gsd.pm:1584	S1	_mark	code	measure	seek	-	-	-	-		seek($fh, $off - $n, 0) or return '';
-plugin/helper/lib/gsd.pm:1603	S2	scan	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $c = eval { jsonc::decode(util::read_file($o{cache}, 256 * 1024) // '') };
-plugin/helper/lib/gsd.pm:1610	S1	scan	code	measure	seek	-	-	-	-		seek($fh, $off, 0);
-plugin/helper/lib/gsd.pm:1613	S1	scan	code	named	-	rows_max	-	-	-		my $rows_max = (util::test_mode() && ($ENV{STORE_TEST_GSD_SCAN_ROWS} // '') =~ /\A[1-9][0-9]{0,8}\z/) ? 0 + $ENV{STORE_TEST_GSD_SCAN_ROWS} : 0;
-plugin/helper/lib/gsd.pm:1619	S1	scan	code	measure	substr	-	-	-	-		last unless substr($l, -1) eq "\n";    # a row still being written: next time
-plugin/helper/lib/gsd.pm:1621	S1	scan	code	named	-	rows_max	-	256	-		if ((++$n % 256 == 0 && util::clock_ms() > $deadline) || ($rows_max && $n > $rows_max)) { $status = 'timeout'; last }
-plugin/helper/lib/gsd.pm:1622	S1	scan	code	measure	length	-	-	-	-		$off += length $l;
-plugin/helper/lib/gsd.pm:1626	S1	scan	code	measure	index	-	-	-	-		if (index($l, ' plugin: context is at ') >= 0 && $st->{drv} && ($st->{drv}{mode} // '') ne 'ended'
-plugin/helper/lib/gsd.pm:1627	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		&& index($l, '"isSidechain":true') < 0 && length($l) <= $ROW_MAX
-plugin/helper/lib/gsd.pm:1628	S1	scan	code	measure	index	-	-	-	-		&& (index($l, '"hook_additional_context"') >= 0 || (index($l, '"type":"user"') >= 0 && index($l, '"tool_result"') >= 0))) {
-plugin/helper/lib/gsd.pm:1640	S1	scan	code	measure,named	length,index	ROW_MAX	-	-	-		if ($open && length($l) > $ROW_MAX && index($l, '"isSidechain":true') < 0 && _long_opener($l)) {
-plugin/helper/lib/gsd.pm:1650	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		if (index($l, '"queued_command"') >= 0 && ($open || $st->{look} || $bgo) && length($l) <= $ROW_MAX
-plugin/helper/lib/gsd.pm:1651	S1	scan	code	measure	index	-	-	-	-		&& index($l, '"isSidechain":true') < 0) {
-plugin/helper/lib/gsd.pm:1656	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		if (index($l, '"SessionStart:resume"') >= 0 && ($open || $bgo) && index($l, '"isSidechain":true') < 0 && length($l) <= $ROW_MAX) {
-plugin/helper/lib/gsd.pm:1664	S1	scan	code	measure	index	-	-	-	-		if (($open || $bgo) && index($l, '"queue-operation"') >= 0 && index($l, '"enqueue"') >= 0
-plugin/helper/lib/gsd.pm:1665	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		&& index($l, '"type":"user"') < 0 && index($l, '"type":"assistant"') < 0 && length($l) <= $ROW_MAX) {
-plugin/helper/lib/gsd.pm:1677	S1	scan	code	measure	index	-	-	-	-		next if index($l, '{"type":"') == 0 && index($l, '{"type":"user"') != 0 && index($l, '{"type":"assistant"') != 0;
-plugin/helper/lib/gsd.pm:1678	S1	scan	code	measure	index	-	-	-	-		next if index($l, '"isSidechain":true') >= 0;
-plugin/helper/lib/gsd.pm:1679	S1	scan	code	measure	index	-	-	-	-		my $user = index($l, '"type":"user"') >= 0;
-plugin/helper/lib/gsd.pm:1682	S1	scan	code	measure	index	-	-	-	-		if (defined $st->{last} && index($l, 'Base directory for this skill:') >= 0 && index($l, '"isMeta":true') >= 0) {
-plugin/helper/lib/gsd.pm:1689	S1	scan	code	measure	index	-	-	-	-		next if index($l, '<command-name>') < 0
-plugin/helper/lib/gsd.pm:1690	S1	scan	code	measure	index	-	-	-	-		&& !(($open || $st->{look}) && index($l, '"isMeta":true') < 0 && index($l, '"type":"tool_result"') < 0)
-plugin/helper/lib/gsd.pm:1691	S1	scan	code	measure	index	-	-	-	-		&& !($open && (index($l, '"kind":"peer"') >= 0 || index($l, '[Cross-session ') >= 0))
-plugin/helper/lib/gsd.pm:1695	S1	scan	code	measure	index	-	-	-	-		next unless index($l, '"type":"assistant"') >= 0;
-plugin/helper/lib/gsd.pm:1696	S1	scan	regex	-	-	-	-	-	-		next unless ($open && $l =~ /"stop_reason":"(?:end_turn|stop_sequence|max_tokens|refusal)"/)
-plugin/helper/lib/gsd.pm:1697	S1	scan	code	measure	index	-	-	-	-		|| (index($l, '"tool_use"') >= 0
-plugin/helper/lib/gsd.pm:1698	S1	scan	code	measure	index	-	-	-	-		&& (index($l, '"Skill"') >= 0 || index($l, 'gsd') >= 0 || index($l, '.planning/') >= 0
-plugin/helper/lib/gsd.pm:1699	S1	scan	code	measure	index	-	-	-	-		|| ($winp && index($l, '.planning\\\\') >= 0)
-plugin/helper/lib/gsd.pm:1701	S1	scan	code	measure	index	-	-	-	-		|| ($open && index($l, '"name":"AskUserQuestion"') >= 0)
-plugin/helper/lib/gsd.pm:1702	S1	scan	code	measure	index	-	-	-	-		|| index($l, '"name":"CronCreate"') >= 0 || index($l, '"name":"ScheduleWakeup"') >= 0
-plugin/helper/lib/gsd.pm:1703	S1	scan	code	measure	index	-	-	-	-		|| ($open && (index($l, 'HANDOFF.json') >= 0 || index($l, '.continue-here') >= 0))
-plugin/helper/lib/gsd.pm:1706	S1	scan	code	measure,named	length	ROW_MAX	-	-	-		next if length($l) > $ROW_MAX;
-plugin/helper/lib/gsd.pm:1742	S1	_cut	code	measure	length,substr	-	-	-	-		sub _cut { my ($s, $n) = @_; $s =~ s/\s+/ /g; return length($s) > $n ? substr($s, 0, $n - 1) . '…' : $s }
-plugin/helper/lib/gsd.pm:1748	S2	state	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = util::read_file($path, 256 * 1024) // return undef;
-plugin/helper/lib/gsd.pm:1828	S3	_shared	code	reader	-	-	read_file:256	256	-		my $raw = util::read_file("$root/.planning/active-workstream", 256) // return undef;
-plugin/helper/lib/gsd.pm:1877	S1	session	code	measure,named	length	LINE_MAX	-	-	-		if (length($line) > $LINE_MAX) { my $n = 60 - (length($line) - $LINE_MAX); $line = $mk->($n < 10 ? 10 : $n) }
-plugin/helper/lib/gsd.pm:1878	S1	session	code	named	-	LINE_MAX	-	-	-		$out{line} = _cut($line, $LINE_MAX);
-plugin/helper/lib/gsd.pm:1963	S1	session	code	measure	substr	-	-	-	-		? '; ' . substr($dcaution, 2, -1) : '';
+plugin/helper/lib/gsd.pm:1116	S1	_row	code	measure	index	-	-	-	-		next unless index($p, '.planning/') >= 0;
+plugin/helper/lib/gsd.pm:1386	S1	_note	code	measure	index	-	-	-	-		return index($1, 'the session was compacted at the checkpoint') == 0 ? 'continue' : 'turn';
+plugin/helper/lib/gsd.pm:1513	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"type":"queued_command"') >= 0;
+plugin/helper/lib/gsd.pm:1514	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"type":"queue-operation"') >= 0 && index($l, '"operation":"enqueue"') >= 0;
+plugin/helper/lib/gsd.pm:1516	S1	_long_opener	code	measure	index	-	-	-	-		return 0 unless index($l, '"type":"user"') >= 0 && index($l, '"tool_use_id"') < 0 && index($l, '"isCompactSummary":true') < 0;
+plugin/helper/lib/gsd.pm:1517	S1	_long_opener	code	measure	index	-	-	-	-		return 1 if index($l, '"isMeta":true') < 0;
+plugin/helper/lib/gsd.pm:1518	S1	_long_opener	code	measure	index	-	-	-	-		return (index($l, '"kind":"peer"') >= 0 || index($l, '[Cross-session ') >= 0) ? 1 : 0;
+plugin/helper/lib/gsd.pm:1524	S1	_long_ts	code	measure	index	-	-	-	-		my $i = index($l, '"timestamp":"');
+plugin/helper/lib/gsd.pm:1526	S1	_long_ts	code	measure	substr	-	-	-	-		my ($v) = substr($l, $i + 13, 40) =~ /\A([0-9T:.+Z-]+)"/ or return undef;
+plugin/helper/lib/gsd.pm:1537	S1	_team_notice	code	measure	index	-	-	-	-		return 0 unless defined $t && !ref $t && index($t, '<teammate-message') >= 0;
+plugin/helper/lib/gsd.pm:1561	S1	_sched	code	measure	substr	-	-	400	-		$k = substr(sha::hex256(substr($k, 0, 400)), 0, 16);
+plugin/helper/lib/gsd.pm:1587	S1	_mark	code	measure	seek	-	-	-	-		seek($fh, $off - $n, 0) or return '';
+plugin/helper/lib/gsd.pm:1606	S2	scan	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $c = eval { jsonc::decode(util::read_file($o{cache}, 256 * 1024) // '') };
+plugin/helper/lib/gsd.pm:1613	S1	scan	code	measure	seek	-	-	-	-		seek($fh, $off, 0);
+plugin/helper/lib/gsd.pm:1616	S1	scan	code	named	-	rows_max	-	-	-		my $rows_max = (util::test_mode() && ($ENV{STORE_TEST_GSD_SCAN_ROWS} // '') =~ /\A[1-9][0-9]{0,8}\z/) ? 0 + $ENV{STORE_TEST_GSD_SCAN_ROWS} : 0;
+plugin/helper/lib/gsd.pm:1622	S1	scan	code	measure	substr	-	-	-	-		last unless substr($l, -1) eq "\n";    # a row still being written: next time
+plugin/helper/lib/gsd.pm:1624	S1	scan	code	named	-	rows_max	-	256	-		if ((++$n % 256 == 0 && util::clock_ms() > $deadline) || ($rows_max && $n > $rows_max)) { $status = 'timeout'; last }
+plugin/helper/lib/gsd.pm:1625	S1	scan	code	measure	length	-	-	-	-		$off += length $l;
+plugin/helper/lib/gsd.pm:1629	S1	scan	code	measure	index	-	-	-	-		if (index($l, ' plugin: context is at ') >= 0 && $st->{drv} && ($st->{drv}{mode} // '') ne 'ended'
+plugin/helper/lib/gsd.pm:1630	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		&& index($l, '"isSidechain":true') < 0 && length($l) <= $ROW_MAX
+plugin/helper/lib/gsd.pm:1631	S1	scan	code	measure	index	-	-	-	-		&& (index($l, '"hook_additional_context"') >= 0 || (index($l, '"type":"user"') >= 0 && index($l, '"tool_result"') >= 0))) {
+plugin/helper/lib/gsd.pm:1643	S1	scan	code	measure,named	length,index	ROW_MAX	-	-	-		if ($open && length($l) > $ROW_MAX && index($l, '"isSidechain":true') < 0 && _long_opener($l)) {
+plugin/helper/lib/gsd.pm:1653	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		if (index($l, '"queued_command"') >= 0 && ($open || $st->{look} || $bgo) && length($l) <= $ROW_MAX
+plugin/helper/lib/gsd.pm:1654	S1	scan	code	measure	index	-	-	-	-		&& index($l, '"isSidechain":true') < 0) {
+plugin/helper/lib/gsd.pm:1659	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		if (index($l, '"SessionStart:resume"') >= 0 && ($open || $bgo) && index($l, '"isSidechain":true') < 0 && length($l) <= $ROW_MAX) {
+plugin/helper/lib/gsd.pm:1667	S1	scan	code	measure	index	-	-	-	-		if (($open || $bgo) && index($l, '"queue-operation"') >= 0 && index($l, '"enqueue"') >= 0
+plugin/helper/lib/gsd.pm:1668	S1	scan	code	measure,named	index,length	ROW_MAX	-	-	-		&& index($l, '"type":"user"') < 0 && index($l, '"type":"assistant"') < 0 && length($l) <= $ROW_MAX) {
+plugin/helper/lib/gsd.pm:1680	S1	scan	code	measure	index	-	-	-	-		next if index($l, '{"type":"') == 0 && index($l, '{"type":"user"') != 0 && index($l, '{"type":"assistant"') != 0;
+plugin/helper/lib/gsd.pm:1681	S1	scan	code	measure	index	-	-	-	-		next if index($l, '"isSidechain":true') >= 0;
+plugin/helper/lib/gsd.pm:1682	S1	scan	code	measure	index	-	-	-	-		my $user = index($l, '"type":"user"') >= 0;
+plugin/helper/lib/gsd.pm:1685	S1	scan	code	measure	index	-	-	-	-		if (defined $st->{last} && index($l, 'Base directory for this skill:') >= 0 && index($l, '"isMeta":true') >= 0) {
+plugin/helper/lib/gsd.pm:1692	S1	scan	code	measure	index	-	-	-	-		next if index($l, '<command-name>') < 0
+plugin/helper/lib/gsd.pm:1693	S1	scan	code	measure	index	-	-	-	-		&& !(($open || $st->{look}) && index($l, '"isMeta":true') < 0 && index($l, '"type":"tool_result"') < 0)
+plugin/helper/lib/gsd.pm:1694	S1	scan	code	measure	index	-	-	-	-		&& !($open && (index($l, '"kind":"peer"') >= 0 || index($l, '[Cross-session ') >= 0))
+plugin/helper/lib/gsd.pm:1698	S1	scan	code	measure	index	-	-	-	-		next unless index($l, '"type":"assistant"') >= 0;
+plugin/helper/lib/gsd.pm:1699	S1	scan	regex	-	-	-	-	-	-		next unless ($open && $l =~ /"stop_reason":"(?:end_turn|stop_sequence|max_tokens|refusal)"/)
+plugin/helper/lib/gsd.pm:1700	S1	scan	code	measure	index	-	-	-	-		|| (index($l, '"tool_use"') >= 0
+plugin/helper/lib/gsd.pm:1701	S1	scan	code	measure	index	-	-	-	-		&& (index($l, '"Skill"') >= 0 || index($l, 'gsd') >= 0 || index($l, '.planning/') >= 0
+plugin/helper/lib/gsd.pm:1702	S1	scan	code	measure	index	-	-	-	-		|| ($winp && index($l, '.planning\\\\') >= 0)
+plugin/helper/lib/gsd.pm:1704	S1	scan	code	measure	index	-	-	-	-		|| ($open && index($l, '"name":"AskUserQuestion"') >= 0)
+plugin/helper/lib/gsd.pm:1705	S1	scan	code	measure	index	-	-	-	-		|| index($l, '"name":"CronCreate"') >= 0 || index($l, '"name":"ScheduleWakeup"') >= 0
+plugin/helper/lib/gsd.pm:1706	S1	scan	code	measure	index	-	-	-	-		|| ($open && (index($l, 'HANDOFF.json') >= 0 || index($l, '.continue-here') >= 0))
+plugin/helper/lib/gsd.pm:1709	S1	scan	code	measure,named	length	ROW_MAX	-	-	-		next if length($l) > $ROW_MAX;
+plugin/helper/lib/gsd.pm:1745	S1	_cut	code	measure	length,substr	-	-	-	-		sub _cut { my ($s, $n) = @_; $s =~ s/\s+/ /g; return length($s) > $n ? substr($s, 0, $n - 1) . '…' : $s }
+plugin/helper/lib/gsd.pm:1751	S2	state	code	size,reader	-	-	256 * 1024, read_file:256 * 1024	256,1024	-		my $raw = util::read_file($path, 256 * 1024) // return undef;
+plugin/helper/lib/gsd.pm:1831	S3	_shared	code	reader	-	-	read_file:256	256	-		my $raw = util::read_file("$root/.planning/active-workstream", 256) // return undef;
+plugin/helper/lib/gsd.pm:1880	S1	session	code	measure,named	length	LINE_MAX	-	-	-		if (length($line) > $LINE_MAX) { my $n = 60 - (length($line) - $LINE_MAX); $line = $mk->($n < 10 ? 10 : $n) }
+plugin/helper/lib/gsd.pm:1881	S1	session	code	named	-	LINE_MAX	-	-	-		$out{line} = _cut($line, $LINE_MAX);
+plugin/helper/lib/gsd.pm:1966	S1	session	code	measure	substr	-	-	-	-		? '; ' . substr($dcaution, 2, -1) : '';
 plugin/helper/lib/handoff_turn.pm:23	S1	-	code	named	-	OPEN_MAX_AGE_S	-	3600	-		our $OPEN_MAX_AGE_S = 3600;
 plugin/helper/lib/handoff_turn.pm:32	S3	_read_line	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file($f, 8192) // return undef;
 plugin/helper/lib/handoff_turn.pm:40	S1	open_ht	code	named	-	max_calls	-	-	-		my $rec = jsonc::obj(v => 1, ht => $ht, session_id => $sid, reason => $reason, max_calls => 0 + $calls,
@@ -345,6 +365,13 @@ plugin/helper/lib/handoff_turn.pm:157	S1	published_ok	code	measure	read	-	-	4096
 plugin/helper/lib/handoff_turn.pm:167	S3	published_ok	code	reader	-	-	read_file:262144	262144	-		my $meta = defined $st ? eval { jsonc::decode(util::read_file("$st/settings.json", 262144) // '') } : undef;
 plugin/helper/lib/handoff_turn.pm:189	S2	state	code	size,reader	-	-	1 << 20, read_file:1 << 20	-	-		my $body = util::read_file("$st/body.md", 1 << 20);
 plugin/helper/lib/handoff_turn.pm:190	S3	state	code	reader	-	-	read_file:262144	262144	-		my $meta = eval { jsonc::decode(util::read_file("$st/settings.json", 262144) // '') };
+plugin/helper/lib/handoffread.pm:15	S1	-	code	named	-	PART_MAX	-	40000	-		our $PART_MAX = 40000;
+plugin/helper/lib/handoffread.pm:17	S1	-	code	named,size	-	FILE_MAX	16 * 1024 * 1024	1024	-		our $FILE_MAX = 16 * 1024 * 1024;
+plugin/helper/lib/handoffread.pm:22	S1	spans	code	named	-	PART_MAX	-	-	-		$max //= $PART_MAX;
+plugin/helper/lib/handoffread.pm:23	S1	spans	code	measure	length	-	-	-	-		my $len = length $t;
+plugin/helper/lib/handoffread.pm:39	S1	spans	code	measure	rindex	-	-	-	-		my $nl = rindex($t, "\n", $end - 1);
+plugin/helper/lib/handoffread.pm:59	S1	part	code	named,reader	-	FILE_MAX	read_file:$FILE_MAX	-	-		my $raw = util::read_file(util::fsb($path), $FILE_MAX);
+plugin/helper/lib/handoffread.pm:65	S1	part	code	measure	substr,length	-	-	-	-		return (substr($t, $a, $b - $a), scalar @$sp, $a, $b, length $t);
 plugin/helper/lib/identity.pm:37	S3	_proc_stat	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(_proc() . "/$pid/stat") // return;
 plugin/helper/lib/identity.pm:45	S3	_btime	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(_proc() . '/stat') // '';
 plugin/helper/lib/identity.pm:113	S1	-	code	named	-	CYG_MAX_PID	-	4194304	-		our $CYG_MAX_PID = 4194304;
@@ -356,6 +383,11 @@ plugin/helper/lib/identity.pm:265	S3	start_epochs	code	reader	-	-	read_file:(non
 plugin/helper/lib/identity.pm:370	S3	_fake_proc	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($ENV{STORE_TEST_PROC}) // return;
 plugin/helper/lib/identity.pm:401	S1	_exe	code	measure	substr	-	-	-	-		for my $l (split /\n/, $r->{out} // '') { return substr($l, 1) if $l =~ m{^n/} }
 plugin/helper/lib/identity.pm:512	S3	claude_pid	code	reader	-	-	read_file:4096	4096	-		my $raw = defined $d ? util::read_file("$d/classic-alive.json", 4096) : undef;
+plugin/helper/lib/idrange.pm:74	S1	expand	code	measure	substr	-	-	-	-		push @chunks, [0, substr($s, $pos, $-[0] - $pos)], [1, substr($s, $-[0], $+[0] - $-[0])];
+plugin/helper/lib/idrange.pm:77	S1	expand	code	measure	substr	-	-	-	-		push @chunks, [0, substr($s, $pos)];
+plugin/helper/lib/idrange.pm:80	S1	expand	code	named	-	max =>	-	-	-		my @r = ids($c->[1], kinds => $kinds, max => $max, cli => ($o{cli} // 1));
+plugin/helper/lib/idrange.pm:88	S1	expand	code	measure	length	-	-	-	-		for my $tok (grep { length } split /[\s,]+/, $c->[1]) {
+plugin/helper/lib/idrange.pm:89	S1	expand	code	measure	length	-	-	-	-		if ($tok =~ /\A([$kinds])-0*([0-9]+)((?:\x{2032}|')*)\z/) { $add->("$1-" . (0 + $2) . ($PRIME x length $3)) }
 plugin/helper/lib/jobrec.pm:48	S1	-	code	named	-	RESULT_TEXT_MAX	-	4000	-		our $RESULT_TEXT_MAX = 4000;
 plugin/helper/lib/jobrec.pm:49	S1	-	code	named	-	LAUNCHED_MAX	-	-	-		our $LAUNCHED_MAX = 64;
 plugin/helper/lib/jobrec.pm:60	S1	owner	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
@@ -378,18 +410,22 @@ plugin/helper/lib/jsonc.pm:138	S4	_string	code	compare	-	-	$cp >= 0xDC00, $cp <=
 plugin/helper/lib/jsonc.pm:178	S1	_is_number	code	measure	length	-	-	-	-		return 0 unless length((my $dummy = '') & $v);
 plugin/helper/lib/keyset.pm:16	S3	baseline	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
 plugin/helper/lib/keyset.pm:22	S1	sha8	code	measure	substr	-	-	-	-		sub sha8 { return substr(sha::hex256(join(',', sort @{ $_[0] })), 0, 8) }
-plugin/helper/lib/ledger.pm:76	S1	_line_ids	code	measure	substr	-	-	-	-		($sid) = substr($l, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b/;
-plugin/helper/lib/ledger.pm:137	S1	_superseded	code	measure	substr	-	-	-	-		(my $p = substr($l, 0, $mark)) =~ s/$RANGE//g;
-plugin/helper/lib/ledger.pm:139	S1	_superseded	code	measure	substr	-	-	-	-		(my $t = substr($l, $end)) =~ s/$RANGE//g;
-plugin/helper/lib/ledger.pm:171	S1	_words	code	measure	length	-	-	-	-		next unless length $y;
-plugin/helper/lib/ledger.pm:172	S1	_words	code	measure	length	-	-	-	-		next unless length($y) >= 3 || $y =~ /[0-9]/;
-plugin/helper/lib/ledger.pm:234	S1	_scan	code	measure	index	-	-	-	-		($sec) = grep { index($l, $_) == 0 } @{ $o->{sections} || [] };
-plugin/helper/lib/ledger.pm:247	S1	check	code	measure	length	-	-	-	-		my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
-plugin/helper/lib/ledger.pm:248	S1	check	code	measure	length	-	-	-	-		my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
-plugin/helper/lib/ledger.pm:311	S1	_ord	code	measure	length	-	-	-	-		return (length $p ? 1e7 : 0) + $KIND_ORD{$k} * 1e6 + $n;
-plugin/helper/lib/ledger.pm:320	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
-plugin/helper/lib/ledger.pm:332	S1	_heading_at	code	measure	index	-	-	-	-		for my $i (0 .. $#$secs) { return $i if index($l, $secs->[$i]) == 0 }
-plugin/helper/lib/ledger.pm:401	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
+plugin/helper/lib/ledger.pm:72	S1	_range_list	code	named	-	max =>	-	-	-		sub _range_list { return idrange::ids($_[0], kinds => 'UDX', max => 64) }
+plugin/helper/lib/ledger.pm:128	S1	tag_of	code	measure	substr	-	-	-	-		my ($s, $k, $d) = substr($n, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b(?:\s*\x{b7}\s*([UDX])-0*([0-9]+)\b)?/;
+plugin/helper/lib/ledger.pm:141	S1	_line_ids	code	measure	substr	-	-	-	-		($sid) = substr($l, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b/;
+plugin/helper/lib/ledger.pm:200	S1	_superseded	code	measure	substr	-	-	-	-		while ($head =~ /$RANGE/g) { push @old, _range_list(substr($head, $-[0], $+[0] - $-[0])) }
+plugin/helper/lib/ledger.pm:203	S1	_superseded	code	measure	substr	-	-	-	-		(my $p = substr($l, 0, $mark)) =~ s/$RANGE//g;
+plugin/helper/lib/ledger.pm:205	S1	_superseded	code	measure	substr	-	-	-	-		(my $t = substr($l, $end)) =~ s/$RANGE//g;
+plugin/helper/lib/ledger.pm:237	S1	_words	code	measure	length	-	-	-	-		next unless length $y;
+plugin/helper/lib/ledger.pm:238	S1	_words	code	measure	length	-	-	-	-		next unless length($y) >= 3 || $y =~ /[0-9]/;
+plugin/helper/lib/ledger.pm:302	S1	heading_sec	code	measure	length	-	-	-	-		my ($lv, $t) = (length $1, lc $2);
+plugin/helper/lib/ledger.pm:307	S1	heading_sec	code	measure	length,index	-	-	-	-		my ($sec) = grep { my $s = lc($_) =~ s/\A#+\s*//r =~ s/\s+/ /gr; length $s && index($t, $s) == 0 } @{ $secs || [] };
+plugin/helper/lib/ledger.pm:334	S1	check	code	measure	length	-	-	-	-		my %ledger_sec = map { $_ => 1 } grep { defined && length } @o{qw(user decisions)};
+plugin/helper/lib/ledger.pm:335	S1	check	code	measure	length	-	-	-	-		my %cmp_sec = (%ledger_sec, map { $_ => 1 } grep { defined && length } $o{approvals});
+plugin/helper/lib/ledger.pm:398	S1	_ord	code	measure	length	-	-	-	-		return (length $p ? 1e7 : 0) + $KIND_ORD{$k} * 1e6 + $n;
+plugin/helper/lib/ledger.pm:407	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
+plugin/helper/lib/ledger.pm:420	S1	_heading_at	code	measure	length	-	-	-	-		for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
+plugin/helper/lib/ledger.pm:489	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
 plugin/helper/lib/lock.pm:19	S1	_read_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
 plugin/helper/lib/lock.pm:29	S1	_write_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
 plugin/helper/lib/lock.pm:30	S1	_write_record	code	measure	truncate	-	-	-	-		truncate($fh, 0);
@@ -402,15 +438,18 @@ plugin/helper/lib/measure.pm:97	S1	cap	code	named	-	MAX	-	-	-		$max //= $MAX;
 plugin/helper/lib/measure.pm:100	S1	cap	code	measure	length	-	-	-	bytes		my $len = do { my $c = $text; utf8::encode($c) if utf8::is_utf8($c); length $c };
 plugin/helper/lib/measure.pm:108	S1	cap	code	measure	length	-	-	-	-		last if $size + length($c) + 1 + length($tag) > $max;
 plugin/helper/lib/measure.pm:110	S1	cap	code	measure	length	-	-	-	-		$size += length($c) + 1;
-plugin/helper/lib/measure.pm:121	S1	_sweep_rows	code	measure,reader	substr	-	read_file:(none)	-	-		my $claim = util::read_file("$sid_dir/swept/" . substr($nonce, 0, 6)) // return undef;
-plugin/helper/lib/measure.pm:124	S3	_sweep_rows	code	reader	-	-	read_file:(none)	-	chars		my $m = util::text(util::read_file("$dest/MANIFEST.tsv")) // return [];
-plugin/helper/lib/measure.pm:143	S3	_evidence_rows	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f) // next;
-plugin/helper/lib/measure.pm:182	S1	compact	code	named	-	MAX	-	-	-		my $text = cap(\@l, $o{max} // $MAX);
-plugin/helper/lib/measure.pm:183	S1	compact	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c) if utf8::is_utf8($c); length $c };
-plugin/helper/lib/measure.pm:191	S1	-	code	named	-	BRIEF_MAX	-	600	-		our $BRIEF_MAX = 600;
-plugin/helper/lib/measure.pm:210	S1	brief	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $line; utf8::encode($c) if utf8::is_utf8($c); length $c };
-plugin/helper/lib/measure.pm:211	S1	brief	code	named	-	BRIEF_MAX	-	-	-		if ($bytes > $BRIEF_MAX) {
-plugin/helper/lib/measure.pm:213	S1	brief	code	measure	length	-	-	-	bytes		$bytes = do { my $c = $line; utf8::encode($c) if utf8::is_utf8($c); length $c };
+plugin/helper/lib/measure.pm:123	S1	-	code	named	-	CUT_LABELS_MAX	-	160	-		our $CUT_LABELS_MAX = 160;
+plugin/helper/lib/measure.pm:139	S1	cut_note	code	measure	length	-	-	-	-		my $next = length $names ? "$names, $x" : $x;
+plugin/helper/lib/measure.pm:140	S1	cut_note	code	measure,named	length	CUT_LABELS_MAX	-	-	-		if (length($next) > $CUT_LABELS_MAX) { $names .= ', …'; last }
+plugin/helper/lib/measure.pm:151	S1	_sweep_rows	code	measure,reader	substr	-	read_file:(none)	-	-		my $claim = util::read_file("$sid_dir/swept/" . substr($nonce, 0, 6)) // return undef;
+plugin/helper/lib/measure.pm:154	S3	_sweep_rows	code	reader	-	-	read_file:(none)	-	chars		my $m = util::text(util::read_file("$dest/MANIFEST.tsv")) // return [];
+plugin/helper/lib/measure.pm:173	S3	_evidence_rows	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f) // next;
+plugin/helper/lib/measure.pm:216	S1	compact	code	named	-	MAX	-	-	-		my $text = $o{all} ? join("\n", @l) : cap(\@l, $o{max} // $MAX, (defined $named ? (named => $named) : ()));
+plugin/helper/lib/measure.pm:217	S1	compact	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $text; utf8::encode($c) if utf8::is_utf8($c); length $c };
+plugin/helper/lib/measure.pm:234	S1	-	code	named	-	BRIEF_MAX	-	600	-		our $BRIEF_MAX = 600;
+plugin/helper/lib/measure.pm:253	S1	brief	code	measure	length	-	-	-	bytes		my $bytes = do { my $c = $line; utf8::encode($c) if utf8::is_utf8($c); length $c };
+plugin/helper/lib/measure.pm:254	S1	brief	code	named	-	BRIEF_MAX	-	-	-		if ($bytes > $BRIEF_MAX) {
+plugin/helper/lib/measure.pm:256	S1	brief	code	measure	length	-	-	-	bytes		$bytes = do { my $c = $line; utf8::encode($c) if utf8::is_utf8($c); length $c };
 plugin/helper/lib/notice.pm:12	S1	-	code	named	-	MAX_CHARS	-	200	-		our $MAX_CHARS = 200;
 plugin/helper/lib/notice.pm:31	S1	spec	code	measure,named	length	MAX_CHARS	-	-	-		if (length($t) > $MAX_CHARS || $t =~ /\x7b\x7b|\x7d\x7d|\@[a-z_]+\@/) { %n = %FALLBACK; $t = _fallback_text() }
 plugin/helper/lib/orphans.pm:20	S1	-	code	named	-	MAX_SIDS	-	-	-		our $MAX_SIDS = 3;        # foreign sessions finished per hook pass
@@ -484,42 +523,43 @@ plugin/helper/lib/restart.pm:47	S2	-	code	size	-	-	7 * 86400 * 1000	86400,1000	-
 plugin/helper/lib/restart.pm:52	S1	-	code	named	-	OUT_MAX	-	65536	-		our $OUT_MAX = 65536;
 plugin/helper/lib/restart.pm:55	S1	-	code	named	-	HOLD_MAX	-	8000000	-		our $HOLD_MAX = 8000000;
 plugin/helper/lib/restart.pm:60	S1	-	string	named	-	CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS	-	-	-		CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS CLAUDE_CODE_RESUME_PROMPT
-plugin/helper/lib/restart.pm:134	S1	is_ver	code	measure	length	-	-	-	-		sub is_ver    { my ($v) = @_; return defined $v && !ref $v && length($v) <= 32 && $v =~ /\A[0-9]+\.[0-9]+\.[0-9]+\z/ ? 1 : 0 }
-plugin/helper/lib/restart.pm:202	S3	_json_file	code	reader	-	-	read_file:$max	-	-		my $raw = util::read_file($path, $max) // return undef;
-plugin/helper/lib/restart.pm:230	S1	_payload_transcript	code	measure	length	-	-	4096	-		return (defined $t && !ref $t && $t =~ m{\A/} && $t !~ /[\n\r]/ && length($t) <= 4096) ? $t : undef;
-plugin/helper/lib/restart.pm:325	S1	launcher	code	named	-	ANCESTOR_MAX	-	-	-		my $up = identity::launcher_above($c->{pid}, $pid, $ANCESTOR_MAX);
-plugin/helper/lib/restart.pm:340	S3	bound_sid	code	reader	-	-	read_file:512	512	-		my $raw = util::read_file($f, 512) // return ('', undef);
-plugin/helper/lib/restart.pm:369	S3	stamps	code	reader	-	-	read_file:65536	65536	-		my $raw = util::read_file("$dir/stamps", 65536) // return 0;
-plugin/helper/lib/restart.pm:404	S2	job	code	size	-	-	4 * 1024 * 1024	1024	-		my $st = _json_file("$dir/state.json", 4 * 1024 * 1024) // return { why => 'job-unknown' };
-plugin/helper/lib/restart.pm:426	S1	risky_flags	code	measure	index	-	-	-	-		my $eq = index($a[$i], '=');
-plugin/helper/lib/restart.pm:427	S1	risky_flags	code	measure	substr	-	-	-	-		my $name = $eq < 0 ? $a[$i] : substr($a[$i], 0, $eq);
-plugin/helper/lib/restart.pm:429	S1	risky_flags	code	measure	substr	-	-	-	-		my $v = $eq < 0 ? $a[$i + 1] : substr($a[$i], $eq + 1);
-plugin/helper/lib/restart.pm:455	S1	respawn_drops	code	measure	index	-	-	-	-		my $eq = index($w, '=');
-plugin/helper/lib/restart.pm:456	S1	respawn_drops	code	measure	substr	-	-	-	-		my $name = $eq < 0 ? $w : substr($w, 0, $eq);
-plugin/helper/lib/restart.pm:515	S1	hold	code	named	-	HOLD_MAX	-	-	bytes		return 'version-unknown' if -l $f || !-f $f || (-s _) > $HOLD_MAX;
-plugin/helper/lib/restart.pm:516	S1	hold	code	named	-	HOLD_MAX	-	-	-		my $j = _json_file($f, $HOLD_MAX + 1) // return 'version-unknown';
-plugin/helper/lib/restart.pm:520	S1	hold	code	named	-	tengu_max_version_config	-	-	-		my $c = $g->{tengu_max_version_config};
-plugin/helper/lib/restart.pm:667	S1	_write_launch_file	code	measure	length	-	-	-	-		while ($off < length $data) {
-plugin/helper/lib/restart.pm:668	S1	_write_launch_file	code	measure	syswrite,length	-	-	-	-		my $w = syswrite($fh, $data, length($data) - $off, $off);
-plugin/helper/lib/restart.pm:681	S3	read_l	code	reader	-	-	read_file:4096	4096	-		return parse_l(util::read_file($f, 4096));
-plugin/helper/lib/restart.pm:726	S3	arm	code	reader	-	-	read_file:512	512	-		my $raw = util::read_file("$dir/sid", 512) // '';
-plugin/helper/lib/restart.pm:830	S1	claim	code	named	-	CLAIM_MAX_MS	-	-	-		if ($ok && $age >= 0 && $age < $CLAIM_MAX_MS) {
-plugin/helper/lib/restart.pm:840	S1	claim	code	named	-	CLAIM_MAX_MS	-	-	-		if ($open && $age >= $CLAIM_MAX_MS) {
-plugin/helper/lib/restart.pm:855	S3	parse_used	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($f, 4096) // return undef;
-plugin/helper/lib/restart.pm:876	S3	refusals	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($p, 4096) // next;
-plugin/helper/lib/restart.pm:879	S4	refusals	code	compare	-	-	1000 >= $REPORT_MS	1000	-		if ($o{take} && ($now_s - $v{at}) * 1000 >= $REPORT_MS) {
-plugin/helper/lib/restart.pm:904	S1	code_of	code	measure	index	-	-	-	-		for my $c (@B6) { return $c if index($out // '', $c) >= 0 }
-plugin/helper/lib/restart.pm:970	S1	respawn	code	measure	syswrite	-	-	-	-		syswrite($w, "$$\n");
-plugin/helper/lib/restart.pm:1042	S1	_capture	code	measure	sysread	-	-	65536	bytes		my $got = sysread($r, my $buf, 65536);
-plugin/helper/lib/restart.pm:1044	S1	_capture	code	measure,named	substr,length	OUT_MAX	-	-	-		$out .= substr($buf, 0, $OUT_MAX - length $out) if length($out) < $OUT_MAX;
-plugin/helper/lib/restart.pm:1107	S1	failed_bg	code	named	-	CLAIM_MAX_MS	-	-	-		my $stale = $now - $at >= $CLAIM_MAX_MS;
+plugin/helper/lib/restart.pm:136	S1	is_ver	code	measure	length	-	-	-	-		sub is_ver    { my ($v) = @_; return defined $v && !ref $v && length($v) <= 32 && $v =~ /\A[0-9]+\.[0-9]+\.[0-9]+\z/ ? 1 : 0 }
+plugin/helper/lib/restart.pm:204	S3	_json_file	code	reader	-	-	read_file:$max	-	-		my $raw = util::read_file($path, $max) // return undef;
+plugin/helper/lib/restart.pm:232	S1	_payload_transcript	code	measure	length	-	-	4096	-		return (defined $t && !ref $t && $t =~ m{\A/} && $t !~ /[\n\r]/ && length($t) <= 4096) ? $t : undef;
+plugin/helper/lib/restart.pm:327	S1	launcher	code	named	-	ANCESTOR_MAX	-	-	-		my $up = identity::launcher_above($c->{pid}, $pid, $ANCESTOR_MAX);
+plugin/helper/lib/restart.pm:342	S3	bound_sid	code	reader	-	-	read_file:512	512	-		my $raw = util::read_file($f, 512) // return ('', undef);
+plugin/helper/lib/restart.pm:371	S3	stamps	code	reader	-	-	read_file:65536	65536	-		my $raw = util::read_file("$dir/stamps", 65536) // return 0;
+plugin/helper/lib/restart.pm:406	S2	job	code	size	-	-	4 * 1024 * 1024	1024	-		my $st = _json_file("$dir/state.json", 4 * 1024 * 1024) // return { why => 'job-unknown' };
+plugin/helper/lib/restart.pm:428	S1	risky_flags	code	measure	index	-	-	-	-		my $eq = index($a[$i], '=');
+plugin/helper/lib/restart.pm:429	S1	risky_flags	code	measure	substr	-	-	-	-		my $name = $eq < 0 ? $a[$i] : substr($a[$i], 0, $eq);
+plugin/helper/lib/restart.pm:431	S1	risky_flags	code	measure	substr	-	-	-	-		my $v = $eq < 0 ? $a[$i + 1] : substr($a[$i], $eq + 1);
+plugin/helper/lib/restart.pm:457	S1	respawn_drops	code	measure	index	-	-	-	-		my $eq = index($w, '=');
+plugin/helper/lib/restart.pm:458	S1	respawn_drops	code	measure	substr	-	-	-	-		my $name = $eq < 0 ? $w : substr($w, 0, $eq);
+plugin/helper/lib/restart.pm:517	S1	hold	code	named	-	HOLD_MAX	-	-	bytes		return 'version-unknown' if -l $f || !-f $f || (-s _) > $HOLD_MAX;
+plugin/helper/lib/restart.pm:518	S1	hold	code	named	-	HOLD_MAX	-	-	-		my $j = _json_file($f, $HOLD_MAX + 1) // return 'version-unknown';
+plugin/helper/lib/restart.pm:522	S1	hold	code	named	-	tengu_max_version_config	-	-	-		my $c = $g->{tengu_max_version_config};
+plugin/helper/lib/restart.pm:669	S1	_write_launch_file	code	measure	length	-	-	-	-		while ($off < length $data) {
+plugin/helper/lib/restart.pm:670	S1	_write_launch_file	code	measure	syswrite,length	-	-	-	-		my $w = syswrite($fh, $data, length($data) - $off, $off);
+plugin/helper/lib/restart.pm:683	S3	read_l	code	reader	-	-	read_file:4096	4096	-		return parse_l(util::read_file($f, 4096));
+plugin/helper/lib/restart.pm:728	S3	arm	code	reader	-	-	read_file:512	512	-		my $raw = util::read_file("$dir/sid", 512) // '';
+plugin/helper/lib/restart.pm:832	S1	claim	code	named	-	CLAIM_MAX_MS	-	-	-		if ($ok && $age >= 0 && $age < $CLAIM_MAX_MS) {
+plugin/helper/lib/restart.pm:842	S1	claim	code	named	-	CLAIM_MAX_MS	-	-	-		if ($open && $age >= $CLAIM_MAX_MS) {
+plugin/helper/lib/restart.pm:857	S3	parse_used	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($f, 4096) // return undef;
+plugin/helper/lib/restart.pm:878	S3	refusals	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($p, 4096) // next;
+plugin/helper/lib/restart.pm:881	S4	refusals	code	compare	-	-	1000 >= $REPORT_MS	1000	-		if ($o{take} && ($now_s - $v{at}) * 1000 >= $REPORT_MS) {
+plugin/helper/lib/restart.pm:906	S1	code_of	code	measure	index	-	-	-	-		for my $c (@B6) { return $c if index($out // '', $c) >= 0 }
+plugin/helper/lib/restart.pm:972	S1	respawn	code	measure	syswrite	-	-	-	-		syswrite($w, "$$\n");
+plugin/helper/lib/restart.pm:1044	S1	_capture	code	measure	sysread	-	-	65536	bytes		my $got = sysread($r, my $buf, 65536);
+plugin/helper/lib/restart.pm:1046	S1	_capture	code	measure,named	substr,length	OUT_MAX	-	-	-		$out .= substr($buf, 0, $OUT_MAX - length $out) if length($out) < $OUT_MAX;
+plugin/helper/lib/restart.pm:1109	S1	failed_bg	code	named	-	CLAIM_MAX_MS	-	-	-		my $stale = $now - $at >= $CLAIM_MAX_MS;
 plugin/helper/lib/resumeblock.pm:16	S1	-	code	named	-	MAX_CHARS	-	9500	-		our $MAX_CHARS = 9500;
-plugin/helper/lib/resumeblock.pm:67	S1	build	code	measure,named	length	MAX_CHARS	-	-	-		last if length($text) <= $MAX_CHARS;
-plugin/helper/lib/resumeblock.pm:70	S3	build	code	reader	-	-	measure::cap:$max	-	-		$re = measure::cap([split /\n/, $re], $max);
-plugin/helper/lib/resumeblock.pm:72	S1	build	code	measure	length	-	-	-	-		rc::emit('resume_block_over_soft', [nonce => $a{nonce}, chars => length($text)]) if length($text) > $SOFT_CHARS;
-plugin/helper/lib/resumeblock.pm:118	S3	claim	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f) // '';
-plugin/helper/lib/resumeblock.pm:167	S3	settle_armed	code	reader	-	-	read_file:(none)	-	-		my ($who) = (util::read_file("$d/resume-claimed/$nonce") // '') =~ /^([a-z.]+)/;
-plugin/helper/lib/resumeblock.pm:193	S2	_record	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = util::read_file($f, 1024 * 1024) // return undef;
+plugin/helper/lib/resumeblock.pm:65	S1	build	code	measure	length	-	-	-	-		my $named = length $rul{rulings_words} && defined $store ? "<store> measure --sid $a{sid} --compact --all" : undef;
+plugin/helper/lib/resumeblock.pm:74	S1	build	code	measure,named	length	MAX_CHARS	-	-	-		last if length($text) <= $MAX_CHARS;
+plugin/helper/lib/resumeblock.pm:78	S3	build	code	reader	-	-	measure::cap:$max	-	-		$re = defined $named ? measure::cap([split /\n/, $all], $max, named => $named) : measure::cap([split /\n/, $re], $max);
+plugin/helper/lib/resumeblock.pm:82	S1	build	code	measure	length	-	-	-	-		rc::emit('resume_block_over_soft', [nonce => $a{nonce}, chars => length($text)]) if length($text) > $SOFT_CHARS;
+plugin/helper/lib/resumeblock.pm:149	S3	claim	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f) // '';
+plugin/helper/lib/resumeblock.pm:198	S3	settle_armed	code	reader	-	-	read_file:(none)	-	-		my ($who) = (util::read_file("$d/resume-claimed/$nonce") // '') =~ /^([a-z.]+)/;
+plugin/helper/lib/resumeblock.pm:224	S2	_record	code	size,reader	-	-	1024 * 1024, read_file:1024 * 1024	1024	-		my $raw = util::read_file($f, 1024 * 1024) // return undef;
 plugin/helper/lib/rollup.pm:34	S3	resume_state	code	reader	-	-	read_file:(none)	-	-		my $claim = (defined $sid_dir && defined $nonce) ? util::read_file("$sid_dir/resume-claimed/$nonce") : undef;
 plugin/helper/lib/rollup.pm:107	S3	acuity_floor	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/checkpoint/$nonce.json") // return '-';
 plugin/helper/lib/rollup.pm:129	S3	stream_rows	code	reader	-	-	read_tail:$o{tail}	-	-		my $data = util::read_tail($path, $o{tail}) // return \@out;
@@ -528,6 +568,260 @@ plugin/helper/lib/roots.pm:82	S1	_ignored	code	measure	index,length	-	-	-	-		ret
 plugin/helper/lib/roots.pm:83	S1	_ignored	code	measure	substr,length	-	-	-	-		my $rel = substr($real, length($top));
 plugin/helper/lib/roots.pm:145	S1	repo_check	code	measure	index	-	-	-	-		return { ok => 0, reason => 'repo-root-escape' } unless index("$real/", "$rtop/") == 0;
 plugin/helper/lib/roots.pm:150	S4	repo_check	code	compare	-	-	$t > 2000	2000	-		$t = 2000 if $t > 2000;
+plugin/helper/lib/rulings.pm:88	S1	-	code	named	-	LIMIT_WORD	-	-	-		my $LIMIT_WORD = qr/\b(?:floors?|caps?|capped|limits?|budgets?|needs?|at least|at most|max|min|under|over|below|above)\b/i;
+plugin/helper/lib/rulings.pm:140	S1	qsha	code	measure	substr	-	-	-	-		return substr(sha::hex256($b), 0, 16);
+plugin/helper/lib/rulings.pm:150	S1	pin_key	code	measure	substr	-	-	-	-		return $k . '.' . substr(qsha($qq), 0, 8);
+plugin/helper/lib/rulings.pm:213	S1	values_of	regex	-	-	-	-	-	-		while ($uq =~ /$LIMIT_WORD((?:\s+\S+){1,3})/g) {
+plugin/helper/lib/rulings.pm:288	S1	-	code	named	-	SUCC_LIMIT	-	-	-		my $SUCC_LIMIT = qr/\A(?:at most|at least|no more than|no less than|up to)\b/i;
+plugin/helper/lib/rulings.pm:312	S1	_plain_order	code	named	-	SUCC_LIMIT	-	-	-		return 0 unless $rest =~ $SUCC_LIMIT || ($rest =~ /\A([A-Za-z][A-Za-z']*)/ && $1 !~ $SUCC_CLOSED && $1 !~ /ing\z/i);
+plugin/helper/lib/rulings.pm:378	S1	subject_of	code	measure	length	-	-	-	-		next if length($x) < 4 || $STOP{$x} || $seen{$x}++;
+plugin/helper/lib/rulings.pm:394	S1	_name_tokens	code	measure	length	-	-	-	-		next if length($x) < 2 || $x =~ /\A[0-9][0-9.,]*(?:gb|mb|tb|k|m|g|min|mins|h|hr|hrs|s)?\z/ || $UNIT_OF{$x} || $FUNC{$x} || $STOP{$x};
+plugin/helper/lib/rulings.pm:487	S1	_num_names	code	measure	length	-	-	-	-		next if $p =~ /\A[0-9]/ || length($p) < 2 || $FUNC{$p} || $NUM_VERB{$p} || $UNIT_OF{$p} || $NUM_LEAD{$p};
+plugin/helper/lib/rulings.pm:572	S1	-	code	named	-	SF_LIMIT	-	-	-		my $SF_LIMIT = qr/(?:at most|at least|no more than|no less than|not more than|not less than|up to)/;
+plugin/helper/lib/rulings.pm:587	S1	_succ_form	code	measure	substr	-	-	-	-		substr($r, $at, $len) = "to $b";
+plugin/helper/lib/rulings.pm:598	S1	_succ_form	regex	-	-	-	-	-	-		$r =~ s/(?:\b(?:back|up|down)\s+)?(?:\b(?:to|at|by|from|of|around|about)\s+)?(?:\b$SF_LIMIT\s+)?$SN_VAL(?![\w.])/ ~v /;
+plugin/helper/lib/rulings.pm:694	S1	-	code	named	-	LIMIT	-	-	-		my $LIMIT = qr/\b(?:never|only|at most|not earlier|floors?|caps?|capped|limits?|limited|budgets?|stop|stops|under|below|above)\b/i;
+plugin/helper/lib/rulings.pm:695	S1	-	code	named	-	limit_of,limit_by	-	-	-		sub limit_of { return limit_by($_[0]) ne '' ? 1 : 0 }
+plugin/helper/lib/rulings.pm:696	S1	-	code	named	-	limit_by	-	-	-		sub limit_by {
+plugin/helper/lib/rulings.pm:699	S1	limit_by	code	named	-	LIMIT	-	-	-		return _untagged($text) =~ $LIMIT ? 'word' : '';
+plugin/helper/lib/rulings.pm:716	S1	stamp_of	code	measure	substr	-	-	-	-		next if substr($t, 0, $at) =~ /\b(?:used|checked|verified|asked|ends|ended)\s*\z/i;
+plugin/helper/lib/rulings.pm:827	S1	_sets_value	code	measure	substr	-	-	-	-		return 1 unless substr($t, 0, $-[0]) =~ /\b(?:the|a|an|this|that|these|those|my|our|your|its|their|each|every|per)\s*\z/i;
+plugin/helper/lib/rulings.pm:840	S1	_thing_values	code	measure	substr	-	-	-	-		next unless defined $unit && substr($t, 0, $at) =~ /\b(?:the|a|an|this|that|these|those|my|our|your|its|their|each|every|per)\s*\z/i;
+plugin/helper/lib/rulings.pm:886	S1	_q_once	code	measure	length	-	-	-	-		next if !length $c || _appr_form($c);
+plugin/helper/lib/rulings.pm:926	S1	_q_read	code	measure	length	-	-	-	-		my $h = $1 ? length $1 : 7;
+plugin/helper/lib/rulings.pm:1026	S1	q_turn	code	measure	length	-	-	-	-		(my $rest = $whole // '') =~ s/^\Q$q\E\n?//m if defined $q && length $q;
+plugin/helper/lib/rulings.pm:1047	S1	answer_order	code	measure	length	-	-	-	-		if (length $t) { return undef if (_q_read($t, 0))[2] }
+plugin/helper/lib/rulings.pm:1048	S1	answer_order	code	measure	length	-	-	-	-		elsif (!length $d || q_points($d)) { return undef }
+plugin/helper/lib/rulings.pm:1049	S1	answer_order	code	measure	length	-	-	-	-		my $all = join "\n\n", grep { length } $t, $d;
+plugin/helper/lib/rulings.pm:1077	S1	answer_whole	code	measure	length	-	-	-	-		my $w = join ' ', grep { length } _qnorm($t), (defined $dq ? _qnorm($dq) : ());
+plugin/helper/lib/rulings.pm:1084	S1	holds	code	measure	length	-	-	-	-		return 0 unless defined $q && defined $w && length $w && length $q >= length $w;
+plugin/helper/lib/rulings.pm:1085	S1	holds	code	measure	index	-	-	-	-		return index($q, $w) >= 0 ? 1 : 0;
+plugin/helper/lib/rulings.pm:1189	S1	_kind	code	measure	substr	-	-	-	-		my $k = substr($id, 0, 1);
+plugin/helper/lib/rulings.pm:1199	S1	_claim	code	measure	substr	-	-	-	-		return 'user' if substr($id, 0, 1) eq 'D' && ($text =~ /\(user\b/ || $text =~ /\bbecause of U-[0-9]+/);
+plugin/helper/lib/rulings.pm:1216	S1	supersede_pairs	code	measure,named	substr	max =>	-	-	-		while ($head =~ /$r/g) { push @old, idrange::ids(substr($head, $-[0], $+[0] - $-[0]), kinds => 'UDX', max => 64) }
+plugin/helper/lib/rulings.pm:1258	S1	_ord	code	measure	length	-	-	100	-		return $KIND_ORD{$k} * 1e8 + $n * 100 + length $p;
+plugin/helper/lib/rulings.pm:1305	S1	fold_docs	code	measure	length	-	-	-	-		my %ledger = map { $_ => 1 } grep { defined && length } @o{qw(user approvals decisions)};
+plugin/helper/lib/rulings.pm:1339	S1	fold_docs	code	measure	length	-	-	-	-		if (length $openq && $sec eq $openq) {
+plugin/helper/lib/rulings.pm:1444	S1	fold_docs	code	measure	length	-	-	-	-		my @lits = map { my $x = lc $_; $x =~ s/\A#+\s*//; $x =~ s/\s+/ /g; $x } grep { defined && length } @secs;
+plugin/helper/lib/rulings.pm:1457	S1	fold_docs	code	measure	index	-	-	-	-		my ($lit) = grep { index($h, $_) == 0 } @lits;
+plugin/helper/lib/rulings.pm:1458	S1	fold_docs	code	measure	substr,length	-	-	-	-		$t = defined $lit && $hs ne '' ? substr($h, length $lit) : $t;
+plugin/helper/lib/rulings.pm:1802	S1	derive	code	measure	substr	-	-	-	-		$r->{kind} = $r->{oc} ? { D => 'decision', X => 'option' }->{ substr($r->{base}, 0, 1) } // 'constraint' : _kind($r->{base}, $text);
+plugin/helper/lib/rulings.pm:1808	S1	derive	code	named	-	limit_by	-	-	-		$r->{limit_by} = $r->{oc} && ($r->{qa} // '') eq 'unasked' ? '' : limit_by($ct);
+plugin/helper/lib/rulings.pm:1809	S1	derive	code	named	-	limit_by	-	-	-		$r->{limit} = jsonc::bool($r->{limit_by} ne '');
+plugin/helper/lib/rulings.pm:1961	S1	derive	code	named	-	limit_by	-	-	-		$r->{at_risk} = jsonc::bool($in_force->($r) && $r->{limit_by} ne '' && ($recent{ $r->{id} } || $in_pair{ $r->{id} } || ($r->{drift} // 0) > 0));
+plugin/helper/lib/rulings.pm:2004	S3	_resumed	code	reader	-	-	read_file:65536	65536	-		my $raw = util::read_file("$r/.sessions/$sid.json", 65536) // next;
+plugin/helper/lib/rulings.pm:2013	S1	_resumed	code	measure	index	-	-	-	-		return undef unless grep { my $rr = util::real_path($_); defined $rr && index($real, "$rr/") == 0 } rc::read_roots();
+plugin/helper/lib/rulings.pm:2014	S3	_resumed	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file($p, 8192) // return undef;
+plugin/helper/lib/rulings.pm:2023	S1	_resumed	code	measure	substr	-	-	-	-		foreign => substr($ps, 0, 8) };
+plugin/helper/lib/rulings.pm:2061	S2	-	code	size	-	-	1024 * 1024	1024	-		our $FORK_TAIL = 1024 * 1024;
+plugin/helper/lib/rulings.pm:2062	S1	-	code	named,size	-	FORK_SCAN_MAX	64 * 1024 * 1024	1024	-		our $FORK_SCAN_MAX = 64 * 1024 * 1024;
+plugin/helper/lib/rulings.pm:2073	S3	pins_of	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$w/$sid/rulings/pins.json") // return {};
+plugin/helper/lib/rulings.pm:2085	S3	parent_note	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($p, 4096) // return undef;
+plugin/helper/lib/rulings.pm:2157	S1	_copied	code	measure	length	-	-	-	-		$n += length $l;
+plugin/helper/lib/rulings.pm:2159	S1	_copied	code	measure	index	-	-	-	-		return 'sid' if defined $from || (!$o && index($l, '"forkedFrom"') >= 0 && $l =~ /"forkedFrom"\s*:/);
+plugin/helper/lib/rulings.pm:2211	S1	_transcript_parent	code	measure	seek	-	-	-	-		seek($fh, $size - $FORK_TAIL, 0);
+plugin/helper/lib/rulings.pm:2225	S1	_transcript_parent	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
+plugin/helper/lib/rulings.pm:2229	S1	_transcript_parent	code	measure	length	-	-	-	-		$n += length $l;
+plugin/helper/lib/rulings.pm:2233	S1	_transcript_parent	code	named	-	FORK_SCAN_MAX	-	-	-		last if $n >= $FORK_SCAN_MAX;
+plugin/helper/lib/rulings.pm:2242	S1	_fork_row	code	measure	index	-	-	-	-		if (index($l, '"forkedFrom"') >= 0 && $l =~ /"forkedFrom"\s*:\s*(?:\{[^{}]*?"sessionId"\s*:\s*)?$id/) {
+plugin/helper/lib/rulings.pm:2245	S1	_fork_row	code	measure	index	-	-	-	-		return (0, undef) unless index($l, '"sessionId"') >= 0 && $l =~ /"sessionId"\s*:\s*$id/;
+plugin/helper/lib/rulings.pm:2278	S1	_lineage	code	measure	length	-	-	-	-		$pos += length $line;
+plugin/helper/lib/rulings.pm:2311	S1	session_test	code	measure	index	-	-	-	-		my $k = index($l, '"sessionId"');
+plugin/helper/lib/rulings.pm:2312	S1	session_test	code	measure	index	-	-	-	-		return 0 if $k < 0 && index($l, '\\u') < 0;
+plugin/helper/lib/rulings.pm:2313	S1	session_test	code	measure	index	-	-	-	-		if ($k >= 0 && index($l, '"sessionId"', $k + 1) < 0 && index($l, '\\u') < 0 && index($l, $sid) >= 0) {
+plugin/helper/lib/rulings.pm:2348	S1	_row_sid	code	measure	index	-	-	-	-		return (0, undef) if !defined $l || index($l, '"sessionId"') < 0 && index($l, '\\u') < 0;
+plugin/helper/lib/rulings.pm:2355	S1	_row_sid	code	measure	index	-	-	-	-		$e = index($l, '"', $e);
+plugin/helper/lib/rulings.pm:2358	S1	_row_sid	code	measure	substr	-	-	-	-		while ($k >= $s && substr($l, $k, 1) eq '\\') { $bs++; $k-- }
+plugin/helper/lib/rulings.pm:2370	S1	_row_sid	code	measure	substr	-	-	-	-		my $w = substr($l, $s, $e - $s);
+plugin/helper/lib/rulings.pm:2373	S1	_row_sid	code	measure	index	-	-	-	-		$w = $unq->($w) if index($w, '\\') >= 0;
+plugin/helper/lib/rulings.pm:2379	S1	_row_sid	code	measure	substr	-	-	-	-		$v = substr($l, $vs, $ve - $vs);
+plugin/helper/lib/rulings.pm:2380	S1	_row_sid	code	measure	index	-	-	-	-		$v = $unq->($v) if index($v, '\\') >= 0;
+plugin/helper/lib/rulings.pm:2383	S1	_row_sid	code	measure	index	-	-	-	-		return (1, $v) if index($l, '"sessionId"', pos($l)) < 0 && index($l, '\\u', pos($l)) < 0;
+plugin/helper/lib/rulings.pm:2431	S3	stash_notes	code	reader	-	-	read_file:65536	65536	-		my $raw = util::read_file($p, 65536) // return [];
+plugin/helper/lib/rulings.pm:2494	S1	_unattributed	code	measure	substr	-	-	-	-		my $sid8 = substr($sid, 0, 8);
+plugin/helper/lib/rulings.pm:2516	S1	-	code	named	-	COMPACTING_MAX_S	-	1800	-		our $COMPACTING_MAX_S = 1800;
+plugin/helper/lib/rulings.pm:2523	S3	compacting	code	reader	-	-	read_file:4096	4096	-		my $raw = util::read_file($p, 4096) // return undef;
+plugin/helper/lib/rulings.pm:2527	S1	compacting	code	named	-	COMPACTING_MAX_S	-	-	-		return undef if util::now() - $e > $COMPACTING_MAX_S;
+plugin/helper/lib/rulings.pm:2571	S3	checked	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file($p, 8192) // return undef;
+plugin/helper/lib/rulings.pm:2577	S1	-	code	named,size	-	SINCE_MAX	4 << 20	-	-		our $SINCE_MAX = 4 << 20;
+plugin/helper/lib/rulings.pm:2591	S1	unread_since	code	named	-	SINCE_MAX	-	-	-		return 1 if $size - $c->{size} > $SINCE_MAX;
+plugin/helper/lib/rulings.pm:2594	S1	unread_since	code	measure	seek,read	-	-	-	bytes		if ($c->{size} > 0) { seek($fh, $c->{size} - 1, 0) or return 1; read($fh, $prev, 1) }
+plugin/helper/lib/rulings.pm:2599	S1	unread_since	code	measure	length	-	-	-	-		$read += length $line;
+plugin/helper/lib/rulings.pm:2600	S1	unread_since	code	named	-	SINCE_MAX	-	-	-		return 1 if $read > $SINCE_MAX;
+plugin/helper/lib/rulings.pm:2616	S3	_load	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($d->{path}) // return undef;
+plugin/helper/lib/rulings.pm:2620	S3	_load	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($d->{path}) // return undef;
+plugin/helper/lib/rulings.pm:2640	S3	pins	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($p) // return {};
+plugin/helper/lib/rulings.pm:2670	S3	_pins_tsize	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($p) // return undef;
+plugin/helper/lib/rulings.pm:2732	S1	_lsha	code	measure	substr	-	-	-	bytes		sub _lsha { my $b = $_[0]; utf8::upgrade($b); utf8::encode($b); return substr(sha::hex256($b), 0, 12) }
+plugin/helper/lib/rulings.pm:2753	S3	index_for	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($path);
+plugin/helper/lib/rulings.pm:2784	S3	in_force_hint	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($path) // return 0;
+plugin/helper/lib/rulings.pm:3114	S1	_own_lead	code	measure	length	-	-	-	-		return 1 if !length _open_strip(fold($x)) || $x =~ $BARE_YES || $x =~ $TAKE_BACK || $x =~ /\A\s*$HEDGE\s*\z/;
+plugin/helper/lib/rulings.pm:3125	S1	_own_form	code	measure	length	-	-	-	-		return 1 if $s =~ $BARE_YES || !length _open_strip(fold($s)) || _chatter($s) || $s =~ $TAKE_BACK;
+plugin/helper/lib/rulings.pm:3165	S1	_led	code	measure	length	-	-	-	-		return $x =~ /\A$OWN_LABEL\z/i || !length _open_strip(fold($x)) || $x =~ $BARE_YES ? 1 : 0;
+plugin/helper/lib/rulings.pm:3265	S1	_units	code	measure	length	-	-	-	-		return unless length $f;
+plugin/helper/lib/rulings.pm:3274	S1	_units	code	measure	index	-	-	-	-		$add->($g, (grep { $_->[2] && index($g, $_->[1]) >= 0 } @px) ? 'pasted' : 'own');
+plugin/helper/lib/rulings.pm:3297	S1	_units	code	measure	length	-	-	-	-		@ul = sort { length($a->{f}) <=> length($b->{f}) } @ul;
+plugin/helper/lib/rulings.pm:3307	S1	_occ	code	measure	length	-	-	-	-		return 0 unless ref $info eq 'HASH' && ref $q eq 'HASH' && length($q->{f} // '');
+plugin/helper/lib/rulings.pm:3317	S1	_unit_of	code	measure	length	-	-	-	-		return undef unless ref $info eq 'HASH' && ref $q eq 'HASH' && length($q->{f} // '');
+plugin/helper/lib/rulings.pm:3409	S1	words_of_record	code	measure	seek	-	-	-	-		if (defined $r->{uo} && $r->{uo} =~ /\A[0-9]+\z/ && seek($fh, $r->{uo}, 0)) { my $l = <$fh>; $ok = defined $l && $try->($r, $l) }
+plugin/helper/lib/rulings.pm:3413	S1	words_of_record	code	measure	seek	-	-	-	-		if (@miss && seek($fh, 0, 0)) {
+plugin/helper/lib/rulings.pm:3418	S1	words_of_record	code	measure	index	-	-	-	-		next unless index($l, '"timestamp"') >= 0;
+plugin/helper/lib/rulings.pm:3420	S1	words_of_record	code	measure	index	-	-	-	-		next unless index($l, $ts) >= 0;
+plugin/helper/lib/rulings.pm:3443	S1	_all_sents	code	measure	length	-	-	-	-		push @o, grep { length } map { fold($_) } split /(?<=[.!?])\s+/, $b;
+plugin/helper/lib/rulings.pm:3491	S1	_ctx	code	measure	length	-	-	-	-		return 'qualified' unless ref $info eq 'HASH' && defined $f && length $f;
+plugin/helper/lib/rulings.pm:3493	S1	_ctx	code	measure	length	-	-	-	-		return length($o) && ($info->{alone} // "\x{0}") eq $o ? 'plain' : 'qualified';
+plugin/helper/lib/rulings.pm:3506	S1	_unit_forms	code	measure	length	-	-	-	-		return grep { length } map { fold($_) } $x // '', $w;
+plugin/helper/lib/rulings.pm:3536	S1	_q_spans	code	measure	substr	-	-	-	-		push @parts, [ 'txt', substr($l, $pos, $p - $pos) ] if $p > $pos;
+plugin/helper/lib/rulings.pm:3537	S1	_q_spans	code	measure	length	-	-	-	-		my $end = $i < $#at ? $at[ $i + 1 ][0] : length $l;
+plugin/helper/lib/rulings.pm:3538	S1	_q_spans	code	measure	substr	-	-	-	-		my $o = substr($l, $p, $end - $p);
+plugin/helper/lib/rulings.pm:3544	S1	_q_spans	code	measure	substr,length	-	-	-	-		push @parts, [ 'txt', substr($l, $pos) ] if $pos < length $l;
+plugin/helper/lib/rulings.pm:3615	S1	_asked	code	measure	length,index	-	-	-	-		my $chars = sub { my ($t) = @_; return 1 unless defined $qn; return length $qn && index(_qnorm($t), $qn) >= 0 ? 1 : 0 };
+plugin/helper/lib/rulings.pm:3680	S1	asst_has_text	code	measure	index	-	-	-	-		return (index($x // '', '"text"') >= 0 || ($x // '') =~ /"content"\s*:\s*"/) ? 1 : 0 unless ref $x;
+plugin/helper/lib/rulings.pm:3935	S1	check_quotes	code	measure	length	-	-	-	-		$pos += length $line;
+plugin/helper/lib/rulings.pm:3937	S1	check_quotes	code	measure	index	-	-	-	-		my $isu = index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
+plugin/helper/lib/rulings.pm:3938	S1	check_quotes	code	measure	index	-	-	-	-		my $isa = index($line, '"assistant"') >= 0;
+plugin/helper/lib/rulings.pm:3946	S1	check_quotes	code	measure	index	-	-	-	-		next unless index($line, '"AskUserQuestion"') >= 0 || index($line, '"ExitPlanMode"') >= 0;
+plugin/helper/lib/rulings.pm:3952	S1	check_quotes	code	measure	index	-	-	-	-		transcript::_dialogs_asked($j, \%asked, \@order) if index($line, '"AskUserQuestion"') >= 0;
+plugin/helper/lib/rulings.pm:3955	S1	check_quotes	code	measure	index	-	-	-	-		my $tr = index($line, '"tool_use_id"') >= 0;
+plugin/helper/lib/rulings.pm:3957	S1	check_quotes	code	measure	index	-	-	-	-		next if $tr && !%asked && !$rj && !(@win && (%dlg || index($line, 'Request interrupted') >= 0))
+plugin/helper/lib/rulings.pm:3962	S1	check_quotes	code	measure	index	-	-	-	-		if ($j->{isSidechain}) { $dlg_reg->($j) if index($line, '"tool_use"') >= 0 && !$foreign->($line, $off); next }
+plugin/helper/lib/rulings.pm:3964	S1	check_quotes	code	measure	index	-	-	-	-		$dlg_reg->($j) if index($line, '"tool_use"') >= 0;
+plugin/helper/lib/rulings.pm:3967	S1	check_quotes	code	measure	index	-	-	-	-		transcript::_dialogs_asked($j, \%asked, \@order) if index($line, '"AskUserQuestion"') >= 0;
+plugin/helper/lib/rulings.pm:4126	S1	check_quotes	code	measure	length	-	-	-	-		my $spans = length $actx ? _q_spans($actx, \$ask) : [];
+plugin/helper/lib/rulings.pm:4395	S1	expand_ids	code	measure	length	-	-	-	-		if ($tok =~ /\A([0-9a-f]{8}):([UDXQ])-0*([0-9]+)((?:\x{2032}|')*)\z/) { push @ids, "$1:$2-" . (0 + $3) . ($PRIME x length $4) }
+plugin/helper/lib/rulings.pm:4398	S1	expand_ids	code	named	-	max =>	-	2000	-		my ($i, $b) = idrange::expand(join(' ', @plain), kinds => 'UDXQ', max => 2000, cli => 1, have => \%have);
+plugin/helper/lib/rulings.pm:4478	S1	oc_model	code	measure	length	-	-	-	-		$first = !length $first ? $fq : $first =~ /\A"\x{2026}"/ ? $first =~ s/\A"\x{2026}"/$fq/r : "$fq \x{2014} $first";
+plugin/helper/lib/rulings.pm:4480	S1	oc_model	code	measure	length	-	-	-	-		push @p, $first if length $first;
+plugin/helper/lib/rulings.pm:4502	S1	_model_rest	code	measure	length	-	-	-	-		if (defined $sid8 && length $sid8) {
+plugin/helper/lib/rulings.pm:4541	S1	show_lines	code	measure	substr	-	-	-	-		my $sid8 = substr($ix->{sid} // '', 0, 8);
+plugin/helper/lib/rulings.pm:4626	S1	cli	code	measure	substr	-	-	-	chars		args::out('From session ' . substr($x->{sid}, 0, 8) . ' (' . util::text(util::basename($x->{path})) . '; its ids are its own):');
+plugin/helper/lib/rulingshealth.pm:31	S1	-	code	named	-	CHECK_MAX	-	2500	-		our $CHECK_MAX = 2500;
+plugin/helper/lib/rulingshealth.pm:32	S1	-	code	named	-	STALE_MAX	-	-	-		our $STALE_MAX = 5;
+plugin/helper/lib/rulingshealth.pm:36	S1	-	code	named,size	-	SCAN_MAX	1024 * 1024	1024	-		our $SCAN_MAX = 1024 * 1024;
+plugin/helper/lib/rulingshealth.pm:37	S1	-	code	named,size	-	SKIP_MAX	32 * 1024 * 1024	1024	-		our $SKIP_MAX = 32 * 1024 * 1024;
+plugin/helper/lib/rulingshealth.pm:42	S1	-	code	named	-	OPENING_MAX	-	600	-		our $OPENING_MAX = 600;
+plugin/helper/lib/rulingshealth.pm:46	S1	-	code	named	-	LIMIT_WORD	-	-	-		my $LIMIT_WORD = qr/\b(?:floors?|caps?|capped|limits?|budgets?|needs?|at least|at most|max|maximum|min|minimum|under|over|below|above)\b/i;
+plugin/helper/lib/rulingshealth.pm:61	S3	_read_json	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/$name") // return undef;
+plugin/helper/lib/rulingshealth.pm:82	S1	unfiled_write	code	measure	length	-	-	-	chars		(defined $u->{tp} && length $u->{tp} ? (tp => util::text($u->{tp})) : ()),
+plugin/helper/lib/rulingshealth.pm:146	S1	blank	code	measure	length	-	-	-	-		$t =~ s/```.*?(?:```|\z)/' ' x length($&)/gse;
+plugin/helper/lib/rulingshealth.pm:147	S1	blank	code	measure	length	-	-	-	-		$t =~ s/`[^`\n]*`/' ' x length($&)/ge;
+plugin/helper/lib/rulingshealth.pm:148	S1	blank	code	measure	length	-	-	-	-		$t =~ s/"[^"\n]*"|\x{201c}[^\x{201d}\n]*\x{201d}/' ' x length($&)/ge;
+plugin/helper/lib/rulingshealth.pm:163	S1	states	code	measure	substr	-	-	-	-		my @before = substr($s, 0, $a) =~ /(\S+)/g;
+plugin/helper/lib/rulingshealth.pm:165	S1	states	code	measure	substr	-	-	-	-		my @after = substr($s, $b) =~ /(\S+)/g;
+plugin/helper/lib/rulingshealth.pm:168	S1	states	code	named	-	LIMIT_WORD	-	-	-		next unless $bw =~ $LIMIT_WORD || $aw =~ $LIMIT_WORD;
+plugin/helper/lib/rulingshealth.pm:187	S1	_place	code	measure	length,index	-	-	-	-		for my $k (sort { length($b) <=> length($a) } keys %PLACE) { return $PLACE{$k} if index($h, $k) == 0 }
+plugin/helper/lib/rulingshealth.pm:223	S1	summary	code	measure	length	-	-	-	-		if ($l =~ /\A\s*(?:\x{27ea}|#)/) { $body = 1 } elsif ($l =~ /\S/) { $opening += length($l) + 1 }
+plugin/helper/lib/rulingshealth.pm:231	S1	summary	code	measure	substr	-	-	-	-		my $m = substr($l, $-[0], $+[0] - $-[0]);
+plugin/helper/lib/rulingshealth.pm:233	S1	summary	code	named	-	max =>	-	2000	-		$inrange{$_} = 1 for idrange::ids($m, kinds => 'U', max => 2000);
+plugin/helper/lib/rulingshealth.pm:244	S1	summary	code	measure	substr	-	-	-	-		$reuse{ lc substr($li->{first}, 0, 1) }++ if $o && !rulings::same_item(ledger::_text($l, $opts), ledger::_text($o->{text}, $opts));
+plugin/helper/lib/rulingshealth.pm:289	S1	summary	code	named	-	limit_by	-	-	-		my @risk = grep { $_->{at_risk} && ($_->{limit_by} // '') ne '' && $_->{authority} } @$rul;
+plugin/helper/lib/rulingshealth.pm:297	S1	summary	code	measure	length	-	-	-	-		opening => $opening, chars => length($text), %n };
+plugin/helper/lib/rulingshealth.pm:370	S1	unfiled	code	measure	length	-	-	-	-		next unless defined $q && length $q;
+plugin/helper/lib/rulingshealth.pm:386	S1	unfiled	code	measure	length	-	-	-	-		next unless defined $f && length $f;
+plugin/helper/lib/rulingshealth.pm:388	S1	unfiled	code	measure	length	-	-	-	-		push @{ $cov{$_} }, [ $le, $end, ($al ? \@at : undef), ($al ? $r->{qo} : undef), $qt ] for grep { length } $f, $o;
+plugin/helper/lib/rulingshealth.pm:407	S1	unfiled	code	measure	length	-	-	-	-		@{ $cov{$f} || [] }, (length $o ? @{ $cov{$o} || [] } : ())) ? 1 : 0;
+plugin/helper/lib/rulingshealth.pm:483	S1	unfiled	code	measure	length	-	-	-	-		my @s = grep { length } @{ rulings::_all_sents($t) };
+plugin/helper/lib/rulingshealth.pm:484	S1	unfiled	code	measure	length	-	-	-	-		my @al = map { $_ =~ $BARE_YES || rulings::_chatter($_) || !length rulings::_open_strip($_) ? 1 : 0 } @s;
+plugin/helper/lib/rulingshealth.pm:500	S1	unfiled	code	measure	length	-	-	-	-		if (!$al[$i] && length $op && ($cut || !rulings::answer_once($op, $qget->(), $whole))) { $n++; next }
+plugin/helper/lib/rulingshealth.pm:509	S1	unfiled	code	measure	length	-	-	-	-		$boff += length $line;
+plugin/helper/lib/rulingshealth.pm:510	S1	unfiled	code	measure	index	-	-	-	-		if (index($line, 'compact_boundary') >= 0 && index($line, '"isSidechain":true') < 0 && transcript::boundary($line)) { $own = 1; next }
+plugin/helper/lib/rulingshealth.pm:515	S1	unfiled	code	measure	index	-	-	-	-		if (index($line, '"assistant"') >= 0 && $line =~ /"type"\s*:\s*"assistant"/
+plugin/helper/lib/rulingshealth.pm:516	S1	unfiled	code	measure	index	-	-	-	-		&& (index($line, '"isSidechain":true') < 0 || !_side_row($line))) {
+plugin/helper/lib/rulingshealth.pm:521	S1	unfiled	code	measure	index	-	-	-	-		transcript::_dialogs_asked($fj, \%asked, \@order) if index($line, '"AskUserQuestion"') >= 0;
+plugin/helper/lib/rulingshealth.pm:532	S1	unfiled	code	measure	index	-	-	-	-		if (index($line, '"AskUserQuestion"') >= 0) {
+plugin/helper/lib/rulingshealth.pm:537	S1	unfiled	code	measure	index	-	-	-	-		if (index($line, '"AskUserQuestion"') < 0 || $j) {
+plugin/helper/lib/rulingshealth.pm:559	S1	unfiled	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
+plugin/helper/lib/rulingshealth.pm:724	S1	_count_answers	code	measure	length	-	-	-	chars		return grep { length $_->{text} && $_->{text} ne '(notes only)' } map { { text => util::text($_->[0]) // '', q => $_->[1], qq => $_->[2], ord => $_->[3] } } @t;
+plugin/helper/lib/rulingshealth.pm:794	S1	compaction	code	measure	substr	-	-	-	-		my $gen = substr(sha::hex256($b), 0, 8);
+plugin/helper/lib/rulingshealth.pm:820	S1	compaction	code	named	-	OPENING_MAX	-	-	-		opening_over => jsonc::bool($s->{opening} > $OPENING_MAX), chars => $s->{chars},
+plugin/helper/lib/rulingshealth.pm:895	S1	_span	code	measure	length	-	-	-	-		return join ', ', grep { length } (@p ? rulingspages::id_span(@p) : ()), map { rulings::id_label($_) } grep { /\x{2032}\z/ } @ids;
+plugin/helper/lib/rulingshealth.pm:925	S1	check_text	code	named	-	STALE_MAX	-	-	-		last if $n >= $STALE_MAX;
+plugin/helper/lib/rulingshealth.pm:935	S1	check_text	code	measure,named	length	CHECK_MAX	-	-	-		while (length($t) > $CHECK_MAX && @l > 2) { pop @l; $t = join "\n", @l }
+plugin/helper/lib/rulingshealth.pm:936	S1	check_text	code	measure,named	length,substr	CHECK_MAX	-	-	-		return length($t) <= $CHECK_MAX ? $t : substr($t, 0, $CHECK_MAX);
+plugin/helper/lib/rulingshealth.pm:964	S1	scan	code	named	-	SCAN_MAX	-	-	-		$from = $size > $SCAN_MAX ? $size - $SCAN_MAX : 0;
+plugin/helper/lib/rulingshealth.pm:966	S1	scan	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
+plugin/helper/lib/rulingshealth.pm:967	S1	scan	code	measure	seek,read	-	-	-	bytes		if ($from > 0) { seek($fh, $from - 1, 0); my $ch; read($fh, $ch, 1); <$fh> if $ch ne "\n" }
+plugin/helper/lib/rulingshealth.pm:973	S1	scan	code	measure	length	-	-	-	-		my $len = length $line;
+plugin/helper/lib/rulingshealth.pm:974	S1	scan	code	named	-	SCAN_MAX	-	-	-		if ($len > $SCAN_MAX) {
+plugin/helper/lib/rulingshealth.pm:975	S1	scan	code	named	-	SKIP_MAX	-	-	-		last if $skip > 0 && $skip + $len > $SKIP_MAX;
+plugin/helper/lib/rulingshealth.pm:980	S1	scan	code	named	-	SCAN_MAX	-	-	-		last if $read + $len > $SCAN_MAX && $read > 0;
+plugin/helper/lib/rulingshealth.pm:982	S1	scan	code	measure	index	-	-	-	-		my $isa = index($line, '"assistant"') >= 0;
+plugin/helper/lib/rulingshealth.pm:983	S1	scan	code	measure	index	-	-	-	-		my $isu = !$isa && (index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0) && index($line, '"tool_use_id"') < 0;
+plugin/helper/lib/rulingshealth.pm:1099	S3	again	code	reader	-	-	read_file:(none)	-	-		my $m = util::read_file("$dd/$id") // next;
+plugin/helper/lib/rulingspages.pm:43	S1	-	code	named	-	PAGE_MAX	-	9500	-		our $PAGE_MAX = 9500;
+plugin/helper/lib/rulingspages.pm:45	S1	-	code	named	-	MAX_PAGES	-	-	-		our $MAX_PAGES = 4;
+plugin/helper/lib/rulingspages.pm:52	S1	-	code	named	-	QUOTE_MAX	-	300	-		our $QUOTE_MAX = 300;
+plugin/helper/lib/rulingspages.pm:53	S1	-	code	named	-	SPAN_MAX	-	300	-		our $SPAN_MAX = 300;
+plugin/helper/lib/rulingspages.pm:57	S1	-	code	named,size	-	SCAN_MAX	16 * 1024 * 1024	1024	-		our $SCAN_MAX = 16 * 1024 * 1024;
+plugin/helper/lib/rulingspages.pm:58	S1	-	code	named,size	-	SKIP_MAX	32 * 1024 * 1024	1024	-		our $SKIP_MAX = 32 * 1024 * 1024;
+plugin/helper/lib/rulingspages.pm:61	S1	-	code	named	-	CARRY_MAX	-	-	-		our $CARRY_MAX = 2;
+plugin/helper/lib/rulingspages.pm:68	S1	-	code	named	-	page_max,PAGE_MAX	-	-	-		sub page_max { return $PAGE_MAX }
+plugin/helper/lib/rulingspages.pm:156	S1	rows	code	named	-	limit_by	-	-	-		my $by = $r->{limit_by} // '';
+plugin/helper/lib/rulingspages.pm:170	S1	-	code	named	-	OTHERS_MAX	-	-	-		our $OTHERS_MAX = 20;
+plugin/helper/lib/rulingspages.pm:184	S3	others	code	reader	-	-	read_file:8192	8192	-		my $raw = util::read_file("$bucket/$f", 8192) // next;
+plugin/helper/lib/rulingspages.pm:194	S1	others	code	named	-	OTHERS_MAX	-	-	-		splice @s, $OTHERS_MAX if @s > $OTHERS_MAX;
+plugin/helper/lib/rulingspages.pm:235	S1	_printed	code	measure	length	-	-	-	-		return defined $w && length $w ? $w : undef;
+plugin/helper/lib/rulingspages.pm:278	S1	repeats	code	measure	length	-	-	-	-		next unless defined $w && length $w;
+plugin/helper/lib/rulingspages.pm:284	S1	repeats	code	measure	index	-	-	-	-		if ($fw eq $c->{fw} || ($r->{oc} && index($c->{fw}, $fw) >= 0 && _same_typing($r, $c->{it}{row}))) { $f = $c; last }
+plugin/helper/lib/rulingspages.pm:321	S1	-	code	named	-	NOTE_MAX	-	500	-		our $NOTE_MAX = 500;
+plugin/helper/lib/rulingspages.pm:330	S1	_cut_note	code	measure	length	-	-	-	-		return length($n) > length($NOTE_MARK_TEXT) ? $NOTE_MARK_TEXT : $n if $NOTE_MARK;
+plugin/helper/lib/rulingspages.pm:331	S1	_cut_note	code	measure,named	length	NOTE_MAX	-	-	-		return $n if length($body) <= $NOTE_MAX;
+plugin/helper/lib/rulingspages.pm:332	S1	_cut_note	code,string	measure,named	substr	NOTE_MAX	-	-	-		return 'model says: ' . substr($body, 0, $NOTE_MAX) . "\x{2026} (cut by the plugin at $NOTE_MAX characters); unverified";
+plugin/helper/lib/rulingspages.pm:403	S1	quoted_line	code	measure,named	length	QUOTE_MAX	-	-	-		return undef unless defined $q && length($q) && length($q) <= $QUOTE_MAX;
+plugin/helper/lib/rulingspages.pm:426	S1	id_span	code	measure,named	length	SPAN_MAX	-	-	-		return $s if length($s) <= $SPAN_MAX;
+plugin/helper/lib/rulingspages.pm:531	S1	_render	code	named	-	page_max,PAGE_MAX	-	-	-		my $max = $a{page_max} // $PAGE_MAX;
+plugin/helper/lib/rulingspages.pm:532	S1	_render	code	named	-	max_pages,MAX_PAGES	-	-	-		my $maxp = $a{max_pages} // $MAX_PAGES;
+plugin/helper/lib/rulingspages.pm:569	S1	_render	code	measure	length	-	-	-	-		return $none unless (grep { @{ $_->[1] } } @sections) || @{ $t->{kept} } || @amb || $oth || @{ $t->{out} || [] } || @{ $t->{fout} || [] } || length $link_line
+plugin/helper/lib/rulingspages.pm:570	S1	_render	code	measure	length	-	-	-	-		|| length $unk_line || length $stray_line;
+plugin/helper/lib/rulingspages.pm:572	S1	_render	code	measure	length	-	-	-	-		my $mlen = length(_marker($maxp, $maxp, 'x' x 8) . ' (continued)') + 1;
+plugin/helper/lib/rulingspages.pm:581	S1	_render	code	measure	length	-	-	-	-		my $l = length(_header({ %$ix, behind => $b, newest => ($ix->{newest} || 1) }, \%a));
+plugin/helper/lib/rulingspages.pm:588	S1	_render	code	measure	length	-	-	-	-		my %parts = (header => length($head) + 1);
+plugin/helper/lib/rulingspages.pm:607	S1	_render	code	measure	substr	-	-	-	-		my $line = defined $it->{line} ? $it->{line} : row_line($r, $it->{tier}, substr($a{sid} // '', 0, 8), $same, $it->{reps});
+plugin/helper/lib/rulingspages.pm:613	S1	_render	code	measure	length	-	-	-	-		my $need = length($line) + 1 + (length $hd ? length($hd) + 1 : 0);
+plugin/helper/lib/rulingspages.pm:615	S1	_render	code	measure	length	-	-	-	-		push @{ $cur->{lines} }, (length $hd ? ($hd) : ()), $line;
+plugin/helper/lib/rulingspages.pm:616	S1	_render	code	measure	length	-	-	-	-		$parts{headings} += length($hd) + 1 if length $hd;
+plugin/helper/lib/rulingspages.pm:617	S1	_render	code	measure	length	-	-	-	-		$parts{ !$it->{row} ? ($it->{pair} ? 'pairs' : 'retired') : $it->{tier} eq 'owner' ? 'rulings' : 'other_rows' } += length($line) + 1;
+plugin/helper/lib/rulingspages.pm:631	S1	_render	code	measure	substr	-	-	-	-		if (defined $same) { undef $same; $line = row_line($r, $it->{tier}, substr($a{sid} // '', 0, 8), undef, $it->{reps}) }
+plugin/helper/lib/rulingspages.pm:659	S1	_render	code	measure	length	-	-	-	-		return () unless length $what;
+plugin/helper/lib/rulingspages.pm:683	S1	_render	code	measure	length	-	-	-	-		my @fixed = grep { length } $unk_line, $stray_line, $kept_line, $amb_line, $asks_line, $out_line, $fout_line, $link_line, $others_line;
+plugin/helper/lib/rulingspages.pm:685	S1	_render	code	measure	length	-	-	-	-		$fixed_len += length($_) + 1 for @fixed;
+plugin/helper/lib/rulingspages.pm:691	S1	_render	code	measure,named	length	SPAN_MAX	-	-	-		my $worst = !defined $long ? 0 : length($long) + 1 + (@$all ? $SPAN_MAX - length(id_span(@$all)) : 0);
+plugin/helper/lib/rulingspages.pm:709	S1	_render	code	measure	length	-	-	-	-		my $need = length($ql) + 1 + ($qon ? 0 : length($qh) + 1);
+plugin/helper/lib/rulingspages.pm:711	S1	_render	code	measure	length	-	-	-	-		&& length($ql) + 1 + length($qh) + 1 + $keep <= $cap) {
+plugin/helper/lib/rulingspages.pm:712	S1	_render	code	measure	length	-	-	-	-		for my $l (@tail) { push @{ $cur->{lines} }, $l; $cur->{len} += length($l) + 1; $parts{quoted} += length($l) + 1 }
+plugin/helper/lib/rulingspages.pm:717	S1	_render	code	measure	length	-	-	-	-		$need = length($ql) + 1 + length($qh) + 1;
+plugin/helper/lib/rulingspages.pm:733	S1	_render	code	measure	length	-	-	-	-		my ($cl) = grep { length($_) + 1 <= $room } $count_forms->(\@counted, $lines_counted);
+plugin/helper/lib/rulingspages.pm:735	S1	_render	code	measure	length	-	-	-	-		my $left = $free->() - $used - (defined $cl ? length($cl) + 1 : 0);
+plugin/helper/lib/rulingspages.pm:736	S1	_render	code	measure	length	-	-	-	-		for my $l (@fixed) { next if length($l) + 1 > $left; push @tail, $l; $left -= length($l) + 1 }
+plugin/helper/lib/rulingspages.pm:737	S1	_render	code	measure	length	-	-	-	-		for my $l (@tail) { push @{ $cur->{lines} }, $l; $cur->{len} += length($l) + 1 }
+plugin/helper/lib/rulingspages.pm:740	S1	_render	code	measure	length	-	-	-	-		$parts{ $fx{$_} // ($qd{$_} ? 'quoted' : 'counts') } += length($_) + 1 for @tail;
+plugin/helper/lib/rulingspages.pm:746	S1	_render	code	measure	substr	-	-	-	-		my $gen = substr(sha::hex256($body), 0, 8);
+plugin/helper/lib/rulingspages.pm:753	S1	_render	code	measure	substr	-	-	-	-		my $rows_gen = substr(sha::hex256($rows_body), 0, 8);
+plugin/helper/lib/rulingspages.pm:762	S1	_render	code	measure	substr	-	-	-	-		substr(sha::hex256($b), 0, 8)
+plugin/helper/lib/rulingspages.pm:768	S1	_render	code	measure	length	-	-	-	-		die "rulings page over its budget\n" if length($p) > $max;
+plugin/helper/lib/rulingspages.pm:775	S1	_render	code	measure	length	-	-	-	-		chars => [ map { length } @texts ], rhs => \@rhs,
+plugin/helper/lib/rulingspages.pm:776	S1	_render	code	measure	length	-	-	-	-		parts => { %parts, markers => (sum0(map { length } @texts) - sum0(values %parts)) } };
+plugin/helper/lib/rulingspages.pm:798	S1	index_of	code	measure	substr	-	-	-	-		return ($ix, $how, defined $ps ? substr($ps, 0, 8) : undef, unknown_of($sid, $ps, $src));
+plugin/helper/lib/rulingspages.pm:829	S3	linked	code	reader	-	-	read_file:65536	65536	-		my $raw = defined $d ? util::read_file("$d/linked.json", 65536) : undef;
+plugin/helper/lib/rulingspages.pm:899	S1	linked_line	code	measure	substr	-	-	-	-		my $s8 = substr($x->{sid}, 0, 8);
+plugin/helper/lib/rulingspages.pm:956	S3	state_read	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pages.json") // return undef;
+plugin/helper/lib/rulingspages.pm:1010	S3	pending_read	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$d/pending.json") // return undef;
+plugin/helper/lib/rulingspages.pm:1033	S1	scan	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
+plugin/helper/lib/rulingspages.pm:1035	S1	scan	code	measure	seek,read	-	-	-	bytes		if ($from > 0) { seek($fh, $from - 1, 0); my $c; read($fh, $c, 1); <$fh> if $c ne "\n" }
+plugin/helper/lib/rulingspages.pm:1039	S1	scan	code	measure	length	-	-	-	-		my $len = length $line;
+plugin/helper/lib/rulingspages.pm:1040	S1	scan	code	named	-	SCAN_MAX	-	-	-		if ($len > $SCAN_MAX) {
+plugin/helper/lib/rulingspages.pm:1041	S1	scan	code	named	-	SKIP_MAX	-	-	-		last if $skip > 0 && $skip + $len > $SKIP_MAX;
+plugin/helper/lib/rulingspages.pm:1046	S1	scan	code	named	-	SCAN_MAX	-	-	-		last if $read + $len > $SCAN_MAX;
+plugin/helper/lib/rulingspages.pm:1048	S1	scan	code	measure	index	-	-	-	-		next unless grep { index($line, $_) >= 0 } keys %gens;
+plugin/helper/lib/rulingspages.pm:1095	S1	give_up	code	named	-	CARRY_MAX	-	-	-		next if $p->{found} || $p->{undelivered} || ($p->{tries} // 0) < $CARRY_MAX;
+plugin/helper/lib/rulingspages.pm:1115	S3	window	code	reader	-	-	read_file:64	-	-		my $raw = util::read_file($p, 64) // return 0;
+plugin/helper/lib/rulingspages.pm:1162	S1	cli	string,code	named	-	MAX_PAGES	-	-	-		die "usage: --page 1 to $MAX_PAGES\n" if defined $pg && !($pg =~ /\A[1-9]\z/ && $pg <= $MAX_PAGES);
+plugin/helper/lib/rulingspages.pm:1163	S1	cli	code	named	-	PAGE_MAX	-	-	-		my $pm = $opt->{'page-max'} // $PAGE_MAX;
+plugin/helper/lib/rulingspages.pm:1164	S1	cli	string,code	named	-	PAGE_MAX	-	200	-		die "usage: --page-max 200 to $PAGE_MAX\n" unless $pm =~ /\A[0-9]{3,4}\z/ && $pm >= 200 && $pm <= $PAGE_MAX;
+plugin/helper/lib/rulingspages.pm:1165	S1	cli	code	named	-	MAX_PAGES	-	-	-		my $mp = $opt->{'max-pages'} // $MAX_PAGES;
+plugin/helper/lib/rulingspages.pm:1166	S1	cli	string,code	named	-	MAX_PAGES	-	-	-		die "usage: --max-pages 1 to $MAX_PAGES\n" unless $mp =~ /\A[1-9]\z/ && $mp <= $MAX_PAGES;
+plugin/helper/lib/rulingspages.pm:1171	S1	cli	code	named	-	page_max,max_pages	-	-	-		my $r = render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, page_max => 0 + $pm, max_pages => 0 + $mp,
+plugin/helper/lib/rulingspages.pm:1179	S1	cli	code	named	-	max_chars	-	-	-		args::out(jsonc::encode(jsonc::obj(pages => $r->{n}, gen => $r->{gen}, chars => $r->{chars}, max_chars => $mc // 0,
 plugin/helper/lib/scope.pm:21	S3	stored_count	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/boundaries.count");
 plugin/helper/lib/secrets.pm:13	S1	_entropy	code	measure	length	-	-	-	-		my $n = length $s or return 0;
 plugin/helper/lib/secrets.pm:43	S1	_matches	code	measure	substr	-	-	-	-		my $m = substr($text, $s, $e - $s);
@@ -555,56 +849,62 @@ plugin/helper/lib/sessions.pm:107	S3	close_gone	code	reader	-	-	read_file:(none)
 plugin/helper/lib/sessions.pm:127	S1	last_cleared	code	measure	index	-	-	-	-		next unless index($f, "$k.ended-") == 0;
 plugin/helper/lib/sessions.pm:128	S3	last_cleared	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$fd/$f") // next;
 plugin/helper/lib/sessions.pm:156	S3	lineage	code	reader	-	-	read_file:(none)	-	-		my ($raw) = grep { defined } map { util::read_file("$_/$sid.lineage.json") } read_dirs();
-plugin/helper/lib/sessions.pm:167	S1	records_for	code	measure	substr	-	-	-	-		my $sid8 = substr($sid // '', 0, 8);
-plugin/helper/lib/sessions.pm:176	S3	records_for	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$fd/$f") // next;
-plugin/helper/lib/sessions.pm:268	S3	first_row	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f);
-plugin/helper/lib/sessions.pm:320	S2	prune_records	code	size,reader	-	-	64 * 1024, read_file:64 * 1024	1024	-		my $j = eval { jsonc::decode(util::read_file("$d/$x->[1]", 64 * 1024) // '') };
-plugin/helper/lib/sessions.pm:353	S2	prune_records	code	size,reader	-	-	64 * 1024, read_file:64 * 1024	1024	-		my $j = eval { jsonc::decode(util::read_file("$d/$tw", 64 * 1024) // '') };
-plugin/helper/lib/sessions.pm:398	S3	_live	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$fd/$f") // next;
+plugin/helper/lib/sessions.pm:175	S3	fork_unknown	code	reader	-	-	read_file:4096	4096	-		my $raw = defined $w ? util::read_file("$w/$sid/rulings/parent.json", 4096) : undef;
+plugin/helper/lib/sessions.pm:201	S3	rulings_unfiled	code	reader	-	-	read_file:65536	65536	-		my $raw = defined $w ? util::read_file("$w/$sid/rulings/unfiled.json", 65536) : undef;
+plugin/helper/lib/sessions.pm:240	S1	-	code	named,size	-	COUNT_SCAN_MAX	64 * 1024 * 1024	1024	-		our $COUNT_SCAN_MAX = 64 * 1024 * 1024;
+plugin/helper/lib/sessions.pm:298	S1	count_fresh	code	named	-	COUNT_SCAN_MAX	-	-	-		return 0 if $size - $ts > $COUNT_SCAN_MAX;
+plugin/helper/lib/sessions.pm:300	S1	count_fresh	code	measure	seek	-	-	-	-		seek($fh, $ts, 0) or return 0;
+plugin/helper/lib/sessions.pm:306	S1	count_fresh	code	measure	index	-	-	-	-		if (index($line, 'compact_boundary') >= 0 && !$side && transcript::boundary($line)) {
+plugin/helper/lib/sessions.pm:328	S1	records_for	code	measure	substr	-	-	-	-		my $sid8 = substr($sid // '', 0, 8);
+plugin/helper/lib/sessions.pm:337	S3	records_for	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$fd/$f") // next;
+plugin/helper/lib/sessions.pm:429	S3	first_row	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($f);
+plugin/helper/lib/sessions.pm:481	S2	prune_records	code	size,reader	-	-	64 * 1024, read_file:64 * 1024	1024	-		my $j = eval { jsonc::decode(util::read_file("$d/$x->[1]", 64 * 1024) // '') };
+plugin/helper/lib/sessions.pm:514	S2	prune_records	code	size,reader	-	-	64 * 1024, read_file:64 * 1024	1024	-		my $j = eval { jsonc::decode(util::read_file("$d/$tw", 64 * 1024) // '') };
+plugin/helper/lib/sessions.pm:559	S3	_live	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$fd/$f") // next;
 plugin/helper/lib/settings.pm:33	S1	-	code	named	-	compact_soft_max_tokens	-	600000	-		[compact_soft_max_tokens     => 'num',  600000,                    'num'],
 plugin/helper/lib/settings.pm:37	S1	-	code	named	-	max_auto_continues_per_hour	-	-	-		[max_auto_continues_per_hour => 'num',  6,                         'num'],
-plugin/helper/lib/settings.pm:48	S1	-	code	named	-	handoff_turn_max_tokens	-	64000	-		[handoff_turn_max_tokens     => 'num',  64000,                     'num'],
-plugin/helper/lib/settings.pm:65	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		[idle_handoff_near_limit     => 'str',  'run',                     'enum'],
-plugin/helper/lib/settings.pm:81	S1	-	code	named	-	evidence_total_max_mb	-	-	-		[evidence_total_max_mb       => 'num',  50,                        'num'],
-plugin/helper/lib/settings.pm:114	S1	-	code	named	-	max_auto_continues_per_hour	-	-	-		max_auto_continues_per_hour => [qw(compaction common)],
-plugin/helper/lib/settings.pm:117	S1	-	code	named	-	compact_soft_max_tokens	-	-	-		compact_soft_max_tokens     => [qw(compaction advanced)],
-plugin/helper/lib/settings.pm:121	S1	-	code	named	-	handoff_turn_max_tokens	-	-	-		handoff_turn_max_tokens     => [qw(compaction advanced)],
-plugin/helper/lib/settings.pm:127	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		idle_handoff_near_limit     => [qw(idle common)],
-plugin/helper/lib/settings.pm:136	S1	-	code	named	-	evidence_total_max_mb	-	-	-		evidence_total_max_mb       => [qw(handoffs advanced)],
-plugin/helper/lib/settings.pm:169	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		idle_handoff_near_limit => [qw(run skip-spend skip)],
-plugin/helper/lib/settings.pm:255	S1	_unset	code	measure	index	-	-	-	-		return 1 if !ref $v && ($v eq '' || index($v, '${user_config.') == 0);
-plugin/helper/lib/settings.pm:350	S3	former_name_keys	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(config_dir() . '/settings.json');
-plugin/helper/lib/settings.pm:357	S1	former_name_keys	code	measure	index	-	-	-	-		next unless grep { index($k, "$_\@") == 0 } @names;
-plugin/helper/lib/settings.pm:417	S1	load_source	code	measure	index	-	-	-	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
-plugin/helper/lib/settings.pm:429	S2	_marketplace_of	code	size,reader	-	-	4 << 20, read_file:4 << 20	-	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
-plugin/helper/lib/settings.pm:450	S1	_marketplace_of	code	measure	index	-	-	-	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
-plugin/helper/lib/settings.pm:455	S2	_marketplace_of	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
-plugin/helper/lib/settings.pm:467	S2	_install_of_data	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
-plugin/helper/lib/settings.pm:505	S3	options_source	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
-plugin/helper/lib/settings.pm:533	S3	config_key_info	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
-plugin/helper/lib/settings.pm:680	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		my $x = trim(lc($val{idle_handoff_near_limit} // 'run'));
-plugin/helper/lib/settings.pm:681	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		if ($x eq '') { $x = 'run'; $src{idle_handoff_near_limit} = 'default' }
-plugin/helper/lib/settings.pm:682	S1	resolve	string	named	-	idle_handoff_near_limit	-	-	-		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
-plugin/helper/lib/settings.pm:683	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		$val{idle_handoff_near_limit} = $x;
-plugin/helper/lib/settings.pm:708	S1	-	string	named	-	max_auto_continues_per_hour,handoff_turn_max_tokens	-	-	-		our %WHOLE = map { $_ => 1 } qw(max_auto_continues_per_hour handoff_turn_max_tokens idle_handoff_min_tokens);
-plugin/helper/lib/settings.pm:789	S1	ticket	code	measure	substr	-	-	256	-		$s = substr($s, 0, 256);
-plugin/helper/lib/settings.pm:801	S1	ticket	code	measure	substr	-	-	-	-		my $id = defined $s1 ? substr($s, $s1, $e1 - $s1) : substr($s, $s0, $e0 - $s0);
-plugin/helper/lib/settings.pm:814	S1	-	code	named	-	EXTRA_MAX	-	-	-		our $EXTRA_MAX = 32;
-plugin/helper/lib/settings.pm:824	S1	secret_extra	code	named	-	EXTRA_MAX	-	-	-		if ($i >= $EXTRA_MAX || !defined $kind) { push @invalid, $n; next }
-plugin/helper/lib/settings.pm:827	S1	secret_extra	code	measure	length	-	-	200	-		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
-plugin/helper/lib/settings.pm:917	S1	-	code	named	-	REPO_ROOTS_MAX	-	-	-		our $REPO_ROOTS_MAX = 64;
-plugin/helper/lib/settings.pm:922	S1	repo_roots	code	named	-	REPO_ROOTS_MAX	-	-	-		push @invalid, splice(@e, $REPO_ROOTS_MAX) if @e > $REPO_ROOTS_MAX;
-plugin/helper/lib/settings.pm:941	S1	-	code	named	-	ALLOW_MAX	-	-	-		our $ALLOW_MAX = 32;
-plugin/helper/lib/settings.pm:954	S1	relaunch	code	named	-	ALLOW_MAX	-	-	-		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
-plugin/helper/lib/settings.pm:983	S1	-	code	named	-	PROD_MAX	-	-	-		our $PROD_MAX = 32;
-plugin/helper/lib/settings.pm:999	S1	pattern_ok	code	measure	length	-	-	-	-		return undef unless defined $p && !ref $p && $p ne '' && length($p) <= ($max // $PROD_LEN);
-plugin/helper/lib/settings.pm:1021	S1	prod	code	named	-	PROD_MAX	-	-	-		my $re = $i < $PROD_MAX ? pattern_ok($pats[$i]) : undef;
-plugin/helper/lib/settings.pm:1067	S1	-	code	named	-	PROTECTED_MAX	-	-	-		our $PROTECTED_MAX = 32;
-plugin/helper/lib/settings.pm:1076	S1	protected	code	named	-	PROTECTED_MAX	-	-	-		if ($i >= $PROTECTED_MAX || !_branch_glob_ok($g)) { push @invalid, { key => 'protected_branches', index => $i + 1 }; next }
-plugin/helper/lib/settings.pm:1089	S1	_branch_glob_ok	code	measure	length	-	-	-	-		return 0 if !defined $g || $g eq '' || $g eq '@' || length($g) > $PROTECTED_LEN;
-plugin/helper/lib/settings.pm:1150	S1	export_view	code	measure	index	-	-	-	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
-plugin/helper/lib/settings.pm:1214	S1	show_value	code	measure	length,substr	-	-	-	-		return length($s) > 40 ? substr($s, 0, 39) . '…' : $s;
-plugin/helper/lib/settings.pm:1358	S1	view	code	named	-	max =>	-	-	-		default => $default, min => $lo, max => $hi,
+plugin/helper/lib/settings.pm:53	S1	-	code	named	-	handoff_turn_max_tokens	-	64000	-		[handoff_turn_max_tokens     => 'num',  64000,                     'num'],
+plugin/helper/lib/settings.pm:70	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		[idle_handoff_near_limit     => 'str',  'run',                     'enum'],
+plugin/helper/lib/settings.pm:86	S1	-	code	named	-	evidence_total_max_mb	-	-	-		[evidence_total_max_mb       => 'num',  50,                        'num'],
+plugin/helper/lib/settings.pm:119	S1	-	code	named	-	max_auto_continues_per_hour	-	-	-		max_auto_continues_per_hour => [qw(compaction common)],
+plugin/helper/lib/settings.pm:122	S1	-	code	named	-	compact_soft_max_tokens	-	-	-		compact_soft_max_tokens     => [qw(compaction advanced)],
+plugin/helper/lib/settings.pm:126	S1	-	code	named	-	handoff_turn_max_tokens	-	-	-		handoff_turn_max_tokens     => [qw(compaction advanced)],
+plugin/helper/lib/settings.pm:133	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		idle_handoff_near_limit     => [qw(idle common)],
+plugin/helper/lib/settings.pm:142	S1	-	code	named	-	evidence_total_max_mb	-	-	-		evidence_total_max_mb       => [qw(handoffs advanced)],
+plugin/helper/lib/settings.pm:175	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		idle_handoff_near_limit => [qw(run skip-spend skip)],
+plugin/helper/lib/settings.pm:261	S1	_unset	code	measure	index	-	-	-	-		return 1 if !ref $v && ($v eq '' || index($v, '${user_config.') == 0);
+plugin/helper/lib/settings.pm:362	S3	former_name_keys	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(config_dir() . '/settings.json');
+plugin/helper/lib/settings.pm:369	S1	former_name_keys	code	measure	index	-	-	-	-		next unless grep { index($k, "$_\@") == 0 } @names;
+plugin/helper/lib/settings.pm:429	S1	load_source	code	measure	index	-	-	-	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
+plugin/helper/lib/settings.pm:441	S2	_marketplace_of	code	size,reader	-	-	4 << 20, read_file:4 << 20	-	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
+plugin/helper/lib/settings.pm:462	S1	_marketplace_of	code	measure	index	-	-	-	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
+plugin/helper/lib/settings.pm:467	S2	_marketplace_of	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
+plugin/helper/lib/settings.pm:479	S2	_install_of_data	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
+plugin/helper/lib/settings.pm:517	S3	options_source	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
+plugin/helper/lib/settings.pm:545	S3	config_key_info	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
+plugin/helper/lib/settings.pm:692	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		my $x = trim(lc($val{idle_handoff_near_limit} // 'run'));
+plugin/helper/lib/settings.pm:693	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		if ($x eq '') { $x = 'run'; $src{idle_handoff_near_limit} = 'default' }
+plugin/helper/lib/settings.pm:694	S1	resolve	string	named	-	idle_handoff_near_limit	-	-	-		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
+plugin/helper/lib/settings.pm:695	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		$val{idle_handoff_near_limit} = $x;
+plugin/helper/lib/settings.pm:720	S1	-	string	named	-	max_auto_continues_per_hour,handoff_turn_max_tokens	-	-	-		our %WHOLE = map { $_ => 1 } qw(max_auto_continues_per_hour handoff_turn_max_tokens idle_handoff_min_tokens);
+plugin/helper/lib/settings.pm:801	S1	ticket	code	measure	substr	-	-	256	-		$s = substr($s, 0, 256);
+plugin/helper/lib/settings.pm:813	S1	ticket	code	measure	substr	-	-	-	-		my $id = defined $s1 ? substr($s, $s1, $e1 - $s1) : substr($s, $s0, $e0 - $s0);
+plugin/helper/lib/settings.pm:826	S1	-	code	named	-	EXTRA_MAX	-	-	-		our $EXTRA_MAX = 32;
+plugin/helper/lib/settings.pm:836	S1	secret_extra	code	named	-	EXTRA_MAX	-	-	-		if ($i >= $EXTRA_MAX || !defined $kind) { push @invalid, $n; next }
+plugin/helper/lib/settings.pm:839	S1	secret_extra	code	measure	length	-	-	200	-		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
+plugin/helper/lib/settings.pm:929	S1	-	code	named	-	REPO_ROOTS_MAX	-	-	-		our $REPO_ROOTS_MAX = 64;
+plugin/helper/lib/settings.pm:934	S1	repo_roots	code	named	-	REPO_ROOTS_MAX	-	-	-		push @invalid, splice(@e, $REPO_ROOTS_MAX) if @e > $REPO_ROOTS_MAX;
+plugin/helper/lib/settings.pm:953	S1	-	code	named	-	ALLOW_MAX	-	-	-		our $ALLOW_MAX = 32;
+plugin/helper/lib/settings.pm:966	S1	relaunch	code	named	-	ALLOW_MAX	-	-	-		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
+plugin/helper/lib/settings.pm:995	S1	-	code	named	-	PROD_MAX	-	-	-		our $PROD_MAX = 32;
+plugin/helper/lib/settings.pm:1011	S1	pattern_ok	code	measure	length	-	-	-	-		return undef unless defined $p && !ref $p && $p ne '' && length($p) <= ($max // $PROD_LEN);
+plugin/helper/lib/settings.pm:1033	S1	prod	code	named	-	PROD_MAX	-	-	-		my $re = $i < $PROD_MAX ? pattern_ok($pats[$i]) : undef;
+plugin/helper/lib/settings.pm:1079	S1	-	code	named	-	PROTECTED_MAX	-	-	-		our $PROTECTED_MAX = 32;
+plugin/helper/lib/settings.pm:1088	S1	protected	code	named	-	PROTECTED_MAX	-	-	-		if ($i >= $PROTECTED_MAX || !_branch_glob_ok($g)) { push @invalid, { key => 'protected_branches', index => $i + 1 }; next }
+plugin/helper/lib/settings.pm:1101	S1	_branch_glob_ok	code	measure	length	-	-	-	-		return 0 if !defined $g || $g eq '' || $g eq '@' || length($g) > $PROTECTED_LEN;
+plugin/helper/lib/settings.pm:1162	S1	export_view	code	measure	index	-	-	-	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
+plugin/helper/lib/settings.pm:1226	S1	show_value	code	measure	length,substr	-	-	-	-		return length($s) > 40 ? substr($s, 0, 39) . '…' : $s;
+plugin/helper/lib/settings.pm:1370	S1	view	code	named	-	max =>	-	-	-		default => $default, min => $lo, max => $hi,
 plugin/helper/lib/settings_write.pm:49	S1	-	code	named	-	VALUE_MAX	-	4096	-		our $VALUE_MAX = 4096;      # bytes of one value
 plugin/helper/lib/settings_write.pm:50	S1	-	code	named	-	NUM_MAX	-	-	-		our $NUM_MAX = 1e15;        # larger numbers print as 1e+15, which the plugin does not read
 plugin/helper/lib/settings_write.pm:51	S1	-	code	named	-	LIST_MAX	-	-	-		our $LIST_MAX = 32;         # entries of a pattern list (the readers' own limit)
@@ -655,38 +955,38 @@ plugin/helper/lib/sidecar.pm:72	S1	write	code	measure	syswrite	-	-	-	-		syswrite
 plugin/helper/lib/sidecar.pm:85	S1	note_scratchpad	code	measure	length	-	-	4096	-		return 0 unless defined $sid_dir && defined $p && !ref $p && $p =~ m{^/} && length($p) <= 4096 && $p !~ /[\n\r]/;
 plugin/helper/lib/sidecar.pm:96	S3	scratchpad	code	reader	-	-	read_file:(none)	-	-		my $raw = defined $sid_dir ? util::read_file("$sid_dir/scratchpad.json") : undef;
 plugin/helper/lib/sidecar.pm:107	S3	newest	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file("$sid_dir/bg/$f") // next;
-plugin/helper/lib/skills/approvals.pm:201	S1	-	code	named	-	ENTRY_MAX	-	160	-		our $ENTRY_MAX = 160;
-plugin/helper/lib/skills/approvals.pm:368	S1	_deny_bash	code	measure	substr	-	-	-	-		my $hit = substr($cmd, $-[0], $+[0] - $-[0]);
-plugin/helper/lib/skills/approvals.pm:370	S1	_deny_bash	code	measure	length	-	-	-	-		push @tags, [ $3 // $4 // $5, $2, $part, length($whole) + length($hit) ];
-plugin/helper/lib/skills/approvals.pm:375	S1	_deny_bash	code	measure	substr	-	-	-	-		my @lines = split /\n/, substr($cmd, $at), -1;
-plugin/helper/lib/skills/approvals.pm:379	S1	_deny_bash	code	measure	length	-	-	-	-		$at = defined $k ? $at + length(join "\n", @lines[0 .. $k]) + 1 : length $cmd;
-plugin/helper/lib/skills/approvals.pm:380	S1	_deny_bash	code	measure	length	-	-	-	-		$at = length $cmd if $at > length $cmd;
-plugin/helper/lib/skills/approvals.pm:382	S1	_deny_bash	code	measure	substr	-	-	-	-		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
-plugin/helper/lib/skills/approvals.pm:407	S1	_deny_bash	code	measure	substr	-	-	-	-		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
-plugin/helper/lib/skills/approvals.pm:420	S1	_deny_bash	code	measure	substr	-	-	-	-		push @run_words, substr($bare, 0, $at);
-plugin/helper/lib/skills/approvals.pm:421	S1	_deny_bash	code	measure	substr	-	-	-	-		push @out, substr($bare, $at);
-plugin/helper/lib/skills/approvals.pm:455	S1	_deny_outward_at	code	measure	substr	-	-	-	-		substr($p, 0, $at) =~ /(\S*)\z/;
-plugin/helper/lib/skills/approvals.pm:456	S1	_deny_outward_at	code	measure	length	-	-	-	-		return $at - length $1;
-plugin/helper/lib/skills/approvals.pm:470	S1	_deny_keys	code	measure	length	-	-	-	-		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
-plugin/helper/lib/skills/approvals.pm:486	S1	_deny_tokens	code	measure	length	-	-	-	-		next if length($t) < 3 || $t =~ /\A-/;
-plugin/helper/lib/skills/approvals.pm:554	S1	_fold_words	code	measure	index	-	-	-	-		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
-plugin/helper/lib/skills/approvals.pm:575	S1	_standing_spans	code	measure	substr	-	-	-	-		my @before = split / /, substr($w, 0, $at + 1);
-plugin/helper/lib/skills/approvals.pm:580	S1	_standing_spans	code	measure	substr	-	-	-	-		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
-plugin/helper/lib/skills/approvals.pm:581	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
-plugin/helper/lib/skills/approvals.pm:585	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
-plugin/helper/lib/skills/approvals.pm:586	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
-plugin/helper/lib/skills/approvals.pm:927	S1	lint	code	measure	index	-	-	-	-		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
-plugin/helper/lib/skills/approvals.pm:945	S1	lint	code	measure	index	-	-	-	-		my $at = index($l, " — action $e->{action} · targets ");
-plugin/helper/lib/skills/approvals.pm:946	S1	lint	code	measure	substr	-	-	-	-		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
-plugin/helper/lib/skills/approvals.pm:1129	S1	move_why	code	measure	length	-	-	-	-		my @w = grep { length } split /\s+/, $q // '';
-plugin/helper/lib/skills/approvals.pm:1176	S1	move_lines	code	measure	index	-	-	-	-		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
-plugin/helper/lib/skills/approvals.pm:1233	S1	move_lines	code	measure	substr	-	-	-	-		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
-plugin/helper/lib/skills/approvals.pm:1506	S3	record_hashes	code	reader	-	-	read_file:65536	65536	-		my $have = skills::util::read_file($p, 65536);
-plugin/helper/lib/skills/approvals.pm:1518	S3	_record_of	code	reader	-	-	read_file:65536	65536	-		my $r = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
-plugin/helper/lib/skills/approvals.pm:1585	S1	_entry	code	measure,named	substr,length	ENTRY_MAX	-	-	-		$t = substr($t, 0, $ENTRY_MAX - 1) . '…' if length($t) > $ENTRY_MAX;
-plugin/helper/lib/skills/approvals.pm:1650	S3	successor_claim	code	reader	-	-	read_file:65536	65536	-		my $c = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
-plugin/helper/lib/skills/approvals.pm:1703	S1	_in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
-plugin/helper/lib/skills/approvals.pm:1764	S1	handoff_lines	code	measure	substr	-	-	-	-		my @bad = sort { (substr($a, 2) <=> substr($b, 2)) } keys %ctx_only;
+plugin/helper/lib/skills/approvals.pm:205	S1	-	code	named	-	ENTRY_MAX	-	160	-		our $ENTRY_MAX = 160;
+plugin/helper/lib/skills/approvals.pm:392	S1	_deny_bash	code	measure	substr	-	-	-	-		my $hit = substr($cmd, $-[0], $+[0] - $-[0]);
+plugin/helper/lib/skills/approvals.pm:394	S1	_deny_bash	code	measure	length	-	-	-	-		push @tags, [ $3 // $4 // $5, $2, $part, length($whole) + length($hit) ];
+plugin/helper/lib/skills/approvals.pm:399	S1	_deny_bash	code	measure	substr	-	-	-	-		my @lines = split /\n/, substr($cmd, $at), -1;
+plugin/helper/lib/skills/approvals.pm:403	S1	_deny_bash	code	measure	length	-	-	-	-		$at = defined $k ? $at + length(join "\n", @lines[0 .. $k]) + 1 : length $cmd;
+plugin/helper/lib/skills/approvals.pm:404	S1	_deny_bash	code	measure	length	-	-	-	-		$at = length $cmd if $at > length $cmd;
+plugin/helper/lib/skills/approvals.pm:406	S1	_deny_bash	code	measure	substr	-	-	-	-		my ($next) = substr($whole, $end) =~ /\A[^|&;]*\|(?!\|)([^|&;]*)/;
+plugin/helper/lib/skills/approvals.pm:431	S1	_deny_bash	code	measure	substr	-	-	-	-		while ($p =~ /\x01(\d+)\x01/g) { push @marks, [ $1, substr($p, 0, $-[0]) ] }
+plugin/helper/lib/skills/approvals.pm:444	S1	_deny_bash	code	measure	substr	-	-	-	-		push @run_words, substr($bare, 0, $at);
+plugin/helper/lib/skills/approvals.pm:445	S1	_deny_bash	code	measure	substr	-	-	-	-		push @out, substr($bare, $at);
+plugin/helper/lib/skills/approvals.pm:479	S1	_deny_outward_at	code	measure	substr	-	-	-	-		substr($p, 0, $at) =~ /(\S*)\z/;
+plugin/helper/lib/skills/approvals.pm:480	S1	_deny_outward_at	code	measure	length	-	-	-	-		return $at - length $1;
+plugin/helper/lib/skills/approvals.pm:494	S1	_deny_keys	code	measure	length	-	-	-	-		$word{$w} = 1 if length($w) >= 3 && $w =~ /[a-z]/ && !$DENY_STOP{$w};
+plugin/helper/lib/skills/approvals.pm:510	S1	_deny_tokens	code	measure	length	-	-	-	-		next if length($t) < 3 || $t =~ /\A-/;
+plugin/helper/lib/skills/approvals.pm:578	S1	_fold_words	code	measure	index	-	-	-	-		$w =~ s{(\s+)}{ index($1, "\n") >= 0 ? "\n" : ' ' }ge;
+plugin/helper/lib/skills/approvals.pm:599	S1	_standing_spans	code	measure	substr	-	-	-	-		my @before = split / /, substr($w, 0, $at + 1);
+plugin/helper/lib/skills/approvals.pm:604	S1	_standing_spans	code	measure	substr	-	-	-	-		if (substr($w, $at) =~ /\A[^a-z'-]?without asking/) {
+plugin/helper/lib/skills/approvals.pm:605	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($clause) = substr($w, 0, $at + 1) =~ /([^.;!?]*)\z/;
+plugin/helper/lib/skills/approvals.pm:609	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($head) = substr($wl, 0, $at) =~ /([^.;!?\n]*)\z/;
+plugin/helper/lib/skills/approvals.pm:610	S1	_standing_spans	code	measure	substr	-	-	-	-		my ($tail) = substr($wl, $at) =~ /\A([^.;!?\n]*)/;
+plugin/helper/lib/skills/approvals.pm:966	S1	lint	code	measure	index	-	-	-	-		push @{ $r{blocking} }, [ $shape, $where ] unless $l =~ $LINE_RE && $l =~ /"[^"]+"/ && index($l, $note) >= 0;
+plugin/helper/lib/skills/approvals.pm:984	S1	lint	code	measure	index	-	-	-	-		my $at = index($l, " — action $e->{action} · targets ");
+plugin/helper/lib/skills/approvals.pm:985	S1	lint	code	measure	substr	-	-	-	-		if ($at >= 0 && substr($l, $at) =~ /·\s*denied\b/i) { push @{ $r{blocking} }, [ 'approval-denied', $where ]; next }
+plugin/helper/lib/skills/approvals.pm:1168	S1	move_why	code	measure	length	-	-	-	-		my @w = grep { length } split /\s+/, $q // '';
+plugin/helper/lib/skills/approvals.pm:1215	S1	move_lines	code	measure	index	-	-	-	-		my ($oq) = grep { $lines[$_] =~ /\A##\s/ && index($lines[$_], $OPEN_HEADING) == 0 } 0 .. $#lines;
+plugin/helper/lib/skills/approvals.pm:1272	S1	move_lines	code	measure	substr	-	-	-	-		if ($m && substr($orig, 0, $at) !~ /\bU-[0-9]+ to \z/) {
+plugin/helper/lib/skills/approvals.pm:1545	S3	record_hashes	code	reader	-	-	read_file:65536	65536	-		my $have = skills::util::read_file($p, 65536);
+plugin/helper/lib/skills/approvals.pm:1557	S3	_record_of	code	reader	-	-	read_file:65536	65536	-		my $r = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
+plugin/helper/lib/skills/approvals.pm:1625	S1	_entry	code	measure,named	substr,length	ENTRY_MAX	-	-	-		$t = substr($t, 0, $ENTRY_MAX - 1) . '…' if length($t) > $ENTRY_MAX;
+plugin/helper/lib/skills/approvals.pm:1690	S3	successor_claim	code	reader	-	-	read_file:65536	65536	-		my $c = eval { skills::util::json_decode(skills::util::read_file($p, 65536)) };
+plugin/helper/lib/skills/approvals.pm:1743	S1	_in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/approvals.pm:1804	S1	handoff_lines	code	measure	substr	-	-	-	-		my @bad = sort { (substr($a, 2) <=> substr($b, 2)) } keys %ctx_only;
 plugin/helper/lib/skills/begin.pm:35	S1	-	code	named	-	MAX_BYTES	-	3072	-		our $MAX_BYTES = 3072;
 plugin/helper/lib/skills/begin.pm:43	S1	-	code	named,size	-	PATHS_READ_MAX	1024 * 1024	1024	-		our $PATHS_READ_MAX = 1024 * 1024;
 plugin/helper/lib/skills/begin.pm:60	S1	slug	code	measure	substr	-	-	-	-		$s = substr($s, 0, 48);
@@ -792,8 +1092,8 @@ plugin/helper/lib/skills/lint.pm:856	S1	_covered	code	measure	index	-	-	-	-		ret
 plugin/helper/lib/skills/lint.pm:862	S1	_chars	code	measure	length	-	-	-	chars		sub _chars { my ($s) = @_; return length skills::util::text($s) }
 plugin/helper/lib/skills/locate.pm:73	S1	run	string	-	-	-	-	-	bytes		push @notes, "repository has $m->{exports} handoff exports under $m->{root_rel}; not read (repo mode $m->{reason})";
 plugin/helper/lib/skills/locate.pm:112	S1	run	code	measure	index	-	-	-	-		@matching = grep { index(lc(File::Basename::basename($_)), $tok) >= 0 } @all unless @matching;
-plugin/helper/lib/skills/locate.pm:252	S4	_age	code	compare	-	-	$s < 86400	86400	-		my $tier = $s < 86400 ? 'T1' : ($s <= 7 * 86400 ? 'T2' : 'T3');
-plugin/helper/lib/skills/locate.pm:253	S4	_age	code	compare	-	-	$s < 86400	86400,3600	-		my $txt = $s < 86400 ? int($s / 3600) . 'h' : int($s / 86400) . 'd';
+plugin/helper/lib/skills/locate.pm:261	S4	_age	code	compare	-	-	$s < 86400	86400	-		my $tier = $s < 86400 ? 'T1' : ($s <= 7 * 86400 ? 'T2' : 'T3');
+plugin/helper/lib/skills/locate.pm:262	S4	_age	code	compare	-	-	$s < 86400	86400,3600	-		my $txt = $s < 86400 ? int($s / 3600) . 'h' : int($s / 86400) . 'd';
 plugin/helper/lib/skills/measure_handoff.pm:51	S1	run	code	measure	substr	-	-	-	-		if (!$gc_ok) { $rel = 'git_commit ' . substr($gc, 0, 8) . ' not found here' }
 plugin/helper/lib/skills/measure_handoff.pm:52	S1	run	code	measure	index	-	-	-	-		elsif (($g->{head_full} // '') eq $gc || index($g->{head_full} // '', $gc) == 0) { $rel = 'same as git_commit' }
 plugin/helper/lib/skills/measure_handoff.pm:53	S1	run	code	measure	substr	-	-	-	-		elsif (skills::gitfacts::is_ancestor($g->{worktree}, $gc, 'HEAD')) { $rel = 'ahead of git_commit ' . substr($gc, 0, 8) }
@@ -829,15 +1129,15 @@ plugin/helper/lib/skills/publish.pm:288	S1	run	code	measure	blen	-	-	-	-		$row->
 plugin/helper/lib/skills/publish.pm:328	S1	run	code	measure	index	-	-	-	-		if (@stage_files || grep { $_->{copy_path} && index($_->{copy_path}, "$edir/") == 0 } @manifest) {
 plugin/helper/lib/skills/publish.pm:337	S1	run	code	measure	blen	-	-	-	-		push @manifest, { copy_path => $dest, origin => $origin, bytes => skills::util::blen($content), sha256 => $sha,
 plugin/helper/lib/skills/publish.pm:389	S3	run	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($tmp);
-plugin/helper/lib/skills/publish.pm:557	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
-plugin/helper/lib/skills/publish.pm:558	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
-plugin/helper/lib/skills/publish.pm:565	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
-plugin/helper/lib/skills/publish.pm:596	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
-plugin/helper/lib/skills/publish.pm:604	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
-plugin/helper/lib/skills/publish.pm:617	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
-plugin/helper/lib/skills/publish.pm:618	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
-plugin/helper/lib/skills/publish.pm:619	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
-plugin/helper/lib/skills/publish.pm:635	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
+plugin/helper/lib/skills/publish.pm:565	S1	_place	code	measure	length	-	-	-	-		while ($off < length $bytes) {
+plugin/helper/lib/skills/publish.pm:566	S1	_place	code	measure	syswrite,length	-	-	-	-		my $n = syswrite($fh, $bytes, length($bytes) - $off, $off);
+plugin/helper/lib/skills/publish.pm:573	S3	_place	code	reader	-	-	read_file:(none)	-	-		my $back = skills::util::read_file($path);
+plugin/helper/lib/skills/publish.pm:604	S3	_attempt	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file($f) // '';
+plugin/helper/lib/skills/publish.pm:612	S1	_template_rev	code	measure	substr	-	-	-	-		return defined $h ? substr($h, 0, 8) : undef;
+plugin/helper/lib/skills/publish.pm:625	S2	_band	code	size	-	-	6 * 1024	1024	-		return 'lt6k' if $n < 6 * 1024;
+plugin/helper/lib/skills/publish.pm:626	S2	_band	code	size	-	-	15 * 1024	1024	-		return '6-15k' if $n <= 15 * 1024;
+plugin/helper/lib/skills/publish.pm:627	S2	_band	code	size	-	-	20 * 1024	1024	-		return '15-20k' if $n <= 20 * 1024;
+plugin/helper/lib/skills/publish.pm:643	S3	_cc_version	code	reader	-	-	read_file:65536	65536	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$ctx->{watch}/version.json", 65536)) };
 plugin/helper/lib/skills/risk.pm:64	S1	-	code	named	-	CMD_MAX	-	8192	-		our $CMD_MAX = 8192;
 plugin/helper/lib/skills/risk.pm:65	S1	-	code	named,size	-	JOBS_MAX_BYTES	16 * 1024 * 1024	1024	-		our $JOBS_MAX_BYTES = 16 * 1024 * 1024;
 plugin/helper/lib/skills/risk.pm:94	S1	run	code	named,reader	-	CMD_MAX	read_file:$CMD_MAX + 1	-	-		my $raw = skills::util::read_file(skills::util::bytes($file), $CMD_MAX + 1);
@@ -878,14 +1178,16 @@ plugin/helper/lib/skills/stage.pm:19	S3	open_stage	code	reader	-	-	read_file:262
 plugin/helper/lib/skills/stage.pm:48	S1	open_stage	code	measure	substr,length,index	-	-	-	-		$s->{bucket} = $now . substr($bucket, length $was) if index($bucket, "$was/") == 0 && $now ne $was;
 plugin/helper/lib/skills/stage.pm:60	S3	printed_times	code	reader	-	-	read_text:(none)	-	-		my $log = skills::util::read_text("$dir/stamps.log") // '';
 plugin/helper/lib/skills/stage.pm:72	S3	evidence_rows	code	reader	-	-	read_file:(none)	-	-		my $t = skills::util::read_file("$dir/evidence.jsonl") // '';
-plugin/helper/lib/skills/store.pm:44	S2	read_doc	code	size,reader	-	-	1024 * 1024, read_text:1024 * 1024	1024	-		my $t = skills::util::read_text($path, 1024 * 1024);
-plugin/helper/lib/skills/store.pm:139	S1	twin_buckets	code	measure	index	-	-	-	-		next unless index($b, "$ar/") == 0;
-plugin/helper/lib/skills/store.pm:140	S1	twin_buckets	code	measure	substr,length	-	-	-	-		my $rel = substr($b, length($ar) + 1);
-plugin/helper/lib/skills/store.pm:154	S1	bucket_key	code	measure	substr,length,index	-	-	-	-		return substr($b, length($ar) + 1) if index($b, "$ar/") == 0;
-plugin/helper/lib/skills/store.pm:170	S1	in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
-plugin/helper/lib/skills/store.pm:254	S3	drafts_in	code	reader	-	-	read_file:65536	65536	-		my $set = eval { skills::util::json_decode(skills::util::read_file("$st/settings.json", 65536)) } || {};
-plugin/helper/lib/skills/store.pm:275	S1	heading_line	code	measure	index	-	-	-	-		return $n if index($l, $literal) == 0;
-plugin/helper/lib/skills/store.pm:300	S3	read_manifest	code	reader	-	-	read_text:(none)	-	-		my $t = skills::util::read_text($mpath);
+plugin/helper/lib/skills/store.pm:45	S1	-	code	named,size	-	READ_MAX	4 * 1024 * 1024	1024	-		our $READ_MAX = 4 * 1024 * 1024;
+plugin/helper/lib/skills/store.pm:49	S1	read_doc	code	named,reader	-	READ_MAX	read_text:$READ_MAX	-	-		my $t = skills::util::read_text($path, $READ_MAX);
+plugin/helper/lib/skills/store.pm:55	S1	read_doc	code	named	-	READ_MAX	-	-	-		$d->{cut} = $d->{size} > $READ_MAX ? 1 : 0;
+plugin/helper/lib/skills/store.pm:158	S1	twin_buckets	code	measure	index	-	-	-	-		next unless index($b, "$ar/") == 0;
+plugin/helper/lib/skills/store.pm:159	S1	twin_buckets	code	measure	substr,length	-	-	-	-		my $rel = substr($b, length($ar) + 1);
+plugin/helper/lib/skills/store.pm:173	S1	bucket_key	code	measure	substr,length,index	-	-	-	-		return substr($b, length($ar) + 1) if index($b, "$ar/") == 0;
+plugin/helper/lib/skills/store.pm:189	S1	in_store	code	measure	index	-	-	-	-		return 1 if index($p, "$r/") == 0;
+plugin/helper/lib/skills/store.pm:273	S3	drafts_in	code	reader	-	-	read_file:65536	65536	-		my $set = eval { skills::util::json_decode(skills::util::read_file("$st/settings.json", 65536)) } || {};
+plugin/helper/lib/skills/store.pm:294	S1	heading_line	code	measure	index	-	-	-	-		return $n if index($l, $literal) == 0;
+plugin/helper/lib/skills/store.pm:319	S3	read_manifest	code	reader	-	-	read_text:(none)	-	-		my $t = skills::util::read_text($mpath);
 plugin/helper/lib/skills/util.pm:42	S1	blen	code	measure	length	-	-	-	-		sub blen { my ($s) = @_; return length bytes($s // '') }
 plugin/helper/lib/skills/util.pm:105	S1	json_decode	code	measure	length	-	-	-	-		die "json: trailing data at $pos\n" if $pos < length $text;
 plugin/helper/lib/skills/util.pm:114	S1	_jval	code	measure	substr	-	-	-	-		my $c = substr($$t, $$p, 1);
@@ -966,36 +1268,40 @@ plugin/helper/lib/transcript.pm:86	S1	version	code	measure	index	-	-	-	-		next u
 plugin/helper/lib/transcript.pm:101	S3	boundaries	code	reader	-	-	read_tail:$o{tail}	-	-		my $data = util::read_tail($path, $o{tail}) // return \@out;
 plugin/helper/lib/transcript.pm:118	S2	last_prompt_epoch	code	size,reader	-	-	2 * 1024 * 1024, read_tail:2 * 1024 * 1024	1024	-		my $tail = util::read_tail($path, 2 * 1024 * 1024) // return undef;
 plugin/helper/lib/transcript.pm:121	S1	last_prompt_epoch	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0;
-plugin/helper/lib/transcript.pm:228	S1	-	code	named,size	-	QUOTE_SCAN_MAX	256 * 1024 * 1024	256,1024	-		our $QUOTE_SCAN_MAX = 256 * 1024 * 1024;
-plugin/helper/lib/transcript.pm:229	S2	-	code	size	-	-	64 * 1024	1024	-		our $ASSISTANT_KEEP = 64 * 1024;
-plugin/helper/lib/transcript.pm:293	S1	_lists	code	measure	length	-	-	-	-		my $w = length($li =~ s/\t/    /gr);
-plugin/helper/lib/transcript.pm:520	S1	_dialog_answers	code	measure	index	-	-	-	-		if (@vals && @vals == @$v && index($shown, $head . '"') >= 0 && !grep { index($shown, $_) < 0 } @vals) {
-plugin/helper/lib/transcript.pm:526	S1	_dialog_answers	code	measure	index	-	-	-	-		if (index($shown, $head . qq{"$s"}) >= 0) {
-plugin/helper/lib/transcript.pm:536	S1	_dialog_answers	code	measure	index	-	-	-	-		push @out, { text => $n, ctx => $q->{text} } if $n =~ /\S/ && index($shown, " notes: $n") >= 0;
-plugin/helper/lib/transcript.pm:539	S1	_dialog_answers	code	measure	index	-	-	-	-		push @out, { text => $resp, ctx => join("\n", map { $_->{text} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
-plugin/helper/lib/transcript.pm:571	S1	quotes_found	code	measure	length	-	-	-	-		push @ids, $last if defined $last && $last ne $id && length($last) >= 2;
-plugin/helper/lib/transcript.pm:607	S1	quotes_found	code	named	-	QUOTE_SCAN_MAX	-	-	-		my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
-plugin/helper/lib/transcript.pm:608	S1	quotes_found	code	measure,named	seek	QUOTE_SCAN_MAX	-	-	-		if ($partial) { seek($fh, $size - $QUOTE_SCAN_MAX, 0); my $skip = <$fh> }
-plugin/helper/lib/transcript.pm:629	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"assistant"') >= 0
-plugin/helper/lib/transcript.pm:630	S1	quotes_found	code	measure	index	-	-	-	-		&& ($need_asst || index($line, $ASK_TOOL) >= 0
-plugin/helper/lib/transcript.pm:631	S1	quotes_found	code	measure	index	-	-	-	-		|| (%asked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %asked)
-plugin/helper/lib/transcript.pm:632	S1	quotes_found	code	measure	index	-	-	-	-		|| (%xasked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %xasked))) {
-plugin/helper/lib/transcript.pm:641	S1	quotes_found	code	measure	substr,length	-	-	-	-		$any_asst = substr($any_asst, -$ASSISTANT_KEEP) if length($any_asst) > $ASSISTANT_KEEP;
-plugin/helper/lib/transcript.pm:648	S1	quotes_found	code	measure	substr,length	-	-	-	-		$asst = substr($asst, -$ASSISTANT_KEEP) if length($asst) > $ASSISTANT_KEEP;
-plugin/helper/lib/transcript.pm:662	S1	quotes_found	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0;
-plugin/helper/lib/transcript.pm:663	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"tool_use_id"') >= 0) {
-plugin/helper/lib/transcript.pm:804	S1	_why_near	code	measure	index	-	-	-	-		elsif ($pasted) { next unless index($ft, qq{"$q->[$i]{quote}"}) >= 0 }
-plugin/helper/lib/transcript.pm:847	S1	-	code	named	-	DENIED_VALUE_MAX	-	200	-		our $DENIED_VALUE_MAX = 200;      # longer input values (a body, a description) are skipped
-plugin/helper/lib/transcript.pm:848	S1	-	code	named	-	DENIED_TEXT_MAX	-	2000	-		our $DENIED_TEXT_MAX = 2000;
-plugin/helper/lib/transcript.pm:849	S1	-	code	named	-	DENIED_AGENT_FILES_MAX	-	2000	-		our $DENIED_AGENT_FILES_MAX = 2000;
-plugin/helper/lib/transcript.pm:906	S1	_denied_agent_files	code	named	-	DENIED_AGENT_FILES_MAX	-	-	-		splice(@out, $DENIED_AGENT_FILES_MAX) if @out > $DENIED_AGENT_FILES_MAX;
-plugin/helper/lib/transcript.pm:917	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use_id"') >= 0 && grep { index($line, $_) >= 0 } @DENIED_HINTS;
-plugin/helper/lib/transcript.pm:933	S1	_denied_in_file	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
-plugin/helper/lib/transcript.pm:936	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %res;
-plugin/helper/lib/transcript.pm:971	S1	_denied_text	code	measure,named	length	DENIED_VALUE_MAX	-	-	-		elsif (defined $x && !ref $x && length($x) <= $DENIED_VALUE_MAX) { push @v, $x }
-plugin/helper/lib/transcript.pm:977	S1	_denied_text	code	measure,named	substr,length	DENIED_TEXT_MAX	-	-	-		$t = substr($t, 0, $DENIED_TEXT_MAX) if length($t) > $DENIED_TEXT_MAX;
-plugin/helper/lib/transcript.pm:1012	S2	temp_paths	code	size,reader	-	-	5 * 1024 * 1024, read_tail:5 * 1024 * 1024	1024	-		my $tail = util::read_tail($path, 5 * 1024 * 1024) // return [];
-plugin/helper/lib/transcript.pm:1017	S1	temp_paths	code	measure	index	-	-	-	-		next unless index($w, '/tmp/') >= 0 || index($w, '/var/folders/') >= 0 || index($w, '/tasks/') >= 0;
+plugin/helper/lib/transcript.pm:282	S1	-	code	named,size	-	QUOTE_SCAN_MAX	256 * 1024 * 1024	256,1024	-		our $QUOTE_SCAN_MAX = 256 * 1024 * 1024;
+plugin/helper/lib/transcript.pm:283	S2	-	code	size	-	-	64 * 1024	1024	-		our $ASSISTANT_KEEP = 64 * 1024;
+plugin/helper/lib/transcript.pm:311	S1	fences	code	measure	substr,length	-	-	-	-		if (defined $run && substr($run, 0, 1) eq substr($open, 0, 1) && length($run) >= length($open) && $l =~ /\A[ \t]*\Q$run\E\s*\z/) {
+plugin/helper/lib/transcript.pm:378	S1	_lists	code	measure	length	-	-	-	-		my $w = length($li =~ s/\t/    /gr);
+plugin/helper/lib/transcript.pm:594	S1	owner_input	code	measure	substr	-	-	-	-		$rest = substr($s, pos($s));
+plugin/helper/lib/transcript.pm:665	S1	interrupt_row	code	measure	substr	-	-	-	-		$rest = substr($s, pos($s));
+plugin/helper/lib/transcript.pm:809	S1	dialog_order	code	measure	length	-	-	-	-		return join "\n", grep { defined && /\S/ } $q->{header}, $q->{text}, map { join(' ', grep { length } @$_) } @{ ref $q->{opts} eq 'ARRAY' ? $q->{opts} : [] };
+plugin/helper/lib/transcript.pm:856	S1	_dialog_answers	code	measure	index	-	-	-	-		my $noted = $n =~ /\S/ && index($shown, " notes: $n") >= 0 ? 1 : 0;
+plugin/helper/lib/transcript.pm:860	S1	_dialog_answers	code	measure	index	-	-	-	-		if (@vals && @vals == @$v && index($shown, $head . '"') >= 0 && !grep { index($shown, $_) < 0 } @vals) {
+plugin/helper/lib/transcript.pm:866	S1	_dialog_answers	code	measure	index	-	-	-	-		if (index($shown, $head . qq{"$s"}) >= 0) {
+plugin/helper/lib/transcript.pm:887	S1	_dialog_answers	code	measure	index	-	-	-	-		ord => join("\n\n", map { dialog_order($_) } sort { $a->{key} cmp $b->{key} } @qs) } if $resp =~ /\S/ && index($shown, $resp) >= 0;
+plugin/helper/lib/transcript.pm:919	S1	quotes_found	code	measure	length	-	-	-	-		push @ids, $last if defined $last && $last ne $id && length($last) >= 2;
+plugin/helper/lib/transcript.pm:955	S1	quotes_found	code	named	-	QUOTE_SCAN_MAX	-	-	-		my $partial = defined $size && $size > $QUOTE_SCAN_MAX;
+plugin/helper/lib/transcript.pm:956	S1	quotes_found	code	measure,named	seek	QUOTE_SCAN_MAX	-	-	-		if ($partial) { seek($fh, $size - $QUOTE_SCAN_MAX, 0); my $skip = <$fh> }
+plugin/helper/lib/transcript.pm:976	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"assistant"') >= 0
+plugin/helper/lib/transcript.pm:977	S1	quotes_found	code	measure	index	-	-	-	-		&& ($need_asst || index($line, $ASK_TOOL) >= 0
+plugin/helper/lib/transcript.pm:978	S1	quotes_found	code	measure	index	-	-	-	-		|| (%asked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %asked)
+plugin/helper/lib/transcript.pm:979	S1	quotes_found	code	measure	index	-	-	-	-		|| (%xasked && index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %xasked))) {
+plugin/helper/lib/transcript.pm:988	S1	quotes_found	code	measure	substr,length	-	-	-	-		$any_asst = substr($any_asst, -$ASSISTANT_KEEP) if length($any_asst) > $ASSISTANT_KEEP;
+plugin/helper/lib/transcript.pm:995	S1	quotes_found	code	measure	substr,length	-	-	-	-		$asst = substr($asst, -$ASSISTANT_KEEP) if length($asst) > $ASSISTANT_KEEP;
+plugin/helper/lib/transcript.pm:1010	S1	quotes_found	code	measure	index	-	-	-	-		next unless index($line, '"user"') >= 0 || index($line, '"queued_command"') >= 0;
+plugin/helper/lib/transcript.pm:1011	S1	quotes_found	code	measure	index	-	-	-	-		if (index($line, '"tool_use_id"') >= 0) {
+plugin/helper/lib/transcript.pm:1136	S1	_why_near	code	measure	index	-	-	-	-		elsif ($pasted) { next unless index($ft, qq{"$q->[$i]{quote}"}) >= 0 }
+plugin/helper/lib/transcript.pm:1179	S1	-	code	named	-	DENIED_VALUE_MAX	-	200	-		our $DENIED_VALUE_MAX = 200;      # longer input values (a body, a description) are skipped
+plugin/helper/lib/transcript.pm:1180	S1	-	code	named	-	DENIED_TEXT_MAX	-	2000	-		our $DENIED_TEXT_MAX = 2000;
+plugin/helper/lib/transcript.pm:1181	S1	-	code	named	-	DENIED_AGENT_FILES_MAX	-	2000	-		our $DENIED_AGENT_FILES_MAX = 2000;
+plugin/helper/lib/transcript.pm:1238	S1	_denied_agent_files	code	named	-	DENIED_AGENT_FILES_MAX	-	-	-		splice(@out, $DENIED_AGENT_FILES_MAX) if @out > $DENIED_AGENT_FILES_MAX;
+plugin/helper/lib/transcript.pm:1249	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use_id"') >= 0 && grep { index($line, $_) >= 0 } @DENIED_HINTS;
+plugin/helper/lib/transcript.pm:1265	S1	_denied_in_file	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
+plugin/helper/lib/transcript.pm:1268	S1	_denied_in_file	code	measure	index	-	-	-	-		next unless index($line, '"tool_use"') >= 0 && grep { index($line, $_) >= 0 } keys %res;
+plugin/helper/lib/transcript.pm:1303	S1	_denied_text	code	measure,named	length	DENIED_VALUE_MAX	-	-	-		elsif (defined $x && !ref $x && length($x) <= $DENIED_VALUE_MAX) { push @v, $x }
+plugin/helper/lib/transcript.pm:1309	S1	_denied_text	code	measure,named	substr,length	DENIED_TEXT_MAX	-	-	-		$t = substr($t, 0, $DENIED_TEXT_MAX) if length($t) > $DENIED_TEXT_MAX;
+plugin/helper/lib/transcript.pm:1344	S2	temp_paths	code	size,reader	-	-	5 * 1024 * 1024, read_tail:5 * 1024 * 1024	1024	-		my $tail = util::read_tail($path, 5 * 1024 * 1024) // return [];
+plugin/helper/lib/transcript.pm:1349	S1	temp_paths	code	measure	index	-	-	-	-		next unless index($w, '/tmp/') >= 0 || index($w, '/var/folders/') >= 0 || index($w, '/tasks/') >= 0;
 plugin/helper/lib/trial.pm:14	S1	-	code	named	-	CONFIG_MAX	-	65536	-		our $CONFIG_MAX = 65536;
 plugin/helper/lib/trial.pm:15	S1	-	code	named	-	SKILL_MAX	-	262144	-		our $SKILL_MAX = 262144;
 plugin/helper/lib/trial.pm:16	S1	-	code	named	-	PROMPT_MAX	-	131072	-		our $PROMPT_MAX = 131072;
@@ -1094,6 +1400,7 @@ plugin/helper/lib/util.pm:684	S1	rand_hex	code	measure	read	-	-	-	bytes		read($f
 plugin/helper/lib/util.pm:687	S1	rand_hex	code	measure	length	-	-	-	-		if (length($bytes) < int(($n + 1) / 2)) {
 plugin/helper/lib/util.pm:690	S1	rand_hex	code	measure	substr	-	-	-	-		return substr(unpack('H*', $bytes), 0, $n);
 plugin/helper/lib/watch.pm:110	S4	on_stop	code	compare	-	-	$deadline < 1e9	-	-		my $hard = !defined $deadline ? $start + 3 : $deadline < 1e9 ? $start + $deadline : $deadline;
+plugin/helper/lib/watch/alerts.pm:166	S1	deliver	code	measure	length	-	-	-	-		if ($ctx->{away} && length $mark) {
 plugin/helper/lib/watch/bundle.pm:36	S1	-	code	named	-	DEFLATE_RATIO_MAX	-	-	-		our $DEFLATE_RATIO_MAX = 50;
 plugin/helper/lib/watch/bundle.pm:42	S1	_deflate	code	measure	length	-	-	-	-		return undef unless $DEFLATE && length $data;
 plugin/helper/lib/watch/bundle.pm:46	S1	_deflate	code	measure,named	length	DEFLATE_RATIO_MAX	-	-	-		return undef if length($out) >= length($data) || length($data) > $DEFLATE_RATIO_MAX * length($out);
@@ -1197,38 +1504,38 @@ plugin/helper/lib/watch/export.pm:1432	S1	verify_zip	code	measure	length	-	-	-	-
 plugin/helper/lib/watch/export.pm:1494	S1	verify_cli	code	measure	length	-	-	-	-		return _usage() unless defined $zip && length $zip;
 plugin/helper/lib/watch/export.pm:1496	S2	verify_cli	code	size,reader	-	-	256 << 20, slurp:256 << 20	256	-		my $z = -f $zip && !-l $zip ? watch::io::slurp($zip, 256 << 20) : undef;
 plugin/helper/lib/watch/export_schema.pm:57	S1	-	code	named	-	LIMIT_RULE	-	-	-		my @LIMIT_RULE = qw(band 90 spend-90 other-90 cap no-job stale no-delta delta arm-90 option-skip option-skip-spend split no-fresh);
-plugin/helper/lib/watch/export_schema.pm:218	S1	-	code	named	-	max_calls,max_tokens	-	-	-		handoff_turn_open => { ht => 'hash', reason => [enum => @HT_REASON], max_calls => 'int', max_tokens => 'num' },
-plugin/helper/lib/watch/export_schema.pm:224	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
-plugin/helper/lib/watch/export_schema.pm:240	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
-plugin/helper/lib/watch/export_schema.pm:262	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word', windows => [list => 'window'], %USAGE },
-plugin/helper/lib/watch/export_schema.pm:264	S1	-	code	named	-	LIMIT_RULE	-	-	-		keep_warm_wait => { n => 'int', gap_s => 'num', next_s => 'num', windows => [list => 'window'], rule => [enum => @LIMIT_RULE],
-plugin/helper/lib/watch/export_schema.pm:270	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
-plugin/helper/lib/watch/export_schema.pm:290	S1	-	code	named	-	max_calls,max_tokens	-	-	-		max_calls => 'int', max_tokens => 'num', model => 'model',
-plugin/helper/lib/watch/export_schema.pm:292	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word', windows => [list => 'window'], %USAGE },
-plugin/helper/lib/watch/export_schema.pm:299	S1	-	code	named	-	handoff_limit	-	-	-		handoff_limit => { ht => 'hash', band => [enum => @BAND], calls => 'int', tokens => 'num' },
-plugin/helper/lib/watch/export_schema.pm:347	S1	-	code	named	-	soft_max	-	-	-		target => 'num', soft_max => 'num', native_trigger => 'num', source => 'word', warm_gap_s => 'num',
-plugin/helper/lib/watch/export_schema.pm:350	S1	-	code	named	-	cap =>	-	-	-		cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', result => 'word',
-plugin/helper/lib/watch/export_schema.pm:377	S1	-	code	named	-	soft_max	-	-	-		soft_max => 'num', target => 'num', disabled => 'word', clamped => [list => 'word'],
-plugin/helper/lib/watch/export_schema.pm:378	S1	-	code	named	-	soft_max_raw	-	-	-		min_window => [or => 'num', 'never'], small_window => 'bool', soft_max_raw => 'num', target_raw => 'num' },
+plugin/helper/lib/watch/export_schema.pm:219	S1	-	code	named	-	max_calls,max_tokens	-	-	-		handoff_turn_open => { ht => 'hash', reason => [enum => @HT_REASON], max_calls => 'int', max_tokens => 'num' },
+plugin/helper/lib/watch/export_schema.pm:225	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
+plugin/helper/lib/watch/export_schema.pm:241	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
+plugin/helper/lib/watch/export_schema.pm:263	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word', windows => [list => 'window'], %USAGE },
+plugin/helper/lib/watch/export_schema.pm:265	S1	-	code	named	-	LIMIT_RULE	-	-	-		keep_warm_wait => { n => 'int', gap_s => 'num', next_s => 'num', windows => [list => 'window'], rule => [enum => @LIMIT_RULE],
+plugin/helper/lib/watch/export_schema.pm:271	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word',
+plugin/helper/lib/watch/export_schema.pm:291	S1	-	code	named	-	max_calls,max_tokens	-	-	-		max_calls => 'int', max_tokens => 'num', model => 'model',
+plugin/helper/lib/watch/export_schema.pm:293	S1	-	code	named	-	LIMIT_RULE	-	-	-		rule => [enum => @LIMIT_RULE], plan => 'word', tier => 'word', windows => [list => 'window'], %USAGE },
+plugin/helper/lib/watch/export_schema.pm:300	S1	-	code	named	-	handoff_limit	-	-	-		handoff_limit => { ht => 'hash', band => [enum => @BAND], calls => 'int', tokens => 'num' },
+plugin/helper/lib/watch/export_schema.pm:348	S1	-	code	named	-	soft_max	-	-	-		target => 'num', soft_max => 'num', native_trigger => 'num', source => 'word', warm_gap_s => 'num',
+plugin/helper/lib/watch/export_schema.pm:351	S1	-	code	named	-	cap =>	-	-	-		cap => 'int', continues_last_hour => 'int', continue_without_nudge => 'bool', result => 'word',
+plugin/helper/lib/watch/export_schema.pm:413	S1	-	code	named	-	soft_max	-	-	-		soft_max => 'num', target => 'num', disabled => 'word', clamped => [list => 'word'],
+plugin/helper/lib/watch/export_schema.pm:414	S1	-	code	named	-	soft_max_raw	-	-	-		min_window => [or => 'num', 'never'], small_window => 'bool', soft_max_raw => 'num', target_raw => 'num' },
 plugin/helper/lib/watch/hooks.pm:34	S1	_keyset_hash	code	measure	substr	-	-	-	-		return defined $hex ? substr($hex, 0, 8) : undef;
 plugin/helper/lib/watch/hooks.pm:40	S1	foreign_header	code	measure	index	-	-	-	-		return 0 unless defined $text && index($text, $OPEN) >= 0;
-plugin/helper/lib/watch/hooks.pm:43	S1	foreign_header	code	measure	index	-	-	-	-		next unless index($line, $OPEN) >= 0;
-plugin/helper/lib/watch/hooks.pm:60	S1	_ci_nonce	code	measure	length	-	-	-	-		return undef unless defined $ci && length $ci;
-plugin/helper/lib/watch/hooks.pm:76	S1	pre_compact	code	measure	length	-	-	-	-		ci_bytes          => defined $ci ? length($ci) : 0,
-plugin/helper/lib/watch/hooks.pm:118	S1	_strip_frontmatter	code	measure	index	-	-	-	-		my $i = index($t, "\n---\n", 4);
-plugin/helper/lib/watch/hooks.pm:119	S1	_strip_frontmatter	code	measure	substr	-	-	-	-		return $i >= 0 ? substr($t, $i + 5) : $t;
-plugin/helper/lib/watch/hooks.pm:130	S1	copy_text	code	measure	index	-	-	-	-		my $i = index($t, "\n---\n", 4);
-plugin/helper/lib/watch/hooks.pm:131	S1	copy_text	code	measure	substr	-	-	-	-		my $head = $i >= 0 ? substr($t, 0, $i + 1) : '';
-plugin/helper/lib/watch/hooks.pm:154	S2	previous_summary	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $t = watch::io::slurp($path, 1 << 20);
-plugin/helper/lib/watch/hooks.pm:160	S2	previous_summary	code	size,reader	-	-	5 << 20, _summary_texts:5 << 20	-	-		my @cands = @{ _summary_texts($tp, 5 << 20) };
-plugin/helper/lib/watch/hooks.pm:161	S1	previous_summary	code	measure	length,substr	-	-	120	-		my $probe = length($body) > 120 ? substr($body, int(length($body) / 2), 60) : $body;
-plugin/helper/lib/watch/hooks.pm:163	S1	previous_summary	code	measure	length,index	-	-	-	-		next if length $probe && index($t, $probe) >= 0;
-plugin/helper/lib/watch/hooks.pm:175	S1	_summary_texts	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
-plugin/helper/lib/watch/hooks.pm:178	S1	_summary_texts	code	measure	index	-	-	-	-		next unless index($line, $watch::rows::SUMMARY_HEAD) >= 0;
-plugin/helper/lib/watch/hooks.pm:183	S1	_summary_texts	code	measure	index	-	-	-	-		push @out, $t if defined $t && index($t, $watch::rows::SUMMARY_HEAD) == 0;
-plugin/helper/lib/watch/hooks.pm:211	S2	mod_alive_this_turn	code	size,reader	-	-	1 << 20, tail_rows:1 << 20	-	-		my $rows = watch::rows::tail_rows($ctx->{payload}{transcript_path}, 1 << 20, $ctx->{brand}, []);
-plugin/helper/lib/watch/hooks.pm:310	S1	_main_headings	code	measure	length	-	-	-	-		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
-plugin/helper/lib/watch/hooks.pm:318	S1	_looks_main	code	measure	length	-	-	-	-		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
+plugin/helper/lib/watch/hooks.pm:44	S1	foreign_header	code	measure	index	-	-	-	-		next unless index($line, $OPEN) >= 0;
+plugin/helper/lib/watch/hooks.pm:61	S1	_ci_nonce	code	measure	length	-	-	-	-		return undef unless defined $ci && length $ci;
+plugin/helper/lib/watch/hooks.pm:77	S1	pre_compact	code	measure	length	-	-	-	-		ci_bytes          => defined $ci ? length($ci) : 0,
+plugin/helper/lib/watch/hooks.pm:119	S1	_strip_frontmatter	code	measure	index	-	-	-	-		my $i = index($t, "\n---\n", 4);
+plugin/helper/lib/watch/hooks.pm:120	S1	_strip_frontmatter	code	measure	substr	-	-	-	-		return $i >= 0 ? substr($t, $i + 5) : $t;
+plugin/helper/lib/watch/hooks.pm:131	S1	copy_text	code	measure	index	-	-	-	-		my $i = index($t, "\n---\n", 4);
+plugin/helper/lib/watch/hooks.pm:132	S1	copy_text	code	measure	substr	-	-	-	-		my $head = $i >= 0 ? substr($t, 0, $i + 1) : '';
+plugin/helper/lib/watch/hooks.pm:155	S2	previous_summary	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $t = watch::io::slurp($path, 1 << 20);
+plugin/helper/lib/watch/hooks.pm:161	S2	previous_summary	code	size,reader	-	-	5 << 20, _summary_texts:5 << 20	-	-		my @cands = @{ _summary_texts($tp, 5 << 20) };
+plugin/helper/lib/watch/hooks.pm:162	S1	previous_summary	code	measure	length,substr	-	-	120	-		my $probe = length($body) > 120 ? substr($body, int(length($body) / 2), 60) : $body;
+plugin/helper/lib/watch/hooks.pm:164	S1	previous_summary	code	measure	length,index	-	-	-	-		next if length $probe && index($t, $probe) >= 0;
+plugin/helper/lib/watch/hooks.pm:176	S1	_summary_texts	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
+plugin/helper/lib/watch/hooks.pm:179	S1	_summary_texts	code	measure	index	-	-	-	-		next unless index($line, $watch::rows::SUMMARY_HEAD) >= 0;
+plugin/helper/lib/watch/hooks.pm:184	S1	_summary_texts	code	measure	index	-	-	-	-		push @out, $t if defined $t && index($t, $watch::rows::SUMMARY_HEAD) == 0;
+plugin/helper/lib/watch/hooks.pm:212	S2	mod_alive_this_turn	code	size,reader	-	-	1 << 20, tail_rows:1 << 20	-	-		my $rows = watch::rows::tail_rows($ctx->{payload}{transcript_path}, 1 << 20, $ctx->{brand}, []);
+plugin/helper/lib/watch/hooks.pm:311	S1	_main_headings	code	measure	length	-	-	-	-		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
+plugin/helper/lib/watch/hooks.pm:319	S1	_looks_main	code	measure	length	-	-	-	-		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
 plugin/helper/lib/watch/io.pm:14	S1	-	code	named	-	MAX_ROW	-	4096	-		our $MAX_ROW = 4096;
 plugin/helper/lib/watch/io.pm:79	S4	iso	code	compare	-	-	$ms >= 1000	1000	-		if ($ms >= 1000) { $sec += 1; $ms -= 1000 }
 plugin/helper/lib/watch/io.pm:138	S1	mkdir_p	code	measure	length	-	-	-	-		mkdir_p($parent) if length $parent && $parent ne $dir && !-d $parent;
@@ -1264,79 +1571,79 @@ plugin/helper/lib/watch/report.pm:479	S1	audit	code	measure	length	-	-	-	-		push
 plugin/helper/lib/watch/report.pm:495	S1	_hist	string	named	-	soft_max	-	-	-		for my $k (qw(target soft_max native_trigger)) {
 plugin/helper/lib/watch/report.pm:561	S1	render	code	measure	substr	-	-	-	-		substr($k->{session_id} // '?', 0, 12), $k->{actor} // '?', $k->{nonce} // '-',
 plugin/helper/lib/watch/report.pm:593	S1	_opts	code	measure	length	-	-	-	-		elsif ($allow{out} && $x eq '--out') { $o{out} = shift @a; return unless defined $o{out} && length $o{out} }
-plugin/helper/lib/watch/rows.pm:163	S1	classify	code	measure	index	-	-	-	-		&& index($text, "Note from the user's $brand plugin:") == 0) {
-plugin/helper/lib/watch/rows.pm:189	S1	classify	code	measure	index	-	-	-	-		if (index($text, $SUMMARY_HEAD) == 0) {
-plugin/helper/lib/watch/rows.pm:193	S1	classify	code	measure	length	-	-	-	-		$f{chars} = length $text;
-plugin/helper/lib/watch/rows.pm:200	S1	classify	code	measure	index	-	-	-	-		$f{ht_submit} = 1 if $f{kind} eq 'continue' && index($text, "Note from the user's $brand plugin: ") >= 0
-plugin/helper/lib/watch/rows.pm:201	S1	classify	code	measure	index	-	-	-	-		&& index($text, $HT_SUBMIT) >= 0;
-plugin/helper/lib/watch/rows.pm:275	S1	tail_rows	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
+plugin/helper/lib/watch/rows.pm:174	S1	classify	code	measure	index	-	-	-	-		&& index($text, "Note from the user's $brand plugin:") == 0) {
+plugin/helper/lib/watch/rows.pm:203	S1	classify	code	measure	index	-	-	-	-		if (index($text, $SUMMARY_HEAD) == 0) {
+plugin/helper/lib/watch/rows.pm:207	S1	classify	code	measure	length	-	-	-	-		$f{chars} = length $text;
+plugin/helper/lib/watch/rows.pm:214	S1	classify	code	measure	index	-	-	-	-		$f{ht_submit} = 1 if $f{kind} eq 'continue' && index($text, "Note from the user's $brand plugin: ") >= 0
+plugin/helper/lib/watch/rows.pm:215	S1	classify	code	measure	index	-	-	-	-		&& index($text, $HT_SUBMIT) >= 0;
+plugin/helper/lib/watch/rows.pm:292	S1	tail_rows	code	measure	seek	-	-	-	-		seek($fh, $from, 0);
 plugin/helper/lib/watch/rules.pm:32	S2	-	code	size	-	-	100_000	100_000	-		our $COLD_MIN_TOKENS = 100_000;
 plugin/helper/lib/watch/rules.pm:34	S1	-	code	named	-	A23_HELD_MAX	-	-	-		our $A23_HELD_MAX = 50;
 plugin/helper/lib/watch/rules.pm:36	S1	-	code	named	-	BMETA_MAX	-	-	-		our $BMETA_MAX = 50;
 plugin/helper/lib/watch/rules.pm:39	S2	-	code	size	-	-	200_000	200_000	-		our $STD_WINDOW = 200_000;
 plugin/helper/lib/watch/rules.pm:41	S1	-	code	named	-	WATCH_MB_CAP,TASK_OUT_MAX	-	-	-		our ($WATCH_MB_CAP, $BELOW_QUOTA, $TASK_OUT_MAX);
-plugin/helper/lib/watch/rules.pm:181	S1	deny_counts	code	measure	length	-	-	-	-		my %v = map { my $x = $r->{$_}; ($_ => (defined $x && !ref $x && length $x) ? $x : 'unknown') }
-plugin/helper/lib/watch/rules.pm:222	S1	thresholds	code	measure	length	-	-	-	-		if $cfg && defined $cfg->{disabled} && !ref $cfg->{disabled} && length $cfg->{disabled};
-plugin/helper/lib/watch/rules.pm:226	S1	thresholds	code,string	named	-	soft_max,soft_max_tokens,compact_soft_max_tokens	-	-	-		soft_max => $g->(qw(soft_max soft_max_tokens compact_soft_max_tokens)),
-plugin/helper/lib/watch/rules.pm:230	S1	thresholds	code	named	-	soft_max	-	-	-		return \%t if defined $t{target} && defined $t{soft_max} && defined $t{native};
-plugin/helper/lib/watch/rules.pm:253	S1	cc_compact_window	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR}
-plugin/helper/lib/watch/rules.pm:254	S1	cc_compact_window	code	measure	length	-	-	-	-		: (defined $ENV{HOME} && length $ENV{HOME}) ? "$ENV{HOME}/.claude" : undef;
-plugin/helper/lib/watch/rules.pm:255	S1	cc_compact_window	code	measure	length	-	-	-	-		my $proj = (defined $ENV{CLAUDE_PROJECT_DIR} && length $ENV{CLAUDE_PROJECT_DIR}) ? $ENV{CLAUDE_PROJECT_DIR}
-plugin/helper/lib/watch/rules.pm:261	S1	cc_compact_window	code	measure	length	-	-	-	-		(defined $proj && length $proj ? ("$proj/.claude/settings.json", "$proj/.claude/settings.local.json") : ()), $managed);
-plugin/helper/lib/watch/rules.pm:264	S2	cc_compact_window	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $raw = watch::io::slurp($p, 1 << 20);
-plugin/helper/lib/watch/rules.pm:265	S1	cc_compact_window	code	measure	index	-	-	-	-		next unless defined $raw && index($raw, 'autoCompactWindow') >= 0;
-plugin/helper/lib/watch/rules.pm:282	S1	-	code	named	-	handoff_tokens_max	-	20000,150000	-		target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000);
-plugin/helper/lib/watch/rules.pm:310	S1	fallback_thresholds	code	named	-	handoff_turn_max_tokens	-	64000	-		my $ht = int($s->{handoff_turn_max_tokens} // 64000);
-plugin/helper/lib/watch/rules.pm:312	S1	fallback_thresholds	code	named	-	handoff_tokens_max	-	-	-		$ht = $K->{handoff_tokens_max} if $ht > $K->{handoff_tokens_max};
-plugin/helper/lib/watch/rules.pm:315	S1	fallback_thresholds	code	named	-	compact_soft_max_tokens	-	-	-		my $soft = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
-plugin/helper/lib/watch/rules.pm:326	S1	fallback_thresholds	code	named	-	compact_soft_max_tokens	-	-	-		my $min_window = ($s->{compact_soft_max_tokens} >= $s0 && $s->{compact_target_tokens} >= $K->{min_target})
-plugin/helper/lib/watch/rules.pm:327	S1	fallback_thresholds	code	named	-	_max	-	-	-		? _max($s0 + $K->{native_offset} + $reserve, $w0, $K->{window_floor}) : 'never';
-plugin/helper/lib/watch/rules.pm:329	S1	fallback_thresholds	code	named	-	soft_max_raw	-	-	-		soft_max_raw => $soft, target_raw => $target } if $target < $K->{min_target};
-plugin/helper/lib/watch/rules.pm:330	S1	fallback_thresholds	code	named	-	soft_max	-	-	-		return { target => $target, soft_max => $soft, window => $w, native => $native, min_window => $min_window };
-plugin/helper/lib/watch/rules.pm:335	S1	-	code	named	-	_max	-	-	-		sub _max { my $m = shift; for (@_) { $m = $_ if $_ > $m } return $m }
-plugin/helper/lib/watch/rules.pm:344	S1	band	code	named	-	soft_max	-	-	-		return 'above-softmax' if $pre >= $th->{soft_max};
-plugin/helper/lib/watch/rules.pm:696	S1	evaluate	code	named	-	soft_max	-	-	-		soft_max => $th->{soft_max}, native_trigger => $th->{native}, source => 'rollup' });
-plugin/helper/lib/watch/rules.pm:705	S1	evaluate	code	named	-	soft_max	-	-	-		soft_max => $th->{soft_max}, native_trigger => $th->{native} });
-plugin/helper/lib/watch/rules.pm:780	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		if (ref $sess->{bmeta} eq q(HASH) && keys %{ $sess->{bmeta} } > $BMETA_MAX) {
-plugin/helper/lib/watch/rules.pm:783	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		delete @{$bm}{ @k[0 .. $#k - $BMETA_MAX] };
-plugin/helper/lib/watch/rules.pm:785	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$held = @$held[-$A23_HELD_MAX .. -1] if @$held > $A23_HELD_MAX;
-plugin/helper/lib/watch/rules.pm:787	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$a01_held = @$a01_held[-$A23_HELD_MAX .. -1] if @$a01_held > $A23_HELD_MAX;
-plugin/helper/lib/watch/rules.pm:1083	S1	_event_rules	code	named	-	max_cont,max_auto_continues_per_hour	-	-	-		my $max_cont = $ctx->{settings}{max_auto_continues_per_hour};
-plugin/helper/lib/watch/rules.pm:1129	S1	_event_rules	code	named	-	max_cont	-	-	-		if ($max_cont == 0 && !rows_of($S, 'continue')) {
-plugin/helper/lib/watch/rules.pm:1131	S1	_event_rules	code	named	-	cap =>	-	-	-		evidence => { cap => 0, line => $e->{line} });
-plugin/helper/lib/watch/rules.pm:1152	S1	_event_rules	code	named	-	max_cont	-	-	-		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
-plugin/helper/lib/watch/rules.pm:1154	S1	_event_rules	code	named	-	cap =>,max_cont	-	-	-		evidence => { continues_last_hour => 0 + $n, cap => $max_cont });
-plugin/helper/lib/watch/rules.pm:1356	S4	_session_rules	code	compare	-	-	$quota > 10000	10000	-		$quota = 10000 if $quota > 10000;
-plugin/helper/lib/watch/rules.pm:1361	S1	_session_rules	code	named	-	WATCH_MB_CAP	-	-	-		evidence => { watch_dir => \1, ($w->{over} ? (mb_at_least => int $w->{mb}, entries_over => $WATCH_MB_CAP)
-plugin/helper/lib/watch/rules.pm:1399	S1	_session_rules	code	named	-	TASK_OUT_MAX	-	-	-		delete @{$tout}{ @gone[0 .. $#gone - $TASK_OUT_MAX] } if @gone > $TASK_OUT_MAX;
-plugin/helper/lib/watch/rules.pm:1413	S1	_session_rules	code	measure	length	-	-	-	-		unless (defined $out && !ref $out && length $out) {
-plugin/helper/lib/watch/rules.pm:1442	S1	-	code	named	-	TASK_OUT_MAX	-	200	-		$TASK_OUT_MAX = 200;
-plugin/helper/lib/watch/rules.pm:1458	S1	task_output	code	measure	length	-	-	-	-		next unless defined $to && length $to;
-plugin/helper/lib/watch/rules.pm:1501	S1	project_dirs	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
-plugin/helper/lib/watch/rules.pm:1513	S1	task_dirs	code	measure	length	-	-	-	-		$base = '/tmp' unless defined $base && length $base;
-plugin/helper/lib/watch/rules.pm:1535	S1	-	code	named	-	WATCH_MB_CAP	-	20000	-		$WATCH_MB_CAP = 20000;
-plugin/helper/lib/watch/rules.pm:1551	S1	_watch_mb	code	named	-	WATCH_MB_CAP	-	-	-		my $w = _dir_mb($ctx->{watch}, $WATCH_MB_CAP, $dl);
-plugin/helper/lib/watch/rules.pm:1569	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 1 } if ++$n > $cap;
-plugin/helper/lib/watch/rules.pm:1579	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 0 };
+plugin/helper/lib/watch/rules.pm:182	S1	deny_counts	code	measure	length	-	-	-	-		my %v = map { my $x = $r->{$_}; ($_ => (defined $x && !ref $x && length $x) ? $x : 'unknown') }
+plugin/helper/lib/watch/rules.pm:223	S1	thresholds	code	measure	length	-	-	-	-		if $cfg && defined $cfg->{disabled} && !ref $cfg->{disabled} && length $cfg->{disabled};
+plugin/helper/lib/watch/rules.pm:227	S1	thresholds	code,string	named	-	soft_max,soft_max_tokens,compact_soft_max_tokens	-	-	-		soft_max => $g->(qw(soft_max soft_max_tokens compact_soft_max_tokens)),
+plugin/helper/lib/watch/rules.pm:231	S1	thresholds	code	named	-	soft_max	-	-	-		return \%t if defined $t{target} && defined $t{soft_max} && defined $t{native};
+plugin/helper/lib/watch/rules.pm:254	S1	cc_compact_window	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR}
+plugin/helper/lib/watch/rules.pm:255	S1	cc_compact_window	code	measure	length	-	-	-	-		: (defined $ENV{HOME} && length $ENV{HOME}) ? "$ENV{HOME}/.claude" : undef;
+plugin/helper/lib/watch/rules.pm:256	S1	cc_compact_window	code	measure	length	-	-	-	-		my $proj = (defined $ENV{CLAUDE_PROJECT_DIR} && length $ENV{CLAUDE_PROJECT_DIR}) ? $ENV{CLAUDE_PROJECT_DIR}
+plugin/helper/lib/watch/rules.pm:262	S1	cc_compact_window	code	measure	length	-	-	-	-		(defined $proj && length $proj ? ("$proj/.claude/settings.json", "$proj/.claude/settings.local.json") : ()), $managed);
+plugin/helper/lib/watch/rules.pm:265	S2	cc_compact_window	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $raw = watch::io::slurp($p, 1 << 20);
+plugin/helper/lib/watch/rules.pm:266	S1	cc_compact_window	code	measure	index	-	-	-	-		next unless defined $raw && index($raw, 'autoCompactWindow') >= 0;
+plugin/helper/lib/watch/rules.pm:283	S1	-	code	named	-	handoff_tokens_max	-	20000,150000	-		target_num => 2, target_den => 3, handoff_tokens_min => 20000, handoff_tokens_max => 150000);
+plugin/helper/lib/watch/rules.pm:311	S1	fallback_thresholds	code	named	-	handoff_turn_max_tokens	-	64000	-		my $ht = int($s->{handoff_turn_max_tokens} // 64000);
+plugin/helper/lib/watch/rules.pm:313	S1	fallback_thresholds	code	named	-	handoff_tokens_max	-	-	-		$ht = $K->{handoff_tokens_max} if $ht > $K->{handoff_tokens_max};
+plugin/helper/lib/watch/rules.pm:316	S1	fallback_thresholds	code	named	-	compact_soft_max_tokens	-	-	-		my $soft = _min($s->{compact_soft_max_tokens}, $native - $reserve, _floor($K->{soft_ratio} * $w));
+plugin/helper/lib/watch/rules.pm:327	S1	fallback_thresholds	code	named	-	compact_soft_max_tokens	-	-	-		my $min_window = ($s->{compact_soft_max_tokens} >= $s0 && $s->{compact_target_tokens} >= $K->{min_target})
+plugin/helper/lib/watch/rules.pm:328	S1	fallback_thresholds	code	named	-	_max	-	-	-		? _max($s0 + $K->{native_offset} + $reserve, $w0, $K->{window_floor}) : 'never';
+plugin/helper/lib/watch/rules.pm:330	S1	fallback_thresholds	code	named	-	soft_max_raw	-	-	-		soft_max_raw => $soft, target_raw => $target } if $target < $K->{min_target};
+plugin/helper/lib/watch/rules.pm:331	S1	fallback_thresholds	code	named	-	soft_max	-	-	-		return { target => $target, soft_max => $soft, window => $w, native => $native, min_window => $min_window };
+plugin/helper/lib/watch/rules.pm:336	S1	-	code	named	-	_max	-	-	-		sub _max { my $m = shift; for (@_) { $m = $_ if $_ > $m } return $m }
+plugin/helper/lib/watch/rules.pm:345	S1	band	code	named	-	soft_max	-	-	-		return 'above-softmax' if $pre >= $th->{soft_max};
+plugin/helper/lib/watch/rules.pm:697	S1	evaluate	code	named	-	soft_max	-	-	-		soft_max => $th->{soft_max}, native_trigger => $th->{native}, source => 'rollup' });
+plugin/helper/lib/watch/rules.pm:706	S1	evaluate	code	named	-	soft_max	-	-	-		soft_max => $th->{soft_max}, native_trigger => $th->{native} });
+plugin/helper/lib/watch/rules.pm:781	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		if (ref $sess->{bmeta} eq q(HASH) && keys %{ $sess->{bmeta} } > $BMETA_MAX) {
+plugin/helper/lib/watch/rules.pm:784	S1	evaluate	code	named	-	BMETA_MAX	-	-	-		delete @{$bm}{ @k[0 .. $#k - $BMETA_MAX] };
+plugin/helper/lib/watch/rules.pm:786	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$held = @$held[-$A23_HELD_MAX .. -1] if @$held > $A23_HELD_MAX;
+plugin/helper/lib/watch/rules.pm:788	S1	evaluate	code	named	-	A23_HELD_MAX	-	-	-		@$a01_held = @$a01_held[-$A23_HELD_MAX .. -1] if @$a01_held > $A23_HELD_MAX;
+plugin/helper/lib/watch/rules.pm:1085	S1	_event_rules	code	named	-	max_cont,max_auto_continues_per_hour	-	-	-		my $max_cont = $ctx->{settings}{max_auto_continues_per_hour};
+plugin/helper/lib/watch/rules.pm:1131	S1	_event_rules	code	named	-	max_cont	-	-	-		if ($max_cont == 0 && !rows_of($S, 'continue')) {
+plugin/helper/lib/watch/rules.pm:1133	S1	_event_rules	code	named	-	cap =>	-	-	-		evidence => { cap => 0, line => $e->{line} });
+plugin/helper/lib/watch/rules.pm:1154	S1	_event_rules	code	named	-	max_cont	-	-	-		if (defined $n && !ref $n && $n =~ /\A[0-9]+\z/ && $n > $max_cont) {
+plugin/helper/lib/watch/rules.pm:1156	S1	_event_rules	code	named	-	cap =>,max_cont	-	-	-		evidence => { continues_last_hour => 0 + $n, cap => $max_cont });
+plugin/helper/lib/watch/rules.pm:1369	S4	_session_rules	code	compare	-	-	$quota > 10000	10000	-		$quota = 10000 if $quota > 10000;
+plugin/helper/lib/watch/rules.pm:1374	S1	_session_rules	code	named	-	WATCH_MB_CAP	-	-	-		evidence => { watch_dir => \1, ($w->{over} ? (mb_at_least => int $w->{mb}, entries_over => $WATCH_MB_CAP)
+plugin/helper/lib/watch/rules.pm:1412	S1	_session_rules	code	named	-	TASK_OUT_MAX	-	-	-		delete @{$tout}{ @gone[0 .. $#gone - $TASK_OUT_MAX] } if @gone > $TASK_OUT_MAX;
+plugin/helper/lib/watch/rules.pm:1426	S1	_session_rules	code	measure	length	-	-	-	-		unless (defined $out && !ref $out && length $out) {
+plugin/helper/lib/watch/rules.pm:1455	S1	-	code	named	-	TASK_OUT_MAX	-	200	-		$TASK_OUT_MAX = 200;
+plugin/helper/lib/watch/rules.pm:1471	S1	task_output	code	measure	length	-	-	-	-		next unless defined $to && length $to;
+plugin/helper/lib/watch/rules.pm:1514	S1	project_dirs	code	measure	length	-	-	-	-		my $cd = (defined $ENV{CLAUDE_CONFIG_DIR} && length $ENV{CLAUDE_CONFIG_DIR}) ? $ENV{CLAUDE_CONFIG_DIR} : ($ENV{HOME} // '') . '/.claude';
+plugin/helper/lib/watch/rules.pm:1526	S1	task_dirs	code	measure	length	-	-	-	-		$base = '/tmp' unless defined $base && length $base;
+plugin/helper/lib/watch/rules.pm:1548	S1	-	code	named	-	WATCH_MB_CAP	-	20000	-		$WATCH_MB_CAP = 20000;
+plugin/helper/lib/watch/rules.pm:1564	S1	_watch_mb	code	named	-	WATCH_MB_CAP	-	-	-		my $w = _dir_mb($ctx->{watch}, $WATCH_MB_CAP, $dl);
+plugin/helper/lib/watch/rules.pm:1582	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 1 } if ++$n > $cap;
+plugin/helper/lib/watch/rules.pm:1592	S2	_dir_mb	code	size	-	-	1 << 20	-	-		return { mb => $bytes / (1 << 20), over => 0 };
 plugin/helper/lib/watch/shape.pm:24	S1	chars	code	measure	length	-	-	-	-		return length $c;
 plugin/helper/lib/watch/shape.pm:32	S1	_slug	code	measure	length	-	-	-	-		my @w = grep { length } split /_/, $s;
 plugin/helper/lib/watch/shape.pm:48	S1	split_sections	code	measure	length,index	-	-	-	-		if (length $h && index($line, $h) == 0) { $hit = $i; last }
 plugin/helper/lib/watch/shape.pm:68	S4	size_band	code	compare	-	-	$n < 6000, $n < 10000, $n <= 12000	6000,10000,12000	-		return $n < 6000 ? 'under-6K' : $n < 10000 ? '6-10K' : $n <= 12000 ? '10-12K' : 'over-12K';
 plugin/helper/lib/watch/shape.pm:70	S4	size_band	code	compare	-	-	$n < 2000, $n <= 4000	2000,4000	-		return $n < 2000 ? 'under-2K' : $n <= 4000 ? '2-4K' : 'over-4K';
 plugin/helper/lib/watch/shape.pm:95	S1	measured_stamps	code	measure	length	-	-	-	-		return () unless defined $block && !ref $block && length $block;
-plugin/helper/lib/watch/shape.pm:208	S1	_ledger	code	measure	length	-	-	-	-		if (length $nt) { $text{$id} //= $nt; $by_text{$nt} //= $id }
-plugin/helper/lib/watch/shape.pm:215	S1	_ledger	code	measure	length	-	-	-	-		push @other, $o if length $o;
-plugin/helper/lib/watch/shape.pm:250	S1	uncarried	code	measure	index	-	-	-	-		$in = (grep { index($line, $_) == 0 } @ledger) ? 1 : 0;
-plugin/helper/lib/watch/shape.pm:287	S1	ledger_diff	code	measure	substr	-	-	-	-		$lost{ substr($id, 0, 1) }++;
-plugin/helper/lib/watch/shape.pm:309	S4	clutter	code	compare	-	-	$hits > 10000	10000	-		last if $len == 0 && ++$hits > 10000;
-plugin/helper/lib/watch/shape.pm:325	S1	arm_fp	code	measure	substr	-	-	-	-		return defined $hex ? substr($hex, 0, 12) : undef;
-plugin/helper/lib/watch/shape.pm:358	S1	elements	code	measure	length,index	-	-	-	-		$e{step1_matches_next} = (defined $first && length $cmd && index($first, $cmd) == 0) ? \1 : \0;
-plugin/helper/lib/watch/shape.pm:375	S1	elements	code	measure	length,index	-	-	-	-		$forms++ if grep { length $_ && index($text, $_) >= 0 } @none;
-plugin/helper/lib/watch/shape.pm:385	S1	elements	code	named	-	inflight_max_rows	-	-	-		my $max = $spec->{inflight_max_rows};
-plugin/helper/lib/watch/shape.pm:405	S1	elements	code	measure	length,index	-	-	-	-		next if grep { length $_ && index($l, $_) >= 0 } @none_live;
+plugin/helper/lib/watch/shape.pm:232	S1	_ledger	code	measure	length	-	-	-	-		if (length $nt) { $text{$id} //= $nt; $by_text{$nt} //= $id }
+plugin/helper/lib/watch/shape.pm:238	S1	_ledger	code	measure	length	-	-	-	-		push @other, $o if length $o;
+plugin/helper/lib/watch/shape.pm:273	S1	uncarried	code	measure	index	-	-	-	-		$in = (grep { index($line, $_) == 0 } @ledger) ? 1 : 0;
+plugin/helper/lib/watch/shape.pm:310	S1	ledger_diff	code	measure	substr	-	-	-	-		$lost{ substr($id, 0, 1) }++;
+plugin/helper/lib/watch/shape.pm:332	S4	clutter	code	compare	-	-	$hits > 10000	10000	-		last if $len == 0 && ++$hits > 10000;
+plugin/helper/lib/watch/shape.pm:348	S1	arm_fp	code	measure	substr	-	-	-	-		return defined $hex ? substr($hex, 0, 12) : undef;
+plugin/helper/lib/watch/shape.pm:381	S1	elements	code	measure	length,index	-	-	-	-		$e{step1_matches_next} = (defined $first && length $cmd && index($first, $cmd) == 0) ? \1 : \0;
+plugin/helper/lib/watch/shape.pm:398	S1	elements	code	measure	length,index	-	-	-	-		$forms++ if grep { length $_ && index($text, $_) >= 0 } @none;
+plugin/helper/lib/watch/shape.pm:408	S1	elements	code	named	-	inflight_max_rows	-	-	-		my $max = $spec->{inflight_max_rows};
+plugin/helper/lib/watch/shape.pm:428	S1	elements	code	measure	length,index	-	-	-	-		next if grep { length $_ && index($l, $_) >= 0 } @none_live;
 plugin/helper/lib/watch/spec.pm:52	S1	compile	code	measure	length	-	-	-	-		return undef unless defined $re && !ref $re && length $re;
-plugin/helper/lib/watch/status.pm:149	S1	stash_lines	code	measure	substr	-	-	-	-		push @unreached, substr($sid, 0, 8) if $open && $sid ne $own && !$rec{ substr($sid, 0, 8) };
-plugin/helper/lib/watch/status.pm:236	S1	last_row_ts	code	measure,compare	seek	-	$size > 8192	8192	-		seek($fh, $size > 8192 ? $size - 8192 : 0, 0);
+plugin/helper/lib/watch/status.pm:154	S1	stash_lines	code	measure	substr	-	-	-	-		push @unreached, substr($sid, 0, 8) if $open && $sid ne $own && !$rec{ substr($sid, 0, 8) };
+plugin/helper/lib/watch/status.pm:241	S1	last_row_ts	code	measure,compare	seek	-	$size > 8192	8192	-		seek($fh, $size > 8192 ? $size - 8192 : 0, 0);
 plugin/helper/lib/watch/supersede.pm:74	S3	_mark	code	reader	-	-	slurp:128	128	-		my $was = watch::io::slurp($p, 128) // '';
 plugin/helper/lib/watch/supersede.pm:143	S1	session	code	measure	length	-	-	-	-		$bytes += length(watch::json::encode($row)) + 1;
 plugin/helper/lib/watch/supersede.pm:209	S2	_a09	code	size,reader	-	-	1 << 20, slurp:1 << 20	-	-		my $body = watch::io::slurp($rel =~ m{\A/} ? $rel : "$sc->{root}/$rel", 1 << 20);
@@ -1363,10 +1670,10 @@ plugin/helper/lib/watch/sweep.pm:183	S1	_skip_to_newline	code	measure	seek	-	-	-
 plugin/helper/lib/watch/sweep.pm:186	S1	_skip_to_newline	code	measure,size	read	-	1 << 20	-	bytes		while (my $n = read($fh, $buf, 1 << 20)) {
 plugin/helper/lib/watch/sweep.pm:187	S1	_skip_to_newline	code	measure	index	-	-	-	-		my $i = index($buf, "\n");
 plugin/helper/lib/watch/sweep.pm:210	S1	idle_notice	code	measure	length,index	-	-	-	-		return $k if defined $pre && length $pre && index($r->{content}, $pre) == 0;
-plugin/helper/lib/watch/sweep.pm:437	S1	-	code	named	-	AFTER_GAP_CAP	-	-	-		my $AFTER_GAP_CAP = 20;
-plugin/helper/lib/watch/sweep.pm:450	S1	_after_gap	code	named	-	AFTER_GAP_CAP	-	-	-		return if @{ $res->{after_gap} } >= $AFTER_GAP_CAP;
-plugin/helper/lib/watch/sweep.pm:466	S1	run	code	measure	length	-	-	-	-		return { none => 1 } unless defined $main && !ref $main && length $main;
-plugin/helper/lib/watch/sweep.pm:535	S1	with_state	code	measure	length	-	-	-	-		return $fn->(undef) unless defined $main && !ref $main && length $main && -f _off_path($ctx, $main);
-plugin/helper/lib/watch/sweep.pm:573	S1	rows_for	code	measure	length	-	-	3300	-		if (length(watch::json::encode(\%probe)) > 3300 && @cur > 1) {
-plugin/helper/main.pl:177	S1	-	code	measure	index	-	-	-	-		print $fh join(' ', sort map { m{\A([a-z_]+(?:/[a-z_]+)*)\.pm\z} && index($INC{$_} // '', "$HELPER_DIR/lib/") == 0 ? $1 : () } keys %INC), "\n";
-plugin/helper/main.pl:182	S1	-	code	measure	index	-	-	-	-		print $fh join(' ', sort grep { index($INC{$_} // '', "$HELPER_DIR/") != 0 && !$ABS_LOADS{$_} } keys %INC), "\n";
+plugin/helper/lib/watch/sweep.pm:446	S1	-	code	named	-	AFTER_GAP_CAP	-	-	-		my $AFTER_GAP_CAP = 20;
+plugin/helper/lib/watch/sweep.pm:459	S1	_after_gap	code	named	-	AFTER_GAP_CAP	-	-	-		return if @{ $res->{after_gap} } >= $AFTER_GAP_CAP;
+plugin/helper/lib/watch/sweep.pm:475	S1	run	code	measure	length	-	-	-	-		return { none => 1 } unless defined $main && !ref $main && length $main;
+plugin/helper/lib/watch/sweep.pm:544	S1	with_state	code	measure	length	-	-	-	-		return $fn->(undef) unless defined $main && !ref $main && length $main && -f _off_path($ctx, $main);
+plugin/helper/lib/watch/sweep.pm:582	S1	rows_for	code	measure	length	-	-	3300	-		if (length(watch::json::encode(\%probe)) > 3300 && @cur > 1) {
+plugin/helper/main.pl:180	S1	-	code	measure	index	-	-	-	-		print $fh join(' ', sort map { m{\A([a-z_]+(?:/[a-z_]+)*)\.pm\z} && index($INC{$_} // '', "$HELPER_DIR/lib/") == 0 ? $1 : () } keys %INC), "\n";
+plugin/helper/main.pl:185	S1	-	code	measure	index	-	-	-	-		print $fh join(' ', sort grep { index($INC{$_} // '', "$HELPER_DIR/") != 0 && !$ABS_LOADS{$_} } keys %INC), "\n";

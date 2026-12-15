@@ -348,9 +348,9 @@
     {"at": "plugin/helper/lib/skills/util.pm:529-589", "has": ["sub run {", "my $pid = fork;", "waitpid($pid, 0);"]},
     {"at": "plugin/helper/lib/queue.pm:48,128", "has": ["-f $cmd && -x _"]},
     {"at": "plugin/helper/lib/util.pm:613", "has": ["exec { $argv->[0] } @$argv;"]},
-    {"at": "plugin/helper/lib/settings.pm:186-189", "has": ["an injected flag would run a program", "unattended_prod_reads queue_cmd restart_on_update);"]},
-    {"at": "plugin/helper/lib/settings.pm:189", "has": ["our %FILE_ONLY", "queue_cmd"]},
-    {"at": "plugin/helper/lib/settings.pm:30,268", "has": ["'path'", "util::expand_tilde"]},
+    {"at": "plugin/helper/lib/settings.pm:192-195", "has": ["an injected flag would run a program", "unattended_prod_reads queue_cmd restart_on_update);"]},
+    {"at": "plugin/helper/lib/settings.pm:195", "has": ["our %FILE_ONLY", "queue_cmd"]},
+    {"at": "plugin/helper/lib/settings.pm:30,280", "has": ["'path'", "util::expand_tilde"]},
     {"at": "plugin/helper/lib/queue.pm:28,214", "has": ["util::run("]}
    ],
    "windows": [
@@ -369,7 +369,7 @@
    "also": [
     "decided for parity with unix: the base text's flat \"Ctrl-C maps to 130 and Ctrl-Break or close to 143\" gives way to today's split where today has one: inside util::run, TERM, HUP and INT all give 143 (util.pm:620-623; tests/contract/cli.json says the same); wait gives 130 on INT and 143 on TERM (skills/wait.pm:67-68). Today's wait has no HUP handler (HUP kills it: 129, scenario:wait-hup), so Ctrl-Break or close giving 143 in wait is the base text's code, not parity; on unix the native helper keeps 129 there. Outside both, today's helper dies by the signal, and the rule keeps the base text's 130 and 143",
     "the Windows sleeper stub that slow-child-term and checkpoint-queue-term need (tools/lib/scenarios.py stub(), which says NOT RUN on Windows until it exists) is a scenarios follow-up; it lets slow-child-term and checkpoint-queue-term run on Windows from slice B (R2: save-copy and checkpoint) on, before RW; R0b's Windows run checks the Job Object rule through the native process test surface (store __test proc_run); the stub is not written yet",
-    "the executable clause is a decision on the W-PROC question (H-6: decide the long-term option); widening the set later stays compatible. The absolute-path part: queue_cmd is a settings-file key so that a project cannot choose the program it runs (settings.pm:189 %FILE_ONLY, QA-B1), and its 'path' type does not require an absolute path (settings.pm:30, :268 expands only ~); hooks and skills run in the project folder, so a relative or bare-name queue_cmd read against the cwd would run a file a repository planted there. Rust std's Command (1.58) and Go's os/exec (1.19, exec.ErrDot) stopped running a program from the cwd for the same reason, and a rule that starts narrow can widen later while a wide one cannot narrow without breaking configs that rely on it. Unix keeps today's rule for now, which splits a bare name: queue.pm checks <cwd>/<name> (-f, -x) while util::run's exec (util.pm:613, execvp) searches PATH for a name with no slash, so it can start another file than the one it checked; whether the native unix helper narrows that too is a port-fix question for the root (no unix bare-name vector until then). PATHEXT alone would count .vbs, .js, .wsf and the like, which CreateProcess cannot start without a file association, and native/src/proc/run.rs's proposal (any file a path names) would report on for a #! script that every call then fails to start (ERROR_BAD_EXE_FORMAT), so the setting-only mode check (queue.pm mode, no exec) would no longer predict a start. The not-executable cases (AT-Q-03, AT-QA-02 and AT-QA-03's not-exec steps, AT-QA-02-04-skills steps 6-8) keep their answer on Windows with the same extensionless #! file, mode bits aside; their executable stubs need a .cmd or .exe form there. Under Git Bash's MSYS Perl a #! file reads as executable by its content (noacl mounts), so for the Perl leg these cases are an accepted MSYS limit (replay-perl R8, perl-suite P4). queue-add.pl reports a not-executable queue_cmd as off where the other sites say degraded (not-executable); the port copies that. The cost: on today's Windows route (Git Bash's MSYS Perl, H-3) an extensionless #! queue_cmd starts (replay run B: `queue: on`), and under the native helper the same setting reads degraded (not-executable); the user wraps a .sh or .ps1 in a .cmd that names each program by its full path. Starting a #! file through Claude Code's Git Bash was weighed and left out: it would tie the native helper to a bash it does not otherwise need, read the #! line itself and quote for a second shell. The user docs' queue_cmd row (\"An executable of your own\") gains what executable means on Windows with the native Windows release. The read-as-given clause is pinned by w_proc_4.jsonl's beside and on_path lines (a <path>.exe beside, the name on PATH), which a start that adds .exe or searches PATH fails; Rust std's Command does both for a path it is given (as recalled: <path>.exe first for a path with a separator not ending in .exe; for a bare name the helper's folder, the system folders and PATH, not the cwd), so the native start cannot hand it the configured path as is. The batch refusal has no test until the native start exists: today's queue argv holds only ids the helper checks first (session id, ck- client id, lane id, kebab lane name), so R0b's __test proc_run gives a .cmd program a CR or LF argument",
+    "the executable clause is a decision on the W-PROC question (H-6: decide the long-term option); widening the set later stays compatible. The absolute-path part: queue_cmd is a settings-file key so that a project cannot choose the program it runs (settings.pm:195 %FILE_ONLY, QA-B1), and its 'path' type does not require an absolute path (settings.pm:30, :268 expands only ~); hooks and skills run in the project folder, so a relative or bare-name queue_cmd read against the cwd would run a file a repository planted there. Rust std's Command (1.58) and Go's os/exec (1.19, exec.ErrDot) stopped running a program from the cwd for the same reason, and a rule that starts narrow can widen later while a wide one cannot narrow without breaking configs that rely on it. Unix keeps today's rule for now, which splits a bare name: queue.pm checks <cwd>/<name> (-f, -x) while util::run's exec (util.pm:613, execvp) searches PATH for a name with no slash, so it can start another file than the one it checked; whether the native unix helper narrows that too is a port-fix question for the root (no unix bare-name vector until then). PATHEXT alone would count .vbs, .js, .wsf and the like, which CreateProcess cannot start without a file association, and native/src/proc/run.rs's proposal (any file a path names) would report on for a #! script that every call then fails to start (ERROR_BAD_EXE_FORMAT), so the setting-only mode check (queue.pm mode, no exec) would no longer predict a start. The not-executable cases (AT-Q-03, AT-QA-02 and AT-QA-03's not-exec steps, AT-QA-02-04-skills steps 6-8) keep their answer on Windows with the same extensionless #! file, mode bits aside; their executable stubs need a .cmd or .exe form there. Under Git Bash's MSYS Perl a #! file reads as executable by its content (noacl mounts), so for the Perl leg these cases are an accepted MSYS limit (replay-perl R8, perl-suite P4). queue-add.pl reports a not-executable queue_cmd as off where the other sites say degraded (not-executable); the port copies that. The cost: on today's Windows route (Git Bash's MSYS Perl, H-3) an extensionless #! queue_cmd starts (replay run B: `queue: on`), and under the native helper the same setting reads degraded (not-executable); the user wraps a .sh or .ps1 in a .cmd that names each program by its full path. Starting a #! file through Claude Code's Git Bash was weighed and left out: it would tie the native helper to a bash it does not otherwise need, read the #! line itself and quote for a second shell. The user docs' queue_cmd row (\"An executable of your own\") gains what executable means on Windows with the native Windows release. The read-as-given clause is pinned by w_proc_4.jsonl's beside and on_path lines (a <path>.exe beside, the name on PATH), which a start that adds .exe or searches PATH fails; Rust std's Command does both for a path it is given (as recalled: <path>.exe first for a path with a separator not ending in .exe; for a bare name the helper's folder, the system folders and PATH, not the cwd), so the native start cannot hand it the configured path as is. The batch refusal has no test until the native start exists: today's queue argv holds only ids the helper checks first (session id, ck- client id, lane id, kebab lane name), so R0b's __test proc_run gives a .cmd program a CR or LF argument",
     "the child environment clause comes from a review finding that the executable clause alone leaves the planting hole open one step later: queue.pm:28 and :214 call util::run with no cwd, so the queue_cmd child inherits the hook's cwd, the project folder, and a .bat or .cmd queue_cmd runs through cmd.exe, which looks for a bare command in the current folder before PATH unless NoDefaultCurrentDirectoryInExePath is in its environment (Microsoft's NeedCurrentDirectoryForExePathW documentation, read from memory; no Windows run backs it); the usual wrapper (`powershell -File C:\\tools\\q.ps1`, `bash q.sh`) would run a powershell.exe, bash.exe or .bat a repository planted in its root. The variable is chosen over a cwd outside the project because it keeps every child's cwd as today (unix parity: git children and a queue program may read the project folder) and because it is inherited, so it also covers each program the child starts in turn; every child gets it, whatever routine starts it (util::run, skills::util::run, watch::export's _run_capture; tests/contract/inventory/process.tsv lists their exec rows), not only queue_cmd's, so no start site can miss it. It does not cover a name written with a folder (`.\\q.bat`) or a PATH entry that is `.` or relative: those are the user's own choice, and the user docs ask for full paths inside the wrapper. Nor does it cover a program that looks up a bare name its own way without reading the variable: what it searches is its own. The helper's own starts by a bare name (git, hostname, ps) are not cwd lookups: the native start searches PATH, and Rust std's Command does not read the cwd for a bare name (as recalled, also entry 3). Unix is unchanged (execvp searches the cwd only when PATH names it). Test: r0b's run-cwd-exe line of tools/native-test-check (r0b 332606ea, be1f1791), one __test proc_run line: a wrapper script (a .cmd on Windows) in a folder outside the cwd, named by its absolute path, runs through util::run with its cwd set to a folder holding a planted afkprobe, a folder holding another afkprobe first on the child's PATH, and NoDefaultCurrentDirectoryInExePath=0 in util::run's env option; the wrapper prints the variable as the child sees it and then names the bare afkprobe on its last line (cmd.exe hands control to a batch file started by its bare name without call and never comes back, so nothing may follow it); it passes on exit 0 with the output var=1 then path-copy on Windows (var=0 then path-copy on unix, where the variable is left as given). On Windows a control run of the same wrapper by Python, with the variable removed, must run the planted file, else the line fails as one that cannot show the rule (a cmd.exe that never searched the cwd would pass it vacuously). The PC runs it in the kit's native-test step; no Windows run yet"
    ],
    "origin": {
@@ -434,9 +434,9 @@
     {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
     {"at": "plugin/helper/lib/util.pm:300", "has": ["if ($p !~ m{^/}) {"]},
     {"at": "plugin/helper/lib/sweep.pm:18,37", "has": ["$p =~ m{^/};"]},
-    {"at": "plugin/helper/lib/measure.pm:168-169", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
+    {"at": "plugin/helper/lib/measure.pm:198-199", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
     {"at": "plugin/helper/lib/git.pm:147,152", "has": ["util::posix_form($_)", "$top = $t if defined $t && $t =~ m{^/};"]},
-    {"at": "plugin/helper/lib/settings.pm:924-925", "has": ["util::root_form(util::to_bytes($x))"]},
+    {"at": "plugin/helper/lib/settings.pm:936-937", "has": ["util::root_form(util::to_bytes($x))"]},
     {"at": "plugin/helper/lib/skills/wait.pm:139,150", "has": ["$W->{cond_res}{$kind}", "$W->{guard_res}"]}
    ],
    "windows": [
@@ -455,7 +455,7 @@
     "rule": "this file's, not the base text's: the clause after the semicolon is the P-W3 answer; the rest is the base text's rule"
    },
    "also": [
-    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:300 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:178 was those lines; measure.pm:168-169 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:924-925)",
+    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:300 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:208 was those lines; measure.pm:198-199 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:936-937)",
     "the wait grammar (tests/contract/cli.json, wait.pm:139 and :150; FX-04) reads a drive path in every W-PATH-1 form: `X:` then `/` or `\\`, the verbatim `\\\\?\\X:` included (file:\\\\?\\C:\\x is a file condition, not a bad one), and a UNC path, which holds no colon, as any other path; one alternation and no lookahead, so the native helper reads it with a linear regex engine"
    ]
   },
@@ -465,19 +465,19 @@
    "status": "proposed",
    "waits_for": [],
    "tests": ["vector:w_path_3.jsonl", "vector:w_root_check.jsonl", "scenario:w-path-3-prune-protected"],
-   "today": "letter case is folded on every OS, for case-insensitive file systems such as macOS's default: a .planning component is a case-folded equality (roots.pm:104 root-in-planning, :140 repo-root-in-planning), and the .git check refuses any component that starts with .git in any case, so .github and .gitX are refused too (roots.pm:139 repo-root-in-git-dir; vector repo_check.jsonl's root docs/.gitX/h pins it); the other prefix checks compare bytes; absoluteness is a leading / in every Perl test (77 lines match m{^/} or m{\\A/} under plugin/helper at 0.1.18, and sweep.pm:22's m{^/.+}, the test of TMPDIR itself in _temp_root, so a drive-spelled TMPDIR is no temp root at all; among them skills/util.pm:506 abs_path, util.pm:300 clean_path, sweep.pm:18 and :37, and git.pm:152, which keeps git's toplevel only when it starts with /; since 0.1.12 git.pm:147 first reads it through util::posix_form, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:924-925), so a drive-form entry is read in its /c/ form under MSYS or Cygwin perl), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling (an accepted Perl-on-Windows limit, W-PATH-2's also); prune's protected-path compare (skills::prune::_text_parts) folds letter case only where the platform's file system folds it by default, darwin, msys, cygwin and MSWin32, as $^O says and never an environment value (_fold_os, skills/prune.pm:398, used at skills/prune.pm:413), so on Linux a protected /Data does not protect /data; it compares folders by device and inode, and a native Windows perl (MSWin32, whose stat gives inode 0) by text alone (_id, skills/prune.pm:434)",
+   "today": "letter case is folded on every OS, for case-insensitive file systems such as macOS's default: a .planning component is a case-folded equality (roots.pm:104 root-in-planning, :140 repo-root-in-planning), and the .git check refuses any component that starts with .git in any case, so .github and .gitX are refused too (roots.pm:139 repo-root-in-git-dir; vector repo_check.jsonl's root docs/.gitX/h pins it); the other prefix checks compare bytes; absoluteness is a leading / in every Perl test (77 lines match m{^/} or m{\\A/} under plugin/helper at 0.1.18, and sweep.pm:22's m{^/.+}, the test of TMPDIR itself in _temp_root, so a drive-spelled TMPDIR is no temp root at all; among them skills/util.pm:506 abs_path, util.pm:300 clean_path, sweep.pm:18 and :37, and git.pm:152, which keeps git's toplevel only when it starts with /; since 0.1.12 git.pm:147 first reads it through util::posix_form, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:936-937), so a drive-form entry is read in its /c/ form under MSYS or Cygwin perl), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling (an accepted Perl-on-Windows limit, W-PATH-2's also); prune's protected-path compare (skills::prune::_text_parts) folds letter case only where the platform's file system folds it by default, darwin, msys, cygwin and MSWin32, as $^O says and never an environment value (_fold_os, skills/prune.pm:398, used at skills/prune.pm:413), so on Linux a protected /Data does not protect /data; it compares folders by device and inode, and a native Windows perl (MSWin32, whose stat gives inode 0) by text alone (_id, skills/prune.pm:434)",
    "src": [
     {"at": "plugin/helper/lib/roots.pm:104-104,140", "has": ["'.planning'"]},
     {"at": "plugin/helper/lib/roots.pm:139", "has": ["/^\\.git/i"]},
     {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
     {"at": "plugin/helper/lib/util.pm:300", "has": ["if ($p !~ m{^/}) {"]},
-    {"at": "plugin/helper/lib/settings.pm:924-925", "has": ["my $p = util::root_form(util::to_bytes($x));", "if (!defined $p) { push @invalid, $x; next }"]},
+    {"at": "plugin/helper/lib/settings.pm:936-937", "has": ["my $p = util::root_form(util::to_bytes($x));", "if (!defined $p) { push @invalid, $x; next }"]},
     {
      "at": "plugin/helper/lib/sweep.pm:18,22,37",
      "has": ["return 0 unless defined $p && $p =~ m{^/};", "if (defined $t && $t =~ m{^/.+}) {", "return 0 unless defined $p && !ref $p && $p =~ m{^/};"]
     },
     {"at": "plugin/helper/lib/git.pm:152", "has": ["$top = $t if defined $t && $t =~ m{^/};"]},
-    {"at": "plugin/helper/lib/measure.pm:168-176", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "$wt //= git::where($cwd, $left->(2000))->{toplevel}"]},
+    {"at": "plugin/helper/lib/measure.pm:198-206", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "$wt //= git::where($cwd, $left->(2000))->{toplevel}"]},
     {"at": "plugin/helper/lib/git.pm:147", "has": ["util::posix_form($_)"]},
     {"at": "plugin/helper/lib/sweep.pm:16-44", "has": ["sub _temp_root"]},
     {"at": "plugin/helper/lib/skills/prune.pm:398", "has": ["sub _fold_os", "$^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32'"]},
@@ -523,7 +523,7 @@
    "today": "util::home is $HOME, else getpwuid; settings use the account home from getpwuid on purpose",
    "src": [
     {"at": "plugin/helper/lib/util.pm:140", "has": ["sub home", "$ENV{HOME} // (getpwuid($<))[7]"]},
-    {"at": "plugin/helper/lib/settings.pm:275,292", "has": ["getpwuid"]},
+    {"at": "plugin/helper/lib/settings.pm:287,304", "has": ["getpwuid"]},
     {"at": "plugin/hooks/lib/platform.ts:85-88", "has": ["export function windowsHome", "home !== undefined && home !== ''"]}
    ],
    "windows": [],
@@ -595,7 +595,7 @@
     "vector:regex-spans/patterns.jsonl#private_path_classes.probe-tmp"
    ],
    "today": "the handoff spec's private-path classes (spec.gen.ts:595-607: claude-projects and claude-jsonl under ~ or $HOME, other-home, probe-tmp) and its tmp-path clutter class (:878: /tmp/, /private/tmp/, /var/folders/, $TMPDIR, scratchpad/, tasks/*.output) are unix forms, except that other-home also matches a backslash Windows home (X:\\Users\\<name>\\, one or two backslashes, upper-case U only)",
-   "src": [{"at": "plugin/hooks/lib/spec.gen.ts:595-607,878", "has": ["/\\\\.claude/projects/", "[U]sers", "/tmp/claude-", "/var/folders/"]}],
+   "src": [{"at": "plugin/hooks/lib/spec.gen.ts:596-608,879", "has": ["/\\\\.claude/projects/", "[U]sers", "/tmp/claude-", "/var/folders/"]}],
    "windows": [],
    "rule": "Windows equivalents change the spec, which is model-visible and under F-c; handled with W-TEXT",
    "plan_test": null,
@@ -673,12 +673,12 @@
    "pending": {
     "scenario:w-fs-3-link-fallback": "RW: a route-only scenario, written with RW's runner support; the base text's test is each link() site's fallback on NTFS and on a FAT-formatted virtual disk on the route"
    },
-   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:141 has no fallback (the try loop ends, no mismatch copy is kept, settle_mismatch returns undef); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:546 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
+   "today": "link() as a no-clobber create. When link() fails other than with EEXIST (tests/contract/inventory/links.tsv): copies.pm:142 has no fallback (the try loop ends, no mismatch copy is kept, settle_mismatch returns undef); skills/export.pm:114 has none (the export dies unless the target exists by then); skills/publish.pm:554 falls back to an exclusive create (O_CREAT|O_EXCL) of the same bytes",
    "src": [
-    {"at": "plugin/helper/lib/copies.pm:141-142", "has": ["link($tmp", "last unless $!{EEXIST}"]},
-    {"at": "plugin/helper/lib/skills/publish.pm:539,546", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
+    {"at": "plugin/helper/lib/copies.pm:142-143", "has": ["link($tmp", "last unless $!{EEXIST}"]},
+    {"at": "plugin/helper/lib/skills/publish.pm:547,554", "has": ["link($tmp", "O_WRONLY | O_CREAT | O_EXCL"]},
     {"at": "plugin/helper/lib/skills/export.pm:114,118", "has": ["link($tmp", "die \"export link"]},
-    {"at": "plugin/helper/lib/copies.pm:141", "has": ["link($tmp, $cand)"]}
+    {"at": "plugin/helper/lib/copies.pm:142", "has": ["link($tmp, $cand)"]}
    ],
    "windows": [{"fact": "NTFS supports hard links within one volume; FAT, exFAT and some network shares do not", "tag": "D"}],
    "rule": "keep each site's existing fallback when the link fails",
@@ -686,7 +686,7 @@
    "round": "R0b, checked in RW",
    "also": [
     "tests/contract/inventory/links.tsv records each site's fallback",
-    "for RW to decide knowingly: with the rule as written, on FAT, exFAT or a share without hard links the two sites with no fallback silently keep no mismatch copy (copies.pm:141) and fail the export (skills/export.pm:114)"
+    "for RW to decide knowingly: with the rule as written, on FAT, exFAT or a share without hard links the two sites with no fallback silently keep no mismatch copy (copies.pm:142) and fail the export (skills/export.pm:114)"
    ],
    "origin": {
     "round": "this file's, not the base text's: the base text gives no round",
@@ -751,8 +751,8 @@
    "src": [
     {"at": "tests/fixtures/.gitattributes:3", "has": ["* -text"]},
     {"at": ".gitattributes:4", "has": ["* text=auto eol=lf"]},
-    {"at": "tools/check:1810-1811", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
-    {"at": "tools/gates:666-668", "has": ["[\"*.exe\", \"binary\"]"]}
+    {"at": "tools/check:1827-1828", "has": ["def autocrlf_clone", "core.autocrlf=true"]},
+    {"at": "tools/gates:669-671", "has": ["[\"*.exe\", \"binary\"]"]}
    ],
    "windows": [
     {
@@ -813,10 +813,10 @@
    "status": "probed",
    "waits_for": ["P-W1a", "P-W1b"],
    "tests": ["case:hook-exit-0-empty-stderr", "probe:P-W1a", "probe:P-W1b"],
-   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:142-153, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:337, :344, :387)",
+   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:159-170, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:337, :344, :387)",
    "src": [
-    {"at": "src/launcher.tmpl:142-153", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
-    {"at": "src/launcher.tmpl:337-337,344,387", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
+    {"at": "src/launcher.tmpl:159-170", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
+    {"at": "src/launcher.tmpl:354-354,361,404", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
    ],
    "windows": [],
    "rule": "exit 0 and empty stderr on every event, whatever the helper does; covered by the shim (Git Bash) or the Windows entry; the hook form is one exec-form entry per event (H2): command ${CLAUDE_PLUGIN_ROOT}/scripts/<name>-store with args [hook, <Event>], the Windows entry <name>-store.exe beside the sh shim: on Windows an extensionless exec command resolved to the .exe beside it, with and without Git on PATH, and no shell sat between claude.exe and the program (the P-W1b row of PROBES.md); on macOS the same entry ran the extensionless sh shim through its #! line as an exec command, with ${CLAUDE_PLUGIN_ROOT} replaced inside command and both args intact (P-W1a, tests/windows/probes/PROBES.md); still open, for the Windows entry's run: a check that Claude Code on Windows replaces ${CLAUDE_PLUGIN_ROOT} inside an exec command (P-W1b showed it replaced in args, and ${CLAUDE_PROJECT_DIR} inside the command)",
@@ -864,7 +864,7 @@
    "today": "the tightest hooks are StopFailure and PermissionDenied (2 s) and SubagentStop (3 s); the others allow 5 s (PreCompact, SessionStart, SessionEnd), 8 s (Stop) and 15 s (PostCompact)",
    "src": [
     {
-     "at": "src/hooks.json:7,14,22,29,36,43,50,57",
+     "at": "src/hooks.json:7,14,22,44,51,58,65,72",
      "has": [
       "hook PreCompact\", \"timeout\": 5",
       "hook PostCompact\", \"timeout\": 15",
@@ -987,10 +987,10 @@
    "tests": ["probe:P-W5"],
    "today": "deps.ts reads HOME only, and config.ts and handoff-turn.ts expand and abbreviate ~ with it",
    "src": [
-    {"at": "plugin/hooks/lib/deps.ts:928,930,1151", "has": ["$.env.get('HOME')"]},
+    {"at": "plugin/hooks/lib/deps.ts:961,963,1184", "has": ["$.env.get('HOME')"]},
     {"at": "plugin/hooks/lib/platform.ts:85", "has": ["export function windowsHome"]},
     {"at": "plugin/hooks/lib/platform.ts:77", "has": ["export function underHome"]},
-    {"at": "plugin/hooks/lib/config.ts:462", "has": ["'~'"]},
+    {"at": "plugin/hooks/lib/config.ts:484", "has": ["'~'"]},
     {"at": "plugin/hooks/lib/handoff-turn.ts:573", "has": ["'~' + path.slice"]}
    ],
    "windows": [],
@@ -1044,7 +1044,7 @@
    "today": "the per-case tz tests set TZ to IANA names (New York, Kolkata, UTC; AT-TS-03-core-stamp); almost every other helper case runs under Etc/GMT-3, the IANA Etc zone whose name has the POSIX-inverted sign (UTC+3): run.pl passes a case's tz to the helper as TZ, UTC when the case names none",
    "src": [
     {"at": "tests/helper/cases/core/AT-TS-03-core-stamp/case.json:18", "has": ["\"America/New_York\", \"Asia/Kolkata\", \"UTC\""]},
-    {"at": "tests/helper/run.pl:2978", "has": ["$e{TZ} = $st->{tz} // $case->{tz} // 'UTC'"]}
+    {"at": "tests/helper/run.pl:3008", "has": ["$e{TZ} = $st->{tz} // $case->{tz} // 'UTC'"]}
    ],
    "windows": [
     {"fact": "Windows' own TZ format differs", "tag": "none"},

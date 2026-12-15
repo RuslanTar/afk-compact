@@ -30,8 +30,8 @@ plugin/helper/lib/jobrec.pm:107	path_from_layout	code	$^O	platform branch		my $b
 plugin/helper/lib/jobrec.pm:108	path_from_layout	string	$< (uid)	W-PATH-5		return "$base/claude-$</" . cwd_slug($cwd) . "/$sid/tasks/$task.output";
 plugin/helper/lib/plugver.pm:155	machine	code	$^O	platform branch		} elsif ($^O eq 'darwin') {
 plugin/helper/lib/restart.pm:35	os_name	code	$^O	platform branch		sub os_name { return util::test_mode() && ($ENV{STORE_TEST_OS} // '') ne '' ? $ENV{STORE_TEST_OS} : $^O }
-plugin/helper/lib/restart.pm:185	private_dir	code	$< (uid)	W-FS-7		return 'owner' unless $st[4] == $<;
-plugin/helper/lib/settings.pm:292	account_home	code	getpwuid,$< (uid)	W-FS-7		sub account_home { my $h = (getpwuid($<))[7]; return defined $h && $h ne '' ? $h : undef }
+plugin/helper/lib/restart.pm:187	private_dir	code	$< (uid)	W-FS-7		return 'owner' unless $st[4] == $<;
+plugin/helper/lib/settings.pm:304	account_home	code	getpwuid,$< (uid)	W-FS-7		sub account_home { my $h = (getpwuid($<))[7]; return defined $h && $h ne '' ? $h : undef }
 plugin/helper/lib/skills/core.pm:148	host	code	uname	W-PROC-5		sub host { my @u = POSIX::uname(); return $u[1] // 'unknown' }
 plugin/helper/lib/skills/gitfacts.pm:16	usable	code	$^O	platform branch		if ($^O eq 'darwin' && $git eq '/usr/bin/git') {
 plugin/helper/lib/skills/prune.pm:398	_fold_os	code	$^O	platform branch		sub _fold_os { return ($^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32') ? 1 : 0 }
@@ -54,8 +54,8 @@ plugin/helper/lib/watch/export.pm:544	vocabulary	code	uname	W-PROC-5		my @u = PO
 plugin/helper/lib/watch/export.pm:937	_random_bytes	string	/dev/urandom	W-FS-7		if (sysopen(my $fh, '/dev/urandom', O_RDONLY)) {
 plugin/helper/lib/watch/export.pm:1066	_assemble	code	uname	W-PROC-5		my @u = POSIX::uname();
 plugin/helper/lib/watch/export.pm:1326	cli	code	$^O	platform branch		if (($^O // '') eq 'darwin') {
-plugin/helper/lib/watch/rules.pm:257	cc_compact_window	code	$^O	platform branch		my $managed = $^O eq 'darwin' ? '/Library/Application Support/ClaudeCode/managed-settings.json'
-plugin/helper/lib/watch/rules.pm:258	cc_compact_window	code	$^O	platform branch		: $^O =~ /\A(?:MSWin32|msys|cygwin)\z/ ? (($ENV{ProgramFiles} // $ENV{PROGRAMFILES} // 'C:/Program Files') . '/ClaudeCode/managed-settings.json')
-plugin/helper/lib/watch/rules.pm:1515	task_dirs	string	$< (uid)	W-FS-7		my $root = "$base/claude-$<";
+plugin/helper/lib/watch/rules.pm:258	cc_compact_window	code	$^O	platform branch		my $managed = $^O eq 'darwin' ? '/Library/Application Support/ClaudeCode/managed-settings.json'
+plugin/helper/lib/watch/rules.pm:259	cc_compact_window	code	$^O	platform branch		: $^O =~ /\A(?:MSWin32|msys|cygwin)\z/ ? (($ENV{ProgramFiles} // $ENV{PROGRAMFILES} // 'C:/Program Files') . '/ClaudeCode/managed-settings.json')
+plugin/helper/lib/watch/rules.pm:1528	task_dirs	string	$< (uid)	W-FS-7		my $root = "$base/claude-$<";
 plugin/helper/lib/watchcall.pm:42	call	code,string	$^O,/dev/null	platform branch,W-FS-7		open(STDOUT, '>', $^O eq 'MSWin32' ? 'nul' : '/dev/null');
 plugin/helper/main.pl:91	-	code,string	$^O,/dev/null	platform branch,W-FS-7		open(STDERR, '>', $^O eq 'MSWin32' ? 'nul' : '/dev/null');

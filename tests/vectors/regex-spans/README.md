@@ -59,7 +59,7 @@ flags. Paths are under `plugin/helper/lib/`.
 
 | Reading | Decoder | How the 74 strings come out | Flags |
 |---|---|---|---|
-| **core** (these goldens) | `spec::load` (`spec.pm:18`, `jsonc::decode`) | ASCII strings as bytes, `(?^:...)`; the 8 with a non-ASCII literal as characters, `(?^u:...)` | none (`spec.pm:39` `re`, `spec.pm:61` `secret_rules`, `settings.pm:1012-1015` prod classes) |
+| **core** (these goldens) | `spec::load` (`spec.pm:18`, `jsonc::decode`) | ASCII strings as bytes, `(?^:...)`; the 8 with a non-ASCII literal as characters, `(?^u:...)` | none (`spec.pm:39` `re`, `spec.pm:61` `secret_rules`, `settings.pm:1024-1027` prod classes) |
 | **skills** | `skills::spec::load` (`skills/spec.pm:12-21`, `skills::util::json_decode`, which runs `text()` on the whole file, `skills/util.pm:101`) | every string as characters, `(?^u:...)`: an ASCII pattern then uses Unicode rules on a byte string too (`\s` takes the bytes `A0` and `85`, `\w` and `\b` see the byte `E9` as a letter) | none, except `/i` on the outward classes (`skills/spec.pm:195`) |
 | **watch** | `watch::ctx::load_spec` (`watch/ctx.pm:273-278`, `watch::io::read_json_file`, `watch::json::decode`) | every string as bytes, `(?^:...)`: a non-ASCII literal is its UTF-8 bytes (`sentinel_re` is `^\xE2\x9F\xAA/plugin ...`), so it matches raw UTF-8 bytes and not decoded text | `watch::spec::regex` none; `watch::spec::classes` adds `/m` (`watch/spec.pm:44`, compiled at `watch/spec.pm:54`) |
 
@@ -69,34 +69,34 @@ it; none: no helper code compiles it):
 | Patterns | core | skills | watch |
 |---|---|---|---|
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
-| `marker_re` | `spec.pm:39` (`detect.pm:139`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
-| `sentinel_re` | `spec.pm:39` (`detect.pm:104,140`, `handoff_turn.pm:163`, `copies.pm:513`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
-| `instr_marker_re` | `spec.pm:39` (`detect.pm:266`) | - | `watch/spec.pm:54` (`watch/hooks.pm:41,61`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:531`) | `skills/spec.pm:151` (`skills/core.pm:598`) | `watch/spec.pm:54` (`watch/shape.pm:273`) |
+| `marker_re` | `spec.pm:39` (`detect.pm:146`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
+| `sentinel_re` | `spec.pm:39` (`detect.pm:105,147`, `handoff_turn.pm:163`, `copies.pm:551`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:41`) |
+| `instr_marker_re` | `spec.pm:39` (`detect.pm:296`) | - | `watch/spec.pm:54` (`watch/hooks.pm:41,62`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:569`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:296`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
-| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:301`) |
-| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:219`, `skills/approvals.pm:446,473,619`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:470`) |
+| `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:324`) |
+| `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:219`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
 | `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:301`) | - |
-| `prod_classes.prod-token` | `settings.pm:1015` (`settings.pm:1012`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
+| `prod_classes.prod-token` | `settings.pm:1027` (`settings.pm:1024`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
 | `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:83`) |
 | `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:84`) |
-| `acuity_re` | `spec.pm:39` (`detect.pm:217`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
+| `acuity_re` | `spec.pm:39` (`detect.pm:235`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:529` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:598`) | - |
-| `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:383,384`) |
+| `carry.tag_re` | `copies.pm:567` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
+| `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:406,407`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
-| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:776`) | - |
-| `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:253,267`) | - |
-| `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:568`) | - |
-| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:651`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:473` (`watch/sweep.pm:472`) |
+| `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:815`) | - |
+| `approval_re`, `approval_context_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:277,291`) | - |
+| `standing_words_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:592`) | - |
+| `protected_branch_re` | - | `skills/spec.pm:55` (`skills/approvals.pm:675`); `skills/risk.pm:591` (`skills/risk.pm:590`) | `watch/sweep.pm:482` (`watch/sweep.pm:481`) |
 | `lane_re`, `lane_adopt_re`, `receipts.*` (2), `claim_tags.inherited_re`, `claim_tags.superseded_re`, `question_owners_re`, `question_status_re`, `more_handoff_re` | none | none | none |
 
 So no helper site compiles the 9 outward classes with no flags: their goldens here describe a
 reading no call site uses. The written corpus has no upper-case command, so the `/i` reading
 (case folding) is not exercised either. Outside the helper, the TypeScript
 hooks compile `marker_re`, `sentinel_re` and `instr_marker_re` from their own copy
-(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:67,203`); that
+(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:67,227`); that
 is a fourth reading, which these goldens do not pin either.
 
 What the other readings change, from the T12 review's probes (re-run for the fix; the core
@@ -296,32 +296,32 @@ A bare `:N` is read as a line of the file cited before it in its paragraph, and 
 no file citation in its paragraph fails (CITE BARE): write the file name.
 
 ```text
-copies.pm:513 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
-copies.pm:529 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
-copies.pm:531 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
-detect.pm:104 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
+copies.pm:551 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
+copies.pm:567 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
+copies.pm:569 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
+detect.pm:105 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
 plugin/hooks/lib/detect.ts:67 return { marker: new RegExp(marker), sentinel: new RegExp(sentinel), instr }
-plugin/hooks/lib/detect.ts:203 const re = new RegExp(grammar(plugin).instr, 'g')
-detect.pm:139 my $mre = $o{mre} // spec::re('marker_re');
-detect.pm:140 my $sre = $o{sre} // spec::re('sentinel_re');
-detect.pm:217 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
-detect.pm:266 my $re = spec::re('instr_marker_re');
+plugin/hooks/lib/detect.ts:227 const re = new RegExp(grammar(plugin).instr, 'g')
+detect.pm:146 my $mre = $o{mre} // spec::re('marker_re');
+detect.pm:147 my $sre = $o{sre} // spec::re('sentinel_re');
+detect.pm:235 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
+detect.pm:296 my $re = spec::re('instr_marker_re');
 handoff_turn.pm:163 my $sre = eval { spec::re('sentinel_re') } or return 1;
 secrets.pm:107 return [ @{ spec::secret_rules() }, @x ];
-settings.pm:1012 my @shipped = spec::has('prod_classes') ?
-settings.pm:1012-1015 my @shipped = spec::has('prod_classes') ? ... my $re = eval { qr/$c->{re}/ } or next;
-settings.pm:1015 my $re = eval { qr/$c->{re}/ } or next;
-skills/approvals.pm:253 my $re = skills::spec::regex_at('approval_re') or return undef;
-skills/approvals.pm:267 my $re = skills::spec::regex_at('approval_context_re') or
-skills/approvals.pm:446 for my $set ([ map { $_->{re} } @{ (eval {
-skills/approvals.pm:473 for my $k (@{ (eval { skills::spec::outward_classes() }) || []
-skills/approvals.pm:568 my $re = skills::spec::regex_at('standing_words_re') or return
-skills/approvals.pm:619 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
-skills/approvals.pm:651 my $pre = skills::spec::regex_at('protected_branch_re');
-skills/approvals.pm:776 my $ro = skills::spec::regex_at('readonly_cmd_re');
+settings.pm:1024 my @shipped = spec::has('prod_classes') ?
+settings.pm:1024-1027 my @shipped = spec::has('prod_classes') ? ... my $re = eval { qr/$c->{re}/ } or next;
+settings.pm:1027 my $re = eval { qr/$c->{re}/ } or next;
+skills/approvals.pm:277 my $re = skills::spec::regex_at('approval_re') or return undef;
+skills/approvals.pm:291 my $re = skills::spec::regex_at('approval_context_re') or
+skills/approvals.pm:470 for my $set ([ map { $_->{re} } @{ (eval {
+skills/approvals.pm:497 for my $k (@{ (eval { skills::spec::outward_classes() }) || []
+skills/approvals.pm:592 my $re = skills::spec::regex_at('standing_words_re') or return
+skills/approvals.pm:643 for my $c (@{ (eval { skills::spec::outward_classes() }) || []
+skills/approvals.pm:675 my $pre = skills::spec::regex_at('protected_branch_re');
+skills/approvals.pm:815 my $ro = skills::spec::regex_at('readonly_cmd_re');
 skills/core.pm:551 my $spec = eval { skills::spec::get('prod_classes') };
 skills/core.pm:556 my $re = eval { qr/$c->{re}/ } or next;
-skills/core.pm:598 fold_re => skills::spec::fold_line_re(), tag_re =>
+skills/core.pm:600 fold_re => skills::spec::fold_line_re(), tag_re =>
 skills/export.pm:160 my ($mre, $sre) = (skills::spec::marker_re(),
 skills/jobs.pm:213 my $classes = eval { skills::spec::outward_classes() } || [];
 skills/jobs.pm:311 my $re = eval { qr/$e->{re}/ } or next;
@@ -365,16 +365,16 @@ trial.pm:532 my $rules = eval { spec::secret_rules() };
 watch/ctx.pm:273-278 sub load_spec { ... return ref $spec eq 'HASH' ? $spec : {};\n}
 watch/export.pm:612 my $re = eval { qr/$src/ } or next;
 watch/hooks.pm:41 my @ours = grep { defined } map { watch::spec::regex($spec, $_)
-watch/hooks.pm:61 my $rx = watch::spec::regex($ctx->{spec}, 'instr_marker_re');
+watch/hooks.pm:62 my $rx = watch::spec::regex($ctx->{spec}, 'instr_marker_re');
 watch/shape.pm:83 my $full = watch::spec::regex($spec || {}, 'time_re') ||
 watch/shape.pm:84 my $legacy = watch::spec::regex($spec || {}, 'time_legacy_re')
-watch/shape.pm:273 my $fold_rx = watch::spec::regex($spec, 'fold_line_re');
-watch/shape.pm:301 my $classes = watch::spec::classes($spec, 'clutter_classes');
-watch/shape.pm:383 my $row_rx = watch::spec::regex($spec,
-watch/shape.pm:384 my $more_rx = watch::spec::regex($spec, 'more_compaction_re');
+watch/shape.pm:296 my $fold_rx = watch::spec::regex($spec, 'fold_line_re');
+watch/shape.pm:324 my $classes = watch::spec::classes($spec, 'clutter_classes');
+watch/shape.pm:406 my $row_rx = watch::spec::regex($spec,
+watch/shape.pm:407 my $more_rx = watch::spec::regex($spec, 'more_compaction_re');
 watch/spec.pm:44 my $rx = compile($p->[1], 'm');
 watch/spec.pm:54 my $rx = eval { $flags eq 'm' ? qr/$re/m : qr/$re/ };
-watch/sweep.pm:470 my $outward = watch::spec::classes($ctx->{spec},
-watch/sweep.pm:472 my $pbr = ref $ctx->{spec} eq 'HASH' ?
-watch/sweep.pm:473 local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr)
+watch/sweep.pm:479 my $outward = watch::spec::classes($ctx->{spec},
+watch/sweep.pm:481 my $pbr = ref $ctx->{spec} eq 'HASH' ?
+watch/sweep.pm:482 local $watch::rows::PROTECTED_RE = (defined $pbr && !ref $pbr)
 ```

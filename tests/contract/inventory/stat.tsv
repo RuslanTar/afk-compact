@@ -37,21 +37,36 @@
 # realpath that STAT_WRAPPERS does not name (`STAT WRAPPER UNLISTED`).
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 stat, lstat, file tests, path resolution: 618
+#   S1 stat, lstat, file tests, path resolution: 683
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 calls of the file-local path resolvers (project_cmd.pm _cwd, export.pm out_dir, the _real of plugver.pm, settings_write.pm and trial.pm): 18
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_cwd|out_dir|_real|project_dir)\s*\(' plugin/helper/lib/skills/project_cmd.pm plugin/helper/lib/watch/export.pm plugin/helper/lib/plugver.pm plugin/helper/lib/settings_write.pm plugin/helper/lib/trial.pm plugin/helper/lib/statusline.pm | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' | wc -l
-# Rows: 636
+# Rows: 701
 site	scan	sub	in	kind	follows	operand	windows	decision	code
 plugin/helper/cmd/checkpoint.pl:19	S1	run	code	getcwd	resolves	-	W-FS-4		cwd => $opt->{cwd} // do { require Cwd; Cwd::getcwd() }, transcript => $opt->{transcript});
-plugin/helper/cmd/hook.pl:269	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
-plugin/helper/cmd/hook.pl:321	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
-plugin/helper/cmd/hook.pl:428	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
-plugin/helper/cmd/hook.pl:429	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
-plugin/helper/cmd/hook.pl:432	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
-plugin/helper/cmd/hook.pl:613	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
+plugin/helper/cmd/hook.pl:331	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
+plugin/helper/cmd/hook.pl:383	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
+plugin/helper/cmd/hook.pl:458	S1	_rulings_mark	code	-f	yes	expr	-		return unless defined $tp && -f $tp;
+plugin/helper/cmd/hook.pl:461	S1	_rulings_mark	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:483	S1	_unread	code	-f	yes	expr	-		return 1 unless defined $ftp && -f $ftp;
+plugin/helper/cmd/hook.pl:569	S1	_start_check	code	-f	yes	expr	-		return undef unless -f $ftp;
+plugin/helper/cmd/hook.pl:573	S1	_start_check	code	-s	yes	expr	-		my $size = -s $ftp;
+plugin/helper/cmd/hook.pl:612	S1	_prompt_seen	code	-s	yes	expr	-		my $size = -s $ftp or return 0;
+plugin/helper/cmd/hook.pl:661	S1	session_page	code	-f,-l,-s	yes,no,no	expr,expr,_ (from -l)	W-FS-4		&& args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
+plugin/helper/cmd/hook.pl:723	S1	prompt_page	code	-e	yes	expr	-		my $has_s = -e "$d/rulings/pages.json";
+plugin/helper/cmd/hook.pl:724	S1	prompt_page	code	-e	yes	expr	-		my $has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:725	S1	prompt_page	code	-e	yes	expr	-		my $has_c = -e "$d/rulings/check-owed";
+plugin/helper/cmd/hook.pl:726	S1	prompt_page	code	-e	yes	expr	-		my $has_a = -e "$d/rulings/notice-again";
+plugin/helper/cmd/hook.pl:930	S1	_rulings_index	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:957	S1	_rulings_index	code	-f	yes	expr	-		eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
+plugin/helper/cmd/hook.pl:1052	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1056	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1080	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
+plugin/helper/cmd/hook.pl:1081	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
+plugin/helper/cmd/hook.pl:1084	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
+plugin/helper/cmd/hook.pl:1265	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
 plugin/helper/cmd/measure.pl:30	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
-plugin/helper/cmd/measure.pl:56	S1	_approvals	code	-f,-r	yes,yes	expr,_ (from -f)	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
+plugin/helper/cmd/measure.pl:60	S1	_approvals	code	-f,-r	yes,yes	expr,_ (from -f)	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
 plugin/helper/cmd/migrate.pl:82	S1	_walk	code	lstat	no	-	W-FS-4		my @st = lstat $src;
 plugin/helper/cmd/migrate.pl:84	S1	_walk	code	-l,-f,-d	no,no,no	_ (from lstat),_ (from lstat),_ (from lstat)	W-FS-4		if (-l _ || (!-f _ && !-d _)) { $acc->{skipped}++; next }
 plugin/helper/cmd/migrate.pl:85	S1	_walk	code	-d	no	_ (from lstat)	-		if ($left->($r, -d _)) { $acc->{left_out}++; next }
@@ -79,21 +94,23 @@ plugin/helper/cmd/smoke.pl:80	S1	bundled_types	code	-l	no	expr	W-FS-4		next if -
 plugin/helper/cmd/smoke.pl:81	S1	bundled_types	code	-f	yes	expr	-		next unless -f $f;
 plugin/helper/cmd/smoke.pl:88	S1	bundled_types	code	stat	yes	-	-		my $m = (stat $f)[9] // 0;
 plugin/helper/cmd/smoke.pl:258	S1	run	code	-f	yes	expr	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
-plugin/helper/cmd/status.pl:221	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $dir = (defined $state && index("$at/", "$state/") == 0 && $inside->(util::real_path($state) // $state, $wt))
-plugin/helper/cmd/status.pl:231	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($f->{dir}) // $f->{dir};
-plugin/helper/cmd/status.pl:250	S1	_home_form	code	real_path	resolves	-	W-FS-4		my $h = util::real_path(util::home());
-plugin/helper/cmd/status.pl:300	S1	legacy_lines	code	-d	yes	expr	-		for my $repo (grep { !/^\./ && -d "$l/$_" } util::list_dir($l)) {
-plugin/helper/cmd/status.pl:301	S1	legacy_lines	code	-d	yes	expr	-		$n += scalar grep { !/^\./ && -d "$l/$repo/$_" } util::list_dir("$l/$repo");
-plugin/helper/cmd/status.pl:309	S1	legacy_lines	code	-d	yes	expr	-		my $n = scalar grep { !/^\./ && -d "$d/$_" } util::list_dir($d);
-plugin/helper/cmd/status.pl:536	S1	_watch_size	code	-l	no	expr	W-FS-4		next if -l $p;
-plugin/helper/cmd/status.pl:537	S1	_watch_size	code	-d	no	_ (from -l)	-		if (-d _) { push @stack, $p; next }
-plugin/helper/cmd/status.pl:538	S1	_watch_size	code	-s,-f	no,no	_ (from -l),_ (from -l)	-		$bytes += -s _ // 0 if -f _;
-plugin/helper/cmd/status.pl:645	S1	allow_lines	code	real_path	resolves	-	W-FS-4		my %cur = map { ($_ => 1) } grep { defined && $_ ne '' } ($root, $ENV{CLAUDE_PLUGIN_ROOT}, util::real_path($ENV{CLAUDE_PLUGIN_ROOT} // ''));
-plugin/helper/cmd/status.pl:648	S1	allow_lines	code	real_path	resolves	-	W-FS-4		for my $old (_rule_folders($f)) { $old{$old} = 1 unless $cur{$old} || $cur{ util::real_path($old) // '' } }
-plugin/helper/cmd/status.pl:660	S1	_allow_files	code	getcwd	resolves	-	W-FS-4		$cwd //= do { require Cwd; Cwd::getcwd() };
-plugin/helper/cmd/status.pl:666	S1	_allow_files	code	-f,-l	yes,no	expr,expr	W-FS-4		return grep { !$seen{$_}++ && -f $_ && !-l $_ } @f;
-plugin/helper/cmd/status.pl:809	S1	_user_native	code	-e	yes	expr	-		if (-e util::to_bytes($file)) {
-plugin/helper/cmd/status.pl:1112	S1	kept_lines	code	-d	yes	expr	-		next if $s =~ /\A\./ || !-d "$w/$s/pending";
+plugin/helper/cmd/status.pl:223	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $dir = (defined $state && index("$at/", "$state/") == 0 && $inside->(util::real_path($state) // $state, $wt))
+plugin/helper/cmd/status.pl:233	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($f->{dir}) // $f->{dir};
+plugin/helper/cmd/status.pl:252	S1	_home_form	code	real_path	resolves	-	W-FS-4		my $h = util::real_path(util::home());
+plugin/helper/cmd/status.pl:302	S1	legacy_lines	code	-d	yes	expr	-		for my $repo (grep { !/^\./ && -d "$l/$_" } util::list_dir($l)) {
+plugin/helper/cmd/status.pl:303	S1	legacy_lines	code	-d	yes	expr	-		$n += scalar grep { !/^\./ && -d "$l/$repo/$_" } util::list_dir("$l/$repo");
+plugin/helper/cmd/status.pl:311	S1	legacy_lines	code	-d	yes	expr	-		my $n = scalar grep { !/^\./ && -d "$d/$_" } util::list_dir($d);
+plugin/helper/cmd/status.pl:383	S1	_unfiled_now	code	-f	yes	expr	-		my $tp = do { my $t = defined $j->{tp} && !ref $j->{tp} ? util::fsb($j->{tp}) : undef; defined $t && -f $t ? $t : undef }
+plugin/helper/cmd/status.pl:384	S1	_unfiled_now	code	getcwd	resolves	-	W-FS-4		// eval { require "gsd.pm"; gsd::transcript_path($sid, undef, $CWD // do { require Cwd; Cwd::getcwd() }) };
+plugin/helper/cmd/status.pl:607	S1	_watch_size	code	-l	no	expr	W-FS-4		next if -l $p;
+plugin/helper/cmd/status.pl:608	S1	_watch_size	code	-d	no	_ (from -l)	-		if (-d _) { push @stack, $p; next }
+plugin/helper/cmd/status.pl:609	S1	_watch_size	code	-s,-f	no,no	_ (from -l),_ (from -l)	-		$bytes += -s _ // 0 if -f _;
+plugin/helper/cmd/status.pl:716	S1	allow_lines	code	real_path	resolves	-	W-FS-4		my %cur = map { ($_ => 1) } grep { defined && $_ ne '' } ($root, $ENV{CLAUDE_PLUGIN_ROOT}, util::real_path($ENV{CLAUDE_PLUGIN_ROOT} // ''));
+plugin/helper/cmd/status.pl:719	S1	allow_lines	code	real_path	resolves	-	W-FS-4		for my $old (_rule_folders($f)) { $old{$old} = 1 unless $cur{$old} || $cur{ util::real_path($old) // '' } }
+plugin/helper/cmd/status.pl:731	S1	_allow_files	code	getcwd	resolves	-	W-FS-4		$cwd //= do { require Cwd; Cwd::getcwd() };
+plugin/helper/cmd/status.pl:737	S1	_allow_files	code	-f,-l	yes,no	expr,expr	W-FS-4		return grep { !$seen{$_}++ && -f $_ && !-l $_ } @f;
+plugin/helper/cmd/status.pl:880	S1	_user_native	code	-e	yes	expr	-		if (-e util::to_bytes($file)) {
+plugin/helper/cmd/status.pl:1183	S1	kept_lines	code	-d	yes	expr	-		next if $s =~ /\A\./ || !-d "$w/$s/pending";
 plugin/helper/cmd/sweep.pl:15	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
 plugin/helper/cmd/trial-measure.pl:26	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
 plugin/helper/cmd/trial-save.pl:76	S1	run	code	-e	yes	expr	-		return $none->('exists') if -e $rp;
@@ -114,12 +131,16 @@ plugin/helper/lib/cachestate.pm:357	S1	stale	code	-l,-f	no,no	_ (from lstat),_ (
 plugin/helper/lib/cachestate.pm:377	S1	last_main	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && $tp =~ m{\A/} && -f $tp;
 plugin/helper/lib/cachestate.pm:378	S1	last_main	code	-s	yes	_ (from -f)	-		my $size = -s _;
 plugin/helper/lib/checkpoint.pm:46	S1	run	code	-e	yes	expr	-		if (defined $t->{output_path}) { $r{output} = $t->{output_path}; $r{exists} = jsonc::bool(-e $t->{output_path}) }
-plugin/helper/lib/copies.pm:66	S1	own_stash	code	-f,-l	yes,no	expr,expr	W-FS-4		return 0 unless defined $path && defined $sd && -f $path && !-l $path;
-plugin/helper/lib/copies.pm:68	S1	own_stash	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($path);
-plugin/helper/lib/copies.pm:69	S1	own_stash	code	real_path	resolves	-	W-FS-4		my $dir = util::real_path("$sd/pending");
-plugin/helper/lib/copies.pm:461	S1	session_copies	code	-d	yes	expr	-		$b{"$root/$repo/$top"} = 1 if -d "$root/$repo/$top/compact";
-plugin/helper/lib/copies.pm:465	S1	session_copies	code	-d	yes	expr	-		$b{$extra_bucket} = 1 if defined $extra_bucket && -d "$extra_bucket/compact";
-plugin/helper/lib/detect.pm:276	S1	instructions	code	-e	yes	expr	-		$r{has_record} = (defined $watch && defined $sid && -e "$watch/$sid/dispatch/$nonce.json") ? 1 : 0;
+plugin/helper/lib/copies.pm:67	S1	own_stash	code	-f,-l	yes,no	expr,expr	W-FS-4		return 0 unless defined $path && defined $sd && -f $path && !-l $path;
+plugin/helper/lib/copies.pm:69	S1	own_stash	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($path);
+plugin/helper/lib/copies.pm:70	S1	own_stash	code	real_path	resolves	-	W-FS-4		my $dir = util::real_path("$sd/pending");
+plugin/helper/lib/copies.pm:462	S1	session_copies	code	-d	yes	expr	-		$b{"$root/$repo/$top"} = 1 if -d "$root/$repo/$top/compact";
+plugin/helper/lib/copies.pm:466	S1	session_copies	code	-d	yes	expr	-		$b{$extra_bucket} = 1 if defined $extra_bucket && -d "$extra_bucket/compact";
+plugin/helper/lib/copies.pm:492	S1	session_handoffs	code	-d	yes	expr	-		next if $repo =~ /^\./ || !-d "$root/$repo";
+plugin/helper/lib/copies.pm:494	S1	session_handoffs	code	-d	yes	expr	-		$b{"$root/$repo/$top"} = 1 if $top !~ /^\./ && -d "$root/$repo/$top";
+plugin/helper/lib/copies.pm:498	S1	session_handoffs	code	-d	yes	expr	-		$b{$extra_bucket} = 1 if defined $extra_bucket && -d $extra_bucket;
+plugin/helper/lib/copies.pm:502	S1	session_handoffs	code	-f	yes	expr	-		next unless $f =~ /^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_\Q$sid8\E_[^\/]+\.md$/ && -f "$bk/$f";
+plugin/helper/lib/detect.pm:306	S1	instructions	code	-e	yes	expr	-		$r{has_record} = (defined $watch && defined $sid && -e "$watch/$sid/dispatch/$nonce.json") ? 1 : 0;
 plugin/helper/lib/evidence.pm:26	S1	_index_lookup	code	-e	yes	expr	-		if ($f[0] eq $sha && defined $f[1] && -e $f[1]) { $hit = $f[1]; last }
 plugin/helper/lib/evidence.pm:55	S1	_unique	code	-e	yes	expr	-		while (-e $p) { $p = "$dir/$i-$name"; $i++ }
 plugin/helper/lib/evidence.pm:64	S1	_manifest	code	-e	yes	expr	-		util::append($m, "copy_path\torigin\tbytes\tsha256\tmtime\tcopied_at\tmode\tscan\tregen_cmd\tmeaning\n") unless -e $m;
@@ -142,14 +163,14 @@ plugin/helper/lib/gsd.pm:235	S1	transcript_path	code	-f	yes	expr	-		return $p if
 plugin/helper/lib/gsd.pm:238	S1	transcript_path	code	-f	yes	expr	-		my @hit = grep { -f "$cfg/projects/$_/$sid.jsonl" } util::list_dir("$cfg/projects");
 plugin/helper/lib/gsd.pm:331	S1	_ws_dir	code	-d	yes	expr	-		return ($r, $n) if $n ne 'none' && -d "$r/.planning/workstreams/$n";
 plugin/helper/lib/gsd.pm:373	S1	bash_calls	regex	regex:cwd	-	-	-		$e{cwd} = $2 if $rest =~ /(?:\A|\s)--cwd(?:[ \t]+|=)(['"]?)(\/[^'"\s;&|]+)\1/;
-plugin/helper/lib/gsd.pm:1124	S1	_row	code	-d	yes	expr	-		$st->{wroot} = $root if -d "$root/.planning";
-plugin/helper/lib/gsd.pm:1598	S1	scan	code	stat	yes	-	-		my @s = stat $path;
-plugin/helper/lib/gsd.pm:1602	S1	scan	code	-f	yes	expr	-		if (defined $o{cache} && -f $o{cache}) {
-plugin/helper/lib/gsd.pm:1731	S1	_gsd_root	code	-d	yes	expr	-		return $dir if -d "$dir/.planning";
-plugin/helper/lib/gsd.pm:1734	S1	_gsd_root	code	-e	yes	expr	-		last if -e "$dir/.git" || $dir eq '/' || $dir eq '';
-plugin/helper/lib/gsd.pm:1772	S1	_state_text	code	-f	yes	expr	-		return 'not found' unless -f $sp;
-plugin/helper/lib/gsd.pm:1830	S1	_shared	code	-d	yes	expr	-		return ($n ne 'none' && -d "$root/.planning/workstreams/$n") ? $n : undef;
-plugin/helper/lib/gsd.pm:1880	S1	session	code	-f	yes	expr	-		$out{state} = $sp if defined $sp && -f $sp;
+plugin/helper/lib/gsd.pm:1127	S1	_row	code	-d	yes	expr	-		$st->{wroot} = $root if -d "$root/.planning";
+plugin/helper/lib/gsd.pm:1601	S1	scan	code	stat	yes	-	-		my @s = stat $path;
+plugin/helper/lib/gsd.pm:1605	S1	scan	code	-f	yes	expr	-		if (defined $o{cache} && -f $o{cache}) {
+plugin/helper/lib/gsd.pm:1734	S1	_gsd_root	code	-d	yes	expr	-		return $dir if -d "$dir/.planning";
+plugin/helper/lib/gsd.pm:1737	S1	_gsd_root	code	-e	yes	expr	-		last if -e "$dir/.git" || $dir eq '/' || $dir eq '';
+plugin/helper/lib/gsd.pm:1775	S1	_state_text	code	-f	yes	expr	-		return 'not found' unless -f $sp;
+plugin/helper/lib/gsd.pm:1833	S1	_shared	code	-d	yes	expr	-		return ($n ne 'none' && -d "$root/.planning/workstreams/$n") ? $n : undef;
+plugin/helper/lib/gsd.pm:1883	S1	session	code	-f	yes	expr	-		$out{state} = $sp if defined $sp && -f $sp;
 plugin/helper/lib/handoff_turn.pm:66	S1	open_for_begin	code	-e,-e	yes,yes	expr,expr	-		next if -e _f($sid_dir, $ht, 'published') || -e _f($sid_dir, $ht, 'closed');
 plugin/helper/lib/handoff_turn.pm:151	S1	published_ok	code	-l,-f	no,no	expr,_ (from -l)	W-FS-4		return 0 unless defined $path && !-l $path && -f _;
 plugin/helper/lib/handoff_turn.pm:152	S1	published_ok	code	-s	no	_ (from -l)	-		my $size = -s _;
@@ -176,9 +197,9 @@ plugin/helper/lib/jobrec.pm:125	S1	output_path	code	-e	yes	expr	-		(defined $ls 
 plugin/helper/lib/jobrec.pm:255	S1	on_stop	code	-f	yes	expr	-		return 0 unless -f pending_path($sid_dir);
 plugin/helper/lib/measure.pm:51	S1	inflight_lines	code	-e	yes	expr	-		if (defined $x->{output_path}) { $line .= " · output $x->{output_path} (" . (-e $x->{output_path} ? 'exists' : 'missing') . ')' }
 plugin/helper/lib/measure.pm:91	S1	gsd_session	code	-d	yes	expr	-		cache_dir => (defined $sid_dir && -d $sid_dir ? $sid_dir : undef), budget_ms => $ms) }
-plugin/helper/lib/measure.pm:123	S1	_sweep_rows	code	-d	yes	expr	-		return undef unless defined $n && $n eq $nonce && -d $dest;
-plugin/helper/lib/measure.pm:138	S1	_evidence_rows	code	-f	yes	expr	-		if ($nonce && !-f "$sid_dir/checkpoint/$nonce.json") { return _sweep_rows($sid_dir, $nonce) // [] }
-plugin/helper/lib/measure.pm:140	S1	_evidence_rows	code	stat,stat	yes,yes	-,-	-		reverse sort { (stat "$sid_dir/checkpoint/$a")[9] <=> (stat "$sid_dir/checkpoint/$b")[9] }
+plugin/helper/lib/measure.pm:153	S1	_sweep_rows	code	-d	yes	expr	-		return undef unless defined $n && $n eq $nonce && -d $dest;
+plugin/helper/lib/measure.pm:168	S1	_evidence_rows	code	-f	yes	expr	-		if ($nonce && !-f "$sid_dir/checkpoint/$nonce.json") { return _sweep_rows($sid_dir, $nonce) // [] }
+plugin/helper/lib/measure.pm:170	S1	_evidence_rows	code	stat,stat	yes,yes	-,-	-		reverse sort { (stat "$sid_dir/checkpoint/$a")[9] <=> (stat "$sid_dir/checkpoint/$b")[9] }
 plugin/helper/lib/nonce.pm:15	S1	draw	code	-e	yes	expr	-		return $n unless defined $watch && defined $sid && -e "$watch/$sid/dispatch/$n.json";
 plugin/helper/lib/notice.pm:39	S1	shown	code	-e	yes	expr	-		sub shown { my ($watch, $id) = @_; return defined $watch && -e marker($watch, $id) ? 1 : 0 }
 plugin/helper/lib/notice.pm:49	S1	claim	code	-e	yes	expr	-		return -e marker($watch, $id) ? 'seen' : undef;
@@ -230,31 +251,31 @@ plugin/helper/lib/repomode.pm:168	S1	decide	code	getcwd	resolves	-	W-FS-4		$cwd 
 plugin/helper/lib/repomode.pm:191	S1	decide	code	real_path	resolves	-	W-FS-4		my $rtop = util::real_path($top) // $top;
 plugin/helper/lib/repomode.pm:192	S1	decide	code	real_path	resolves	-	W-FS-4		my $rmain = defined $r{main_checkout} ? (util::real_path($r{main_checkout}) // $r{main_checkout}) : undef;
 plugin/helper/lib/repomode.pm:201	S1	decide	code	real_path	resolves	-	W-FS-4		my $rr = util::real_path($root) // $root;
-plugin/helper/lib/restart.pm:182	S1	private_dir	string,code	string:symlink,-l	-,no	-,expr	W-FS-4		return 'symlink' if -l $p;
-plugin/helper/lib/restart.pm:183	S1	private_dir	code	stat	yes	-	-		my @st = stat $p;
-plugin/helper/lib/restart.pm:184	S1	private_dir	code	-d	yes	_ (from stat)	-		return 'missing' unless @st && -d _;
-plugin/helper/lib/restart.pm:201	S1	_json_file	code	-l	no	expr	W-FS-4		return undef if -l $path;
-plugin/helper/lib/restart.pm:338	S1	bound_sid	code	-e,-l	yes,no	expr,expr	W-FS-4		return () unless -e $f || -l $f;
-plugin/helper/lib/restart.pm:339	S1	bound_sid	code	-l,-f	no,yes	expr,expr	W-FS-4		return ('', undef) if -l $f || !-f $f;
-plugin/helper/lib/restart.pm:383	S1	launcher_why	code	-f,-r	yes,yes	expr,_ (from -f)	-		return 'launch-file' unless defined $f && !ref $f && $f =~ m{\A/} && -f $f && -r _;
-plugin/helper/lib/restart.pm:400	S1	job	code	-d	yes	expr	-		return { why => 'job-unknown' } unless defined $jd && $jd =~ m{\A/} && -d $jd;
-plugin/helper/lib/restart.pm:515	S1	hold	code	-l,-f,-s	no,yes,yes	expr,expr,_ (from -f)	W-FS-4		return 'version-unknown' if -l $f || !-f $f || (-s _) > $HOLD_MAX;
-plugin/helper/lib/restart.pm:549	S1	transcript_ok	code	-f,-s	yes,yes	expr,_ (from -f)	-		return (-f $t && -s _ > 0) ? 1 : 0;
-plugin/helper/lib/restart.pm:680	S1	read_l	code	-l,-f	no,yes	expr,expr	W-FS-4		return undef if -l $f || !-f $f;
-plugin/helper/lib/restart.pm:772	S1	_set_state	code	-e	yes	expr	-		if (!$n) { $l = (-e "$dir/restart.note") ? 'mismatch' : 'absent' }
-plugin/helper/lib/restart.pm:854	S1	parse_used	code	-l,-f	no,yes	expr,expr	W-FS-4		return undef if -l $f || !-f $f;
-plugin/helper/lib/restart.pm:875	S1	refusals	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
-plugin/helper/lib/restart.pm:897	S1	claude_bin	code	-x	yes	expr	-		return -x $h ? $h : undef;
-plugin/helper/lib/restart.pm:983	S1	respawn	code	-e	yes	expr	-		util::sleep_ms(50) while !-e result_path($d) && util::clock_ms() - $t0 < $a{wait_ms};
-plugin/helper/lib/restart.pm:1093	S1	failed_bg	code	-d	yes	expr	-		return () unless defined $w && -d $w;
-plugin/helper/lib/restart.pm:1098	S1	failed_bg	code	-f	yes	expr	-		next unless -f carry_path($d);
-plugin/helper/lib/resumeblock.pm:139	S1	arm	code	-l,-f	no,no	expr,_ (from -l)	W-FS-4		return undef if -l $f || !-f _;
-plugin/helper/lib/resumeblock.pm:145	S1	arm	code	-e	yes	expr	-		return undef if -e "$d/resume-claimed/$nonce";
-plugin/helper/lib/resumeblock.pm:146	S1	arm	code	-l	no	expr	W-FS-4		return undef if -l "$d/resume-armed.json";
-plugin/helper/lib/resumeblock.pm:162	S1	settle_armed	code	-l,-f	no,no	expr,_ (from -l)	W-FS-4		return undef if -l $f || !-f _;
-plugin/helper/lib/resumeblock.pm:168	S1	settle_armed	code	-e	yes	expr	-		my $resume = -e "$d/resume-claimed/$nonce" ? 'delivered:' . ($who // 'unknown') : 'undelivered';
-plugin/helper/lib/resumeblock.pm:182	S1	waits	code	-e	yes	expr	-		return 0 if -e "$d/resume-claimed/$nonce";
-plugin/helper/lib/resumeblock.pm:184	S1	waits	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l "$d/$f" || !-f "$d/$f";
+plugin/helper/lib/restart.pm:184	S1	private_dir	string,code	string:symlink,-l	-,no	-,expr	W-FS-4		return 'symlink' if -l $p;
+plugin/helper/lib/restart.pm:185	S1	private_dir	code	stat	yes	-	-		my @st = stat $p;
+plugin/helper/lib/restart.pm:186	S1	private_dir	code	-d	yes	_ (from stat)	-		return 'missing' unless @st && -d _;
+plugin/helper/lib/restart.pm:203	S1	_json_file	code	-l	no	expr	W-FS-4		return undef if -l $path;
+plugin/helper/lib/restart.pm:340	S1	bound_sid	code	-e,-l	yes,no	expr,expr	W-FS-4		return () unless -e $f || -l $f;
+plugin/helper/lib/restart.pm:341	S1	bound_sid	code	-l,-f	no,yes	expr,expr	W-FS-4		return ('', undef) if -l $f || !-f $f;
+plugin/helper/lib/restart.pm:385	S1	launcher_why	code	-f,-r	yes,yes	expr,_ (from -f)	-		return 'launch-file' unless defined $f && !ref $f && $f =~ m{\A/} && -f $f && -r _;
+plugin/helper/lib/restart.pm:402	S1	job	code	-d	yes	expr	-		return { why => 'job-unknown' } unless defined $jd && $jd =~ m{\A/} && -d $jd;
+plugin/helper/lib/restart.pm:517	S1	hold	code	-l,-f,-s	no,yes,yes	expr,expr,_ (from -f)	W-FS-4		return 'version-unknown' if -l $f || !-f $f || (-s _) > $HOLD_MAX;
+plugin/helper/lib/restart.pm:551	S1	transcript_ok	code	-f,-s	yes,yes	expr,_ (from -f)	-		return (-f $t && -s _ > 0) ? 1 : 0;
+plugin/helper/lib/restart.pm:682	S1	read_l	code	-l,-f	no,yes	expr,expr	W-FS-4		return undef if -l $f || !-f $f;
+plugin/helper/lib/restart.pm:774	S1	_set_state	code	-e	yes	expr	-		if (!$n) { $l = (-e "$dir/restart.note") ? 'mismatch' : 'absent' }
+plugin/helper/lib/restart.pm:856	S1	parse_used	code	-l,-f	no,yes	expr,expr	W-FS-4		return undef if -l $f || !-f $f;
+plugin/helper/lib/restart.pm:877	S1	refusals	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
+plugin/helper/lib/restart.pm:899	S1	claude_bin	code	-x	yes	expr	-		return -x $h ? $h : undef;
+plugin/helper/lib/restart.pm:985	S1	respawn	code	-e	yes	expr	-		util::sleep_ms(50) while !-e result_path($d) && util::clock_ms() - $t0 < $a{wait_ms};
+plugin/helper/lib/restart.pm:1095	S1	failed_bg	code	-d	yes	expr	-		return () unless defined $w && -d $w;
+plugin/helper/lib/restart.pm:1100	S1	failed_bg	code	-f	yes	expr	-		next unless -f carry_path($d);
+plugin/helper/lib/resumeblock.pm:170	S1	arm	code	-l,-f	no,no	expr,_ (from -l)	W-FS-4		return undef if -l $f || !-f _;
+plugin/helper/lib/resumeblock.pm:176	S1	arm	code	-e	yes	expr	-		return undef if -e "$d/resume-claimed/$nonce";
+plugin/helper/lib/resumeblock.pm:177	S1	arm	code	-l	no	expr	W-FS-4		return undef if -l "$d/resume-armed.json";
+plugin/helper/lib/resumeblock.pm:193	S1	settle_armed	code	-l,-f	no,no	expr,_ (from -l)	W-FS-4		return undef if -l $f || !-f _;
+plugin/helper/lib/resumeblock.pm:199	S1	settle_armed	code	-e	yes	expr	-		my $resume = -e "$d/resume-claimed/$nonce" ? 'delivered:' . ($who // 'unknown') : 'undelivered';
+plugin/helper/lib/resumeblock.pm:213	S1	waits	code	-e	yes	expr	-		return 0 if -e "$d/resume-claimed/$nonce";
+plugin/helper/lib/resumeblock.pm:215	S1	waits	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l "$d/$f" || !-f "$d/$f";
 plugin/helper/lib/roots.pm:27	S1	_worktree_of	code	real_path	resolves	-	W-FS-4		my $p = util::real_path($path);
 plugin/helper/lib/roots.pm:29	S1	_worktree_of	code	-e	yes	expr	-		return $p if -e "$p/.git";
 plugin/helper/lib/roots.pm:80	S1	_ignored	code	-d	yes	expr	-		return git::check_ignore($wt, $real, $t) if -d $real;
@@ -264,25 +285,68 @@ plugin/helper/lib/roots.pm:142	S1	repo_check	code	-e,-l	yes,no	expr,expr	W-FS-4	
 plugin/helper/lib/roots.pm:143	S1	repo_check	string,code	string:symlink,-l	-,no	-,expr	W-FS-4		return { ok => 0, reason => 'repo-root-symlink' } if -l $p;
 plugin/helper/lib/roots.pm:144	S1	repo_check	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
 plugin/helper/lib/roots.pm:147	S1	repo_check	code	-d,-e,-l	yes,yes,no	expr,expr,expr	W-FS-4		return { ok => 0, reason => 'repo-root-nested' } if -d $p && (-e "$p/.git" || -l "$p/.git");
+plugin/helper/lib/rulings.pm:1309	S1	fold_docs	code	var:stat	-	-	-		my (%items, %qitems, @events, %unpinned, %by_text, %kmemo, %lmemo, @stat, %took);
+plugin/helper/lib/rulings.pm:1402	S1	fold_docs	code	var:stat	-	-	-		push @stat, { key => $ikey, id => $id, ns => $ns, doc => $doc->{name}, seq => $seq,
+plugin/helper/lib/rulings.pm:1486	S1	fold_docs	code	var:stat	-	-	-		for my $s (@stat) {
+plugin/helper/lib/rulings.pm:2011	S1	_resumed	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
+plugin/helper/lib/rulings.pm:2012	S1	_resumed	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // return undef;
+plugin/helper/lib/rulings.pm:2013	S1	_resumed	code	real_path	resolves	-	W-FS-4		return undef unless grep { my $rr = util::real_path($_); defined $rr && index($real, "$rr/") == 0 } rc::read_roots();
+plugin/helper/lib/rulings.pm:2040	S1	docs_for	code	real_path	resolves	-	W-FS-4		my $out = [ grep { !$seen{ util::real_path($_->{path}) // $_->{path} }++ } @d ];
+plugin/helper/lib/rulings.pm:2145	S1	_copied	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulings.pm:2191	S1	_chain_known	code	-l	no	expr	W-FS-4		return 0 if -l $st;
+plugin/helper/lib/rulings.pm:2206	S1	_transcript_parent	code	-f	yes	expr	-		return (undef, 0) unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulings.pm:2208	S1	_transcript_parent	code	-s	n/a (fstat)	fh	-		my $size = -s $fh // 0;
+plugin/helper/lib/rulings.pm:2268	S1	_lineage	code	stat	yes	-	-		my @st = stat($path);
+plugin/helper/lib/rulings.pm:2474	S1	_stash_docs	code	-f,-l	yes,no	expr,expr	W-FS-4		if (-f $p && !-l $p) {
+plugin/helper/lib/rulings.pm:2499	S1	_unattributed	code	-d	yes	expr	-		next unless -d $dir;
+plugin/helper/lib/rulings.pm:2588	S1	unread_since	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/lib/rulings.pm:2682	S1	_digests	code	stat	yes	-	-		my @s = stat $d->{path};
+plugin/helper/lib/rulings.pm:2752	S1	index_for	code	-f	yes	expr	-		if (defined $path && -f $path) {
+plugin/helper/lib/rulings.pm:3389	S1	words_of_record	code	-f,-r	yes,yes	expr,_ (from -f)	-		return 0 unless @need && defined $tpath && -f $tpath && -r _;
+plugin/helper/lib/rulings.pm:3721	S1	check_quotes	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _ && defined $sid && $sid ne '';
+plugin/helper/lib/rulings.pm:4257	S1	check	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $tsize = defined $tpath && -f $tpath ? -s _ : undef;
+plugin/helper/lib/rulings.pm:4611	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
+plugin/helper/lib/rulingshealth.pm:419	S1	unfiled	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingshealth.pm:804	S1	compaction	code	-f	yes	expr	-		if (!defined $h->{offset} && defined $tpath && -f $tpath) {
+plugin/helper/lib/rulingshealth.pm:805	S1	compaction	code	stat	yes	_ (from -f)	-		my @st = stat _;
+plugin/helper/lib/rulingshealth.pm:841	S1	publish	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $bytes = defined $path && -f $path ? -s _ : 0;
+plugin/helper/lib/rulingshealth.pm:957	S1	scan	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingshealth.pm:958	S1	scan	code	stat	yes	_ (from -f)	-		my @st = stat _;
+plugin/helper/lib/rulingshealth.pm:1023	S1	scan	code	-s	yes	expr	-		&& !ref $in->{file_path} && $in->{file_path} =~ m{\A/} && (-s util::fsb($in->{file_path}) // 0) > $READ_CUT;
+plugin/helper/lib/rulingspages.pm:176	S1	others	code	-d	yes	expr	-		return $none unless defined $bucket && -d $bucket && util::basename($bucket) ne 'general';
+plugin/helper/lib/rulingspages.pm:183	S1	others	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
+plugin/helper/lib/rulingspages.pm:985	S1	note_render	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1003	S1	pending	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1024	S1	scan	code	-f	yes	expr	-		return 0 unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingspages.pm:1031	S1	scan	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/rulingspages.pm:1170	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
 plugin/helper/lib/secrets.pm:250	S1	_forms	code	real_path	resolves	-	W-FS-4		my $real = eval { util::real_path($path) };
 plugin/helper/lib/secrets.pm:276	S1	_config_dirs	code	real_path	resolves	-	W-FS-4		my $real = eval { util::real_path($cd) };
 plugin/helper/lib/sessions.pm:141	S1	write_lineage	code	-e	yes	expr	-		return { exists => 1 } if grep { -e "$_/$sid.lineage.json" } read_dirs();
-plugin/helper/lib/sessions.pm:247	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless defined $p && !ref $p && -f $p && !-l $p;
-plugin/helper/lib/sessions.pm:267	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless -f $f && !-l $f;
-plugin/helper/lib/settings.pm:295	S1	consent_dir	code	-f	yes	expr	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
-plugin/helper/lib/settings.pm:306	S1	config_dir_other	code	real_path,real_path	resolves,resolves	-,-	W-FS-4		my ($rc, $rh) = (util::real_path($cd), util::real_path($home));
-plugin/helper/lib/settings.pm:308	S1	config_dir_other	code	stat	yes	-	-		my @a = stat $cd;
-plugin/helper/lib/settings.pm:309	S1	config_dir_other	code	stat	yes	-	-		my @b = stat $home;
-plugin/helper/lib/settings.pm:330	S1	same_settings_file	code	-f,-f	yes,yes	expr,expr	-		return 0 unless -f $a && -f $b;
-plugin/helper/lib/settings.pm:332	S1	same_settings_file	code	abs_path,abs_path	resolves,resolves	-,-	W-FS-4		my ($ra, $rb) = (Cwd::abs_path($a), Cwd::abs_path($b));
-plugin/helper/lib/settings.pm:334	S1	same_settings_file	code	stat	yes	-	-		my @x = stat $a;
-plugin/helper/lib/settings.pm:335	S1	same_settings_file	code	stat	yes	-	-		my @y = stat $b;
-plugin/helper/lib/settings.pm:432	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($root) // return undef;
-plugin/helper/lib/settings.pm:448	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $lr = util::real_path($l) // next;
-plugin/helper/lib/settings.pm:504	S1	options_source	code	-e	yes	expr	-		my %o = (file => $file, exists => (-e util::fsb($file) ? 1 : 0), json => 0, key => undef, candidates => [], ambiguous => 0);
-plugin/helper/lib/settings.pm:535	S1	config_key_info	code	-e,-l	yes,no	expr,expr	W-FS-4		return { state => 'unreadable', key => undef } if -e $file || -l $file;
-plugin/helper/lib/settings.pm:926	S1	repo_roots	code	-d	yes	expr	-		if (!-d $p) { push @stale, $x; next }
-plugin/helper/lib/settings.pm:927	S1	repo_roots	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
+plugin/helper/lib/sessions.pm:214	S1	rulings_unfiled	code	-f	yes	expr	-		$tpath = rulings_transcript($sid, $j) unless defined $tpath && $tpath ne '' && -f $tpath;
+plugin/helper/lib/sessions.pm:224	S1	rulings_transcript	code	-f	yes	expr	-		return $t if defined $t && $t ne '' && -f $t;
+plugin/helper/lib/sessions.pm:225	S1	rulings_transcript	code	getcwd	resolves	-	W-FS-4		return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, eval { require Cwd; Cwd::getcwd() }) };
+plugin/helper/lib/sessions.pm:272	S1	doc_set	code	-f,-l	yes,no	expr,expr	W-FS-4		push @e, int($k->{epoch}) if -f $p && !-l $p;
+plugin/helper/lib/sessions.pm:285	S1	count_fresh	code	-f	yes	expr	-		return 0 unless defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath;
+plugin/helper/lib/sessions.pm:286	S1	count_fresh	code	-s	yes	_ (from -f)	-		my $size = -s _;
+plugin/helper/lib/sessions.pm:292	S1	count_fresh	code	stat	yes	-	-		my @a = stat $tp;
+plugin/helper/lib/sessions.pm:293	S1	count_fresh	code	stat	yes	-	-		my @b = stat $tpath;
+plugin/helper/lib/sessions.pm:408	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless defined $p && !ref $p && -f $p && !-l $p;
+plugin/helper/lib/sessions.pm:428	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless -f $f && !-l $f;
+plugin/helper/lib/settings.pm:307	S1	consent_dir	code	-f	yes	expr	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
+plugin/helper/lib/settings.pm:318	S1	config_dir_other	code	real_path,real_path	resolves,resolves	-,-	W-FS-4		my ($rc, $rh) = (util::real_path($cd), util::real_path($home));
+plugin/helper/lib/settings.pm:320	S1	config_dir_other	code	stat	yes	-	-		my @a = stat $cd;
+plugin/helper/lib/settings.pm:321	S1	config_dir_other	code	stat	yes	-	-		my @b = stat $home;
+plugin/helper/lib/settings.pm:342	S1	same_settings_file	code	-f,-f	yes,yes	expr,expr	-		return 0 unless -f $a && -f $b;
+plugin/helper/lib/settings.pm:344	S1	same_settings_file	code	abs_path,abs_path	resolves,resolves	-,-	W-FS-4		my ($ra, $rb) = (Cwd::abs_path($a), Cwd::abs_path($b));
+plugin/helper/lib/settings.pm:346	S1	same_settings_file	code	stat	yes	-	-		my @x = stat $a;
+plugin/helper/lib/settings.pm:347	S1	same_settings_file	code	stat	yes	-	-		my @y = stat $b;
+plugin/helper/lib/settings.pm:444	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($root) // return undef;
+plugin/helper/lib/settings.pm:460	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $lr = util::real_path($l) // next;
+plugin/helper/lib/settings.pm:516	S1	options_source	code	-e	yes	expr	-		my %o = (file => $file, exists => (-e util::fsb($file) ? 1 : 0), json => 0, key => undef, candidates => [], ambiguous => 0);
+plugin/helper/lib/settings.pm:547	S1	config_key_info	code	-e,-l	yes,no	expr,expr	W-FS-4		return { state => 'unreadable', key => undef } if -e $file || -l $file;
+plugin/helper/lib/settings.pm:938	S1	repo_roots	code	-d	yes	expr	-		if (!-d $p) { push @stale, $x; next }
+plugin/helper/lib/settings.pm:939	S1	repo_roots	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
 plugin/helper/lib/settings_write.pm:453	S1	plugin_key	code	abs_path	resolves	-	W-FS-4		my $root = Cwd::abs_path(ctx::root() // '') // '';
 plugin/helper/lib/settings_write.pm:454	S1	plugin_key	code	abs_path	resolves	-	W-FS-4		my $cache = Cwd::abs_path(settings::config_dir() . '/plugins/cache');
 plugin/helper/lib/settings_write.pm:488	S1	_real	code	abs_path	resolves	-	W-FS-4		sub _real { my ($f) = @_; return Cwd::abs_path(util::fsb($f)) // $f }
@@ -292,20 +356,20 @@ plugin/helper/lib/settings_write.pm:629	S1	apply	code	stat	yes	-	-		my @st = sta
 plugin/helper/lib/settings_write.pm:630	S1	apply	code	-f	yes	_ (from stat)	-		return { state => 'refused', why => 'not-file' } unless @st && -f _;
 plugin/helper/lib/sha.pm:28	S1	hex256_file	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
 plugin/helper/lib/sha.pm:38	S1	hex256_file	code	-s	yes	expr	-		my $size = -s $path;
-plugin/helper/lib/skills/approvals.pm:733	S1	_branch_word	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:734	S1	_branch_word	code	-e	yes	expr	-		return 0 if defined $cwd && -e "$cwd/$w";
-plugin/helper/lib/skills/approvals.pm:875	S1	_default_branches	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
-plugin/helper/lib/skills/approvals.pm:1416	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
-plugin/helper/lib/skills/approvals.pm:1458	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:1517	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
-plugin/helper/lib/skills/approvals.pm:1569	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
-plugin/helper/lib/skills/approvals.pm:1573	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
-plugin/helper/lib/skills/approvals.pm:1639	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
-plugin/helper/lib/skills/approvals.pm:1649	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
-plugin/helper/lib/skills/approvals.pm:1697	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
-plugin/helper/lib/skills/approvals.pm:1700	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
-plugin/helper/lib/skills/approvals.pm:1756	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
-plugin/helper/lib/skills/approvals.pm:1850	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
+plugin/helper/lib/skills/approvals.pm:772	S1	_branch_word	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
+plugin/helper/lib/skills/approvals.pm:773	S1	_branch_word	code	-e	yes	expr	-		return 0 if defined $cwd && -e "$cwd/$w";
+plugin/helper/lib/skills/approvals.pm:914	S1	_default_branches	code	cwd	resolves	-	W-FS-4		$cwd //= skills::util::cwd();
+plugin/helper/lib/skills/approvals.pm:1455	S1	chain_doc	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
+plugin/helper/lib/skills/approvals.pm:1497	S1	_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return $p if -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:1556	S1	_record_of	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
+plugin/helper/lib/skills/approvals.pm:1608	S1	transcript_path	code	abs_path	resolves	-	W-FS-4		for my $c (grep { defined && $_ ne '' } map { ($_, skills::util::abs_path($_)) } grep { defined } @cwds) {
+plugin/helper/lib/skills/approvals.pm:1612	S1	transcript_path	code	-f	yes	expr	-		return $p if -f $p;
+plugin/helper/lib/skills/approvals.pm:1679	S1	claim_found	code	-e,-l	yes,no	expr,expr	W-FS-4		return (-e $p || -l $p) ? $p : undef;
+plugin/helper/lib/skills/approvals.pm:1689	S1	successor_claim	code	-e,-l	yes,no	expr,expr	W-FS-4		return undef unless -e $p || -l $p;
+plugin/helper/lib/skills/approvals.pm:1737	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
+plugin/helper/lib/skills/approvals.pm:1740	S1	_in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
+plugin/helper/lib/skills/approvals.pm:1796	S1	handoff_lines	code	getcwd	resolves	-	W-FS-4		push @tx, [ transcript_path($ctx, $s, $d->{fm}{worktree}, eval { require Cwd; Cwd::getcwd() }), $s ];
+plugin/helper/lib/skills/approvals.pm:1893	S1	_denied_unread	code	-f	yes	expr	-		return scalar grep { !defined $_->[0] || !-f $_->[0] } @{ $txs || [] };
 plugin/helper/lib/skills/begin.pm:76	S1	run	code	abs_path,cwd	resolves,resolves	-,-	W-FS-4		my $cwd = skills::util::abs_path($o->{cwd} // skills::util::cwd());
 plugin/helper/lib/skills/begin.pm:123	S1	run	code	-e	yes	expr	-		last unless -e $stage;
 plugin/helper/lib/skills/begin.pm:292	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
@@ -377,7 +441,7 @@ plugin/helper/lib/skills/locate.pm:61	S1	run	code	abs_path	resolves	-	W-FS-4		my
 plugin/helper/lib/skills/locate.pm:64	S1	run	code	abs_path	resolves	-	W-FS-4		next if (skills::util::abs_path($wt) // $wt) eq $rtop;
 plugin/helper/lib/skills/locate.pm:78	S1	run	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($arg);
 plugin/helper/lib/skills/locate.pm:79	S1	run	code	-f	yes	expr	-		if (defined $p && -f $p) {
-plugin/helper/lib/skills/locate.pm:227	S1	run	code	-f	yes	expr	-		push @sf, "$top/.planning/HANDOFF.json" if -f "$top/.planning/HANDOFF.json";
+plugin/helper/lib/skills/locate.pm:236	S1	run	code	-f	yes	expr	-		push @sf, "$top/.planning/HANDOFF.json" if -f "$top/.planning/HANDOFF.json";
 plugin/helper/lib/skills/measure_handoff.pm:33	S1	run	code	abs_path	resolves	-	W-FS-4		my $path = skills::util::abs_path($handoff);
 plugin/helper/lib/skills/measure_handoff.pm:34	S1	run	code	-f	yes	expr	-		my $d = (defined $path && -f $path) ? skills::store::read_doc($path) : undef;
 plugin/helper/lib/skills/measure_handoff.pm:42	S1	run	code	abs_path,cwd	resolves,resolves	-,-	W-FS-4		my $cwd = skills::util::abs_path($o{cwd} // skills::util::cwd());
@@ -433,11 +497,11 @@ plugin/helper/lib/skills/publish.pm:111	S1	run	code	-f	yes	expr	-		if (($s->{pre
 plugin/helper/lib/skills/publish.pm:297	S1	run	code	-d	yes	expr	-		skills::util::mkdir_p($bucket) unless -d $bucket;
 plugin/helper/lib/skills/publish.pm:338	S1	run	code	stat	yes	-	-		mtime => skills::util::iso_local((stat $dest)[9]), copied_at => skills::util::iso_local($now),
 plugin/helper/lib/skills/publish.pm:401	S1	run	code	-e	yes	expr	-		unlink $tmp if -e $tmp;
-plugin/helper/lib/skills/publish.pm:541	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
-plugin/helper/lib/skills/publish.pm:551	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
-plugin/helper/lib/skills/publish.pm:572	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
-plugin/helper/lib/skills/publish.pm:573	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
-plugin/helper/lib/skills/publish.pm:584	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
+plugin/helper/lib/skills/publish.pm:549	S1	_place	code	-e,-l	yes,no	expr,expr	W-FS-4		if ($eexist || -e $path || -l $path) {
+plugin/helper/lib/skills/publish.pm:559	S1	_place	code	stat	n/a (fstat)	fh	-		my @mine = (stat $fh)[0, 1];
+plugin/helper/lib/skills/publish.pm:580	S1	_place	code	lstat	no	-	W-FS-4		my @now = lstat $path;
+plugin/helper/lib/skills/publish.pm:581	S1	_place	code	-f	no	_ (from lstat)	-		unlink $path if @now && -f _ && $now[0] == $mine[0] && $now[1] == $mine[1];
+plugin/helper/lib/skills/publish.pm:592	S1	_claimed_free	code	-e,-l	yes,no	expr,expr	W-FS-4		return 0 if -e $p || -l $p;
 plugin/helper/lib/skills/restore.pm:18	S1	_handoff_arg	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($argv->[0]);
 plugin/helper/lib/skills/restore.pm:19	S1	_handoff_arg	code	-f	yes	expr	-		die skills::cli::refuse('not-found') unless defined $p && -f $p;
 plugin/helper/lib/skills/restore.pm:40	S1	verify	code	-s	yes	expr	-		my $sz = -s $r->{origin};
@@ -480,22 +544,23 @@ plugin/helper/lib/skills/stage.pm:36	S1	open_stage	code	abs_path	resolves	-	W-FS
 plugin/helper/lib/skills/stage.pm:38	S1	open_stage	code	abs_path	resolves	-	W-FS-4		&& (skills::util::abs_path($flags{handoff_root}) // '') eq $old) {
 plugin/helper/lib/skills/stage.pm:42	S1	open_stage	code	abs_path	resolves	-	W-FS-4		my ($a, $b) = map { defined $_ ? skills::util::abs_path($_) // '' : '' } ($flags{handoff_root}, $c->{legacy_path});
 plugin/helper/lib/skills/stage.pm:47	S1	open_stage	code	abs_path	resolves	-	W-FS-4		my $now = skills::util::abs_path($ctx->{root}) // $ctx->{root};
-plugin/helper/lib/skills/store.pm:107	S1	buckets	code	-d	yes	expr	-		return [ map { "$base/$_" } grep { !/\A\./ && -d "$base/$_" } skills::util::list_dir($base) ];
-plugin/helper/lib/skills/store.pm:112	S1	repos	code	-d	yes	expr	-		return [ grep { !/\A\./ && -d "$root/$_" } skills::util::list_dir($root) ];
-plugin/helper/lib/skills/store.pm:136	S1	twin_buckets	code	abs_path	resolves	-	W-FS-4		my $b = skills::util::abs_path($bucket) // $bucket;
-plugin/helper/lib/skills/store.pm:138	S1	twin_buckets	code	abs_path	resolves	-	W-FS-4		my $ar = skills::util::abs_path($r) // $r;
-plugin/helper/lib/skills/store.pm:141	S1	twin_buckets	code	-d,abs_path	yes,resolves	expr,-	W-FS-4		return [ $bucket, grep { -d $_ && (skills::util::abs_path($_) // $_) ne $b } map { "$_/$rel" } @roots ];
-plugin/helper/lib/skills/store.pm:150	S1	bucket_key	code	abs_path	resolves	-	W-FS-4		my $b = skills::util::abs_path($bucket) // $bucket;
-plugin/helper/lib/skills/store.pm:152	S1	bucket_key	code	abs_path	resolves	-	W-FS-4		my $ar = skills::util::abs_path($r) // $r;
-plugin/helper/lib/skills/store.pm:164	S1	in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
-plugin/helper/lib/skills/store.pm:167	S1	in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
-plugin/helper/lib/skills/store.pm:178	S1	docs_in	code	-f	yes	expr	-		my @paths = map { "$bucket/$_" } grep { /\.md\z/ && -f "$bucket/$_" } skills::util::list_dir($bucket);
-plugin/helper/lib/skills/store.pm:181	S1	docs_in	code	-f	yes	expr	-		push @paths, map { "$bucket/$sub/$_" } grep { /\.md\z/ && -f "$bucket/$sub/$_" } skills::util::list_dir("$bucket/$sub");
-plugin/helper/lib/skills/store.pm:209	S1	export_buckets	code	-d,-l	yes,no	expr,expr	W-FS-4		return [] unless -d $base && !-l $base;
-plugin/helper/lib/skills/store.pm:210	S1	export_buckets	code	-l,-d	no,yes	expr,expr	W-FS-4		return [ map { "$base/$_" } grep { !/\A\./ && !-l "$base/$_" && -d "$base/$_" } skills::util::list_dir($base) ];
-plugin/helper/lib/skills/store.pm:219	S1	export_docs	code	-l	no	expr	W-FS-4		next unless is_handoff($d) && is_export($d) && !-l $d->{path};
-plugin/helper/lib/skills/store.pm:253	S1	drafts_in	code	-d,-f,-e	yes,yes,yes	expr,expr,expr	-		next unless -d $st && -f "$st/body.md" && !-e "$st/published";
-plugin/helper/lib/skills/store.pm:256	S1	drafts_in	code	stat	yes	-	-		epoch => skills::util::iso_to_epoch($set->{date}) // ((stat "$st/body.md")[9]) };
+plugin/helper/lib/skills/store.pm:54	S1	read_doc	code	-s	yes	expr	-		$d->{size} = -s $path // 0;
+plugin/helper/lib/skills/store.pm:126	S1	buckets	code	-d	yes	expr	-		return [ map { "$base/$_" } grep { !/\A\./ && -d "$base/$_" } skills::util::list_dir($base) ];
+plugin/helper/lib/skills/store.pm:131	S1	repos	code	-d	yes	expr	-		return [ grep { !/\A\./ && -d "$root/$_" } skills::util::list_dir($root) ];
+plugin/helper/lib/skills/store.pm:155	S1	twin_buckets	code	abs_path	resolves	-	W-FS-4		my $b = skills::util::abs_path($bucket) // $bucket;
+plugin/helper/lib/skills/store.pm:157	S1	twin_buckets	code	abs_path	resolves	-	W-FS-4		my $ar = skills::util::abs_path($r) // $r;
+plugin/helper/lib/skills/store.pm:160	S1	twin_buckets	code	-d,abs_path	yes,resolves	expr,-	W-FS-4		return [ $bucket, grep { -d $_ && (skills::util::abs_path($_) // $_) ne $b } map { "$_/$rel" } @roots ];
+plugin/helper/lib/skills/store.pm:169	S1	bucket_key	code	abs_path	resolves	-	W-FS-4		my $b = skills::util::abs_path($bucket) // $bucket;
+plugin/helper/lib/skills/store.pm:171	S1	bucket_key	code	abs_path	resolves	-	W-FS-4		my $ar = skills::util::abs_path($r) // $r;
+plugin/helper/lib/skills/store.pm:183	S1	in_store	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($path);
+plugin/helper/lib/skills/store.pm:186	S1	in_store	code	abs_path	resolves	-	W-FS-4		my $r = skills::util::abs_path($root);
+plugin/helper/lib/skills/store.pm:197	S1	docs_in	code	-f	yes	expr	-		my @paths = map { "$bucket/$_" } grep { /\.md\z/ && -f "$bucket/$_" } skills::util::list_dir($bucket);
+plugin/helper/lib/skills/store.pm:200	S1	docs_in	code	-f	yes	expr	-		push @paths, map { "$bucket/$sub/$_" } grep { /\.md\z/ && -f "$bucket/$sub/$_" } skills::util::list_dir("$bucket/$sub");
+plugin/helper/lib/skills/store.pm:228	S1	export_buckets	code	-d,-l	yes,no	expr,expr	W-FS-4		return [] unless -d $base && !-l $base;
+plugin/helper/lib/skills/store.pm:229	S1	export_buckets	code	-l,-d	no,yes	expr,expr	W-FS-4		return [ map { "$base/$_" } grep { !/\A\./ && !-l "$base/$_" && -d "$base/$_" } skills::util::list_dir($base) ];
+plugin/helper/lib/skills/store.pm:238	S1	export_docs	code	-l	no	expr	W-FS-4		next unless is_handoff($d) && is_export($d) && !-l $d->{path};
+plugin/helper/lib/skills/store.pm:272	S1	drafts_in	code	-d,-f,-e	yes,yes,yes	expr,expr,expr	-		next unless -d $st && -f "$st/body.md" && !-e "$st/published";
+plugin/helper/lib/skills/store.pm:275	S1	drafts_in	code	stat	yes	-	-		epoch => skills::util::iso_to_epoch($set->{date}) // ((stat "$st/body.md")[9]) };
 plugin/helper/lib/skills/util.pm:56	S1	cwd	code	getcwd	resolves	-	W-FS-4		sub cwd { return text(Cwd::getcwd()) }
 plugin/helper/lib/skills/util.pm:377	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
 plugin/helper/lib/skills/util.pm:379	S1	mkdir_p	code	-d	yes	expr	-		mkdir_p($parent) if $parent ne $dir && !-d $parent;
@@ -527,13 +592,13 @@ plugin/helper/lib/testgate.pm:44	S1	marked	code	-f,-l	no,no	_ (from lstat),_ (fr
 plugin/helper/lib/transcript.pm:83	S1	version	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
 plugin/helper/lib/transcript.pm:99	S1	boundaries	code	-f	yes	expr	-		return \@out unless defined $path && -f $path;
 plugin/helper/lib/transcript.pm:117	S1	last_prompt_epoch	code	-f	yes	expr	-		return undef unless defined $path && -f $path;
-plugin/helper/lib/transcript.pm:549	S1	quotes_found	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
-plugin/helper/lib/transcript.pm:605	S1	quotes_found	code	-s	yes	expr	-		my $size = -s $path;
-plugin/helper/lib/transcript.pm:881	S1	denied_calls	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
-plugin/helper/lib/transcript.pm:898	S1	_denied_agent_files	code	-d	yes	expr	-		next unless -d $d;
-plugin/helper/lib/transcript.pm:901	S1	_denied_agent_files	code	-d	yes	expr	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
-plugin/helper/lib/transcript.pm:991	S1	subagent_files	code	-d	yes	expr	-		next unless -d $d;
-plugin/helper/lib/transcript.pm:1011	S1	temp_paths	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
+plugin/helper/lib/transcript.pm:897	S1	quotes_found	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
+plugin/helper/lib/transcript.pm:953	S1	quotes_found	code	-s	yes	expr	-		my $size = -s $path;
+plugin/helper/lib/transcript.pm:1213	S1	denied_calls	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _;
+plugin/helper/lib/transcript.pm:1230	S1	_denied_agent_files	code	-d	yes	expr	-		next unless -d $d;
+plugin/helper/lib/transcript.pm:1233	S1	_denied_agent_files	code	-d	yes	expr	-		for my $run (grep { /\A[A-Za-z0-9_.-]+\z/ && !/\A\.\.?\z/ && -d "$w/$_" } util::list_dir($w)) {
+plugin/helper/lib/transcript.pm:1323	S1	subagent_files	code	-d	yes	expr	-		next unless -d $d;
+plugin/helper/lib/transcript.pm:1343	S1	temp_paths	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
 plugin/helper/lib/trial.pm:48	S1	_real	code	real_path	resolves	-	W-FS-4		sub _real { my ($p) = @_; return defined $p && $p ne '' ? util::text(util::real_path($p)) : undef }
 plugin/helper/lib/trial.pm:115	S1	load	code	-e	yes	expr	-		return { state => 'absent' } unless -e $p;
 plugin/helper/lib/trial.pm:116	S1	load	code	-f,-l	yes,no	expr,expr	W-FS-4		return { state => 'bad', why => 'not-a-file' } unless -f $p && !-l $p;
@@ -571,7 +636,7 @@ plugin/helper/lib/util.pm:471	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s0 = s
 plugin/helper/lib/util.pm:497	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s1 = stat $in;
 plugin/helper/lib/util.pm:571	S1	which	code	-x	yes	expr	-		return $name if $name =~ m{/} && -x $name;
 plugin/helper/lib/util.pm:575	S1	which	code	-f,-x	yes,yes	expr,_ (from -f)	-		return $p if -f $p && -x _;
-plugin/helper/lib/watch/alerts.pm:148	S1	deliver	code	-e	yes	expr	-		next if -e "$dir/$r->{alert_id}" || exists $ex->{closed}{ $r->{alert_id} };
+plugin/helper/lib/watch/alerts.pm:157	S1	deliver	code	-e	yes	expr	-		next if -e "$dir/$r->{alert_id}" || exists $ex->{closed}{ $r->{alert_id} };
 plugin/helper/lib/watch/bundle.pm:133	S1	unzip	code	key:symlink	-	-	-		symlink => ((($made >> 8) == 3) && (($mode & 0170000) == 0120000)) ? 1 : 0,
 plugin/helper/lib/watch/cache.pm:76	S1	load	code	stat	yes	-	-		my @f = stat $streams{$name};
 plugin/helper/lib/watch/cache.pm:128	S1	_read_stream	code	stat	yes	-	-		my @f = stat $path;
@@ -613,9 +678,9 @@ plugin/helper/lib/watch/export.pm:1327	S1	cli	string	string:-R	-	expr	-		print q
 plugin/helper/lib/watch/export.pm:1328	S1	cli	string	string:-e	-	expr	-		print qq(COPY:   ! osascript -e 'set the clipboard to (POSIX file "$path")'\n);
 plugin/helper/lib/watch/export.pm:1403	S1	verify_zip	string,code	string:symlink,key:symlink	-,-	-,-	-		push @p, "symlink: $n" if $e->{symlink};
 plugin/helper/lib/watch/export.pm:1496	S1	verify_cli	code	-f,-l	yes,no	expr,expr	W-FS-4		my $z = -f $zip && !-l $zip ? watch::io::slurp($zip, 256 << 20) : undef;
-plugin/helper/lib/watch/hooks.pm:96	S1	_copy_rows	code	-f	yes	expr	-		push @r, @{ watch::io::read_jsonl($f, undef, qr/"ev"\s*:\s*"copy(?:_attributed)?"/) } if -f $f;
-plugin/helper/lib/watch/hooks.pm:159	S1	previous_summary	code	-f	yes	expr	-		return (undef, 'none') unless defined $tp && !ref $tp && -f $tp;
-plugin/helper/lib/watch/hooks.pm:173	S1	_summary_texts	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/watch/hooks.pm:97	S1	_copy_rows	code	-f	yes	expr	-		push @r, @{ watch::io::read_jsonl($f, undef, qr/"ev"\s*:\s*"copy(?:_attributed)?"/) } if -f $f;
+plugin/helper/lib/watch/hooks.pm:160	S1	previous_summary	code	-f	yes	expr	-		return (undef, 'none') unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/watch/hooks.pm:174	S1	_summary_texts	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
 plugin/helper/lib/watch/hturn.pm:42	S1	records	code	-e	yes	expr	-		published => (-e "$dir/$ht.published" ? 1 : 0) };
 plugin/helper/lib/watch/io.pm:135	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
 plugin/helper/lib/watch/io.pm:138	S1	mkdir_p	code	-d	yes	expr	-		mkdir_p($parent) if length $parent && $parent ne $dir && !-d $parent;
@@ -632,37 +697,37 @@ plugin/helper/lib/watch/report.pm:42	S1	load	code	-d	yes	expr	-		my $ss = -d $ct
 plugin/helper/lib/watch/report.pm:591	S1	_opts	code	-d	yes	expr	-		elsif ($x eq '--input') { $o{input} = shift @a; return unless defined $o{input} && -d $o{input} }
 plugin/helper/lib/watch/report.pm:592	S1	_opts	code	-d	yes	expr	-		elsif ($x =~ /\A--input=(.+)\z/) { $o{input} = $1; return unless -d $o{input} }
 plugin/helper/lib/watch/report.pm:638	S1	report_cli	code	-e,-l	yes,no	expr,expr	W-FS-4		next if -e $p || -l $p;
-plugin/helper/lib/watch/rows.pm:271	S1	tail_rows	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
-plugin/helper/lib/watch/rows.pm:273	S1	tail_rows	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
-plugin/helper/lib/watch/rules.pm:204	S1	_bg_slots	code	stat	yes	-	-		my @st = stat "$dir/$f";
-plugin/helper/lib/watch/rules.pm:844	S1	_block_waits	code	-e	yes	expr	-		return 0 if -e "$d/resume-claimed/$nonce";
-plugin/helper/lib/watch/rules.pm:846	S1	_block_waits	code	-l	no	expr	W-FS-4		next if -l "$d/$f";
-plugin/helper/lib/watch/rules.pm:902	S1	_stash_waits	code	-f	yes	expr	-		return $f if -f "$d/$f";
-plugin/helper/lib/watch/rules.pm:918	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0 if $ctx->{reconcile_busy};
-plugin/helper/lib/watch/rules.pm:921	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0;
-plugin/helper/lib/watch/rules.pm:1451	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $p if -f $p && !-l $p;
-plugin/helper/lib/watch/rules.pm:1456	S1	task_output	code	-l	no	expr	W-FS-4		next unless -l $p;
-plugin/helper/lib/watch/rules.pm:1457	S1	task_output	code	readlink	reads	-	W-FS-4		my $to = readlink $p;
-plugin/helper/lib/watch/rules.pm:1460	S1	task_output	code	-f	yes	expr	-		return $to if -f $to;
-plugin/helper/lib/watch/rules.pm:1467	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $j if -f $j && !-l $j;
-plugin/helper/lib/watch/rules.pm:1479	S1	progress_mtime	code	stat	yes	-	-		my @st = stat $p;
-plugin/helper/lib/watch/rules.pm:1486	S1	progress_mtime	code	stat	yes	-	-		my $m = (stat "$d/$f")[9];
-plugin/helper/lib/watch/rules.pm:1502	S1	project_dirs	code	-d	yes	expr	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
-plugin/helper/lib/watch/rules.pm:1517	S1	task_dirs	code	-d	yes	expr	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
-plugin/helper/lib/watch/rules.pm:1520	S1	task_dirs	code	-d	yes	expr	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
-plugin/helper/lib/watch/rules.pm:1572	S1	_dir_mb	code	lstat	no	-	W-FS-4		my @st = lstat $p or next;
-plugin/helper/lib/watch/rules.pm:1573	S1	_dir_mb	code	-l	no	_ (from lstat)	W-FS-4		if (-l _) { next }
-plugin/helper/lib/watch/rules.pm:1574	S1	_dir_mb	code	-d	no	_ (from lstat)	-		elsif (-d _) { push @q, $p }
-plugin/helper/lib/watch/status.pm:82	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f")[9];
-plugin/helper/lib/watch/status.pm:86	S1	verdict	code	-d	yes	expr	-		} elsif ($f =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ && -d "$w/$f") {
-plugin/helper/lib/watch/status.pm:88	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f/compactions.jsonl")[9];
-plugin/helper/lib/watch/status.pm:110	S1	_rollup_rows	code	-f,-l	yes,no	expr,expr	W-FS-4		return () unless -f $p && !-l $p;
-plugin/helper/lib/watch/status.pm:146	S1	stash_lines	code	-d	yes	expr	-		next unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ && -d "$w/$sid/pending";
-plugin/helper/lib/watch/status.pm:168	S1	join_conflict_lines	code	-f,-l	yes,no	expr,expr	W-FS-4		return () unless -f $p && !-l $p;
-plugin/helper/lib/watch/status.pm:181	S1	week_counts	code	stat	yes	-	-		my $mt = (stat $p)[9];
-plugin/helper/lib/watch/status.pm:205	S1	superseded_lines	code	stat	yes	-	-		my $mt = (stat $p)[9];
-plugin/helper/lib/watch/status.pm:229	S1	last_row_ts	code	stat	yes	-	-		my $mt = (stat "$ctx->{watch}/$f")[9];
-plugin/helper/lib/watch/status.pm:235	S1	last_row_ts	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/watch/rows.pm:288	S1	tail_rows	code	-f	yes	expr	-		return [] unless defined $path && -f $path;
+plugin/helper/lib/watch/rows.pm:290	S1	tail_rows	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/watch/rules.pm:205	S1	_bg_slots	code	stat	yes	-	-		my @st = stat "$dir/$f";
+plugin/helper/lib/watch/rules.pm:845	S1	_block_waits	code	-e	yes	expr	-		return 0 if -e "$d/resume-claimed/$nonce";
+plugin/helper/lib/watch/rules.pm:847	S1	_block_waits	code	-l	no	expr	W-FS-4		next if -l "$d/$f";
+plugin/helper/lib/watch/rules.pm:903	S1	_stash_waits	code	-f	yes	expr	-		return $f if -f "$d/$f";
+plugin/helper/lib/watch/rules.pm:919	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0 if $ctx->{reconcile_busy};
+plugin/helper/lib/watch/rules.pm:922	S1	_waits_on	code	-f	yes	expr	-		return -f watch::ctx::sid_dir($ctx) . "/pending/$f" ? 1 : 0;
+plugin/helper/lib/watch/rules.pm:1464	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $p if -f $p && !-l $p;
+plugin/helper/lib/watch/rules.pm:1469	S1	task_output	code	-l	no	expr	W-FS-4		next unless -l $p;
+plugin/helper/lib/watch/rules.pm:1470	S1	task_output	code	readlink	reads	-	W-FS-4		my $to = readlink $p;
+plugin/helper/lib/watch/rules.pm:1473	S1	task_output	code	-f	yes	expr	-		return $to if -f $to;
+plugin/helper/lib/watch/rules.pm:1480	S1	task_output	code	-f,-l	yes,no	expr,expr	W-FS-4		return $j if -f $j && !-l $j;
+plugin/helper/lib/watch/rules.pm:1492	S1	progress_mtime	code	stat	yes	-	-		my @st = stat $p;
+plugin/helper/lib/watch/rules.pm:1499	S1	progress_mtime	code	stat	yes	-	-		my $m = (stat "$d/$f")[9];
+plugin/helper/lib/watch/rules.pm:1515	S1	project_dirs	code	-d	yes	expr	-		return grep { -d "$_/$sid" } map { "$cd/projects/$_" } watch::io::list_dir("$cd/projects");
+plugin/helper/lib/watch/rules.pm:1530	S1	task_dirs	code	-d	yes	expr	-		if (defined $tp && !ref $tp && $tp =~ m{([^/]+)/\Q$sid\E\.jsonl\z} && -d "$root/$1/$sid/tasks") {
+plugin/helper/lib/watch/rules.pm:1533	S1	task_dirs	code	-d	yes	expr	-		for my $e (watch::io::list_dir($root)) { push @d, "$root/$e/$sid/tasks" if -d "$root/$e/$sid/tasks" }
+plugin/helper/lib/watch/rules.pm:1585	S1	_dir_mb	code	lstat	no	-	W-FS-4		my @st = lstat $p or next;
+plugin/helper/lib/watch/rules.pm:1586	S1	_dir_mb	code	-l	no	_ (from lstat)	W-FS-4		if (-l _) { next }
+plugin/helper/lib/watch/rules.pm:1587	S1	_dir_mb	code	-d	no	_ (from lstat)	-		elsif (-d _) { push @q, $p }
+plugin/helper/lib/watch/status.pm:83	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f")[9];
+plugin/helper/lib/watch/status.pm:87	S1	verdict	code	-d	yes	expr	-		} elsif ($f =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ && -d "$w/$f") {
+plugin/helper/lib/watch/status.pm:89	S1	verdict	code	stat	yes	-	-		my $mt = (stat "$w/$f/compactions.jsonl")[9];
+plugin/helper/lib/watch/status.pm:115	S1	_rollup_rows	code	-f,-l	yes,no	expr,expr	W-FS-4		return () unless -f $p && !-l $p;
+plugin/helper/lib/watch/status.pm:151	S1	stash_lines	code	-d	yes	expr	-		next unless $sid =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ && -d "$w/$sid/pending";
+plugin/helper/lib/watch/status.pm:173	S1	join_conflict_lines	code	-f,-l	yes,no	expr,expr	W-FS-4		return () unless -f $p && !-l $p;
+plugin/helper/lib/watch/status.pm:186	S1	week_counts	code	stat	yes	-	-		my $mt = (stat $p)[9];
+plugin/helper/lib/watch/status.pm:210	S1	superseded_lines	code	stat	yes	-	-		my $mt = (stat $p)[9];
+plugin/helper/lib/watch/status.pm:234	S1	last_row_ts	code	stat	yes	-	-		my $mt = (stat "$ctx->{watch}/$f")[9];
+plugin/helper/lib/watch/status.pm:240	S1	last_row_ts	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
 plugin/helper/lib/watch/supersede.pm:73	S1	_mark	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
 plugin/helper/lib/watch/supersede.pm:90	S1	run	code	-d,-l	yes,no	expr,expr	W-FS-4		return 0 unless defined $w && !ref $w && -d $w && !-l $w;
 plugin/helper/lib/watch/supersede.pm:102	S1	run	code	-l	no	expr	W-FS-4		next if -l $p;
@@ -674,8 +739,8 @@ plugin/helper/lib/watch/supersede.pm:351	S1	_state	code	-l	no	expr	W-FS-4		next 
 plugin/helper/lib/watch/sweep.pm:54	S1	subagent_files	code	-d	yes	expr	-		return () unless -d $dir;
 plugin/helper/lib/watch/sweep.pm:80	S1	scan_file	code	stat	yes	-	-		my @st = stat $path;
 plugin/helper/lib/watch/sweep.pm:81	S1	scan_file	code	-r	yes	_ (from stat)	-		unless (@st && -r _) { $res{unreadable} = 1; return \%res }
-plugin/helper/lib/watch/sweep.pm:535	S1	with_state	code	-f	yes	expr	-		return $fn->(undef) unless defined $main && !ref $main && length $main && -f _off_path($ctx, $main);
+plugin/helper/lib/watch/sweep.pm:544	S1	with_state	code	-f	yes	expr	-		return $fn->(undef) unless defined $main && !ref $main && length $main && -f _off_path($ctx, $main);
 plugin/helper/main.pl:20	S1	-	code	abs_path	resolves	-	W-FS-4		unshift @INC, File::Basename::dirname(Cwd::abs_path(__FILE__)) . '/lib';
 plugin/helper/main.pl:29	S1	-	code	-f,-r,-x	yes,yes,yes	expr,_ (from -f),expr	-		exec('/bin/sh', $launcher, '--fallback-hook', @ARGV) if $launcher =~ m{\A/} && -f $launcher && -r _ && -x '/bin/sh';
 plugin/helper/main.pl:58	S1	-	code	abs_path	resolves	-	W-FS-4		$HELPER_DIR = File::Basename::dirname(Cwd::abs_path(__FILE__));
-plugin/helper/main.pl:198	S1	-	code	-f	yes	expr	-		if (!-f $file) {
+plugin/helper/main.pl:201	S1	-	code	-f	yes	expr	-		if (!-f $file) {

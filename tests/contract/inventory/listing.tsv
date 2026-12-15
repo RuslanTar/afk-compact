@@ -22,13 +22,15 @@
 #   decision  empty: as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 readdir and list_dir_max: 15
+#   S1 readdir and list_dir_max: 17
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\breaddir\b|\blist_dir_max\s*\(' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 15
+# Rows: 17
 site	sub	in	kind	order	decision	code
 plugin/helper/cmd/migrate.pl:77	_walk	code	readdir	sort: `sort grep ... readdir`, byte-wise, before the walk goes on		my @list = sort grep { $_ ne '.' && $_ ne '..' } readdir $dh;
 plugin/helper/lib/plugver.pm:323	_drain_locked	code	list_dir_max	ordered: the prune reads at most _batch() names in the OS order, then sorts those (newest first); under the bound the set is the same on every platform, at the bound which load records this start prunes follows the OS order (a later start reads the rest)		my @n = util::list_dir_max($p, $max);
 plugin/helper/lib/repomode.pm:150	exports	code	list_dir_max	ordered: under the 20,000-entry bound the count of exports is the same on every platform; at the bound the walk stops, and which entries it read (so the count) follows the OS order		my @x = util::list_dir_max($d, $EXPORTS_MAX - $seen);
+plugin/helper/lib/rulingshealth.pm:1095	again	code	readdir	sort: `sort grep ... readdir`, byte-wise, before the delivered marks are read		my @ids = sort grep { !/\A\./ } readdir $dh;
+plugin/helper/lib/rulingspages.pm:944	deadline	code	readdir	set: every temp file of this process the name pattern matches is removed; order cannot show		if (defined $d && opendir(my $dh, $d)) { unlink map { "$d/$_" } grep { /\.tmp-\Q$$\E-[0-9a-f]{4}\z/ } readdir $dh; closedir $dh }
 plugin/helper/lib/skills/util.pm:481	list_dir	code	readdir	sort: list_dir returns `sort @e` (the decoded names sorted by code point; the native helper sorts the same way)		my @e = map { text($_) } grep { $_ ne '.' && $_ ne '..' } readdir $dh;
 plugin/helper/lib/trial.pm:295	transcript_flag	code	list_dir_max	set: a membership test (does any project folder hold <sid>.jsonl); at the 4,096-folder bound which folders were read follows the OS order		for my $d (util::list_dir_max($base, 4096)) { return 1 if -f "$base/$d/$sid.jsonl" }
 plugin/helper/lib/trial.pm:410	old_chain	code	list_dir_max	set: the candidates are sorted by stamp and name before use (old_chain's @s); at the 2,000-entry bound which files were read follows the OS order		for my $f (util::list_dir_max($sd, 2000)) {
@@ -40,4 +42,4 @@ plugin/helper/lib/util.pm:558	list_dir_max	code	readdir	ordered: list_dir_max ke
 plugin/helper/lib/watch/io.pm:241	list_dir	code	readdir	sort: list_dir returns `sort @e`, byte-wise		my @e = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
 plugin/helper/lib/watch/prune.pm:28	_walk	code	readdir	set: _walk sums bytes, takes the newest mtime and collects the files and folders to remove (each folder after its entries); a failure anywhere refuses the whole set		my @e = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
 plugin/helper/lib/watch/prune.pm:50	prune	code	readdir	set: the names are grouped by session id and the groups are taken in `sort keys` order; each group is a set (_walk sums)		my @names = grep { $_ ne '.' && $_ ne '..' } readdir $dh;
-plugin/helper/lib/watch/rules.pm:1567	_dir_mb	code	readdir	set: _dir_mb sums sizes and counts entries against the cap; whether the cap is passed does not depend on the order		for my $e (readdir $dh) {
+plugin/helper/lib/watch/rules.pm:1580	_dir_mb	code	readdir	set: _dir_mb sums sizes and counts entries against the cap; whether the cap is passed does not depend on the order		for my $e (readdir $dh) {
