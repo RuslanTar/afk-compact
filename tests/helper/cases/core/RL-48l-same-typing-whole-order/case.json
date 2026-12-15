@@ -1,0 +1,266 @@
+{
+ "id": "RL-48l",
+ "note": "Invented wording. Verdict 8 rule 4 (P2, P5): a later typing is the same typing only when it is the same whole order, the words and the question they answer. A later answer-like input (an assent, a pick, a short value) moves a row's latest typing, and is covered by it, only when it answers the row's checked question; else it is a new input: counted, never re-timing the row. Only a row the pages show in full as a ruling in force covers an input: an approval row and a row that is no ruling cover nothing. Controls: the same answer to the same question again; the words typed again whole. This case: control FK06: the words typed again whole, covered and re-timed.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the cobalt drive\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the heron notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the slate mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the fennel logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-121212.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 12121212\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=12121212 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the cobalt drive\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the heron notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the slate mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the fennel logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-7: \"never fold the quill branch\" — user, 11111111 2026-10-21 11:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=12121212⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the cobalt drive"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the slate mirror at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the fennel logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "never fold the quill branch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:20:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "never fold the quill branch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:21:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PostCompact counts 0 unfiled owner inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the basalt work.\n⟪$BRAND v1 n=7c7c7c7c s=main⟫\n# BS-1 — basalt work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the cobalt drive\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the heron notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the slate mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the fennel logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-7: \"never fold the quill branch\" — user, 11111111 2026-10-21 11:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=7c7c7c7c⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "control FK06: the words typed again whole, covered and re-timed",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-7: \"never\\ fold\\ the\\ quill\\ branch\" · said 2026-10-21 11:20"
+    ]
+   }
+  }
+ ]
+}

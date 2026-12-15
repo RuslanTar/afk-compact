@@ -1,0 +1,30 @@
+{
+ "id": "RL-08 (design §2.3: a Superseded pair naming an id seen only as a status line with no state word)",
+ "note": "A status-form line with no state word, before any filing of its id, leaves that id no item; a later `Superseded:` pair naming it must be kept as a supersede pair and must not stop the index (it did: the build died, and every page of that compaction was lost). The ruling the pair names as the successor is indexed as usual. Round 5 (P5, nothing silently absent): a U- line with no state word whose id has no filing at all is that id's filing, as filed and not checked, so the pair ends it and the pages name it.",
+ "steps": [
+  {
+   "name": "rulings::build over a status line with no state word, then a Superseded pair for its id",
+   "lib": "rulings_build",
+   "args": {
+    "docs": [
+     {
+      "name": "2026-09-14_10-00-00_7c7c7c7c_ops-9-queue.md",
+      "date": "2026-09-14T10:00:00+03:00",
+      "kind": "handoff",
+      "body": "# OPS-9 — queue\n## User constraints\n- U-5: see the queue notes below\n- U-6: \"keep the queue under 40 jobs\" — scope job queue; user, 7c7c7c7c 2026-09-14 09:50 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-5 by U-6\n## Next steps\n- trim the queue\n"
+     }
+    ],
+    "pins": [
+     {"id": "U-6", "quote": "keep the queue under 40 jobs", "prov": "owner", "at": "2026-09-14T09:50:00+03:00"}
+    ],
+    "rows": [
+     {"id": "U-6", "state": "active", "prov": "owner"},
+     {"id": "U-5", "state": "superseded", "by": "U-6"}
+    ],
+    "supersede": [
+     {"old": "U-5", "by": "U-6"}
+    ]
+   }
+  }
+ ]
+}

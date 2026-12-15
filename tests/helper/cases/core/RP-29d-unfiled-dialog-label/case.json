@@ -1,0 +1,274 @@
+{
+ "id": "RP-29d (verdict 6 rule 6: a dialog label no row files counts)",
+ "note": "Lane B, round 7 (verdict 6 rule 6, P5: the unfiled count misses no owner input): a dialog label no row files counts",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "p-a4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r7b0001",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Which branches may the cleanup job prune?",
+             "header": "Branch",
+             "options": [
+              {
+               "label": "Never prune the cobalt branch",
+               "description": ""
+              },
+              {
+               "label": "Prune it weekly",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "p-u5",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r7b0001",
+          "content": "User has answered your questions: \"Which branches may the cleanup job prune?\"=\"Never prune the cobalt branch\". You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "Which branches may the cleanup job prune?"
+         }
+        ],
+        "answers": {
+         "Which branches may the cleanup job prune?": "Never prune the cobalt branch"
+        }
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sourceToolAssistantUUID": "p-a4"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "p-a5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact: the summary files the three base rulings",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# OPAL — export\n## Resume here (≤5 lines)\nStep 1: `make opal` — for \"run the opal export\"\n## User constraints\n- U-1: \"keep the opal cache cap at 7 GB\" — scope opal cache cap; user, 11111111\n- U-2: \"write the heron notes in plain English\" — scope heron notes; user, 11111111\n- U-3: \"answer the slate testers in Dutch\" — scope slate testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "the check counts 1 unfiled owner input",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"count\":1[,}]",
+    "$WATCH/$SID/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "the next compaction keeps the 0.1.18 words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  }
+ ]
+}

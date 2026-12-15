@@ -4,6 +4,7 @@
   "sections_location": ["### GSD", "### Environment", "### Guards in force", "### Ownership"],
   "sections_subagent": ["## Task as assigned", "## Constraints from the parent", "## Report", "## Done", "## Findings", "## Produced but not yet delivered", "## Own background tasks", "## Next action"],
   "marker_re": "^⟪{{plugin}} v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$",
+  "marker_scopeless_re": "^⟪{{plugin}} v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?⟫$",
   "sentinel_re": "^⟪/{{plugin}} n=([0-9a-f]{8})⟫$",
   "instr_marker_re": "⟪{{plugin}} v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
   "verdicts": ["stale", "scope-leak", "unshaped", "truncated", "ok-trailer", "ok"],

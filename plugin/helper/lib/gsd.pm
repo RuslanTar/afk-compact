@@ -1017,7 +1017,9 @@ sub _row {
         return if $j->{isCompactSummary} || $j->{isVisibleInTranscriptOnly};
         my $tr = (ref $c eq 'ARRAY' && grep { ref $_ eq 'HASH' && ($_->{type} // '') eq 'tool_result' } @$c) ? 1 : 0;
         # Claude Code writes a typed command as the row's whole text, starting with its tags; tags
-        # anywhere else are quoted in a prompt.
+        # anywhere else are quoted in a prompt. (0.1.19, a stated limit: this branch reads the
+        # command by its shape, before the person-input test, so a `/gsd-pause-work` command row
+        # from another sender marks the loop paused: the safe direction, re-entry stops.)
         if ($t =~ m{\A\s*<command-(?:message|name)>} && $t =~ m{<command-name>/?([^<\s]+)</command-name>(?:\s*<command-args>(.*?)</command-args>)?}s) {
             _invoked($st, 'typed', $1, $2, $cwd, $ts, $j->{stackedExpansion} ? 1 : 0);
         } elsif ($tr || $t =~ /\A\s*<(?:local-command-(?:stdout|stderr)|bash-(?:stdout|stderr))>/) {
@@ -1043,8 +1045,9 @@ sub _row {
                 # task notification, a teammate's idle, shutdown or termination notice; no person, no
                 # other session) opens a turn of the loop's while its context holds
                 _opened($st, 'loop', $ts);
-            } elsif ($t =~ /\A\s*Another Claude session sent a message/) {
-                # a teammate's or an agent's message that names no background work of the loop's
+            } elsif ($t =~ /\A\s*(?:Another Claude session sent a message|Here is a note offered by a side agent:)/) {
+                # a teammate's or an agent's message that names no background work of the loop's,
+                # or a side agent's note (stamped origin human, never a person's: person_input)
                 _opened($st, 'stop', $ts, "another session's message");
             } else {
                 _opened($st, 'stop', $ts, 'a message');
@@ -1415,25 +1418,24 @@ sub _nudge {
     return undef;
 }
 
-# Whether a user row (not meta, no command) is a prompt a person wrote: Claude Code marks it
-# origin human; a row without an origin (older versions) counts unless it is a teammate message,
-# an interruption mark or a tagged notice. Task notifications, tool results, stacked commands and
-# this plugin's own submitted notes (the auto-continue note, a handoff turn's prompt: `Note from
-# the user's <plugin> plugin: …`, whatever origin they carry) never count. A prompt with no text
-# (att: it holds an image or a document; an SDK or bridge client sends one without a text block)
-# counts when its origin is human, or with no origin when it holds one.
+# Whether a user row (not meta, no command) or a queued prompt's attachment row is a prompt a
+# person wrote: the one person-input test, transcript::person_input (a person's origin kind; a
+# row without an origin counts unless it opens with a tag other than Claude Code's own
+# owner-input tags; never another session's message or notice, a side agent's note, a
+# notification, an interruption mark or a row with an SDK marker, whatever its origin).
+# Stacked commands and this plugin's own submitted notes (the auto-continue note, a handoff
+# turn's prompt: `Note from the user's <plugin> plugin: …`, whatever origin they carry) never
+# count. A prompt with no text (att: it holds an image or a document; a bridge client sends one
+# without a text block) counts when its origin is a person's, or with no origin when it holds one.
 sub _human {
     my ($j, $t, $att) = @_;
     return 0 if $j->{stackedExpansion} || $j->{isCompactSummary};
-    if (!defined $t || $t !~ /\S/) {
-        return (ref $j->{origin} eq 'HASH' ? ($j->{origin}{kind} // '') eq 'human' : !defined $j->{origin} && $att) ? 1 : 0;
-    }
     my $b = eval { ctx::brand() } // '';
-    return 0 if $b ne '' && $t =~ /\A\s*(?:Note from the user's|The) \Q$b\E plugin(?: sent a message)?: /;
-    return (($j->{origin}{kind} // '') eq 'human' ? 1 : 0) if ref $j->{origin} eq 'HASH';
-    return 0 if defined $j->{origin};
-    return 0 if $t =~ /\A\s*(?:<|\[Request interrupted|Another Claude session sent a message)/;
-    return 1;
+    return 0 if defined $t && $b ne '' && $t =~ /\A\s*(?:Note from the user's|The) \Q$b\E plugin(?: sent a message)?: /;
+    my $k = transcript::person_input($j);
+    return 0 unless defined $k;
+    return 1 if defined $t && $t =~ /\S/;
+    return ($k ne 'none' || $att) ? 1 : 0;
 }
 
 # A queued_command attachment on a main row (j): what Claude Code delivers inside the running turn,
@@ -1454,7 +1456,7 @@ sub _queued {
     delete $st->{ntfhit};
     return _kill($st->{drv}, 'its background agents were stopped by the user', $ts) if _agents_stopped($t);
     my $ntf = (($a->{commandMode} // '') eq 'task-notification' || $t =~ /\A\s*<task-notification>/) ? 1 : 0;
-    if (!$ntf && _human({ (exists $a->{origin} ? (origin => $a->{origin}) : ()) }, $t, _att($a->{prompt}))) {
+    if (!$ntf && _human($j, $t, _att($a->{prompt}))) {
         _prompt($st, $ts, 'a prompt typed mid-turn', 1);
         _prose_pause($st, $t, $ts);
         return;
@@ -1463,7 +1465,8 @@ sub _queued {
     my $mine = delete $st->{ntfhit};
     $mine ||= _own_sender($st, @{ $a->{origin} }{qw(senderTaskId from)}) if ref $a->{origin} eq 'HASH';
     return if $ntf || $mine || _team_notice($t) || _note($t);
-    my $peer = ($t =~ /<(?:agent|teammate|cross-session)-message\b/ || (ref $a->{origin} eq 'HASH' && ($a->{origin}{kind} // '') eq 'peer')) ? 1 : 0;
+    my $peer = ($t =~ /<(?:agent|teammate|cross-session)-message\b|\A\s*(?:Here is a note offered by a side agent:|Another Claude session sent a message)/
+                || grep { ref $_->{origin} eq 'HASH' && ($_->{origin}{kind} // '') eq 'peer' } $a, $j) ? 1 : 0;
     _kill($st->{drv}, $peer ? "another session's message" : 'a queued message', $ts);
 }
 

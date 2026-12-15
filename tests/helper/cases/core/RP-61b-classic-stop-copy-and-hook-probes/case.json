@@ -1,0 +1,340 @@
+{
+ "id": "RP-61b",
+ "note": "Round 12 (RDC11-04, the root's ruling): a main summary the PostCompact check noted is one document whether its stash is pending or the classic copy a Stop saves from it holds it, so that copy leaves the count fresh; any other saved document still makes it stale. Control (passes before the rule too): classic path: a handoff saved after the Stop still makes the count stale (none)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the nightly thumbnail cap at 46 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "never run the thumbnail job during the backup window"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1: PreCompact (classic fallback)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: SessionStart before PostCompact, the resume block",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 1 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 3 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# THB-4 — nightly thumbnails\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly thumbnail cap at 46 GB\" — scope nightly thumbnail cap; user, $SID8 2026-10-21 09:00 +0300\n- U-3: \"never run the thumbnail job during the backup window\" — scope thumbnail timing; user, $SID8 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make thumbs` — todo\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: boundary row",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "s-1",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "summary 1"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: prompt",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on with the thumbnails"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the nightly thumbnail cap at 46 GB\"",
+     "a summary line never overrides a checked ruling"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_pages_refresh",
+      "count": 1
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "CM1": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   }
+  },
+  {
+   "name": "C1: Claude Code records the carried page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "atp-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$CM1\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:00+03:00",
+       "uuid": "a-c1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Thumbnails started."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:33:00+03:00"
+  },
+  {
+   "name": "a handoff saved after the Stop",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/2026-10-21_09-38-00_11111111_later.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 5c5c5c5c\ndate: 2026-10-21T09:38:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=5c5c5c5c s=main⟫\n# QV-1 — quince work\n## Resume here (≤5 lines)\nStep 1: `make quince` — for \"run the quince batch\"\n## User constraints\n- U-1: \"keep the nightly thumbnail cap at 46 GB\" — user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next quince batch\n⟪/$BRAND n=5c5c5c5c⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "a handoff saved after the check: the count reads as not checked",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^none$"
+    ]
+   },
+   "now": "2026-10-21T09:40:00+03:00"
+  }
+ ]
+}

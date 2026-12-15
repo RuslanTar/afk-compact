@@ -1,0 +1,216 @@
+{
+ "id": "RL-74n",
+ "note": "Invented wording. Round 12 lane A self-attack set 2 against the readings this lane changed (verdict 11 rule 1: no word is set aside, only a list marker, enclosing quote marks and >; rule 2: a pasted or quoted typing moves no said; the assistant-turn readers pair fences as Markdown), both directions. This case: A214 WHOLE.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"purge the plover cache\" — user, 11111111 2026-10-21 11:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "Please, please purge the plover cache."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "page 1: WHOLE",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-5: [^\\n]*model\\ says:\\ \"purge\\ the\\ plover\\ cache\""
+    ],
+    "stdout_lacks": [
+     "^- U\\-5: \"purge\\ the\\ plover\\ cache\" · said"
+    ]
+   }
+  }
+ ]
+}

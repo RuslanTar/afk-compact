@@ -1,0 +1,155 @@
+{
+ "id": "RL-07 (design §2.3, §2.4: the quote check, provenance pins, no ruling text in plugin state)",
+ "note": "`rulings check` reads the transcript once: a whole message, line or sentence of the owner's own typing is owner typed (U-31, U-32), a whole dialog answer is a dialog answer (U-33), a relay is relayed (U-34, the person-input test), words inside a sentence of his pin that whole sentence, shown as the words of record with the filed words in the model note (U-46, verdict 8 rule 1; `--transcript` reads the sentence back), else not found (U-47); the pins hold ids, quote hashes, provenance and times, never the words, and neither does the cache; a second check finds nothing to do; `rulings show` prints each row's provenance; `ledger show` is its alias (Round 4) U-31's `answer to` question is the assistant's question it followed (checked), and its pinned time, not its stamp, is shown.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-7-nightly-export.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\nsession_id: $SID\nactor: main\ndate: 2026-10-21T10:00:00+03:00\n---\n# OPS-7 — nightly export\n## User constraints\n- U-31: \"3. cut it to 10\" (answer to \"Keep the upload cap at 50 GB, or cut it to about 10 GB?\") — scope nightly export upload cap; user, $SID8 2026-10-21 09:40 +0300\n- U-32: \"never delete the vendor folder\" — scope vendor folder; user, $SID8\n- U-33: \"keep 45 min\" — scope retry window; user, $SID8\n- U-34: \"the vendor says: cap uploads at 80 GB\" — scope upload cap; peer session message\n- U-46: \"keep uploads small\" — scope uploads; user, $SID8\n- U-47: \"archive the March reports\" — scope reports; user, $SID8\n## Decisions and do-not-re-raise\n- D-5: one worker — because of U-32 (user)\n## Next steps\n- run the export\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:38:30+03:00\", \"uuid\": \"a-0\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The upload is slow. Keep the upload cap at 50 GB, or cut it to about 10 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. cut it to 10\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:41:00+03:00\", \"uuid\": \"u-2\", \"origin\": {\"kind\": \"peer\"}, \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: cap uploads at 80 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Two things. Never delete the vendor folder. Also keep it tidy.\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please keep uploads small and cheap\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"tu-1\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Retry window?\", \"options\": [{\"label\": \"keep 45 min\"}, {\"label\": \"cut to 30 min\"}]}]}}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-5\", \"sourceToolAssistantUUID\": \"a-1\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"tu-1\", \"content\": \"User has answered your questions: \\\"Retry window?\\\"=\\\"keep 45 min\\\". You can now continue.\"}]}, \"toolUseResult\": {\"answers\": {\"Retry window?\": \"keep 45 min\"}}}\n"
+    }
+   ]
+  },
+  {
+   "name": "before the check every quoted row is unchecked",
+   "argv": [
+    "rulings",
+    "index",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "built",
+     "rows": 7,
+     "unchecked": 6,
+     "owner": 0
+    }
+   }
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "checked_checked": 6,
+     "checked_owner": 3,
+     "checked_dialog": 1,
+     "checked_relayed": 1,
+     "checked_fragment": 0,
+     "checked_not_found": 1,
+     "owner": 3,
+     "dialog": 1,
+     "unchecked": 0
+    },
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pins.json",
+      "mode": "0600",
+      "has": [
+       "\"prov\":\"owner\"",
+       "\"q\":\"[0-9a-f]{16}\""
+      ],
+      "lacks": [
+       "vendor folder",
+       "cut it to 10",
+       "keep 45 min",
+       "uploads small"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "mode": "0600",
+      "lacks": [
+       "vendor folder",
+       "cut it to 10",
+       "keep 45 min",
+       "uploads small"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a second check has nothing to do",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "checked_checked": 0,
+     "owner": 3
+    }
+   }
+  },
+  {
+   "name": "the rows with their provenance",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-31",
+    "U-32",
+    "U-33",
+    "U-34",
+    "U-46",
+    "U-47",
+    "D-5",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-31: \"3. cut it to 10\" (answer to \"Keep the upload cap at 50 GB, or cut it to about 10 GB?\")\n  · said 2026-10-21 09:39 · owner typed · model says: scope nightly export upload cap; user, $SID8 2026-10-21 09:40 +0300; unverified\n- U-32: \"Two things. Never delete the vendor folder. Also keep it tidy.\"\n  · said 2026-10-21 09:42 · owner typed · model says: \"never delete the vendor folder\" — scope vendor folder; unverified\n- U-33: \"keep 45 min\"\n  · said 2026-10-21 09:45 · dialog answer · model says: scope retry window; unverified\n- U-34: \"the vendor says: cap uploads at 80 GB\" — scope upload cap; peer session message\n  · relayed\n- U-46: \"please keep uploads small and cheap\"\n  · said 2026-10-21 09:43 · owner typed · model says: \"keep uploads small\" — scope uploads; unverified\n- U-47: \"archive the March reports\" — scope reports; user, $SID8\n  · not found in the transcript\n- D-5: one worker — because of U-32 (user)\n"
+   }
+  },
+  {
+   "name": "the command's own name in its usage",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 64,
+    "stderr": "^usage: rulings show <ids>"
+   }
+  }
+ ]
+}

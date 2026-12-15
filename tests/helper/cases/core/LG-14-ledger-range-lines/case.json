@@ -1,0 +1,178 @@
+{
+ "id": "LG-14 (rulings design §10, T3: id ranges and pointer lines hold none of their ids)",
+ "note": "ledger::line_ids, which the copies' carry and the watcher's carried-line reader share: `to`, `through` and an en dash between two ids of one kind are a range like `..` and `…`, and a range holds none of its ids (on 0.1.17 `U-1 to U-16` held U-1 and U-16, so the carry skipped both ends); an id-led line whose rest is a pointer (`unchanged`, `full text in`, `see handoff`) holds none of its ids, a single id too; a line that only says `unchanged` inside a quote or a because-clause stays an entry; ids of two kinds joined by `to` stay a list; `D-3 to 5 retries` and `D-3 – 5 retries` are no range; a Superseded line names each id of a `to` or en-dash range before its `by`",
+ "steps": [
+  {
+   "name": "ledger::line_ids over fixed lines",
+   "lib": "ledger_line_ids",
+   "args": {
+    "rows": [
+     {
+      "line": "- U-1 to U-9, U-11 to U-14, U-63 to U-71, U-73: unchanged; full text in the handoff.",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-63 through U-71 each unchanged; full text in the handoff",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-63..U-71: unchanged; full text in the handoff",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-63–U-71: unchanged; full text in the handoff",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-63…U-71: unchanged",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-6–7: unchanged",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- X-1 through X-4, X-9: unchanged; full text in the handoff",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-77: unchanged; see handoff",
+      "ids": [],
+      "kind": null
+     },
+     {
+      "line": "- U-77: \"3. cut to 15\" — scope the nightly export's upload cap is 15 GB; user, 1b2c3d4e",
+      "ids": [
+       "U-77"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- U-1 to U-3, U-9: kept",
+      "ids": [
+       "U-9"
+      ],
+      "kind": "entry",
+      "defines": 0
+     },
+     {
+      "line": "- U-1 to D-3: kept",
+      "ids": [
+       "U-1",
+       "D-3"
+      ],
+      "kind": "entry",
+      "defines": 0
+     },
+     {
+      "line": "- D-3 to 5 retries — because the gateway caps at 5 (user)",
+      "ids": [
+       "D-3"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- D-3 – 5 retries — because the gateway caps at 5 (user)",
+      "ids": [
+       "D-3"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- D-3: keep the schema unchanged — because the clients pin it (user)",
+      "ids": [
+       "D-3"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- U-5: \"keep the API unchanged\" — scope API; user, 1b2c3d4e",
+      "ids": [
+       "U-5"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- U-4: ask \"freeze the API\" — status open; full text in the handoff",
+      "ids": [
+       "U-4"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- U-17: done",
+      "ids": [
+       "U-17"
+      ],
+      "kind": "entry",
+      "defines": 1
+     },
+     {
+      "line": "- U-2, U-3: done",
+      "ids": [
+       "U-2",
+       "U-3"
+      ],
+      "kind": "entry",
+      "defines": 0
+     },
+     {
+      "line": "- Superseded: D-1 to D-3 by D-4 (2026-10-21 14:00 +0300)",
+      "ids": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ],
+      "kind": "superseded",
+      "retired": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ]
+     },
+     {
+      "line": "- Superseded: D-1–D-3 by D-4 (2026-10-21 14:00 +0300)",
+      "ids": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ],
+      "kind": "superseded",
+      "retired": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ]
+     },
+     {
+      "line": "- Superseded: D-1..D-3 by D-4 (2026-10-21 14:00 +0300)",
+      "ids": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ],
+      "kind": "superseded",
+      "retired": [
+       "D-1",
+       "D-2",
+       "D-3"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

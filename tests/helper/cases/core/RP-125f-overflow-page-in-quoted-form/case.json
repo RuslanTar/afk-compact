@@ -1,0 +1,2060 @@
+{
+ "id": "RP-125f",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 2, P1): page room goes to the owner's words first: when an owner ruling that has a quoted form would be left only counted while the overflow page holds rows in full, every row that reaches the overflow page takes its quoted form (by the budget alone), owner rulings first, done-noted ones after them, rows filed by the model last; the render that leaves fewer owner rulings only counted is kept. lane B's round-18 rule-2's P08 case, count 0. Gate (fails at 92e5f360): control: 60 rulings with notes (they fit before the overflow page fills)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 31313131\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=31313131 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=31313131⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-424242.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 42424242\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=42424242 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"cap the tern shard 0 at 3 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"cap the tern shard 1 at 4 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:01 +0300\n- U-7: \"cap the tern shard 2 at 5 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:02 +0300\n- U-8: \"cap the tern shard 3 at 6 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:03 +0300\n- U-9: \"cap the tern shard 4 at 7 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:04 +0300\n- U-10: \"cap the tern shard 5 at 8 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:05 +0300\n- U-11: \"cap the tern shard 6 at 9 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:06 +0300\n- U-12: \"cap the tern shard 7 at 10 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:07 +0300\n- U-13: \"cap the tern shard 8 at 11 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:08 +0300\n- U-14: \"cap the tern shard 9 at 12 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:09 +0300\n- U-15: \"cap the tern shard 10 at 13 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:10 +0300\n- U-16: \"cap the tern shard 11 at 14 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:11 +0300\n- U-17: \"cap the tern shard 12 at 15 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:12 +0300\n- U-18: \"cap the tern shard 13 at 16 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:13 +0300\n- U-19: \"cap the tern shard 14 at 17 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:14 +0300\n- U-20: \"cap the tern shard 15 at 18 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:15 +0300\n- U-21: \"cap the tern shard 16 at 19 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:16 +0300\n- U-22: \"cap the tern shard 17 at 20 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:17 +0300\n- U-23: \"cap the tern shard 18 at 21 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:18 +0300\n- U-24: \"cap the tern shard 19 at 22 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:19 +0300\n- U-25: \"cap the tern shard 20 at 23 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:20 +0300\n- U-26: \"cap the tern shard 21 at 24 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:21 +0300\n- U-27: \"cap the tern shard 22 at 25 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:22 +0300\n- U-28: \"cap the tern shard 23 at 26 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:23 +0300\n- U-29: \"cap the tern shard 24 at 27 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:24 +0300\n- U-30: \"cap the tern shard 25 at 28 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:25 +0300\n- U-31: \"cap the tern shard 26 at 29 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:26 +0300\n- U-32: \"cap the tern shard 27 at 30 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:27 +0300\n- U-33: \"cap the tern shard 28 at 31 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:28 +0300\n- U-34: \"cap the tern shard 29 at 32 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:29 +0300\n- U-35: \"cap the tern shard 30 at 33 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:30 +0300\n- U-36: \"cap the tern shard 31 at 34 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:31 +0300\n- U-37: \"cap the tern shard 32 at 35 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:32 +0300\n- U-38: \"cap the tern shard 33 at 36 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:33 +0300\n- U-39: \"cap the tern shard 34 at 37 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:34 +0300\n- U-40: \"cap the tern shard 35 at 38 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:35 +0300\n- U-41: \"cap the tern shard 36 at 39 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:36 +0300\n- U-42: \"cap the tern shard 37 at 40 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:37 +0300\n- U-43: \"cap the tern shard 38 at 41 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:38 +0300\n- U-44: \"cap the tern shard 39 at 42 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:39 +0300\n- U-45: \"cap the tern shard 40 at 43 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:40 +0300\n- U-46: \"cap the tern shard 41 at 44 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:41 +0300\n- U-47: \"cap the tern shard 42 at 45 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:42 +0300\n- U-48: \"cap the tern shard 43 at 46 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:43 +0300\n- U-49: \"cap the tern shard 44 at 47 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:44 +0300\n- U-50: \"cap the tern shard 45 at 48 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:45 +0300\n- U-51: \"cap the tern shard 46 at 49 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:46 +0300\n- U-52: \"cap the tern shard 47 at 50 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:47 +0300\n- U-53: \"cap the tern shard 48 at 51 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:48 +0300\n- U-54: \"cap the tern shard 49 at 52 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:49 +0300\n- U-55: \"cap the tern shard 50 at 53 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:50 +0300\n- U-56: \"cap the tern shard 51 at 54 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:51 +0300\n- U-57: \"cap the tern shard 52 at 55 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:52 +0300\n- U-58: \"cap the tern shard 53 at 56 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:53 +0300\n- U-59: \"cap the tern shard 54 at 57 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:54 +0300\n- U-60: \"cap the tern shard 55 at 58 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:55 +0300\n- U-61: \"cap the tern shard 56 at 59 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:56 +0300\n- U-62: \"cap the tern shard 57 at 60 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:57 +0300\n- U-63: \"cap the tern shard 58 at 61 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:58 +0300\n- U-64: \"cap the tern shard 59 at 62 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:59 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=42424242⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "write the bramble notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 0 at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 1 at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 2 at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:30+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:00+03:00",
+       "uuid": "u-15",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 3 at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:30+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:00+03:00",
+       "uuid": "u-17",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 4 at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:30+03:00",
+       "uuid": "a-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:00+03:00",
+       "uuid": "u-19",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 5 at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:30+03:00",
+       "uuid": "a-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:00+03:00",
+       "uuid": "u-21",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 6 at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:30+03:00",
+       "uuid": "a-22",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:00+03:00",
+       "uuid": "u-23",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 7 at 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:30+03:00",
+       "uuid": "a-24",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:00+03:00",
+       "uuid": "u-25",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 8 at 11 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:30+03:00",
+       "uuid": "a-26",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:00+03:00",
+       "uuid": "u-27",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 9 at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:30+03:00",
+       "uuid": "a-28",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-29",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 10 at 13 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:30+03:00",
+       "uuid": "a-30",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "u-31",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 11 at 14 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:30+03:00",
+       "uuid": "a-32",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-33",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 12 at 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:30+03:00",
+       "uuid": "a-34",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:00+03:00",
+       "uuid": "u-35",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 13 at 16 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:30+03:00",
+       "uuid": "a-36",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-37",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 14 at 17 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:30+03:00",
+       "uuid": "a-38",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:00+03:00",
+       "uuid": "u-39",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 15 at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:30+03:00",
+       "uuid": "a-40",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:00+03:00",
+       "uuid": "u-41",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 16 at 19 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:30+03:00",
+       "uuid": "a-42",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:00+03:00",
+       "uuid": "u-43",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 17 at 20 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:30+03:00",
+       "uuid": "a-44",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:00+03:00",
+       "uuid": "u-45",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 18 at 21 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:30+03:00",
+       "uuid": "a-46",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:00+03:00",
+       "uuid": "u-47",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 19 at 22 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:30+03:00",
+       "uuid": "a-48",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-49",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 20 at 23 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:30+03:00",
+       "uuid": "a-50",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "u-51",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 21 at 24 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:30+03:00",
+       "uuid": "a-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:00+03:00",
+       "uuid": "u-53",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 22 at 25 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:30+03:00",
+       "uuid": "a-54",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:00+03:00",
+       "uuid": "u-55",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 23 at 26 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:30+03:00",
+       "uuid": "a-56",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:00+03:00",
+       "uuid": "u-57",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 24 at 27 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:30+03:00",
+       "uuid": "a-58",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:00+03:00",
+       "uuid": "u-59",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 25 at 28 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:30+03:00",
+       "uuid": "a-60",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:00+03:00",
+       "uuid": "u-61",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 26 at 29 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:30+03:00",
+       "uuid": "a-62",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:00+03:00",
+       "uuid": "u-63",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 27 at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:30+03:00",
+       "uuid": "a-64",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:00+03:00",
+       "uuid": "u-65",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 28 at 31 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:30+03:00",
+       "uuid": "a-66",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:29:00+03:00",
+       "uuid": "u-67",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 29 at 32 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:29:30+03:00",
+       "uuid": "a-68",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "u-69",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 30 at 33 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:30+03:00",
+       "uuid": "a-70",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:00+03:00",
+       "uuid": "u-71",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 31 at 34 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:30+03:00",
+       "uuid": "a-72",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:32:00+03:00",
+       "uuid": "u-73",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 32 at 35 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:32:30+03:00",
+       "uuid": "a-74",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:00+03:00",
+       "uuid": "u-75",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 33 at 36 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:30+03:00",
+       "uuid": "a-76",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:34:00+03:00",
+       "uuid": "u-77",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 34 at 37 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:34:30+03:00",
+       "uuid": "a-78",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:00+03:00",
+       "uuid": "u-79",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 35 at 38 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:30+03:00",
+       "uuid": "a-80",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:36:00+03:00",
+       "uuid": "u-81",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 36 at 39 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:36:30+03:00",
+       "uuid": "a-82",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:37:00+03:00",
+       "uuid": "u-83",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 37 at 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:37:30+03:00",
+       "uuid": "a-84",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:38:00+03:00",
+       "uuid": "u-85",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 38 at 41 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:38:30+03:00",
+       "uuid": "a-86",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:39:00+03:00",
+       "uuid": "u-87",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 39 at 42 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:39:30+03:00",
+       "uuid": "a-88",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "u-89",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 40 at 43 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:30+03:00",
+       "uuid": "a-90",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-91",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 41 at 44 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:30+03:00",
+       "uuid": "a-92",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-93",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 42 at 45 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:42:30+03:00",
+       "uuid": "a-94",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-95",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 43 at 46 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:43:30+03:00",
+       "uuid": "a-96",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-97",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 44 at 47 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:44:30+03:00",
+       "uuid": "a-98",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:45:00+03:00",
+       "uuid": "u-99",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 45 at 48 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:45:30+03:00",
+       "uuid": "a-100",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:46:00+03:00",
+       "uuid": "u-101",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 46 at 49 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:46:30+03:00",
+       "uuid": "a-102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:47:00+03:00",
+       "uuid": "u-103",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 47 at 50 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:47:30+03:00",
+       "uuid": "a-104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:48:00+03:00",
+       "uuid": "u-105",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 48 at 51 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:48:30+03:00",
+       "uuid": "a-106",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:49:00+03:00",
+       "uuid": "u-107",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 49 at 52 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:49:30+03:00",
+       "uuid": "a-108",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:50:00+03:00",
+       "uuid": "u-109",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 50 at 53 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:50:30+03:00",
+       "uuid": "a-110",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:51:00+03:00",
+       "uuid": "u-111",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 51 at 54 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:51:30+03:00",
+       "uuid": "a-112",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:52:00+03:00",
+       "uuid": "u-113",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 52 at 55 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:52:30+03:00",
+       "uuid": "a-114",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:53:00+03:00",
+       "uuid": "u-115",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 53 at 56 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:53:30+03:00",
+       "uuid": "a-116",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:54:00+03:00",
+       "uuid": "u-117",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 54 at 57 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:54:30+03:00",
+       "uuid": "a-118",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:55:00+03:00",
+       "uuid": "u-119",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 55 at 58 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:55:30+03:00",
+       "uuid": "a-120",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:56:00+03:00",
+       "uuid": "u-121",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 56 at 59 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:56:30+03:00",
+       "uuid": "a-122",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:57:00+03:00",
+       "uuid": "u-123",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 57 at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:57:30+03:00",
+       "uuid": "a-124",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:58:00+03:00",
+       "uuid": "u-125",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 58 at 61 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:58:30+03:00",
+       "uuid": "a-126",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:59:00+03:00",
+       "uuid": "u-127",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shard 59 at 62 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:59:30+03:00",
+       "uuid": "a-128",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-64: \"cap the tern shard 59 at 62 GB\" · said 2026\\-10\\-21 10:59 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-63: \"cap the tern shard 58 at 61 GB\" · said 2026\\-10\\-21 10:58 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-62: \"cap the tern shard 57 at 60 GB\" · said 2026\\-10\\-21 10:57 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-61: \"cap the tern shard 56 at 59 GB\" · said 2026\\-10\\-21 10:56 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-60: \"cap the tern shard 55 at 58 GB\" · said 2026\\-10\\-21 10:55 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-59: \"cap the tern shard 54 at 57 GB\" · said 2026\\-10\\-21 10:54 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-58: \"cap the tern shard 53 at 56 GB\" · said 2026\\-10\\-21 10:53 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-57: \"cap the tern shard 52 at 55 GB\" · said 2026\\-10\\-21 10:52 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-56: \"cap the tern shard 51 at 54 GB\" · said 2026\\-10\\-21 10:51 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-55: \"cap the tern shard 50 at 53 GB\" · said 2026\\-10\\-21 10:50 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-54: \"cap the tern shard 49 at 52 GB\" · said 2026\\-10\\-21 10:49 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-53: \"cap the tern shard 48 at 51 GB\" · said 2026\\-10\\-21 10:48 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-52: \"cap the tern shard 47 at 50 GB\" · said 2026\\-10\\-21 10:47 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$"
+    ]
+   }
+  },
+  {
+   "name": "the placement",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-1\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-2\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-3\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-4\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-5\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-6\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-7\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-8\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-9\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-10\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-11\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-12\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-13\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-14\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-15\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-16\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-17\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-18\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-19\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-20\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-21\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-22\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-23\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-24\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-25\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-26\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-27\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-28\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-29\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-30\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-31\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-32\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-33\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-34\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-35\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-36\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-37\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-38\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-39\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-40\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-41\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-42\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-43\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-44\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-45\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-46\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-47\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-48\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-49\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-50\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-51\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-52\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-53\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-54\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-55\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-56\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-57\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-58\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-59\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-60\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-61\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-62\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-63\"",
+     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-64\""
+    ]
+   }
+  },
+  {
+   "name": "the page 2",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "2"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-51: \"cap the tern shard 46 at 49 GB\" · said 2026\\-10\\-21 10:46 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-50: \"cap the tern shard 45 at 48 GB\" · said 2026\\-10\\-21 10:45 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-49: \"cap the tern shard 44 at 47 GB\" · said 2026\\-10\\-21 10:44 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-48: \"cap the tern shard 43 at 46 GB\" · said 2026\\-10\\-21 10:43 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-47: \"cap the tern shard 42 at 45 GB\" · said 2026\\-10\\-21 10:42 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-46: \"cap the tern shard 41 at 44 GB\" · said 2026\\-10\\-21 10:41 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-45: \"cap the tern shard 40 at 43 GB\" · said 2026\\-10\\-21 10:40 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-44: \"cap the tern shard 39 at 42 GB\" · said 2026\\-10\\-21 10:39 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-43: \"cap the tern shard 38 at 41 GB\" · said 2026\\-10\\-21 10:38 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-42: \"cap the tern shard 37 at 40 GB\" · said 2026\\-10\\-21 10:37 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-41: \"cap the tern shard 36 at 39 GB\" · said 2026\\-10\\-21 10:36 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-40: \"cap the tern shard 35 at 38 GB\" · said 2026\\-10\\-21 10:35 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-39: \"cap the tern shard 34 at 37 GB\" · said 2026\\-10\\-21 10:34 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$",
+     "^\\- U\\-38: \"cap the tern shard 33 at 36 GB\" · said 2026\\-10\\-21 10:33 · model says: \"…\" \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first\\) \\(model note: the… \\(cut by the plugin at 500 characters\\); unverified$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the juniper work.\n⟪$BRAND v1 n=18181818 s=main⟫\n# PD-1 — juniper work\n## Resume here (≤5 lines)\nStep 1: `make juniper` — for \"run the juniper batch\"\n## User constraints\n- U-1: \"keep 30 GB free on the juniper volume\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the bramble notes in short lines\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the osprey mirror at 6 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marten logs\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"cap the tern shard 0 at 3 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"cap the tern shard 1 at 4 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:01 +0300\n- U-7: \"cap the tern shard 2 at 5 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:02 +0300\n- U-8: \"cap the tern shard 3 at 6 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:03 +0300\n- U-9: \"cap the tern shard 4 at 7 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:04 +0300\n- U-10: \"cap the tern shard 5 at 8 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:05 +0300\n- U-11: \"cap the tern shard 6 at 9 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:06 +0300\n- U-12: \"cap the tern shard 7 at 10 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:07 +0300\n- U-13: \"cap the tern shard 8 at 11 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:08 +0300\n- U-14: \"cap the tern shard 9 at 12 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:09 +0300\n- U-15: \"cap the tern shard 10 at 13 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:10 +0300\n- U-16: \"cap the tern shard 11 at 14 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:11 +0300\n- U-17: \"cap the tern shard 12 at 15 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:12 +0300\n- U-18: \"cap the tern shard 13 at 16 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:13 +0300\n- U-19: \"cap the tern shard 14 at 17 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:14 +0300\n- U-20: \"cap the tern shard 15 at 18 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:15 +0300\n- U-21: \"cap the tern shard 16 at 19 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:16 +0300\n- U-22: \"cap the tern shard 17 at 20 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:17 +0300\n- U-23: \"cap the tern shard 18 at 21 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:18 +0300\n- U-24: \"cap the tern shard 19 at 22 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:19 +0300\n- U-25: \"cap the tern shard 20 at 23 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:20 +0300\n- U-26: \"cap the tern shard 21 at 24 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:21 +0300\n- U-27: \"cap the tern shard 22 at 25 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:22 +0300\n- U-28: \"cap the tern shard 23 at 26 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:23 +0300\n- U-29: \"cap the tern shard 24 at 27 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:24 +0300\n- U-30: \"cap the tern shard 25 at 28 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:25 +0300\n- U-31: \"cap the tern shard 26 at 29 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:26 +0300\n- U-32: \"cap the tern shard 27 at 30 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:27 +0300\n- U-33: \"cap the tern shard 28 at 31 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:28 +0300\n- U-34: \"cap the tern shard 29 at 32 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:29 +0300\n- U-35: \"cap the tern shard 30 at 33 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:30 +0300\n- U-36: \"cap the tern shard 31 at 34 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:31 +0300\n- U-37: \"cap the tern shard 32 at 35 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:32 +0300\n- U-38: \"cap the tern shard 33 at 36 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:33 +0300\n- U-39: \"cap the tern shard 34 at 37 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:34 +0300\n- U-40: \"cap the tern shard 35 at 38 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:35 +0300\n- U-41: \"cap the tern shard 36 at 39 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:36 +0300\n- U-42: \"cap the tern shard 37 at 40 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:37 +0300\n- U-43: \"cap the tern shard 38 at 41 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:38 +0300\n- U-44: \"cap the tern shard 39 at 42 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:39 +0300\n- U-45: \"cap the tern shard 40 at 43 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:40 +0300\n- U-46: \"cap the tern shard 41 at 44 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:41 +0300\n- U-47: \"cap the tern shard 42 at 45 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:42 +0300\n- U-48: \"cap the tern shard 43 at 46 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:43 +0300\n- U-49: \"cap the tern shard 44 at 47 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:44 +0300\n- U-50: \"cap the tern shard 45 at 48 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:45 +0300\n- U-51: \"cap the tern shard 46 at 49 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:46 +0300\n- U-52: \"cap the tern shard 47 at 50 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:47 +0300\n- U-53: \"cap the tern shard 48 at 51 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:48 +0300\n- U-54: \"cap the tern shard 49 at 52 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:49 +0300\n- U-55: \"cap the tern shard 50 at 53 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:50 +0300\n- U-56: \"cap the tern shard 51 at 54 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:51 +0300\n- U-57: \"cap the tern shard 52 at 55 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:52 +0300\n- U-58: \"cap the tern shard 53 at 56 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:53 +0300\n- U-59: \"cap the tern shard 54 at 57 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:54 +0300\n- U-60: \"cap the tern shard 55 at 58 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:55 +0300\n- U-61: \"cap the tern shard 56 at 59 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:56 +0300\n- U-62: \"cap the tern shard 57 at 60 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:57 +0300\n- U-63: \"cap the tern shard 58 at 61 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:58 +0300\n- U-64: \"cap the tern shard 59 at 62 GB\" (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) (model note: the owner may drop this after the plover rebuild; ask in the wagtail thread first) — user, 11111111 2026-10-21 10:59 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next juniper batch\n⟪/$BRAND n=18181818⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

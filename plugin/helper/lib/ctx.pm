@@ -49,6 +49,14 @@ sub store_word {
 # the user: the absolute launcher path, quoted; undef when no quoting can
 # hold it.
 sub store_cmd { return store_word(launcher()) }
+# store_chars() -> store_cmd() as characters (verdict 4 rule 11, R4D-03): the path is the file
+# system's UTF-8 bytes, and a text of characters that joins them unchanged prints a non-ASCII
+# plugin root twice encoded. Bytes that are not UTF-8 stay as they are.
+sub store_chars {
+    my $w = store_cmd() // return undef;
+    utf8::decode($w);
+    return $w;
+}
 sub asset_path { return "$ROOT/assets/$_[0]" }
 
 # userConfig defaults from the manifest (one source with the mod and the skills)

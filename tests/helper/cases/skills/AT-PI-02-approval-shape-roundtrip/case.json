@@ -1,0 +1,108 @@
+{
+ "id": "AT-PI-02 (approval shape round trip: the summary form the handoff instructions give is read back)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "0.1.19 Stage 0: the handoff instructions give the summary writer the spec form the publish lint and the handoff spec use, `U-n approval \"<user's exact words>\" — action <what> · targets <…> · once|standing · not yet used|used <stamp>` (round 2: one form; before, the summary form `— action · targets` had no place for the action). The summary reader (measure --compact --copy) reads that form back as an approval with its action and targets (U-23, U-24), with or without the question it answers, and also reads a line that names the action without the word `action` (U-20 to U-22: saved summaries keep their meaning). The first step pins the template in the shipped instructions, so a change there fails here first; AT-PI-05 pins that the template's placeholders are never read as an action. All text, ids and stamps are invented.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "jsonl": [
+      {"type": "user", "uuid": "u1", "timestamp": "2026-10-21T13:00:00+03:00", "origin": {"kind": "human"}, "message": {"role": "user", "content": "push feat/rt to origin now"}},
+      {"type": "user", "uuid": "u2", "timestamp": "2026-10-21T13:01:00+03:00", "origin": {"kind": "human"}, "message": {"role": "user", "content": "push feat/rq to origin when green"}},
+      {"type": "user", "uuid": "u3", "timestamp": "2026-10-21T13:02:00+03:00", "origin": {"kind": "human"}, "message": {"role": "user", "content": "merge MR !12 and push feat/rm after it"}},
+      {"type": "user", "uuid": "u4", "timestamp": "2026-10-21T13:03:00+03:00", "origin": {"kind": "human"}, "message": {"role": "user", "content": "push feat/ro to origin now"}},
+      {"type": "user", "uuid": "u5", "timestamp": "2026-10-21T13:04:00+03:00", "origin": {"kind": "human"}, "message": {"role": "user", "content": "push feat/ra to origin after the review"}}
+     ]
+    },
+    {
+     "write": "$TMP/copy.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals: U-20 approval \"push feat/rt to origin now\" — git push origin feat/rt · targets branch feat/rt @ 1a2b3c4 · once · not yet used\nU-21 approval \"push feat/rq to origin when green\" (answer to \"Push feat/rq?\") — git push origin feat/rq · targets branch feat/rq @ 1a2b3c4 · not yet used\nU-22 approval \"merge MR !12 and push feat/rm after it\" — merge MR !12, then git push origin feat/rm · targets MR !12 @ 9f8e7d6, branch feat/rm @ 1a2b3c4 · once · not yet used\nU-23 approval \"push feat/ro to origin now\" — action git push origin feat/ro · targets branch feat/ro @ 1a2b3c4 · once · not yet used\nU-24 approval \"push feat/ra to origin after the review\" (answer to \"Push feat/ra?\") — action git push origin feat/ra · targets branch feat/ra @ 1a2b3c4 · once · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "the shipped instructions still give the summary writer this form",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md"
+   ],
+   "cwd": "$TMP/repo",
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$PLUGIN/assets/handoff-instructions.txt",
+      "has": [
+       "^## Approvals: U-n approval \"<user's exact words>\" — action <what> · targets <id @ state: MR !n @ head, branch @ tip> · once\\|standing · not yet used\\|used <stamp>, one per line\\."
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the documented form reads back with its action and targets",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-20 git push origin feat/rt → branch feat/rt @ 1a2b3c4; U-21 git push origin feat/rq → branch feat/rq @ 1a2b3c4; U-22 merge MR !12, then git push origin feat/rm → MR !12 @ 9f8e7d6, branch feat/rm @ 1a2b3c4; U-23 git push origin feat/ro → branch feat/ro @ 1a2b3c4; U-24 git push origin feat/ra → branch feat/ra @ 1a2b3c4$"
+    ],
+    "stdout_lacks": [
+     "not read",
+     "unchecked"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "approvals_carry",
+      "fields": {
+       "source": "summary",
+       "checked": 5
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

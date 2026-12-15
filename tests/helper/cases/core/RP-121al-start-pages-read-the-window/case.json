@@ -1,0 +1,632 @@
+{
+ "id": "RP-121al",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 3, P2; RDC17-02): when SessionStart runs before PostCompact, a compaction's start page states no row out of force on a window outcome an input typed since the last check can change: PreCompact's quote check reads the owner's inputs up to the compaction, and when it does not finish in time the page's header says that a row it names as retired, replaced or not in force may be back in force. So after C1 a retype of the replaced ruling, a new order, or any input after a successor whose window is still open keeps the 7 GB ruling on the C2 start page in both hook orders. Control (passes before the rule too): vf17 rjn.psid PostCompact first (the control)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/p.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(startup) of 6d6d6d6d",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+    "transcript_path": "$TMP/p.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r18b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trimming the plover cache."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_r18b_trim1",
+          "name": "Bash",
+          "input": {
+           "command": "make plover-trim"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r18b-6",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r18b_trim1",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.",
+          "is_error": true
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r18b-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Stopped."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r18b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trimming the plover cache."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_r18b_trim1",
+          "name": "Bash",
+          "input": {
+           "command": "make plover-trim"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r18b-6",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r18b_trim1",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.",
+          "is_error": true
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r18b-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Stopped."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(fork) of $SID",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "a-r18b-101",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Carrying on."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact of $SID comp-c01",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "N1": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact of $SID comp-c01",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the kestrel work.\n⟪$BRAND v1 n=$N1 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the plover cache at 7 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the plover cache at 2 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N1⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "b-r18b-911",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "c-r18b-912",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N1 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the plover cache at 7 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the plover cache at 2 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N1⟫\n"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact) page 1 of $SID comp-c01",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the mod's reader for $SID comp-c01",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the next PreCompact of $SID comp-c01",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "u-r18b-201",
+       "message": {
+        "role": "user",
+        "content": "next step"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "a-r18b-202",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Next."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact of $SID comp-c02",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "N2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact of $SID comp-c02",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the kestrel work.\n⟪$BRAND v1 n=$N2 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the plover cache at 7 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the plover cache at 2 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "b-r18b-921",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "c-r18b-922",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N2 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the plover cache at 7 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the plover cache at 2 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N2⟫\n"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact) page 1 of $SID comp-c02",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the plover cache at 2 GB\" · said 2026-10-21 09:02",
+     "- U-1: \"cap the plover cache at 7 GB\" · said 2026-10-21 09:00",
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (2 GB) · U-1 (7 GB): plover, cache\n",
+     "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader for $SID comp-c02",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 1$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact of $SID comp-c02",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "id": "RL-10 (verdict 2, RL2-14: the quote check reads the owner's words without markdown marks)",
+ "note": "The owner typed with markdown emphasis and a code span (`**shrink**`, `` `make lint` ``, `_all_`); the rows quote the same words without the marks and are the owner's typing, never `not found`. An underscore inside a word is no mark: `snake_case_report.md` is not `snakecasereport.md`. Invented wording.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_vx-3-tile-cache.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# VX-3 — tile cache\n## User constraints\n- U-1: \"never shrink the tile cache below 8 GB\" — scope tile cache; user, $SID8 2026-10-21 09:10 +0300\n- U-2: \"run make lint before every push\" — scope pushes; user, $SID8 2026-10-21 09:11 +0300\n- U-3: \"keep all exports under 90 GB\" — scope exports; user, $SID8 2026-10-21 09:12 +0300\n- U-4: \"name the file snakecasereport.md\" — scope report file; user, $SID8 2026-10-21 09:13 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n- run the batch\n\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:10:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"never **shrink** the tile cache below 8 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:11:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"run `make lint` before every push\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:12:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep _all_ exports under 90 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:13:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"name the file snake_case_report.md\"}, \"origin\": {\"kind\": \"human\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "checked_owner": 3,
+     "checked_not_found": 1
+    }
+   }
+  },
+  {
+   "name": "the rows with their provenance",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1..U-4"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"never shrink the tile cache below 8 GB\"\n  · said 2026-10-21 09:10 · owner typed · model says: scope tile cache; unverified\n- U-2: \"run make lint before every push\"\n  · said 2026-10-21 09:11 · owner typed · model says: scope pushes; unverified\n- U-3: \"keep all exports under 90 GB\"\n  · said 2026-10-21 09:12 · owner typed · model says: scope exports; unverified\n- U-4: \"name the file snakecasereport.md\" — scope report file; user, $SID8 2026-10-21 09:13 +0300\n  · not found in the transcript\n"
+   }
+  }
+ ]
+}

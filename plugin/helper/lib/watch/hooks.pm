@@ -38,7 +38,8 @@ sub _keyset_hash {
 sub foreign_header {
     my ($text, $spec) = @_;
     return 0 unless defined $text && index($text, $OPEN) >= 0;
-    my @ours = grep { defined } map { watch::spec::regex($spec, $_) } qw(instr_marker_re marker_re sentinel_re);
+    # marker_scopeless_re (MK-01): a summary marker the model wrote without its s= field is ours too
+    my @ours = grep { defined } map { watch::spec::regex($spec, $_) } qw(instr_marker_re marker_re marker_scopeless_re sentinel_re);
     for my $line (split /\n/, $text) {
         next unless index($line, $OPEN) >= 0;
         my $l = $line;

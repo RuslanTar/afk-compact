@@ -1,0 +1,281 @@
+{
+ "id": "RL-03 (rulings design §3.1, T6: one index per session; a resumed handoff's rows tagged, its approvals stored as approvals only)",
+ "note": "three sessions in one bucket: S1 (this case's session) published a handoff and saved a copy; S2 wrote its own handoff and copy there; S3 resumed S1's handoff (its pin's resumed_from) and saved one copy. S1's index holds its own six rows (the copy's range and pointer lines take nothing from the handoff's) and none of S2's; S2's holds only its two; S3's holds S1's U- and D- rows tagged with S1's sid8, S1's approval U-3 stored as an approval only (never in force; verdict 2 rule 3), and its own U-5. `ledger index` writes the cache (0600, keyed by the newest document's sha256) and finds it current on a second call; a new document makes it rebuild Round 2: the resumed handoff is read only when the lineage links it (a handoff-resume record), its rows live in the `<sid8>:<id>` namespace, and the cache holds no ruling text (ids, document names, line numbers and line hashes only). Round 3: a fork's lineage links the handoff it resumed as well (S4). Round 4 (verdict 3 must-fix 10): a fork's index also imports its parent's documents up to its start, so S4 reads S1's later copy as well (its U-6 in force as its own row; docs 2, rows 6).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_import.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-42 — nightly export waits for the vendor\n## User constraints\n- U-1: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, $SID8 2026-10-21 09:40 +0300\n- U-2: \"keep the logs\" — scope runs; user, $SID8\n## Approvals\n- U-3: approval \"yes, push it\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used · given $SID8 2026-10-21 09:50 +0300\n## Decisions and do-not-re-raise\n- D-1: export upload cap 60 GB — because the vendor asked for full dumps (agent)\n- D-2: export upload cap 15 GB — because of U-1 (user, 2026-10-21 09:40 +0300)\n- Superseded: D-1 by D-2 (2026-10-21 09:41 +0300)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-00-00_11111111_c1-1a1a1a.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 1a1a1a1a\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1 to U-2: unchanged; full text in the handoff.\n- U-4: \"stop the load test at 30 min\" — scope load tests; user, $SID8\n## Decisions and do-not-re-raise\n- D-1–D-2: unchanged\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=1a1a1a1a⟫\n",
+     "mode": "0400"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_22222222_cache.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T10:30:00+03:00\nsession_id: 22222222-2222-4222-8222-222222222222\nactor: main\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# LAB-43 — cache\n## User constraints\n- U-1: \"never touch the cache\" — scope cache; user, 22222222\n⟪/$BRAND n=0b0b0b0b⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_22222222_c1-2b2b2b.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 2b2b2b2b\ndate: 2026-10-21T11:30:00+03:00\nsession_id: 22222222-2222-4222-8222-222222222222\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1: \"never touch the cache\" — scope cache; user, 22222222\n- U-2: \"only small fixtures\" — scope tests; user, 22222222\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=2b2b2b2b⟫\n",
+     "mode": "0400"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_12-00-00_33333333_c1-3c3c3c.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 3c3c3c3c\ndate: 2026-10-21T12:00:00+03:00\nsession_id: 33333333-3333-4333-8333-333333333333\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=3c3c3c3c s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-5: \"merge only after CI\" — scope merges; user, 33333333\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=3c3c3c3c⟫\n",
+     "mode": "0400"
+    },
+    {
+     "write": "$ROOT/.sessions/33333333-3333-4333-8333-333333333333.json",
+     "content": "{\"bucket\": \"work/general\", \"bucket_path\": \"$ROOT/work/general\", \"bucket_source\": \"pin\", \"resumed_from\": \"$ROOT/work/general/2026-10-21_10-00-00_11111111_import.md\"}\n"
+    },
+    {
+     "write": "$ROOT/.sessions/33333333-3333-4333-8333-333333333333.lineage.json",
+     "content": "{\"previous_session_id\": \"$SID\", \"lineage_reason\": \"handoff-resume\"}\n"
+    }
+   ]
+  },
+  {
+   "name": "S1: index built from its handoff and copy only",
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "built",
+     "docs": 2,
+     "rows": 6,
+     "active": 5,
+     "superseded": 1,
+     "foreign": 0,
+     "reused": 0
+    },
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "mode": "0600",
+      "has": [
+       "\"key\":\"[0-9a-f]{64}\"",
+       "\"lsha\":\"[0-9a-f]{12}\""
+      ],
+      "lacks": [
+       "cut to 15",
+       "keep the logs",
+       "yes, push it"
+      ],
+      "snapshot": "s1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "S1 again: the cache is current",
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "cached",
+     "rows": 6
+    },
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "same_bytes_as": "s1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "S1: its rows, D-1 superseded",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-1",
+    "D-1",
+    "U-3",
+    "U-4"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, $SID8 2026-10-21 09:40 +0300\n  · unchecked\n- D-1: export upload cap 60 GB — because the vendor asked for full dumps (agent)\n  · now superseded by D-2\n- U-3: approval \"yes, push it\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used · given $SID8 2026-10-21 09:50 +0300\n  · unchecked\n- U-4: \"stop the load test at 30 min\" — scope load tests; user, $SID8\n  · unchecked\n"
+   }
+  },
+  {
+   "name": "S2: its own rows only",
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "22222222-2222-4222-8222-222222222222",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "built",
+     "docs": 2,
+     "rows": 2,
+     "foreign": 0
+    },
+    "files": [
+     {
+      "path": "$WATCH/22222222-2222-4222-8222-222222222222/rulings/index.json",
+      "lacks": [
+       "keep the logs",
+       "cut to 15",
+       "merge only after CI"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "S2's U-1 is its own",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "22222222-2222-4222-8222-222222222222",
+    "--cwd",
+    "$TMP/work",
+    "U-1",
+    "U-2"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"never touch the cache\" — scope cache; user, 22222222\n  · unchecked\n- U-2: \"only small fixtures\" — scope tests; user, 22222222\n  · unchecked\n"
+   }
+  },
+  {
+   "name": "S3: the resumed handoff's rows tagged, its approval stored as an approval only",
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "33333333-3333-4333-8333-333333333333",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "built",
+     "docs": 2,
+     "rows": 6,
+     "foreign": 5,
+     "superseded": 1
+    },
+    "files": [
+     {
+      "path": "$WATCH/33333333-3333-4333-8333-333333333333/rulings/index.json",
+      "lacks": [
+       "yes, push it",
+       "never touch the cache",
+       "stop the load test"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "S3: S1's rows from S1, S1's approval shown on request",
+   "argv": [
+    "ledger",
+    "show",
+    "--sid",
+    "33333333-3333-4333-8333-333333333333",
+    "--cwd",
+    "$TMP/work",
+    "$SID8:U-1",
+    "$SID8:U-3",
+    "U-5",
+    "$SID8:D-1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "- U-1: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, $SID8 2026-10-21 09:40 +0300\n  · unchecked · from $SID8\n- U-3: approval \"yes, push it\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · not yet used · given $SID8 2026-10-21 09:50 +0300\n  · unchecked · from $SID8\n- U-5: \"merge only after CI\" — scope merges; user, 33333333\n  · unchecked\n- D-1: export upload cap 60 GB — because the vendor asked for full dumps (agent)\n  · now superseded by $SID8:D-2 · from $SID8\n"
+   }
+  },
+  {
+   "name": "a new copy of S1: the cache is rebuilt",
+   "now": "2026-10-21T14:10:00+03:00",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_14-08-00_11111111_c2-4d4d4d.md",
+     "mode": "0400",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 4d4d4d4d\ndate: 2026-10-21T14:08:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=4d4d4d4d s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-2: done\n- U-6: \"no runs after 22:00\" — scope load tests; user, $SID8\n## Decisions and do-not-re-raise\nnone\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=4d4d4d4d⟫\n"
+    }
+   ],
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "cache": "built",
+     "docs": 3,
+     "rows": 7
+    }
+   }
+  },
+  {
+   "name": "S4: a fork whose lineage links the handoff it resumed imports it too (the root's ruling: handoff-resume, clear and fork), and its parent's later copy (verdict 3 must-fix 10)",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/44444444-4444-4444-8444-444444444444.json",
+     "content": "{\"bucket\": \"work/general\", \"bucket_path\": \"$ROOT/work/general\", \"bucket_source\": \"pin\", \"resumed_from\": \"$ROOT/work/general/2026-10-21_10-00-00_11111111_import.md\"}\n"
+    },
+    {
+     "write": "$ROOT/.sessions/44444444-4444-4444-8444-444444444444.lineage.json",
+     "content": "{\"previous_session_id\": \"$SID\", \"lineage_reason\": \"fork\"}\n"
+    }
+   ],
+   "argv": [
+    "ledger",
+    "index",
+    "--sid",
+    "44444444-4444-4444-8444-444444444444",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "docs": 2,
+     "foreign": 5,
+     "rows": 6
+    }
+   }
+  }
+ ]
+}

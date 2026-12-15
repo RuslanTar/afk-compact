@@ -269,10 +269,10 @@ my $status = sub {
         my @own = grep { ($_->{ev} // '') eq 'alert_closed' } $E->rows('alerts');
         $E->count(\@own, 1, "this session's own old row is closed too");
         my $b = $got{before} || {};
-        $E->is($b->{verdict}, 'attention: 23 open alerts (A-01, A-05, A-09, A-11, A-15, A-27); no compactions this session',
+        $E->is($b->{verdict}, 'attention: rulings at risk (A-09); 23 open alerts (A-01, A-05, A-09, A-11, A-15, A-27); no compactions this session',
                'before: the verdict counts the old rows');
         my $a = $got{after} || {};
-        $E->is($a->{verdict}, 'attention: 13 open alerts (A-01, A-05, A-09, A-11, A-15, A-27); no compactions this session',
+        $E->is($a->{verdict}, 'attention: rulings at risk (A-09); 13 open alerts (A-01, A-05, A-09, A-11, A-15, A-27); no compactions this session',
                'after: only the open rows');
         my @l = @{ $a->{lines} || [] };
         $E->is(scalar(grep { /\AAlerts this session: 14 \(critical 4, warn 9, info 1\)\z/ } @l), 1, 'the list counts the open rows')

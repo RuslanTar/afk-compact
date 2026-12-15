@@ -1,0 +1,292 @@
+{
+ "tz": "Etc/GMT-3",
+ "now": "2026-10-21T14:05:12+03:00",
+ "id": "RL-128b (0.1.22, D-298: PostCompact's rulings check budget grows with the rulings in force)",
+ "note": "PostCompact's rulings check (rulings::check, the words of record and the health check, under one deadline) gets 3 s plus 23 ms for each ruling in force at the last index (the cached rows: U- constraints of this session, not approvals, in force; a replaced row, a D- row, an approval and another session's row do not count), at most 10 s, and never past the hook's 15 s timeout less 1 s from the helper's start. The test trace names the budget. With the base cut to 60 ms (test seam) and the 400 ms check delay seam, the check misses with the 2 rulings of this session and finishes once the cache names 100: the same base and delay, only the ruling count differs. A cache naming 400 rulings meets the cap, and a helper that started 14.5 s ago leaves no time, so the check misses at once.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep the poll interval at 15 min\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:41:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"write the kiln notes in metric\"}, \"origin\": {\"kind\": \"human\"}}\n"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_kl-7-kiln-polls.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0f0f0f0f\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0f0f0f0f s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=0f0f0f0f⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "an earlier check pins both quotes",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 2
+    }
+   }
+  },
+  {
+   "name": "PostCompact: 3 s and 23 ms for each of the 2 rulings in force at the last index",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "1a1a1a1a",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The kiln checks continue.\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=1a1a1a1a⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 3046 ms for 2 rulings"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "the dedicated miss, under the scaled budget: 60 ms and 2 rulings is 106 ms, against a 400 ms check",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The kiln checks continue.\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=1a1a1a1a⟫\n"
+   },
+   "env": {
+    "STORE_TEST_RULINGS_INDEX_MS": "60",
+    "STORE_TEST_RULINGS_CHECK_DELAY_MS": "400"
+   },
+   "expect": {
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 106 ms for 2 rulings"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "fields": {
+       "stage": "rulings-index",
+       "error_class": "deadline"
+      },
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "the same base and delay with 100 rulings in force at the last index: 2,360 ms, so the check finishes",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/index.json",
+     "content_parts": [
+      "{\"v\":7,\"sid\":\"$SID\",\"key\":\"stale\",\"rows\":[",
+      {
+       "text": "{\"id\":\"U-1\",\"state\":\"active\"},",
+       "count": 99
+      },
+      "{\"id\":\"U-2\",\"state\":\"active\"},{\"id\":\"U-3\",\"state\":\"replaced\"},{\"id\":\"D-4\",\"state\":\"active\"},{\"id\":\"U-5\",\"state\":\"active\",\"approval\":true},{\"id\":\"U-6\",\"state\":\"active\",\"ns\":\"22222222\"}]}\n"
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The kiln checks continue.\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=1a1a1a1a⟫\n"
+   },
+   "env": {
+    "STORE_TEST_RULINGS_INDEX_MS": "60",
+    "STORE_TEST_RULINGS_CHECK_DELAY_MS": "400"
+   },
+   "expect": {
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 2360 ms for 100 rulings"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "fields": {
+       "stage": "rulings-index",
+       "error_class": "deadline"
+      },
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "400 rulings: 12,200 ms is capped at 10 s",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/index.json",
+     "content_parts": [
+      "{\"v\":7,\"sid\":\"$SID\",\"key\":\"stale\",\"rows\":[",
+      {
+       "text": "{\"id\":\"U-1\",\"state\":\"active\"},",
+       "count": 399
+      },
+      "{\"id\":\"U-2\",\"state\":\"active\"},{\"id\":\"U-3\",\"state\":\"replaced\"},{\"id\":\"D-4\",\"state\":\"active\"},{\"id\":\"U-5\",\"state\":\"active\",\"approval\":true},{\"id\":\"U-6\",\"state\":\"active\",\"ns\":\"22222222\"}]}\n"
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The kiln checks continue.\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=1a1a1a1a⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 10000 ms for 400 rulings"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 3
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "fields": {
+       "stage": "rulings-index",
+       "error_class": "deadline"
+      },
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a helper that started 14.5 s ago has no time left before the hook's timeout: the check misses at once",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The kiln checks continue.\n⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-70: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-71: \"write the kiln notes in metric\" — scope kiln notes; user, $SID8 2026-10-21 09:41 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=1a1a1a1a⟫\n"
+   },
+   "env": {
+    "STORE_TEST_HOOK_START_AGO_MS": "14500"
+   },
+   "expect": {
+    "exit": 0,
+    "trace_has": [
+     "rulings-index-budget 0 ms for 2 rulings"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 3
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "watch_error",
+      "fields": {
+       "stage": "rulings-index",
+       "error_class": "deadline"
+      },
+      "count": 2
+     }
+    ]
+   }
+  }
+ ]
+}

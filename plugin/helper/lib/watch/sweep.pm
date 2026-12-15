@@ -295,6 +295,14 @@ sub _analyze {
     }
     return unless $is_main;
 
+    # 0.1.19: a prompt the owner queued while a turn ran (a queued_command attachment the
+    # person-input test reads as the owner's own typing: watch::rows::person) consents as a
+    # typed prompt does; any other queued prompt never does
+    if ($k eq 'attachment') {
+        $c->{win}{consent} = 1 if $c->{win} && $f->{person};
+        return;
+    }
+
     # The plugin-submitted handoff turn is a plugin-origin `user` row like a
     # continue; an open ht record (handoff-turn/<ht>.json, one submit per ht) makes it a
     # `handoff_turn`. It is a turn, not a continue: no continue event, no A-19/A-27 input.
@@ -321,7 +329,8 @@ sub _analyze {
                 $c->{win} = { kind => 'resume', uuid => $f->{uuid}, line => $line, ts => $f->{ts}, calls => 0, consent => 0,
                               args => $f->{resume_args} ? 1 : 0 };
                 _ev($res, k => 'resume_invocation', line => $line, ts => $f->{ts}, uuid => $f->{uuid});
-            } elsif ($c->{win}) {
+            } elsif ($c->{win} && $f->{person}) {
+                # only the owner's own typing consents (watch::rows::person; 0.1.19)
                 $c->{win}{consent} = 1;
             }
         } else {

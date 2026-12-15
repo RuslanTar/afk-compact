@@ -9,7 +9,7 @@ import type { Engine } from 'claude-code/testing'
 import { assemble, assembleIf, hasAsset, hasTag, leftovers } from '../../hooks/lib/assemble'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { DEFAULTS } from '../../hooks/lib/config'
-import { COMPACT_LINE_DELAY_MS } from '../../hooks/lib/compact'
+import { COMPACT_LINE_DELAY_MS, rulingsMainTokens } from '../../hooks/lib/compact'
 import { continueLine, lastCycleOf } from '../../hooks/lib/cont'
 import type { Deps } from '../../hooks/lib/deps'
 import { claimTurn, isOurText, isOwnOrigin, newState, promptEntering, promptNotEntered, refuseOwnSubmit, storeWord, submitPending } from '../../hooks/lib/deps'
@@ -367,7 +367,7 @@ for (const opt of VARIANTS) {
     const nonce = w.flag(d, '--nonce') ?? ''
     expect([w.flag(d, '--handoff-ht'), w.flag(d, '--channel')]).toEqual([ht, 'mod-self'])
     expect(w.flag(d, '--tags')?.split(',')).toContain('handoff')
-    const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce, handoff_path: SHOWN, measured_at: '' })
+    const text = assemble(w.name, 'handoff-instructions', ['handoff'], { nonce, handoff_path: SHOWN, measured_at: '', ...rulingsMainTokens(true) })
     if (text.includes(SHOWN)) expect(w.compacts[0]?.instructions).toContain(SHOWN)
     expect(w.submits.length).toBe(1)
     expect(w.rowsOf('handoff_turn_end').map(r => [r.handoff_turn, r.handoff_ht, r.compaction])).toEqual([['published', ht, true]])

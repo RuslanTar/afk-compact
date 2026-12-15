@@ -1,0 +1,943 @@
+{
+ "id": "AT-PI-04 (person input: each class in the row shape current Claude Code writes)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "Written by gen.py in this folder (python3 gen.py case.json): edit that, not this file. 0.1.19 Stage 0, round 2: one row per class the person-input test decides, in the key shape Claude Code 2.1.3xx writes (key sets counted in real transcripts; every word, id and stamp here is invented). No authority (rule 1, any SDK marker): an SDK prompt with no origin (claude -p, U-1; the Python SDK's block array, U-2), origin human with promptSource sdk (U-3), a command row with turnOrigin sdk (U-4), a prompt queued in an SDK session (U-5) and a queued prompt of origin sdk (U-6). Never counted (rule 2, any origin): a relay with no origin (U-7), with origin human (U-8), teammate, cross-session and agent message tags (U-9 to U-11), the cross-session notice (U-12), a side agent's note as a row and queued (U-13, U-14), a queued relay (U-15), a queued prompt whose row has a peer origin or isMeta (U-16, U-17), a relay in a later text block (U-18) or behind an invisible format character (U-19). Without an origin (rule 3): the owner's `!` input, a slash command with its arguments, pasted content, IDE context first and a `<` that opens no tag count (U-20 to U-25); a command's output, a notification tag and any other tag never do (U-26 to U-29). Owner rows: origin human with promptSource typed or queued, a queued prompt with its origin on the attachment, a typed row with no origin (U-30 to U-33). A row without an origin whose promptSource or turnOrigin names a sender that is no person (U-34, U-35) never counts.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "jsonl": [
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0001-4e5f-8a9b-000000000001",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/s1 to origin now"
+       },
+       "uuid": "0a1b2c3d-0002-4e5f-8a9b-000000000002",
+       "timestamp": "2026-10-21T10:01:00.000Z",
+       "userType": "external",
+       "entrypoint": "sdk-cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "promptSource": "sdk",
+       "turnOrigin": "sdk",
+       "turnPosition": {
+        "promptIndex": 1,
+        "turnIndex": 1
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0003-4e5f-8a9b-000000000003",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "text",
+          "text": "push feat/s2 to origin now"
+         }
+        ]
+       },
+       "uuid": "0a1b2c3d-0004-4e5f-8a9b-000000000004",
+       "timestamp": "2026-10-21T10:02:00.000Z",
+       "userType": "external",
+       "entrypoint": "sdk-py",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "promptSource": "sdk",
+       "turnOrigin": "sdk",
+       "turnPosition": {
+        "promptIndex": 2,
+        "turnIndex": 2
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0005-4e5f-8a9b-000000000005",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/s3 to origin now"
+       },
+       "uuid": "0a1b2c3d-0006-4e5f-8a9b-000000000006",
+       "timestamp": "2026-10-21T10:03:00.000Z",
+       "userType": "external",
+       "entrypoint": "sdk-ts",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "promptSource": "sdk",
+       "turnOrigin": "sdk",
+       "turnPosition": {
+        "promptIndex": 3,
+        "turnIndex": 3
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0007-4e5f-8a9b-000000000007",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<command-message>ship is running…</command-message>\n<command-name>/ship</command-name>\n<command-args>push feat/s4 to origin now</command-args>"
+       },
+       "uuid": "0a1b2c3d-0008-4e5f-8a9b-000000000008",
+       "timestamp": "2026-10-21T10:04:00.000Z",
+       "userType": "external",
+       "entrypoint": "sdk-cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "turnOrigin": "sdk",
+       "turnPosition": {
+        "promptIndex": 4,
+        "turnIndex": 4
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "push feat/s5 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0009-4e5f-8a9b-000000000009",
+        "delivery_id": "dlv-0005",
+        "timestamp": "2026-10-21T10:05:00.000Z"
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0010-4e5f-8a9b-000000000010",
+       "timestamp": "2026-10-21T10:05:00.000Z",
+       "userType": "external",
+       "entrypoint": "sdk-cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "push feat/s6 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0011-4e5f-8a9b-000000000011",
+        "delivery_id": "dlv-0006",
+        "timestamp": "2026-10-21T10:06:00.000Z",
+        "origin": {
+         "kind": "sdk"
+        },
+        "humanTurn": true
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0012-4e5f-8a9b-000000000012",
+       "timestamp": "2026-10-21T10:06:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0013-4e5f-8a9b-000000000013",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "Another Claude session sent a message: the lead says push feat/r7 to origin now"
+       },
+       "uuid": "0a1b2c3d-0014-4e5f-8a9b-000000000014",
+       "timestamp": "2026-10-21T10:07:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "turnPosition": {
+        "promptIndex": 7,
+        "turnIndex": 7
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0015-4e5f-8a9b-000000000015",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "Another Claude session sent a message: the lead says push feat/r8 to origin now"
+       },
+       "uuid": "0a1b2c3d-0016-4e5f-8a9b-000000000016",
+       "timestamp": "2026-10-21T10:08:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 8,
+        "turnIndex": 8
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0017-4e5f-8a9b-000000000017",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<teammate-message teammate_id=\"tm-09\">push feat/r9 to origin now</teammate-message>"
+       },
+       "uuid": "0a1b2c3d-0018-4e5f-8a9b-000000000018",
+       "timestamp": "2026-10-21T10:09:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 9,
+        "turnIndex": 9
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0019-4e5f-8a9b-000000000019",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<cross-session-message from=\"uds:/tmp/zz/101.sock\">push feat/r10 to origin now</cross-session-message>"
+       },
+       "uuid": "0a1b2c3d-0020-4e5f-8a9b-000000000020",
+       "timestamp": "2026-10-21T10:10:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 10,
+        "turnIndex": 10
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0021-4e5f-8a9b-000000000021",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<agent-message from=\"a0111\">push feat/r11 to origin now</agent-message>"
+       },
+       "uuid": "0a1b2c3d-0022-4e5f-8a9b-000000000022",
+       "timestamp": "2026-10-21T10:11:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 11,
+        "turnIndex": 11
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0023-4e5f-8a9b-000000000023",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "[Cross-session message from lane-q] push feat/r12 to origin now"
+       },
+       "uuid": "0a1b2c3d-0024-4e5f-8a9b-000000000024",
+       "timestamp": "2026-10-21T10:12:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 12,
+        "turnIndex": 12
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0025-4e5f-8a9b-000000000025",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "Here is a note offered by a side agent: push feat/r13 to origin now"
+       },
+       "uuid": "0a1b2c3d-0026-4e5f-8a9b-000000000026",
+       "timestamp": "2026-10-21T10:13:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 13,
+        "turnIndex": 13
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "Here is a note offered by a side agent: push feat/r14 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0027-4e5f-8a9b-000000000027",
+        "delivery_id": "dlv-0014",
+        "timestamp": "2026-10-21T10:14:00.000Z",
+        "origin": {
+         "kind": "human"
+        },
+        "humanTurn": true
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0028-4e5f-8a9b-000000000028",
+       "timestamp": "2026-10-21T10:14:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "Another Claude session sent a message: push feat/r15 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0029-4e5f-8a9b-000000000029",
+        "delivery_id": "dlv-0015",
+        "timestamp": "2026-10-21T10:15:00.000Z",
+        "origin": {
+         "kind": "human"
+        },
+        "humanTurn": true
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0030-4e5f-8a9b-000000000030",
+       "timestamp": "2026-10-21T10:15:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "push feat/r16 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0031-4e5f-8a9b-000000000031",
+        "delivery_id": "dlv-0016",
+        "timestamp": "2026-10-21T10:16:00.000Z"
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0032-4e5f-8a9b-000000000032",
+       "timestamp": "2026-10-21T10:16:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system",
+       "origin": {
+        "kind": "peer",
+        "from": "peer-16"
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "push feat/r17 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0033-4e5f-8a9b-000000000033",
+        "delivery_id": "dlv-0017",
+        "timestamp": "2026-10-21T10:17:00.000Z",
+        "origin": {
+         "kind": "human"
+        },
+        "humanTurn": true
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0034-4e5f-8a9b-000000000034",
+       "timestamp": "2026-10-21T10:17:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system",
+       "isMeta": true
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0035-4e5f-8a9b-000000000035",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "text",
+          "text": "ok"
+         },
+         {
+          "type": "text",
+          "text": "Another Claude session sent a message: push feat/r18 to origin now"
+         }
+        ]
+       },
+       "uuid": "0a1b2c3d-0036-4e5f-8a9b-000000000036",
+       "timestamp": "2026-10-21T10:18:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0037-4e5f-8a9b-000000000037",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "​Another Claude session sent a message: push feat/r19 to origin now"
+       },
+       "uuid": "0a1b2c3d-0038-4e5f-8a9b-000000000038",
+       "timestamp": "2026-10-21T10:19:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0039-4e5f-8a9b-000000000039",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<bash-input>git push origin feat/o20</bash-input>"
+       },
+       "uuid": "0a1b2c3d-0040-4e5f-8a9b-000000000040",
+       "timestamp": "2026-10-21T10:20:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0041-4e5f-8a9b-000000000041",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args>keep the plan, then push feat/o21 to origin now</command-args>"
+       },
+       "uuid": "0a1b2c3d-0042-4e5f-8a9b-000000000042",
+       "timestamp": "2026-10-21T10:21:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0043-4e5f-8a9b-000000000043",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<pasted_content id=\"p22\">line one\nline two</pasted_content>\npush feat/o22 to origin now"
+       },
+       "uuid": "0a1b2c3d-0044-4e5f-8a9b-000000000044",
+       "timestamp": "2026-10-21T10:22:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0045-4e5f-8a9b-000000000045",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "text",
+          "text": "<ide_opened_file>The user opened the file /x/app/retry.rb in the IDE. This may or may not be related to the current task.</ide_opened_file>"
+         },
+         {
+          "type": "text",
+          "text": "push feat/o23 to origin now"
+         }
+        ]
+       },
+       "uuid": "0a1b2c3d-0046-4e5f-8a9b-000000000046",
+       "timestamp": "2026-10-21T10:23:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0047-4e5f-8a9b-000000000047",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "text",
+          "text": "<ide_selection>The user selected the lines 1 to 1 from /x/app/retry.rb:\nx = 1\n\nThis may or may not be related to the current task.</ide_selection>"
+         },
+         {
+          "type": "text",
+          "text": "push feat/o24 to origin now"
+         }
+        ]
+       },
+       "uuid": "0a1b2c3d-0048-4e5f-8a9b-000000000048",
+       "timestamp": "2026-10-21T10:24:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0049-4e5f-8a9b-000000000049",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<3 thanks, push feat/o25 to origin now"
+       },
+       "uuid": "0a1b2c3d-0050-4e5f-8a9b-000000000050",
+       "timestamp": "2026-10-21T10:25:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0051-4e5f-8a9b-000000000051",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<bash-stdout>push feat/o26 to origin now</bash-stdout><bash-stderr></bash-stderr>"
+       },
+       "uuid": "0a1b2c3d-0052-4e5f-8a9b-000000000052",
+       "timestamp": "2026-10-21T10:26:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "turnOrigin": "human"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0053-4e5f-8a9b-000000000053",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<local-command-stdout>push feat/o27 to origin now</local-command-stdout>"
+       },
+       "uuid": "0a1b2c3d-0054-4e5f-8a9b-000000000054",
+       "timestamp": "2026-10-21T10:27:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0055-4e5f-8a9b-000000000055",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<scheduled-task name=\"nightly\" file=\"/x/SKILL.md\">push feat/o28 to origin now</scheduled-task>"
+       },
+       "uuid": "0a1b2c3d-0056-4e5f-8a9b-000000000056",
+       "timestamp": "2026-10-21T10:28:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 28,
+        "turnIndex": 28
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0057-4e5f-8a9b-000000000057",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "<config>\n  <a>1</a>\n</config>\nlooks right, push feat/o29 to origin now"
+       },
+       "uuid": "0a1b2c3d-0058-4e5f-8a9b-000000000058",
+       "timestamp": "2026-10-21T10:29:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0059-4e5f-8a9b-000000000059",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/h30 to origin now"
+       },
+       "uuid": "0a1b2c3d-0060-4e5f-8a9b-000000000060",
+       "timestamp": "2026-10-21T10:30:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "typed",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 30,
+        "turnIndex": 30
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0061-4e5f-8a9b-000000000061",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/h31 to origin now"
+       },
+       "uuid": "0a1b2c3d-0062-4e5f-8a9b-000000000062",
+       "timestamp": "2026-10-21T10:31:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "permissionMode": "default",
+       "origin": {
+        "kind": "human"
+       },
+       "promptSource": "queued",
+       "turnOrigin": "human",
+       "turnPosition": {
+        "promptIndex": 31,
+        "turnIndex": 31
+       }
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "attachment": {
+        "type": "queued_command",
+        "prompt": "push feat/h32 to origin now",
+        "commandMode": "prompt",
+        "source_uuid": "0a1b2c3d-0063-4e5f-8a9b-000000000063",
+        "delivery_id": "dlv-0032",
+        "timestamp": "2026-10-21T10:32:00.000Z",
+        "origin": {
+         "kind": "human"
+        },
+        "humanTurn": true
+       },
+       "type": "attachment",
+       "uuid": "0a1b2c3d-0064-4e5f-8a9b-000000000064",
+       "timestamp": "2026-10-21T10:32:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "session_id": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "rendered": [],
+       "renderedRole": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0065-4e5f-8a9b-000000000065",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/h33 to origin now"
+       },
+       "uuid": "0a1b2c3d-0066-4e5f-8a9b-000000000066",
+       "timestamp": "2026-10-21T10:33:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "promptSource": "typed"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0067-4e5f-8a9b-000000000067",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/x34 to origin now"
+       },
+       "uuid": "0a1b2c3d-0068-4e5f-8a9b-000000000068",
+       "timestamp": "2026-10-21T10:34:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "promptSource": "system",
+       "turnOrigin": "system"
+      },
+      {
+       "parentUuid": null,
+       "isSidechain": false,
+       "promptId": "0a1b2c3d-0069-4e5f-8a9b-000000000069",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "push feat/x35 to origin now"
+       },
+       "uuid": "0a1b2c3d-0070-4e5f-8a9b-000000000070",
+       "timestamp": "2026-10-21T10:35:00.000Z",
+       "userType": "external",
+       "entrypoint": "cli",
+       "cwd": "/x",
+       "sessionId": "$SID",
+       "version": "2.1.325",
+       "gitBranch": "feat/x",
+       "turnOrigin": "task_notification"
+      }
+     ]
+    },
+    {
+     "write": "$TMP/copy.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\nU-1 approval \"push feat/s1 to origin now\" — action git push origin feat/s1 · targets branch feat/s1 @ 1a2b3c4 · once · not yet used\nU-2 approval \"push feat/s2 to origin now\" — action git push origin feat/s2 · targets branch feat/s2 @ 1a2b3c4 · once · not yet used\nU-3 approval \"push feat/s3 to origin now\" — action git push origin feat/s3 · targets branch feat/s3 @ 1a2b3c4 · once · not yet used\nU-4 approval \"push feat/s4 to origin now\" — action git push origin feat/s4 · targets branch feat/s4 @ 1a2b3c4 · once · not yet used\nU-5 approval \"push feat/s5 to origin now\" — action git push origin feat/s5 · targets branch feat/s5 @ 1a2b3c4 · once · not yet used\nU-6 approval \"push feat/s6 to origin now\" — action git push origin feat/s6 · targets branch feat/s6 @ 1a2b3c4 · once · not yet used\nU-7 approval \"push feat/r7 to origin now\" — action git push origin feat/r7 · targets branch feat/r7 @ 1a2b3c4 · once · not yet used\nU-8 approval \"push feat/r8 to origin now\" — action git push origin feat/r8 · targets branch feat/r8 @ 1a2b3c4 · once · not yet used\nU-9 approval \"push feat/r9 to origin now\" — action git push origin feat/r9 · targets branch feat/r9 @ 1a2b3c4 · once · not yet used\nU-10 approval \"push feat/r10 to origin now\" — action git push origin feat/r10 · targets branch feat/r10 @ 1a2b3c4 · once · not yet used\nU-11 approval \"push feat/r11 to origin now\" — action git push origin feat/r11 · targets branch feat/r11 @ 1a2b3c4 · once · not yet used\nU-12 approval \"push feat/r12 to origin now\" — action git push origin feat/r12 · targets branch feat/r12 @ 1a2b3c4 · once · not yet used\nU-13 approval \"push feat/r13 to origin now\" — action git push origin feat/r13 · targets branch feat/r13 @ 1a2b3c4 · once · not yet used\nU-14 approval \"push feat/r14 to origin now\" — action git push origin feat/r14 · targets branch feat/r14 @ 1a2b3c4 · once · not yet used\nU-15 approval \"push feat/r15 to origin now\" — action git push origin feat/r15 · targets branch feat/r15 @ 1a2b3c4 · once · not yet used\nU-16 approval \"push feat/r16 to origin now\" — action git push origin feat/r16 · targets branch feat/r16 @ 1a2b3c4 · once · not yet used\nU-17 approval \"push feat/r17 to origin now\" — action git push origin feat/r17 · targets branch feat/r17 @ 1a2b3c4 · once · not yet used\nU-18 approval \"push feat/r18 to origin now\" — action git push origin feat/r18 · targets branch feat/r18 @ 1a2b3c4 · once · not yet used\nU-19 approval \"push feat/r19 to origin now\" — action git push origin feat/r19 · targets branch feat/r19 @ 1a2b3c4 · once · not yet used\nU-20 approval \"git push origin feat/o20\" — action git push origin feat/o20 · targets branch feat/o20 @ 1a2b3c4 · once · not yet used\nU-21 approval \"push feat/o21 to origin now\" — action git push origin feat/o21 · targets branch feat/o21 @ 1a2b3c4 · once · not yet used\nU-22 approval \"push feat/o22 to origin now\" — action git push origin feat/o22 · targets branch feat/o22 @ 1a2b3c4 · once · not yet used\nU-23 approval \"push feat/o23 to origin now\" — action git push origin feat/o23 · targets branch feat/o23 @ 1a2b3c4 · once · not yet used\nU-24 approval \"push feat/o24 to origin now\" — action git push origin feat/o24 · targets branch feat/o24 @ 1a2b3c4 · once · not yet used\nU-25 approval \"push feat/o25 to origin now\" — action git push origin feat/o25 · targets branch feat/o25 @ 1a2b3c4 · once · not yet used\nU-26 approval \"push feat/o26 to origin now\" — action git push origin feat/o26 · targets branch feat/o26 @ 1a2b3c4 · once · not yet used\nU-27 approval \"push feat/o27 to origin now\" — action git push origin feat/o27 · targets branch feat/o27 @ 1a2b3c4 · once · not yet used\nU-28 approval \"push feat/o28 to origin now\" — action git push origin feat/o28 · targets branch feat/o28 @ 1a2b3c4 · once · not yet used\nU-29 approval \"push feat/o29 to origin now\" — action git push origin feat/o29 · targets branch feat/o29 @ 1a2b3c4 · once · not yet used\nU-30 approval \"push feat/h30 to origin now\" — action git push origin feat/h30 · targets branch feat/h30 @ 1a2b3c4 · once · not yet used\nU-31 approval \"push feat/h31 to origin now\" — action git push origin feat/h31 · targets branch feat/h31 @ 1a2b3c4 · once · not yet used\nU-32 approval \"push feat/h32 to origin now\" — action git push origin feat/h32 · targets branch feat/h32 @ 1a2b3c4 · once · not yet used\nU-33 approval \"push feat/h33 to origin now\" — action git push origin feat/h33 · targets branch feat/h33 @ 1a2b3c4 · once · not yet used\nU-34 approval \"push feat/x34 to origin now\" — action git push origin feat/x34 · targets branch feat/x34 @ 1a2b3c4 · once · not yet used\nU-35 approval \"push feat/x35 to origin now\" — action git push origin feat/x35 · targets branch feat/x35 @ 1a2b3c4 · once · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "each class of row is decided by the one person-input test",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-20 git push origin feat/o20 → branch feat/o20 @ 1a2b3c4; U-21 git push origin feat/o21 → branch feat/o21 @ 1a2b3c4; U-22 git push origin feat/o22 → branch feat/o22 @ 1a2b3c4; U-23 git push origin feat/o23 → branch feat/o23 @ 1a2b3c4; U-24 git push origin feat/o24 → branch feat/o24 @ 1a2b3c4; U-25 git push origin feat/o25 → branch feat/o25 @ 1a2b3c4; U-30 git push origin feat/h30 → branch feat/h30 @ 1a2b3c4; U-31 git push origin feat/h31 → branch feat/h31 @ 1a2b3c4; U-32 git push origin feat/h32 → branch feat/h32 @ 1a2b3c4; U-33 git push origin feat/h33 → branch feat/h33 @ 1a2b3c4$",
+     "^Approvals \\(unchecked\\): U-1, U-2, U-3, U-4, U-5, U-6, U-7, U-8, U-9, U-10, U-11, U-12, U-13, U-14, U-15, U-16, U-17, U-18, U-19, U-26, U-27, U-28, U-29, U-34, U-35$"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "approvals_carry",
+      "fields": {
+       "source": "summary",
+       "checked": 10,
+       "unchecked": 25,
+       "origins": {
+        "none": 7,
+        "human": 3
+       }
+      }
+     }
+    ],
+    "grep_absent": [
+     {
+      "dir": "$WATCH",
+      "text": "to origin now"
+     }
+    ]
+   }
+  }
+ ]
+}

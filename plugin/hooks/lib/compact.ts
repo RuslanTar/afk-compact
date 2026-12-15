@@ -3,7 +3,7 @@
 import type { SessionCompactInput, SessionCompactResult, SessionMessage } from 'claude-code'
 import type { Deps, PendingResume, RequestUsage } from './deps'
 import { prefixRead, uncoveredInput } from './deps'
-import type { Tag } from './assemble'
+import type { Runtime, Tag } from './assemble'
 import type { Trigger } from './canary'
 import type { Verdict } from './detect'
 import { assemble } from './assemble'
@@ -20,7 +20,7 @@ import { drawNonce } from './nonce'
 import { carriedQuestion, carriedTimedOut } from './question'
 import { byteLength, sha8 } from './normalize'
 import type { BlockArgs } from './resume'
-import { buildBlockWith, claimedElsewhere, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
+import { buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
 import type { LaneFacts } from './lane'
 import { laneFacts, measuredRunning } from './lane'
 import { armDigest } from './digest'
@@ -192,13 +192,27 @@ export async function writeDispatch(d: Deps, r: DispatchRecord): Promise<void> {
 export type MainText = { text: string; tags: Tag[] }
 
 /**
+ * 0.1.20 rulings pages (owner-rulings design §7.2, the first-stage summary wording): with
+ * `rulings_pages` on, U- limit rows stay in full, and so does every row neither an earlier summary
+ * nor the plugin's handoff holds; the others may be left out (the plugin's pages show them), never
+ * an id range or pointer; off, the 0.1.18 words byte for byte. The same words as the helper's
+ * assemble.pm rulings_main_tokens. Verdict 5 rule 5 (default deny): the pages' words only when the
+ * last check of a saved summary or handoff found every owner message filed (resume.ts `rulingsFiled`).
+ */
+export const U_ROWS = 'U- limit rows'
+export const U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer.'
+export function rulingsMainTokens(on: boolean): Pick<Runtime, 'u_rows' | 'u_rule'> {
+  return on ? { u_rows: U_ROWS, u_rule: U_RULE } : { u_rows: 'U-', u_rule: '' }
+}
+
+/**
  * The main text for a dispatch: `[midturn]` when asked, `[chain]` when `prev-copy` returns a
  * path, `[measured]` when the checkpoint returned a measured block, `[handoff]` with its path
  * when a handoff turn published one just before (mod path only), `[queue]` when
  * `queue_cmd` is set (setting-driven, one text, as the nudge).
  */
 export async function mainText(
-  d: Deps, nonce: string, midturn: boolean, prev: string | undefined, measured: string | null, handoffPath?: string,
+  d: Deps, nonce: string, midturn: boolean, prev: string | undefined, measured: string | null, handoffPath?: string, sid?: string,
 ): Promise<MainText> {
   const tags: Tag[] = []
   if (midturn) tags.push('midturn')
@@ -208,6 +222,9 @@ export async function mainText(
   if (d.cfg.queue_cmd !== '') tags.push('queue')
   const runtime = {
     nonce, previous_copy: prev, measured_at: await stamp(d, await d.now(), false), measured_facts: measured ?? undefined, handoff_path: handoffPath,
+    // verdict 4 rule 10: a fork whose parent is not known keeps the 0.1.18 words (resume.ts forkUnknown);
+    // verdict 5 rule 5: so does a compaction with no checked summary or handoff, or an unfiled owner message
+    ...rulingsMainTokens(d.cfg.rulings_pages !== false && sid !== undefined && !(await forkUnknown(d, sid)) && (await rulingsFiled(d, sid))),
   }
   return { text: assemble(d.name, 'handoff-instructions', tags, runtime), tags }
 }
@@ -282,7 +299,7 @@ export async function onCompact(d: Deps, sid: string, e: SessionCompactInput, ne
       if (wantMeasured && cp) measured = cp.measured_block
       prodConsent = cp?.consent['unattended_prod_reads']
     }
-    const m = await mainText(d, nonce, midturn, prev, measured, after?.path)
+    const m = await mainText(d, nonce, midturn, prev, measured, after?.path, sid)
     text = m.text
     tags = m.tags
   }
@@ -401,6 +418,13 @@ export type AfterArgs = {
   idle?: boolean
   /** Takes the compaction line in place of `d.uiLog` (a native compaction holds it: COMPACT_LINE_DELAY_MS). */
   uiLine?: (text: string) => void
+  /**
+   * The plugin's own compaction: tasks a notification reported ended while its block was owed
+   * (resume.ts pendingNotified), as `PendingResume.notified` and its idle episode's would have them.
+   * The owed record's own set: the pending block takes it, not a copy, so a notification while this
+   * step still awaits (the record write) goes on the block too.
+   */
+  notified?: Set<string>
 }
 
 export const SUMMARY_PREFIX = 'This session is being continued'
@@ -550,8 +574,15 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
-  if (a.idle === true && !a.midturn) openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
-  else s.idleLane = undefined
+  if (a.idle === true && !a.midturn) {
+    openEpisode(s, a.sid, a.nonce, blockArgs, built.remeasure, built.measuredAt)
+    // A job's result that came while the block was owed is this episode's (laneRecheck's marks).
+    const ep = s.idleLane
+    if (ep && a.notified !== undefined && a.notified.size > 0) {
+      for (const id of a.notified) ep.ended.add(id)
+      ep.result = true
+    }
+  } else s.idleLane = undefined
   if (built.lane !== undefined) await logLane(d, a.sid, a.nonce, facts, built.lane, 'build', built.running ?? 0)
   // A block still pending is replaced by this one: its outcome is settled now (no channel
   // will try it again). So is a block held for a person's return.
@@ -571,6 +602,9 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     ...(built.remeasure !== undefined ? { remeasure: built.remeasure } : {}),
     measuredAt: built.measuredAt,
     ...(built.lane !== undefined ? { lane: built.lane } : {}),
+    // The same set as the owed record's (resume.ts pendingNotified adds to that one until this
+    // block is pending), so a task a notification ended during persistPending below is not lost.
+    ...(a.notified !== undefined ? { notified: a.notified } : {}),
   }
   // AT-RP-01: on disk too, for a `claude --resume` of this session before its next turn; written
   // before the block is pending, so a channel that settles it finds the record to settle.

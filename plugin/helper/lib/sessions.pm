@@ -159,6 +159,167 @@ sub lineage {
     return ref $j eq 'HASH' ? $j : undef;
 }
 
+# fork_unknown(sid) -> 1 when sid is a fork whose parent session the plugin does not know (verdict
+# 4 rule 10, R4D-01), else 0. Two file reads, no transcript: the rulings pages of a fork's start
+# note the parent they found, or that none was found, in <watch>/<sid>/rulings/parent.json
+# (lib/rulings.pm fork_parent); a fork with no such note (its pages never ran) counts as unknown.
+# Such a fork's PreCompact and resume block keep the 0.1.18 words, so every U- row stays in full
+# in its summary: the pages cannot show the parent's rulings. Verdict 5 rules 6 and 7: the note
+# also says unknown for a fork whose parent's lineage does not reach a session whose rows are its own
+# (cause `chain`), and for a session of another start source whose transcript holds copied rows that
+# name no session (cause `rows`); `own` notes a session whose rows are its own.
+sub fork_unknown {
+    my ($sid) = @_;
+    return 0 unless defined $sid && !ref $sid && args::valid_sid($sid);
+    my $w = rc::watch();
+    my $raw = defined $w ? util::read_file("$w/$sid/rulings/parent.json", 4096) : undef;
+    my $j = defined $raw ? eval { jsonc::decode($raw) } : undef;
+    if (ref $j eq 'HASH') {
+        return 1 if $j->{unknown};
+        return 0 if $j->{own};
+        my $ps = $j->{parent};
+        return 0 if defined $ps && !ref $ps && args::valid_sid($ps) && !args::reserved_sid($ps) && $ps ne $sid;
+    }
+    my $lin = eval { lineage($sid) };
+    return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
+}
+
+# rulings_unfiled(sid) -> the count of the owner's unfiled messages as the last rulings check of a
+# saved summary or handoff left it (<watch>/<sid>/rulings/unfiled.json, lib/rulingshealth.pm: every
+# main PostCompact and handoff publish), or undef when no such check ran (no saved summary or
+# handoff of this session was read). Verdict 5 rule 5 (R5V-01): the compaction words let a summary
+# leave rows to the pages only when this is 0 (lib/assemble.pm rulings_main_tokens).
+#
+# Verdict 9 rule 5 (P5; RDC9-02): the count is read only when its check is newer than the transcript's newest
+# compaction (count_fresh), so a count written before compactions it did not see (made while the setting was off,
+# when nothing marks it stale) reads as no count. `$tpath`: the transcript (else the session's own, found from the
+# payload or the working folder); with none found the count reads as none.
+sub rulings_unfiled {
+    my ($sid, $tpath) = @_;
+    return undef unless defined $sid && !ref $sid && args::valid_sid($sid);
+    my $w = rc::watch();
+    my $raw = defined $w ? util::read_file("$w/$sid/rulings/unfiled.json", 65536) : undef;
+    my $j = defined $raw ? eval { jsonc::decode($raw) } : undef;
+    # a check that read the transcript (self-attack set 2: a publish with no transcript counts 0
+    # without reading a message)
+    return undef unless ref $j eq 'HASH' && ($j->{v} // 0) == 1 && ($j->{sid} // '') eq $sid && $raw =~ /"read"\s*:\s*true\s*[,}]/;
+    # a JSON number only, as the mod's resume.ts rulingsFiled reads it (self-attack sets 1 and 2: a
+    # string "0" is no count; 0.0 is 0)
+    # (self-attack set 3: the top-level count and read mark, as the mod reads them; the raw text
+    # holds them as a JSON number and a JSON true)
+    my ($n, $rd) = ($j->{count}, $j->{read});
+    return undef unless ref $rd eq 'jsonc::Bool' && "$rd" eq 'true';
+    return undef unless defined $n && !ref $n && $n =~ /\A-?[0-9]/
+                     && $raw =~ /"count"\s*:\s*(-?(?:0|[1-9][0-9]{0,8})(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?)\s*[,}]/ && $1 == $n;
+    $tpath = rulings_transcript($sid, $j) unless defined $tpath && $tpath ne '' && -f $tpath;
+    return undef unless count_fresh($j, $tpath);
+    return 0 + $n;
+}
+
+# rulings_transcript(sid, count record) -> the transcript the count's check read (its `tp`), else the session's own as
+# gsd::transcript_path finds it from the working folder, else undef
+sub rulings_transcript {
+    my ($sid, $j) = @_;
+    my $t = ref $j eq 'HASH' && defined $j->{tp} && !ref $j->{tp} ? util::fsb($j->{tp}) : undef;
+    return $t if defined $t && $t ne '' && -f $t;
+    return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, eval { require Cwd; Cwd::getcwd() }) };
+}
+
+# count_fresh(count record, transcript path) -> 1 when no main compact_boundary row lies in the transcript past the
+# bytes the count's check read (`ts`), apart from the boundary of the compaction a PostCompact check ran in (`pc`)
+# when the check had not read it yet (`own` false: Claude Code writes it after that hook): the first one past those
+# bytes, with no message or reply before it. Anything else reads not fresh: no transcript, one shorter than the check
+# read, a record with no `ts` (an earlier version's), more than $COUNT_SCAN_MAX bytes to read. Nothing is written, so
+# the setting's off path stays as it was, and the compactions made while it was off are still found.
+#
+# Verdict 10 rule 3 (P5; RDC10-03): and only when its check is newer than the session's newest saved handoff and
+# summary copy. The check notes the session's documents it ran with (`ds`, doc_set: how many, and the newest one's
+# date; no text); a document saved after it (a handoff or copy saved while the setting was off, or one whose check
+# never finished) changes that, so every reader (PreCompact, the mod's `rulings filed`, status) reads the count
+# stale until a check runs. A record with no `ds` (an earlier version's) reads stale.
+our $COUNT_SCAN_MAX = 64 * 1024 * 1024;
+# doc_set(sid) -> `<n>:<epoch>`: the number of the session's saved main summary copies and own handoffs (as
+# copies::session_copies and copies::session_handoffs list them, a noted summary once: below) and the newest one's
+# date in epoch seconds (0 for none), or undef when they cannot be listed
+# Round 12 (RDC11-04, the root's ruling): a main summary a PostCompact check noted (rulings::stash_notes: its id6 and
+# sha256) is one document whether its stash is still pending or a saved copy holds it (copies::copy_sha, the summary's
+# own sha256): such a copy counts at the note's date, and a pending stash that no copy holds yet counts once at that
+# date. So the classic copy a Stop saves from the stash the check already read leaves the set as it was, and the count
+# stays fresh on both paths. A copy of any other summary, a handoff, a note that ages out, or a stash that goes with no
+# copy holding it changes the set: the count reads stale (fail safe).
+sub doc_set {
+    my ($sid) = @_;
+    return undef unless defined $sid && !ref $sid && args::valid_sid($sid);
+    my ($c, $h, $n) = eval { require "copies.pm"; require "rulings.pm";
+                             (copies::session_copies($sid, 'main'), copies::session_handoffs($sid), rulings::stash_notes($sid)) };
+    return undef if $@ || ref $c ne 'ARRAY' || ref $h ne 'ARRAY';
+    my @notes = ref $n eq 'ARRAY' ? @$n : ();
+    my (%held, @e);
+    for my $x (@$c) {
+        my $t = int($x->{epoch} // 0);
+        # (a copy is matched only when saved after the note, as rulings::_stash_docs matches them)
+        if (my @m = grep { $t >= $_->{epoch} - 2 } @notes) {
+            my ($sha) = copies::copy_sha($x->{path});
+            if (defined $sha && (my ($k) = grep { $_->{sha} eq $sha } @m)) { $t = int($k->{epoch}); $held{ $k->{id6} } = 1 }
+        }
+        push @e, $t;
+    }
+    push @e, map { int($_->{epoch} // 0) } @$h;
+    my $w = rc::watch();
+    for my $k (@notes) {
+        next if $held{ $k->{id6} } || !defined $w;
+        my $p = "$w/$sid/pending/$k->{id6}.post.md";
+        push @e, int($k->{epoch}) if -f $p && !-l $p;
+    }
+    my $e = 0;
+    for (@e) { $e = $_ if $_ > $e }
+    return scalar(@e) . ":$e";
+}
+sub count_fresh {
+    my ($j, $tpath) = @_;
+    return 0 unless ref $j eq 'HASH';
+    my $ts = $j->{ts};
+    return 0 unless defined $ts && !ref $ts && $ts =~ /\A[0-9]{1,15}\z/;
+    my $ds = $j->{ds};
+    return 0 unless defined $ds && !ref $ds && $ds =~ /\A[0-9]{1,6}:[0-9]{1,12}\z/;
+    return 0 unless defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath;
+    my $size = -s _;
+    # (round 10 lane B self-attack set 1 on rule 5: a count read from another transcript file says nothing of this one;
+    # the same file under another path, a link, is the same transcript)
+    my $tp = defined $j->{tp} && !ref $j->{tp} ? util::fsb($j->{tp}) : undef;
+    return 0 unless defined $tp && $tp ne '';
+    if ($tp ne $tpath) {
+        my @a = stat $tp;
+        my @b = stat $tpath;
+        return 0 unless @a && @b && $a[0] == $b[0] && $a[1] == $b[1];
+    }
+    return 0 if $size < $ts;
+    return _docs_same($j, $ds) if $size == $ts;
+    return 0 if $size - $ts > $COUNT_SCAN_MAX;
+    open(my $fh, '<:raw', $tpath) or return 0;
+    seek($fh, $ts, 0) or return 0;
+    my $tr = sub { my ($v) = @_; return ref $v && "$v" eq 'true' ? 1 : 0 };
+    my $left = $tr->($j->{pc}) && !$tr->($j->{own}) ? 1 : 0;
+    my $said = 0;
+    while (defined(my $line = <$fh>)) {
+        my $side = $line =~ /"isSidechain"\s*:\s*true/ ? 1 : 0;
+        if (index($line, 'compact_boundary') >= 0 && !$side && transcript::boundary($line)) {
+            return 0 unless $left && !$said;
+            $left = 0;
+            next;
+        }
+        $said = 1 if !$said && !$side && $line =~ /"type"\s*:\s*"(?:user|assistant)"/;
+    }
+    close $fh;
+    return _docs_same($j, $ds);
+}
+# _docs_same(count record, its ds) -> 1 when the session's documents are the set its check ran with
+sub _docs_same {
+    my ($j, $ds) = @_;
+    my $now = doc_set($j->{sid});
+    return defined $now && $now eq $ds ? 1 : 0;
+}
+
 # records_for(sid) -> {n, live => [records with no ended- twin], all => [every live- record],
 # newest => record | undef}: the per-process records of one session (file names by sid8, the full
 # id checked inside).

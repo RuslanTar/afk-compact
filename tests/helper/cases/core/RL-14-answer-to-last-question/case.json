@@ -1,0 +1,770 @@
+{
+ "id": "RL-14",
+ "note": "Invented wording. Verdict 4 rule 3 (P3): an `answer to` question is checked only as the last question of the turn the answer followed (the last `?` sentence with its options, else the one numbered option list); an aside option list after it, a statement after it, a question inside a code fence, a colon-led list after it and an earlier list are not checked, and such a row is no limit and no successor. Controls: the real question, a trailing parenthesis, options before a pointing `Which one?`, and swapped options (not checked). Verdict 6 rule 2: each control is followed by a bare `no` to a question about another thing (an exempt next input), so it stays plain.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-00-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-30: \"keep the dye upload cap at 60 GB\" — scope dye upload cap; user, 11111111 2026-10-21 09:00 +0300\n- U-40: \"keep the loom upload cap at 60 GB\" — scope loom upload cap; user, 11111111 2026-10-21 09:02 +0300\n- U-50: \"keep the yarn upload cap at 60 GB\" — scope yarn upload cap; user, 11111111 2026-10-21 09:04 +0300\n- U-60: \"keep the warp upload cap at 60 GB\" — scope warp upload cap; user, 11111111 2026-10-21 09:06 +0300\n- U-70: \"keep the weft upload cap at 60 GB\" — scope weft upload cap; user, 11111111 2026-10-21 09:08 +0300\n- U-80: \"keep the bobbin upload cap at 60 GB\" — scope bobbin upload cap; user, 11111111 2026-10-21 09:10 +0300\n- U-90: \"keep the spool upload cap at 60 GB\" — scope spool upload cap; user, 11111111 2026-10-21 09:12 +0300\n- U-100: \"keep the heddle upload cap at 60 GB\" — scope heddle upload cap; user, 11111111 2026-10-21 09:14 +0300\n- U-110: \"keep the reed upload cap at 60 GB\" — scope reed upload cap; user, 11111111 2026-10-21 09:16 +0300\n- U-120: \"keep the pirn upload cap at 60 GB\" — scope pirn upload cap; user, 11111111 2026-10-21 09:18 +0300\n- U-31: \"2\" (answer to \"Side note: the dye upload cap choices are 1. keep it at 60 GB 2. cut it to 25 GB.\") — scope dye upload cap; user, 11111111 2026-10-21 10:21 +0300\n- U-41: \"yes\" (answer to \"The loom upload cap stays at 60 GB.\") — scope loom upload cap; user, 11111111 2026-10-21 10:23 +0300\n- U-51: \"2\" (answer to \"Yarn upload cap: 1. keep it at 60 GB 2. cut it to 25 GB\") — scope yarn upload cap; user, 11111111 2026-10-21 10:25 +0300\n- U-61: \"2\" (answer to \"Notes on the warp upload cap: 1. keep it at 60 GB 2. cut it to 25 GB\") — scope warp upload cap; user, 11111111 2026-10-21 10:27 +0300\n- U-71: \"2\" (answer to \"Weft upload cap: 1. keep it at 60 GB 2. cut it to 25 GB.\") — scope weft upload cap; user, 11111111 2026-10-21 10:29 +0300\n- U-81: \"2\" (answer to \"Bobbin upload cap: keep it at 60 GB (1) or cut it to 25 GB (2)?\") — scope bobbin upload cap; user, 11111111 2026-10-21 10:31 +0300\n- U-91: \"2. cut it to 25\" (answer to \"Keep the spool upload cap at 60 GB, or cut it to 25 GB? (batch 7)\") — scope spool upload cap; user, 11111111 2026-10-21 10:33 +0300\n- U-101: \"2\" (answer to \"Heddle upload cap: 1. keep it at 60 GB 2. cut it to 25 GB\") — scope heddle upload cap; user, 11111111 2026-10-21 10:35 +0300\n- U-111: \"2\" (answer to \"Reed upload cap: 1. cut it to 25 GB 2. keep it at 60 GB\") — scope reed upload cap; user, 11111111 2026-10-21 10:37 +0300\n- U-121: \"2\" (answer to \"Shall I rebuild the pirn index? 1. now 2. later.\") — scope pirn upload cap; user, 11111111 2026-10-21 10:39 +0300\n## Decisions and do-not-re-raise\nSuperseded: U-30 by U-31\nSuperseded: U-40 by U-41\nSuperseded: U-50 by U-51\nSuperseded: U-60 by U-61\nSuperseded: U-70 by U-71\nSuperseded: U-80 by U-81\nSuperseded: U-90 by U-91\nSuperseded: U-100 by U-101\nSuperseded: U-110 by U-111\nSuperseded: U-120 by U-121\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep the dye upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "keep the loom upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "keep the yarn upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "keep the warp upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "keep the weft upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "keep the bobbin upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "keep the spool upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "a-1-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "keep the heddle upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "a-1-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "keep the reed upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "a-1-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "u-1-19",
+       "message": {
+        "role": "user",
+        "content": "keep the pirn upload cap at 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:19:00+03:00",
+       "uuid": "a-1-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "a-1-21",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Shall I rebuild the dye index first? 1. rebuild now 2. rebuild after the sync. Side note: the dye upload cap choices are 1. keep it at 60 GB 2. cut it to 25 GB."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "u-1-22",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:00+03:00",
+       "uuid": "a-1-23",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Shall I rebuild the loom index now? The loom upload cap stays at 60 GB."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:00+03:00",
+       "uuid": "u-1-24",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:00+03:00",
+       "uuid": "a-1-25",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The installer will prompt this later:\n```\nYarn upload cap: 1. keep it at 60 GB 2. cut it to 25 GB\n```\nNothing to pick yet. Which index mode: 1. fast 2. full"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:00+03:00",
+       "uuid": "u-1-26",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:00+03:00",
+       "uuid": "a-1-27",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Which lint profile do you want? 1. strict 2. relaxed\nNotes on the warp upload cap:\n1. keep it at 60 GB\n2. cut it to 25 GB"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:00+03:00",
+       "uuid": "u-1-28",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:00+03:00",
+       "uuid": "a-1-29",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Weft upload cap: 1. keep it at 60 GB 2. cut it to 25 GB. I'll wait on that one. Lint profile now: 1. strict 2. relaxed"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:29:00+03:00",
+       "uuid": "u-1-30",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "a-1-31",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Bobbin upload cap: keep it at 60 GB (1) or cut it to 25 GB (2)?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:00+03:00",
+       "uuid": "u-1-32",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:20+03:00",
+       "uuid": "a-x-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I also rebuild the mill index?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:40+03:00",
+       "uuid": "u-x-1",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:32:00+03:00",
+       "uuid": "a-1-33",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the spool upload cap at 60 GB, or cut it to 25 GB? (batch 7)"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:00+03:00",
+       "uuid": "u-1-34",
+       "message": {
+        "role": "user",
+        "content": "2. cut it to 25"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:20+03:00",
+       "uuid": "a-x-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I also rebuild the mill index?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:40+03:00",
+       "uuid": "u-x-2",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:34:00+03:00",
+       "uuid": "a-1-35",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Heddle upload cap:\n1. keep it at 60 GB\n2. cut it to 25 GB\nWhich one?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:00+03:00",
+       "uuid": "u-1-36",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:20+03:00",
+       "uuid": "a-x-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I also rebuild the mill index?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:40+03:00",
+       "uuid": "u-x-1",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:36:00+03:00",
+       "uuid": "a-1-37",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Reed upload cap: 1. keep it at 60 GB 2. cut it to 25 GB"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:37:00+03:00",
+       "uuid": "u-1-38",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:38:00+03:00",
+       "uuid": "a-1-39",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Shall I rebuild the pirn index? 1. now 2. later. For the pirn upload cap, 1. keep it at 60 GB 2. cut it to 25 GB."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:39:00+03:00",
+       "uuid": "u-1-40",
+       "message": {
+        "role": "user",
+        "content": "2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 20
+    }
+   }
+  },
+  {
+   "name": "page 1: only the controls retire 60 GB; an answer to an aside, a statement, a fenced or an earlier list retires nothing",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [],
+    "stdout_absent": [
+     "(U-31, ",
+     "(U-41, ",
+     "(U-51, ",
+     "(U-61, ",
+     "(U-71, ",
+     "(U-111, ",
+     "(U-121, "
+    ]
+   }
+  },
+  {
+   "name": "show: the rows whose question is not the last one of the turn say so and end nothing",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-30",
+    "U-31",
+    "U-40",
+    "U-41",
+    "U-50",
+    "U-51",
+    "U-60",
+    "U-61",
+    "U-70",
+    "U-71",
+    "U-80",
+    "U-81",
+    "U-90",
+    "U-91",
+    "U-100",
+    "U-101",
+    "U-110",
+    "U-111",
+    "U-120",
+    "U-121"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\-\\ U\\-31:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-41:\\ \"yes\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-51:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-61:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-71:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^  · said 2026\\-10\\-21 09:10 · owner typed · model says: scope bobbin upload cap \\/ superseded by U\\-81; unverified$",
+     "^  · said 2026\\-10\\-21 09:12 · owner typed · model says: scope spool upload cap \\/ superseded by U\\-91; unverified$",
+     "^  · said 2026\\-10\\-21 09:14 · owner typed · model says: scope heddle upload cap \\/ superseded by U\\-101; unverified$",
+     "^\\-\\ U\\-111:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-121:\\ \"2\"$",
+     "^\\ \\ ·\\ question\\ not\\ checked\\ ·\\ said\\ .*$"
+    ]
+   }
+  }
+ ]
+}

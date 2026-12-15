@@ -96,7 +96,7 @@
     "exit": 0,
     "stdout_has": [
      "\\Aplugin: this session runs 0\\.1\\.0; sessions started since 2026-10-21 12:00 \\+0300 run 0\\.1\\.2: /reload-plugins \\(tell the user\\)\\ngit: branch main · [^\\n]*\\n  \\?\\? u01-x+\\.txt$",
-     "\\(\\+\\d+ lines\\)",
+     "\\(\\+\\d+ lines(?: cut: [^\\n]*)?\\)",
      "u01-x+\\.txt"
     ]
    }

@@ -162,7 +162,8 @@ our %SCHEMA = (
     stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant)], copy_rel => 'slot' },
     stash_kept => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(mismatch)], redacted_n => 'int' },
     orphan_finished => { saved => 'int', kept => 'int', left => 'int' },
-    resume_inject => { nonce => 'nonce', channel => [enum => @CHANNEL], bytes => 'int', nonok_note => 'bool' },
+    # 0.1.20 (design §6.1): the measured lines the fit step cut
+    resume_inject => { nonce => 'nonce', channel => [enum => @CHANNEL], bytes => 'int', nonok_note => 'bool', cut => 'int' },
     nudge => { tokens => 'num', turn_seq => 'int', askq_open => 'bool', halt => 'bool', active => 'bool', last_cycle => 'bool' },
     continue => { result => [pre => [qw(submitted)], [qw(skipped halt)]], continues_last_hour => 'int', halt => 'word',
                   skipped => 'word', after => [enum => qw(restart)] },
@@ -352,7 +353,9 @@ our %SCHEMA = (
                    lost_U => 'int', lost_D => 'int', lost_X => 'int', rules => [list => 'word'], hard => 'bool',
                    chars => 'int', growth => 'num', mb => 'num', kind => 'word', read_share => 'num', prefix_read => 'num',
                    # 0.1.4: A-09 (renumbered and carried ledger ids), A-24 (the watch folder past the walk's entry cap)
-                   renumbered => q(int), carried => q(int), watch_dir => q(bool), mb_at_least => q(num), entries_over => q(int) }],
+                   renumbered => q(int), carried => q(int), watch_dir => q(bool), mb_at_least => q(num), entries_over => q(int),
+                   # 0.1.20: A-31 (where the retired value was stated)
+                   carrier => q(word) }],
     },
     # 0.1.3: an alert closed by a later row; the reason is a fixed text (lib/watch/supersede.pm, and
     # an A-01 whose copy was saved late, lib/watch/rules.pm; 0.1.4: an A-24 watch-size alert whose
@@ -360,6 +363,39 @@ our %SCHEMA = (
     alert_closed => { alert_id => q(word), rule => q(rule), reason => [enum => q(superseded: rule changed in 0.1.3), q(superseded: rule changed in 0.1.4),
                                                                       q(resolved: copy saved), q(resolved: below quota)] },
     watch_error => { stage => 'word', error_class => 'word' },
+    # 0.1.20 rulings pages (cmd/hook.pl, lib/rulingspages.pm): counts, sizes and the content hash, never text
+    rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
+                       full => 'int', quoted => 'int', counted => 'int', retired => 'int', pairs => 'int', asks => 'int',
+                       others => 'int', index => [enum => qw(cached built)], ms => 'int' },
+    pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
+                         missed => 'int', carried => 'int', undelivered => 'int', over => 'int', delivered => 'bool' },
+    rulings_page_carried => { gen => 'hex8', page => 'int', pages => 'int', tries => 'int', same => 'bool' },
+    # verdict 2 rule 9: SessionStart rendered before PostCompact and this summary changed the rows: the
+    # next prompt carries a fresh render
+    rulings_pages_refresh => { gen => 'hex8', pages => 'int', was => 'int' },
+    # verdict 3 DC3-08: a subagent's compaction told apart by its transcript (no agent_id): nothing printed or written
+    rulings_subagent => { hook => [enum => qw(PreCompact PostCompact SessionStart)], how => [enum => qw(path sidechain)] },
+    # verdict 2 rule 10: a page carried twice and still not found, logged once, never carried again
+    rulings_page_undelivered => { gen => 'hex8', page => 'int', pages => 'int', tries => 'int' },
+    # 0.1.20 rulings health (lib/rulingshealth.pm, cmd/hook.pl, skills/publish.pm): ids hashed, counts and places, never text
+    health_compaction => { gen => 'hex8', in_force => 'int', owner => 'int', full => 'int', reworded => 'int', other_item => 'int', range => 'int',
+                           pointer => 'int', id_only => 'int', absent => 'int', at_risk => 'int', at_risk_full => 'int', retired => 'int',
+                           stale => 'int', stale_places => [counts => 'word'], ranges => 'int', reused => [counts => 'word'], scratch => 'int',
+                           step1 => [enum => qw(none no-next same differs)], opening => 'int', opening_over => 'bool', chars => 'int',
+                           over_ask => 'bool', page_text => 'int', ledger_rows => 'int', dead_rows => 'int', unfiled => 'int',
+                           checked => 'int', owner_quotes => 'int', dialog => 'int', fragment => 'int', relayed => 'int',
+                           not_found => 'int', ms => 'int' },
+    summary_check_shown => { gen => 'hex8', chars => 'int', in_force => 'int', full => 'int', reworded => 'int', ranged => 'int',
+                             at_risk => 'int', stale => 'int' },
+    retired_value_stated => { id => 'hash', carrier => [enum => qw(text tool)], tool => 'tool' },
+    ruling_id_only => { id => 'hash', gen => 'hex8' },
+    health_stop => { assistant => 'int', calls => 'int', outward => 'int', rulings_reads => 'int', handoff_reads => 'int',
+                     said_text => 'int', said_tool => 'int', over => 'int', reads_cut => 'int', calls_before => 'int', ids_no_words => 'int',
+                     a30 => 'int', away => 'bool', bytes => 'int', ms => 'int' },
+    notice_again => { shown => 'int' },
+    health_publish => { bytes => 'int', read_cut => 'bool', rows => 'int', undated => 'int', short_no_q => 'int', superseded_no_old => 'int',
+                        checked => 'int', owner => 'int',
+                        unchecked => 'int', relayed => 'int', not_found => 'int', fragment => 'int', unfiled => 'int', ms => 'int' },
     # --- other rows (kebab-case in the design, snake_case on disk) and of the built code ---
     bypass_suspected => { nonce => 'nonce', causes => [list => 'word'] },
     mod_off => { nonce => 'nonce' },

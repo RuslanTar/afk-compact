@@ -35,6 +35,17 @@ sub _text_of {
 
 sub ts_of { return watch::io::parse_iso($_[0]{timestamp}) }
 
+# person(decoded row) -> 1 when the row is the owner's own typing, by the helper's one
+# person-input test (transcript::person_input, loaded once), else 0. Fail closed: when that test
+# cannot be loaded, no row is a person's (no consent comes from a prompt row).
+my $PERSON;
+sub person {
+    my ($r) = @_;
+    $PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;
+    return 0 unless $PERSON;
+    return defined(scalar $PERSON->($r)) ? 1 : 0;
+}
+
 # Classes of one Bash command (spec `outward_classes`), and the read-only test.
 sub bash_classes {
     my ($cmd, $outward) = @_;
@@ -166,6 +177,9 @@ sub classify {
             return \%f;
         }
         $f{kind} = 'attachment';
+        # 0.1.19: a prompt queued while a turn ran (queued_command) consents as a typed prompt does
+        # when the person-input test reads it as the owner's own typing (sweep, A-12)
+        $f{person} = person($r) if $at eq 'queued_command';
         return \%f;
     }
     if ($type eq 'user') {
@@ -203,6 +217,9 @@ sub classify {
         }
         if ($r->{isMeta}) { $f{kind} = 'meta'; return \%f }
         $f{kind} = 'prompt';
+        # 0.1.19: whether the owner typed it (a relayed message, a notification or an SDK prompt
+        # is a prompt row too, but no person's): only such a row consents (sweep, A-12)
+        $f{person} = person($r);
         if (defined $brand) {
             my $q = quotemeta("/$brand:resume");
             if ($text =~ /\A\s*$q(?:\s|\z)/ || $text =~ /<command-name>$q<\/command-name>/) {

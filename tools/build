@@ -115,6 +115,7 @@ OTHER_GEN = {
     "plugin/tests/unit/_gen/corpus.gen.ts": "tools/fixtures-gen",
     "plugin/tests/unit/_gen/payloads.gen.ts": "tools/fixtures-gen",
     "plugin/tests/unit/_gen/paths.gen.ts": "tools/fixtures-gen",
+    "plugin/tests/unit/_gen/settings.gen.ts": "tools/fixtures-gen",
     "plugin/tests/unit/_gen/helper-replies.gen.ts": "tools/helper-replies-gen",
 }
 # The goldens index and its data modules (goldens.<asset>[.<n>].gen.ts, tools/assemble).
@@ -716,13 +717,15 @@ def routing():
 
 def hook_watchdog(brand):
     """The launcher's per-event watchdog: each hooks.json event's timeout minus 0.3 s,
-    as `case` lines, from src/hooks.json (one source for both)."""
+    as `case` lines, from src/hooks.json (one source for both). The table is keyed by the event
+    alone, so an event with several command hooks (SessionStart's own and its rulings pages)
+    needs one timeout for all of them."""
     hj = json.loads(render_manifest(render(read("src/hooks.json"), brand["name"]), brand))
     lines = []
     for ev in sorted(hj.get("hooks", {})):
         ts = [h.get("timeout") for g in hj["hooks"][ev] for h in g.get("hooks", []) if h.get("type") == "command"]
-        if len(ts) != 1 or not isinstance(ts[0], (int, float)) or ts[0] <= 0.5:
-            die("src/hooks.json: {} needs one command hook with a timeout over 0.5 s".format(ev))
+        if not ts or len(set(ts)) != 1 or not isinstance(ts[0], (int, float)) or ts[0] <= 0.5:
+            die("src/hooks.json: {} needs its command hooks to share one timeout over 0.5 s".format(ev))
         lines.append("    {}) store_wd={} ;;".format(ev, "{:g}".format(round(ts[0] - 0.3, 1))))
     return "\n".join(lines)
 

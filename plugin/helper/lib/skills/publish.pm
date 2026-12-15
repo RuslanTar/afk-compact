@@ -438,6 +438,14 @@ sub run {
     $row->{result} = 'wrote';
     $row->{bucket_source} = $s->{bucket_source};
     $ctx->log('handoff_publish', $row);
+    # 0.1.20 rulings health (lib/rulingshealth.pm): the quote check of the new rows and one
+    # content-free health_publish row; a failure costs the publish nothing
+    eval {
+        skills::core::bind_sid($s->{session_id});
+        my %h = rulingshealth::publish($s->{session_id}, $path, $transcript);
+        $ctx->log('health_publish', { map { ($_ => $h{$_}) } sort keys %h }) if %h;
+        1;
+    };
     skills::cli::say("Wrote handoff to: $path");
 
     # ---- export (repo mode only), after the private handoff is safe.

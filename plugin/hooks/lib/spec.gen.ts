@@ -55,6 +55,7 @@ export const SPEC = {
     "## Next action": "sub:next-action"
   },
   "marker_re": "^⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$",
+  "marker_scopeless_re": "^⟪afk-compact v1 n=([0-9a-f]{8})(?: s=[^\\x00-\\x20\\x7f]*)?⟫$",
   "sentinel_re": "^⟪/afk-compact n=([0-9a-f]{8})⟫$",
   "instr_marker_re": "⟪afk-compact v1 n=([0-9a-f]{8}) s=(main|sub)⟫",
   "marker_window_lines": 5,
@@ -1031,6 +1032,8 @@ export const SPEC = {
     "A-26": "plugin layers not running",
     "A-27": "auto-continue without a nudge",
     "A-28": "compaction or handoff turn read cold",
-    "A-29": "idle compaction not shaped"
+    "A-29": "idle compaction not shaped",
+    "A-30": "a limit ruling at risk reached the model only as an id",
+    "A-31": "a reply or an outward call stated a ruling value the owner replaced"
   }
 } as const

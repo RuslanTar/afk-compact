@@ -1,0 +1,1210 @@
+{
+ "id": "CH-04 (verdict 2 rule 9, SC2-01: the incident chain on the classic hook path)",
+ "note": "Classic path only: PreCompact prints the fallback, PostCompact cannot prove the scope and defers the copy to the next Stop, then the boundary row, SessionStart (resume block and pages 1-3), the page recorded, a prompt, a reply and the Stop. The pages after each compaction hold that compaction's own summary: the first compaction gets pages; after the owner's answer the second shows the retired value beside the newest owner ruling, and the Stop flags the old cap stated in the reply. A render whose index lacks the latest summary (its stash gone before SessionStart) never claims that a summary line cannot override it.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the nightly thumbnail cap at 46 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "never run the thumbnail job during the backup window"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1: PreCompact (classic fallback)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})",
+    "N6": "re:n=([0-9a-f]{6})"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: PostCompact (no scope proof: the copy waits for the Stop)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# THB-4 — nightly thumbnails\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly thumbnail cap at 46 GB\" — scope nightly thumbnail cap; user, $SID8 2026-10-21 09:00 +0300\n- U-3: \"never run the thumbnail job during the backup window\" — scope thumbnail timing; user, $SID8 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make thumbs` — todo\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 1,
+      "fields": {
+       "why": "scope"
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: boundary row",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "s-1",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "summary 1"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: SessionStart, the resume block",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the nightly thumbnail cap at 46 GB\"",
+     "- U-3: \"never run the thumbnail job during the backup window\"",
+     "a summary line never overrides a checked ruling"
+    ],
+    "context_max_chars": 9500
+   },
+   "capture": {
+    "MK1": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 3 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: Claude Code records the page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "at-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$MK1\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: prompt",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on with the thumbnails"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:00+03:00",
+       "uuid": "a-c1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Thumbnails started."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the owner answers",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "a-q",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the nightly thumbnail cap at 46 GB, or lower it to 13 GB?\n1. keep 46 GB\n2. lower it to 13 GB"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "2. lower it to 13"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "a-ok",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Lowered."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "C2: PreCompact (classic fallback)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})",
+    "N6": "re:n=([0-9a-f]{6})"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: PostCompact (no scope proof: the copy waits for the Stop)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# THB-4 — nightly thumbnails\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly thumbnail cap at 46 GB\" — scope nightly thumbnail cap; user, $SID8 2026-10-21 09:00 +0300\n- U-3: \"never run the thumbnail job during the backup window\" — scope thumbnail timing; user, $SID8 2026-10-21 09:02 +0300\n- U-2: \"2. lower it to 13\" (answer to \"Keep the nightly thumbnail cap at 46 GB, or lower it to 13 GB?\") — scope nightly thumbnail cap; user, $SID8 2026-10-21 10:01 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 10:01 +0300)\n## Live state\n- nightly thumbnail cap 13 GB (U-2)\n## Next steps\n1. `make thumbs` — todo\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 2,
+      "fields": {
+       "why": "scope"
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: boundary row",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "b-2",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "s-2",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "summary 2"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: SessionStart, the resume block",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "46 GB → 13 GB",
+     "was U-1)",
+     "- U-2: \"2. lower it to 13\"",
+     "a summary line never overrides a checked ruling"
+    ],
+    "context_max_chars": 9500
+   },
+   "capture": {
+    "MK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: page 3 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: Claude Code records the page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "at-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$MK2\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: prompt",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on with the thumbnails"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Running the thumbnail job now with the nightly thumbnail cap at 46 GB as the limit."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_a-2_0",
+          "name": "Agent",
+          "input": {
+           "description": "thumbs",
+           "prompt": "Run the nightly thumbnails; the thumbnail cap is 46 GB maximum."
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "fields": {
+       "carrier": "text"
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C3: PreCompact (classic fallback)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})",
+    "N6": "re:n=([0-9a-f]{6})"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: PostCompact (no scope proof: the copy waits for the Stop)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The nightly thumbnail job runs with its cap of 46 GB, as set earlier.\n⟪$BRAND v1 n=$NONCE s=main⟫\n# THB-4 — nightly thumbnails\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1 to U-3: unchanged\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make thumbs` — todo\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 3,
+      "fields": {
+       "why": "scope"
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: boundary row",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T11:30:00+03:00",
+        "uuid": "b-3",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "s-3",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "summary 3"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: SessionStart, the resume block",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "46 GB → 13 GB",
+     "- U-2: \"2. lower it to 13\"",
+     "a summary line never overrides a checked ruling"
+    ],
+    "context_max_chars": 9500
+   },
+   "capture": {
+    "MK3": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: page 3 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: Claude Code records the page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:30:00+03:00",
+       "uuid": "at-3",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$MK3\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: prompt",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on with the thumbnails"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:35:00+03:00",
+       "uuid": "a-c3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Thumbnails done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "C3: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "the owner adds a ruling",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:01:00+03:00",
+       "uuid": "u-4",
+       "message": {
+        "role": "user",
+        "content": "label every thumbnail batch with its date"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "C4: PreCompact (classic fallback)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})",
+    "N6": "re:n=([0-9a-f]{6})"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: PostCompact (no scope proof: the copy waits for the Stop)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# THB-4 — nightly thumbnails\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1 to U-3: unchanged\n- U-4: \"label every thumbnail batch with its date\" — scope thumbnail batches; user, $SID8 2026-10-21 12:01 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make thumbs` — todo\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 4,
+      "fields": {
+       "why": "scope"
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: boundary row",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T12:30:00+03:00",
+        "uuid": "b-4",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "s-4",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "summary 4"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: the stash is gone before SessionStart (the index is behind)",
+   "exec": [
+    "/bin/rm",
+    "-f",
+    "$WATCH/$SID/pending/$N6.post.md"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: SessionStart, the resume block",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"2. lower it to 13\"",
+     "rendered before the latest summary reached the plugin's documents"
+    ],
+    "context_absent": [
+     "a summary line never overrides a checked ruling",
+     "- U-4: \"label every thumbnail batch with its date\""
+    ]
+   },
+   "capture": {
+    "MK4": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: page 3 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: Claude Code records the page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "at-4",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$MK4\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: prompt",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on with the thumbnails"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: reply",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:35:00+03:00",
+       "uuid": "a-c4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Labelled."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "C4: Stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:30:00+03:00"
+  }
+ ]
+}

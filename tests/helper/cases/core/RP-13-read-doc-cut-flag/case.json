@@ -1,0 +1,84 @@
+{
+ "id": "RP-13 (design §3.2: read_doc reads 4 MiB and flags a cut)",
+ "note": "Two invented handoffs: one of about 2.6 MB (over the old 1 MiB read, so its sentinel was cut off and it read as possibly truncated) now reads whole and ok; one of about 5.3 MB is read to 4 MiB, reads as possibly truncated, and locate says it was cut and how to read it all. Read-only.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-21-notes.md",
+     "content_parts": [
+      "---\nkind: handoff\nwriter: handoff\nnonce: 1a1a1a1a\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=1a1a1a1a s=manual⟫\n# OPS-21 — long notes\n## Live state\n",
+      {
+       "text": "- a filler line of the heron-birch notes for the cedar-amber shelf, kept long on purpose\n",
+       "count": 30000
+      },
+      "## Next steps\n1. `make notes` — todo\n⟪/$BRAND n=1a1a1a1a⟫\n"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a 2.6 MB handoff is read whole (it was cut at 1 MiB)",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--arg",
+    "OPS-21"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^pick: .*ops-21-notes\\.md$",
+     "^integrity: ok$"
+    ],
+    "stdout_lacks": [
+     "^cut: "
+    ]
+   }
+  },
+  {
+   "name": "a newer handoff of 5.3 MB",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-00-00_11111111_ops-22-notes.md",
+     "content_parts": [
+      "---\nkind: handoff\nwriter: handoff\nnonce: 2b2b2b2b\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=2b2b2b2b s=manual⟫\n# OPS-22 — long notes\n## Live state\n",
+      {
+       "text": "- a filler line of the heron-birch notes for the cedar-amber shelf, kept long on purpose\n",
+       "count": 60000
+      },
+      "## Next steps\n1. `make notes` — todo\n⟪/$BRAND n=2b2b2b2b⟫\n"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a 5.3 MB handoff is cut at 4 MiB and flagged",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--arg",
+    "OPS-22"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^pick: .*ops-22-notes\\.md$",
+     "^integrity: possibly truncated$",
+     "^cut: read to 4 MiB of [0-9,]+ bytes; `handoff read <path>` reads it in parts$"
+    ]
+   }
+  }
+ ]
+}

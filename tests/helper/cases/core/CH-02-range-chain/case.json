@@ -1,0 +1,143 @@
+{
+ "id": "CH-02 (design §6.3-6.4 G1: a 16-definition `to` range holds none of its rulings; the endpoints survive)",
+ "note": "Sixteen owner rulings; the summary keeps only `- U-1 to U-16: unchanged`. Health counts all 16 inside the range and 0 in full, the page holds U-1 and U-16 (the endpoints) and every id between in full, and the summary check names the span.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:10:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-80-reports.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0d0d0d0d\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0d0d0d0d s=manual⟫\n# OPS-80 — reports\n## User constraints\n- U-1: \"file the q1 report as zqcanary7 batch 1\" — scope report q1; user, $SID8\n- U-2: \"file the q2 report as zqcanary7 batch 2\" — scope report q2; user, $SID8\n- U-3: \"file the q3 report as zqcanary7 batch 3\" — scope report q3; user, $SID8\n- U-4: \"file the q4 report as zqcanary7 batch 4\" — scope report q4; user, $SID8\n- U-5: \"file the q5 report as zqcanary7 batch 5\" — scope report q5; user, $SID8\n- U-6: \"file the q6 report as zqcanary7 batch 6\" — scope report q6; user, $SID8\n- U-7: \"file the q7 report as zqcanary7 batch 7\" — scope report q7; user, $SID8\n- U-8: \"file the q8 report as zqcanary7 batch 8\" — scope report q8; user, $SID8\n- U-9: \"file the q9 report as zqcanary7 batch 9\" — scope report q9; user, $SID8\n- U-10: \"file the q10 report as zqcanary7 batch 10\" — scope report q10; user, $SID8\n- U-11: \"file the q11 report as zqcanary7 batch 11\" — scope report q11; user, $SID8\n- U-12: \"file the q12 report as zqcanary7 batch 12\" — scope report q12; user, $SID8\n- U-13: \"file the q13 report as zqcanary7 batch 13\" — scope report q13; user, $SID8\n- U-14: \"file the q14 report as zqcanary7 batch 14\" — scope report q14; user, $SID8\n- U-15: \"file the q15 report as zqcanary7 batch 15\" — scope report q15; user, $SID8\n- U-16: \"file the q16 report as zqcanary7 batch 16\" — scope report q16; user, $SID8\n## Next steps\n- file them\n\n⟪/$BRAND n=0d0d0d0d⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:11:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"file the q1 report as zqcanary7 batch 1\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:12:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"file the q2 report as zqcanary7 batch 2\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:13:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"file the q3 report as zqcanary7 batch 3\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:14:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"file the q4 report as zqcanary7 batch 4\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:15:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"file the q5 report as zqcanary7 batch 5\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:16:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"file the q6 report as zqcanary7 batch 6\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:17:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"file the q7 report as zqcanary7 batch 7\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:18:00+03:00\", \"uuid\": \"u-8\", \"message\": {\"role\": \"user\", \"content\": \"file the q8 report as zqcanary7 batch 8\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:19:00+03:00\", \"uuid\": \"u-9\", \"message\": {\"role\": \"user\", \"content\": \"file the q9 report as zqcanary7 batch 9\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:20:00+03:00\", \"uuid\": \"u-10\", \"message\": {\"role\": \"user\", \"content\": \"file the q10 report as zqcanary7 batch 10\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:21:00+03:00\", \"uuid\": \"u-11\", \"message\": {\"role\": \"user\", \"content\": \"file the q11 report as zqcanary7 batch 11\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:22:00+03:00\", \"uuid\": \"u-12\", \"message\": {\"role\": \"user\", \"content\": \"file the q12 report as zqcanary7 batch 12\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:23:00+03:00\", \"uuid\": \"u-13\", \"message\": {\"role\": \"user\", \"content\": \"file the q13 report as zqcanary7 batch 13\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:24:00+03:00\", \"uuid\": \"u-14\", \"message\": {\"role\": \"user\", \"content\": \"file the q14 report as zqcanary7 batch 14\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:25:00+03:00\", \"uuid\": \"u-15\", \"message\": {\"role\": \"user\", \"content\": \"file the q15 report as zqcanary7 batch 15\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:26:00+03:00\", \"uuid\": \"u-16\", \"message\": {\"role\": \"user\", \"content\": \"file the q16 report as zqcanary7 batch 16\"}}\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "⟪$BRAND v1 n=3c3c3c3c s=main⟫\n# OPS-80 — reports\n## User constraints\n- U-1 to U-16: unchanged\n## Next steps\n1. `make reports` — done when filed · todo\n⟪/$BRAND n=3c3c3c3c⟫\n"
+   },
+   "name": "PostCompact",
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "in_force": 16,
+       "full": 0,
+       "range": 16,
+       "ranges": 1,
+       "id_only": 0,
+       "absent": 0
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID.classic.jsonl",
+      "lacks": [
+       "zqcanary7"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/sumcheck.json",
+      "lacks": [
+       "zqcanary7"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/health.json",
+      "lacks": [
+       "zqcanary7"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/unfiled.json",
+      "lacks": [
+       "zqcanary7"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/pins.json",
+      "lacks": [
+       "zqcanary7"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/rulings/index.json",
+      "lacks": [
+       "zqcanary7"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "page 1 holds both endpoints in full",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"file the q1 report as zqcanary7 batch 1\" · said 2026-10-21 09:11 · model says: scope report q1; unverified",
+     "- U-16: \"file the q16 report as zqcanary7 batch 16\" · said 2026-10-21 09:26 · model says: scope report q16; unverified",
+     "- U-8: \"file the q8 report as zqcanary7 batch 8\" · said 2026-10-21 09:18 · model says: scope report q8; unverified"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "the summary check names the span",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "This summary holds 0 of 16 owner rulings in force in full",
+     "Named only by a range or pointer line, which holds none of their words: U-1–U-16."
+    ]
+   }
+  }
+ ]
+}

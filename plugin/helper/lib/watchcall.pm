@@ -40,10 +40,13 @@ sub call {
     # The null device by name, as File::Spec->devnull gives it ('nul' for a native Windows perl,
     # else '/dev/null'), with no module load: most hooks call the watcher.
     open(STDOUT, '>', $^O eq 'MSWin32' ? 'nul' : '/dev/null');
-    my $ok = eval { require "watch.pm"; $fn->(); 1 };
+    my $res;
+    my $ok = eval { require "watch.pm"; $res = $fn->(); 1 };
     my $err = $@;
     open(STDOUT, '>&', $saved);
     if (!$ok && $err !~ /not implemented/) { rc::emit('watch_error', [stage => $stage, error_class => error_class($err)]) }
+    # the call's own result (0.1.20: the Stop's delivery line, which the hook prints itself)
+    return $ok ? $res : undef;
 }
 
 sub finished {

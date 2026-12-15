@@ -70,7 +70,7 @@ Restore work from a handoff written by `/{{plugin}}:handoff` or from a saved com
 
 ## R2 Read and extract (reads only)
 
-Read the pick in full here, unless it is the saved copy of the summary already in context. Read ≤3 must-read paths it names. Read `previous_handoff` only if the pick is truncated, or a step touches an evicted ledger item (a line such as `D-1, X-2 settled; full text in <path>`: read that path).
+Read the pick in full here with `<store> handoff read '<path>'`, every part it names (a whole Read cuts a large file silently), unless it is the saved copy of the summary already in context. Read ≤3 must-read paths it names. Read `previous_handoff` only if the pick is truncated, or a step touches an evicted ledger item (a line such as `D-1, X-2 settled; full text in <path>`: read that path).
 
 Extract:
 - **Goal**: the ticket goal and the user's latest request. Anchor on these, not the last sub-task.

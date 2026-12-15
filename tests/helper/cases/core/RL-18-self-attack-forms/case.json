@@ -1,0 +1,352 @@
+{
+ "id": "RL-18",
+ "note": "Invented wording. Round 5 self-attack set 1 (P5, P4, rule 7): a ruling line as a task box, a table row whose id is not the first cell, a blockquoted list line or a bracketed id, under a heading with emphasis, numbering or level 3, is read like any other; a U- line with no quote, no state word and no filing of its id is that id's filing, shown unchecked (never silently absent); an outward order after a short lead and a comma is an approval; the removed side of a diff the owner pastes (`-` lines directly followed by `+` lines) is not his ruling. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-00-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- [ ] U-1: \"keep the hose log at 2 GB\" — user, 11111111 2026-10-21 09:02 +0300\n| 1 | U-2 | \"keep the tap log at 3 GB\" | user, 11111111 2026-10-21 09:04 +0300 |\n> - U-3: \"keep the drip log at 4 GB\" — user, 11111111 2026-10-21 09:06 +0300\n- (U-4) \"keep the mist log at 5 GB\" — user, 11111111 2026-10-21 09:08 +0300\n- U-8: owner-typed: water the ferns twice a day\n- U-9: as you asked, mist the orchids at dawn\n- U-11: \"keep the pump log at 9 GB\" — user, 11111111 2026-10-21 09:22 +0300\n- U-12: \"keep the pump log at 2 GB\" — user, 11111111 2026-10-21 09:22 +0300\n## Approvals\n- U-10: \"perfect, push\" — user, 11111111 2026-10-21 09:20 +0300\n## Decisions and do-not-re-raise\nnone\n## **User constraints**\n- U-5: \"keep the vent log at 6 GB\" — user, 11111111 2026-10-21 09:10 +0300\n## 1. User constraints\n- U-6: \"keep the lamp log at 7 GB\" — user, 11111111 2026-10-21 09:12 +0300\n## Notes\n- nothing here\n### User constraints\n- U-7: \"keep the soil log at 8 GB\" — user, 11111111 2026-10-21 09:14 +0300\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep the hose log at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "keep the tap log at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "keep the drip log at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "keep the mist log at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "keep the vent log at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "keep the lamp log at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "keep the soil log at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "a-1-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Push it now?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "perfect, push"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-1-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Pushed."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "- keep the pump log at 9 GB\n+ keep the pump log at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:00+03:00",
+       "uuid": "a-1-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 8
+    }
+   }
+  },
+  {
+   "name": "page 1: every form read, the drift line filed, the approval by id, the diff's removed side unchecked",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-1: \"keep\\ the\\ hose\\ log\\ at\\ 2\\ GB\" · said ",
+     "^- U\\-2: \"keep\\ the\\ tap\\ log\\ at\\ 3\\ GB\" · said ",
+     "^- U\\-3: \"keep\\ the\\ drip\\ log\\ at\\ 4\\ GB\" · said ",
+     "^- U\\-4: \"keep\\ the\\ mist\\ log\\ at\\ 5\\ GB\" · said ",
+     "^- U\\-5: \"keep\\ the\\ vent\\ log\\ at\\ 6\\ GB\" · said ",
+     "^- U\\-6: \"keep\\ the\\ lamp\\ log\\ at\\ 7\\ GB\" · said ",
+     "^- U\\-7: \"keep\\ the\\ soil\\ log\\ at\\ 8\\ GB\" · said ",
+     "^- U-8: owner-typed: water the ferns twice a day · no quoted words$",
+     "^- U-9: as you asked, mist the orchids at dawn · no quoted words$",
+     "^Read\\ by\\ the\\ plugin\\ as\\ approvals,\\ not\\ rulings\\ in\\ force:\\ 1 row, by id only: U-10\\b",
+     "^\\-\\ U\\-11\\:\\ \\(the\\ whole\\ sentence\\ of\\ the\\ owner\\ that\\ holds\\ the\\ filed\\ words\\;\\ not\\ read\\ back\\ here\\)\\ ·\\ said\\ 2026\\-10\\-21\\ 09\\:22\\ ·\\ may\\ be\\ pasted\\ or\\ taken\\ back\\;\\ unverified\\ ·\\ model\\ says\\:\\ \\\"keep\\ the\\ pump\\ log\\ at\\ 9\\ GB\\\"\\;\\ unverified",
+     "^\\-\\ U\\-12\\:\\ \\(the\\ whole\\ sentence\\ of\\ the\\ owner\\ that\\ holds\\ the\\ filed\\ words\\;\\ not\\ read\\ back\\ here\\)\\ ·\\ said\\ 2026\\-10\\-21\\ 09\\:22\\ ·\\ may\\ be\\ pasted\\ or\\ taken\\ back\\;\\ unverified\\ ·\\ model\\ says\\:\\ \\\"keep\\ the\\ pump\\ log\\ at\\ 2\\ GB\\\"\\;\\ unverified"
+    ],
+    "stdout_lacks": [
+     "^- U-4: [^\n]*model says"
+    ]
+   }
+  },
+  {
+   "name": "rulings show: the table row and the bracketed id as their lines",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-2",
+    "U-4"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-2: \"keep\\ the\\ tap\\ log\\ at\\ 3\\ GB\"",
+     "^- U-4: \"keep\\ the\\ mist\\ log\\ at\\ 5\\ GB\""
+    ]
+   }
+  }
+ ]
+}

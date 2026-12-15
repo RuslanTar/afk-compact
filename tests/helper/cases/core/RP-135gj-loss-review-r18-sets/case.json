@@ -1,0 +1,283 @@
+{
+ "id": "RP-135gj",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's q-cuts150-notes case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). 150 cuts of a newer owner message with short notes",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 51515151\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=51515151 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=51515151⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-626262.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 62626262\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=62626262 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"keep the alder\" (cut 0) — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the alder mirror\" (cut 1) — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the alder mirror lean\" (cut 2) — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the alder mirror lean and\" (cut 3) — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the alder mirror lean and fast\" (cut 4) — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the alder mirror lean and fast and\" (cut 5) — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the alder mirror lean and fast and small\" (cut 6) — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the alder mirror lean and fast and small and\" (cut 7) — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the alder mirror lean and fast and small and quiet\" (cut 8) — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the alder mirror lean and fast and small and quiet and\" (cut 9) — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 10) — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 11) — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 12) — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 13) — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 14) — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 15) — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 16) — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 17) — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 18) — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 19) — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 20) — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 21) — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 22) — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 23) — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 24) — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 25) — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 26) — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 27) — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 28) — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 29) — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 30) — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 31) — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the alder\" (cut 32) — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the alder mirror\" (cut 33) — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the alder mirror lean\" (cut 34) — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the alder mirror lean and\" (cut 35) — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the alder mirror lean and fast\" (cut 36) — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the alder mirror lean and fast and\" (cut 37) — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the alder mirror lean and fast and small\" (cut 38) — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the alder mirror lean and fast and small and\" (cut 39) — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the alder mirror lean and fast and small and quiet\" (cut 40) — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the alder mirror lean and fast and small and quiet and\" (cut 41) — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 42) — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 43) — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 44) — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 45) — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 46) — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 47) — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 48) — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 49) — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 50) — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 51) — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 52) — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 53) — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 54) — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 55) — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 56) — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 57) — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 58) — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 59) — user, 11111111 2026-10-21 10:00 +0300\n- U-66: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 60) — user, 11111111 2026-10-21 10:00 +0300\n- U-67: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 61) — user, 11111111 2026-10-21 10:00 +0300\n- U-68: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 62) — user, 11111111 2026-10-21 10:00 +0300\n- U-69: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 63) — user, 11111111 2026-10-21 10:00 +0300\n- U-70: \"keep the alder\" (cut 64) — user, 11111111 2026-10-21 10:00 +0300\n- U-71: \"keep the alder mirror\" (cut 65) — user, 11111111 2026-10-21 10:00 +0300\n- U-72: \"keep the alder mirror lean\" (cut 66) — user, 11111111 2026-10-21 10:00 +0300\n- U-73: \"keep the alder mirror lean and\" (cut 67) — user, 11111111 2026-10-21 10:00 +0300\n- U-74: \"keep the alder mirror lean and fast\" (cut 68) — user, 11111111 2026-10-21 10:00 +0300\n- U-75: \"keep the alder mirror lean and fast and\" (cut 69) — user, 11111111 2026-10-21 10:00 +0300\n- U-76: \"keep the alder mirror lean and fast and small\" (cut 70) — user, 11111111 2026-10-21 10:00 +0300\n- U-77: \"keep the alder mirror lean and fast and small and\" (cut 71) — user, 11111111 2026-10-21 10:00 +0300\n- U-78: \"keep the alder mirror lean and fast and small and quiet\" (cut 72) — user, 11111111 2026-10-21 10:00 +0300\n- U-79: \"keep the alder mirror lean and fast and small and quiet and\" (cut 73) — user, 11111111 2026-10-21 10:00 +0300\n- U-80: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 74) — user, 11111111 2026-10-21 10:00 +0300\n- U-81: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 75) — user, 11111111 2026-10-21 10:00 +0300\n- U-82: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 76) — user, 11111111 2026-10-21 10:00 +0300\n- U-83: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 77) — user, 11111111 2026-10-21 10:00 +0300\n- U-84: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 78) — user, 11111111 2026-10-21 10:00 +0300\n- U-85: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 79) — user, 11111111 2026-10-21 10:00 +0300\n- U-86: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 80) — user, 11111111 2026-10-21 10:00 +0300\n- U-87: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 81) — user, 11111111 2026-10-21 10:00 +0300\n- U-88: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 82) — user, 11111111 2026-10-21 10:00 +0300\n- U-89: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 83) — user, 11111111 2026-10-21 10:00 +0300\n- U-90: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 84) — user, 11111111 2026-10-21 10:00 +0300\n- U-91: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 85) — user, 11111111 2026-10-21 10:00 +0300\n- U-92: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 86) — user, 11111111 2026-10-21 10:00 +0300\n- U-93: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 87) — user, 11111111 2026-10-21 10:00 +0300\n- U-94: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 88) — user, 11111111 2026-10-21 10:00 +0300\n- U-95: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 89) — user, 11111111 2026-10-21 10:00 +0300\n- U-96: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 90) — user, 11111111 2026-10-21 10:00 +0300\n- U-97: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 91) — user, 11111111 2026-10-21 10:00 +0300\n- U-98: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 92) — user, 11111111 2026-10-21 10:00 +0300\n- U-99: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 93) — user, 11111111 2026-10-21 10:00 +0300\n- U-100: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 94) — user, 11111111 2026-10-21 10:00 +0300\n- U-101: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 95) — user, 11111111 2026-10-21 10:00 +0300\n- U-102: \"keep the alder\" (cut 96) — user, 11111111 2026-10-21 10:00 +0300\n- U-103: \"keep the alder mirror\" (cut 97) — user, 11111111 2026-10-21 10:00 +0300\n- U-104: \"keep the alder mirror lean\" (cut 98) — user, 11111111 2026-10-21 10:00 +0300\n- U-105: \"keep the alder mirror lean and\" (cut 99) — user, 11111111 2026-10-21 10:00 +0300\n- U-106: \"keep the alder mirror lean and fast\" (cut 100) — user, 11111111 2026-10-21 10:00 +0300\n- U-107: \"keep the alder mirror lean and fast and\" (cut 101) — user, 11111111 2026-10-21 10:00 +0300\n- U-108: \"keep the alder mirror lean and fast and small\" (cut 102) — user, 11111111 2026-10-21 10:00 +0300\n- U-109: \"keep the alder mirror lean and fast and small and\" (cut 103) — user, 11111111 2026-10-21 10:00 +0300\n- U-110: \"keep the alder mirror lean and fast and small and quiet\" (cut 104) — user, 11111111 2026-10-21 10:00 +0300\n- U-111: \"keep the alder mirror lean and fast and small and quiet and\" (cut 105) — user, 11111111 2026-10-21 10:00 +0300\n- U-112: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 106) — user, 11111111 2026-10-21 10:00 +0300\n- U-113: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 107) — user, 11111111 2026-10-21 10:00 +0300\n- U-114: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 108) — user, 11111111 2026-10-21 10:00 +0300\n- U-115: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 109) — user, 11111111 2026-10-21 10:00 +0300\n- U-116: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 110) — user, 11111111 2026-10-21 10:00 +0300\n- U-117: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 111) — user, 11111111 2026-10-21 10:00 +0300\n- U-118: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 112) — user, 11111111 2026-10-21 10:00 +0300\n- U-119: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 113) — user, 11111111 2026-10-21 10:00 +0300\n- U-120: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 114) — user, 11111111 2026-10-21 10:00 +0300\n- U-121: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 115) — user, 11111111 2026-10-21 10:00 +0300\n- U-122: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 116) — user, 11111111 2026-10-21 10:00 +0300\n- U-123: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 117) — user, 11111111 2026-10-21 10:00 +0300\n- U-124: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 118) — user, 11111111 2026-10-21 10:00 +0300\n- U-125: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 119) — user, 11111111 2026-10-21 10:00 +0300\n- U-126: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 120) — user, 11111111 2026-10-21 10:00 +0300\n- U-127: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 121) — user, 11111111 2026-10-21 10:00 +0300\n- U-128: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 122) — user, 11111111 2026-10-21 10:00 +0300\n- U-129: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 123) — user, 11111111 2026-10-21 10:00 +0300\n- U-130: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 124) — user, 11111111 2026-10-21 10:00 +0300\n- U-131: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 125) — user, 11111111 2026-10-21 10:00 +0300\n- U-132: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 126) — user, 11111111 2026-10-21 10:00 +0300\n- U-133: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 127) — user, 11111111 2026-10-21 10:00 +0300\n- U-134: \"keep the alder\" (cut 128) — user, 11111111 2026-10-21 10:00 +0300\n- U-135: \"keep the alder mirror\" (cut 129) — user, 11111111 2026-10-21 10:00 +0300\n- U-136: \"keep the alder mirror lean\" (cut 130) — user, 11111111 2026-10-21 10:00 +0300\n- U-137: \"keep the alder mirror lean and\" (cut 131) — user, 11111111 2026-10-21 10:00 +0300\n- U-138: \"keep the alder mirror lean and fast\" (cut 132) — user, 11111111 2026-10-21 10:00 +0300\n- U-139: \"keep the alder mirror lean and fast and\" (cut 133) — user, 11111111 2026-10-21 10:00 +0300\n- U-140: \"keep the alder mirror lean and fast and small\" (cut 134) — user, 11111111 2026-10-21 10:00 +0300\n- U-141: \"keep the alder mirror lean and fast and small and\" (cut 135) — user, 11111111 2026-10-21 10:00 +0300\n- U-142: \"keep the alder mirror lean and fast and small and quiet\" (cut 136) — user, 11111111 2026-10-21 10:00 +0300\n- U-143: \"keep the alder mirror lean and fast and small and quiet and\" (cut 137) — user, 11111111 2026-10-21 10:00 +0300\n- U-144: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 138) — user, 11111111 2026-10-21 10:00 +0300\n- U-145: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 139) — user, 11111111 2026-10-21 10:00 +0300\n- U-146: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 140) — user, 11111111 2026-10-21 10:00 +0300\n- U-147: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 141) — user, 11111111 2026-10-21 10:00 +0300\n- U-148: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 142) — user, 11111111 2026-10-21 10:00 +0300\n- U-149: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 143) — user, 11111111 2026-10-21 10:00 +0300\n- U-150: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 144) — user, 11111111 2026-10-21 10:00 +0300\n- U-151: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 145) — user, 11111111 2026-10-21 10:00 +0300\n- U-152: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 146) — user, 11111111 2026-10-21 10:00 +0300\n- U-153: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 147) — user, 11111111 2026-10-21 10:00 +0300\n- U-154: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 148) — user, 11111111 2026-10-21 10:00 +0300\n- U-155: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 149) — user, 11111111 2026-10-21 10:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=62626262⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0002",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0003",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and sound"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50$",
+     "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
+     "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
+     "^\\- U\\-99: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and sound\""
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the alder work.\n⟪$BRAND v1 n=38383838 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"keep the alder\" (cut 0) — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the alder mirror\" (cut 1) — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the alder mirror lean\" (cut 2) — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the alder mirror lean and\" (cut 3) — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the alder mirror lean and fast\" (cut 4) — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the alder mirror lean and fast and\" (cut 5) — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the alder mirror lean and fast and small\" (cut 6) — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the alder mirror lean and fast and small and\" (cut 7) — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the alder mirror lean and fast and small and quiet\" (cut 8) — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the alder mirror lean and fast and small and quiet and\" (cut 9) — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 10) — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 11) — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 12) — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 13) — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 14) — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 15) — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 16) — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 17) — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 18) — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 19) — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 20) — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 21) — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 22) — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 23) — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 24) — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 25) — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 26) — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 27) — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 28) — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 29) — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 30) — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 31) — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the alder\" (cut 32) — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the alder mirror\" (cut 33) — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the alder mirror lean\" (cut 34) — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the alder mirror lean and\" (cut 35) — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the alder mirror lean and fast\" (cut 36) — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the alder mirror lean and fast and\" (cut 37) — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the alder mirror lean and fast and small\" (cut 38) — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the alder mirror lean and fast and small and\" (cut 39) — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the alder mirror lean and fast and small and quiet\" (cut 40) — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the alder mirror lean and fast and small and quiet and\" (cut 41) — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 42) — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 43) — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 44) — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 45) — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 46) — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 47) — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 48) — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 49) — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 50) — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 51) — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 52) — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 53) — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 54) — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 55) — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 56) — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 57) — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 58) — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 59) — user, 11111111 2026-10-21 10:00 +0300\n- U-66: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 60) — user, 11111111 2026-10-21 10:00 +0300\n- U-67: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 61) — user, 11111111 2026-10-21 10:00 +0300\n- U-68: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 62) — user, 11111111 2026-10-21 10:00 +0300\n- U-69: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 63) — user, 11111111 2026-10-21 10:00 +0300\n- U-70: \"keep the alder\" (cut 64) — user, 11111111 2026-10-21 10:00 +0300\n- U-71: \"keep the alder mirror\" (cut 65) — user, 11111111 2026-10-21 10:00 +0300\n- U-72: \"keep the alder mirror lean\" (cut 66) — user, 11111111 2026-10-21 10:00 +0300\n- U-73: \"keep the alder mirror lean and\" (cut 67) — user, 11111111 2026-10-21 10:00 +0300\n- U-74: \"keep the alder mirror lean and fast\" (cut 68) — user, 11111111 2026-10-21 10:00 +0300\n- U-75: \"keep the alder mirror lean and fast and\" (cut 69) — user, 11111111 2026-10-21 10:00 +0300\n- U-76: \"keep the alder mirror lean and fast and small\" (cut 70) — user, 11111111 2026-10-21 10:00 +0300\n- U-77: \"keep the alder mirror lean and fast and small and\" (cut 71) — user, 11111111 2026-10-21 10:00 +0300\n- U-78: \"keep the alder mirror lean and fast and small and quiet\" (cut 72) — user, 11111111 2026-10-21 10:00 +0300\n- U-79: \"keep the alder mirror lean and fast and small and quiet and\" (cut 73) — user, 11111111 2026-10-21 10:00 +0300\n- U-80: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 74) — user, 11111111 2026-10-21 10:00 +0300\n- U-81: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 75) — user, 11111111 2026-10-21 10:00 +0300\n- U-82: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 76) — user, 11111111 2026-10-21 10:00 +0300\n- U-83: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 77) — user, 11111111 2026-10-21 10:00 +0300\n- U-84: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 78) — user, 11111111 2026-10-21 10:00 +0300\n- U-85: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 79) — user, 11111111 2026-10-21 10:00 +0300\n- U-86: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 80) — user, 11111111 2026-10-21 10:00 +0300\n- U-87: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 81) — user, 11111111 2026-10-21 10:00 +0300\n- U-88: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 82) — user, 11111111 2026-10-21 10:00 +0300\n- U-89: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 83) — user, 11111111 2026-10-21 10:00 +0300\n- U-90: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 84) — user, 11111111 2026-10-21 10:00 +0300\n- U-91: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 85) — user, 11111111 2026-10-21 10:00 +0300\n- U-92: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 86) — user, 11111111 2026-10-21 10:00 +0300\n- U-93: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 87) — user, 11111111 2026-10-21 10:00 +0300\n- U-94: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 88) — user, 11111111 2026-10-21 10:00 +0300\n- U-95: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 89) — user, 11111111 2026-10-21 10:00 +0300\n- U-96: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 90) — user, 11111111 2026-10-21 10:00 +0300\n- U-97: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 91) — user, 11111111 2026-10-21 10:00 +0300\n- U-98: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 92) — user, 11111111 2026-10-21 10:00 +0300\n- U-99: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 93) — user, 11111111 2026-10-21 10:00 +0300\n- U-100: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 94) — user, 11111111 2026-10-21 10:00 +0300\n- U-101: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 95) — user, 11111111 2026-10-21 10:00 +0300\n- U-102: \"keep the alder\" (cut 96) — user, 11111111 2026-10-21 10:00 +0300\n- U-103: \"keep the alder mirror\" (cut 97) — user, 11111111 2026-10-21 10:00 +0300\n- U-104: \"keep the alder mirror lean\" (cut 98) — user, 11111111 2026-10-21 10:00 +0300\n- U-105: \"keep the alder mirror lean and\" (cut 99) — user, 11111111 2026-10-21 10:00 +0300\n- U-106: \"keep the alder mirror lean and fast\" (cut 100) — user, 11111111 2026-10-21 10:00 +0300\n- U-107: \"keep the alder mirror lean and fast and\" (cut 101) — user, 11111111 2026-10-21 10:00 +0300\n- U-108: \"keep the alder mirror lean and fast and small\" (cut 102) — user, 11111111 2026-10-21 10:00 +0300\n- U-109: \"keep the alder mirror lean and fast and small and\" (cut 103) — user, 11111111 2026-10-21 10:00 +0300\n- U-110: \"keep the alder mirror lean and fast and small and quiet\" (cut 104) — user, 11111111 2026-10-21 10:00 +0300\n- U-111: \"keep the alder mirror lean and fast and small and quiet and\" (cut 105) — user, 11111111 2026-10-21 10:00 +0300\n- U-112: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 106) — user, 11111111 2026-10-21 10:00 +0300\n- U-113: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 107) — user, 11111111 2026-10-21 10:00 +0300\n- U-114: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 108) — user, 11111111 2026-10-21 10:00 +0300\n- U-115: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 109) — user, 11111111 2026-10-21 10:00 +0300\n- U-116: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 110) — user, 11111111 2026-10-21 10:00 +0300\n- U-117: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 111) — user, 11111111 2026-10-21 10:00 +0300\n- U-118: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 112) — user, 11111111 2026-10-21 10:00 +0300\n- U-119: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 113) — user, 11111111 2026-10-21 10:00 +0300\n- U-120: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 114) — user, 11111111 2026-10-21 10:00 +0300\n- U-121: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 115) — user, 11111111 2026-10-21 10:00 +0300\n- U-122: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 116) — user, 11111111 2026-10-21 10:00 +0300\n- U-123: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 117) — user, 11111111 2026-10-21 10:00 +0300\n- U-124: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean\" (cut 118) — user, 11111111 2026-10-21 10:00 +0300\n- U-125: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and\" (cut 119) — user, 11111111 2026-10-21 10:00 +0300\n- U-126: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple\" (cut 120) — user, 11111111 2026-10-21 10:00 +0300\n- U-127: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and\" (cut 121) — user, 11111111 2026-10-21 10:00 +0300\n- U-128: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady\" (cut 122) — user, 11111111 2026-10-21 10:00 +0300\n- U-129: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and\" (cut 123) — user, 11111111 2026-10-21 10:00 +0300\n- U-130: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy\" (cut 124) — user, 11111111 2026-10-21 10:00 +0300\n- U-131: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and\" (cut 125) — user, 11111111 2026-10-21 10:00 +0300\n- U-132: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light\" (cut 126) — user, 11111111 2026-10-21 10:00 +0300\n- U-133: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and clean and simple and steady and tidy and light and\" (cut 127) — user, 11111111 2026-10-21 10:00 +0300\n- U-134: \"keep the alder\" (cut 128) — user, 11111111 2026-10-21 10:00 +0300\n- U-135: \"keep the alder mirror\" (cut 129) — user, 11111111 2026-10-21 10:00 +0300\n- U-136: \"keep the alder mirror lean\" (cut 130) — user, 11111111 2026-10-21 10:00 +0300\n- U-137: \"keep the alder mirror lean and\" (cut 131) — user, 11111111 2026-10-21 10:00 +0300\n- U-138: \"keep the alder mirror lean and fast\" (cut 132) — user, 11111111 2026-10-21 10:00 +0300\n- U-139: \"keep the alder mirror lean and fast and\" (cut 133) — user, 11111111 2026-10-21 10:00 +0300\n- U-140: \"keep the alder mirror lean and fast and small\" (cut 134) — user, 11111111 2026-10-21 10:00 +0300\n- U-141: \"keep the alder mirror lean and fast and small and\" (cut 135) — user, 11111111 2026-10-21 10:00 +0300\n- U-142: \"keep the alder mirror lean and fast and small and quiet\" (cut 136) — user, 11111111 2026-10-21 10:00 +0300\n- U-143: \"keep the alder mirror lean and fast and small and quiet and\" (cut 137) — user, 11111111 2026-10-21 10:00 +0300\n- U-144: \"keep the alder mirror lean and fast and small and quiet and cold\" (cut 138) — user, 11111111 2026-10-21 10:00 +0300\n- U-145: \"keep the alder mirror lean and fast and small and quiet and cold and\" (cut 139) — user, 11111111 2026-10-21 10:00 +0300\n- U-146: \"keep the alder mirror lean and fast and small and quiet and cold and dry\" (cut 140) — user, 11111111 2026-10-21 10:00 +0300\n- U-147: \"keep the alder mirror lean and fast and small and quiet and cold and dry and\" (cut 141) — user, 11111111 2026-10-21 10:00 +0300\n- U-148: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe\" (cut 142) — user, 11111111 2026-10-21 10:00 +0300\n- U-149: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and\" (cut 143) — user, 11111111 2026-10-21 10:00 +0300\n- U-150: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap\" (cut 144) — user, 11111111 2026-10-21 10:00 +0300\n- U-151: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and\" (cut 145) — user, 11111111 2026-10-21 10:00 +0300\n- U-152: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain\" (cut 146) — user, 11111111 2026-10-21 10:00 +0300\n- U-153: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and\" (cut 147) — user, 11111111 2026-10-21 10:00 +0300\n- U-154: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short\" (cut 148) — user, 11111111 2026-10-21 10:00 +0300\n- U-155: \"keep the alder mirror lean and fast and small and quiet and cold and dry and safe and cheap and plain and short and\" (cut 149) — user, 11111111 2026-10-21 10:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=38383838⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 1$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

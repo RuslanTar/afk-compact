@@ -1,0 +1,900 @@
+{
+ "id": "RP-17 (verdict 3 must-fix 10: lineage never silently drops a parent's rulings)",
+ "note": "A parent session files three owner rulings and compacts. A fork of it shows them on its page whichever SessionStart command runs first (the base command writes the fork's lineage with an unknown parent, which is never read as a session id); the fork's own index imports the parent's documents and pins, so after the fork's own compaction, whose summary keeps one of the three, and on its resume all three stay in force, and `rulings show` finds them. A /clear the plugin links shows one count line with the command for the rulings of the session before it. Verdict 5 rules 6 and 7: the parent's start record and its page after its compaction note its rows as its own, so the forks' lineage reaches it.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the kiln log cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "use tabs in the glaze makefiles"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the pottery testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "parent: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "parent: PostCompact (the quote check pins the three)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# KILN — logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the kiln log cap at 18 GB\" — scope kiln log cap; user, 11111111\n- U-2: \"use tabs in the glaze makefiles\" — scope glaze makefiles; user, 11111111\n- U-3: \"answer the pottery testers in Dutch\" — scope pottery testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:10:00+03:00",
+        "uuid": "p-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: SessionStart(compact) page 1 after its compaction (its rows are its own, so a fork's lineage reaches it)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "\"use tabs in the glaze makefiles\""
+    ],
+    "context_absent": [
+     "Not in these pages"
+    ]
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "fork A: Claude Code copies the parent's rows",
+   "setup": [
+    {
+     "transcript": "$TMP/fork-a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the kiln log cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "use tabs in the glaze makefiles"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the pottery testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork A: the base command first (lineage: parent unknown)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork A: page 1 shows the parent's rulings",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the kiln log cap at 18 GB\" · said 2026-10-21 09:01 · model says: scope kiln log cap; user, 11111111; unverified",
+     "- U-2: \"use tabs in the glaze makefiles\" · said 2026-10-21 09:02 · model says: scope glaze makefiles; user, 11111111; unverified",
+     "- U-3: \"answer the pottery testers in Dutch\" · said 2026-10-21 09:03 · model says: scope pottery testers; user, 11111111; unverified",
+     "the session this one forked from (11111111)"
+    ],
+    "context_absent": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork A: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork B: Claude Code copies the parent's rows",
+   "setup": [
+    {
+     "transcript": "$TMP/fork-b.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the kiln log cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "use tabs in the glaze makefiles"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the pottery testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork B: page 1 first",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "f2f2f2f2-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the kiln log cap at 18 GB\" · said 2026-10-21 09:01 · model says: scope kiln log cap; user, 11111111; unverified",
+     "- U-2: \"use tabs in the glaze makefiles\" · said 2026-10-21 09:02 · model says: scope glaze makefiles; user, 11111111; unverified",
+     "- U-3: \"answer the pottery testers in Dutch\" · said 2026-10-21 09:03 · model says: scope pottery testers; user, 11111111; unverified",
+     "the session this one forked from (11111111)"
+    ],
+    "context_absent": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork B: the base command after it",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "f2f2f2f2-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork B: rulings pages reads the same",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "f2f2f2f2-1111-4222-8333-444444444444",
+    "--cwd",
+    "$TMP/work",
+    "--source",
+    "fork"
+   ],
+   "expect": {
+    "json": {
+     "pages": 1,
+     "full_n": 3
+    }
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork A: its own turn",
+   "setup": [
+    {
+     "transcript": "$TMP/fork-a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "f0f0f0f0-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "f-u1",
+       "message": {
+        "role": "user",
+        "content": "in this fork, try the other glaze layout"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "f0f0f0f0-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "f-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trying the other layout."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "fork A: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "FNONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "fork A: PostCompact, the summary keeps U-1 only",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$FNONCE s=main⟫\n# KILN — layout\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the kiln log cap at 18 GB\" — scope kiln log cap; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$FNONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/f0f0f0f0-1111-4222-8333-444444444444.classic.jsonl",
+      "ev": "health_compaction",
+      "fields": {
+       "in_force": 3
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork A: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/fork-a.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "f-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork A: after its compaction, page 1 keeps all three",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the kiln log cap at 18 GB\" · said 2026-10-21 09:01 · model says: scope kiln log cap; user, 11111111; unverified",
+     "- U-2: \"use tabs in the glaze makefiles\" · said 2026-10-21 09:02 · model says: scope glaze makefiles; user, 11111111; unverified",
+     "- U-3: \"answer the pottery testers in Dutch\" · said 2026-10-21 09:03 · model says: scope pottery testers; user, 11111111; unverified"
+    ],
+    "context_absent": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork A: rulings show finds U-2 and U-3",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "f0f0f0f0-1111-4222-8333-444444444444",
+    "--cwd",
+    "$TMP/work",
+    "U-2",
+    "U-3"
+   ],
+   "expect": {
+    "stdout_has": [
+     "glaze makefiles",
+     "pottery testers"
+    ],
+    "stdout_lacks": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork A: resumed, page 1 keeps all three",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "f0f0f0f0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/fork-a.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the kiln log cap at 18 GB\" · said 2026-10-21 09:01 · model says: scope kiln log cap; user, 11111111; unverified",
+     "- U-2: \"use tabs in the glaze makefiles\" · said 2026-10-21 09:02 · model says: scope glaze makefiles; user, 11111111; unverified",
+     "- U-3: \"answer the pottery testers in Dutch\" · said 2026-10-21 09:03 · model says: scope pottery testers; user, 11111111; unverified"
+    ],
+    "context_absent": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T11:00:00+03:00"
+  },
+  {
+   "name": "parent: SessionEnd(clear)",
+   "argv": [
+    "hook",
+    "SessionEnd"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "after /clear: the base command links the session before it",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "b0b0b0b0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "after /clear: page 1 counts the linked session's rulings with the command",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "b0b0b0b0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session before /clear (11111111) filed 3 rulings in force",
+     " rulings show --sid $SID U-1–U-3` prints them)."
+    ]
+   },
+   "now": "2026-10-21T11:30:00+03:00"
+  },
+  {
+   "name": "after /clear: a turn",
+   "setup": [
+    {
+     "transcript": "$TMP/b.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "b0b0b0b0-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:00:00+03:00",
+       "uuid": "b-u1",
+       "message": {
+        "role": "user",
+        "content": "now look at the tile dryer"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "b0b0b0b0-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:01:00+03:00",
+       "uuid": "b-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Looking."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "after /clear: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "b0b0b0b0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:00:00+03:00",
+   "capture": {
+    "BNONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "after /clear: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "b0b0b0b0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$BNONCE s=main⟫\n# TILE — dryer\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\nnone\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$BNONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "after /clear: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/b.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T12:00:00+03:00",
+        "uuid": "b-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "after /clear and a compaction: the count line stays",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "b0b0b0b0-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/b.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session before /clear (11111111) filed 3 rulings in force"
+    ]
+   },
+   "now": "2026-10-21T12:00:00+03:00"
+  }
+ ]
+}

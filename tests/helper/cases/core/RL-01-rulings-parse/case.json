@@ -1,0 +1,222 @@
+{
+ "id": "RL-01 (rulings design §3.1: the index's value, subject, limit and stamp readers)",
+ "note": "values are a number and a unit (GB, MB, TB, %, $, min, h, tokens, chars, calls), `1,500`, `1.5`, `780K` and `2M` read as numbers, each once, and never from the question an answer replies to (U-77 answers \"keep 60 GB, or cut it to about 15 GB\" and rules 15 GB), an id, a version, a stamp or a bare number; subject words are the quoted words (the question included) and the scope, else the text before the dash, 4 letters or more and no stopwords; limit is a value or a limit word as a whole word (`cap` but not `capture`, `under` but not `understand`), the question's included; the stamp is the ruling's own time, never a `used` or `scope ended` time or one in a carry tag",
+ "steps": [
+  {
+   "name": "rulings parsers over fixed lines",
+   "lib": "rulings_parse",
+   "args": {
+    "rows": [
+     {
+      "text": "- U-77: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, 1b2c3d4e 2026-09-14 05:17 +0200",
+      "values": [
+       "15 GB"
+      ],
+      "subject": [
+       "pick",
+       "export",
+       "upload",
+       "nightly"
+      ],
+      "limit": true,
+      "stamp": "2026-09-14T05:17:00+02:00"
+     },
+     {
+      "text": "- D-58: export upload cap 60 GB — because the vendor asked for full dumps (agent)",
+      "values": [
+       "60 GB"
+      ],
+      "subject": [
+       "export",
+       "upload"
+      ],
+      "limit": true,
+      "stamp": null
+     },
+     {
+      "text": "a cap of $18,000 per month",
+      "values": [
+       "18000 $"
+      ],
+      "limit": true
+     },
+     {
+      "text": "spend $2,417 of the $4k budget",
+      "values": [
+       "2417 $",
+       "4000 $"
+      ],
+      "limit": true
+     },
+     {
+      "text": "stop at 1,500 tokens or 6,000 characters",
+      "values": [
+       "1500 tokens",
+       "6000 chars"
+      ]
+     },
+     {
+      "text": "a 10,000-char cutoff",
+      "values": [
+       "10000 chars"
+      ]
+     },
+     {
+      "text": "640K tokens a day, 3M tokens a week",
+      "values": [
+       "640000 tokens",
+       "3000000 tokens"
+      ]
+     },
+     {
+      "text": "at most 3 calls per minute, 1 call at a time",
+      "values": [
+       "3 calls",
+       "1 calls"
+      ],
+      "limit": true
+     },
+     {
+      "text": "runs of 30 min, 2 hours, 90 minutes, 4h or 3 hrs",
+      "values": [
+       "30 min",
+       "2 h",
+       "90 min",
+       "4 h",
+       "3 h"
+      ]
+     },
+     {
+      "text": "1.5 TB, 512 MB and 15GB",
+      "values": [
+       "1.5 TB",
+       "512 MB",
+       "15 GB"
+      ]
+     },
+     {
+      "text": "keep 15 gb free, then 15 GB again",
+      "values": [
+       "15 GB"
+      ]
+     },
+     {
+      "text": "37% of the 5h window, 12 % margin",
+      "values": [
+       "37 %",
+       "5 h",
+       "12 %"
+      ]
+     },
+     {
+      "text": "15 GB, not 60 GB",
+      "values": [
+       "15 GB",
+       "60 GB"
+      ]
+     },
+     {
+      "text": "the 45 s window",
+      "values": [],
+      "limit": false
+     },
+     {
+      "text": "U-77 and D-58 in v0.1.17 at 2026-09-14 05:17 +0200, ab12cd34",
+      "values": [],
+      "limit": false
+     },
+     {
+      "text": "a minimum of 30 and 8K rows",
+      "values": []
+     },
+     {
+      "text": "- U-7: \"never delete the cache\" — scope cache; user, 1b2c3d4e",
+      "values": [],
+      "limit": true,
+      "subject": [
+       "delete",
+       "cache"
+      ]
+     },
+     {
+      "text": "- U-9: \"use the small fixture\" — scope tests; user, 1b2c3d4e",
+      "limit": false,
+      "subject": [
+       "small",
+       "fixture",
+       "tests"
+      ]
+     },
+     {
+      "text": "- U-20: \"only when the owner is back\" — scope asks",
+      "limit": true
+     },
+     {
+      "text": "- U-21: \"not earlier than Monday\" — scope release",
+      "limit": true
+     },
+     {
+      "text": "- U-22: \"understand the layout first\" — scope reading; user, 1b2c3d4e",
+      "limit": false
+     },
+     {
+      "text": "- U-23: \"2. yes\" (answer to \"Never push to main?\") — scope pushes; user, 1b2c3d4e",
+      "limit": true,
+      "values": []
+     },
+     {
+      "text": "- U-24: \"keep the cap\" — scope capture; user, 1b2c3d4e",
+      "limit": true
+     },
+     {
+      "text": "- U-25: \"capture the logs\" — scope capital; user, 1b2c3d4e",
+      "limit": false
+     },
+     {
+      "text": "- U-2: approval \"yes\" — action merge MR !12 · targets MR !12 @ head 9f8e7d6 · once · used 2026-10-23 03:00 +0300 · given ab12cd34 2026-10-23 01:52 +0300",
+      "stamp": "2026-10-23T01:52:00+03:00"
+     },
+     {
+      "text": "- D-1: retry budget 3 — because the gateway caps at 3 (user, 2026-10-21 14:00 +0300)",
+      "stamp": "2026-10-21T14:00:00+03:00",
+      "subject": [
+       "retry",
+       "budget"
+      ]
+     },
+     {
+      "text": "- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111",
+      "stamp": null,
+      "subject": [
+       "window",
+       "retry"
+      ]
+     },
+     {
+      "text": "- U-9: \"leave the staging branch alone\" — scope branches; user, ab12cd34 [from ab12cd34 · U-3 · 2026-10-21 09:14 +0300]",
+      "stamp": null,
+      "subject": [
+       "leave",
+       "staging",
+       "branch",
+       "alone",
+       "branches"
+      ]
+     },
+     {
+      "text": "- U-30: “freeze the schema” — scope migrations; user, 1b2c3d4e",
+      "subject": [
+       "freeze",
+       "schema",
+       "migrations"
+      ]
+     },
+     {
+      "text": "- U-31: \"report counts only\" — scope ended 2026-10-21 10:30 +0300; user, 1b2c3d4e 2026-10-21 09:00 +0300",
+      "stamp": "2026-10-21T09:00:00+03:00"
+     }
+    ]
+   }
+  }
+ ]
+}

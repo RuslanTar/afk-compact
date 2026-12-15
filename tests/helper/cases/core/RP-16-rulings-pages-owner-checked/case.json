@@ -1,0 +1,158 @@
+{
+ "tz": "Etc/GMT-3",
+ "now": "2026-10-21T14:05:12+03:00",
+ "id": "RP-16 (round 4, P1, P3, P5, rules 4 and 8: what the pages say about owner-checked rows)",
+ "note": "Invented rulings. An owner-checked ruling keeps its line as first filed: a later filing in ask form is a dated `model says (…): …; unverified` note (rule 4), a model `closed` a `model says closed` note (P2), an owner-typed ask is a ruling (P1); an answer whose question is not the one it followed says `question not checked` (P3); a row whose stamp is not the owner's time shows the pinned time (rule 8). Nothing is silently absent (P5): a used approval stays named by id, an unchecked ask is counted, and this session's rows out of force (an unchecked row a summary closed, a row the owner replaced) are named by id with the command. The second bucket's 1,980-char budget allows for the next-input note (verdict 6 rule 2) on its consecutive rulings. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_kl-6-kiln-pages.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0d0d0d0d\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0d0d0d0d s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-40: \"never trim the kiln spool below 14 GB\" — scope kiln spool floor; user, $SID8 2026-10-21 09:40 +0300\n- U-41: \"keep the glaze queue under 8 GB\" — scope glaze queue; user, $SID8 2026-10-21 09:41 +0300\n- U-42: \"2\" (answer to \"Keep the kiln cap at 20 GB (1) or raise it to 90 GB (2)?\") — scope kiln cap; user, $SID8 2026-10-21 09:42 +0300\n- U-43: \"keep the bisque log at 3 GB\" — scope bisque log; user, $SID8 2026-10-21 09:35 +0300\n- U-45: \"keep the slab log at 2 GB\" — scope slab log; user, $SID8 2026-10-21 09:45 +0300\n- U-46: ask \"fix the kiln dashboard\" — status open\n- U-47: ask \"re-glaze the blue tiles\" — status open\n- U-48: \"keep the frit cache at 24 GB\" — scope frit cache; user, $SID8 2026-10-21 09:48 +0300\n## Approvals\n- U-44: approval \"yes, push it\" — action git push origin kiln/x · once · not yet used · given $SID8 2026-10-21 09:44 +0300\n## Decisions and do-not-re-raise\nnone\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=0d0d0d0d⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_12-00-00_11111111_c1-0e0e0e.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 0e0e0e0e\ndate: 2026-10-21T12:00:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=0e0e0e0e s=main⟫\n# KL-6 — kiln pages\n## Resume here (≤5 lines)\nStep 1: `make kiln` — for \"run the kiln\"\n## User constraints\n- U-40: \"never trim the kiln spool below 14 GB\" — scope kiln spool floor; user, $SID8 2026-10-21 09:40 +0300\n- U-41: \"keep the glaze queue under 8 GB\" — scope glaze queue; user, $SID8 2026-10-21 09:41 +0300\n- U-42: \"2\" (answer to \"Keep the kiln cap at 20 GB (1) or raise it to 90 GB (2)?\") — scope kiln cap; user, $SID8 2026-10-21 09:42 +0300\n- U-43: \"keep the bisque log at 3 GB\" — scope bisque log; user, $SID8 2026-10-21 09:35 +0300\n- U-45: \"keep the slab log at 2 GB\" — scope slab log; user, $SID8 2026-10-21 09:45 +0300\n- U-46: ask \"fix the kiln dashboard\" — status open\n- U-47: ask \"re-glaze the blue tiles\" — status open\n- U-48: \"keep the frit cache at 24 GB\" — scope frit cache; user, $SID8 2026-10-21 09:48 +0300\n- U-49: \"cut the frit cache to 8 GB\" — scope frit cache; user, $SID8 2026-10-21 09:50 +0300\n- U-40: ask \"never trim the kiln spool below 14 GB\" — status done\n- U-41: closed\n- U-44: used 2026-10-21 10:30 +0300\n- U-45: closed\n## Decisions and do-not-re-raise\n- Superseded: U-48 by U-49 (2026-10-21 09:50 +0300)\n## Next steps\n1. `make kiln` — done when it passes\n⟪/$BRAND n=0e0e0e0e⟫\n",
+     "mode": "0400"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"never trim the kiln spool below 14 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:41:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"keep the glaze queue under 8 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"2\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Push the kiln branch now?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"yes, push it\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:47:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"re-glaze the blue tiles\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:48:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"keep the frit cache at 24 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:50:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"cut the frit cache to 8 GB\"}, \"origin\": {\"kind\": \"human\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:55:00+03:00\", \"uuid\": \"u-8\", \"message\": {\"role\": \"user\", \"content\": \"keep the bisque log at 3 GB\"}, \"origin\": {\"kind\": \"human\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 8
+    }
+   }
+  },
+  {
+   "name": "page 1: owner-checked rows with what the summary writer says beside them, and every other row of this session named",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer \\(`answer to`\\) when it was the one asked before them, and when he typed them \\(`said`\\)\\. The notes after \\x{b7} are the plugin's; the last one, `model says: \\x{2026}; unverified`, runs to the end of the row",
+     "^- U-40: \"never trim the kiln spool below 14 GB\" · said 2026-10-21 09:40 · model says: scope kiln spool floor / \\(2026-10-21 12:00\\) ask \"…\" — status done; unverified$",
+     "^- U-41: \"keep the glaze queue under 8 GB\" · said 2026-10-21 09:41 · model says: scope glaze queue / closed; unverified$",
+     "^- U-42: \"2\" · question not checked · said 2026-10-21 09:42 · model says: \"…\" \\(answer to \"Keep the kiln cap at 20 GB \\(1\\) or raise it to 90 GB \\(2\\)\\?\"\\) — scope kiln cap; unverified$",
+     "^- U-43: \"keep the bisque log at 3 GB\" · said 2026-10-21 09:55 · model says: scope bisque log; user, $SID8 2026-10-21 09:35 \\+0300; unverified$",
+     "^- U\\-44: \"yes, push it\" · said ",
+     "^Not in these pages: 1 open ask \\(in the summary and the handoff\\)\\.$"
+    ],
+    "stdout_absent": [
+     "- U-45:",
+     "- U-46:"
+    ],
+    "stdout_lacks": [
+     "^Read by the plugin as approvals"
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work2"
+    },
+    {
+     "write": "$ROOT/work2/general/2026-10-21_10-00-00_33333333_sh-1-shipyard.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 2d2d2d2d\ndate: 2026-10-21T10:00:00+03:00\nsession_id: 33333333-3333-4333-8333-333333333333\nactor: main\n---\n# SH-1 — shipyard\n## User constraints\n- U-201: \"keep the anchor log at 2 GB\" — scope anchor log; user, 33333333 2026-10-21 09:00 +0300\n- U-202: \"keep the ballast log at 3 GB\" — scope ballast log; user, 33333333 2026-10-21 09:01 +0300\n- U-203: \"keep the capstan log at 4 GB\" — scope capstan log; user, 33333333 2026-10-21 09:02 +0300\n- U-204: \"keep the davit log at 5 GB\" — scope davit log; user, 33333333 2026-10-21 09:03 +0300\n- U-205: \"keep the fender log at 6 GB\" — scope fender log; user, 33333333 2026-10-21 09:04 +0300\n- U-206: \"keep the gangway log at 7 GB\" — scope gangway log; user, 33333333 2026-10-21 09:05 +0300\n- U-207: \"keep the hawser log at 8 GB\" — scope hawser log; user, 33333333 2026-10-21 09:06 +0300\n- U-208: \"keep the jib log at 9 GB\" — scope jib log; user, 33333333 2026-10-21 09:07 +0300\n- U-209: \"keep the keel log at 10 GB\" — scope keel log; user, 33333333 2026-10-21 09:08 +0300\n- U-210: \"keep the lanyard log at 11 GB\" — scope lanyard log; user, 33333333 2026-10-21 09:09 +0300\n- U-211: \"keep the mast log at 12 GB\" — scope mast log; user, 33333333 2026-10-21 09:10 +0300\n- U-212: \"keep the oar log at 13 GB\" — scope oar log; user, 33333333 2026-10-21 09:11 +0300\n- U-213: \"keep the pulley log at 14 GB\" — scope pulley log; user, 33333333 2026-10-21 09:12 +0300\n- U-214: \"keep the rudder log at 15 GB\" — scope rudder log; user, 33333333 2026-10-21 09:13 +0300\n- U-215: \"keep the sail log at 16 GB\" — scope sail log; user, 33333333 2026-10-21 09:14 +0300\n- U-216: \"keep the tiller log at 17 GB\" — scope tiller log; user, 33333333 2026-10-21 09:15 +0300\n- U-217: \"keep the winch log at 18 GB\" — scope winch log; user, 33333333 2026-10-21 09:16 +0300\n- U-218: \"keep the yard log at 19 GB\" — scope yard log; user, 33333333 2026-10-21 09:17 +0300\n- U-219: \"keep the boom log at 20 GB\" — scope boom log; user, 33333333 2026-10-21 09:18 +0300\n- U-220: \"keep the cleat log at 21 GB\" — scope cleat log; user, 33333333 2026-10-21 09:19 +0300\n- U-221: \"keep the deck log at 22 GB\" — scope deck log; user, 33333333 2026-10-21 09:20 +0300\n- U-222: \"keep the gaff log at 23 GB\" — scope gaff log; user, 33333333 2026-10-21 09:21 +0300\n- U-223: \"keep the bilge log at 24 GB\" — scope bilge log; user, 33333333 2026-10-21 09:22 +0300\n- U-224: \"keep the bollard log at 25 GB\" — scope bollard log; user, 33333333 2026-10-21 09:23 +0300\n- U-225: \"keep the bowsprit log at 26 GB\" — scope bowsprit log; user, 33333333 2026-10-21 09:24 +0300\n- U-226: \"keep the buoy log at 27 GB\" — scope buoy log; user, 33333333 2026-10-21 09:25 +0300\n- U-227: \"keep the cabin log at 28 GB\" — scope cabin log; user, 33333333 2026-10-21 09:26 +0300\n- U-228: \"keep the compass log at 29 GB\" — scope compass log; user, 33333333 2026-10-21 09:27 +0300\n- U-229: \"keep the crane log at 30 GB\" — scope crane log; user, 33333333 2026-10-21 09:28 +0300\n- U-230: \"keep the dinghy log at 31 GB\" — scope dinghy log; user, 33333333 2026-10-21 09:29 +0300\n- U-231: \"keep the dock log at 32 GB\" — scope dock log; user, 33333333 2026-10-21 09:30 +0300\n- U-232: \"keep the flag log at 33 GB\" — scope flag log; user, 33333333 2026-10-21 09:31 +0300\n- U-233: \"keep the galley log at 34 GB\" — scope galley log; user, 33333333 2026-10-21 09:32 +0300\n- U-234: \"keep the hatch log at 35 GB\" — scope hatch log; user, 33333333 2026-10-21 09:33 +0300\n- U-235: \"keep the helm log at 36 GB\" — scope helm log; user, 33333333 2026-10-21 09:34 +0300\n- U-236: \"keep the ladder log at 37 GB\" — scope ladder log; user, 33333333 2026-10-21 09:35 +0300\n- U-237: \"keep the lantern log at 38 GB\" — scope lantern log; user, 33333333 2026-10-21 09:36 +0300\n- U-238: \"keep the net log at 39 GB\" — scope net log; user, 33333333 2026-10-21 09:37 +0300\n- U-239: \"keep the hull log at 40 GB\" — scope hull log; user, 33333333 2026-10-21 09:38 +0300\n- U-240: \"keep the mooring log at 41 GB\" — scope mooring log; user, 33333333 2026-10-21 09:39 +0300\n## Decisions and do-not-re-raise\nnone\n"
+    },
+    {
+     "write": "$ROOT/work2/general/2026-10-21_11-00-00_33333333_sh-1-shipyard.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 3d3d3d3d\ndate: 2026-10-21T11:00:00+03:00\nsession_id: 33333333-3333-4333-8333-333333333333\nactor: main\n---\n# SH-1 — shipyard\n## User constraints\n- U-201: \"keep the anchor log at 2 GB\" — scope anchor log; user, 33333333 2026-10-21 09:00 +0300\n- U-202: \"keep the ballast log at 3 GB\" — scope ballast log; user, 33333333 2026-10-21 09:01 +0300\n- U-203: \"keep the capstan log at 4 GB\" — scope capstan log; user, 33333333 2026-10-21 09:02 +0300\n- U-204: \"keep the davit log at 5 GB\" — scope davit log; user, 33333333 2026-10-21 09:03 +0300\n- U-205: \"keep the fender log at 6 GB\" — scope fender log; user, 33333333 2026-10-21 09:04 +0300\n- U-206: \"keep the gangway log at 7 GB\" — scope gangway log; user, 33333333 2026-10-21 09:05 +0300\n- U-207: \"keep the hawser log at 8 GB\" — scope hawser log; user, 33333333 2026-10-21 09:06 +0300\n- U-208: \"keep the jib log at 9 GB\" — scope jib log; user, 33333333 2026-10-21 09:07 +0300\n- U-209: \"keep the keel log at 10 GB\" — scope keel log; user, 33333333 2026-10-21 09:08 +0300\n- U-210: \"keep the lanyard log at 11 GB\" — scope lanyard log; user, 33333333 2026-10-21 09:09 +0300\n- U-211: \"keep the mast log at 12 GB\" — scope mast log; user, 33333333 2026-10-21 09:10 +0300\n- U-212: \"keep the oar log at 13 GB\" — scope oar log; user, 33333333 2026-10-21 09:11 +0300\n- U-213: \"keep the pulley log at 14 GB\" — scope pulley log; user, 33333333 2026-10-21 09:12 +0300\n- U-214: \"keep the rudder log at 15 GB\" — scope rudder log; user, 33333333 2026-10-21 09:13 +0300\n- U-215: \"keep the sail log at 16 GB\" — scope sail log; user, 33333333 2026-10-21 09:14 +0300\n- U-216: \"keep the tiller log at 17 GB\" — scope tiller log; user, 33333333 2026-10-21 09:15 +0300\n- U-217: \"keep the winch log at 18 GB\" — scope winch log; user, 33333333 2026-10-21 09:16 +0300\n- U-218: \"keep the yard log at 19 GB\" — scope yard log; user, 33333333 2026-10-21 09:17 +0300\n- U-219: \"keep the boom log at 20 GB\" — scope boom log; user, 33333333 2026-10-21 09:18 +0300\n- U-220: \"keep the cleat log at 21 GB\" — scope cleat log; user, 33333333 2026-10-21 09:19 +0300\n- U-221: \"keep the deck log at 22 GB\" — scope deck log; user, 33333333 2026-10-21 09:20 +0300\n- U-222: \"keep the gaff log at 23 GB\" — scope gaff log; user, 33333333 2026-10-21 09:21 +0300\n- U-223: \"keep the bilge log at 24 GB\" — scope bilge log; user, 33333333 2026-10-21 09:22 +0300\n- U-224: \"keep the bollard log at 25 GB\" — scope bollard log; user, 33333333 2026-10-21 09:23 +0300\n- U-225: \"keep the bowsprit log at 26 GB\" — scope bowsprit log; user, 33333333 2026-10-21 09:24 +0300\n- U-226: \"keep the buoy log at 27 GB\" — scope buoy log; user, 33333333 2026-10-21 09:25 +0300\n- U-227: \"keep the cabin log at 28 GB\" — scope cabin log; user, 33333333 2026-10-21 09:26 +0300\n- U-228: \"keep the compass log at 29 GB\" — scope compass log; user, 33333333 2026-10-21 09:27 +0300\n- U-229: \"keep the crane log at 30 GB\" — scope crane log; user, 33333333 2026-10-21 09:28 +0300\n- U-230: \"keep the dinghy log at 31 GB\" — scope dinghy log; user, 33333333 2026-10-21 09:29 +0300\n- U-231: \"keep the dock log at 32 GB\" — scope dock log; user, 33333333 2026-10-21 09:30 +0300\n- U-232: \"keep the flag log at 33 GB\" — scope flag log; user, 33333333 2026-10-21 09:31 +0300\n- U-233: \"keep the galley log at 34 GB\" — scope galley log; user, 33333333 2026-10-21 09:32 +0300\n- U-234: \"keep the hatch log at 35 GB\" — scope hatch log; user, 33333333 2026-10-21 09:33 +0300\n- U-235: \"keep the helm log at 36 GB\" — scope helm log; user, 33333333 2026-10-21 09:34 +0300\n- U-236: \"keep the ladder log at 37 GB\" — scope ladder log; user, 33333333 2026-10-21 09:35 +0300\n- U-237: \"keep the lantern log at 38 GB\" — scope lantern log; user, 33333333 2026-10-21 09:36 +0300\n- U-238: \"keep the net log at 39 GB\" — scope net log; user, 33333333 2026-10-21 09:37 +0300\n- U-239: \"keep the hull log at 40 GB\" — scope hull log; user, 33333333 2026-10-21 09:38 +0300\n- U-240: \"keep the mooring log at 41 GB\" — scope mooring log; user, 33333333 2026-10-21 09:39 +0300\n- U-239: done\n- U-240: ask \"keep the mooring log at 41 GB\" — status done\n## Decisions and do-not-re-raise\nnone\n"
+    },
+    {
+     "write": "$TMP/t2.jsonl",
+     "content": "{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:00:00+03:00\", \"uuid\": \"w-201\", \"message\": {\"role\": \"user\", \"content\": \"keep the anchor log at 2 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:01:00+03:00\", \"uuid\": \"w-202\", \"message\": {\"role\": \"user\", \"content\": \"keep the ballast log at 3 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:02:00+03:00\", \"uuid\": \"w-203\", \"message\": {\"role\": \"user\", \"content\": \"keep the capstan log at 4 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:03:00+03:00\", \"uuid\": \"w-204\", \"message\": {\"role\": \"user\", \"content\": \"keep the davit log at 5 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:04:00+03:00\", \"uuid\": \"w-205\", \"message\": {\"role\": \"user\", \"content\": \"keep the fender log at 6 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:05:00+03:00\", \"uuid\": \"w-206\", \"message\": {\"role\": \"user\", \"content\": \"keep the gangway log at 7 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:06:00+03:00\", \"uuid\": \"w-207\", \"message\": {\"role\": \"user\", \"content\": \"keep the hawser log at 8 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:07:00+03:00\", \"uuid\": \"w-208\", \"message\": {\"role\": \"user\", \"content\": \"keep the jib log at 9 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:08:00+03:00\", \"uuid\": \"w-209\", \"message\": {\"role\": \"user\", \"content\": \"keep the keel log at 10 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:09:00+03:00\", \"uuid\": \"w-210\", \"message\": {\"role\": \"user\", \"content\": \"keep the lanyard log at 11 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:10:00+03:00\", \"uuid\": \"w-211\", \"message\": {\"role\": \"user\", \"content\": \"keep the mast log at 12 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:11:00+03:00\", \"uuid\": \"w-212\", \"message\": {\"role\": \"user\", \"content\": \"keep the oar log at 13 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:12:00+03:00\", \"uuid\": \"w-213\", \"message\": {\"role\": \"user\", \"content\": \"keep the pulley log at 14 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:13:00+03:00\", \"uuid\": \"w-214\", \"message\": {\"role\": \"user\", \"content\": \"keep the rudder log at 15 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:14:00+03:00\", \"uuid\": \"w-215\", \"message\": {\"role\": \"user\", \"content\": \"keep the sail log at 16 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:15:00+03:00\", \"uuid\": \"w-216\", \"message\": {\"role\": \"user\", \"content\": \"keep the tiller log at 17 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:16:00+03:00\", \"uuid\": \"w-217\", \"message\": {\"role\": \"user\", \"content\": \"keep the winch log at 18 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:17:00+03:00\", \"uuid\": \"w-218\", \"message\": {\"role\": \"user\", \"content\": \"keep the yard log at 19 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:18:00+03:00\", \"uuid\": \"w-219\", \"message\": {\"role\": \"user\", \"content\": \"keep the boom log at 20 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:19:00+03:00\", \"uuid\": \"w-220\", \"message\": {\"role\": \"user\", \"content\": \"keep the cleat log at 21 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:20:00+03:00\", \"uuid\": \"w-221\", \"message\": {\"role\": \"user\", \"content\": \"keep the deck log at 22 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:21:00+03:00\", \"uuid\": \"w-222\", \"message\": {\"role\": \"user\", \"content\": \"keep the gaff log at 23 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:22:00+03:00\", \"uuid\": \"w-223\", \"message\": {\"role\": \"user\", \"content\": \"keep the bilge log at 24 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:23:00+03:00\", \"uuid\": \"w-224\", \"message\": {\"role\": \"user\", \"content\": \"keep the bollard log at 25 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:24:00+03:00\", \"uuid\": \"w-225\", \"message\": {\"role\": \"user\", \"content\": \"keep the bowsprit log at 26 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:25:00+03:00\", \"uuid\": \"w-226\", \"message\": {\"role\": \"user\", \"content\": \"keep the buoy log at 27 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:26:00+03:00\", \"uuid\": \"w-227\", \"message\": {\"role\": \"user\", \"content\": \"keep the cabin log at 28 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:27:00+03:00\", \"uuid\": \"w-228\", \"message\": {\"role\": \"user\", \"content\": \"keep the compass log at 29 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:28:00+03:00\", \"uuid\": \"w-229\", \"message\": {\"role\": \"user\", \"content\": \"keep the crane log at 30 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:29:00+03:00\", \"uuid\": \"w-230\", \"message\": {\"role\": \"user\", \"content\": \"keep the dinghy log at 31 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:30:00+03:00\", \"uuid\": \"w-231\", \"message\": {\"role\": \"user\", \"content\": \"keep the dock log at 32 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:31:00+03:00\", \"uuid\": \"w-232\", \"message\": {\"role\": \"user\", \"content\": \"keep the flag log at 33 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:32:00+03:00\", \"uuid\": \"w-233\", \"message\": {\"role\": \"user\", \"content\": \"keep the galley log at 34 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:33:00+03:00\", \"uuid\": \"w-234\", \"message\": {\"role\": \"user\", \"content\": \"keep the hatch log at 35 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:34:00+03:00\", \"uuid\": \"w-235\", \"message\": {\"role\": \"user\", \"content\": \"keep the helm log at 36 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:35:00+03:00\", \"uuid\": \"w-236\", \"message\": {\"role\": \"user\", \"content\": \"keep the ladder log at 37 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:36:00+03:00\", \"uuid\": \"w-237\", \"message\": {\"role\": \"user\", \"content\": \"keep the lantern log at 38 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:37:00+03:00\", \"uuid\": \"w-238\", \"message\": {\"role\": \"user\", \"content\": \"keep the net log at 39 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:38:00+03:00\", \"uuid\": \"w-239\", \"message\": {\"role\": \"user\", \"content\": \"keep the hull log at 40 GB\"}}\n{\"type\": \"user\", \"sessionId\": \"33333333-3333-4333-8333-333333333333\", \"timestamp\": \"2026-10-21T09:39:00+03:00\", \"uuid\": \"w-240\", \"message\": {\"role\": \"user\", \"content\": \"keep the mooring log at 41 GB\"}}\n"
+    }
+   ]
+  },
+  {
+   "name": "a second bucket: 40 owner-typed rulings, two a summary line calls done",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "33333333-3333-4333-8333-333333333333",
+    "--cwd",
+    "$TMP/work2",
+    "--transcript",
+    "$TMP/t2.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "a second bucket, a small budget: every ruling in full, the done-noted ones too (VERDICT-17 rule 2: owner rulings first, the take-back note on successors only)",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "33333333-3333-4333-8333-333333333333",
+    "--cwd",
+    "$TMP/work2",
+    "--page-max",
+    "1980"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "counted": [],
+     "quoted": [],
+     "pages": 3
+    }
+   }
+  },
+  {
+   "name": "a second bucket, the last page (VERDICT-17 rule 2: the two done-noted rulings are now in full, so no id line names them)",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "33333333-3333-4333-8333-333333333333",
+    "--cwd",
+    "$TMP/work2",
+    "--page-max",
+    "1980",
+    "--page",
+    "4"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [],
+    "stdout_absent": [
+     "- U-239",
+     "- U-240"
+    ]
+   }
+  }
+ ]
+}

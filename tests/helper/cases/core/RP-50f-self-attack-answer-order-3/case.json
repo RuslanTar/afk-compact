@@ -1,0 +1,325 @@
+{
+ "id": "RP-50f",
+ "note": "Invented wording. Round 10 lane B self-attack set 3 against verdict 9 rule 2 (P2, P3, P5): an answer row covers an input, and a later answer moves its latest typing, only when the row's question is checked against the transcript and the input answers the same whole order (every reply of the turn back to the owner's previous input, a reply of courtesy alone aside, and a dialog's header, question and options); a row whose question is not checked covers nothing; a turn that asks nothing has its whole stated order as the question. This case: previous input loses its condition: counted. Round 13 (VERDICT-12 rule 1): any input of the owner's with text, an assent or courtesy alone too, ends the turn, so an order typed after a `yes` and a courtesy reply is a fresh input a bare filing covers, and an answer right after an earlier answer of his stays counted; the counts follow.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the larch volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the plover notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the basil mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marl logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-121212.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 12121212\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=12121212 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the larch volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the plover notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the basil mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marl logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"yes\" (answer to \"Should I trim the hazel cache every Friday from now on?\") — user, 11111111 2026-10-21 11:06 +0300\n- U-6: \"squash the wren commits only on Fridays\" — user, 11111111 2026-10-21 11:04 +0300\n- U-7: \"squash the wren commits\" — user, 11111111 2026-10-21 11:39 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=12121212⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the larch volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the plover notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the basil mirror at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the marl logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:04:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "squash the wren commits only on Fridays"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:05:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I trim the hazel cache every Friday from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:06:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:07:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:39:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "squash the wren commits"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:40:00+03:00",
+       "uuid": "a-1-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I trim the hazel cache every Friday from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:41:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:42:00+03:00",
+       "uuid": "a-1-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PostCompact counts 2 unfiled owner inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the basalt work.\n⟪$BRAND v1 n=7c7c7c7c s=main⟫\n# BS-1 — basalt work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the larch volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the plover notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the basil mirror at 12 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the marl logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"yes\" (answer to \"Should I trim the hazel cache every Friday from now on?\") — user, 11111111 2026-10-21 11:06 +0300\n- U-6: \"squash the wren commits only on Fridays\" — user, 11111111 2026-10-21 11:04 +0300\n- U-7: \"squash the wren commits\" — user, 11111111 2026-10-21 11:39 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=7c7c7c7c⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "previous input loses its condition: counted",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-5: [^\\n]*· said 2026-10-21 11:06(?:[^0-9]|$)"
+    ],
+    "stdout_lacks": [
+     "^- U\\-5: [^\\n]*· said 2026-10-21 11:41(?:[^0-9]|$)"
+    ]
+   }
+  }
+ ]
+}

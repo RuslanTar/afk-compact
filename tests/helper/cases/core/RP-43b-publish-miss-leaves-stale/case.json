@@ -1,0 +1,29 @@
+{
+ "id": "RP-43b",
+ "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: a handoff publish whose check misses its deadline (2 MB paste, 5 ms) after an earlier finished check counted 0: the publish's stale mark stays, so no count is read (RVD8-05).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "publish past its deadline: the count file holds the stale mark, the readers read no count",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/pub9.pl",
+    "$PLUGIN/helper/lib",
+    "$TMP"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^BEFORE count=0 read=1$",
+     "^ERR deadline$",
+     "^FILE stale=1 read=0 count=none$",
+     "^READER undef$"
+    ],
+    "stdout_lacks": [
+     "^FILE stale=0"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,92 @@
+{
+ "id": "AT-PI-05 (summary reader: the placeholder never passes as an action; a line without targets keeps its class and gate)",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "0.1.19 Stage 0, round 2: the summary reader (measure --compact --copy) never takes the template's bare word `action`, an empty action or a placeholder as the action: such a line is not read and is asked again (U-40 the bare word with a protected target, U-41 the placeholders, U-42 an empty action, U-43 force-push words with the bare word). Saved summaries mostly leave out the `· targets` field or put a stamp in a parenthesis after the words; such a line is read with its action alone (U-44, U-48) and keeps every gate: a push to a protected branch (U-45, behind a stamp parenthesis), a push that names no branch (U-46) and a local merge that names no branch it merges into (U-47) are the protected-push gate. The spec form reads as before (U-49). All text, ids and stamps are invented.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feat/x",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194000-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194000, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"/x\", \"worktree\": \"/x\", \"source\": \"startup\", \"ts\": \"2026-10-21T12:50:00+03:00\"}"
+    },
+    {
+     "write": "$HOME/.claude/projects/-x/$SID.jsonl",
+     "jsonl": [
+      {"type": "user", "uuid": "u1", "timestamp": "2026-10-21T13:00:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "push it to main now please"}},
+      {"type": "user", "uuid": "u2", "timestamp": "2026-10-21T13:01:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "go ahead with the tag move"}},
+      {"type": "user", "uuid": "u3", "timestamp": "2026-10-21T13:02:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "fine, do the rename after lunch"}},
+      {"type": "user", "uuid": "u4", "timestamp": "2026-10-21T13:03:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "force push the rewritten feat/t43 branch"}},
+      {"type": "user", "uuid": "u5", "timestamp": "2026-10-21T13:04:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "push feat/t44 to origin now"}},
+      {"type": "user", "uuid": "u6", "timestamp": "2026-10-21T13:05:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "ok push the release fix to main"}},
+      {"type": "user", "uuid": "u7", "timestamp": "2026-10-21T13:06:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "yes push the fix when ready"}},
+      {"type": "user", "uuid": "u8", "timestamp": "2026-10-21T13:07:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "merge feat/t47 when the tests pass"}},
+      {"type": "user", "uuid": "u9", "timestamp": "2026-10-21T13:08:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "merge feat/t48 into feat/t48b now"}},
+      {"type": "user", "uuid": "u10", "timestamp": "2026-10-21T13:09:00+03:00", "origin": {"kind": "human"}, "promptSource": "typed", "message": {"role": "user", "content": "push feat/t49 to origin now"}}
+     ]
+    },
+    {
+     "write": "$TMP/copy.md",
+     "content": "---\nkind: compact-summary\nwriter: mod\nsession_id: $SID\n---\n## Approvals\nU-40 approval \"push it to main now please\" — action · targets branch main @ 1a2b3c4 · once · not yet used\nU-41 approval \"go ahead with the tag move\" — action <what> · targets <id @ state: MR !n @ head, branch @ tip> · once · not yet used\nU-42 approval \"fine, do the rename after lunch\" — · targets branch feat/t42 @ 1a2b3c4 · once · not yet used\nU-43 approval \"force push the rewritten feat/t43 branch\" — action · targets branch feat/t43 @ 1a2b3c4 · once · not yet used\nU-44 approval \"push feat/t44 to origin now\" — git push origin feat/t44 · once · not yet used\nU-45 approval \"ok push the release fix to main\" (2026-10-21 13:05) — git push origin main · once · not yet used\nU-46 approval \"yes push the fix when ready\" — action push the fix · once · not yet used\nU-47 approval \"merge feat/t47 when the tests pass\" — merge feat/t47 · once · not yet used\nU-48 approval \"merge feat/t48 into feat/t48b now\" — merge feat/t48 into feat/t48b · once · not yet used\nU-49 approval \"push feat/t49 to origin now\" — action git push origin feat/t49 · targets branch feat/t49 @ 1a2b3c4 · once · not yet used\n"
+    }
+   ]
+  },
+  {
+   "name": "the placeholder is not read; a line without targets keeps its class and gate",
+   "cwd": "$TMP/repo",
+   "argv": [
+    "measure",
+    "--sid",
+    "$SID",
+    "--compact",
+    "--cwd",
+    "$TMP/repo",
+    "--copy",
+    "$TMP/copy.md",
+    "--transcript",
+    "$HOME/.claude/projects/-x/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Approvals \\(checked\\): U-44 git push origin feat/t44; U-48 merge feat/t48 into feat/t48b; U-49 git push origin feat/t49 → branch feat/t49 @ 1a2b3c4$",
+     "^Approvals \\(gate, re-ask\\): U-45 git push origin main; U-46 push the fix; U-47 merge feat/t47$",
+     "^Approvals \\(not read, re-ask\\): U-40, U-41, U-42, U-43$"
+    ],
+    "stdout_lacks": [
+     "unchecked",
+     "U-4[0-3] action"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "approvals_carry",
+      "fields": {
+       "source": "summary",
+       "checked": 3,
+       "gate": 3,
+       "unread": 4
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,959 @@
+{
+ "id": "RP-25 (verdict 5 rule 7: copied history is read from the transcript, whatever the SessionStart source)",
+ "note": "A parent with its start record files three rulings and compacts. Copies of its history started as resume or startup are read like forks: a copy whose rows keep the parent's id (C1) or carry forkedFrom (C2) names the parent and shows its rulings; a copy under its own id with no marker (C3 resume, C4 startup) is told by its rows' times, older than its first start: its page says in one line that those rows' rulings are only in the summary, and its PreCompact and resume block keep the 0.1.18 words. Controls: the parent resumed (rows after its start record) gets no line; a new session's startup with no transcript yet prints and notes nothing.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "parent: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "parent: PostCompact (the quote check pins the three)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# OPAL — export\n## Resume here (≤5 lines)\nStep 1: `make opal` — for \"run the opal export\"\n## User constraints\n- U-1: \"keep the opal cache cap at 7 GB\" — scope opal cache cap; user, 11111111\n- U-2: \"write the heron notes in plain English\" — scope heron notes; user, 11111111\n- U-3: \"answer the slate testers in Dutch\" — scope slate testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:10:00+03:00",
+        "uuid": "p-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: SessionStart(compact) page 1 shows its rulings (its rows are its own)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "\"write the heron notes in plain English\""
+    ],
+    "context_absent": [
+     "Not in these pages"
+    ]
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: noted as a session whose rows are its own",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"own\":true",
+    "$WATCH/$SID/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "copy C1, the parent's rows keep its id, started as resume",
+   "setup": [
+    {
+     "transcript": "$TMP/c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "copy C1 (resume): the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "cccccccc-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "copy C1 (resume): page 1 names the parent and shows its rulings",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "cccccccc-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session this one forked from (11111111)",
+     "\"write the heron notes in plain English\""
+    ],
+    "context_absent": [
+     "Not in these pages"
+    ]
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "copy C1: noted with its parent",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"parent\":\"11111111-2222-4333-8444-555555555555\"",
+    "$WATCH/cccccccc-1111-4222-8333-444444444444/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "copy C2, own id and forkedFrom, started as resume",
+   "setup": [
+    {
+     "transcript": "$TMP/c2.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "99999999-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       },
+       "forkedFrom": {
+        "sessionId": "$SID",
+        "messageUuid": "p-u1"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:10:00+03:00"
+  },
+  {
+   "name": "copy C2 (resume): page 1 first, names the parent and shows its rulings",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "99999999-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session this one forked from (11111111)",
+     "\"answer the slate testers in Dutch\""
+    ]
+   },
+   "now": "2026-10-21T10:10:00+03:00"
+  },
+  {
+   "name": "copy C3, own id and no marker (older than its start), started as resume",
+   "setup": [
+    {
+     "transcript": "$TMP/c3.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "88888888-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:20:00+03:00"
+  },
+  {
+   "name": "copy C3 (resume): the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "88888888-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:20:00+03:00"
+  },
+  {
+   "name": "copy C3 (resume): page 1 says the copied rows' rulings are only in the summary",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "88888888-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings in this session's rows from before its first start the plugin saw (copied from a session it does not know, or typed before it ran). They are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T10:20:00+03:00"
+  },
+  {
+   "name": "copy C3: noted unknown by its rows' time (the mod's words read it)",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"unknown\":true,\"cause\":\"rows\"",
+    "$WATCH/88888888-1111-4222-8333-444444444444/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:20:00+03:00"
+  },
+  {
+   "name": "copy C3: a check that found every owner message filed (so only the copy decides the words)",
+   "setup": [
+    {
+     "write": "$WATCH/88888888-1111-4222-8333-444444444444/rulings/unfiled.json",
+     "content": "{\"v\":1,\"sid\":\"88888888-1111-4222-8333-444444444444\",\"since\":null,\"count\":0,\"read\":true,\"pending\":[]}\n"
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "copy C3: PreCompact keeps the 0.1.18 words byte for byte",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "88888888-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "CNONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "copy C3: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "88888888-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$CNONCE s=main⟫\n# OPAL — export\n## Resume here (≤5 lines)\nStep 1: `make opal` — for \"run the opal export\"\n## User constraints\n- U-1: \"keep the opal cache cap at 7 GB\" — scope opal cache cap; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$CNONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "copy C3: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/c3.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "c3-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "copy C3: its resume block keeps the 0.1.18 words",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "88888888-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U- binds; D-/X- are settled",
+     "; skip the saved copy"
+    ],
+    "stdout_lacks": [
+     "words: the rulings pages"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "copy C4, own id and no marker, started as startup",
+   "setup": [
+    {
+     "transcript": "$TMP/c4.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the opal cache cap at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the heron notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the slate testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "77777777-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:40:00+03:00"
+  },
+  {
+   "name": "copy C4 (startup): page 1 says the copied rows' rulings are only in the summary",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "77777777-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/c4.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings in this session's rows from before its first start the plugin saw (copied from a session it does not know, or typed before it ran). They are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T10:40:00+03:00"
+  },
+  {
+   "name": "the parent resumed (its rows are its own, control): page 1 shows its rulings, no line",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "\"keep the opal cache cap at 7 GB\""
+    ],
+    "context_absent": [
+     "Not in these pages"
+    ]
+   },
+   "now": "2026-10-21T10:50:00+03:00"
+  },
+  {
+   "name": "the parent's note still says its rows are its own",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"own\":true",
+    "$WATCH/$SID/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:50:00+03:00"
+  },
+  {
+   "name": "a new session's startup, no transcript yet (control): nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "66666666-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/n2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T10:55:00+03:00"
+  },
+  {
+   "name": "and nothing is noted for it",
+   "exec": [
+    "/bin/test",
+    "!",
+    "-e",
+    "$WATCH/66666666-1111-4222-8333-444444444444/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:55:00+03:00"
+  }
+ ]
+}

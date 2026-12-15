@@ -57,7 +57,11 @@ package skills::approvals;
 #         answers the one item of the closing list naming a target, or, when no numbered item of
 #         the assistant text names one, itself holds an outward verb of the action or a target
 #         (see transcript.pm "Matching item"); count and log
-#         origin: SDK-origin rows count as the user's words, and the
+#         origin: only the owner's own typing holds the user's words (transcript::person_input,
+#         0.1.19: never another session's relayed message or notice, a notification, a row with
+#         an SDK marker or an unknown origin, whatever origin it carries; the owner's prompts
+#         queued mid-turn and Claude Code's own owner-input tags in a row without an origin do),
+#         and the
 #         approvals_carry row counts the carried approvals by the origin of the row their quote
 #         was found in (`origins`, class words only; publish keeps each checked id's origin in
 #         its line-hash record so a handoff's carry can count it too).
@@ -233,8 +237,28 @@ my $STATE_WORDS = qr/·[ \t]*(?:once|standing)\b|\bnot yet used\b|\bused[ \t]+[0
 # targets or a state is not read, and measure lists it (`Approvals (not read, re-ask)`), never
 # drops it silently: a real 0.1.13 summary carried two approvals in the handoff's shape and the
 # block printed only `Approvals (checked): none`.
-my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\([^()"]*"[^"]*"\))?[ \t]+—[ \t]+action[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?)[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?)[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
+# 0.1.19: the summary instructions (handoff-instructions.txt) give the spec form
+# `— action <what> · targets <…>`. Saved summaries also name the action without the word `action`,
+# leave out the `· targets` field (most lines the reader did not read) or put a note such as a
+# stamp in the parenthesis after the words, so the word `action`, the targets field and the
+# parenthesis's text are optional; the action never holds a `· targets` field. A line whose
+# action names nothing (empty, the bare word `action`, only template placeholders such as
+# `<what>` or `…`) is not read and is asked again (_names_something), and targets that name
+# nothing count as none. A line without targets is read with its action alone and keeps every
+# gate: classes reads the action, a push that names no branch is protected-push (P-2), and so is
+# a local merge that names no branch it merges into (classes).
+my $LOOSE_RE = qr/U-([0-9]+):?[ \t]+approval[ \t]+"([^"]+)"(?:[ \t]+\((?:[^()"]|"[^"]*")*\))?[ \t]+—[ \t]+(?:action[ \t]+)?((?:(?!\bU-[0-9]+:?[ \t]+approval\b|·[ \t]+targets\b).)+?)(?:[ \t]+·[ \t]+targets[ \t]+((?:(?!\bU-[0-9]+:?[ \t]+approval\b).)+?))?[ \t]+·[ \t]+(?:(once|standing(?:[ \t]*\([^)]*\))?)[ \t]+·[ \t]+)?(not yet used|used\b)/;
 my $LOOSE_ANY_RE = qr/\bU-([0-9]+):?[ \t]+approval[ \t]+"/;
+
+# _names_something(text) -> 1 when an action or targets text names something: a letter or a digit
+# outside template placeholders (`<…>`, `…`, `...`), and not the bare word `action`.
+sub _names_something {
+    my ($s) = @_;
+    $s = $s // '';
+    $s =~ s/<[^<>]*>|…|\.\.\.//g;
+    return 0 if $s =~ /\A[\s`'"*_]*action[\s`'"*_.:]*\z/i;
+    return $s =~ /[^\W_]/ ? 1 : 0;    # a word character but `_` (perl-base trims the Unicode property tables)
+}
 
 # The spec knows the section (a spec older than the approvals section has none: nothing is checked).
 sub enabled {
@@ -673,8 +697,23 @@ sub classes {
         # target names (0.1.16 review; `--tags` is the unnamed-push rule's, as before).
         $protected = 1 if $any{push} && $e->{action} =~ /(?<![\w-])--(?:all|branches|mirror)(?![\w-])/;
         $gate = 'protected-push' if $protected || ($any{push} && $PUSH_UNNAMED_IS_GATE && !_push_named($e, $cwd));
+        # 0.1.19: a summary line without targets names its branches only in the action, so a local
+        # merge there must name the branch it merges into (`into <branch>`), else it may land on a
+        # protected branch unseen: fail closed.
+        $gate = 'protected-push' if !defined $gate && $merge && !@{ $e->{targets} || [] } && !_merge_into_named($e->{action}, $cwd);
     }
     return { outward => \@ids, gate => $gate, prod => $prod };
+}
+
+# _merge_into_named(action, cwd) -> 1 when a merge action names the branch it merges into: a word
+# after `into` that _branch_word takes (`merge feat/a into feat/b`). Fail closed: else 0.
+sub _merge_into_named {
+    my ($act, $cwd) = @_;
+    while (($act // '') =~ /\binto[ \t]+(?:the[ \t]+)?(?:branch[ \t]+)?[`'"]?([^\s`'",;)]+)/gi) {
+        (my $w = $1) =~ s/[.:!?]+\z//;
+        return 1 if _branch_word($w, $cwd);
+    }
+    return 0;
 }
 
 # _push_named(entry, cwd) -> 1 when a push approval names the branch it pushes (P-2; see
@@ -1581,7 +1620,8 @@ sub transcript_path {
 
 sub _entry {
     my ($e) = @_;
-    my $t = "$e->{id} $e->{action} → " . join(', ', @{ $e->{targets} });
+    # (a summary line without targets shows its action alone)
+    my $t = "$e->{id} $e->{action}" . (@{ $e->{targets} } ? ' → ' . join(', ', @{ $e->{targets} }) : '');
     $t = substr($t, 0, $ENTRY_MAX - 1) . '…' if length($t) > $ENTRY_MAX;
     return $t;
 }
@@ -1786,8 +1826,11 @@ sub summary_lines {
             $cxid{"U-$cn"} = 1 if $seg =~ /;[ \t]*context only\b/;
         }
         while ($l =~ /$LOOSE_RE/g) {
-            my %x = (n => $1, quote => $2, action => $3, targets_text => $4, scope => $5 // 'once', state => $6);
+            my %x = (n => $1, quote => $2, action => $3, targets_text => $4 // '', scope => $5 // 'once', state => $6);
             next if $cxid{"U-$x{n}"};
+            # the template's placeholder is no action: not read, asked again
+            next unless _names_something($x{action});
+            $x{targets_text} = '' unless _names_something($x{targets_text});
             $x{id} = "U-$x{n}";
             $got{ $x{id} } = 1;
             next if $seen{ $x{id} }++;

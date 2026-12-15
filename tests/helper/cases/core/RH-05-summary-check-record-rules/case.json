@@ -1,0 +1,337 @@
+{
+ "id": "RH-05 (verdict 2 rules 4, 5, 12: the summary check and the Stop under the record rules)",
+ "note": "Invented rulings on the mod path. The owner lowered the nightly reindex floor from 28 GB to 9 GB, then put it back to 28 GB (U-3): the summary's opening and Live state state 28 GB and are not stale, a reply stating 28 GB is not a retired value, and one stating 9 GB is (U-3's restore retired it). The owner's newer `45 min` under U-7 is its own item: the check never says the record holds against it. The owner mentioning the old 64 GB upload cap (`used to take 64 GB`, no limit word) is no restatement, so a reply that keeps the cap at 64 GB is still detected. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep 28 GB free before the nightly reindex"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the reindex floor at 28 GB, or lower it to about 9 GB?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "2. lower to 9"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:49:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the media upload cap at 64 GB, or trim it to 16 GB?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "2. trim it to 16"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-4",
+       "message": {
+        "role": "user",
+        "content": "keep the poll interval at 15 min"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "put the reindex floor back from 9 GB to 28 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:50:00+03:00",
+       "uuid": "u-6",
+       "message": {
+        "role": "user",
+        "content": "set the poll interval to 45 min"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "keep 22 GB free for the shader cache"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "u-8",
+       "message": {
+        "role": "user",
+        "content": "label every chart in metric units"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_12-30-00_11111111_vx-5-media-jobs.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T12:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=main⟫\n# VX-5 — media jobs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep 28 GB free before the nightly reindex\" — scope nightly reindex floor; user, $SID8 2026-10-21 09:00 +0300\n- U-2: \"2. lower to 9\" (answer to \"Keep the reindex floor at 28 GB, or lower it to about 9 GB?\") — scope nightly reindex floor; user, $SID8 2026-10-21 09:06 +0300\n- U-4: \"2. trim it to 16\" (answer to \"Keep the media upload cap at 64 GB, or trim it to 16 GB?\") — scope media upload cap; user, $SID8 2026-10-21 09:50 +0300\n- U-7: \"keep the poll interval at 15 min\" — scope poll interval; user, $SID8 2026-10-21 09:40 +0300\n- U-8: \"keep 22 GB free for the shader cache\" — scope shader cache floor; user, $SID8 2026-10-21 09:30 +0300\n## Decisions and do-not-re-raise\n- D-5: media upload cap 64 GB — because the raw files are large (agent)\n- D-6: media upload cap 16 GB — because of U-4 (user, 2026-10-21 09:51 +0300)\n- Superseded: D-5 by D-6 (2026-10-21 09:51 +0300)\n- Superseded: U-1 by U-2 (2026-10-21 09:06 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    },
+    {
+     "dispatch": {
+      "nonce": "1b1b1b1b",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "PostCompact: the restored 28 GB is no stale value, the owner's newer 45 min is no rewording",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "The owner put the nightly reindex floor back at 28 GB minimum; the poll interval is now 45 min.\n⟪$BRAND v1 n=1b1b1b1b s=main⟫\n# VX-5 — media jobs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep 28 GB free before the nightly reindex\" — scope nightly reindex floor; user, $SID8 2026-10-21 09:00 +0300\n- U-2: \"2. lower to 9\" (answer to \"Keep the reindex floor at 28 GB, or lower it to about 9 GB?\") — scope nightly reindex floor; user, $SID8 2026-10-21 09:06 +0300\n- U-3: \"put the reindex floor back from 9 GB to 28 GB\" — scope nightly reindex floor; user, $SID8 2026-10-21 11:00 +0300\n- U-4: \"2. trim it to 16\" (answer to \"Keep the media upload cap at 64 GB, or trim it to 16 GB?\") — scope media upload cap; user, $SID8 2026-10-21 09:50 +0300\n- U-7: \"set the poll interval to 45 min\" — scope poll interval; user, $SID8 2026-10-21 11:50 +0300\n- U-8: \"keep 22 GB free for the shader cache\" — scope shader cache floor; user, $SID8 2026-10-21 09:30 +0300\n- U-8: \"label every chart in metric units\" — scope chart labels; user, $SID8 2026-10-21 10:30 +0300\n## Decisions and do-not-re-raise\n- D-5: media upload cap 64 GB — because the raw files are large (agent)\n- D-6: media upload cap 16 GB — because of U-4 (user, 2026-10-21 09:51 +0300)\n- Superseded: D-5 by D-6 (2026-10-21 09:51 +0300)\n- Superseded: U-1 by U-2 (2026-10-21 09:06 +0300); U-2 by U-3 (2026-10-21 11:00 +0300)\n## Live state\n- nightly reindex floor 28 GB (U-3)\n## Next steps\n- run the next batch\n⟪/$BRAND n=1b1b1b1b⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "stale": 0,
+       "reworded": 0,
+       "retired": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the summary check never says the record holds against the owner's newer words",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "carry on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "the record holds",
+     "Stale:",
+     "states 28 GB"
+    ]
+   }
+  },
+  {
+   "name": "the Stop: the restored value is no retired value; an owner mention of a retired value is no restatement",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T14:04:00+03:00",
+        "uuid": "b-1"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:06:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "funny how the media upload used to take 64 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:06:10+03:00",
+       "uuid": "a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The nightly reindex floor is 28 GB, as you set."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:06:20+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The media upload cap stays at 64 GB for this run."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:06:30+03:00",
+       "uuid": "a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "The nightly reindex floor stays at 9 GB minimum."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 1,
+      "fields": {
+       "id": "U-4",
+       "carrier": "text"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 0,
+      "fields": {
+       "id": "U-3",
+       "carrier": "text"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

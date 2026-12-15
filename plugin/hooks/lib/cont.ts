@@ -198,7 +198,11 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
     return
   }
   let text = continueLine(d.name)
-  const pend = s.pending && s.pending.sid === sid ? s.pending : undefined
+  // A main prompt.context call waits for this block or is taking it (resume.ts contextBlock): it
+  // goes to the turn that call serves, the first after the compaction, and the continue goes
+  // without it; that delivery writes the block's outcome row.
+  const held = s.pending !== undefined && s.pending.nonce === s.ctxTaking ? s.pending : undefined
+  const pend = s.pending && s.pending.sid === sid && held === undefined ? s.pending : undefined
   // A `/clear` since the compaction: the old session's continue (and its block)
   // never reaches the new conversation. Checked before the `prompt.submit` claim: the rollup
   // reads the claim file first, so a claim for a block this continue then drops would report
@@ -258,6 +262,8 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
     await log(d, sid, 'continue', { result: 'skipped:submit-failed', continues_last_hour: stamps.length })
   }
   s.contSubmitting = false
+  // Read by that row when it is written after this point.
+  if (held) held.outcome.continued = submitted
   if (pend && resume !== undefined) {
     pend.outcome.continued = submitted
     pend.outcome.halt = s.halt.active

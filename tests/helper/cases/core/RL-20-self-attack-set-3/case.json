@@ -1,0 +1,381 @@
+{
+ "id": "RL-20",
+ "note": "Invented wording. Round 5 self-attack set 3: a number after a value noun names a thing too (`room 12`, `floor 2`), so a successor about room 14 or one narrowed to floor 2 ends nothing; `no wait, …` after a statement takes the owner's message before it back, while `no` after a question answers it; a courtesy opener of two words (`good catch, push the fix`) leaves a one-time order an approval. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so `good catch, push the fix` now reads as ruling.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-00-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep the log of room 12 at 4 GB\" — user, 11111111 2026-10-21 09:02 +0300\n- U-2: \"keep the log of room 14 at 6 GB\" — user, 11111111 2026-10-21 09:04 +0300\n- U-3: \"keep the stack log at 4 GB\" — user, 11111111 2026-10-21 09:06 +0300\n- U-4: \"keep the stack log at 6 GB on floor 2\" — user, 11111111 2026-10-21 09:08 +0300\n- U-5: \"keep the scan log at 4 GB\" — user, 11111111 2026-10-21 09:10 +0300\n- U-6: \"keep the scan log at 6 GB\" — user, 11111111 2026-10-21 09:12 +0300\n- U-7: \"keep the atlas log at 4 GB\" — user, 11111111 2026-10-21 09:16 +0300\n- U-8: \"keep the atlas log at 6 GB\" — user, 11111111 2026-10-21 09:18 +0300\nSuperseded: U-1 by U-2\nSuperseded: U-3 by U-4\nSuperseded: U-5 by U-6\nSuperseded: U-7 by U-8\n## Approvals\n- U-9: \"good catch, push the fix\" — user, 11111111 2026-10-21 09:22 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep the log of room 12 at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "keep the log of room 14 at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "keep the stack log at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "keep the stack log at 6 GB on floor 2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "keep the scan log at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "keep the scan log at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "no wait, keep it at 4"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "a-1-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "keep the atlas log at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "a-1-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "keep the atlas log at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:19:00+03:00",
+       "uuid": "a-1-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done. Shall I also clean the cache?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-1-19",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-1-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "u-1-21",
+       "message": {
+        "role": "user",
+        "content": "good catch, push the fix"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:00+03:00",
+       "uuid": "a-1-22",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Pushed."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "page 1: room 12 and the unnarrowed stack log stay, the scan log successor was taken back, the atlas one ends its ruling",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-1: \"keep\\ the\\ log\\ of\\ room\\ 12\\ at\\ 4\\ GB\" · said ",
+     "^- U\\-3: \"keep\\ the\\ stack\\ log\\ at\\ 4\\ GB\" · said ",
+     "^- U\\-5: \"keep\\ the\\ scan\\ log\\ at\\ 4\\ GB\" · said ",
+     "^\\- U\\-7: \"keep the atlas log at 4 GB\" · said 2026\\-10\\-21 09:16 · model says: superseded by U\\-8; unverified$",
+     "^- U\\-8: \"keep\\ the\\ atlas\\ log\\ at\\ 6\\ GB\" · said ",
+     "^- U\\-9: \"good catch, push the fix\" · said "
+    ],
+    "stdout_lacks": [
+     "^Not\\ in\\ force\\ here:\\ [^\n]*\\bU\\-1\\b",
+     "^Not\\ in\\ force\\ here:\\ [^\n]*\\bU\\-3\\b",
+     "^Not\\ in\\ force\\ here:\\ [^\n]*\\bU\\-5\\b"
+    ]
+   }
+  }
+ ]
+}

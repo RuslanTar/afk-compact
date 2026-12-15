@@ -1,0 +1,407 @@
+{
+ "id": "RL-24a",
+ "note": "Invented wording. Verdict 5 rule 4 (P5): a document line that claims the owner or holds words the check finds he typed, and that no tier reads, is counted on a named line by document and line, under any heading and in any id form (lower case, another hyphen, R-, A-, none, HTML, an arrow or check bullet); a struck id or `done:` before the quote is read as the row, its marks a `model says` note. This case: every owner-claimed line no tier reads is counted by line. Verdict 6 rule 5 (P5): a heading line is read too, so the `## Owner rulings` heading that names the owner is the ninth line counted.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the quarry disk\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the harbor changelog in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the dune mirror at 18 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the kiln logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-121212.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 12121212\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=12121212 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the quarry disk\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the harbor changelog in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the dune mirror at 18 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the kiln logs\" — user, 11111111 2026-10-21 09:55 +0300\n- u-7: \"cap the nimbus queue at 30 jobs\" — user, 11111111 2026-10-21 10:02 +0300\n- U‐7: \"never rotate the delta logs\" — user, 11111111 2026-10-21 10:04 +0300\n<p>U-7: \"keep the cedar cache at 6 GB\" — user, 11111111 2026-10-21 10:06 +0300</p>\n- R-1: \"never shard the birch index\" — user, 11111111 2026-10-21 10:08 +0300\n- \"keep the pine queue under 40 jobs\" — user, 11111111 2026-10-21 10:10 +0300\n→ U-7: \"cap the elm spool at 12 GB\" — user, 11111111 2026-10-21 10:12 +0300\n✓ U-7: \"never compress the oak archive\" — user, 11111111 2026-10-21 10:14 +0300\n## Decisions and do-not-re-raise\nnone\n## Owner rulings\n- U-9: \"keep the ash log at 3 GB\" — user, 11111111 2026-10-21 10:20 +0300\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=12121212⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the quarry disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the harbor changelog in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the dune mirror at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the kiln logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "cap the nimbus queue at 30 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:00+03:00",
+       "uuid": "a-1-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "never rotate the delta logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:00+03:00",
+       "uuid": "a-1-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "keep the cedar cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:00+03:00",
+       "uuid": "a-1-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "never shard the birch index"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:00+03:00",
+       "uuid": "a-1-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "keep the pine queue under 40 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "a-1-18",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-1-19",
+       "message": {
+        "role": "user",
+        "content": "cap the elm spool at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:00+03:00",
+       "uuid": "a-1-20",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-1-21",
+       "message": {
+        "role": "user",
+        "content": "never compress the oak archive"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:00+03:00",
+       "uuid": "a-1-22",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-1-23",
+       "message": {
+        "role": "user",
+        "content": "keep the ash log at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "a-1-24",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "every owner-claimed line no tier reads is counted by line",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^Not\\ read\\ as\\ rows:\\ 9\\ document\\ lines\\ claim\\ the\\ owner\\ or\\ hold\\ his\\ words\\ and\\ no\\ tier\\ reads\\ them"
+    ],
+    "stdout_lacks": [
+     "\\bnimbus\\b"
+    ]
+   }
+  }
+ ]
+}

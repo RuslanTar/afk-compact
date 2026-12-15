@@ -36,6 +36,23 @@
 #                         recorder (src/recorder.pl has the rules)
 # @test-build-end
 
+# 0.1.20 off-switch cost: with the rulings pages off through Claude Code's plugin option
+# (CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to one of its false words: 0, false, no or off in any
+# case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
+# read too), the rulings commands `hook UserPromptSubmit`
+# and `hook SessionStart --page N` end here, their payload read, before perl starts: the setting off
+# costs one shell per prompt, no helper. Off in settings.json alone, or at its default (false since
+# verdict 8 §9: experimental) with no option given, the helper ends them itself.
+if [ "${1-}" = hook ]; then
+  case ${2-}:${3-} in
+    UserPromptSubmit:* | SessionStart:--page)
+      case ${CLAUDE_PLUGIN_OPTION_RULINGS_PAGES-} in
+        0 | [Ff][Aa][Ll][Ss][Ee] | [Nn][Oo] | [Oo][Ff][Ff]) exec cat > /dev/null 2>&1 ;;
+      esac
+      ;;
+  esac
+fi
+
 # GEN by tools/build from src/native/routing.json: the subcommands the native
 # helper runs (`sub`, or `sub+--flag`: only with that flag among the
 # arguments), and whether Windows routes to it at all (1: yes; all or nothing

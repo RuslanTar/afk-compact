@@ -71,7 +71,7 @@ my %KNOWN = map { $_ => 1 } qw(
     begin stamp evidence publish locate inventory heal-check verify
     restore-evidence stash lane pin receipt risk wait project
     watch report notice trial-measure trial-save restart settings migrate prune
-    queue cache usage
+    queue cache usage ledger rulings handoff
 );
 
 my $sub = shift @ARGV;
@@ -98,7 +98,7 @@ testgate::note_ignored($sub) unless $IS_HOOK || $QUIET;
 # Core libraries every subcommand may use, in load order.
 our @CORE = qw(util jsonc sha ctx spec settings paths roots log rc identity lock nonce
                git gsd queue bucket frontmatter detect assemble secrets evidence
-               dispatch transcript scope sessions sidecar ledger copies measure checkpoint
+               dispatch transcript scope sessions sidecar idrange ledger copies rulings rulingspages rulingshealth handoffread measure checkpoint
                sweep reconcile orphans keyset resumeblock args rollup postcompact repomode jobrec handoff_turn notice userre
                restart plugver cachestate usagerec);
 # 0.1.4: `hook <Event>` loads the base set and its event's table, not all of @CORE
@@ -134,6 +134,9 @@ our %HOOK_EVENT = (
     SubagentStop     => [qw(sessions sidecar jobrec)],
     StopFailure      => [],
     PermissionDenied => [qw(dispatch rollup reconcile ledger copies)],
+    # 0.1.20: a rulings page owed to this prompt (cmd/hook.pl prompt_page); the rulings libraries
+    # load only when one is (_rulings_libs), as for `hook SessionStart --page N`
+    UserPromptSubmit => [],
 );
 # 0.1.7: `cache` runs from a status line every few seconds and writes nothing (but the
 # shared usage record with --note-usage, 0.1.8): it loads only these, not settings, paths, rc or

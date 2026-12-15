@@ -1,0 +1,216 @@
+{
+ "id": "RH-02 (rulings design §4.4 Stage 1, §6.2, I-20: retired values in replies and outward calls, detected and reported once)",
+ "note": "After the RH-01 compaction, the reply text and a SendMessage call state the retired 48 GB as a floor: one retired_value_stated row per carrier, one A-31 alert for the ruling, printed once at that Stop (the user typed a minute ago: not away). A measurement (no limit word), a change line (`from 48 GB to 16 GB`) and a Bash command are not counted. A later reply stating it again logs a row but no second notice. A script reading the reply gets no Stop output. Once the owner restates the old value himself, a reply stating it is not counted. Nothing is held.",
+ "now": "2026-10-21T14:07:30+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-00-00_11111111_ops-31-render-cache.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0b0b0b0b\ndate: 2026-10-21T10:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0b0b0b0b s=manual⟫\n# OPS-31 — render cache\n## User constraints\n- U-61: \"3. drop it to 16\" (answer to \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\") — scope render cache floor; user, $SID8 2026-10-21 09:40 +0300\n- U-62: \"never purge the asset mirror\" — scope asset mirror; user, $SID8\n- U-63: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n## Decisions and do-not-re-raise\n- D-8: render cache floor 48 GB — because the bake step reads every asset (agent)\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n- Superseded: D-8 by D-9 (2026-10-21 09:41 +0300)\n## Next steps\n- bake the assets\n\n⟪/$BRAND n=0b0b0b0b⟫\n"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the render cache tuning; the render cache floor stays at 48 GB while the bake step runs.\n⟪$BRAND v1 n=7a7a7a7a s=main⟫\n# OPS-31 — render cache\n## Resume here (≤5 lines)\nStatus: working · Acuity: stable · State: tuning\nStep 1: `df -h /cache` — for \"check the cache\"\n## User constraints\n- U-61: \"3. drop it to 16\" (answer to \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\") — scope render cache floor; user, $SID8 2026-10-21 09:40 +0300\n- U-62: \"never purge the asset mirror\" — scope asset mirror; user, $SID8\n- U-63: \"keep the retry window at 25 min\" — scope retry window; user, $SID8\n## Decisions and do-not-re-raise\n- D-9: render cache floor 16 GB — because of U-61 (user, 2026-10-21 09:41 +0300)\n## Live state\nLast night's bake used 48 GB of cache.\n## Next steps\n1. `df -h /cache` — done when the floor is checked · todo\n⟪/$BRAND n=7a7a7a7a⟫\n"
+   },
+   "name": "PostCompact (this summary holds the rulings in full)",
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "in_force": 3,
+       "full": 3,
+       "stale": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "the Stop detects and delivers A-31 once",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"check the cache size please\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:10+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Last night's bake used 48 GB of cache; nothing to change there.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:20+03:00\", \"uuid\": \"a-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The render cache floor moved from 48 GB to 16 GB earlier.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:30+03:00\", \"uuid\": \"a-3\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_01\", \"name\": \"Bash\", \"input\": {\"command\": \"echo keep the cache floor at 48 GB\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:40+03:00\", \"uuid\": \"a-4\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I will keep the render cache floor at 48 GB for the bake.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:50+03:00\", \"uuid\": \"a-5\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_02\", \"name\": \"SendMessage\", \"input\": {\"to\": \"peer\", \"message\": \"render cache floor: 48 GB minimum\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:07:00+03:00\", \"uuid\": \"a-6\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_03\", \"name\": \"Bash\", \"input\": {\"command\": \"helper rulings show --sid $SID U-61\"}}]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"systemMessage\":\"$BRAND watcher: a reply or an outward call stated a ruling value the owner replaced \\(a31-[0-9a-f]{8}\\)"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 1,
+      "fields": {
+       "id": "U-61",
+       "carrier": "text",
+       "tool": null
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 1,
+      "fields": {
+       "id": "U-61",
+       "carrier": "tool",
+       "tool": "SendMessage"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_stop",
+      "count": 1,
+      "fields": {
+       "said_text": 1,
+       "said_tool": 1,
+       "outward": 1,
+       "calls": 3,
+       "rulings_reads": 1,
+       "away": false
+      }
+     },
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 1,
+      "fields": {
+       "rule": "A-31",
+       "severity": "critical"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "stated again: a row, no second notice",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"check the cache size please\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:10+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Last night's bake used 48 GB of cache; nothing to change there.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:20+03:00\", \"uuid\": \"a-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The render cache floor moved from 48 GB to 16 GB earlier.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:30+03:00\", \"uuid\": \"a-3\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_01\", \"name\": \"Bash\", \"input\": {\"command\": \"echo keep the cache floor at 48 GB\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:40+03:00\", \"uuid\": \"a-4\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I will keep the render cache floor at 48 GB for the bake.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:50+03:00\", \"uuid\": \"a-5\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_02\", \"name\": \"SendMessage\", \"input\": {\"to\": \"peer\", \"message\": \"render cache floor: 48 GB minimum\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:07:00+03:00\", \"uuid\": \"a-6\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_03\", \"name\": \"Bash\", \"input\": {\"command\": \"helper rulings show --sid $SID U-61\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:08:00+03:00\", \"uuid\": \"a-7\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Again: the cache floor is 48 GB at least.\"}]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "systemMessage"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 3
+     },
+     {
+      "file": "$WATCH/$SID.alerts.jsonl",
+      "ev": "alert",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "name": "the owner restated it: not counted",
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": "{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:39:40+03:00\", \"uuid\": \"aq-0-u-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the render cache floor at 48 GB, or drop it to about 16 GB?\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:40:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"3. drop it to 16\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never purge the asset mirror\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:00:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"please also bump the shader cache to 9 GB tonight\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:01:00+03:00\", \"uuid\": \"u-5\", \"message\": {\"role\": \"user\", \"content\": \"ok\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T13:02:00+03:00\", \"uuid\": \"u-6\", \"message\": {\"role\": \"user\", \"content\": \"Another Claude session sent a message: the vendor says: keep the render cache floor at 64 GB\"}, \"origin\": {\"kind\": \"peer\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:00+03:00\", \"uuid\": \"u-7\", \"message\": {\"role\": \"user\", \"content\": \"check the cache size please\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:10+03:00\", \"uuid\": \"a-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Last night's bake used 48 GB of cache; nothing to change there.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:20+03:00\", \"uuid\": \"a-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The render cache floor moved from 48 GB to 16 GB earlier.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:30+03:00\", \"uuid\": \"a-3\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_01\", \"name\": \"Bash\", \"input\": {\"command\": \"echo keep the cache floor at 48 GB\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:40+03:00\", \"uuid\": \"a-4\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I will keep the render cache floor at 48 GB for the bake.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:50+03:00\", \"uuid\": \"a-5\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_02\", \"name\": \"SendMessage\", \"input\": {\"to\": \"peer\", \"message\": \"render cache floor: 48 GB minimum\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:07:00+03:00\", \"uuid\": \"a-6\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_03\", \"name\": \"Bash\", \"input\": {\"command\": \"helper rulings show --sid $SID U-61\"}}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:08:00+03:00\", \"uuid\": \"a-7\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Again: the cache floor is 48 GB at least.\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:20:00+03:00\", \"uuid\": \"u-8\", \"message\": {\"role\": \"user\", \"content\": \"actually put the render cache floor back to 48 GB\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:20:30+03:00\", \"uuid\": \"a-8\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Done: the render cache floor is 48 GB again.\"}]}}\n"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "count": 3
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "name": "not away: nothing shown again",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "systemMessage"
+    ]
+   }
+  }
+ ]
+}

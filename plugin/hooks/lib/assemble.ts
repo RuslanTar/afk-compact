@@ -56,6 +56,10 @@ export type Runtime = Partial<Record<
   | 'question'
   /** 0.1.3 resume-text A (`[resumed]`): the code-rendered first line (resume.ts `resumeLine`). */
   | 'resume_line'
+  /** 0.1.20 rulings pages: the words that name them, or the 0.1.18 words with the setting off (resume.ts `rulingsTokens`). */
+  | 'rulings_words' | 'saved_copy_rule' | 'see_handoff'
+  /** 0.1.20 the summary's first-stage U- wording, or the 0.1.18 words with the setting off (compact.ts `rulingsMainTokens`). */
+  | 'u_rows' | 'u_rule'
   /** The shadow trial's fork prompts: texts read at run time from the user's local files. */
   | 'old_skill' | 'old_template' | 'trial_facts' | 'trial_tail',
   string

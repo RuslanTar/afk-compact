@@ -1,0 +1,214 @@
+{
+ "id": "MK-01 (a summary marker without its s= field)",
+ "needs": [
+  "fixture:summaries/scopeless/expected.tsv"
+ ],
+ "note": "Bench pilots: in about 2.6 % of the plugin's cuts the model wrote the summary marker without its s= field; the copy was saved but the verdict read unshaped. The helper detector reads summaries/scopeless/expected.tsv as the TS one does (parity unit test): such a marker counts, its scope is the one the dispatch proves, and the shapes that are not ours stay unshaped. Then the pilots' case end to end: PostCompact finds the nonce, P1 (the mod-hook record) proves main, so it saves the copy itself with verdict ok instead of deferring an unmarked summary; the mod's after-step save-copy of the installed form reads VERDICT ok and EXISTS sha-match. A subagent's summary without s= reads ok under --scope sub and is saved as kind subagent-summary.",
+ "now": "2026-11-21T09:15:38+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "lib": "detect_tsv",
+   "args": {
+    "tsv": "summaries/scopeless/expected.tsv"
+   }
+  },
+  {
+   "name": "PostCompact: the marker without s= counts; the mod-hook record proves main; saved, verdict ok, not deferred",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "dispatch": {
+      "nonce": "1a2b3c4d",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "manual",
+      "age_s": 20
+     }
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "age_s": 120
+       }
+      },
+      {
+       "boundary": {
+        "age_s": 5
+       }
+      }
+     ]
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=1a2b3c4d⟫\n# LAB-123 — retry worker drains, one flaky spec open\n## Resume here\nStatus: active · State: retry worker implemented, one flaky spec left (checkpoint: clean)\nStep 1: `bin/test spec/workers/retry_worker_spec.rb:42` — for \"make the retry worker drain the queue\"\nGate: none · Don't: re-run the full suite before the flaky spec is fixed\nLive: nothing running known (not checked)\n## User constraints\nU-1 \"keep the public API of RetryWorker unchanged\" — scope lib/retry_worker.rb; ask: open\nU-2 \"no new gems\" — scope Gemfile; ask: done\n## Decisions and do-not-re-raise\nD-1 exponential backoff capped at 5 tries — because the upstream rate limit resets in 60 s (user)\nD-2 the job stays idempotent by request id — because duplicates were seen in staging (agent)\nX-1 rejected a global mutex — it serialised unrelated queues\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nQ-1 drop the legacy retry flag now or next release · blocks nothing · options now, next · recommendation next · raised by agent · unasked\n## Location\nworktree example-repo, branch feature/LAB-123-retry, cwd example-repo\n## Work done and findings\nRetryWorker backoff: implemented — lib/retry_worker.rb#perform; tests: 41 pass, 1 flaky, `bin/test spec/workers`\nFinding: the flaky spec depends on wall-clock rounding — spec/workers/retry_worker_spec.rb:42\n## Evidence\nVolatile: none\n## Next steps\n1. `bin/test spec/workers/retry_worker_spec.rb:42` — done when it passes 5 runs in a row\n⟪/{{plugin}} n=1a2b3c4d⟫\n</summary>\n"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-1a2b3c.md",
+      "count": 1,
+      "has": [
+       "^verdict: ok$",
+       "^nonce: 1a2b3c4d$",
+       "^actor: main$",
+       "^kind: compact-summary$"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 1,
+      "fields": {
+       "result": "saved",
+       "writer": "postcompact"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "verdict",
+      "count": 1,
+      "fields": {
+       "verdict": "ok",
+       "verdict_source": "postcompact"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy_deferred",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "mod after-step: the installed form without s= reads VERDICT ok and matches the copy",
+   "setup": [
+    {
+     "copy": "summaries/scopeless/02-installed-scope-missing.txt",
+     "to": "$WATCH/$SID/pending/1a2b3c4d.mod.md",
+     "subst": true
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "1a2b3c4d",
+    "--from",
+    "$WATCH/$SID/pending/1a2b3c4d.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--tokens",
+    "612000,41000",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "^VERDICT ok marker_line=1 sentinel_from_end=1\\nEXISTS: .*_c1-1a2b3c\\.md sha-match\\n$",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*.md",
+      "count": 1
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.mismatch.*",
+      "count": 0
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "fields": {
+       "result": "exists",
+       "writer": "mod"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "verdict_mismatch",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "a subagent's summary without s=: save-copy --scope sub reads ok, saved as kind subagent-summary",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "5e6f7081",
+      "actor": "a9a00b3f363327444",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20
+     }
+    },
+    {
+     "copy": "summaries/scopeless/06-sub-scope-missing.txt",
+     "to": "$WATCH/$SID/pending/5e6f7081.mod.md",
+     "subst": true
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "5e6f7081",
+    "--from",
+    "$WATCH/$SID/pending/5e6f7081.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "sub",
+    "--agent",
+    "a9a00b3f363327444",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "^VERDICT ok marker_line=1 sentinel_from_end=1\\nSaved copy: .*/compact/subagents/[^/]*-aa9a00b3f_c1-5e6f70\\.md\\n$",
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/subagents/*_c1-5e6f70.md",
+      "count": 1,
+      "has": [
+       "^kind: subagent-summary$",
+       "^verdict: ok$",
+       "^nonce: 5e6f7081$"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

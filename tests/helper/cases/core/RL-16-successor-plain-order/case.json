@@ -1,0 +1,649 @@
+{
+ "id": "RL-16",
+ "note": "Invented wording. Verdict 4 rules 5 and 6 (P2): an owner-typed successor ends nothing when its message puts it under a condition or other lead, offers it as one option of a list it asks about, asks about it, or takes it back or hedges it anywhere; and only on one subject: another named disk, host, document or log, a qualifier the old ruling lacks (during, for the, on a host) or a neighbouring name never ends it. Controls: a plain change, a restore and a colour change end the old ruling; a broadening order (no host named) leaves the ruling for one host in force (verdict 5 rule 3: a general successor never ends a specific ruling). Verdict 6 rule 4 (P4): the owner's `Two options:` lead (no verb, no condition) makes that message pasted. Verdict 6 rule 2: the twill restore is followed by a bare `no` to a question about another thing (an exempt next input), so it stays plain. Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_09-50-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T09:50:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-100: \"keep 40 GB free on the dye disk\" — user, 11111111 2026-10-21 09:00 +0300\n- U-102: \"keep 40 GB free on the loom disk\" — user, 11111111 2026-10-21 09:01 +0300\n- U-104: \"keep 40 GB free on the yarn disk\" — user, 11111111 2026-10-21 09:02 +0300\n- U-106: \"keep 40 GB free on the warp disk\" — user, 11111111 2026-10-21 09:03 +0300\n- U-108: \"keep 40 GB free on the weft disk\" — user, 11111111 2026-10-21 09:04 +0300\n- U-110: \"keep 40 GB free on the reed disk\" — user, 11111111 2026-10-21 09:05 +0300\n- U-112: \"keep 40 GB free on the pirn disk\" — user, 11111111 2026-10-21 09:06 +0300\n- U-114: \"keep 30 GB free on the render disk\" — user, 11111111 2026-10-21 09:07 +0300\n- U-116: \"cap the build cache on node north at 30 GB\" — user, 11111111 2026-10-21 09:08 +0300\n- U-118: \"write the dye changelog in plain English\" — user, 11111111 2026-10-21 09:09 +0300\n- U-120: \"keep 40 GB free on the heddle disk\" — user, 11111111 2026-10-21 09:10 +0300\n- U-122: \"keep the shed vent log at 20 GB\" — user, 11111111 2026-10-21 09:11 +0300\n- U-124: \"keep 30 GB free on the bale disk\" — user, 11111111 2026-10-21 09:12 +0300\n- U-126: \"write the loom notes in Dutch\" — user, 11111111 2026-10-21 09:13 +0300\n- U-128: \"use tabs in the dye makefiles\" — user, 11111111 2026-10-21 09:14 +0300\n- U-130: \"keep 40 GB free on the twill disk\" — user, 11111111 2026-10-21 09:15 +0300\n- U-132: \"paint the twill racks grey\" — user, 11111111 2026-10-21 09:16 +0300\n- U-134: \"cap the build cache on node east at 30 GB\" — user, 11111111 2026-10-21 09:17 +0300\n- U-136: \"write the twill changelog in plain English\" — user, 11111111 2026-10-21 09:18 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_11-00-00_11111111_mill2.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 12121212\ndate: 2026-10-21T11:00:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=12121212 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-101: \"lower the dye disk floor to 15 GB\" — user, 11111111 2026-10-21 10:10 +0300\n- U-103: \"lower the loom disk floor to 15 GB\" — user, 11111111 2026-10-21 10:11 +0300\n- U-105: \"lower the yarn disk floor to 15 GB\" — user, 11111111 2026-10-21 10:12 +0300\n- U-107: \"lower the warp disk floor to 15 GB\" — user, 11111111 2026-10-21 10:13 +0300\n- U-109: \"lower the weft disk floor to 15 GB\" — user, 11111111 2026-10-21 10:14 +0300\n- U-111: \"lower the reed disk floor to 15 GB\" — user, 11111111 2026-10-21 10:15 +0300\n- U-113: \"lower the pirn disk floor to 15 GB\" — user, 11111111 2026-10-21 10:16 +0300\n- U-115: \"keep 5 GB free on the boot disk\" — user, 11111111 2026-10-21 10:17 +0300\n- U-117: \"cap the build cache on node south at 12 GB\" — user, 11111111 2026-10-21 10:18 +0300\n- U-119: \"write the dye release mail as rich text\" — user, 11111111 2026-10-21 10:19 +0300\n- U-121: \"lower the heddle disk floor to 15 GB during the audit\" — user, 11111111 2026-10-21 10:20 +0300\n- U-123: \"cut the shed vent heater log to 5 GB\" — user, 11111111 2026-10-21 10:21 +0300\n- U-125: \"cap the bale disk cache at 10 GB\" — user, 11111111 2026-10-21 10:22 +0300\n- U-127: \"write the loom release notes as plain text\" — user, 11111111 2026-10-21 10:23 +0300\n- U-129: \"use tabs in the loom makefiles\" — user, 11111111 2026-10-21 10:24 +0300\n- U-131: \"lower the twill disk floor to 15 GB\" — user, 11111111 2026-10-21 10:25 +0300\n- U-133: \"paint the twill racks green\" — user, 11111111 2026-10-21 10:26 +0300\n- U-135: \"cut the build cache to 12 GB\" — user, 11111111 2026-10-21 10:27 +0300\n- U-137: \"write the twill changelog as rich text\" — user, 11111111 2026-10-21 10:28 +0300\n## Decisions and do-not-re-raise\nSuperseded: U-100 by U-101\nSuperseded: U-102 by U-103\nSuperseded: U-104 by U-105\nSuperseded: U-106 by U-107\nSuperseded: U-108 by U-109\nSuperseded: U-110 by U-111\nSuperseded: U-112 by U-113\nSuperseded: U-114 by U-115\nSuperseded: U-116 by U-117\nSuperseded: U-118 by U-119\nSuperseded: U-120 by U-121\nSuperseded: U-122 by U-123\nSuperseded: U-124 by U-125\nSuperseded: U-126 by U-127\nSuperseded: U-128 by U-129\nSuperseded: U-130 by U-131\nSuperseded: U-132 by U-133\nSuperseded: U-134 by U-135\nSuperseded: U-136 by U-137\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=12121212⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the dye disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1-2",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the loom disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the yarn disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-1-4",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the warp disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the weft disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-1-6",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the reed disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the pirn disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "uuid": "u-1-8",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the render disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:08:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "cap the build cache on node north at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "u-1-10",
+       "message": {
+        "role": "user",
+        "content": "write the dye changelog in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the heddle disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "u-1-12",
+       "message": {
+        "role": "user",
+        "content": "keep the shed vent log at 20 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the bale disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "u-1-14",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "use tabs in the dye makefiles"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "u-1-16",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the twill disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "paint the twill racks grey"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "u-1-18",
+       "message": {
+        "role": "user",
+        "content": "cap the build cache on node east at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "u-1-19",
+       "message": {
+        "role": "user",
+        "content": "write the twill changelog in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-1-20",
+       "message": {
+        "role": "user",
+        "content": "If the dye sync fails again:\nlower the dye disk floor to 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "u-1-21",
+       "message": {
+        "role": "user",
+        "content": "Two options:\n- keep the loom disk floor at 40 GB\n- lower the loom disk floor to 15 GB\nWhich one is safer?"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-1-22",
+       "message": {
+        "role": "user",
+        "content": "Should I lower the yarn disk floor to 15 GB?\nlower the yarn disk floor to 15 GB\nnot sure yet"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:00+03:00",
+       "uuid": "u-1-23",
+       "message": {
+        "role": "user",
+        "content": "Once the audit closes:\nlower the warp disk floor to 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-1-24",
+       "message": {
+        "role": "user",
+        "content": "lower the weft disk floor to 15 GB\nwhat do you think?"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:00+03:00",
+       "uuid": "u-1-25",
+       "message": {
+        "role": "user",
+        "content": "lower the reed disk floor to 15 GB. Belay that."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:00+03:00",
+       "uuid": "u-1-26",
+       "message": {
+        "role": "user",
+        "content": "lower the pirn disk floor to 15 GB.\nmaybe, let me think"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:00+03:00",
+       "uuid": "u-1-27",
+       "message": {
+        "role": "user",
+        "content": "keep 5 GB free on the boot disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:00+03:00",
+       "uuid": "u-1-28",
+       "message": {
+        "role": "user",
+        "content": "cap the build cache on node south at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:00+03:00",
+       "uuid": "u-1-29",
+       "message": {
+        "role": "user",
+        "content": "write the dye release mail as rich text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-1-30",
+       "message": {
+        "role": "user",
+        "content": "lower the heddle disk floor to 15 GB during the audit"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "u-1-31",
+       "message": {
+        "role": "user",
+        "content": "cut the shed vent heater log to 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:00+03:00",
+       "uuid": "u-1-32",
+       "message": {
+        "role": "user",
+        "content": "cap the bale disk cache at 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:00+03:00",
+       "uuid": "u-1-33",
+       "message": {
+        "role": "user",
+        "content": "write the loom release notes as plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:00+03:00",
+       "uuid": "u-1-34",
+       "message": {
+        "role": "user",
+        "content": "use tabs in the loom makefiles"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:00+03:00",
+       "uuid": "u-1-35",
+       "message": {
+        "role": "user",
+        "content": "lower the twill disk floor to 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:20+03:00",
+       "uuid": "a-x-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I also rebuild the mill index?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:40+03:00",
+       "uuid": "u-x-1",
+       "message": {
+        "role": "user",
+        "content": "no"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:00+03:00",
+       "uuid": "u-1-36",
+       "message": {
+        "role": "user",
+        "content": "paint the twill racks green"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:00+03:00",
+       "uuid": "u-1-37",
+       "message": {
+        "role": "user",
+        "content": "cut the build cache to 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:00+03:00",
+       "uuid": "u-1-38",
+       "message": {
+        "role": "user",
+        "content": "write the twill changelog as rich text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "owner": 34,
+     "pasted": 4
+    }
+   }
+  },
+  {
+   "name": "show: only the plain owner order on the same subject ends the old ruling",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "U-100",
+    "U-102",
+    "U-104",
+    "U-106",
+    "U-108",
+    "U-110",
+    "U-112",
+    "U-114",
+    "U-116",
+    "U-118",
+    "U-120",
+    "U-122",
+    "U-124",
+    "U-126",
+    "U-128",
+    "U-130",
+    "U-132",
+    "U-134",
+    "U-136"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\-\\ U\\-130:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ twill\\ disk\"$",
+     "^  · said 2026\\-10\\-21 09:15 · owner typed · model says: superseded by U\\-131; unverified$",
+     "^\\-\\ U\\-132:\\ \"paint\\ the\\ twill\\ racks\\ grey\"$",
+     "^\\-\\ U\\-134:\\ \"cap\\ the\\ build\\ cache\\ on\\ node\\ east\\ at\\ 30\\ GB\"$",
+     "^  · said [^\\n]* · owner typed · model says: superseded by U-135; unverified$",
+     "^\\-\\ U\\-136:\\ \"write\\ the\\ twill\\ changelog\\ in\\ plain\\ English\"$",
+     "^  · now superseded by U-137 · said .*$"
+    ]
+   }
+  },
+  {
+   "name": "page 1: every old ruling the successor could not end is still in force, in full",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\-\\ U\\-100:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ dye\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-102:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ loom\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-104:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ yarn\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-106:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ warp\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-108:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ weft\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-110:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ reed\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-112:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ pirn\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-114:\\ \"keep\\ 30\\ GB\\ free\\ on\\ the\\ render\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-116:\\ \"cap\\ the\\ build\\ cache\\ on\\ node\\ north\\ at\\ 30\\ GB\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-118:\\ \"write\\ the\\ dye\\ changelog\\ in\\ plain\\ English\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-120:\\ \"keep\\ 40\\ GB\\ free\\ on\\ the\\ heddle\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-122:\\ \"keep\\ the\\ shed\\ vent\\ log\\ at\\ 20\\ GB\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-124:\\ \"keep\\ 30\\ GB\\ free\\ on\\ the\\ bale\\ disk\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-126:\\ \"write\\ the\\ loom\\ notes\\ in\\ Dutch\"\\ ·\\ said\\ .*$",
+     "^\\-\\ U\\-128:\\ \"use\\ tabs\\ in\\ the\\ dye\\ makefiles\"\\ ·\\ said\\ .*$"
+    ]
+   }
+  }
+ ]
+}

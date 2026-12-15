@@ -154,6 +154,24 @@ sub fabricated {
 my $ID_RE = qr/\b([UDX])-([0-9]+)\b/;
 # between the ids of a list: spaces, `,` `/` `&` `+`, the words and/or/to/through, an en dash
 my $LIST_SEP = qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\xe2\x80\x93)/;
+# An id range names none of its ids, by lib/idrange.pm's grammar (ledger.pm's too), in bytes: `..` or `…`
+# between two ids (the second may drop its kind), or `to`, `through` or an en dash between two ids
+# of one kind (`U-1 to U-16`, `U-63–U-71`, `U-6–7`; with spaces around the en dash the second id
+# keeps its kind). So a summary that writes `- U-1 to U-16: unchanged` holds none of the 16.
+my $RANGE = eval { require idrange; idrange::re(kinds => 'UDX', bytes => 1) }
+    # idrange.pm is no floor module: the same grammar inline when it cannot load
+    || qr/\b([UDX])-[0-9]+(?:\s*(?:\.\.|\xe2\x80\xa6)\s*(?:[UDX]-)?[0-9]+|\xe2\x80\x93(?:\g{-1}-)?[0-9]+|\s*\xe2\x80\x93\s*\g{-1}-[0-9]+|\s+(?:to|through)\s+\g{-1}-[0-9]+)\b/;
+# An id-led line whose rest is a pointer, not an item (`- U-77: unchanged; see handoff`, ledger.pm
+# _pointer): the rest has no ask, approval, quoted words, rejected or refuted option or
+# because-clause, and says the text is elsewhere. It names none of its ids.
+my $POINTER = qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i;
+sub _pointer_line {
+    my ($t) = @_;
+    (my $rest = $t) =~ s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|\xe2\x80\x94|\xe2\x80\x93|-)?\s*//;
+    return 0 if $rest =~ /\A(?:approval|ask|rejected|refuted)\b/i || $rest =~ /\A(?:"|\xe2\x80\x9c)/ || $rest =~ /\bbecause\b/i;
+    (my $uq = $rest) =~ s/"[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d//g;
+    return $uq =~ $POINTER ? 1 : 0;
+}
 
 # 0.1.4 (stable ledger, watcher side): an entry's text with its id, the separator after it, the
 # bullet, trailing check stamps (`checked <stamp>`, `[verified <stamp>]`, `(<stamp>)`, a bare
@@ -185,7 +203,7 @@ sub _ledger {
         $t =~ s/^\s*(?:[-*]\s+)?//;
         my $is_fold = $fold_rx && $line =~ $fold_rx;
         if ($t =~ /\ASuperseded:/ || $line =~ /\bSuperseded:/ || $is_fold) {
-            (my $s = $line) =~ s/\b[UDX]-[0-9]+\s*(?:\.\.|\xe2\x80\xa6)\s*[UDX]-[0-9]+\b//g;
+            (my $s = $line) =~ s/$RANGE//g;
             while ($s =~ /$ID_RE/g) {
                 my $id = "$1-$2";
                 $folded++ if $is_fold && !$named{$id};
@@ -195,18 +213,23 @@ sub _ledger {
         }
         if ($t =~ /\A([UDX])-([0-9]+)\b/) {
             my $id = "$1-$2";
-            $entries{$id} = 1;
+            $chars += chars($line) + 1;
+            # a pointer line (`- U-1 to U-16, U-73: unchanged; full text in …`) names none of its
+            # ids, so the lines it stands for count as lost
+            next if _pointer_line($t);
+            # a line led by a range (`- U-1 to U-3, U-9: kept`) defines none of the range's ids
+            my $ranged = $t =~ /\A$RANGE/ ? 1 : 0;
+            $entries{$id} = 1 unless $ranged;
             # the other ids an entry line carries: the id list it starts with (`U-2, U-3, U-10:
             # carried`, `U-51/U-52: done`) and the id list each of its merged clauses starts with
             # (`U-33 "1a" R1354; U-34 "2,3,4" R1355`, `U-59: done · U-61: done`), ranges left out as
             # on a fold line; an id the text only cites (`per U-32`) is not carried
-            (my $s = $t) =~ s/\b[UDX]-[0-9]+\s*(?:\.\.|\xe2\x80\xa6)\s*[UDX]-[0-9]+\b//g;
+            (my $s = $t) =~ s/$RANGE//g;
             for my $clause (split /;|\xc2\xb7|\|/, $s) {
                 while ($clause =~ /\G$LIST_SEP*([UDX])-([0-9]+)\b/gc) { $carried{"$1-$2"} = 1 }
             }
-            my $nt = norm_entry($line, $spec);
+            my $nt = $ranged ? '' : norm_entry($line, $spec);
             if (length $nt) { $text{$id} //= $nt; $by_text{$nt} //= $id }
-            $chars += chars($line) + 1;
             next;
         }
         next if $t =~ /\AQ-[0-9]+\b/;

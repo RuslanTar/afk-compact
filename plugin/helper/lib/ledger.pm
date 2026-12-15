@@ -41,10 +41,12 @@ package ledger;
 use strict;
 use warnings;
 use utf8;
+use idrange ();
 
 my $ID = qr/\b([UDX])-0*([0-9]+)\b/;
 # between the ids of a list (as the watcher reads them): spaces, `,` `/` `&` `+`, and/or/to/through,
-# an en dash
+# an en dash. Two ids of one kind joined by `to`, `through` or an en dash are a range ($RANGE, read
+# first), so these words separate a list only between ids of two kinds (`Q-27 to U-152`).
 my $LIST_SEP = qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\x{2013})/;
 my $DASH = qr/\s(?:\x{2014}|\x{2013}|-{1,2})\s/;
 my %STOP = map { $_ => 1 } qw(the and for with not but are was were this that from into onto its has have had
@@ -60,18 +62,81 @@ sub _id { return "$_[0]-" . ($_[1] + 0) }
 # Superseded line or mark); to: the ids after `by`, which ids leave out. A carry tag is read first
 # and removed: the id it names is the other chain's.
 # A tagged fold or pointer line keeps the other chain's ids, so they are named `<sid8>:<id>`.
-# An id range is left out as the watcher leaves it out (`..` or `…`; a dash after an id is a
-# separator), except before `by` on a Superseded line, where it names each id (at most 64).
-my $RANGE = qr/\b[UDX]-[0-9]+\s*(?:\.\.|\x{2026})\s*(?:[UDX]-)?[0-9]+\b/;
-sub _range_list {
-    my ($k, $lo, $k2, $hi) = $_[0] =~ /\A([UDX])-0*([0-9]+)\s*(?:\.\.|\x{2026})\s*(?:([UDX])-)?0*([0-9]+)\z/ or return ();
-    return () if (defined $k2 && $k2 ne $k) || $hi < $lo || $hi - $lo >= 64;
-    return map { _id($k, $_) } $lo .. $hi;
+# An id range holds none of its ids, as the watcher reads it, except before `by` on a Superseded
+# line, where it names each id (at most 64). A range is `..` or `…` between two ids (the second may
+# drop its kind), or `to`, `through` or an en dash between two ids of one kind (`U-1 to U-16`,
+# `U-63–U-71`, `U-6–7`; with spaces around the en dash the second id keeps its kind, so
+# `D-3 – 5 retries` is no range). A plain dash after an id is a separator. The grammar is
+# lib/idrange.pm's, shared with the watcher and the rulings index.
+my $RANGE = idrange::re(kinds => 'UDX');
+sub _range_list { return idrange::ids($_[0], kinds => 'UDX', max => 64) }
+# An id-led line whose rest is a pointer, not an item (`- U-1 to U-16, U-73: unchanged; full text
+# in <handoff>`, `- U-77: unchanged; see handoff`): its rest has the status form and says the text
+# is elsewhere. It holds none of its ids, so the lines it stands for are carried.
+my $POINTER = qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i;
+sub _pointer {
+    my ($rest) = @_;
+    (my $uq = $rest) =~ s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}//g;
+    return $uq =~ $POINTER && _form($rest) eq 'status' ? 1 : 0;
 }
 sub line_ids { return _line_ids(@_) }
+
+# norm_line(line) -> the line in the `- U-7: …` form, and in list context the session of a [from] tag
+# written before its marker (verdict 4 rule 4, P5: no U- line drops out of the index for its form):
+# a numbered (`1.`, `1)`), `+` or round bullet before the id, a bold id (`**U-7**:`, `**U-7:**`), a
+# table row (`| U-7 | "…" | user, … |`: its cells after the id, joined by dashes), and a [from] tag
+# before the marker in any form (`[from 22222222 · U-5] - U-5: …`).
+#   Round 5 self-attack: also a task box (`- [ ] U-7:`), blockquote marks before the list form (`> -
+#   U-7:`), a bracketed id (`- (U-7) "…"`, `- [U-7] "…"`) and a table row whose id is any cell (`| 1 |
+#   U-7 | "…" |`: the other cells, numbers and empty ones left out).
+my $BULLET = qr/[0-9]{1,3}[.)]|[+\x{2022}\x{25E6}\x{2023}\x{2043}\x{25AA}\x{25CF}]/;
+my $IDC = qr/(?:\*\*|__)?[\(\[]?[UDX]-[0-9]+[\)\]]?(?:\*\*|__)?/;
+sub norm_line {
+    my ($l) = @_;
+    my $sid;
+    $l = '' unless defined $l;
+    $l =~ s/\A\s*(?:>\s?)+(?=\s*(?:\[from [0-9a-f]{8}\b|\||(?:[-*]|$BULLET)\s|$IDC))//;
+    $sid = $1 if $l =~ s/\A\s*\[from ([0-9a-f]{8})\b[^\]\n]*\]\s*//;
+    # verdict 5 rule 4: a struck id (`- ~~U-7~~ done: "…"`) or a struck line (`- ~~U-7: "…"~~`) that
+    # holds quoted words is the row, its strike kept as a mark (`(struck)`) of the summary writer's
+    if ($l =~ /["\x{201c}]/) {
+        $l =~ s/\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)~~\s*:?\s*/$1$2: (struck) /
+            || $l =~ s/\A(\s*(?:[-*]\s+)?)~~([UDX]-[0-9]+)\s*:?\s*(.*?)\s*~~\s*\z/$1$2: (struck) $3/;
+    }
+    if ($l =~ /\A\s*\|(.*)\z/s && (my @all = map { (my $x = $_) =~ s/\A\s+|\s+\z//g; $x } split /\|/, $1)) {
+        my ($at) = grep { $all[$_] =~ /\A(?:\*\*|__)?[UDX]-[0-9]+(?:\*\*|__)?\z/ } 0 .. $#all;
+        if (defined $at) {
+            my ($id) = $all[$at] =~ /([UDX]-[0-9]+)/;
+            my @c = grep { /\S/ && !/\A[0-9]{1,4}[.)]?\z/ } @all[ $at + 1 .. $#all ], @all[ 0 .. $at - 1 ];
+            $l = "- $id: " . join(" \x{2014} ", @c);
+        }
+    } else {
+        $l =~ s/\A(\s*)$BULLET\s+(?=$IDC)/$1- /;
+        $l =~ s/\A(\s*(?:[-*]\s+)?)\[[ xX]\]\s+(?=$IDC)/$1/;
+        $l =~ s/\A(\s*(?:[-*]\s+)?)[\(\[]([UDX]-[0-9]+)[\)\]]\s*:?\s*/$1$2: /;
+        $l =~ s/\A(\s*(?:[-*]\s+)?)(\*\*|__)([UDX]-[0-9]+\b[^*_\n]*?)\2/$1$3/;
+    }
+    return wantarray ? ($l, $sid) : $l;
+}
+
+# tag_of(line, \%o) -> (sid8, origin id) of the line's [from] tag: the spec's carry tag anywhere, or a
+# [from] tag before the marker in any form; () for none.
+sub tag_of {
+    my ($l, $o) = @_;
+    my ($n, $sid) = norm_line($l);
+    if ($o->{tag_re} && $n =~ $o->{tag_re}) {
+        my ($s, $k, $d) = substr($n, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b(?:\s*\x{b7}\s*([UDX])-0*([0-9]+)\b)?/;
+        return ($s, defined $k ? _id($k, $d) : undef) if defined $s;
+    }
+    return () unless defined $sid;
+    my ($k, $d) = $l =~ /\A\s*\[from [0-9a-f]{8}\b[^\]\n]*?\b([UDX])-0*([0-9]+)\b/;
+    return ($sid, defined $k ? _id($k, $d) : undef);
+}
+
 sub _line_ids {
     my ($l, $o) = @_;
     my $sid;
+    ($l, $sid) = norm_line($l);
     if ($o->{tag_re} && $l =~ $o->{tag_re}) {
         ($sid) = substr($l, $-[0], $+[0] - $-[0]) =~ /\A\[from ([0-9a-f]{8})\b/;
         $l =~ s/$o->{tag_re}//g;
@@ -85,7 +150,7 @@ sub _line_ids {
     # quoted constraint, rejected option or because-clause (`- D-7 (45 s) — because …; see ledger.md`
     # is D-7's entry).
     (my $uq = $l) =~ s/"[^"]*"|\x{201c}[^\x{201d}]*\x{201d}//g;
-    (my $rest = $t) =~ s/\A(?:$LIST_SEP*[UDX]-[0-9]+\b(?:\s*(?:\.\.|\x{2026})\s*(?:[UDX]-)?[0-9]+\b)?)+\s*(?:[:.)]|\x{2014}|\x{2013}|-)?\s*//;
+    (my $rest = $t) =~ s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?:[:.)]|\x{2014}|\x{2013}|-)?\s*//;
     # An entry (`- D-4: …`) that ends in the tag form of the mark stays the entry and retires the ids
     # before its `by`.
     my $keyed = $t =~ /\A[UDX]-[0-9]+\s*:/;
@@ -107,6 +172,7 @@ sub _line_ids {
         return { ids => \@ids, kind => $kind, retired => \@retired };
     }
     return { ids => [], kind => undef } unless $entry;
+    return { ids => [], kind => undef, pointer => 1 } if _pointer($rest);
     (my $s = $t) =~ s/$RANGE//g;
     my (@ids, %seen, $lead);
     for my $clause (split /;|\x{b7}|\|/, $s) {
@@ -114,8 +180,8 @@ sub _line_ids {
     }
     # the ids leading the line as written (a range there counts as more than one)
     $lead = 0;
-    $lead++ while $t =~ /\G$LIST_SEP*[UDX]-[0-9]+\b(?:\s*(?:\.\.|\x{2026})\s*(?:[UDX]-)?[0-9]+\b)?/gc && $lead < 2;
-    $lead = 2 if $lead == 1 && $t =~ /\A[UDX]-[0-9]+\s*(?:\.\.|\x{2026})/;
+    $lead++ while $t =~ /\G$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b)/gc && $lead < 2;
+    $lead = 2 if $lead == 1 && $t =~ /\A$RANGE/;
     return { ids => [], kind => undef } unless @ids;
     # Only a line led by one id (`- D-2: …`, `U-1 "…" — …`) defines an item; a line led by an id
     # list (`- D-7, D-8 kept …`) names them.
@@ -131,7 +197,7 @@ sub _superseded {
     return ([], { pre => [], to => [] }) unless $l =~ /\bSuperseded:\s*(.*?)\s+by\s/;
     my ($mark, $from, $end) = ($-[0], $-[1], $+[0]);
     my $head = $1;
-    for my $r ($head =~ /($RANGE)/g) { push @old, _range_list($r) }
+    while ($head =~ /$RANGE/g) { push @old, _range_list(substr($head, $-[0], $+[0] - $-[0])) }
     (my $h = $head) =~ s/$RANGE//g;
     push @old, _id($1, $2) while $h =~ /$ID/g;
     (my $p = substr($l, 0, $mark)) =~ s/$RANGE//g;
@@ -148,7 +214,7 @@ sub _superseded {
 my $STAMP = qr/[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?(?:\s*(?:Z|[+-][0-9]{2}:?[0-9]{2}))?/;
 sub _text {
     my ($l, $o) = @_;
-    my $t = $l;
+    my $t = norm_line($l);
     $t =~ s/\A\s*(?:[-*]\s+)?[UDX]-[0-9]+\b\s*(?::|\.|\)|\x{2014}|-)?\s*//;
     $t =~ s/$o->{tag_re}//g if $o->{tag_re};
     $t =~ s/\s*\[verified\s+$STAMP[^\]\n]*\]//g;
@@ -223,6 +289,27 @@ sub _different_item {
 sub _approval { return $_[0] =~ /\A\s*(?:[-*]\s+)?U-[0-9]+:\s*approval\b/ ? 1 : 0 }
 sub _ask { return _text($_[0], {}) =~ /\Aask\b/ ? 1 : 0 }
 
+# heading_sec(line, [section literals], [ledger section literals]) -> the literal of the section a
+# heading line opens, '' for another `## ` heading, undef for a line that changes no section.
+# Verdict 4 rule 4 (P5): a section heading is read in any casing, spacing, emphasis or numbering
+# (`## user constraints (cont.)`, `## **User constraints**`, `## 1. User constraints`); a heading at
+# another level (1, 3 or 4) opens only a ledger section (`### User constraints` under another
+# section) and is otherwise a line of the section it is in (`### Location limits` inside User
+# constraints leaves it there).
+sub heading_sec {
+    my ($l, $secs, $ledger) = @_;
+    return undef unless defined $l && $l =~ /\A(#{1,4})[ \t]+(.*?)\s*\z/;
+    my ($lv, $t) = (length $1, lc $2);
+    $t =~ s/(?:\*\*|__|[*_`])//g;
+    $t =~ s/\A\s*[0-9]{1,2}[.)]\s*//;
+    $t =~ s/\s+/ /g;
+    $t =~ s/\A //;
+    my ($sec) = grep { my $s = lc($_) =~ s/\A#+\s*//r =~ s/\s+/ /gr; length $s && index($t, $s) == 0 } @{ $secs || [] };
+    return defined $sec ? $sec : '' if $lv == 2;
+    return undef unless defined $sec;
+    return (grep { defined && $_ eq $sec } @{ $ledger || [] }) ? $sec : undef;
+}
+
 # [{n, text, sec, li}] with sec the literal of the `## ` section the line is in.
 sub _scan {
     my ($text, $o) = @_;
@@ -230,9 +317,9 @@ sub _scan {
     my $n = 0;
     for my $l (split /\n/, $text // '', -1) {
         $n++;
-        if ($l =~ /\A##\s/ && $l !~ /\A###/) {
-            ($sec) = grep { index($l, $_) == 0 } @{ $o->{sections} || [] };
-            $sec //= '';
+        my $hs = heading_sec($l, $o->{sections}, [ grep { defined } @{$o}{qw(user approvals decisions)} ]);
+        if (defined $hs) {
+            $sec = $hs;
             next;
         }
         push @out, { n => $n, text => $l, sec => $sec // '', li => _line_ids($l, $o) };
@@ -327,9 +414,10 @@ sub carry {
 
 sub _heading_at {
     my ($l, $o) = @_;
-    return undef unless $l =~ /\A##\s/ && $l !~ /\A###/;
+    my $hs = heading_sec($l, $o->{sections}, [ grep { defined } @{$o}{qw(user approvals decisions)} ]);
+    return undef unless defined $hs;
     my $secs = $o->{sections} || [];
-    for my $i (0 .. $#$secs) { return $i if index($l, $secs->[$i]) == 0 }
+    for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
     return -1;
 }
 

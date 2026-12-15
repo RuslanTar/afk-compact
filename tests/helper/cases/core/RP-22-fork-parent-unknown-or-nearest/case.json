@@ -1,0 +1,1915 @@
+{
+ "id": "RP-22 (verdict 4 rule 10: a fork never silently drops its parent's rulings)",
+ "note": "A parent session files three owner rulings and compacts. Three forks of it carry its rows the way Claude Code's `--fork-session` copy writes them: the fork's own session id and no marker, so the plugin cannot find the parent. Whichever SessionStart command runs first (the base command, page 1, or neither in time, so the next prompt carries page 1), the fork's page says in one line that the parent is not known and its rulings are only in the summary; the fork's PreCompact asks for every U- row in full (the 0.1.18 words, byte for byte) and its resume block keeps the 0.1.18 words, in either compaction order, after its compaction and on its resume. Control: a fork whose copied rows keep the parent's id gets the pages' words. A fork of that fork, whose copy holds the grandparent's rows first and its parent's after them, names its parent, not the grandparent: it shows the 18 GB its parent forked with, never the 6 GB the grandparent set after that fork. Verdict 5: the parent's start record and its page after its compaction note its rows as its own, so the known forks' lineage reaches it (rule 6); a known fork's first PreCompact keeps the 0.1.18 words (no checked summary or handoff of its own, rule 5), and its second, once its check found every owner message filed, has the pages' words.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "parent: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "parent: PostCompact (the quote check pins the three)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# LOOM — traces\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the loom trace cap at 18 GB\" — scope loom trace cap; user, 11111111\n- U-2: \"write the loom notes in plain English\" — scope loom notes; user, 11111111\n- U-3: \"answer the weave testers in Dutch\" — scope weave testers; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:10:00+03:00",
+        "uuid": "p-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: SessionStart(compact) page 1 shows its rulings, and its rows are noted as its own (verdict 5 rule 7: the parent a fork's lineage reaches)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "\"write the loom notes in plain English\""
+    ],
+    "context_absent": [
+     "Not in these pages"
+    ]
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "parent: the note says its rows are its own",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"own\":true",
+    "$WATCH/$SID/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "fork X1: Claude Code copies the parent's rows under the fork's id",
+   "setup": [
+    {
+     "transcript": "$TMP/x1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X1: the base command first",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X1: page 1 says the parent is not known",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "stdout_utf8": true
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X1: page 2 (none)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X2: the same copy",
+   "setup": [
+    {
+     "transcript": "$TMP/x2.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e2e2e2e2-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X2: page 1 first says the parent is not known",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e2e2e2e2-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X2: the base command after it",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "e2e2e2e2-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x2.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X2: rulings pages reads the same",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "e2e2e2e2-1111-4222-8333-444444444444",
+    "--cwd",
+    "$TMP/work",
+    "--source",
+    "fork"
+   ],
+   "expect": {
+    "json": {
+     "pages": 1,
+     "full_n": 0
+    }
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X3: the same copy",
+   "setup": [
+    {
+     "transcript": "$TMP/x3.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X3: page 1 past the deadline prints nothing",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "env": {
+    "STORE_TEST_RULINGS_DELAY_MS": "2600"
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X3: the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X3: the next prompt carries page 1, which says the parent is not known",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "carry on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X3: that render noted the parent as unknown, which the mod's compaction words read",
+   "exec": [
+    "/usr/bin/grep",
+    "-E",
+    "\"unknown\":true",
+    "$WATCH/e3e3e3e3-1111-4222-8333-444444444444/rulings/parent.json"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:20:00+03:00"
+  },
+  {
+   "name": "fork X1: its own turn",
+   "setup": [
+    {
+     "transcript": "$TMP/x1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "x1-u6",
+       "message": {
+        "role": "user",
+        "content": "in this fork, never touch the loom legacy grid"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e1e1e1e1-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "x1-a6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "fork X1: PreCompact asks for every U- row in full (0.1.18 byte for byte)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00",
+   "capture": {
+    "X1NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "fork X1: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$X1NONCE s=main⟫\n# LOOM — grid\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the loom trace cap at 18 GB\" — scope loom trace cap; user, 11111111\n- U-6: \"in this fork, never touch the loom legacy grid\" — scope loom legacy grid; user, e1e1e1e1\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$X1NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork X1: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/x1.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "x1-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork X1: SessionStart(compact): the resume block keeps the 0.1.18 words",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U- binds; D-/X- are settled",
+     "; skip the saved copy"
+    ],
+    "stdout_lacks": [
+     "words: the rulings pages"
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork X1: after its compaction, page 1 shows its own rulings and the line",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary.",
+     "\"in this fork, never touch the loom legacy grid\""
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "fork X1: resumed, page 1 keeps the line",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e1e1e1e1-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x1.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary.",
+     "\"in this fork, never touch the loom legacy grid\""
+    ]
+   },
+   "now": "2026-10-21T11:00:00+03:00"
+  },
+  {
+   "name": "fork X3: its own turn",
+   "setup": [
+    {
+     "transcript": "$TMP/x3.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T11:10:00+03:00",
+       "uuid": "x3-u6",
+       "message": {
+        "role": "user",
+        "content": "in this fork, never touch the loom legacy grid"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "e3e3e3e3-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T11:11:00+03:00",
+       "uuid": "x3-a6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:10:00+03:00"
+  },
+  {
+   "name": "fork X3: PreCompact asks for every U- row in full",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "others may be left out",
+     "U- limit rows"
+    ]
+   },
+   "now": "2026-10-21T11:20:00+03:00",
+   "capture": {
+    "X3NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "fork X3: SessionStart(compact) before PostCompact: the resume block keeps the 0.1.18 words",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U- binds; D-/X- are settled",
+     "; skip the saved copy"
+    ],
+    "stdout_lacks": [
+     "words: the rulings pages"
+    ]
+   },
+   "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "fork X3: page 1 before PostCompact keeps the line",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "fork X3: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$X3NONCE s=main⟫\n# LOOM — grid\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the loom trace cap at 18 GB\" — scope loom trace cap; user, 11111111\n- U-6: \"in this fork, never touch the loom legacy grid\" — scope loom legacy grid; user, e3e3e3e3\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$X3NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "fork X3: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/x3.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T11:20:00+03:00",
+        "uuid": "x3-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "fork X3: the next prompt's refresh keeps the line",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "e3e3e3e3-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/x3.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "carry on"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary.",
+     "\"in this fork, never touch the loom legacy grid\""
+    ]
+   },
+   "now": "2026-10-21T11:20:00+03:00"
+  },
+  {
+   "name": "fork F: the copy keeps the parent's id",
+   "setup": [
+    {
+     "transcript": "$TMP/f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "fork F: the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "fork F: page 1 shows the parent's rulings",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session this one forked from (11111111)",
+     "\"keep the loom trace cap at 18 GB\"",
+     "\"write the loom notes in plain English\"",
+     "\"answer the weave testers in Dutch\""
+    ],
+    "context_absent": [
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T12:00:00+03:00"
+  },
+  {
+   "name": "parent: a later turn lowers the cap",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:09:00+03:00",
+       "uuid": "p-a4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the loom trace cap at 18 GB, or lower it?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:10:00+03:00",
+       "uuid": "p-u4",
+       "message": {
+        "role": "user",
+        "content": "lower the loom trace cap to 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:10:00+03:00",
+       "uuid": "p-a5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Lowered."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:10:00+03:00"
+  },
+  {
+   "name": "parent: second PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:20:00+03:00",
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "parent: second PostCompact (U-4 replaces U-1)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# LOOM — traces\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-4: \"lower the loom trace cap to 6 GB\" — scope loom trace cap; user, 11111111\n- U-2: \"write the loom notes in plain English\" — scope loom notes; user, 11111111\n- U-3: \"answer the weave testers in Dutch\" — scope weave testers; user, 11111111\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-4\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE2⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:20:00+03:00"
+  },
+  {
+   "name": "parent: second boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T12:20:00+03:00",
+        "uuid": "p-b2",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:20:00+03:00"
+  },
+  {
+   "name": "fork F: its own turn",
+   "setup": [
+    {
+     "transcript": "$TMP/f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "f5f5f5f5-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "f-u7",
+       "message": {
+        "role": "user",
+        "content": "in this fork, keep the weave cache warm"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "f5f5f5f5-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:31:00+03:00",
+       "uuid": "f-a7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:30:00+03:00"
+  },
+  {
+   "name": "fork F: its first PreCompact keeps the 0.1.18 words (verdict 5 rule 5: no summary or handoff of its own was checked yet)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_golden": {
+     "files": [
+      "$CASE/base-handoff-instructions__auto.txt",
+      "$CASE/base-subagent-instructions__fallback.txt"
+     ]
+    },
+    "stdout_lacks": [
+     "others may be left out"
+    ]
+   },
+   "now": "2026-10-21T12:40:00+03:00",
+   "capture": {
+    "FNONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "fork F: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$FNONCE s=main⟫\n# LOOM — cache\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the loom trace cap at 18 GB\" — scope loom trace cap; user, 11111111\n- U-7: \"in this fork, keep the weave cache warm\" — scope weave cache; user, f5f5f5f5\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$FNONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T12:40:00+03:00"
+  },
+  {
+   "name": "fork F: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/f.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T12:40:00+03:00",
+        "uuid": "f-b1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T12:40:00+03:00"
+  },
+  {
+   "name": "fork F: SessionStart(compact): the resume block has the pages' words (control)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "words: the rulings pages"
+    ]
+   },
+   "now": "2026-10-21T12:40:00+03:00"
+  },
+  {
+   "name": "fork F: its PostCompact check found every owner message of its own filed",
+   "exec": [
+    "/bin/cat",
+    "$WATCH/f5f5f5f5-1111-4222-8333-444444444444/rulings/unfiled.json"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"count\":0"
+    ]
+   },
+   "now": "2026-10-21T12:40:00+03:00"
+  },
+  {
+   "name": "fork F: so its second PreCompact has the pages' words (control), which leave out only rows an earlier summary or the plugin's handoff holds",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "f5f5f5f5-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/f.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\."
+    ]
+   },
+   "now": "2026-10-21T12:45:00+03:00"
+  },
+  {
+   "name": "fork G of fork F: the copy keeps each row's id",
+   "setup": [
+    {
+     "transcript": "$TMP/g.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "f5f5f5f5-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:30:00+03:00",
+       "uuid": "f-u7",
+       "message": {
+        "role": "user",
+        "content": "in this fork, keep the weave cache warm"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "f5f5f5f5-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T12:31:00+03:00",
+       "uuid": "f-a7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T13:00:00+03:00"
+  },
+  {
+   "name": "fork G: the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "a6a6a6a6-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/g.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T13:00:00+03:00"
+  },
+  {
+   "name": "fork G: page 1 names its parent F, not the grandparent, and shows what F forked with",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "a6a6a6a6-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/g.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session this one forked from (f5f5f5f5)",
+     "\"keep the loom trace cap at 18 GB\"",
+     "\"in this fork, keep the weave cache warm\"",
+     "\"write the loom notes in plain English\"",
+     "\"answer the weave testers in Dutch\""
+    ],
+    "context_absent": [
+     "the session this one forked from (11111111)",
+     "lower the loom trace cap to 6 GB",
+     "Not in these pages: the rulings of the session this one forked from. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   },
+   "now": "2026-10-21T13:00:00+03:00"
+  },
+  {
+   "name": "fork G: rulings show finds F's own ruling",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "a6a6a6a6-1111-4222-8333-444444444444",
+    "--cwd",
+    "$TMP/work",
+    "U-7"
+   ],
+   "expect": {
+    "stdout_has": [
+     "in this fork, keep the weave cache warm"
+    ],
+    "stdout_lacks": [
+     "not in the rulings index"
+    ]
+   },
+   "now": "2026-10-21T13:00:00+03:00"
+  },
+  {
+   "name": "session Q: a ruling of its own",
+   "setup": [
+    {
+     "transcript": "$TMP/q.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "c8c8c8c8-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T13:10:00+03:00",
+       "uuid": "q-u1",
+       "message": {
+        "role": "user",
+        "content": "never paint the loom frames red"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "c8c8c8c8-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T13:10:00+03:00",
+       "uuid": "q-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T13:10:00+03:00"
+  },
+  {
+   "name": "session Q: PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "c8c8c8c8-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/q.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T13:10:00+03:00",
+   "capture": {
+    "QNONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "session Q: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "c8c8c8c8-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/q.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$QNONCE s=main⟫\n# FRAMES\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"never paint the loom frames red\" — scope loom frames; user, c8c8c8c8\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$QNONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T13:10:00+03:00"
+  },
+  {
+   "name": "fork K: its lineage record names Q",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/b7b7b7b7-1111-4222-8333-444444444444.lineage.json",
+     "json": {
+      "previous_session_id": "c8c8c8c8-1111-4222-8333-444444444444",
+      "lineage_reason": "fork"
+     }
+    }
+   ],
+   "now": "2026-10-21T13:20:00+03:00"
+  },
+  {
+   "name": "fork K: the copy keeps the parent's id",
+   "setup": [
+    {
+     "transcript": "$TMP/k.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the loom trace cap at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the loom notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "answer the weave testers in Dutch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T13:20:00+03:00"
+  },
+  {
+   "name": "fork K: the base command",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "b7b7b7b7-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/k.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T13:20:00+03:00"
+  },
+  {
+   "name": "fork K: page 1 names the session the copy names, not the lineage record's",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "b7b7b7b7-1111-4222-8333-444444444444",
+    "transcript_path": "$TMP/k.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "the session this one forked from (11111111)",
+     "\"write the loom notes in plain English\"",
+     "\"lower the loom trace cap to 6 GB\""
+    ],
+    "context_absent": [
+     "forked from (c8c8c8c8)",
+     "loom frames red"
+    ]
+   },
+   "now": "2026-10-21T13:20:00+03:00"
+  }
+ ]
+}

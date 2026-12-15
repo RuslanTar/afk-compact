@@ -143,6 +143,8 @@ class CommunityBrand(unittest.TestCase):
         for argv in (["phase0", "--names", "F", "--community-brand", OLD],          # the outer run
                      ["integration", "--names", "F", "--community-brand", OLD],
                      ["native", "--names", "F", "--no-drill", "--community-brand", OLD],
+                     ["selftest", "--no-drill", "--community-brand", OLD],
+                     ["xgen", "--no-drill", "--community-brand", OLD],
                      ["phase0", "--names", "F", "--no-drill", "--community-brand"],  # no value
                      ["phase0", "--no-drill", "--community-brand", "--names", "F"]):
             rc, calls, out = record(argv)

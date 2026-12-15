@@ -1,0 +1,182 @@
+{
+ "id": "LG-16 (rulings design §10, T4: the carry base is the newer of the last ok copy and the published handoff)",
+ "note": "the session's first copy holds U-1 and D-5; its handoff, published after that copy, adds the ruling U-2 and D-1; the next summary drops U-2 and D-1, so its copy carries both from the handoff, which is newer than the copy before it (on 0.1.17 the base was that older copy, which lacks them, so nothing came back); a third copy, after the second, carries from the second copy, the newer document (U-1, U-3 and D-1 back; the handoff lacks U-3)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/c1.md",
+     "content": "⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1: \"keep the logs\" — scope runs; user, 11111111\n## Decisions and do-not-re-raise\n- D-5: one worker — because the uplink is shared (agent)\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=1a1a1a1a⟫\n"
+    },
+    {
+     "write": "$TMP/c2.md",
+     "content": "⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1: \"keep the logs\" — scope runs; user, 11111111\n- U-3: \"merge only after CI\" — scope merges; user, 11111111\n## Decisions and do-not-re-raise\n- D-5: one worker — because the uplink is shared (agent)\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=2b2b2b2b⟫\n"
+    },
+    {
+     "write": "$TMP/c3.md",
+     "content": "⟪$BRAND v1 n=3c3c3c3c s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-2: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, 11111111\n## Decisions and do-not-re-raise\n- D-5: one worker — because the uplink is shared (agent)\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=3c3c3c3c⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "first copy, before the handoff",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "1a1a1a1a",
+    "--from",
+    "$TMP/c1.md",
+    "--writer",
+    "postcompact",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT ok ",
+     "^Saved copy: "
+    ]
+   },
+   "now": "2026-10-21T13:00:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "1a1a1a1a",
+      "actor": "main",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 60,
+      "midturn": false
+     }
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/work/general/2026-10-21_13-30-00_11111111_import.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0a0a0a\ndate: 2026-10-21T13:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=0a0a0a0a s=manual⟫\n# LAB-42 — nightly export waits for the vendor\n## User constraints\n- U-1: \"keep the logs\" — scope runs; user, 11111111\n- U-2: \"3. cut to 15\" (answer to \"Pick the export upload cap: keep 60 GB, or cut it to about 15 GB\") — scope the nightly export's upload cap is 15 GB; user, 11111111\n## Decisions and do-not-re-raise\n- D-5: one worker — because the uplink is shared (agent)\n- D-1: export upload cap 15 GB — because of U-2 (user)\n⟪/$BRAND n=0a0a0a0a⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "second copy: U-2 and D-1 carried from the newer handoff",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "2b2b2b2b",
+    "--from",
+    "$TMP/c2.md",
+    "--writer",
+    "postcompact",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT ok ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c2-2b2b2b.md",
+      "has": [
+       "^ledger_carried: \"2 lines \\(U-2, D-1\\); sha256 [0-9a-f]{64}\"$",
+       "^\\-\\ U\\-2:\\ \"3\\.\\ cut\\ to\\ 15\"\\ \\(answer\\ to\\ \"Pick\\ the\\ export\\ upload\\ cap:\\ keep\\ 60\\ GB,\\ or\\ cut\\ it\\ to\\ about\\ 15\\ GB\"\\)\\ —\\ scope\\ the\\ nightly\\ export's\\ upload\\ cap\\ is\\ 15\\ GB;\\ user,\\ 11111111$",
+       "^\\-\\ D\\-1:\\ export\\ upload\\ cap\\ 15\\ GB\\ —\\ because\\ of\\ U\\-2\\ \\(user\\)$"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "fields": {
+       "nonce": "2b2b2b2b",
+       "result": "saved",
+       "ledger": {
+        "carried": 2,
+        "changed": 0,
+        "reused": 0
+       }
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T14:00:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "2b2b2b2b",
+      "actor": "main",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 60,
+      "midturn": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "third copy: the second copy is newer than the handoff, so it is the base",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "3c3c3c3c",
+    "--from",
+    "$TMP/c3.md",
+    "--writer",
+    "postcompact",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT ok ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c3-3c3c3c.md",
+      "has": [
+       "^ledger_carried: \"3 lines \\(U-1, U-3, D-1\\); sha256 [0-9a-f]{64}\"$"
+      ]
+     }
+    ]
+   },
+   "now": "2026-10-21T14:30:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "3c3c3c3c",
+      "actor": "main",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 60,
+      "midturn": false
+     }
+    }
+   ]
+  }
+ ]
+}

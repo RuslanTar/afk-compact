@@ -123,7 +123,13 @@ RUNTIME = {"nonce": "a1b2c3d4", "previous_copy": PREV, "measured_at": "2026-10-2
            "question": "q" * 239 + "?",
            # 0.1.3 [resumed]: the first line at its longest (resume.ts resumeLine with
            # a Step 1 clipped to STEP1_MAX, 100 chars with its "…").
-           "resume_line": "Resumed · step 1: " + "s" * 99 + "…"}
+           "resume_line": "Resumed · step 1: " + "s" * 99 + "…",
+           # 0.1.20 rulings pages: step 1's words with the setting on (the longer of the two forms)
+           # and step 6's with it off (likewise), so every budget walk counts the longest text.
+           "rulings_words": " (words: the rulings pages)", "saved_copy_rule": "; skip the saved copy",
+           # 0.1.20 the first-stage summary wording (on: the longer forms) and the [handoff] read rule
+           "u_rows": "U- limit rows", "u_rule": " Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer.",
+           "see_handoff": "Before you act on a part the summary leaves to it (`see handoff`, an id range, a pointer), read that part there."}
 TAG = re.compile(r"^\[([a-z-]+)\] ")
 FILES = {"main": "handoff-instructions.txt", "sub": "subagent-instructions.txt",
          "res": "resume-context.txt", "nudge": "checkpoint-nudge.txt", "turn": "handoff-turn.txt"}
@@ -215,12 +221,18 @@ def assemble(text, tags, drop=()):
 # Next step's todo or done mark; a saved handoff's one-line report, `✓ Handoff saved: <path>`
 # then ` · Needs you: <n> questions` after a semicolon; and the wait mark of a todo step held on a
 # running job's result or on the user (`· waits: job|you · todo`, a gated step `· waits: you ·
-# todo`), which code reads instead of the step's words (lane.ts waitsOf). Now 8,991 B, the
-# worst path's size with a 16-character plugin name (8,976 B with an 11-character one). It stays
-# the hard guard; the classic total keeps 8,192.
+# todo`), which code reads instead of the step's words (lane.ts waitsOf); 8,991 B then, the
+# worst path's size with a 16-character plugin name (8,976 B with an 11-character one). 0.1.20: the
+# first-stage summary wording of the rulings design (§7.2: U- limit rows in full, the other rulings
+# left to the plugin's pages, never an id range or pointer; +142 B on the worst path, inside the
+# design's 0-150 B) makes it 9,133 B, the worst path with a 16-character name; Claude Code's
+# 10,000-character cut stays far. It stays the hard guard; the classic total keeps 8,192.
+# Verdict 5 rule 5 (R5V-01): the words name which rows may be left out (only rows an earlier
+# summary or the plugin's handoff holds; every other row in full), +47 B on the worst path, so
+# 9,180 B (189 B over 0.1.18's, over the design's 0-150 B; the 10,000-character cut stays far).
 BUDGETS = {
     "static core":           ("chars", 4500, None),
-    "mod channel total":     ("bytes", None, 8991),
+    "mod channel total":     ("bytes", None, 9180),
     "classic channel total": ("bytes", None, 8192),
     "measured block":        ("bytes", None, 3000),   # worst case filled into @measured_facts@ and @remeasure@
     "subagent mod":          ("chars", 900, None),

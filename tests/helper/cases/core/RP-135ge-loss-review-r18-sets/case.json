@@ -1,0 +1,3631 @@
+{
+ "id": "RP-135ge",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's p06-notes300x120 case, count 0. Control (passes before the rule too): Invented wording (round-18 loss review). 120 owner orders, each with a 300-character note",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 51515151\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=51515151 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=51515151⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-626262.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 62626262\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=62626262 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"keep the wagon log 1 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"keep the wagon log 2 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the wagon log 3 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the wagon log 4 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the wagon log 5 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the wagon log 6 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the wagon log 7 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the wagon log 8 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the wagon log 9 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the wagon log 10 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the wagon log 11 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the wagon log 12 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the wagon log 13 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the wagon log 14 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the wagon log 15 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the wagon log 16 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the wagon log 17 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the wagon log 18 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the wagon log 19 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the wagon log 20 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the wagon log 21 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the wagon log 22 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the wagon log 23 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the wagon log 24 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the wagon log 25 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the wagon log 26 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the wagon log 27 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the wagon log 28 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the wagon log 29 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the wagon log 30 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the wagon log 31 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the wagon log 32 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the wagon log 33 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the wagon log 34 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the wagon log 35 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the wagon log 36 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the wagon log 37 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the wagon log 38 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the wagon log 39 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the wagon log 40 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the wagon log 41 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the wagon log 42 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the wagon log 43 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the wagon log 44 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the wagon log 45 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the wagon log 46 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the wagon log 47 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the wagon log 48 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the wagon log 49 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the wagon log 50 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the wagon log 51 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the wagon log 52 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the wagon log 53 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the wagon log 54 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the wagon log 55 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the wagon log 56 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the wagon log 57 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the wagon log 58 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the wagon log 59 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the wagon log 60 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the wagon log 61 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-66: \"keep the wagon log 62 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-67: \"keep the wagon log 63 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-68: \"keep the wagon log 64 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-69: \"keep the wagon log 65 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-70: \"keep the wagon log 66 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-71: \"keep the wagon log 67 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-72: \"keep the wagon log 68 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-73: \"keep the wagon log 69 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-74: \"keep the wagon log 70 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-75: \"keep the wagon log 71 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-76: \"keep the wagon log 72 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-77: \"keep the wagon log 73 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-78: \"keep the wagon log 74 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-79: \"keep the wagon log 75 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-80: \"keep the wagon log 76 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-81: \"keep the wagon log 77 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-82: \"keep the wagon log 78 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-83: \"keep the wagon log 79 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-84: \"keep the wagon log 80 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-85: \"keep the wagon log 81 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-86: \"keep the wagon log 82 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-87: \"keep the wagon log 83 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-88: \"keep the wagon log 84 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-89: \"keep the wagon log 85 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-90: \"keep the wagon log 86 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-91: \"keep the wagon log 87 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-92: \"keep the wagon log 88 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-93: \"keep the wagon log 89 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-94: \"keep the wagon log 90 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-95: \"keep the wagon log 91 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-96: \"keep the wagon log 92 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-97: \"keep the wagon log 93 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-98: \"keep the wagon log 94 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-99: \"keep the wagon log 95 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-100: \"keep the wagon log 96 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-101: \"keep the wagon log 97 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-102: \"keep the wagon log 98 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-103: \"keep the wagon log 99 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-104: \"keep the wagon log 100 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-105: \"keep the wagon log 101 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-106: \"keep the wagon log 102 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-107: \"keep the wagon log 103 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-108: \"keep the wagon log 104 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-109: \"keep the wagon log 105 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-110: \"keep the wagon log 106 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-111: \"keep the wagon log 107 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-112: \"keep the wagon log 108 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-113: \"keep the wagon log 109 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-114: \"keep the wagon log 110 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-115: \"keep the wagon log 111 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-116: \"keep the wagon log 112 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-117: \"keep the wagon log 113 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-118: \"keep the wagon log 114 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-119: \"keep the wagon log 115 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-120: \"keep the wagon log 116 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-121: \"keep the wagon log 117 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-122: \"keep the wagon log 118 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-123: \"keep the wagon log 119 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-124: \"keep the wagon log 120 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=62626262⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0002",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0003",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 1 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:01+03:00",
+       "uuid": "u-0011",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 2 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:01+03:00",
+       "uuid": "a-0012",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:02+03:00",
+       "uuid": "u-0013",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 3 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:02+03:00",
+       "uuid": "a-0014",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:03+03:00",
+       "uuid": "u-0015",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 4 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:03+03:00",
+       "uuid": "a-0016",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:04+03:00",
+       "uuid": "u-0017",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 5 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:04+03:00",
+       "uuid": "a-0018",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:05+03:00",
+       "uuid": "u-0019",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 6 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:05+03:00",
+       "uuid": "a-0020",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:06+03:00",
+       "uuid": "u-0021",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 7 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:06+03:00",
+       "uuid": "a-0022",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:07+03:00",
+       "uuid": "u-0023",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 8 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:07+03:00",
+       "uuid": "a-0024",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:08+03:00",
+       "uuid": "u-0025",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 9 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:08+03:00",
+       "uuid": "a-0026",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:09+03:00",
+       "uuid": "u-0027",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 10 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:09+03:00",
+       "uuid": "a-0028",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:10+03:00",
+       "uuid": "u-0029",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 11 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:10+03:00",
+       "uuid": "a-0030",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:11+03:00",
+       "uuid": "u-0031",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 12 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:11+03:00",
+       "uuid": "a-0032",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:12+03:00",
+       "uuid": "u-0033",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 13 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:12+03:00",
+       "uuid": "a-0034",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:13+03:00",
+       "uuid": "u-0035",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 14 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:13+03:00",
+       "uuid": "a-0036",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:14+03:00",
+       "uuid": "u-0037",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 15 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:14+03:00",
+       "uuid": "a-0038",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:15+03:00",
+       "uuid": "u-0039",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 16 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:15+03:00",
+       "uuid": "a-0040",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:16+03:00",
+       "uuid": "u-0041",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 17 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:16+03:00",
+       "uuid": "a-0042",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:17+03:00",
+       "uuid": "u-0043",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 18 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:17+03:00",
+       "uuid": "a-0044",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:18+03:00",
+       "uuid": "u-0045",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 19 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:18+03:00",
+       "uuid": "a-0046",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:19+03:00",
+       "uuid": "u-0047",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 20 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:19+03:00",
+       "uuid": "a-0048",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:20+03:00",
+       "uuid": "u-0049",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 21 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:20+03:00",
+       "uuid": "a-0050",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:21+03:00",
+       "uuid": "u-0051",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 22 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:21+03:00",
+       "uuid": "a-0052",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:22+03:00",
+       "uuid": "u-0053",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 23 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:22+03:00",
+       "uuid": "a-0054",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:23+03:00",
+       "uuid": "u-0055",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 24 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:23+03:00",
+       "uuid": "a-0056",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:24+03:00",
+       "uuid": "u-0057",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 25 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:24+03:00",
+       "uuid": "a-0058",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:25+03:00",
+       "uuid": "u-0059",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 26 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:25+03:00",
+       "uuid": "a-0060",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:26+03:00",
+       "uuid": "u-0061",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 27 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:26+03:00",
+       "uuid": "a-0062",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:27+03:00",
+       "uuid": "u-0063",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 28 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:27+03:00",
+       "uuid": "a-0064",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:28+03:00",
+       "uuid": "u-0065",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 29 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:28+03:00",
+       "uuid": "a-0066",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:29+03:00",
+       "uuid": "u-0067",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 30 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:29+03:00",
+       "uuid": "a-0068",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "u-0069",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 31 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "a-0070",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:31+03:00",
+       "uuid": "u-0071",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 32 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:31+03:00",
+       "uuid": "a-0072",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:32+03:00",
+       "uuid": "u-0073",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 33 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:32+03:00",
+       "uuid": "a-0074",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:33+03:00",
+       "uuid": "u-0075",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 34 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:33+03:00",
+       "uuid": "a-0076",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:34+03:00",
+       "uuid": "u-0077",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 35 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:34+03:00",
+       "uuid": "a-0078",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:35+03:00",
+       "uuid": "u-0079",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 36 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:35+03:00",
+       "uuid": "a-0080",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:36+03:00",
+       "uuid": "u-0081",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 37 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:36+03:00",
+       "uuid": "a-0082",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:37+03:00",
+       "uuid": "u-0083",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 38 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:37+03:00",
+       "uuid": "a-0084",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:38+03:00",
+       "uuid": "u-0085",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 39 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:38+03:00",
+       "uuid": "a-0086",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:39+03:00",
+       "uuid": "u-0087",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 40 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:39+03:00",
+       "uuid": "a-0088",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:40+03:00",
+       "uuid": "u-0089",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 41 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:40+03:00",
+       "uuid": "a-0090",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:41+03:00",
+       "uuid": "u-0091",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 42 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:41+03:00",
+       "uuid": "a-0092",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:42+03:00",
+       "uuid": "u-0093",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 43 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:42+03:00",
+       "uuid": "a-0094",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:43+03:00",
+       "uuid": "u-0095",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 44 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:43+03:00",
+       "uuid": "a-0096",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:44+03:00",
+       "uuid": "u-0097",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 45 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:44+03:00",
+       "uuid": "a-0098",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:45+03:00",
+       "uuid": "u-0099",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 46 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:45+03:00",
+       "uuid": "a-0100",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:46+03:00",
+       "uuid": "u-0101",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 47 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:46+03:00",
+       "uuid": "a-0102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:47+03:00",
+       "uuid": "u-0103",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 48 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:47+03:00",
+       "uuid": "a-0104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:48+03:00",
+       "uuid": "u-0105",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 49 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:48+03:00",
+       "uuid": "a-0106",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:49+03:00",
+       "uuid": "u-0107",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 50 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:49+03:00",
+       "uuid": "a-0108",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:50+03:00",
+       "uuid": "u-0109",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 51 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:50+03:00",
+       "uuid": "a-0110",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:51+03:00",
+       "uuid": "u-0111",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 52 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:51+03:00",
+       "uuid": "a-0112",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:52+03:00",
+       "uuid": "u-0113",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 53 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:52+03:00",
+       "uuid": "a-0114",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:53+03:00",
+       "uuid": "u-0115",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 54 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:53+03:00",
+       "uuid": "a-0116",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:54+03:00",
+       "uuid": "u-0117",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 55 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:54+03:00",
+       "uuid": "a-0118",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:55+03:00",
+       "uuid": "u-0119",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 56 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:55+03:00",
+       "uuid": "a-0120",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:56+03:00",
+       "uuid": "u-0121",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 57 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:56+03:00",
+       "uuid": "a-0122",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:57+03:00",
+       "uuid": "u-0123",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 58 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:57+03:00",
+       "uuid": "a-0124",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:58+03:00",
+       "uuid": "u-0125",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 59 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:58+03:00",
+       "uuid": "a-0126",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:59+03:00",
+       "uuid": "u-0127",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 60 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:59+03:00",
+       "uuid": "a-0128",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0129",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 61 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "a-0130",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:01+03:00",
+       "uuid": "u-0131",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 62 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:01+03:00",
+       "uuid": "a-0132",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:02+03:00",
+       "uuid": "u-0133",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 63 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:02+03:00",
+       "uuid": "a-0134",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:03+03:00",
+       "uuid": "u-0135",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 64 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:03+03:00",
+       "uuid": "a-0136",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:04+03:00",
+       "uuid": "u-0137",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 65 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:04+03:00",
+       "uuid": "a-0138",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:05+03:00",
+       "uuid": "u-0139",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 66 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:05+03:00",
+       "uuid": "a-0140",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:06+03:00",
+       "uuid": "u-0141",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 67 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:06+03:00",
+       "uuid": "a-0142",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:07+03:00",
+       "uuid": "u-0143",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 68 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:07+03:00",
+       "uuid": "a-0144",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:08+03:00",
+       "uuid": "u-0145",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 69 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:08+03:00",
+       "uuid": "a-0146",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:09+03:00",
+       "uuid": "u-0147",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 70 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:09+03:00",
+       "uuid": "a-0148",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:10+03:00",
+       "uuid": "u-0149",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 71 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:10+03:00",
+       "uuid": "a-0150",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:11+03:00",
+       "uuid": "u-0151",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 72 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:11+03:00",
+       "uuid": "a-0152",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:12+03:00",
+       "uuid": "u-0153",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 73 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:12+03:00",
+       "uuid": "a-0154",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:13+03:00",
+       "uuid": "u-0155",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 74 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:13+03:00",
+       "uuid": "a-0156",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:14+03:00",
+       "uuid": "u-0157",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 75 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:14+03:00",
+       "uuid": "a-0158",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:15+03:00",
+       "uuid": "u-0159",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 76 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:15+03:00",
+       "uuid": "a-0160",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:16+03:00",
+       "uuid": "u-0161",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 77 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:16+03:00",
+       "uuid": "a-0162",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:17+03:00",
+       "uuid": "u-0163",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 78 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:17+03:00",
+       "uuid": "a-0164",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:18+03:00",
+       "uuid": "u-0165",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 79 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:18+03:00",
+       "uuid": "a-0166",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:19+03:00",
+       "uuid": "u-0167",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 80 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:19+03:00",
+       "uuid": "a-0168",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:20+03:00",
+       "uuid": "u-0169",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 81 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:20+03:00",
+       "uuid": "a-0170",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:21+03:00",
+       "uuid": "u-0171",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 82 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:21+03:00",
+       "uuid": "a-0172",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:22+03:00",
+       "uuid": "u-0173",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 83 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:22+03:00",
+       "uuid": "a-0174",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:23+03:00",
+       "uuid": "u-0175",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 84 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:23+03:00",
+       "uuid": "a-0176",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:24+03:00",
+       "uuid": "u-0177",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 85 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:24+03:00",
+       "uuid": "a-0178",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:25+03:00",
+       "uuid": "u-0179",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 86 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:25+03:00",
+       "uuid": "a-0180",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:26+03:00",
+       "uuid": "u-0181",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 87 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:26+03:00",
+       "uuid": "a-0182",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:27+03:00",
+       "uuid": "u-0183",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 88 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:27+03:00",
+       "uuid": "a-0184",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:28+03:00",
+       "uuid": "u-0185",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 89 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:28+03:00",
+       "uuid": "a-0186",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:29+03:00",
+       "uuid": "u-0187",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 90 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:29+03:00",
+       "uuid": "a-0188",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "u-0189",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 91 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "a-0190",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:31+03:00",
+       "uuid": "u-0191",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 92 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:31+03:00",
+       "uuid": "a-0192",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:32+03:00",
+       "uuid": "u-0193",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 93 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:32+03:00",
+       "uuid": "a-0194",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:33+03:00",
+       "uuid": "u-0195",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 94 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:33+03:00",
+       "uuid": "a-0196",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:34+03:00",
+       "uuid": "u-0197",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 95 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:34+03:00",
+       "uuid": "a-0198",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:35+03:00",
+       "uuid": "u-0199",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 96 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:35+03:00",
+       "uuid": "a-0200",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:36+03:00",
+       "uuid": "u-0201",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 97 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:36+03:00",
+       "uuid": "a-0202",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:37+03:00",
+       "uuid": "u-0203",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 98 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:37+03:00",
+       "uuid": "a-0204",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:38+03:00",
+       "uuid": "u-0205",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 99 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:38+03:00",
+       "uuid": "a-0206",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:39+03:00",
+       "uuid": "u-0207",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 100 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:39+03:00",
+       "uuid": "a-0208",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:40+03:00",
+       "uuid": "u-0209",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 101 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:40+03:00",
+       "uuid": "a-0210",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:41+03:00",
+       "uuid": "u-0211",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 102 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:41+03:00",
+       "uuid": "a-0212",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:42+03:00",
+       "uuid": "u-0213",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 103 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:42+03:00",
+       "uuid": "a-0214",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:43+03:00",
+       "uuid": "u-0215",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 104 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:43+03:00",
+       "uuid": "a-0216",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:44+03:00",
+       "uuid": "u-0217",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 105 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:44+03:00",
+       "uuid": "a-0218",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:45+03:00",
+       "uuid": "u-0219",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 106 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:45+03:00",
+       "uuid": "a-0220",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:46+03:00",
+       "uuid": "u-0221",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 107 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:46+03:00",
+       "uuid": "a-0222",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:47+03:00",
+       "uuid": "u-0223",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 108 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:47+03:00",
+       "uuid": "a-0224",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:48+03:00",
+       "uuid": "u-0225",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 109 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:48+03:00",
+       "uuid": "a-0226",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:49+03:00",
+       "uuid": "u-0227",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 110 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:49+03:00",
+       "uuid": "a-0228",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:50+03:00",
+       "uuid": "u-0229",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 111 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:50+03:00",
+       "uuid": "a-0230",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:51+03:00",
+       "uuid": "u-0231",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 112 under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:51+03:00",
+       "uuid": "a-0232",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:52+03:00",
+       "uuid": "u-0233",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 113 under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:52+03:00",
+       "uuid": "a-0234",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:53+03:00",
+       "uuid": "u-0235",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 114 under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:53+03:00",
+       "uuid": "a-0236",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:54+03:00",
+       "uuid": "u-0237",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 115 under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:54+03:00",
+       "uuid": "a-0238",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:55+03:00",
+       "uuid": "u-0239",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 116 under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:55+03:00",
+       "uuid": "a-0240",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:56+03:00",
+       "uuid": "u-0241",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 117 under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:56+03:00",
+       "uuid": "a-0242",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:57+03:00",
+       "uuid": "u-0243",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 118 under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:57+03:00",
+       "uuid": "a-0244",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:58+03:00",
+       "uuid": "u-0245",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 119 under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:58+03:00",
+       "uuid": "a-0246",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:59+03:00",
+       "uuid": "u-0247",
+       "message": {
+        "role": "user",
+        "content": "keep the wagon log 120 under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:59+03:00",
+       "uuid": "a-0248",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-124: \"keep the wagon log 120 under 4 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-123: \"keep the wagon log 119 under 3 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-122: \"keep the wagon log 118 under 2 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-121: \"keep the wagon log 117 under 10 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-120: \"keep the wagon log 116 under 9 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-119: \"keep the wagon log 115 under 8 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-118: \"keep the wagon log 114 under 7 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-117: \"keep the wagon log 113 under 6 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-116: \"keep the wagon log 112 under 5 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-115: \"keep the wagon log 111 under 4 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-114: \"keep the wagon log 110 under 3 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-113: \"keep the wagon log 109 under 2 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-112: \"keep the wagon log 108 under 10 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-111: \"keep the wagon log 107 under 9 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-110: \"keep the wagon log 106 under 8 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-109: \"keep the wagon log 105 under 7 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-108: \"keep the wagon log 104 under 6 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-107: \"keep the wagon log 103 under 5 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-106: \"keep the wagon log 102 under 4 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$",
+     "^\\- U\\-105: \"keep the wagon log 101 under 3 GB\" · said 2026\\-10\\-21 10:01 · model says: \"…\" \\(model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; \\); unverified$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the alder work.\n⟪$BRAND v1 n=38383838 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-5: \"keep the wagon log 1 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-6: \"keep the wagon log 2 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the wagon log 3 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the wagon log 4 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the wagon log 5 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the wagon log 6 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the wagon log 7 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the wagon log 8 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the wagon log 9 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the wagon log 10 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the wagon log 11 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the wagon log 12 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the wagon log 13 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the wagon log 14 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the wagon log 15 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the wagon log 16 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the wagon log 17 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the wagon log 18 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the wagon log 19 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the wagon log 20 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the wagon log 21 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the wagon log 22 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the wagon log 23 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the wagon log 24 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the wagon log 25 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the wagon log 26 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the wagon log 27 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the wagon log 28 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the wagon log 29 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the wagon log 30 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the wagon log 31 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the wagon log 32 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the wagon log 33 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the wagon log 34 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the wagon log 35 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the wagon log 36 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the wagon log 37 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the wagon log 38 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the wagon log 39 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the wagon log 40 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the wagon log 41 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the wagon log 42 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the wagon log 43 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the wagon log 44 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the wagon log 45 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the wagon log 46 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the wagon log 47 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the wagon log 48 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the wagon log 49 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the wagon log 50 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the wagon log 51 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the wagon log 52 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the wagon log 53 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the wagon log 54 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the wagon log 55 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the wagon log 56 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the wagon log 57 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the wagon log 58 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the wagon log 59 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the wagon log 60 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the wagon log 61 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-66: \"keep the wagon log 62 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-67: \"keep the wagon log 63 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-68: \"keep the wagon log 64 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-69: \"keep the wagon log 65 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-70: \"keep the wagon log 66 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-71: \"keep the wagon log 67 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-72: \"keep the wagon log 68 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-73: \"keep the wagon log 69 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-74: \"keep the wagon log 70 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-75: \"keep the wagon log 71 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-76: \"keep the wagon log 72 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-77: \"keep the wagon log 73 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-78: \"keep the wagon log 74 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-79: \"keep the wagon log 75 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-80: \"keep the wagon log 76 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-81: \"keep the wagon log 77 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-82: \"keep the wagon log 78 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-83: \"keep the wagon log 79 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-84: \"keep the wagon log 80 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-85: \"keep the wagon log 81 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-86: \"keep the wagon log 82 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-87: \"keep the wagon log 83 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-88: \"keep the wagon log 84 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-89: \"keep the wagon log 85 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-90: \"keep the wagon log 86 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-91: \"keep the wagon log 87 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-92: \"keep the wagon log 88 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-93: \"keep the wagon log 89 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-94: \"keep the wagon log 90 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-95: \"keep the wagon log 91 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-96: \"keep the wagon log 92 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-97: \"keep the wagon log 93 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-98: \"keep the wagon log 94 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-99: \"keep the wagon log 95 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-100: \"keep the wagon log 96 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-101: \"keep the wagon log 97 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-102: \"keep the wagon log 98 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-103: \"keep the wagon log 99 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-104: \"keep the wagon log 100 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-105: \"keep the wagon log 101 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-106: \"keep the wagon log 102 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-107: \"keep the wagon log 103 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-108: \"keep the wagon log 104 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-109: \"keep the wagon log 105 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-110: \"keep the wagon log 106 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-111: \"keep the wagon log 107 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-112: \"keep the wagon log 108 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-113: \"keep the wagon log 109 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-114: \"keep the wagon log 110 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-115: \"keep the wagon log 111 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-116: \"keep the wagon log 112 under 5 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-117: \"keep the wagon log 113 under 6 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-118: \"keep the wagon log 114 under 7 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-119: \"keep the wagon log 115 under 8 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-120: \"keep the wagon log 116 under 9 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-121: \"keep the wagon log 117 under 10 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-122: \"keep the wagon log 118 under 2 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-123: \"keep the wagon log 119 under 3 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n- U-124: \"keep the wagon log 120 under 4 GB\" (model note: scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; scope is the wagon yard only; ) — user, 11111111 2026-10-21 10:01 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=38383838⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

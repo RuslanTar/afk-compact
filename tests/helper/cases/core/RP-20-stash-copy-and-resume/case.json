@@ -1,0 +1,298 @@
+{
+ "id": "RP-20 (verdict 3 DC3-06, DC3-10: a gone stash and a resume with page 1 owed)",
+ "note": "A classic compaction files U-2, which only its summary holds (the saved copy waits for the scope); PostCompact notes the stash. The copy is then saved unattributed (no check proved the scope) and the stash is gone: the copy holding that summary (its id6 and sha256) stands in for the stash, so U-2 stays on a resume's page (before: it vanished). A page 1 owed to the next prompt (a refresh) and a resume whose SessionStart renders page 1 in time: the prompt carries no page 1 again (before: page 1 twice).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the quarry log cap at 25 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "label the gravel charts in tonnes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_09-05-00_11111111_c1-c7c7c7.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: c7c7c7c7\ndate: 2026-10-21T09:05:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=c7c7c7c7 s=main⟫\n# QUARRY - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the quarry log cap at 25 GB\" — scope quarry log cap; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=c7c7c7c7⟫\n",
+     "mode": "0400"
+    }
+   ]
+  },
+  {
+   "name": "PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "NONCE": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact: the summary files U-2",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE s=main⟫\n# QUARRY - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the quarry log cap at 25 GB\" — scope quarry log cap; user, 11111111\n- U-2: \"label the gravel charts in tonnes\" — scope gravel charts; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "page 1 holds U-2 (from the stash)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the quarry log cap at 25 GB\" · said 2026-10-21 09:01 · model says: scope quarry log cap; unverified",
+     "- U-2: \"label the gravel charts in tonnes\" · said 2026-10-21 09:20 · model says: scope gravel charts; unverified"
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the stash note",
+   "exec": [
+    "/bin/cat",
+    "$WATCH/$SID/rulings/stash.json"
+   ],
+   "capture": {
+    "ID6": "re:\"id6\":\"([0-9a-z]{6})\""
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the copy is saved unattributed and the stash goes",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/unattributed/2026-10-21_09-31-00_11111111_$ID6.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: $NONCE\ndate: 2026-10-21T09:31:00+03:00\nsession_id: $SID\nactor: unknown\n---\n⟪$BRAND v1 n=$NONCE s=main⟫\n# QUARRY - logs\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the quarry log cap at 25 GB\" — scope quarry log cap; user, 11111111\n- U-2: \"label the gravel charts in tonnes\" — scope gravel charts; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=$NONCE⟫\n",
+     "mode": "0400"
+    },
+    {
+     "rename": "$WATCH/$SID/pending/$ID6.post.md",
+     "to": "$TMP/stash-gone.md"
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "resume: page 1 still holds U-2 (read from the unattributed copy)",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the quarry log cap at 25 GB\" · said 2026-10-21 09:01 · model says: scope quarry log cap; unverified",
+     "- U-2: \"label the gravel charts in tonnes\" · said 2026-10-21 09:20 · model says: scope gravel charts; unverified"
+    ],
+    "context_absent": [
+     "rendered before the latest summary"
+    ]
+   },
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "a page 1 owed to the next prompt",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/rulings/pending.json",
+     "content": "{\"source\":\"compact\",\"reason\":\"refresh\",\"at\":\"2026-10-21T10:00:00+03:00\",\"offset\":0}\n"
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "resume: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"label the gravel charts in tonnes\" · said 2026-10-21 09:20 · model says: scope gravel charts; unverified"
+    ],
+    "files": [
+     {
+      "path": "$WATCH/$SID/rulings/pending.json",
+      "exists": false
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "the next prompt carries no page 1 again",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "carry on"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page 1 of"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 0
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  }
+ ]
+}

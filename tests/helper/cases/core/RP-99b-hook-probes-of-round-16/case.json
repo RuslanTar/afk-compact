@@ -1,0 +1,423 @@
+{
+ "id": "RP-99b",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 17 (VERDICT-16 must-fix 1, P1, P2, P5; R16L-01): VERDICT-16's hook probe vf16 fb and the round-16 loses-a-ruling reviewer's fb form, through the hooks. In a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, or the successor's own words whole again, may pass; any other input qualifies the window, the words of a filed ruling included. So the owner's take-back after `Ok.`, filed by the summary as its own row, keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows. Gate (fails at 5a879473, R16L-01): vf16 fb.psid: the same inside parent P's run; a psid fork of P compacts",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/p.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(startup) of 6d6d6d6d",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+    "transcript_path": "$TMP/p.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r17a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r17a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r17a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r17a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r17a-5",
+       "message": {
+        "role": "user",
+        "content": "Return to the earlier amount."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r17a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r17a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r17a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r17a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the heron cache at 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r17a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r17a-5",
+       "message": {
+        "role": "user",
+        "content": "Return to the earlier amount."
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r17a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(fork) of $SID",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "fork",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "a-r17a-101",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Carrying on."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PreCompact of $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "N1": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "PostCompact of $SID: the check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the kestrel work.\n⟪$BRAND v1 n=$N1 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the heron cache at 8 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the heron cache at 4 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n- U-3: \"Return to the earlier amount.\" — user, 6d6d6d6d 2026-10-21 09:04 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N1⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "b-r17a-901",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:30:00+03:00",
+       "uuid": "c-r17a-902",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N1 s=main⟫\n# KE-1 — kestrel work\n## Resume here (≤5 lines)\nStep 1: `make kestrel` — for \"run the kestrel export\"\n## User constraints\n- U-1: \"cap the heron cache at 8 GB\" — user, 6d6d6d6d 2026-10-21 09:00 +0300\n- U-2: \"cap the heron cache at 4 GB\" — user, 6d6d6d6d 2026-10-21 09:02 +0300\n- U-3: \"Return to the earlier amount.\" — user, 6d6d6d6d 2026-10-21 09:04 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make kestrel` — done when the export ends · todo\n⟪/$BRAND n=$N1⟫\n"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact) page 1 of $SID",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the heron cache at 4 GB\" · said 2026-10-21 09:02 · owner's next message may take this back; unverified · model says: user, 6d6d6d6d 2026-10-21 09:02 +0300; unverified\n",
+     "- U-1: \"cap the heron cache at 8 GB\" · said 2026-10-21 09:00 · model says: user, 6d6d6d6d 2026-10-21 09:00 +0300 / superseded by U-2; unverified\n",
+     "- U-3: \"Return to the earlier amount.\" · said 2026-10-21 09:04 · model says: user, 6d6d6d6d 2026-10-21 09:04 +0300; unverified\n",
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (4 GB) · U-1 (8 GB): heron, cache\n",
+     "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader for $SID",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact of $SID",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

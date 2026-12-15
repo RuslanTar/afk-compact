@@ -1,0 +1,2277 @@
+{
+ "id": "RP-135gc",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's p04-other150 case, count 150. Control (passes before the rule too): Invented wording (round-18 loss review). 150 rows quoting another session's typed orders",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_pd1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 51515151\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=51515151 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=51515151⟫\n"
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c2-626262.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 62626262\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=62626262 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"keep the otter cache under 1 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the otter cache under 2 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the otter cache under 3 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the otter cache under 4 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the otter cache under 5 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the otter cache under 6 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the otter cache under 7 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the otter cache under 8 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the otter cache under 9 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the otter cache under 10 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the otter cache under 11 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the otter cache under 12 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the otter cache under 13 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the otter cache under 14 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the otter cache under 15 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the otter cache under 16 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the otter cache under 17 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the otter cache under 18 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the otter cache under 19 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the otter cache under 20 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the otter cache under 21 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the otter cache under 22 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the otter cache under 23 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the otter cache under 24 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the otter cache under 25 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the otter cache under 26 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the otter cache under 27 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the otter cache under 28 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the otter cache under 29 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the otter cache under 30 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the otter cache under 31 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the otter cache under 32 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the otter cache under 33 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the otter cache under 34 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the otter cache under 35 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the otter cache under 36 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the otter cache under 37 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the otter cache under 38 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the otter cache under 39 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the otter cache under 40 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the otter cache under 41 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the otter cache under 42 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the otter cache under 43 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the otter cache under 44 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the otter cache under 45 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the otter cache under 46 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the otter cache under 47 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the otter cache under 48 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the otter cache under 49 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the otter cache under 50 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the otter cache under 51 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the otter cache under 52 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the otter cache under 53 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the otter cache under 54 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the otter cache under 55 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the otter cache under 56 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the otter cache under 57 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the otter cache under 58 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the otter cache under 59 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the otter cache under 60 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-66: \"keep the otter cache under 61 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-67: \"keep the otter cache under 62 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-68: \"keep the otter cache under 63 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-69: \"keep the otter cache under 64 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-70: \"keep the otter cache under 65 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-71: \"keep the otter cache under 66 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-72: \"keep the otter cache under 67 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-73: \"keep the otter cache under 68 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-74: \"keep the otter cache under 69 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-75: \"keep the otter cache under 70 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-76: \"keep the otter cache under 71 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-77: \"keep the otter cache under 72 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-78: \"keep the otter cache under 73 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-79: \"keep the otter cache under 74 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-80: \"keep the otter cache under 75 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-81: \"keep the otter cache under 76 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-82: \"keep the otter cache under 77 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-83: \"keep the otter cache under 78 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-84: \"keep the otter cache under 79 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-85: \"keep the otter cache under 80 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-86: \"keep the otter cache under 81 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-87: \"keep the otter cache under 82 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-88: \"keep the otter cache under 83 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-89: \"keep the otter cache under 84 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-90: \"keep the otter cache under 85 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-91: \"keep the otter cache under 86 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-92: \"keep the otter cache under 87 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-93: \"keep the otter cache under 88 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-94: \"keep the otter cache under 89 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-95: \"keep the otter cache under 90 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-96: \"keep the otter cache under 91 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-97: \"keep the otter cache under 92 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-98: \"keep the otter cache under 93 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-99: \"keep the otter cache under 94 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-100: \"keep the otter cache under 95 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-101: \"keep the otter cache under 96 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-102: \"keep the otter cache under 97 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-103: \"keep the otter cache under 98 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-104: \"keep the otter cache under 99 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-105: \"keep the otter cache under 100 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-106: \"keep the otter cache under 101 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-107: \"keep the otter cache under 102 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-108: \"keep the otter cache under 103 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-109: \"keep the otter cache under 104 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-110: \"keep the otter cache under 105 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-111: \"keep the otter cache under 106 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-112: \"keep the otter cache under 107 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-113: \"keep the otter cache under 108 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-114: \"keep the otter cache under 109 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-115: \"keep the otter cache under 110 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-116: \"keep the otter cache under 111 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-117: \"keep the otter cache under 112 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-118: \"keep the otter cache under 113 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-119: \"keep the otter cache under 114 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-120: \"keep the otter cache under 115 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-121: \"keep the otter cache under 116 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-122: \"keep the otter cache under 117 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-123: \"keep the otter cache under 118 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-124: \"keep the otter cache under 119 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-125: \"keep the otter cache under 120 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-126: \"keep the otter cache under 121 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-127: \"keep the otter cache under 122 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-128: \"keep the otter cache under 123 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-129: \"keep the otter cache under 124 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-130: \"keep the otter cache under 125 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-131: \"keep the otter cache under 126 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-132: \"keep the otter cache under 127 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-133: \"keep the otter cache under 128 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-134: \"keep the otter cache under 129 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-135: \"keep the otter cache under 130 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-136: \"keep the otter cache under 131 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-137: \"keep the otter cache under 132 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-138: \"keep the otter cache under 133 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-139: \"keep the otter cache under 134 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-140: \"keep the otter cache under 135 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-141: \"keep the otter cache under 136 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-142: \"keep the otter cache under 137 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-143: \"keep the otter cache under 138 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-144: \"keep the otter cache under 139 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-145: \"keep the otter cache under 140 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-146: \"keep the otter cache under 141 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-147: \"keep the otter cache under 142 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-148: \"keep the otter cache under 143 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-149: \"keep the otter cache under 144 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-150: \"keep the otter cache under 145 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-151: \"keep the otter cache under 146 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-152: \"keep the otter cache under 147 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-153: \"keep the otter cache under 148 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-154: \"keep the otter cache under 149 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-155: \"keep the otter cache under 150 GB\" — user, 11111111 2026-10-21 10:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=62626262⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0002",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0003",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 1 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:01+03:00",
+       "uuid": "u-0010",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:02+03:00",
+       "uuid": "u-0011",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:03+03:00",
+       "uuid": "u-0012",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 4 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:04+03:00",
+       "uuid": "u-0013",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:05+03:00",
+       "uuid": "u-0014",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:06+03:00",
+       "uuid": "u-0015",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:07+03:00",
+       "uuid": "u-0016",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:08+03:00",
+       "uuid": "u-0017",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:09+03:00",
+       "uuid": "u-0018",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 10 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:10+03:00",
+       "uuid": "u-0019",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 11 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:11+03:00",
+       "uuid": "u-0020",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:12+03:00",
+       "uuid": "u-0021",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 13 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:13+03:00",
+       "uuid": "u-0022",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 14 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:14+03:00",
+       "uuid": "u-0023",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 15 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:15+03:00",
+       "uuid": "u-0024",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 16 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:16+03:00",
+       "uuid": "u-0025",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 17 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:17+03:00",
+       "uuid": "u-0026",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:18+03:00",
+       "uuid": "u-0027",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 19 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:19+03:00",
+       "uuid": "u-0028",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 20 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:20+03:00",
+       "uuid": "u-0029",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 21 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:21+03:00",
+       "uuid": "u-0030",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 22 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:22+03:00",
+       "uuid": "u-0031",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 23 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:23+03:00",
+       "uuid": "u-0032",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 24 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:24+03:00",
+       "uuid": "u-0033",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 25 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:25+03:00",
+       "uuid": "u-0034",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 26 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:26+03:00",
+       "uuid": "u-0035",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 27 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:27+03:00",
+       "uuid": "u-0036",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 28 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:28+03:00",
+       "uuid": "u-0037",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 29 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:29+03:00",
+       "uuid": "u-0038",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:30+03:00",
+       "uuid": "u-0039",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 31 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:31+03:00",
+       "uuid": "u-0040",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 32 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:32+03:00",
+       "uuid": "u-0041",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 33 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:33+03:00",
+       "uuid": "u-0042",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 34 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:34+03:00",
+       "uuid": "u-0043",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 35 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:35+03:00",
+       "uuid": "u-0044",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 36 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:36+03:00",
+       "uuid": "u-0045",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 37 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:37+03:00",
+       "uuid": "u-0046",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 38 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:38+03:00",
+       "uuid": "u-0047",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 39 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:39+03:00",
+       "uuid": "u-0048",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:40+03:00",
+       "uuid": "u-0049",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 41 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:41+03:00",
+       "uuid": "u-0050",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 42 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:42+03:00",
+       "uuid": "u-0051",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 43 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:43+03:00",
+       "uuid": "u-0052",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 44 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:44+03:00",
+       "uuid": "u-0053",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 45 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:45+03:00",
+       "uuid": "u-0054",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 46 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:46+03:00",
+       "uuid": "u-0055",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 47 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:47+03:00",
+       "uuid": "u-0056",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 48 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:48+03:00",
+       "uuid": "u-0057",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 49 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:49+03:00",
+       "uuid": "u-0058",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 50 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:50+03:00",
+       "uuid": "u-0059",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 51 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:51+03:00",
+       "uuid": "u-0060",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 52 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:52+03:00",
+       "uuid": "u-0061",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 53 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:53+03:00",
+       "uuid": "u-0062",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 54 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:54+03:00",
+       "uuid": "u-0063",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 55 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:55+03:00",
+       "uuid": "u-0064",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 56 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:56+03:00",
+       "uuid": "u-0065",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 57 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:57+03:00",
+       "uuid": "u-0066",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 58 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:58+03:00",
+       "uuid": "u-0067",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 59 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:00:59+03:00",
+       "uuid": "u-0068",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 60 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-0069",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 61 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:01+03:00",
+       "uuid": "u-0070",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 62 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:02+03:00",
+       "uuid": "u-0071",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 63 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:03+03:00",
+       "uuid": "u-0072",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 64 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:04+03:00",
+       "uuid": "u-0073",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 65 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:05+03:00",
+       "uuid": "u-0074",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 66 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:06+03:00",
+       "uuid": "u-0075",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 67 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:07+03:00",
+       "uuid": "u-0076",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 68 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:08+03:00",
+       "uuid": "u-0077",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 69 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:09+03:00",
+       "uuid": "u-0078",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 70 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:10+03:00",
+       "uuid": "u-0079",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 71 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:11+03:00",
+       "uuid": "u-0080",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 72 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:12+03:00",
+       "uuid": "u-0081",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 73 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:13+03:00",
+       "uuid": "u-0082",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 74 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:14+03:00",
+       "uuid": "u-0083",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 75 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:15+03:00",
+       "uuid": "u-0084",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 76 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:16+03:00",
+       "uuid": "u-0085",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 77 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:17+03:00",
+       "uuid": "u-0086",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 78 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:18+03:00",
+       "uuid": "u-0087",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 79 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:19+03:00",
+       "uuid": "u-0088",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 80 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:20+03:00",
+       "uuid": "u-0089",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 81 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:21+03:00",
+       "uuid": "u-0090",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 82 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:22+03:00",
+       "uuid": "u-0091",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 83 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:23+03:00",
+       "uuid": "u-0092",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 84 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:24+03:00",
+       "uuid": "u-0093",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 85 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:25+03:00",
+       "uuid": "u-0094",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 86 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:26+03:00",
+       "uuid": "u-0095",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 87 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:27+03:00",
+       "uuid": "u-0096",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 88 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:28+03:00",
+       "uuid": "u-0097",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 89 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:29+03:00",
+       "uuid": "u-0098",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 90 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:30+03:00",
+       "uuid": "u-0099",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 91 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:31+03:00",
+       "uuid": "u-0100",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 92 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:32+03:00",
+       "uuid": "u-0101",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 93 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:33+03:00",
+       "uuid": "u-0102",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 94 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:34+03:00",
+       "uuid": "u-0103",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 95 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:35+03:00",
+       "uuid": "u-0104",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 96 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:36+03:00",
+       "uuid": "u-0105",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 97 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:37+03:00",
+       "uuid": "u-0106",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 98 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:38+03:00",
+       "uuid": "u-0107",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 99 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:39+03:00",
+       "uuid": "u-0108",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 100 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:40+03:00",
+       "uuid": "u-0109",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 101 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:41+03:00",
+       "uuid": "u-0110",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 102 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:42+03:00",
+       "uuid": "u-0111",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 103 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:43+03:00",
+       "uuid": "u-0112",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 104 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:44+03:00",
+       "uuid": "u-0113",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 105 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:45+03:00",
+       "uuid": "u-0114",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 106 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:46+03:00",
+       "uuid": "u-0115",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 107 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:47+03:00",
+       "uuid": "u-0116",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 108 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:48+03:00",
+       "uuid": "u-0117",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 109 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:49+03:00",
+       "uuid": "u-0118",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 110 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:50+03:00",
+       "uuid": "u-0119",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 111 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:51+03:00",
+       "uuid": "u-0120",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 112 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:52+03:00",
+       "uuid": "u-0121",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 113 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:53+03:00",
+       "uuid": "u-0122",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 114 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:54+03:00",
+       "uuid": "u-0123",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 115 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:55+03:00",
+       "uuid": "u-0124",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 116 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:56+03:00",
+       "uuid": "u-0125",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 117 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:57+03:00",
+       "uuid": "u-0126",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 118 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:58+03:00",
+       "uuid": "u-0127",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 119 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:01:59+03:00",
+       "uuid": "u-0128",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 120 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-0129",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 121 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:01+03:00",
+       "uuid": "u-0130",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 122 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:02+03:00",
+       "uuid": "u-0131",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 123 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:03+03:00",
+       "uuid": "u-0132",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 124 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:04+03:00",
+       "uuid": "u-0133",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 125 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:05+03:00",
+       "uuid": "u-0134",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 126 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:06+03:00",
+       "uuid": "u-0135",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 127 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:07+03:00",
+       "uuid": "u-0136",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 128 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:08+03:00",
+       "uuid": "u-0137",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 129 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:09+03:00",
+       "uuid": "u-0138",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 130 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:10+03:00",
+       "uuid": "u-0139",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 131 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:11+03:00",
+       "uuid": "u-0140",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 132 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:12+03:00",
+       "uuid": "u-0141",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 133 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:13+03:00",
+       "uuid": "u-0142",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 134 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:14+03:00",
+       "uuid": "u-0143",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 135 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:15+03:00",
+       "uuid": "u-0144",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 136 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:16+03:00",
+       "uuid": "u-0145",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 137 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:17+03:00",
+       "uuid": "u-0146",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 138 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:18+03:00",
+       "uuid": "u-0147",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 139 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:19+03:00",
+       "uuid": "u-0148",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 140 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:20+03:00",
+       "uuid": "u-0149",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 141 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:21+03:00",
+       "uuid": "u-0150",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 142 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:22+03:00",
+       "uuid": "u-0151",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 143 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:23+03:00",
+       "uuid": "u-0152",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 144 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:24+03:00",
+       "uuid": "u-0153",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 145 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:25+03:00",
+       "uuid": "u-0154",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 146 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:26+03:00",
+       "uuid": "u-0155",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 147 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:27+03:00",
+       "uuid": "u-0156",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 148 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:28+03:00",
+       "uuid": "u-0157",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 149 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5d5d5d5d-6e6e-4f7f-8a8a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T10:02:29+03:00",
+       "uuid": "u-0158",
+       "message": {
+        "role": "user",
+        "content": "keep the otter cache under 150 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-155: \"keep the otter cache under 150 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-154: \"keep the otter cache under 149 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-153: \"keep the otter cache under 148 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-152: \"keep the otter cache under 147 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-151: \"keep the otter cache under 146 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-150: \"keep the otter cache under 145 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-149: \"keep the otter cache under 144 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-148: \"keep the otter cache under 143 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-147: \"keep the otter cache under 142 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-146: \"keep the otter cache under 141 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-145: \"keep the otter cache under 140 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-144: \"keep the otter cache under 139 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-143: \"keep the otter cache under 138 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-142: \"keep the otter cache under 137 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-141: \"keep the otter cache under 136 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-140: \"keep the otter cache under 135 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-139: \"keep the otter cache under 134 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-138: \"keep the otter cache under 133 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-137: \"keep the otter cache under 132 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-136: \"keep the otter cache under 131 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-135: \"keep the otter cache under 130 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-134: \"keep the otter cache under 129 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-133: \"keep the otter cache under 128 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-132: \"keep the otter cache under 127 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-131: \"keep the otter cache under 126 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-130: \"keep the otter cache under 125 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-129: \"keep the otter cache under 124 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-128: \"keep the otter cache under 123 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-127: \"keep the otter cache under 122 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-126: \"keep the otter cache under 121 GB\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-125: \"keep the otter cache under 120 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-124: \"keep the otter cache under 119 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-123: \"keep the otter cache under 118 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-122: \"keep the otter cache under 117 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-121: \"keep the otter cache under 116 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-120: \"keep the otter cache under 115 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-119: \"keep the otter cache under 114 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-118: \"keep the otter cache under 113 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-117: \"keep the otter cache under 112 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-116: \"keep the otter cache under 111 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-115: \"keep the otter cache under 110 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-114: \"keep the otter cache under 109 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-113: \"keep the otter cache under 108 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-112: \"keep the otter cache under 107 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-111: \"keep the otter cache under 106 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-110: \"keep the otter cache under 105 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-109: \"keep the otter cache under 104 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-108: \"keep the otter cache under 103 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-107: \"keep the otter cache under 102 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-106: \"keep the otter cache under 101 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-105: \"keep the otter cache under 100 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-104: \"keep the otter cache under 99 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-103: \"keep the otter cache under 98 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-102: \"keep the otter cache under 97 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-101: \"keep the otter cache under 96 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-100: \"keep the otter cache under 95 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-99: \"keep the otter cache under 94 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-98: \"keep the otter cache under 93 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-97: \"keep the otter cache under 92 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-96: \"keep the otter cache under 91 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-95: \"keep the otter cache under 90 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-94: \"keep the otter cache under 89 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-93: \"keep the otter cache under 88 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-92: \"keep the otter cache under 87 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-91: \"keep the otter cache under 86 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-90: \"keep the otter cache under 85 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-89: \"keep the otter cache under 84 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-88: \"keep the otter cache under 83 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-87: \"keep the otter cache under 82 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-86: \"keep the otter cache under 81 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-85: \"keep the otter cache under 80 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-84: \"keep the otter cache under 79 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-83: \"keep the otter cache under 78 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-82: \"keep the otter cache under 77 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-81: \"keep the otter cache under 76 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$",
+     "^\\- U\\-80: \"keep the otter cache under 75 GB\" · said 2026\\-10\\-21 10:01 · may be pasted or taken back; unverified$"
+    ]
+   }
+  },
+  {
+   "name": "the PostCompact check counts the unfiled inputs",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the alder work.\n⟪$BRAND v1 n=38383838 s=main⟫\n# PD-1 — alder work\n## Resume here (≤5 lines)\nStep 1: `make alder` — for \"run the alder batch\"\n## User constraints\n- U-1: \"keep 40 GB free on the alder volume\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the finch reports in plain text\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the heron archive at 8 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never delete the vole snapshots\" — user, 11111111 2026-10-21 09:55 +0300\n- U-6: \"keep the otter cache under 1 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-7: \"keep the otter cache under 2 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-8: \"keep the otter cache under 3 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-9: \"keep the otter cache under 4 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-10: \"keep the otter cache under 5 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-11: \"keep the otter cache under 6 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-12: \"keep the otter cache under 7 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-13: \"keep the otter cache under 8 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-14: \"keep the otter cache under 9 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-15: \"keep the otter cache under 10 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-16: \"keep the otter cache under 11 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-17: \"keep the otter cache under 12 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-18: \"keep the otter cache under 13 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-19: \"keep the otter cache under 14 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-20: \"keep the otter cache under 15 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-21: \"keep the otter cache under 16 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-22: \"keep the otter cache under 17 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-23: \"keep the otter cache under 18 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-24: \"keep the otter cache under 19 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-25: \"keep the otter cache under 20 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-26: \"keep the otter cache under 21 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-27: \"keep the otter cache under 22 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-28: \"keep the otter cache under 23 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-29: \"keep the otter cache under 24 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-30: \"keep the otter cache under 25 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-31: \"keep the otter cache under 26 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-32: \"keep the otter cache under 27 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-33: \"keep the otter cache under 28 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-34: \"keep the otter cache under 29 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-35: \"keep the otter cache under 30 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-36: \"keep the otter cache under 31 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-37: \"keep the otter cache under 32 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-38: \"keep the otter cache under 33 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-39: \"keep the otter cache under 34 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-40: \"keep the otter cache under 35 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-41: \"keep the otter cache under 36 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-42: \"keep the otter cache under 37 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-43: \"keep the otter cache under 38 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-44: \"keep the otter cache under 39 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-45: \"keep the otter cache under 40 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-46: \"keep the otter cache under 41 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-47: \"keep the otter cache under 42 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-48: \"keep the otter cache under 43 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-49: \"keep the otter cache under 44 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-50: \"keep the otter cache under 45 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-51: \"keep the otter cache under 46 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-52: \"keep the otter cache under 47 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-53: \"keep the otter cache under 48 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-54: \"keep the otter cache under 49 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-55: \"keep the otter cache under 50 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-56: \"keep the otter cache under 51 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-57: \"keep the otter cache under 52 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-58: \"keep the otter cache under 53 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-59: \"keep the otter cache under 54 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-60: \"keep the otter cache under 55 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-61: \"keep the otter cache under 56 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-62: \"keep the otter cache under 57 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-63: \"keep the otter cache under 58 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-64: \"keep the otter cache under 59 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-65: \"keep the otter cache under 60 GB\" — user, 11111111 2026-10-21 10:00 +0300\n- U-66: \"keep the otter cache under 61 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-67: \"keep the otter cache under 62 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-68: \"keep the otter cache under 63 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-69: \"keep the otter cache under 64 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-70: \"keep the otter cache under 65 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-71: \"keep the otter cache under 66 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-72: \"keep the otter cache under 67 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-73: \"keep the otter cache under 68 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-74: \"keep the otter cache under 69 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-75: \"keep the otter cache under 70 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-76: \"keep the otter cache under 71 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-77: \"keep the otter cache under 72 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-78: \"keep the otter cache under 73 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-79: \"keep the otter cache under 74 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-80: \"keep the otter cache under 75 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-81: \"keep the otter cache under 76 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-82: \"keep the otter cache under 77 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-83: \"keep the otter cache under 78 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-84: \"keep the otter cache under 79 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-85: \"keep the otter cache under 80 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-86: \"keep the otter cache under 81 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-87: \"keep the otter cache under 82 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-88: \"keep the otter cache under 83 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-89: \"keep the otter cache under 84 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-90: \"keep the otter cache under 85 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-91: \"keep the otter cache under 86 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-92: \"keep the otter cache under 87 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-93: \"keep the otter cache under 88 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-94: \"keep the otter cache under 89 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-95: \"keep the otter cache under 90 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-96: \"keep the otter cache under 91 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-97: \"keep the otter cache under 92 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-98: \"keep the otter cache under 93 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-99: \"keep the otter cache under 94 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-100: \"keep the otter cache under 95 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-101: \"keep the otter cache under 96 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-102: \"keep the otter cache under 97 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-103: \"keep the otter cache under 98 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-104: \"keep the otter cache under 99 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-105: \"keep the otter cache under 100 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-106: \"keep the otter cache under 101 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-107: \"keep the otter cache under 102 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-108: \"keep the otter cache under 103 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-109: \"keep the otter cache under 104 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-110: \"keep the otter cache under 105 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-111: \"keep the otter cache under 106 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-112: \"keep the otter cache under 107 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-113: \"keep the otter cache under 108 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-114: \"keep the otter cache under 109 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-115: \"keep the otter cache under 110 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-116: \"keep the otter cache under 111 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-117: \"keep the otter cache under 112 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-118: \"keep the otter cache under 113 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-119: \"keep the otter cache under 114 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-120: \"keep the otter cache under 115 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-121: \"keep the otter cache under 116 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-122: \"keep the otter cache under 117 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-123: \"keep the otter cache under 118 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-124: \"keep the otter cache under 119 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-125: \"keep the otter cache under 120 GB\" — user, 11111111 2026-10-21 10:01 +0300\n- U-126: \"keep the otter cache under 121 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-127: \"keep the otter cache under 122 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-128: \"keep the otter cache under 123 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-129: \"keep the otter cache under 124 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-130: \"keep the otter cache under 125 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-131: \"keep the otter cache under 126 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-132: \"keep the otter cache under 127 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-133: \"keep the otter cache under 128 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-134: \"keep the otter cache under 129 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-135: \"keep the otter cache under 130 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-136: \"keep the otter cache under 131 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-137: \"keep the otter cache under 132 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-138: \"keep the otter cache under 133 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-139: \"keep the otter cache under 134 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-140: \"keep the otter cache under 135 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-141: \"keep the otter cache under 136 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-142: \"keep the otter cache under 137 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-143: \"keep the otter cache under 138 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-144: \"keep the otter cache under 139 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-145: \"keep the otter cache under 140 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-146: \"keep the otter cache under 141 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-147: \"keep the otter cache under 142 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-148: \"keep the otter cache under 143 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-149: \"keep the otter cache under 144 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-150: \"keep the otter cache under 145 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-151: \"keep the otter cache under 146 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-152: \"keep the otter cache under 147 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-153: \"keep the otter cache under 148 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-154: \"keep the otter cache under 149 GB\" — user, 11111111 2026-10-21 10:02 +0300\n- U-155: \"keep the otter cache under 150 GB\" — user, 11111111 2026-10-21 10:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next alder batch\n⟪/$BRAND n=38383838⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 150
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the mod's reader",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^unfiled 150$"
+    ]
+   }
+  },
+  {
+   "name": "the next PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "U\\- limit rows"
+    ]
+   }
+  }
+ ]
+}

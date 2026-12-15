@@ -123,13 +123,22 @@ sub shown_text {
     return $t;
 }
 
+# 0.1.20 (owner-rulings design §6.2, I-20): the per-rule allowlist delivered in status-only mode too,
+# critical only. Each such alert is shown once, at a Stop; its `delivered/<id>` marker holds
+# `away\t<rule>` when the user was away then (cmd/hook.pl: his last typed message older than five
+# minutes), and the next prompt shows it once more (lib/rulingshealth.pm again), never again after.
+our %ALWAYS = map { $_ => 1 } qw(A-30 A-31);
+
 # Stop delivery. Returns the one JSON line to print, or undef.
-# Status-only mode returns undef and touches nothing. `$deadline` (the Stop's
+# Status-only mode delivers only the %ALWAYS rules and touches nothing else. `$deadline` (the Stop's
 # hard stop, watch::io::mono clock): past it nothing more is picked; an alert
-# not picked keeps no `delivered/` marker and is shown at a later Stop.
+# not picked keeps no `delivered/` marker and is shown at a later Stop. A session a script reads
+# (ctx script) gets nothing and no marker is written.
 sub deliver {
     my ($ctx, $ex, $deadline) = @_;
-    return undef unless $DELIVERY eq 'system-message';
+    return undef if $ctx->{script};
+    my $only = $DELIVERY eq 'system-message' ? undef : \%ALWAYS;
+    return undef if $only && !grep { $only->{ $_->{rule} // '' } && ($_->{severity} // '') eq 'critical' } @{ $ex->{open} || [] };
     my $late = sub { return defined $deadline && watch::io::mono() >= $deadline };
     return undef if $late->();
     my $brand = $ctx->{brand} // 'plugin';
@@ -148,10 +157,16 @@ sub deliver {
         next if -e "$dir/$r->{alert_id}" || exists $ex->{closed}{ $r->{alert_id} };
         my $sev = $r->{severity} // 'info';
         next if $sev eq 'info';
+        next if $only && !($only->{ $r->{rule} // '' } && $sev eq 'critical');
         if ($sev eq 'warn') {
             next if $warn_shown >= 3 || $shown_rule{ $r->{rule} };
         }
-        next unless watch::io::excl_create("$dir/$r->{alert_id}", '');
+        my $mark = $ALWAYS{ $r->{rule} // '' } ? ($ctx->{away} ? "away\t$r->{rule}\n" : "shown\t$r->{rule}\n") : '';
+        next unless watch::io::excl_create("$dir/$r->{alert_id}", $mark);
+        if ($ctx->{away} && length $mark) {
+            my $sd = watch::ctx::sid_dir($ctx);
+            eval { watch::io::excl_create("$sd/rulings/notice-again", '') };
+        }
         $shown_rule{ $r->{rule} } = 1;
         $warn_shown++ if $sev eq 'warn';
         push @pick, $r;

@@ -1,0 +1,117 @@
+{
+ "id": "LG-15 (rulings design §10, T3: a summary's id ranges and pointer lines carry every id)",
+ "note": "the incident's shape: a summary writes its User constraints and Decisions as `to`, `through`, en-dash, `..` and `…` ranges and pointer lines (`unchanged`, `see handoff`) instead of the lines; none of them holds an id, so the copy carries all twelve U- lines and both D- lines from the previous copy, each byte for byte after the pointer lines (on 0.1.17 the endpoints of the `to`, `through` and en-dash ranges and the pointer's own id read as held: only U-2 and U-8 to U-11 came back)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "1a1a1a1a",
+      "actor": "main",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 300,
+      "midturn": false
+     }
+    },
+    {
+     "dispatch": {
+      "nonce": "2b2b2b2b",
+      "actor": "main",
+      "channel": "classic",
+      "trigger": "auto",
+      "age_s": 20,
+      "midturn": false
+     }
+    },
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/s1.md",
+     "content": "⟪$BRAND v1 n=1a1a1a1a s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1: \"upload at most 15 GB a night\" — scope the nightly export's upload cap; user, 11111111\n- U-2: \"no runs after 22:00\" — scope load tests; user, 11111111\n- U-3: ask \"run the export\" — status open\n- U-4: \"keep logs\" — scope runs; user, 11111111\n- U-5: \"one run at a time\" — scope runs; user, 11111111\n- U-6: \"stop the load test at 30 min\" — scope load test; user, 11111111\n- U-7: \"never delete the cache\" — scope cache; user, 11111111\n- U-8: \"report counts only\" — scope reports; user, 11111111\n- U-9: \"use the small fixture\" — scope tests; user, 11111111\n- U-10: \"keep the 45 s window\" — scope retry window; user, 11111111\n- U-11: \"no force pushes\" — scope pushes; user, 11111111\n- U-12: \"merge only after CI\" — scope merges; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: export upload cap 15 GB — because of U-1 (user)\n- D-2: one worker — because of U-5 (user)\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=1a1a1a1a⟫\n"
+    },
+    {
+     "write": "$TMP/s2.md",
+     "content": "⟪$BRAND v1 n=2b2b2b2b s=main⟫\n# LAB-42 — nightly export waits for the vendor\n## Resume here\nStatus: working · State: export waits for the vendor (checkpoint: clean)\nStep 1: `df -h` — for \"run the export\"\n## User constraints\n- U-1 to U-3: unchanged; full text in the handoff.\n- U-4 through U-5 each unchanged; full text in the handoff\n- U-6–U-7: unchanged\n- U-8..U-9: unchanged\n- U-10…U-11: unchanged\n- U-12: unchanged; see handoff\n## Decisions and do-not-re-raise\n- D-1 to D-2: unchanged; full text in the handoff\n## In flight\nNothing in flight as of the last message (not checked)\n## Live state\nnone beyond git (not checked)\n## Open questions\nnone\n## Next steps\n1. `df -h` — done when 15 GB are queued\n⟪/$BRAND n=2b2b2b2b⟫\n"
+    }
+   ]
+  },
+  {
+   "name": "first copy: the whole ledger",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "1a1a1a1a",
+    "--from",
+    "$TMP/s1.md",
+    "--writer",
+    "postcompact",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT ok ",
+     "^Saved copy: "
+    ]
+   }
+  },
+  {
+   "name": "second copy: ranges and pointers only, every line carried",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "2b2b2b2b",
+    "--from",
+    "$TMP/s2.md",
+    "--writer",
+    "postcompact",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT ok ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c2-2b2b2b.md",
+      "has": [
+       "^ledger_carried: \"14 lines \\(U\\-1,\\ U\\-2,\\ U\\-3,\\ U\\-4,\\ U\\-5,\\ U\\-6,\\ U\\-7,\\ U\\-8,\\ U\\-9,\\ U\\-10,\\ U\\-11,\\ U\\-12,\\ D\\-1,\\ D\\-2\\); sha256 [0-9a-f]{64}\"$",
+       "^\\-\\ U\\-1\\ to\\ U\\-3:\\ unchanged;\\ full\\ text\\ in\\ the\\ handoff\\.\\\n\\-\\ U\\-4\\ through\\ U\\-5\\ each\\ unchanged;\\ full\\ text\\ in\\ the\\ handoff\\\n\\-\\ U\\-6–U\\-7:\\ unchanged\\\n\\-\\ U\\-8\\.\\.U\\-9:\\ unchanged\\\n\\-\\ U\\-10…U\\-11:\\ unchanged\\\n\\-\\ U\\-12:\\ unchanged;\\ see\\ handoff\\\n\\-\\ U\\-1:\\ \"upload\\ at\\ most\\ 15\\ GB\\ a\\ night\"\\ —\\ scope\\ the\\ nightly\\ export's\\ upload\\ cap;\\ user,\\ 11111111\\\n\\-\\ U\\-2:\\ \"no\\ runs\\ after\\ 22:00\"\\ —\\ scope\\ load\\ tests;\\ user,\\ 11111111\\\n\\-\\ U\\-3:\\ ask\\ \"run\\ the\\ export\"\\ —\\ status\\ open\\\n\\-\\ U\\-4:\\ \"keep\\ logs\"\\ —\\ scope\\ runs;\\ user,\\ 11111111\\\n\\-\\ U\\-5:\\ \"one\\ run\\ at\\ a\\ time\"\\ —\\ scope\\ runs;\\ user,\\ 11111111\\\n\\-\\ U\\-6:\\ \"stop\\ the\\ load\\ test\\ at\\ 30\\ min\"\\ —\\ scope\\ load test;\\ user,\\ 11111111\\\n\\-\\ U\\-7:\\ \"never\\ delete\\ the\\ cache\"\\ —\\ scope\\ cache;\\ user,\\ 11111111\\\n\\-\\ U\\-8:\\ \"report\\ counts\\ only\"\\ —\\ scope\\ reports;\\ user,\\ 11111111\\\n\\-\\ U\\-9:\\ \"use\\ the\\ small\\ fixture\"\\ —\\ scope\\ tests;\\ user,\\ 11111111\\\n\\-\\ U\\-10:\\ \"keep\\ the\\ 45\\ s\\ window\"\\ —\\ scope\\ retry\\ window;\\ user,\\ 11111111\\\n\\-\\ U\\-11:\\ \"no\\ force\\ pushes\"\\ —\\ scope\\ pushes;\\ user,\\ 11111111\\\n\\-\\ U\\-12:\\ \"merge\\ only\\ after\\ CI\"\\ —\\ scope\\ merges;\\ user,\\ 11111111\\\n\\#\\#\\ Decisions\\ and\\ do\\-not\\-re\\-raise\\\n\\-\\ D\\-1\\ to\\ D\\-2:\\ unchanged;\\ full\\ text\\ in\\ the\\ handoff\\\n\\-\\ D\\-1:\\ export\\ upload\\ cap\\ 15\\ GB\\ —\\ because\\ of\\ U\\-1\\ \\(user\\)\\\n\\-\\ D\\-2:\\ one\\ worker\\ —\\ because\\ of\\ U\\-5\\ \\(user\\)\\\n\\#\\#\\ In\\ flight\\\n"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "copy",
+      "fields": {
+       "nonce": "2b2b2b2b",
+       "result": "saved",
+       "ledger": {
+        "carried": 14,
+        "changed": 0,
+        "reused": 0
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

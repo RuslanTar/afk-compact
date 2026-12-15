@@ -12,7 +12,7 @@ import { handoffTurnClose } from './helper'
 import { cancelIdle, cancelIdleTimer, loadIdle } from './idle'
 import { cancelKeepWarmTimer, stopKeepWarm } from './keepwarm'
 import { ensureIdent, log, markHeadless, stamp } from './log'
-import { claimedElsewhere, logOutcome, settleRecords } from './resume'
+import { claimedElsewhere, dropOwed, logOutcome, settleRecords } from './resume'
 import { showNotice } from './notice'
 import { shadowPluginSide } from './shadow'
 import { restartClaim, restartInterrupt, restartOnEnd } from './restart'
@@ -173,6 +173,8 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   cancelBoundary(d)
   cancelIdleTimer(d)
   cancelKeepWarmTimer(d)
+  // A prompt.context call that waits for our own compaction's block answers with none.
+  dropOwed(s)
   // The launch note's `go` (or cancel) is the first awaited action.
   await restartOnEnd(d, reason)
   s.resumeAfter = false

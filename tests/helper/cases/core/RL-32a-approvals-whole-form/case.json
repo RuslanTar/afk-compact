@@ -1,0 +1,567 @@
+{
+ "id": "RL-32a",
+ "note": "Invented wording. Verdict 6 rule 3 (P2): an owner message reads as an approval only as a listed one-time form, whole: after an optional assent opener, an assent alone, a listed outward phrase alone, or a listed outward verb with it, this or that, or with a determiner and one listed outward noun. Any other word (a restricting word, a time, a condition, a place, a manner) keeps it a ruling, on the assent path too. This case: restrictions, times, places and manners stay rulings.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 40 GB free on the quarry disk\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the harbor changelog in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the dune mirror at 18 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the kiln logs\" — user, 11111111 2026-10-21 09:55 +0300\n- U-10: \"ship hotfixes only on Tuesdays\" — user, 11111111 2026-10-21 10:02 +0300\n- U-11: \"ok, merge only through the queue from now on\" — user, 11111111 2026-10-21 10:03 +0300\n- U-12: \"ship it on Tuesdays only\" — user, 11111111 2026-10-21 10:04 +0300\n- U-13: \"ship to canary before the fleet\" — user, 11111111 2026-10-21 10:05 +0300\n- U-14: \"tag builds with the git hash\" — user, 11111111 2026-10-21 10:06 +0300\n- U-15: \"publish reports as HTML\" — user, 11111111 2026-10-21 10:07 +0300\n- U-16: \"push to the mirror remote first\" — user, 11111111 2026-10-21 10:08 +0300\n- U-17: \"release notes in Spanish\" — user, 11111111 2026-10-21 10:09 +0300\n- U-18: \"deploy with signed images\" — user, 11111111 2026-10-21 10:10 +0300\n- U-19: \"deploy to prod on green\" — user, 11111111 2026-10-21 10:11 +0300\n- U-20: \"go live at 18:00\" — user, 11111111 2026-10-21 10:12 +0300\n- U-21: \"roll it out region by region\" — user, 11111111 2026-10-21 10:13 +0300\n- U-22: \"publish to the internal registry\" — user, 11111111 2026-10-21 10:14 +0300\n- U-23: \"merge via the queue\" — user, 11111111 2026-10-21 10:15 +0300\n- U-24: \"go ahead and merge only green builds\" — user, 11111111 2026-10-21 10:16 +0300\n- U-25: \"sure, tag only releases\" — user, 11111111 2026-10-21 10:17 +0300\n- U-26: \"yes, deploy only after review\" — user, 11111111 2026-10-21 10:18 +0300\n- U-27: \"approved: deploy every Monday\" — user, 11111111 2026-10-21 10:19 +0300\n- U-28: \"do it, but only on staging\" — user, 11111111 2026-10-21 10:20 +0300\n- U-29: \"ok go live only after the backup\" — user, 11111111 2026-10-21 10:21 +0300\n- U-30: \"+1, only on staging\" — user, 11111111 2026-10-21 10:22 +0300\n- U-31: \"ship weekly\" — user, 11111111 2026-10-21 10:23 +0300\n- U-32: \"👍 deploy only on Mondays\" — user, 11111111 2026-10-21 10:24 +0300\n- U-33: \"yep, release only from main\" — user, 11111111 2026-10-21 10:25 +0300\n- U-34: \"deploy at night\" — user, 11111111 2026-10-21 10:26 +0300\n- U-35: \"push tags too\" — user, 11111111 2026-10-21 10:27 +0300\n- U-36: \"ship it to the beta ring\" — user, 11111111 2026-10-21 10:28 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the quarry disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the harbor changelog in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the dune mirror at 18 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the kiln logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:02:00+03:00",
+       "uuid": "u-1-9",
+       "message": {
+        "role": "user",
+        "content": "ship hotfixes only on Tuesdays"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:03:00+03:00",
+       "uuid": "u-1-10",
+       "message": {
+        "role": "user",
+        "content": "ok, merge only through the queue from now on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:04:00+03:00",
+       "uuid": "u-1-11",
+       "message": {
+        "role": "user",
+        "content": "ship it on Tuesdays only"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:05:00+03:00",
+       "uuid": "u-1-12",
+       "message": {
+        "role": "user",
+        "content": "ship to canary before the fleet"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:06:00+03:00",
+       "uuid": "u-1-13",
+       "message": {
+        "role": "user",
+        "content": "tag builds with the git hash"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:07:00+03:00",
+       "uuid": "u-1-14",
+       "message": {
+        "role": "user",
+        "content": "publish reports as HTML"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:08:00+03:00",
+       "uuid": "u-1-15",
+       "message": {
+        "role": "user",
+        "content": "push to the mirror remote first"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:09:00+03:00",
+       "uuid": "u-1-16",
+       "message": {
+        "role": "user",
+        "content": "release notes in Spanish"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:10:00+03:00",
+       "uuid": "u-1-17",
+       "message": {
+        "role": "user",
+        "content": "deploy with signed images"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:11:00+03:00",
+       "uuid": "u-1-18",
+       "message": {
+        "role": "user",
+        "content": "deploy to prod on green"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:12:00+03:00",
+       "uuid": "u-1-19",
+       "message": {
+        "role": "user",
+        "content": "go live at 18:00"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:13:00+03:00",
+       "uuid": "u-1-20",
+       "message": {
+        "role": "user",
+        "content": "roll it out region by region"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:14:00+03:00",
+       "uuid": "u-1-21",
+       "message": {
+        "role": "user",
+        "content": "publish to the internal registry"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:15:00+03:00",
+       "uuid": "u-1-22",
+       "message": {
+        "role": "user",
+        "content": "merge via the queue"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:16:00+03:00",
+       "uuid": "u-1-23",
+       "message": {
+        "role": "user",
+        "content": "go ahead and merge only green builds"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:17:00+03:00",
+       "uuid": "u-1-24",
+       "message": {
+        "role": "user",
+        "content": "sure, tag only releases"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:18:00+03:00",
+       "uuid": "u-1-25",
+       "message": {
+        "role": "user",
+        "content": "yes, deploy only after review"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:19:00+03:00",
+       "uuid": "u-1-26",
+       "message": {
+        "role": "user",
+        "content": "approved: deploy every Monday"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-1-27",
+       "message": {
+        "role": "user",
+        "content": "do it, but only on staging"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:21:00+03:00",
+       "uuid": "u-1-28",
+       "message": {
+        "role": "user",
+        "content": "ok go live only after the backup"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:22:00+03:00",
+       "uuid": "u-1-29",
+       "message": {
+        "role": "user",
+        "content": "+1, only on staging"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:23:00+03:00",
+       "uuid": "u-1-30",
+       "message": {
+        "role": "user",
+        "content": "ship weekly"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:24:00+03:00",
+       "uuid": "u-1-31",
+       "message": {
+        "role": "user",
+        "content": "👍 deploy only on Mondays"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:25:00+03:00",
+       "uuid": "u-1-32",
+       "message": {
+        "role": "user",
+        "content": "yep, release only from main"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:26:00+03:00",
+       "uuid": "u-1-33",
+       "message": {
+        "role": "user",
+        "content": "deploy at night"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:27:00+03:00",
+       "uuid": "u-1-34",
+       "message": {
+        "role": "user",
+        "content": "push tags too"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:28:00+03:00",
+       "uuid": "u-1-35",
+       "message": {
+        "role": "user",
+        "content": "ship it to the beta ring"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:59:00+03:00",
+       "uuid": "a-1-36",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Noted."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "restrictions, times, places and manners stay rulings",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U\\-10: \"ship\\ hotfixes\\ only\\ on\\ Tuesdays\" · said ",
+     "^- U\\-11: \"ok,\\ merge\\ only\\ through\\ the\\ queue\\ from\\ now\\ on\" · said ",
+     "^- U\\-12: \"ship\\ it\\ on\\ Tuesdays\\ only\" · said ",
+     "^- U\\-13: \"ship\\ to\\ canary\\ before\\ the\\ fleet\" · said ",
+     "^- U\\-14: \"tag\\ builds\\ with\\ the\\ git\\ hash\" · said ",
+     "^- U\\-15: \"publish\\ reports\\ as\\ HTML\" · said ",
+     "^- U\\-16: \"push\\ to\\ the\\ mirror\\ remote\\ first\" · said ",
+     "^- U\\-17: \"release\\ notes\\ in\\ Spanish\" · said ",
+     "^- U\\-18: \"deploy\\ with\\ signed\\ images\" · said ",
+     "^- U\\-19: \"deploy\\ to\\ prod\\ on\\ green\" · said ",
+     "^- U\\-20: \"go\\ live\\ at\\ 18:00\" · said ",
+     "^- U\\-21: \"roll\\ it\\ out\\ region\\ by\\ region\" · said ",
+     "^- U\\-22: \"publish\\ to\\ the\\ internal\\ registry\" · said ",
+     "^- U\\-23: \"merge\\ via\\ the\\ queue\" · said ",
+     "^- U\\-24: \"go\\ ahead\\ and\\ merge\\ only\\ green\\ builds\" · said ",
+     "^- U\\-25: \"sure,\\ tag\\ only\\ releases\" · said ",
+     "^- U\\-26: \"yes,\\ deploy\\ only\\ after\\ review\" · said ",
+     "^- U\\-27: \"approved:\\ deploy\\ every\\ Monday\" · said ",
+     "^- U\\-28: \"do\\ it,\\ but\\ only\\ on\\ staging\" · said ",
+     "^- U\\-29: \"ok\\ go\\ live\\ only\\ after\\ the\\ backup\" · said ",
+     "^- U\\-30: \"\\+1,\\ only\\ on\\ staging\" · said ",
+     "^- U\\-31: \"ship\\ weekly\" · said ",
+     "^- U\\-32: \"👍\\ deploy\\ only\\ on\\ Mondays\" · said ",
+     "^- U\\-33: \"yep,\\ release\\ only\\ from\\ main\" · said ",
+     "^- U\\-34: \"deploy\\ at\\ night\" · said ",
+     "^- U\\-35: \"push\\ tags\\ too\" · said ",
+     "^- U\\-36: \"ship\\ it\\ to\\ the\\ beta\\ ring\" · said "
+    ]
+   }
+  }
+ ]
+}

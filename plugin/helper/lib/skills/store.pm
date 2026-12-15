@@ -39,13 +39,20 @@ sub parse {
     return \%r;
 }
 
+# read_doc(path) -> the parsed document, read to $READ_MAX bytes (design §3.2: 4 MiB, was 1 MiB);
+# `cut` is 1 when the file is longer, so the reader is never silently short (integrity then reads
+# possibly truncated; locate says so). `size` is the file's byte size.
+our $READ_MAX = 4 * 1024 * 1024;
+
 sub read_doc {
     my ($path) = @_;
-    my $t = skills::util::read_text($path, 1024 * 1024);
+    my $t = skills::util::read_text($path, $READ_MAX);
     return undef unless defined $t;
     my $d = parse($t);
     $d->{path} = $path;
     $d->{text} = $t;
+    $d->{size} = -s $path // 0;
+    $d->{cut} = $d->{size} > $READ_MAX ? 1 : 0;
     $d->{epoch} = skills::util::iso_to_epoch($d->{fm}{date});
     return $d;
 }
@@ -61,17 +68,27 @@ sub read_doc {
 # whose marker and sentinel under a former name (settings.pm @FORMER_NAMES) share one nonce reads
 # as that marker (`former` names it). Without the flag, or with any other mix, such a file stays
 # what the current grammar says (legacy). Files are only read this way, never written.
+# MK-01: a saved compaction summary (writer mod or postcompact; postcompact-fallback before 0.1.3)
+# may hold a marker without its s= field, as the model wrote it; its scope is then the one the save
+# recorded (`kind`), so a subagent copy still reads s=sub. Any other file (a handoff: code writes
+# its marker whole) is read with the full grammar only.
 sub integrity {
     my ($d, %o) = @_;
-    my $det = skills::core::detect_summary($d->{body});
     my $fm = $d->{fm};
     my $writer = $fm->{writer} // '';
+    my $copy = $writer =~ /\A(?:mod|postcompact|postcompact-fallback)\z/ ? 1 : 0;
+    my $det = skills::core::detect_summary($d->{body}, ($copy ? () : (scopeless => 0)));
     my ($marker, $sentinel, $scope, $nonce, $former) = (0, 0, undef, undef, undef);
     if ($det) {
         $marker = defined $det->{marker_line} && $det->{marker_line} ne '-' ? 1 : 0;
         $sentinel = defined $det->{sentinel_from_end} && $det->{sentinel_from_end} ne '-' ? 1 : 0;
         $scope = $det->{scope};
         $nonce = $det->{nonce};
+        if ($det->{scope_missing} && !defined $scope) {
+            my $kind = $fm->{kind} // '';
+            $scope = $kind eq 'subagent-summary' ? 'sub'
+                   : ($kind eq 'compact-summary' && ($fm->{actor} // '') eq 'main') ? 'main' : undef;
+        }
     }
     if ($o{alias} && !$marker && !$sentinel && ($fm->{kind} // '') eq 'handoff' && $writer !~ /\A(?:mod|postcompact|postcompact-fallback)\z/) {
         my $f = skills::core::detect_former($d->{body});
@@ -96,8 +113,10 @@ sub integrity {
     } else {
         $res = 'possibly truncated';
     }
+    # a document read only to $READ_MAX bytes is never ok
+    $res = 'possibly truncated' if $d->{cut} && $res eq 'ok';
     return { integrity => $res, marker => $marker, sentinel => $sentinel, scope => $scope, nonce => $nonce,
-             verdict => ($det ? $det->{verdict} : undef), former => $former };
+             verdict => ($det ? $det->{verdict} : undef), former => $former, cut => ($d->{cut} ? 1 : 0) };
 }
 
 # Bucket directories under <root>/<repo>/ (dot names skipped).

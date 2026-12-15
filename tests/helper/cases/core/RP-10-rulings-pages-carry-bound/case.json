@@ -1,0 +1,830 @@
+{
+ "id": "RP-10 (verdict 2 rule 10, SC2-03 and SC2-04: carry is bounded; the scans step over a line longer than their read cap)",
+ "note": "Part 1: no prompt ever records the page (no attachment rows). The SessionStart page is missed at the first Stop, carried by the next two prompts (tries 1 and 2), then logged once as undelivered and never carried again; the delivery row counts it. Part 2 (a new compaction): a 17 MB assistant row right after the render, longer than the delivery scan's 16 MB read cap, then the page recorded: the Stop steps over the long row and finds the page; a later 1.5 MB row (over the health scan's 1 MB cap) is stepped over too and the reply after it is still checked: the retired value it states is flagged.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1",
+       "message": {
+        "role": "user",
+        "content": "keep the nightly mirror cap at 38 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "dispatch": {
+      "nonce": "1f1f1f1f",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ]
+  },
+  {
+   "name": "C1: PostCompact (mod dispatch)",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=1f1f1f1f s=main⟫\n# MIR-3 — nightly mirror\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly mirror cap at 38 GB\" — scope nightly mirror cap; user, $SID8 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=1f1f1f1f⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:30:00+03:00",
+        "uuid": "b-1",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "C1: page 1 through SessionStart",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the nightly mirror cap at 38 GB\""
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "reply 0",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "a-0",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Mirror started."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "Stop 0: page 1 not found",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 1,
+      "fields": {
+       "found": 0,
+       "missed": 1,
+       "delivered": false
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T09:30:00+03:00"
+  },
+  {
+   "name": "the owner types 1",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:33:00+03:00",
+       "uuid": "u-p1",
+       "message": {
+        "role": "user",
+        "content": "next step 1"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:33:00+03:00"
+  },
+  {
+   "name": "prompt 1",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step 1"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"hookEventName\":\"UserPromptSubmit\"",
+     "page 1 of 1"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 1,
+      "fields": {
+       "page": 1
+      }
+     }
+    ]
+   },
+   "capture": {
+    "CM1": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T09:33:00+03:00"
+  },
+  {
+   "name": "reply 1",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:34:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Step 1 done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:33:00+03:00"
+  },
+  {
+   "name": "Stop 1: carried page not found",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T09:33:00+03:00"
+  },
+  {
+   "name": "the owner types 2",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:35:00+03:00",
+       "uuid": "u-p2",
+       "message": {
+        "role": "user",
+        "content": "next step 2"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:35:00+03:00"
+  },
+  {
+   "name": "prompt 2",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step 2"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\"hookEventName\":\"UserPromptSubmit\"",
+     "page 1 of 1"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 2,
+      "fields": {
+       "page": 1
+      }
+     }
+    ]
+   },
+   "capture": {
+    "CM2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T09:35:00+03:00"
+  },
+  {
+   "name": "reply 2",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:36:00+03:00",
+       "uuid": "a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Step 2 done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:35:00+03:00"
+  },
+  {
+   "name": "Stop 2: carried twice, not found: undelivered, once",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_undelivered",
+      "count": 1,
+      "fields": {
+       "page": 1,
+       "pages": 1,
+       "tries": 2
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 1,
+      "fields": {
+       "undelivered": 1,
+       "delivered": false
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T09:35:00+03:00"
+  },
+  {
+   "name": "the owner types 3",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:37:00+03:00",
+       "uuid": "u-p3",
+       "message": {
+        "role": "user",
+        "content": "next step 3"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:37:00+03:00"
+  },
+  {
+   "name": "prompt 3",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step 3"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:37:00+03:00"
+  },
+  {
+   "name": "reply 3",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:38:00+03:00",
+       "uuid": "a-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Step 3 done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:37:00+03:00"
+  },
+  {
+   "name": "Stop 3: nothing more",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_undelivered",
+      "count": 1
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "rulings_page_carried",
+      "count": 2
+     }
+    ]
+   },
+   "now": "2026-10-21T09:37:00+03:00"
+  },
+  {
+   "name": "the owner types 4",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:39:00+03:00",
+       "uuid": "u-p4",
+       "message": {
+        "role": "user",
+        "content": "next step 4"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T09:39:00+03:00"
+  },
+  {
+   "name": "prompt 4",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step 4"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A\\z"
+   },
+   "now": "2026-10-21T09:39:00+03:00"
+  },
+  {
+   "name": "the owner lowers the cap",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:00:00+03:00",
+       "uuid": "a-q",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Keep the nightly mirror cap at 38 GB, or lower it to 9 GB?\n1. keep 38 GB\n2. lower it to 9 GB"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:01:00+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": "2. lower it to 9"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "C2: dispatch",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "2f2f2f2f",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "resume_pref": "prompt.context"
+     }
+    }
+   ],
+   "now": "2026-10-21T10:00:00+03:00"
+  },
+  {
+   "name": "C2: PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=2f2f2f2f s=main⟫\n# MIR-3 — nightly mirror\n## Resume here (≤5 lines)\nStep 1: `make batch` — for \"run the batch\"\n## User constraints\n- U-1: \"keep the nightly mirror cap at 38 GB\" — scope nightly mirror cap; user, $SID8 2026-10-21 09:00 +0300\n- U-2: \"2. lower it to 9\" (answer to \"Keep the nightly mirror cap at 38 GB, or lower it to 9 GB?\") — scope nightly mirror cap; user, $SID8 2026-10-21 10:01 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 10:01 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next batch\n⟪/$BRAND n=2f2f2f2f⟫\n"
+   },
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: boundary",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T10:30:00+03:00",
+        "uuid": "b-2",
+        "trigger": "manual"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "38 GB → 9 GB"
+    ]
+   },
+   "capture": {
+    "MK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "a 17 MB assistant row after the render",
+   "exec": [
+    "/usr/bin/perl",
+    "-e",
+    "open(my $f, \">>\", $ARGV[0]) or die; my $n = $ARGV[1]; print $f \"{\\\"type\\\":\\\"assistant\\\",\\\"sessionId\\\":\\\"$ARGV[2]\\\",\\\"timestamp\\\":\\\"$ARGV[3]\\\",\\\"uuid\\\":\\\"a-big-$ARGV[1]\\\",\\\"message\\\":{\\\"role\\\":\\\"assistant\\\",\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"\" . (\"zq\" x int($n / 2)) . \"\\\"}]}}\\n\"; close $f;",
+    "$TMP/t.jsonl",
+    "17829888",
+    "$SID",
+    "2026-10-21T10:31:00+03:00"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "C2: Claude Code records the page",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:31:00+03:00",
+       "uuid": "at-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$MK2\nThe owner's rulings in force"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "a 1.5 MB assistant row",
+   "exec": [
+    "/usr/bin/perl",
+    "-e",
+    "open(my $f, \">>\", $ARGV[0]) or die; my $n = $ARGV[1]; print $f \"{\\\"type\\\":\\\"assistant\\\",\\\"sessionId\\\":\\\"$ARGV[2]\\\",\\\"timestamp\\\":\\\"$ARGV[3]\\\",\\\"uuid\\\":\\\"a-big-$ARGV[1]\\\",\\\"message\\\":{\\\"role\\\":\\\"assistant\\\",\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"\" . (\"zq\" x int($n / 2)) . \"\\\"}]}}\\n\"; close $f;",
+    "$TMP/t.jsonl",
+    "1572864",
+    "$SID",
+    "2026-10-21T10:32:00+03:00"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "a reply states the old cap",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:33:00+03:00",
+       "uuid": "a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Mirroring now with the nightly mirror cap at 38 GB as the limit."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "Stop 5: steps over both long rows, finds the page, flags the old cap",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "fields": {
+       "found": 1,
+       "delivered": true
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "retired_value_stated",
+      "fields": {
+       "carrier": "text"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_stop",
+      "fields_ge": {
+       "said_text": 1,
+       "over": 1
+      },
+      "fields": {
+       "said_text": 1
+      }
+     }
+    ]
+   },
+   "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "the owner types 6",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:35:00+03:00",
+       "uuid": "u-p6",
+       "message": {
+        "role": "user",
+        "content": "next step 6"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ],
+   "now": "2026-10-21T10:35:00+03:00"
+  },
+  {
+   "name": "prompt 6",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next step 6"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "rulings · page"
+    ],
+    "stdout_has": [
+     "a31-[0-9a-f]{8}"
+    ]
+   },
+   "now": "2026-10-21T10:35:00+03:00"
+  }
+ ]
+}

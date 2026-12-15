@@ -1,0 +1,35 @@
+{
+ "id": "RP-43a",
+ "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: the deadline sweep (the verdict's dl8.pl, invented text): the count of a 2 MB owner paste under rulingspages::deadline at 2 to 40 ms is a miss every time, never a finished count that skipped a ruling.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "the sweep: no deadline counts 3; every deadline from 2 to 40 ms is a miss",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/dl9.pl",
+    "$PLUGIN/helper/lib",
+    "$TMP",
+    "2",
+    "2",
+    "5",
+    "10",
+    "20",
+    "40"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^NODEADLINE count=3 read=1 pending=09:00,09:01,09:02 ",
+     "^ms=2 +ABANDONED err=deadline ",
+     "^ms=40 +ABANDONED err=deadline "
+    ],
+    "stdout_lacks": [
+     "FINISHED",
+     "LATE"
+    ]
+   }
+  }
+ ]
+}

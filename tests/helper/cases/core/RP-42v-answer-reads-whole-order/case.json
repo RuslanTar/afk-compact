@@ -1,0 +1,1505 @@
+{
+ "id": "RP-42v",
+ "note": "Invented wording. Verdict 8 rule 3 (P2, P5): an answer is a one-time approval only when the order it answers is seen whole and is a listed one-time form. A turn that asks nothing (an order stated with no question mark, a report, no turn at all) reads as standing; the question reader reads every assistant row with text back to the owner's previous input (a tool call alone holds nothing to read) and a turn it had to cut reads as standing; an ask that names no act of its own reads the turn's text before it, a dialog's too, and with nothing before it reads as standing. Filed, such an answer prints in full as a ruling; unfiled, it counts. Controls: one-time asks, standing asks, near plans. This case: XC3 a plan, 35 tool calls, Proceed?, yes unfiled: counted.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/2026-10-21_10-30-00_11111111_mill1.md",
+     "content": "---\nkind: handoff\nwriter: handoff\nnonce: 11111111\ndate: 2026-10-21T10:30:00+03:00\nsession_id: $SID\nactor: main\n---\n⟪$BRAND v1 n=11111111 s=main⟫\n# ML-1 — mill work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 30 GB free on the sorrel disk\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the plover notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the tansy mirror at 14 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the hornbeam logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=11111111⟫\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-1-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the sorrel disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-1-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-1-3",
+       "message": {
+        "role": "user",
+        "content": "write the plover notes in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-1-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-1-5",
+       "message": {
+        "role": "user",
+        "content": "cap the tansy mirror at 14 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-1-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-1-7",
+       "message": {
+        "role": "user",
+        "content": "never purge the hornbeam logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-1-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:40:00+03:00",
+       "uuid": "a-1-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Here is the plan: rebase the quince branch before each push, for every push from now on."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q00",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-0"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-10",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q00",
+          "content": "quince-0.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-11",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q01",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-1"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-12",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q01",
+          "content": "quince-1.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-13",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q02",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-2"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-14",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q02",
+          "content": "quince-2.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-15",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q03",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-3"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-16",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q03",
+          "content": "quince-3.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-17",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q04",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-4"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-18",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q04",
+          "content": "quince-4.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-19",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q05",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-5"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-20",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q05",
+          "content": "quince-5.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-21",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q06",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-6"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-22",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q06",
+          "content": "quince-6.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-23",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q07",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-7"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-24",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q07",
+          "content": "quince-7.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-25",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q08",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-8"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-26",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q08",
+          "content": "quince-8.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-27",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q09",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-9"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-28",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q09",
+          "content": "quince-9.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:41:00+03:00",
+       "uuid": "u-1-29",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q10",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-10"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-30",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q10",
+          "content": "quince-10.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-31",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q11",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-11"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-32",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q11",
+          "content": "quince-11.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-33",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q12",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-12"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-34",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q12",
+          "content": "quince-12.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-35",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q13",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-13"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-36",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q13",
+          "content": "quince-13.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-37",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q14",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-14"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-38",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q14",
+          "content": "quince-14.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-39",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q15",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-15"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-40",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q15",
+          "content": "quince-15.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-41",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q16",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-16"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-42",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q16",
+          "content": "quince-16.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-43",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q17",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-17"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-44",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q17",
+          "content": "quince-17.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-45",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q18",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-18"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-46",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q18",
+          "content": "quince-18.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-47",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q19",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-19"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-48",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q19",
+          "content": "quince-19.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:42:00+03:00",
+       "uuid": "u-1-49",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q20",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-20"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-50",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q20",
+          "content": "quince-20.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-51",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q21",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-21"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-52",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q21",
+          "content": "quince-21.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-53",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q22",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-22"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-54",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q22",
+          "content": "quince-22.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-55",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q23",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-23"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-56",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q23",
+          "content": "quince-23.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-57",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q24",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-24"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-58",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q24",
+          "content": "quince-24.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-59",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q25",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-25"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-60",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q25",
+          "content": "quince-25.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-61",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q26",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-26"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-62",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q26",
+          "content": "quince-26.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-63",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q27",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-27"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-64",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q27",
+          "content": "quince-27.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-65",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q28",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-28"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-66",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q28",
+          "content": "quince-28.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-67",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q29",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-29"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-68",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q29",
+          "content": "quince-29.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:43:00+03:00",
+       "uuid": "u-1-69",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q30",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-30"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-70",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q30",
+          "content": "quince-30.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-71",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q31",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-31"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-72",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q31",
+          "content": "quince-31.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-73",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q32",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-32"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-74",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q32",
+          "content": "quince-32.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-75",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q33",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-33"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-76",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q33",
+          "content": "quince-33.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-77",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_q34",
+          "name": "Bash",
+          "input": {
+           "command": "ls quince-34"
+          }
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-78",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_q34",
+          "content": "quince-34.txt",
+          "is_error": false
+         }
+        ]
+       },
+       "timestamp": "2026-10-21T10:44:00+03:00",
+       "uuid": "u-1-79",
+       "sessionId": "$SID"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:50:00+03:00",
+       "uuid": "a-1-80",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Proceed?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T10:51:00+03:00",
+       "uuid": "u-1-81",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PostCompact counts 1 unfiled owner input",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "This session continued the basalt work.\n⟪$BRAND v1 n=7c7c7c7c s=main⟫\n# BS-1 — basalt work\n## Resume here (≤5 lines)\nStep 1: `make mill` — for \"run the mill\"\n## User constraints\n- U-1: \"keep 30 GB free on the sorrel disk\" — user, 11111111 2026-10-21 09:40 +0300\n- U-2: \"write the plover notes in plain English\" — user, 11111111 2026-10-21 09:45 +0300\n- U-3: \"cap the tansy mirror at 14 GB\" — user, 11111111 2026-10-21 09:50 +0300\n- U-4: \"never purge the hornbeam logs\" — user, 11111111 2026-10-21 09:55 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next mill batch\n⟪/$BRAND n=7c7c7c7c⟫\n"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "health_compaction",
+      "count": 1,
+      "fields": {
+       "unfiled": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the quote check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "XC3 a plan, 35 tool calls, Proceed?, yes unfiled: counted",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--page",
+    "1",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  }
+ ]
+}
