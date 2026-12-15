@@ -562,12 +562,14 @@ $ANSWER{bd2_pins} = sub {
 
 # ---- detect_tsv: detect::summary(text, ctx) per row of each table a case names; ctx is what the
 # builtin derives from the row's dispatch and proof columns, trailers the copy_trailers.json
-# beside the table. `normalized` is the body with the brand written back as {{plugin}}.
+# beside the table. `normalized` is the body with the brand written back as {{plugin}}. A table two
+# cases name (MK-01's two cases and summaries/scopeless) gives its lines once, from the first case.
 $GEN{detect_tsv} = sub {
-    my @cases;
+    my (@cases, %seen);
     for my $s (lib_steps('detect_tsv')) {
         my $a = $s->{step}{args};
         my $tsv = src_file($a->{tsv}, $s->{dir});
+        next if $seen{$tsv}++;
         my $dir = $a->{dir} ? src_file($a->{dir}, $s->{dir}) : util::dirname($tsv);
         my @trailers;
         if (-f "$dir/copy_trailers.json") {
@@ -1187,11 +1189,12 @@ $COUNT{bd2_pins} = sub {
     return map { my $s = $_; map { ["entry $_->{id}", "entry:$_->{id}"] } @{ $k->{entries} || [] } } cnt_steps('bd2_pins');
 };
 
-# run.pl: every row of the table that is not blank or a comment
+# run.pl: every row of the table that is not blank or a comment (a table two cases name, once)
 $COUNT{detect_tsv} = sub {
-    my @c;
+    my (@c, %seen);
     for my $s (cnt_steps('detect_tsv')) {
         my $tsv = cnt_src($s->{args}{tsv}, $s->{cdir});
+        next if $seen{$tsv}++;
         my @rows = split /\n/, util::read_file($tsv) // fail("cannot read $tsv");
         my @cols = split /\t/, shift @rows;
         my ($fc) = grep { $cols[$_] eq 'file' } 0 .. $#cols;

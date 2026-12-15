@@ -130,8 +130,11 @@ class Branch(unittest.TestCase):
         # 1199 with AT-RN-10's _rn10/d; 1230 with AT-RN-13's case, its 27 inner cases and their three setups
         # files), secret_corpus 127 and
         # bd2 56 (0.1.12's path-shaped corpus entries, their fragments that name a local folder split off)
-        want = {"json_roundtrip": 1230, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
-                "detect_tsv": 88, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
+        # since the merge of 0.1.22: json_roundtrip 8834 (0.1.19 to 0.1.22's case.json files, the rulings
+        # suites most of them, and AT-RN-14's case and its six inner cases), detect_tsv 121 (MK-01's
+        # summaries/scopeless table, read once for its two cases)
+        want = {"json_roundtrip": 8834, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+                "detect_tsv": 121, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
         for b, n in want.items():
@@ -190,7 +193,9 @@ class Branch(unittest.TestCase):
                     "tools/lib/test_launcher_cases.py": "code",
                     "tools/lib/isolate.py": "code: the settings read as jsonc reads it (a lone surrogate as U+FFFD)",
                     "tools/lib/test_isolate.py": "code: its twin tests",
-                    "plugin/tests/unit/question.test.ts": "code: the release's mod unit test (0.1.11 merge)"}
+                    "plugin/tests/unit/question.test.ts": "code: the release's mod unit test (0.1.11 merge)",
+                    "plugin/tests/unit/_gen/corpus.gen.ts": "generated: tools/fixtures-gen --check (0.1.19's scopeless "
+                                                            "summaries: an s= value as an escaped surrogate pair)"}
 
     def test_escape_text_stays_ascii(self):
         """ROOT 40's guard: escape text (lone surrogates above all) stays ASCII escape text. A tool
