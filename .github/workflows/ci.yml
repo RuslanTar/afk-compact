@@ -122,7 +122,8 @@ jobs:
   helper:
     name: helper, watcher and launcher cases (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The rulings cases (0.1.20) took the job past 60 minutes; it was cancelled before finishing.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
