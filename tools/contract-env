@@ -115,9 +115,16 @@ Checked:
     body does not start with a parameter or `#` or `!` (bash 5.3's `${ cmd; }`, zsh's `${(e)x}`),
     a backslash-newline but between words after a blank (the shells join `$\`, newline, `{x}`
     into `${x}`), a here-document's delimiter spelled otherwise than one single-quoted name or a
-    plain word (`\\E` is `\E` to sh), and inside a `$(...)` a here-document, a comment or a
-    `case` (bash 3.2, /bin/sh on macOS, ends the substitution at a `)` in a here-document's body,
-    a pattern or a comment whose `#` follows an operator);
+    plain word (`\\E` is `\E` to sh), inside a `$(...)` a here-document, a comment, a `case`, a
+    backslash before a blank or a `#` after a blank (bash 3.2, /bin/sh on macOS, ends the
+    substitution at a `)` in a here-document's body, a pattern or a comment, whose `#` it takes
+    after an operator and after an escaped blank too, `$(echo a\ # )`), a `!` but the launcher's
+    forms (a word `!` or `!=` before a blank, `[!` in a bracket expression closed on its line, `$!`
+    at a line's end: bash's history expansion, which SHELLOPTS=history:histexpand turns on,
+    rewrites `"!!:1"` into the line before's word 1, and bash 3.2 fails on `$!;`) and `?(`, `*(`,
+    `+(`, `@(` or `!(` (extglob, which BASHOPTS=extglob turns on in bash 4.1 and later, reads a
+    pattern up to its `)`); ShLex takes `do` right after `for name` for the reserved word, as sh
+    does (`for name do ...; done` loops over "$@");
     no `&&`, `||`, `|`, `!` or backslash before it, no compound command, group,
     subshell, quote or here-document around it), outside the test-build blocks, before every read;
     one `store_test=1`, a command of its own and the whole then-part of a top-level `if` whose
@@ -147,7 +154,11 @@ Checked:
     and in the built launcher, and in each single-quoted trap action: sh (/bin/sh), dash and bash
     --posix, each found here, take the text with -n (syntax only, nothing runs), and each bash that
     prints (sh_xprinters(): bash, and /bin/sh when it is a bash, as on macOS, whatever bash comes
-    first on PATH) prints it back as a function's body (declare -f, in its own layout), whose
+    first on PATH) prints it back as a function's body (declare -f, in its own layout), as it
+    reads it by default and, where it can (sh_xmodes()), with extglob and with history expansion
+    (the reading modes the environment can turn on; with history expansion each such bash also
+    reads the text at the top level with -n and SHELLOPTS=history:histexpand, and a line it
+    expands or an event it cannot find shows on its stderr), and each print's
     reading by ShLex must give the same simple commands (each word as written, with the expansions
     ShLex finds in it in their order; a command substitution's text left out and its commands
     compared one by one) and here-document bodies as ShLex's reading of the text. So a text that
@@ -157,9 +168,10 @@ Checked:
     a text already laid out as bash prints it reads the same twice; those places are held by
     ShLex's own refusals above (the quoting and expansions it does not follow, a backslash-newline
     but between words after a blank, a here-document's delimiter spelled otherwise than `'NAME'`,
-    and inside a `$(...)` a here-document, a comment or a `case`, where bash 3.2 ends the
-    substitution at a `)`). A shell not found here is skipped, and the summary line names the
-    shells read, the bashes whose prints were compared (version and path), and those skipped;
+    and inside a `$(...)` a here-document, a comment, a `case` or a backslash before a blank, where
+    bash 3.2 ends the substitution at a `)`). A shell not found here is skipped, and the summary
+    line names the shells read, the bashes whose prints were compared (version, path and the
+    modes besides the default), and those skipped;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -1626,11 +1638,17 @@ class ShLex:
     words after a blank (the shells join the lines before they read the text, so `$\\`, newline,
     `{x}` is `${x}` to them, while this reader read on from the backslash); a here-document's
     delimiter spelled otherwise than one single-quoted name or a plain word (the shells take it
-    after their quote removal: `\\\\E` is `\\E`); and inside a `$(...)` a here-document, a comment
+    after their quote removal: `\\\\E` is `\\E`); inside a `$(...)` a here-document, a comment
     or a `case` (bash 3.2, /bin/sh on macOS, finds the substitution's end by counting
     parentheses, so a `)` in a here-document's body or a pattern ends it there, and one in a
-    comment whose `#` follows an operator, `$(:;# )`)), ends the reading with `errors` [(line,
-    what)], so a check built on it fails closed.
+    comment whose `#` follows an operator, `$(:;# )`), and a backslash before a blank or a `#`
+    after a blank (bash 3.2 takes the `#` in `$(echo a\\ # )` for a comment too); a `!` but the
+    launcher's forms (bang(): bash's history expansion, which SHELLOPTS=history:histexpand turns
+    on from the environment, rewrites a line before it is parsed, `"!!:1"` the line before's
+    word 1); a `?(`, `*(`, `+(`, `@(` or `!(` (extglob, which BASHOPTS turns on, reads a pattern
+    up to its `)`, `!(: # )`, where sh reads `!` and a subshell)), ends the reading with `errors`
+    [(line, what)], so a check built on it fails closed. `for name do`: the `do` right after the
+    name is the reserved word (the loop runs over "$@").
     What sh_constructs() reads: `cmds`, each simple command as {kind, words [(offset, text as
     written)], sub}: kind "cmd" (its words, assignments and command name first, its redirections
     left out), "for" (`for`, its name and list) or "func" (a function definition: its name); sub is
@@ -1638,7 +1656,8 @@ class ShLex:
     `ariths` and `params`, the (start, end) offsets of each `$((...))` and `${...}`; `dparen`, `$[`
     in `legacy` and `heredocs` [(offset, delimiter as written)]. What sh_xcheck() reads too:
     `subs`, the (start, end) offsets of each `$(...)`, and `bodies_read` [(delimiter as written,
-    body)]."""
+    body)]. printed: the text is bash's print of the launcher (sh_xcheck), which ends a command
+    with `;`, so `$!;` stands for the launcher's `$!` at a line's end."""
 
     OPS = ("<<-", "&&", "||", ";;", "<<", ">>", "<&", ">&", "<>", ">|", ";", "&", "|", "(", ")", "<", ">")
     REDIRS = ("<", ">", ">>", "<&", ">&", "<>", ">|")
@@ -1647,8 +1666,8 @@ class ShLex:
     INNER = {"then": "if", "elif": "if", "else": "if", "do": "loop"}
     WORD_END = " \t\n;&|<>()"
 
-    def __init__(self, lines):
-        self.t = "\n".join(lines) + "\n"
+    def __init__(self, lines, printed=False):
+        self.t, self.printed = "\n".join(lines) + "\n", printed
         self.nls = [i for i, ch in enumerate(self.t) if ch == "\n"]
         self.starts = {1: ("code", (), False)}
         self.comments, self.quoted, self.errors, self.pending = [], [], [], []
@@ -1687,6 +1706,37 @@ class ShLex:
         """The backslash at p ends its line: taken only between words (between) after a blank."""
         if not (between and p > 0 and self.t[p - 1] in " \t"):
             self.refuse(p, self.BSNL)
+
+    COMSUB_BLANK = ("a backslash before a blank or a `#` after a blank in a word inside a `$(...)` (bash 3.2, /bin/sh "
+                    "on macOS, takes a `#` after a blank for a comment, escaped blank or not, so `$(echo a\\ # )` ends "
+                    "at a later `)`; the launcher uses neither)")
+    BANG = ("a `!` other than the launcher's forms (a word `!` or `!=` before a blank, `[!` in a bracket expression "
+            "closed on its line, `$!` at a line's end): bash's history expansion, which SHELLOPTS=history:histexpand "
+            "in the environment turns on, rewrites the line before it is parsed (`\"!!:1\"` is the line before's word "
+            "1) and bash 3.2 fails on `$!;`; under extglob `!(` opens a pattern")
+    EXTGLOB = ("a `?(`, `*(`, `+(`, `@(` or `!(` (bash's extglob, which BASHOPTS=extglob in the environment turns on, "
+               "reads a pattern up to its `)`, where sh reads a word and a `(`; the launcher uses none)")
+    BRACKET = re.compile(r"[^\]\n]*\]")
+
+    def bang(self, p, s, where):
+        """The `!` at p, outside single quotes, here-document bodies and comments (which history
+        expansion leaves alone): only the launcher's forms, which bash's history expansion leaves as
+        they are in bash 3.2 and 5.2 and extglob does not read: in a word that starts at s (where "word"), the word `!` or `!=`
+        before a blank (a pipeline's negation, test's operators), `[!` in a bracket expression
+        closed on its line (a case pattern), `$!` at a line's end (in bash's print, `$!;`); in a
+        `${...}` (where "${"), `[!` likewise (`${x%%[!0-9.]*}`). Anywhere else (double quotes,
+        backquotes, `$((...))`, `${!x}`, `$!;`) it is refused: bash 3.2 reads `$!` before anything
+        but a line's end as a history event."""
+        t = self.t
+        if where == "word" and p == s and (t[p + 1:p + 2] in (" ", "\t") or
+                                           (t[p + 1:p + 2] == "=" and t[p + 2:p + 3] in (" ", "\t"))):
+            return
+        if where in ("word", "${") and p > 0 and t[p - 1] == "[" and self.BRACKET.match(t, p + 1):
+            return
+        if where == "word" and p > 0 and t[p - 1] == "$" and (t[p + 1:p + 2] == "\n" or
+                                                             (self.printed and t[p + 1:p + 3] == ";\n")):
+            return
+        self.refuse(p, self.BANG)
 
     def param_quote(self, p, c, in_dq, pat):
         """The quote character or backslash c at p inside a `${...}`: only the launcher's forms,
@@ -1729,6 +1779,10 @@ class ShLex:
                 self.bsnl(p, False)
             if where == "${" and c in "'\"`\\":
                 self.param_quote(p, c, in_dq, pat)
+            if c == "!":
+                self.bang(p, None, "${" if where == "${" and not in_dq else "quoted")
+            elif c == "(" and where == "${" and not in_dq and t[p - 1] in "?*+@!":
+                self.refuse(p, self.EXTGLOB)
             if c == "\\":
                 p += 2
             elif where == "`":
@@ -1795,6 +1849,9 @@ class ShLex:
             if c in "()":
                 depth += 1 if c == "(" else -1
                 p += 1
+            elif c == "!":
+                self.bang(p, None, "$((")
+                p += 1
             elif c == "$":
                 p = self.dollar(p, False)
             elif c == '"':
@@ -1811,15 +1868,23 @@ class ShLex:
                 p += 2 if c == "\\" else 1
         raise ShLexError(s, "a `$((` that is not closed")
 
-    def word(self, p):
-        """The word at p: (the offset after it, its text as written)."""
+    def word(self, p, sub=False):
+        """The word at p: (the offset after it, its text as written); sub: in a `$(...)`'s code."""
         s, t = p, self.t
         while p < len(t) and t[p] not in self.WORD_END:
             c = t[p]
             if c == "\\":
                 if t[p + 1:p + 2] == "\n":
                     self.bsnl(p, False)
+                elif sub and t[p + 1:p + 2] in (" ", "\t"):
+                    self.refuse(p, self.COMSUB_BLANK)
                 p += 2
+            elif c == "!":
+                self.bang(p, s, "word")
+                p += 1
+            elif c == "#" and sub and t[p - 1] in " \t\n":
+                self.refuse(p, self.COMSUB_BLANK)
+                p += 1
             elif c == "'":
                 p = self.sq(p + 1)
             elif c == '"':
@@ -1925,6 +1990,8 @@ class ShLex:
                 elif op in self.REDIRS:
                     redir = True
                 elif op == "(":
+                    if p > 0 and t[p - 1] in "?*+@!":
+                        self.refuse(p, self.EXTGLOB)
                     if in_pat:
                         f[2] = False
                     elif fn:
@@ -1965,7 +2032,7 @@ class ShLex:
                 p += len(op)
                 continue
             p0 = p
-            p, w = self.word(p)
+            p, w = self.word(p, not top)
             if fnp:
                 raise ShLexError(p0, "a function's `(` without its `)`")
             if w.isdigit() and t[p:p + 1] in ("<", ">"):
@@ -1999,7 +2066,9 @@ class ShLex:
                 continue
             fn = False
             if not cmd:
-                if cur is not None:
+                if cur is not None and cur["kind"] == "for" and len(cur["words"]) == 2 and w == "do":
+                    cmd, cur = True, None   # `for name do`: the reserved word, no `in` list (over "$@")
+                elif cur is not None:
                     cur["words"].append((p0, w))
                 continue
             if w in self.OPEN:
@@ -2612,17 +2681,32 @@ def sh_test_flag(raw, rel=LAUNCHER):
 # not found here is skipped, and the summary says which. Each form tools/build makes is read (the
 # template's placeholders that stand for whole lines, `{{hook_watchdog}}` and `{{recorder}}`,
 # blanked), and each single-quoted trap action, which the shell reads as code when the trap runs.
+# Each bash prints the text as it reads it by default and, where it can (sh_xmodes), with extglob and
+# with history expansion, the two reading modes the environment can turn on (BASHOPTS=extglob,
+# SHELLOPTS=history:histexpand), so a text one of them reads otherwise shows in that print too; with
+# history expansion it also reads the text at the top level (-n, SHELLOPTS in the environment), as
+# the launcher runs, where it echoes a line it expanded on stderr.
 # What the comparison cannot see: a misreading inside text that bash prints as it read it. bash
 # prints a word's text, a here-document's body and (bash 3.2) a command substitution's text as
 # written, so ShLex reads them in its print as it read them in the text, and a text already laid out
 # as bash prints it reads the same twice. Those places are held by ShLex's refusals (the quoting and
-# expansions it does not follow, a here-document's delimiter spelled otherwise than `'NAME'`, and
-# inside a `$(...)` a here-document, a comment or a `case`), and by the launcher's bytes (sh_bytes).
+# expansions it does not follow, a here-document's delimiter spelled otherwise than `'NAME'`, inside
+# a `$(...)` a here-document, a comment, a `case`, a backslash before a blank, and a `!` or an extglob
+# pattern but the launcher's forms), and by the launcher's bytes (sh_bytes).
 SH_XCHECK_SHELLS = ("sh", "dash", "bash")
 SH_XCHECK_FUNC = "__store_xcheck"
 SH_PLACEHOLDER_LINE = re.compile(r"\s*\{\{[a-z_]+\}\}\s*")
+# (name, options, the text's first line, the -c text that tells whether this bash has the mode).
+# History expansion is turned on by the text's first line: given on the command line (-o history
+# -H), bash 3.2 turns it off again in a shell that is not interactive. HISTFILE unset: no history
+# file is written.
+SH_XMODES = (("", [], "", None),
+             ("extglob", ["-O", "extglob"], "", "shopt -q extglob"),
+             ("history expansion", [], "unset HISTFILE; set -o history -H\n",
+              "set -o history -H && case $- in *H*) exit 0 ;; esac; exit 1"))
 _SH_FOUND = []
 _SH_BASH = {}
+_SH_MODES = {}
 
 
 def sh_xcheck_shells():
@@ -2668,14 +2752,30 @@ def sh_xprinters():
     return out
 
 
-def sh_xrun(argv, text, cwd=None):
+def sh_xmodes(path):
+    """The SH_XMODES the bash at path has, as (name, options, first line): the default reading
+    always, extglob and history expansion where its -c probe exits 0 with nothing on stderr (a bash
+    built without one refuses it). Read once per path."""
+    if path not in _SH_MODES:
+        out = []
+        for name, opts, first, probe in SH_XMODES:
+            if probe is not None:
+                rc, _, err = sh_xrun([path, "--posix"] + opts + ["-c", probe], "")
+                if rc != 0 or err.strip():
+                    continue
+            out.append((name, opts, first))
+        _SH_MODES[path] = out
+    return _SH_MODES[path]
+
+
+def sh_xrun(argv, text, cwd=None, more=None):
     """(exit code, stdout, stderr) of argv reading text on its stdin, in an empty folder (cwd, or
-    a new one) and an environment of PATH (that folder) and LC_ALL=C; (None, "", why) when it
-    cannot start or does not end in 60 s."""
+    a new one) and an environment of PATH (that folder), LC_ALL=C and `more`; (None, "", why) when
+    it cannot start or does not end in 60 s."""
     import subprocess, shutil, tempfile
     own = cwd is None
     cwd = cwd or tempfile.mkdtemp(prefix="contract-env-sh-")
-    env = {"PATH": cwd, "LC_ALL": "C"}
+    env = dict(more or {}, PATH=cwd, LC_ALL="C")
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
     try:
@@ -2729,9 +2829,12 @@ def sh_xword(lx, p0, w):
 def sh_xsig(lx):
     """What the cross-check compares of one reading: its simple commands [(kind, in a command
     substitution, its words (sh_xword)), offset] and its here-document bodies [(delimiter as
-    written, body)]."""
-    return ([((c["kind"], c["sub"], tuple(sh_xword(lx, p, w) for p, w in c["words"])), c["words"][0][0])
-             for c in lx.cmds], list(lx.bodies_read))
+    written, body)]. A `for name` with no `in` list (`for name do`, `for name; do`) is compared as
+    `for name in "$@"`, which it means and which bash prints."""
+    def words(c):
+        ws = tuple(sh_xword(lx, p, w) for p, w in c["words"])
+        return ws + (("in", ()), ('"$@"', ())) if c["kind"] == "for" and len(ws) == 2 else ws
+    return ([((c["kind"], c["sub"], words(c)), c["words"][0][0]) for c in lx.cmds], list(lx.bodies_read))
 
 
 def sh_xshow(cmd, other=None):
@@ -2769,21 +2872,23 @@ def sh_xcheck_text(lines, where, rel, what, cwd):
     if not printers or out or lx.errors:
         return out      # ShLex's own errors are TESTFLAG problems (sh_test_flag)
     (a, ha), prints = sh_xsig(lx), set()
-    for path, _ in printers:
-        rc, so, err = sh_xrun([path, "--posix"], "{0}() {{\n{1}}}\ndeclare -f {0}\n".format(SH_XCHECK_FUNC, text),
-                              cwd)
-        if so in prints:
-            continue    # the same print as a bash before it
-        prints.add(so)
+    for path, mode, opts, first in [(p, m, o, f) for p, _ in printers for m, o, f in sh_xmodes(p)]:
+        rc, so, err = sh_xrun([path, "--posix"] + opts,
+                              first + "{0}() {{\n{1}}}\ndeclare -f {0}\n".format(SH_XCHECK_FUNC, text), cwd)
+        failed = rc != 0 or bool(err.strip())
+        if (so, failed) in prints:
+            continue    # the same print as one before it (another bash, another mode)
+        prints.add((so, failed))
+        path = path + (" with " + mode if mode else "")
         head, tail = "{} () \n{{ \n".format(SH_XCHECK_FUNC), "\n}\n"
-        if rc != 0 or err.strip() or not so.startswith(head) or not so.endswith(tail):
+        if failed or not so.startswith(head) or not so.endswith(tail):
             out.append("XCHECK {}: bash ({}) cannot print {} back as a function's body ({})".format(
                 rel, path, what, (err.strip().split("\n") or [""])[0][:200] or "exit {}, {} bytes".format(rc, len(so))))
             continue
         body = so[len(head):len(so) - len(tail)]
         # bash 3.2 prints a function inside a function as `function name () `; ShLex reads `name () `
         body = re.sub(r"(?m)^([ \t]*)function ([^\s()]+) \(\) $", r"\1\2 () ", body)
-        px = ShLex(body.split("\n"))
+        px = ShLex(body.split("\n"), printed=True)
         if px.errors:
             k, why = px.errors[0]
             out.append("XCHECK {}: ShLex cannot read the print of {} by bash ({}) ({} at line {} of the print): "
@@ -2806,6 +2911,18 @@ def sh_xcheck_text(lines, where, rel, what, cwd):
                                                      if i < len(ha) else "none",
                                                      "`<<{}` ({} lines)".format(hb[i][0], hb[i][1].count("\n") + 1)
                                                      if i < len(hb) else "none"))
+    # history expansion as the launcher meets it: each line at the top level, the mode imported
+    # from the environment (bash 5.2 leaves a `"!!:1"` alone inside the function the prints
+    # above define, and expands it at the top level); bash echoes a line it expanded on stderr, and
+    # says so there when an event fails (--posix refuses SHELLOPTS from the environment)
+    for path, _ in sh_xprinters():
+        if any(m == "history expansion" for m, _, _ in sh_xmodes(path)):
+            rc, _, err = sh_xrun([path, "-n"], text, cwd, {"SHELLOPTS": "history:histexpand"})
+            if rc != 0 or err.strip():
+                why = (err.strip().split("\n") or [""])[0] or "exit {}".format(rc)
+                out.append("XCHECK {}: `{} -n` with history expansion (SHELLOPTS=history:histexpand) reads {} "
+                           "otherwise than as written ({}): ShLex and bash read the text differently".format(
+                               rel, path, what, why[:200]))
     return out
 
 
@@ -2894,7 +3011,7 @@ def sh_xsame(name):
 
 def sh_xcheck_note():
     """The summary's words on the cross-check: the shells it ran, the bashes whose prints it
-    compared (sh_xprinters) and the shells not found here."""
+    compared (sh_xprinters) and in which reading modes (sh_xmodes), and the shells not found here."""
     found, _ = sh_xcheck_shells()
     # a name not in found: not here, or the same file as one before it (sh as a link to dash)
     same = {n for n in SH_XCHECK_SHELLS if n not in found and sh_xsame(n)}
@@ -2903,7 +3020,12 @@ def sh_xcheck_note():
     miss = [n for n in SH_XCHECK_SHELLS if n not in found and n not in same]
     s = "shell cross-check: -n under {}".format(", ".join(have) or "no shell")
     printers = sh_xprinters()
-    s += ", prints compared: {}".format(", ".join("bash {} at {}".format(v or "(version unknown)", p)
+
+    def modes(p):
+        extra = [m for m, _, _ in sh_xmodes(p) if m]
+        return " (also with {})".format(" and ".join(extra)) if extra else " (without extglob or history expansion)"
+
+    s += ", prints compared: {}".format(", ".join("bash {} at {}{}".format(v or "(version unknown)", p, modes(p))
                                                   for p, v in printers)) if printers else \
         ", no shell's print compared (no bash)"
     return s + ("; not found here, skipped: " + ", ".join(miss) if miss else "")
