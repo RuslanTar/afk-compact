@@ -1268,8 +1268,8 @@ class TestCheck(unittest.TestCase):
 
     def test_own_start_parent_env(self):
         """run-own-start-args' helper runs with the check's own NoDefaultCurrentDirectoryInExePath=0,
-        whatever the caller's: a Claude Code session sets 1, which the unix child of std's start
-        inherits, so the line failed there (the first review). Under unix rules that child keeps the
+        whatever the caller's: the agent's session the plugin runs in sets 1, which the unix child of
+        std's start inherits, so the line failed there (the first review). Under unix rules that child keeps the
         parent's entries and the want holds the check's 0; under Windows rules a caller's entry in
         any spelling gives way, and the want holds the 1 W-PROC-4 sets"""
         caller = {"PATH": "p", NTC.NO_CWD_EXE: "1"}
@@ -1414,11 +1414,14 @@ class TestCheck(unittest.TestCase):
         # a line of text is split at "\n" (and its "\r" taken off), never at another line break
         self.assertEqual(NTC.batch_percent_out("literal\r\n\"/a\x85b\u2028c\"\r\n"), ["literal", "/a\x85b\u2028c"])
 
+    @unittest.skipIf(os.name == "nt", "pwd, the password database, is unix-only")
     def test_home_env_without_a_passwd_entry(self):
         """A review: the unix home probe asked pwd.getpwuid() for the account's home, which raises
         KeyError for a uid with no passwd entry (a container's), so home-env died where the helper
         answers empty (std's home_dir finds none; native/src/plat/fs.rs home). The account's home is
-        empty then, and home-env expects the helper's empty answer for an unset HOME."""
+        empty then, and home-env expects the helper's empty answer for an unset HOME. Where there is
+        an entry, its home (a lookup that answers, mocked too: this test runs under a uid with no
+        entry as well)."""
         d = tempfile.mkdtemp(prefix="ntc-home-")
         self.addCleanup(shutil.rmtree, d, True)
         ctx = NTC.Ctx(d, "")
@@ -1436,8 +1439,10 @@ class TestCheck(unittest.TestCase):
             answers["unset"] = "/nowhere"
             with self.assertRaisesRegex(NTC.Fail, r"HOME None: '/nowhere', want ''"):
                 NTC.l_home_env(h, ctx)
-        import pwd
-        self.assertEqual(NTC.account_home(), pwd.getpwuid(os.getuid()).pw_dir)
+        acct = os.path.join(d, "acct")
+        with mock.patch("pwd.getpwuid", return_value=mock.Mock(pw_dir=acct)) as found:
+            self.assertEqual(NTC.account_home(), acct)
+        found.assert_called_once_with(os.getuid())
 
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:

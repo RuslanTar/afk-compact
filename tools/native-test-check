@@ -1201,8 +1201,8 @@ OWN_ARGS = ["", "a b", "\t", 'q"t', 'b\\"q', "tail\\", "two\\\\", " lead", "trai
 # its environment: names the helper running util::run has (OWN_PARENT, own_parent_env), and
 # util::run's env changes (OWN_CHANGES): a case variant of a name the parent has (set), one of
 # another (unset), a new name. The parent's NoDefaultCurrentDirectoryInExePath=0 is the check's own
-# too (a caller's, 1 in a Claude Code session, would reach a unix child): a unix child keeps it, a
-# Windows child gets 1 (W-PROC-4)
+# too (a caller's, 1 in the agent's session the plugin runs in, would reach a unix child): a unix
+# child keeps it, a Windows child gets 1 (W-PROC-4)
 OWN_PARENT = {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone", NO_CWD_EXE: "0"}
 OWN_CHANGES = {"afk_own_start_x": "child", "afk_own_start_gone": None, "AFK_OWN_START_NEW": "new"}
 
