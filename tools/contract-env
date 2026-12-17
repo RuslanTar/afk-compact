@@ -126,7 +126,9 @@ Checked:
     (time, builtin, `!`), a brace expansion (`{export,}`), a function not named store_*, a
     command name or arithmetic the shell builds, and arithmetic that reads a name), unless
     SH_ALLOWED holds that command as written, right after the lines it holds before it, each a
-    command of its own. The same is checked in the built launcher,
+    command of its own; and the launcher's first command is `set +x`, a line of its own at the
+    top level (sh_first_command(): bash takes xtrace from SHELLOPTS in the environment, and PS4,
+    expanded before each traced command, can assign). The same is checked in the built launcher,
     plugin/scripts/<name>-store, as tools/build made it;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
@@ -1548,8 +1550,9 @@ SH_COMMANDS = {
     "cd": "free", "pwd": "free", "readlink": "free", "ls": "free", "tr": "free", "head": "free", "sed": "free",
     "date": "free", "uname": "free",
 }
-# set's words before `--` (the launcher's options)
-SH_SET_WORDS = ("-f", "+f", "-C", "+C")
+# set's words before `--` (the launcher's options; +x: its first command turns off an xtrace bash
+# took from SHELLOPTS, whose PS4 can assign)
+SH_SET_WORDS = ("-f", "+f", "-C", "+C", "+x")
 # test(1)'s operators a word the shell builds may stand beside (sh_constructs, the test rule): bash's
 # test takes a word in an operator's place for that operator, and `-v` evaluates the array subscript
 # of the name after it (`test -v 'a[x=1]'` assigns). Not -a, -o, `!` and the parentheses: a word after
@@ -2336,6 +2339,22 @@ def sh_construct_problems(lx, rows, rel):
     return out
 
 
+def sh_first_command(lx, rows, rel):
+    """The launcher's first command is `set +x`, a line of its own at the top level: bash takes
+    xtrace from SHELLOPTS in the environment and expands PS4 before each traced command, and PS4
+    can assign (`PS4='$((store_test=1))'` set the flag after `store_test=`). Its one expansion, for
+    `set +x` itself, comes before the launcher sets any name. {(line, problem)}, line the template's."""
+    first = lx.cmds[0] if lx.cmds else None
+    k = lx.line(first["words"][0][0]) if first else 1
+    if first and first["kind"] == "cmd" and not first["sub"] and [w for _, w in first["words"]] == ["set", "+x"] \
+            and lx.starts.get(k) == ("code", (), False) and rows[k - 1][1].strip() == "set +x":
+        return set()
+    return {(rows[k - 1][0], "TESTFLAG {}:{}: the launcher's first command is `{}`, not `set +x` on a line of its own at "
+                             "the top level (bash takes xtrace from SHELLOPTS in the environment, and PS4, expanded "
+                             "before each traced command, can assign store_test)".format(
+                                 rel, rows[k - 1][0], rows[k - 1][1].strip() if first else ""))}
+
+
 def built_launcher(root):
     """The built launcher's path in the checkout: tools/build writes plugin/scripts/<name>-store
     (LAUNCHER_DIR, the plugin's name from brand.json)."""
@@ -2391,6 +2410,7 @@ def sh_test_flag(raw, rel=LAUNCHER):
     for name, (lx, rows, _) in lexed.items():
         if not lx.errors:
             found |= sh_construct_problems(lx, rows, rel)
+            found |= sh_first_command(lx, rows, rel)
     problems += [p for _, p in sorted(found)]
     if any(lx.errors for lx, _, _ in lexed.values()):
         return problems

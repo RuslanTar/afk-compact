@@ -692,7 +692,8 @@ class Planted(unittest.TestCase):
 
     # the comment line just above `store_test=`, the blank line after the marker check's `fi` and
     # the comment line after that: the cases below put shell text there (no line moves)
-    TF_ABOVE = "# turns no helper switch on. A shell whose test lacks -O reads no test stage.\nstore_test=\n"
+    TF_ABOVE = ("# stage. Out of scope, as PATH is: code bash runs from the environment (BASH_FUNC_x%%, BASH_ENV).\n"
+                "store_test=\n")
     TF_BELOW = "  store_test=1\nfi\n\n# store_bar <arg>...: status 0 for the status-line meter, `cache` with --bar\n"
 
     def init_line(self):
@@ -1328,14 +1329,35 @@ class ShimConstructs(unittest.TestCase):
             with self.subTest(text):
                 self.after_fi(text, r"`.*`: a command run through %s \(of these forms only `command -v <name>`" % pre)
         for text, what in (("set -k", r"`set` with `-k`"), ("set -o posix", r"`set` with `-o`"),
-                           ("set '-f'", r"`set` with `-f`"), ("unset -f store_bar", r"`unset` with an option"),
+                           ("set '-f'", r"`set` with `-f`"), ("set -x", r"`set` with `-x`"),
+                           ("unset -f store_bar", r"`unset` with an option"),
                            ('unset "$store_v"', r"`unset` with an option")):
             with self.subTest(text):
                 self.after_fi(text, r"`.*`: " + what)
         for text in ("command -v perl >/dev/null", 'command -v "$store_x" >/dev/null', "store_bar x", "set -- a b",
-                     "set -f", "unset STORE_X", "echo x", ": x"):
+                     "set -f", "set +x", "unset STORE_X", "echo x", ": x"):
             with self.subTest(text):
                 self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_tracing_goes_off_first(self):
+        """Round 4: with SHELLOPTS=xtrace and PS4='$((store_test=1))' in the environment, /bin/sh and
+        bash expanded PS4 before each traced command, after `store_test=` too, and turned test mode on
+        with no marker. The launcher's first command is `set +x`, a line of its own at the top level;
+        without it, after another command, or not on a line of its own, the check fails"""
+        first = "\nset +x\n"
+        self.assertIn(first, self.raw)
+        at = r"^TESTFLAG src/launcher\.tmpl:%d: the launcher's first command is `%s`, not `set \+x`"
+        k = self.raw.split("\n").index("set +x") + 1
+        nxt = self.raw.split("\n")[k]
+        self.assertTrue(nxt.startswith("# "), nxt)
+        native = self.raw.split("\n").index("store_native='{{native_subs}}'") + 1
+        for edits, line, text in (([(first, "\n\n")], native, re.escape("store_native='{{native_subs}}'")),
+                                  ([(first, "\n:\nset +x\n")], k, ":"),
+                                  ([(first, "\nset +x; :\n")], k, "set \\+x; :"),
+                                  ([(first, "\nif :; then set +x; fi\n")], k, "if :; then set \\+x; fi"),
+                                  ([(first, "\n: && set +x\n")], k, ": && set \\+x")):
+            with self.subTest(edits):
+                self.refused(edits, at % (line, text))
 
 
 class OtherEnvSpellings(unittest.TestCase):
