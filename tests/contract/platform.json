@@ -861,14 +861,18 @@
    "status": "probed",
    "waits_for": ["P-W4"],
    "tests": ["probe:P-W4"],
-   "today": "the tightest hooks are StopFailure and PermissionDenied (2 s) and SubagentStop (3 s); the others allow 5 s (PreCompact, SessionStart, SessionEnd), 8 s (Stop) and 15 s (PostCompact)",
+   "today": "the tightest hooks are StopFailure and PermissionDenied (2 s) and SubagentStop (3 s); the others allow 5 s (PreCompact, SessionStart and its three rulings page commands `hook SessionStart --page 1` to `--page 3`, which Claude Code runs beside it, UserPromptSubmit, SessionEnd), 8 s (Stop) and 15 s (PostCompact)",
    "src": [
     {
-     "at": "src/hooks.json:7,14,22,44,51,58,65,72",
+     "at": "src/hooks.json:7,14,22,28-30,37,44,51,58,65,72",
      "has": [
       "hook PreCompact\", \"timeout\": 5",
       "hook PostCompact\", \"timeout\": 15",
       "hook SessionStart\", \"timeout\": 5",
+      "hook SessionStart --page 1\", \"timeout\": 5",
+      "hook SessionStart --page 2\", \"timeout\": 5",
+      "hook SessionStart --page 3\", \"timeout\": 5",
+      "hook UserPromptSubmit\", \"timeout\": 5",
       "hook SessionEnd\", \"timeout\": 5",
       "hook Stop\", \"timeout\": 8",
       "hook SubagentStop\", \"timeout\": 3",
@@ -882,7 +886,7 @@
    "plan_test": null,
    "round": "RW",
    "origin": {
-    "today": "this file's, not the base text's: the base text gives no today line; all eight timeouts read from src/hooks.json",
+    "today": "this file's, not the base text's: the base text gives no today line; all twelve hook commands' timeouts (nine events; SessionStart has three --page commands beside its own, 0.1.20) read from src/hooks.json",
     "round": "this file's, not the base text's: the base text gives W-HOOK no rounds",
     "also": "this file's, not the base text's: entry 1 of 1, the start times (P-W4)"
    },

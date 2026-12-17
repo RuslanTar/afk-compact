@@ -241,7 +241,8 @@ launch_runtime its parent and ${XDG_CACHE_HOME:-$HOME/.cache}/<plugin>; plugin_d
 plugins/data folder that holds a well-formed CLAUDE_PLUGIN_DATA (cmd/hook.pl own_data_dir);
 inc_out is STORE_TEST_INC_OUT in test mode, perl_inc_out STORE_TEST_PERL_INC_OUT in test mode
 (both written by main.pl's END, in any call: a hook call whose event cli.json's hook verbs do not
-list, such as UserPromptSubmit, is the writer `hook <other event>`); legacy the old default roots of lib/paths.pm; a
+list, such as Notification, is the writer `hook <other event>`; UserPromptSubmit is a hook verb
+since 0.1.20); legacy the old default roots of lib/paths.pm; a
 handoff_root, log_dir or disposable_root value in a drive form (C:\x) is a root under MSYS or
 Cygwin perl only (STORE_TEST_OS), read as util::root_form reads it (drive_form); the others
 come from their flag or variable. The log folder also
@@ -328,9 +329,9 @@ ROOTS = ("watch", "handoff_root", "disposable_root", "repo", "repo_root", "plugi
 # apart from one test seam's append to a file there.
 NO_ANCESTOR = ("ancestor", "case_tmp", "stub_log", "report_out", "test_trace", "inc_out", "perl_inc_out", "config_dir",
                "settings_target", "stage", "launch", "launch_runtime", "legacy")
-# A hook call whose event cli.json's hook verbs do not list (cmd/hook.pl %EVENTS; UserPromptSubmit,
-# which the mod handles, in HOOK-LAZY-02) returns at once in cmd/hook.pl, and main.pl's END still
-# appends the test-mode library lists: its writer name, one for every such event
+# A hook call whose event cli.json's hook verbs do not list (cmd/hook.pl %EVENTS; Notification, say:
+# UserPromptSubmit, HOOK-LAZY-02's call, is a hook verb since 0.1.20) returns at once in cmd/hook.pl,
+# and main.pl's END still appends the test-mode library lists: its writer name, one for every such event
 OTHER_EVENT = "hook <other event>"
 DECL = ".claude/handoffs.json"     # lib/repomode.pm $DECL
 STUB_LOG_VARS = ("QUEUE_STUB_LOG", "GIT_NOEXCLUDE_LOG")

@@ -1107,7 +1107,7 @@ class Planted(unittest.TestCase):
         self.fails(r"^SRC W-PROC-4 plugin/helper/lib/skills/wait\.pm:67-68: \[.*POSIX::_exit\(128 \+ 2\).*\] not in the lines",
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:601,620-623: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
                    r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:547,554: ",
-                   r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,44,51,58,65,72: lines 7 hold none of ",
+                   r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
                    r"^SRC W-HOOK-1 src/launcher\.tmpl:159-170: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 
     def test_plan_test_is_required(self):
@@ -1129,7 +1129,7 @@ class Planted(unittest.TestCase):
             f.write(t.replace('hook SubagentStop", "timeout": 3', 'hook SubagentStop", "timeout": 1'))
         with open(self.path(".gitattributes"), "w", encoding="utf-8") as f:
             f.write("# planted: no eol line\n")
-        self.fails(r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,44,51,58,65,72: lines 58 hold none of \[.hook PreCompact\", ",
+        self.fails(r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 58 hold none of \[.hook PreCompact\", ",
                    r"^SRC W-FS-6 \.gitattributes:4: lines 4 outside \.gitattributes \(1 lines\)$")
 
     def test_probe_heading_with_two_ids(self):

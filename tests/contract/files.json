@@ -3,9 +3,9 @@
   "about": "Every file and folder the helper writes, and the files the mod writes that the helper reads, as path patterns under the roots the helper finds them in (Windows items W-LOCK, W-FS). Per entry: root and pattern, kind, the mode the helper creates it with (null: not the helper's), how it is written, what it holds (`keys`: a JSON object file's keys and types, held to the line that builds it and to the records), the subcommands that write it (writers) and remove it (removers), the lock that guards it (null, self: an append or open under flock on the file itself, or a lock entry's id), whether a reader reads it without that lock (with the reading lines: W-LOCK-1 needs them readable while locked; listed from a pass over every read_file and open site of each locked path, which the check cannot redo), which process writes it (co_writers: another process that writes the same path), and the source line. A JSON object file's `order` says how its keys lie on disk (sorted by an encoder that sorts a hash, or listed: the order of `keys`); a `rows` file's rows lie in one of the row envelope's `layouts`. An entry guarded by a lock entry names the line that takes it (lock_src), and each lock entry lists every call that takes it with its wait and lock_stale logging (lock_sites). Writers and removers of a file: every subcommand the golden records show writing or removing it, plus those a reading of the source found for the subcommands and paths no record shows (a reading, not a scripted pass: such a writer can be missing; `coverage` names the subcommands no record calls). A subcommand the records show writing a path only through a test seam (a STORE_TEST_ variable in test mode) is in that entry's seam_writers, not its writers. Writers of a helper-made folder: every subcommand that writes anything below it, since each helper write makes the missing folders above it (util::write_excl, write_atomic and append and watch::io call mkdir_p on the parent; the skills call mkdir_p before they write); tools/contract-files --write derives them from the entries below and --check holds them. `reads` lists the inputs the helper only reads (settings files, transcripts, the plugin's own files, /proc, Claude Code's task output, the stage files the model writes, the files and folders a caller names, /dev/urandom), from the source only. tools/contract-files --check holds it to the source and to the golden records' post-state; its docstring has the pattern form and how each call's roots are found. Every helper process runs under umask 077 (main.pl:63; skills::cli::main sets it again), and so does every process it starts: a file git or a fixture stub creates under it gets no group or other bits (the git index entries say so).",
   "coverage": {
     "recorded": "acceptance 1 checks the post-state of the golden records (tests/helper/run.pl --record over the case.json cases)",
-    "source_only": [],
-    "why": "every cli.json subcommand is called by a record of the d8 reference pair (tmp/golden-d8-r1 and -r2, recorded on the 0.1.17 helper; the d7 pair before it, on the 0.1.11 helper, too): report by RF-10 and watch by PF-6-since-real-dates, case.json cases, so source_only is empty. The 92 watch cases are case.pl files that tests/helper/cases/watch/_driver/run-watch.pl runs in-process (tools/check WATCH_DRIVERS) and run.pl's find_cases records case.json cases only, so what those case.pl runs write is checked only where a recorded call writes it too. A recording made before a case that calls a subcommand lacks it: COVERAGE is judged over the marked recordings checked together. tools/contract-files prints a WARN line naming every cli.json subcommand no record calls; in a recording tools/golden-record made, --check fails (COVERAGE) when source_only is not that set, and a NOTE SOURCE ONLY line lists each file entry's writers and removers no record shows",
-    "dormant": "watch/alerts.pm writes <watch>/<sid>/delivered/<alert_id> markers (excl, empty) only when $DELIVERY is `system-message`. It is `our $DELIVERY = 'status-only'` (alerts.pm:26, after P-W2), and no production code sets it, but three watch cases do (tests/helper/cases/watch/X-deliver, X-deliver-brand and X-deadline-deliver set $watch::alerts::DELIVERY = 'system-message'), so those test runs write the markers: entries watch.sid.delivered.dir and watch.sid.delivered (test_only; writer hook Stop, remover watch) describe them",
+    "source_only": ["handoff", "ledger", "rulings"],
+    "why": "the d8 reference pair (tmp/golden-d8-r1 and -r2) was recorded on the 0.1.17 helper; the d7 pair before it, on the 0.1.11 helper. Every cli.json subcommand of the 0.1.17 helper is called by a record of it (report by RF-10 and watch by PF-6-since-real-dates, case.json cases); handoff, ledger and rulings came with 0.1.20 and no record calls them, so what files.json says they write is from the source only (handoff reads one file and writes nothing; ledger and rulings write the rulings index cache and pins, the once-per-session rows and markers of their index and check verbs, and the test trace). The 92 watch cases are case.pl files that tests/helper/cases/watch/_driver/run-watch.pl runs in-process (tools/check WATCH_DRIVERS) and run.pl's find_cases records case.json cases only, so what those case.pl runs write is checked only where a recorded call writes it too. A recording made before a case that calls a subcommand lacks it: COVERAGE is judged over the marked recordings checked together. tools/contract-files prints a WARN line naming every cli.json subcommand no record calls; in a recording tools/golden-record made, --check fails (COVERAGE) when source_only is not that set, and a NOTE SOURCE ONLY line lists each file entry's writers and removers no record shows",
+    "dormant": "watch/alerts.pm writes <watch>/<sid>/delivered/<alert_id> markers (excl) for every alert it delivers only when $DELIVERY is `system-message`. It is `our $DELIVERY = 'status-only'` (alerts.pm:26, after P-W2), and no production code sets it, but three watch cases do (tests/helper/cases/watch/X-deliver, X-deliver-brand and X-deadline-deliver set $watch::alerts::DELIVERY = 'system-message'), so those test runs write empty markers. Since 0.1.20 the A-30 and A-31 notices (%ALWAYS, critical) are delivered in status-only mode too, each with an `away` or `shown` marker that the next UserPromptSubmit may rewrite `again`: entries watch.sid.delivered.dir and watch.sid.delivered (writers hook Stop and hook UserPromptSubmit, remover watch) describe both",
     "windows": "this is the unix contract; its Windows rules (share modes, W-LOCK on Windows) are platform.json's, and a Windows run waits on the Windows PC",
     "cites": [{"at": "plugin/helper/lib/watch/alerts.pm:26", "has": ["our $DELIVERY = 'status-only';    # or 'system-message' after"]}]
   },
@@ -280,7 +280,9 @@
         "hook Stop",
         "hook StopFailure",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -295,6 +297,7 @@
         "report",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "smoke",
         "status",
@@ -338,7 +341,9 @@
         "hook Stop",
         "hook StopFailure",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -352,6 +357,7 @@
         "report",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "smoke",
         "status",
@@ -547,7 +553,9 @@
         "hook Stop",
         "hook StopFailure",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -558,6 +566,7 @@
         "reconcile",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "status",
         "sweep",
@@ -682,6 +691,7 @@
         "hook Stop",
         "hook StopFailure",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -692,6 +702,7 @@
         "reconcile",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "status",
         "sweep",
@@ -730,6 +741,7 @@
         "hook Stop",
         "hook StopFailure",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -740,6 +752,7 @@
         "reconcile",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "status",
         "sweep",
@@ -1008,8 +1021,8 @@
       "mode": "0700",
       "mode_src": {"src": "plugin/helper/lib/watch/io.pm:140", "anchor": "my $ok = mkdir($dir, 0700) || -d $dir;"},
       "write": "mkdir",
-      "form": "the delivered-alert markers folder (only while $watch::alerts::DELIVERY is system-message: the watch cases X-deliver, X-deliver-brand, X-deadline-deliver)",
-      "writers": ["hook Stop"],
+      "form": "the delivered-alert markers folder: the A-30 and A-31 notices a Stop delivers in status-only mode (0.1.20, lib/watch/alerts.pm %ALWAYS), and every alert it delivers while $watch::alerts::DELIVERY is system-message (only the watch cases X-deliver, X-deliver-brand, X-deadline-deliver set that)",
+      "writers": ["hook Stop", "hook UserPromptSubmit"],
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:81", "anchor": "rmdir $d;"}},
       "lock": null,
@@ -1017,8 +1030,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/watch/alerts.pm:145",
       "anchor": "my $dir = watch::ctx::sid_dir($ctx) . '/delivered';",
-      "write_src": {"src": "plugin/helper/lib/watch/alerts.pm:154", "anchor": "watch::io::excl_create(\"$dir/$r->{alert_id}\", '')"},
-      "test_only": true
+      "write_src": {"src": "plugin/helper/lib/watch/alerts.pm:165", "anchor": "watch::io::excl_create(\"$dir/$r->{alert_id}\", $mark)"}
     },
     {
       "id": "watch.sid.delivered",
@@ -1028,17 +1040,32 @@
       "mode": "0600",
       "mode_src": {"src": "plugin/helper/lib/watch/io.pm:174", "anchor": "my $ok = sysopen(my $fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600);"},
       "write": "excl",
-      "form": "empty marker: the alert <rule, lower-case letters and digits>-<fnv8> was shown in a Stop systemMessage (at most 3 per Stop); only while delivery is on (see the folder)",
-      "writers": ["hook Stop"],
+      "form": "marker: the alert <rule, lower-case letters and digits>-<fnv8> was shown in a Stop systemMessage (at most 3 per Stop). An A-30 or A-31 notice's marker holds `away\\t<rule>\\n` (the user's last typed message older than five minutes) or `shown\\t<rule>\\n`, and the next UserPromptSubmit rewrites an `away` one to `again\\t<rule>\\n` as it shows the notice once more (rulingshealth::again); any other alert's marker is empty and is made only while $watch::alerts::DELIVERY is system-message (see the folder)",
+      "writers": ["hook Stop", "hook UserPromptSubmit"],
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/alerts.pm:154",
-      "anchor": "watch::io::excl_create(\"$dir/$r->{alert_id}\", '')",
-      "also": [{"src": "plugin/helper/lib/watch/alerts.pm:26", "anchor": "our $DELIVERY = 'status-only';"}],
-      "test_only": true
+      "src": "plugin/helper/lib/watch/alerts.pm:165",
+      "anchor": "watch::io::excl_create(\"$dir/$r->{alert_id}\", $mark)",
+      "also": [
+        {"src": "plugin/helper/lib/watch/alerts.pm:26", "anchor": "our $DELIVERY = 'status-only';"},
+        {
+          "src": "plugin/helper/lib/watch/alerts.pm:164",
+          "anchor": "my $mark = $ALWAYS{ $r->{rule} // '' } ? ($ctx->{away} ? \"away\\t$r->{rule}\\n\" : \"shown\\t$r->{rule}\\n\") : '';"
+        }
+      ],
+      "writes_by": [
+        {
+          "writer": "hook UserPromptSubmit",
+          "write": "atomic",
+          "src": "plugin/helper/lib/rulingshealth.pm:1102",
+          "anchor": "util::write_atomic(\"$dd/$id\", \"again\\t$rule\\n\", 0600)",
+          "mode": "0600",
+          "why": "the notice shown once more with the next prompt: its `away` marker is rewritten `again` (temp + rename), so it is never shown a third time"
+        }
+      ]
     },
     {
       "id": "watch.sid.checkpoint.dir",
@@ -2121,6 +2148,596 @@
       "anchor": "return watch::io::write_atomic(\"$dir/state.json\""
     },
     {
+      "id": "watch.sid.rulings.dir",
+      "root": "watch",
+      "path": "<sid>/rulings",
+      "kind": "dir",
+      "mode": "0700",
+      "mode_src": {"src": "plugin/helper/lib/util.pm:335", "anchor": "if (!mkdir($dir, 0700)) {"},
+      "write": "mkdir",
+      "form": "the rulings folder (0.1.20 on; lib/rulings.pm, lib/rulingspages.pm, lib/rulingshealth.pm): the session's rulings index cache, pins and the state of the rulings pages and health checks, all content-free. Written while the rulings_pages setting is on (rulingspages::enabled; off by default) by the hooks and publish, and whatever the setting by `rulings|ledger index|check` and by a Stop that delivers an A-30 or A-31 notice while the user is away (notice-again: watch::io::excl_create, its own 0700 mkdir_p, watch/io.pm:140)",
+      "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook Stop", "hook UserPromptSubmit", "ledger", "publish", "rulings"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:81", "anchor": "rmdir $d;"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingshealth.pm:56",
+      "anchor": "\"$d/rulings\"",
+      "write_src": {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
+      "also": [
+        {"src": "plugin/helper/lib/rulingspages.pm:952", "anchor": "\"$d/rulings\""},
+        {"src": "plugin/helper/lib/rulings.pm:2634", "anchor": "\"$d/rulings/index.json\""}
+      ],
+      "cites": [{"at": "plugin/helper/lib/watch/io.pm:140", "has": ["my $ok = mkdir($dir, 0700) || -d $dir;"]}]
+    },
+    {
+      "id": "watch.sid.rulings.index",
+      "root": "watch",
+      "path": "<sid>/rulings/index.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {
+        "src": "plugin/helper/lib/rulings.pm:2771",
+        "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig)) . \"\\n\", 0600)"
+      },
+      "write": "atomic",
+      "form": "JSON object: the rulings index cache {v, sid, built_at, key, newest, docs, rows, drift, supersede, open_q, reused, unpinned, stray, ambiguous} (rulings::_cache_obj): the fold of the session's documents without text (ids, document names, line numbers, 12-hex line hashes, states), keyed by the documents' sha256 and the pins; replaced when a build with write finds no cached key that matches (rulings::index_for): rulings::check(write => 1): PreCompact's window check (cmd/hook.pl _rulings_mark), PostCompact's (_rulings_index), a page command's start or prompt check (_start_check: SessionStart --page N, UserPromptSubmit), publish (rulingshealth::publish) and `rulings|ledger check`, `rulings|ledger index` and SessionStart --page N's render (rulingspages::index_of with write)",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook UserPromptSubmit", "ledger", "publish", "rulings"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2634",
+      "anchor": "\"$d/rulings/index.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2771", "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig))"},
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "built_at", "types": ["string"]},
+          {"key": "key", "types": ["string"]},
+          {"key": "newest", "types": ["int", "number"]},
+          {"key": "docs", "types": ["array"]},
+          {"key": "rows", "types": ["array"]},
+          {"key": "drift", "types": ["int"]},
+          {"key": "supersede", "types": ["array"]},
+          {"key": "open_q", "types": ["array"]},
+          {"key": "reused", "types": ["array"]},
+          {"key": "unpinned", "types": ["array"]},
+          {"key": "stray", "types": ["array"]},
+          {"key": "ambiguous", "types": ["array"]}
+        ],
+        "src": "plugin/helper/lib/rulings.pm:2806",
+        "anchor": "return jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.pins",
+      "root": "watch",
+      "path": "<sid>/rulings/pins.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2664", "anchor": "pins => \\@l)) . \"\\n\", 0600);"},
+      "write": "atomic",
+      "form": "JSON object {v, sid, tsize, pins} (rulings::_write_pins): the quote check's pins, content-free: per pin its id, q (the first 16 hex of the sha256 of the folded quote), provenance and times (at, checked, last, kl) and marks; tsize the transcript's size at the check. Written by rulings::check(write => 1): PreCompact's window check (cmd/hook.pl _rulings_mark), PostCompact's (_rulings_index), a page command's start or prompt check (_start_check: SessionStart --page N, UserPromptSubmit), publish (rulingshealth::publish) and `rulings|ledger check`",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook UserPromptSubmit", "ledger", "publish", "rulings"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2635",
+      "anchor": "\"$d/rulings/pins.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2664", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "tsize", "types": ["int"], "optional": true},
+          {"key": "pins", "types": ["array"]}
+        ],
+        "src": "plugin/helper/lib/rulings.pm:2664",
+        "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.parent",
+      "root": "watch",
+      "path": "<sid>/rulings/parent.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2117", "anchor": ". \"\\n\", 0600) } if $w;"},
+      "write": "atomic",
+      "form": "JSON object {v, parent, own, unknown, cause, at} (rulings::fork_parent with write, its handoff root accepted): the session's fork parent once found (parent), a session whose rows are its own (own), or a fork whose parent is not known (unknown, cause rows or chain); content-free. Written by a page command: SessionStart --page N (_start_check, rulingspages::index_of with write) and UserPromptSubmit (_start_check, index_of with note)",
+      "order": "listed",
+      "writers": ["hook SessionStart", "hook UserPromptSubmit"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2066",
+      "anchor": "\"$w/$sid/rulings/parent.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2133", "anchor": "util::write_atomic($p, jsonc::encode_bytes($rec) . \"\\n\", 0600)"},
+      "also": [
+        {
+          "src": "plugin/helper/lib/rulings.pm:2117",
+          "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at))"
+        }
+      ],
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "parent", "types": ["string", "null"]},
+          {"key": "own", "types": ["bool"], "optional": true},
+          {"key": "unknown", "types": ["bool"], "optional": true},
+          {"key": "cause", "types": ["string"], "optional": true},
+          {"key": "at", "types": ["string"]}
+        ],
+        "src": "plugin/helper/lib/rulings.pm:2117",
+        "anchor": "jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at)",
+        "also": [
+          {
+            "src": "plugin/helper/lib/rulings.pm:2131",
+            "anchor": "jsonc::obj(v => 1, parent => $ps, ($chain ? (unknown => jsonc::bool(1), cause => 'chain') : ()), at => $at)"
+          }
+        ],
+        "note": "three forms: {v, parent: null, own: true, at}; {v, parent, unknown, cause: chain, at} (unknown and cause only for a parent whose lineage is not known); {v, parent: null, unknown: true, cause: rows, at} (cause only for copied rows)"
+      }
+    },
+    {
+      "id": "watch.sid.rulings.stash",
+      "root": "watch",
+      "path": "<sid>/rulings/stash.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2452", "anchor": "@l ])) . \"\\n\", 0600);"},
+      "write": "atomic",
+      "form": "JSON object {v, list} (rulings::note_stash): the main PostCompact summaries noted, the newest $STASH_KEEP (8): each {id6, sha (the summary's sha256), at}; content-free",
+      "order": "listed",
+      "writers": ["hook PostCompact"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2425",
+      "anchor": "\"$w/$sid/rulings/stash.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2452", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "keys": {
+        "list": [{"key": "v", "types": ["int"]}, {"key": "list", "types": ["array"]}],
+        "src": "plugin/helper/lib/rulings.pm:2452",
+        "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.compacting",
+      "root": "watch",
+      "path": "<sid>/rulings/compacting.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:442", "anchor": "util::write_atomic(\"$d/rulings/compacting.json\""},
+      "write": "atomic",
+      "form": "JSON object {v, at, wr, ss}: the mark of a main compaction under way: PreCompact writes {v, at} (cmd/hook.pl _rulings_mark) and, once its window check finished, wr (rulings::mark_compacting); a SessionStart --page 1 of a compaction that renders before PostCompact adds ss {n, rows_gen, at} (what it rendered); PostCompact removes it (rulings::clear_compacting). A mark older than $COMPACTING_MAX_S (1,800 s) is not read",
+      "order": "listed",
+      "writers": ["hook PreCompact", "hook SessionStart"],
+      "removers": ["hook PostCompact", "watch"],
+      "removers_src": {
+        "hook PostCompact": {"src": "plugin/helper/lib/rulings.pm:2549", "anchor": "my $p = _compacting_path($sid) // return; unlink $p"},
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/cmd/hook.pl:442",
+      "anchor": "util::write_atomic(\"$d/rulings/compacting.json\", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . \"\\n\", 0600)",
+      "also": [
+        {"src": "plugin/helper/lib/rulings.pm:2517", "anchor": "\"$w/$sid/rulings/compacting.json\""},
+        {"src": "plugin/helper/lib/rulings.pm:2543", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, at =>"}
+      ],
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "wr", "types": ["bool"], "optional": true},
+          {"key": "ss", "types": ["object"], "optional": true}
+        ],
+        "src": "plugin/helper/cmd/hook.pl:442",
+        "anchor": "jsonc::obj(v => 1, at => $at)",
+        "also": [
+          {"src": "plugin/helper/lib/rulings.pm:2544", "anchor": "($wr ? (wr => jsonc::true()) : ())"},
+          {"src": "plugin/helper/lib/rulings.pm:2545", "anchor": "(%ss ? (ss => jsonc::obj("}
+        ]
+      }
+    },
+    {
+      "id": "watch.sid.rulings.checked",
+      "root": "watch",
+      "path": "<sid>/rulings/checked.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2564", "anchor": ". \"\\n\", 0600);"},
+      "write": "atomic",
+      "form": "JSON object {v, at, size, tp} (rulings::note_checked): the last window check that finished under a hook's deadline: the transcript it read (tp, a path) and that file's size when the check began; content-free",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook UserPromptSubmit"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2556",
+      "anchor": "\"$w/$sid/rulings/checked.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2563", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "size", "types": ["int"]},
+          {"key": "tp", "types": ["string"]}
+        ],
+        "src": "plugin/helper/lib/rulings.pm:2563",
+        "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.unfiled",
+      "root": "watch",
+      "path": "<sid>/rulings/unfiled.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {
+        "src": "plugin/helper/lib/rulingshealth.pm:69",
+        "anchor": "util::write_atomic(\"$d/$name\", jsonc::encode_bytes(jsonc::obj(v => $V, @kv)) . \"\\n\", 0600);"
+      },
+      "write": "atomic",
+      "form": "JSON object: the owner's unfiled messages since the last handoff as transcript pointers, content-free: a finished check's count {v, sid, since, count, read, at, ts, pc, own, tp, ds, pending: [{uuid, at}]} (rulingshealth::unfiled_write: PostCompact, publish), or the stale mark {v, sid, stale: true, read: false, at} that PreCompact writes (cmd/hook.pl _rulings_mark) and every check path writes before its check (rulingshealth::unfiled_stale). Read by sessions::rulings_unfiled, `status` and the mod's resume.ts rulingsFiled",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook PreCompact", "publish"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/cmd/hook.pl:447",
+      "anchor": "util::write_atomic(\"$d/rulings/unfiled.json\", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
+      "also": [
+        {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
+        {"src": "plugin/helper/lib/rulingshealth.pm:80", "anchor": "_write_json('unfiled.json', sid => $sid,"},
+        {
+          "src": "plugin/helper/lib/rulingshealth.pm:89",
+          "anchor": "_write_json('unfiled.json', sid => $sid, stale => jsonc::true(), read => jsonc::false(), at => util::iso_ms(util::now()));"
+        }
+      ],
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "since", "types": ["string", "null"], "optional": true},
+          {"key": "count", "types": ["int"], "optional": true},
+          {"key": "stale", "types": ["bool"], "optional": true},
+          {"key": "read", "types": ["bool"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "ts", "types": ["int"], "optional": true},
+          {"key": "pc", "types": ["bool"], "optional": true},
+          {"key": "own", "types": ["bool"], "optional": true},
+          {"key": "tp", "types": ["string"], "optional": true},
+          {"key": "ds", "types": ["string"], "optional": true},
+          {"key": "pending", "types": ["array"], "optional": true}
+        ],
+        "src": "plugin/helper/cmd/hook.pl:447",
+        "anchor": "jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
+        "also": [
+          {"src": "plugin/helper/cmd/hook.pl:448", "anchor": "at => $at"},
+          {
+            "src": "plugin/helper/lib/rulingshealth.pm:80",
+            "anchor": "sid => $sid, since => $u->{since}, count => $u->{count}, read => jsonc::bool($u->{read}),"
+          },
+          {
+            "src": "plugin/helper/lib/rulingshealth.pm:81",
+            "anchor": "at => util::iso_ms(util::now()), (defined $u->{ts} && $u->{ts} >= 0 ? (ts => 0 + $u->{ts}) : ()), pc => jsonc::bool($u->{pc}), own => jsonc::bool($u->{own}),"
+          },
+          {
+            "src": "plugin/helper/lib/rulingshealth.pm:82",
+            "anchor": "(defined $u->{tp} && length $u->{tp} ? (tp => util::text($u->{tp})) : ())"
+          },
+          {"src": "plugin/helper/lib/rulingshealth.pm:84", "anchor": "(defined $u->{ds} ? (ds => $u->{ds}) : ())"},
+          {"src": "plugin/helper/lib/rulingshealth.pm:85", "anchor": "pending => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "jsonc::obj(v => $V, @kv)"}
+        ],
+        "note": "two forms: the count (stale left out; ts, tp and ds only when known) and the stale mark (since, count, ts, pc, own, tp, ds and pending left out)"
+      }
+    },
+    {
+      "id": "watch.sid.rulings.sumcheck",
+      "root": "watch",
+      "path": "<sid>/rulings/sumcheck.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {
+        "src": "plugin/helper/lib/rulingshealth.pm:69",
+        "anchor": "util::write_atomic(\"$d/$name\", jsonc::encode_bytes(jsonc::obj(v => $V, @kv)) . \"\\n\", 0600);"
+      },
+      "write": "atomic",
+      "form": "JSON object {v, sid, gen, at, shown, in_force, full, reworded, ranged, other, risk, risk_full, stale} (rulingshealth::compaction): PostCompact's check of the summary, ids and places only: how the owner rulings in force appear in it, its stale lines {id, place, line}; gen the first 8 hex of the summary's sha256",
+      "order": "listed",
+      "writers": ["hook PostCompact"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingshealth.pm:796",
+      "anchor": "_write_json('sumcheck.json', sid => $sid, gen => $gen, at => util::iso(util::now()), shown => jsonc::bool(!$say),",
+      "also": [{"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""}],
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "gen", "types": ["string"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "shown", "types": ["bool"]},
+          {"key": "in_force", "types": ["int"]},
+          {"key": "full", "types": ["int"]},
+          {"key": "reworded", "types": ["array"]},
+          {"key": "ranged", "types": ["array"]},
+          {"key": "other", "types": ["array"]},
+          {"key": "risk", "types": ["array"]},
+          {"key": "risk_full", "types": ["array"]},
+          {"key": "stale", "types": ["array"]}
+        ],
+        "src": "plugin/helper/lib/rulingshealth.pm:796",
+        "anchor": "sid => $sid, gen => $gen, at => util::iso(util::now()), shown => jsonc::bool(!$say),",
+        "also": [
+          {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "jsonc::obj(v => $V, @kv)"},
+          {"src": "plugin/helper/lib/rulingshealth.pm:797", "anchor": "in_force => $s->{in_force}, full => $s->{full}, reworded => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:798", "anchor": "ranged => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:799", "anchor": "other => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:800", "anchor": "risk => $s->{risk}, risk_full => $s->{risk_full},"},
+          {"src": "plugin/helper/lib/rulingshealth.pm:801", "anchor": "stale => ["}
+        ]
+      }
+    },
+    {
+      "id": "watch.sid.rulings.health",
+      "root": "watch",
+      "path": "<sid>/rulings/health.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {
+        "src": "plugin/helper/lib/rulingshealth.pm:69",
+        "anchor": "util::write_atomic(\"$d/$name\", jsonc::encode_bytes(jsonc::obj(v => $V, @kv)) . \"\\n\", 0600);"
+      },
+      "write": "atomic",
+      "form": "JSON object {v, sid, gen, at, retired, risk, risk_full, a30_done, a30_stops, offset, scanned_ino, last_person_at, restated}: the rulings health state, content-free: PostCompact writes it in this order (rulingshealth::compaction); each main Stop that finds it reads the transcript on from offset and rewrites it (rulingshealth::health_write, cmd/hook.pl _rulings_health_stop)",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook Stop"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingshealth.pm:808",
+      "anchor": "_write_json('health.json', sid => $sid, gen => $gen, at => util::iso(util::now()), retired => $s->{retired},",
+      "also": [
+        {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
+        {
+          "src": "plugin/helper/lib/rulingshealth.pm:1081",
+          "anchor": "_write_json('health.json', map { ($_ => $h->{$_}) } grep { $_ ne 'v' } sort keys %$h);"
+        }
+      ],
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "gen", "types": ["string"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "retired", "types": ["int"]},
+          {"key": "risk", "types": ["array"]},
+          {"key": "risk_full", "types": ["array"]},
+          {"key": "a30_done", "types": ["bool", "int"]},
+          {"key": "a30_stops", "types": ["int"]},
+          {"key": "offset", "types": ["int", "null"]},
+          {"key": "scanned_ino", "types": ["string", "null"]},
+          {"key": "last_person_at", "types": ["string", "null"]},
+          {"key": "restated", "types": ["array"]}
+        ],
+        "src": "plugin/helper/lib/rulingshealth.pm:808",
+        "anchor": "sid => $sid, gen => $gen, at => util::iso(util::now()), retired => $s->{retired},",
+        "also": [
+          {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "jsonc::obj(v => $V, @kv)"},
+          {
+            "src": "plugin/helper/lib/rulingshealth.pm:809",
+            "anchor": "risk => $s->{risk}, risk_full => $s->{risk_full}, a30_done => jsonc::false(), a30_stops => 0,"
+          },
+          {
+            "src": "plugin/helper/lib/rulingshealth.pm:810",
+            "anchor": "offset => $h->{offset}, scanned_ino => $h->{scanned_ino}, last_person_at => $h->{last_person_at},"
+          },
+          {"src": "plugin/helper/lib/rulingshealth.pm:811", "anchor": "restated => $h->{restated} || []"}
+        ],
+        "note": "a Stop's rewrite (rulingshealth::health_write) keeps the keys it read back and writes v first, then the other keys sorted, not in this list's order; once its A-30 decision is made a30_done is the number 1 (rulingshealth::a30), not a JSON true"
+      },
+      "note": "key order: PostCompact writes keys.list's order (listed); a Stop's rewrite writes v first and then the other keys sorted (rulingshealth::health_write), an order neither `sorted` nor `listed` names, so no writes_by item can state it; no recording calls a Stop with the rulings_pages setting on, so the records hold no such write"
+    },
+    {
+      "id": "watch.sid.rulings.check_owed",
+      "root": "watch",
+      "path": "<sid>/rulings/check-owed",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulingshealth.pm:813", "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)"},
+      "write": "atomic",
+      "form": "one line `<gen>\\n` (the summary's 8-hex gen): PostCompact owes the summary check to the next prompt (rulingshealth::compaction, when a ruling in force is not in full in the summary or a stale line states a retired value); removed by the next compaction that owes none, and by the UserPromptSubmit that shows the check or finds it shown or its sumcheck.json missing or unreadable (cmd/hook.pl _prompt_check)",
+      "writers": ["hook PostCompact"],
+      "removers": ["hook PostCompact", "hook UserPromptSubmit", "watch"],
+      "removers_src": {
+        "hook PostCompact": {"src": "plugin/helper/lib/rulingshealth.pm:813", "anchor": "unlink \"$d/check-owed\""},
+        "hook UserPromptSubmit": [
+          {"src": "plugin/helper/cmd/hook.pl:747", "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }"},
+          {"src": "plugin/helper/cmd/hook.pl:751", "anchor": "unlink $flag;"}
+        ],
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingshealth.pm:813",
+      "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)",
+      "also": [{"src": "plugin/helper/cmd/hook.pl:744", "anchor": "'/rulings/check-owed'"}]
+    },
+    {
+      "id": "watch.sid.rulings.notice_again",
+      "root": "watch",
+      "path": "<sid>/rulings/notice-again",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/watch/io.pm:174", "anchor": "my $ok = sysopen(my $fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600);"},
+      "write": "excl",
+      "form": "empty marker: a Stop delivered an A-30 or A-31 notice while the user was away (lib/watch/alerts.pm deliver, its delivered/ marker `away`), so the next prompt shows it once more (cmd/hook.pl _notice_again, rulingshealth::again, which removes this marker first)",
+      "writers": ["hook Stop"],
+      "removers": ["hook UserPromptSubmit", "watch"],
+      "removers_src": {
+        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingshealth.pm:1093", "anchor": "unlink \"$d/notice-again\" if defined $d;"},
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/watch/alerts.pm:168",
+      "anchor": "watch::io::excl_create(\"$sd/rulings/notice-again\", '')"
+    },
+    {
+      "id": "watch.sid.rulings.window",
+      "root": "watch",
+      "path": "<sid>/rulings/window",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:452", "anchor": "util::write_atomic(\"$d/rulings/window\""},
+      "write": "atomic",
+      "form": "one line `<n>\\n`: the session's compaction window count, one more at each main PreCompact with the setting on (cmd/hook.pl _rulings_mark; a value of more than 9 digits or none reads as 0); rulingspages::window reads it",
+      "writers": ["hook PreCompact"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/cmd/hook.pl:452",
+      "anchor": "util::write_atomic(\"$d/rulings/window\", (($w =~ /\\A([0-9]{1,9})\\s*\\z/ ? $1 : 0) + 1) . \"\\n\", 0600)",
+      "also": [{"src": "plugin/helper/lib/rulingspages.pm:1110", "anchor": "\"$d/window\""}]
+    },
+    {
+      "id": "watch.sid.rulings.pages",
+      "root": "watch",
+      "path": "<sid>/rulings/pages.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:975", "anchor": ". \"\\n\", 0600);"},
+      "write": "atomic",
+      "form": "JSON object {v, sid, gen, source, at, offset, scanned, n, ss, logged, done, over, rows, pages, prev, win} (rulingspages::state_write): the delivery state of the rulings pages, no text: the render's gen, its pages {i, chars, how, gens, found, missed, carried, tries, undelivered, rh, same} and the transcript offsets the delivery check read from; prev and win only for a refresh that keeps the pages found delivered. Written by SessionStart --page N (rulingspages::note_render), the UserPromptSubmit that carries a page, and the main Stop's delivery check (cmd/hook.pl _rulings_stop)",
+      "order": "listed",
+      "writers": ["hook SessionStart", "hook Stop", "hook UserPromptSubmit"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingspages.pm:972",
+      "anchor": "util::write_atomic(\"$d/pages.json\", jsonc::encode_bytes(jsonc::obj(",
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sid", "types": ["string"]},
+          {"key": "gen", "types": ["string"]},
+          {"key": "source", "types": ["string"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "offset", "types": ["int"]},
+          {"key": "scanned", "types": ["int"]},
+          {"key": "n", "types": ["int"]},
+          {"key": "ss", "types": ["int"]},
+          {"key": "logged", "types": ["bool"]},
+          {"key": "done", "types": ["bool"]},
+          {"key": "over", "types": ["int"]},
+          {"key": "rows", "types": ["array"]},
+          {"key": "pages", "types": ["array"]},
+          {"key": "prev", "types": ["array"], "optional": true},
+          {"key": "win", "types": ["int"], "optional": true}
+        ],
+        "src": "plugin/helper/lib/rulingspages.pm:972",
+        "anchor": "util::write_atomic(\"$d/pages.json\", jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.pending",
+      "root": "watch",
+      "path": "<sid>/rulings/pending.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:1005", "anchor": ". \"\\n\", 0600) };"},
+      "write": "atomic",
+      "form": "JSON object {source, reason, at, offset, was} (rulingspages::pending; no v): the rulings pages owed to the next prompt, no text: a SessionStart --page 1 that rendered nothing in time, a page 1 under the caveat header (reason refresh, was its gen), or a PostCompact whose summary changed the rows SessionStart showed; removed once a page is carried or no longer owed (rulingspages::pending_clear)",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook SessionStart"],
+      "removers": ["hook PostCompact", "hook SessionStart", "hook UserPromptSubmit", "watch"],
+      "removers_src": {
+        "hook PostCompact": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
+        "hook SessionStart": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
+        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingspages.pm:1004",
+      "anchor": "eval { util::write_atomic(\"$d/pending.json\", jsonc::encode_bytes(jsonc::obj(",
+      "keys": {
+        "list": [
+          {"key": "source", "types": ["string"]},
+          {"key": "reason", "types": ["string"]},
+          {"key": "at", "types": ["string"]},
+          {"key": "offset", "types": ["int"]},
+          {"key": "was", "types": ["string"], "optional": true}
+        ],
+        "src": "plugin/helper/lib/rulingspages.pm:1004",
+        "anchor": "eval { util::write_atomic(\"$d/pending.json\", jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
+      "id": "watch.sid.rulings.linked",
+      "root": "watch",
+      "path": "<sid>/rulings/linked.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:854", "anchor": ". \"\\n\", 0600) }"},
+      "write": "atomic",
+      "form": "JSON object {v: 2, links: [{sid, ids, near}], unknown} (rulingspages::linked with write, the handoff root accepted): the rulings in force of the sessions a /clear lineage links to, ids only, counted once for this session's later renders. Written by SessionStart --page N and PostCompact (cmd/hook.pl _linked with write)",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook SessionStart"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingspages.pm:853",
+      "anchor": "eval { util::write_atomic(\"$d/linked.json\", jsonc::encode_bytes(jsonc::obj(",
+      "keys": {
+        "list": [{"key": "v", "types": ["int"]}, {"key": "links", "types": ["array"]}, {"key": "unknown", "types": ["bool"]}],
+        "src": "plugin/helper/lib/rulingspages.pm:853",
+        "anchor": "eval { util::write_atomic(\"$d/linked.json\", jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
+      }
+    },
+    {
       "id": "watch.orphans.dir",
       "root": "watch",
       "path": ".orphans",
@@ -2609,14 +3226,19 @@
         "checkpoint",
         "heal-check",
         "hook PostCompact",
+        "hook PreCompact",
         "hook SessionEnd",
         "hook SessionStart",
         "hook Stop",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
+        "ledger",
         "measure",
+        "publish",
         "queue-add",
         "reconcile",
         "report",
+        "rulings",
         "save-copy",
         "smoke",
         "watch"
@@ -2631,10 +3253,11 @@
       "also": [
         {"src": "plugin/helper/lib/copies.pm:138", "anchor": "my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x'"},
         {"src": "plugin/helper/lib/watch/export.pm:1365", "anchor": "my $tmp = sprintf('%s.tmp-%d', $path, $$);"},
-        {"src": "plugin/helper/lib/watch/io.pm:187", "anchor": "my $tmp = sprintf('%s.tmp-%d-%04x', $path, $$, int(rand(0x10000)));"}
+        {"src": "plugin/helper/lib/watch/io.pm:187", "anchor": "my $tmp = sprintf('%s.tmp-%d-%04x', $path, $$, int(rand(0x10000)));"},
+        {"src": "plugin/helper/lib/rulingspages.pm:934", "anchor": "@r = $code->();"}
       ],
       "write_src": {"src": "plugin/helper/lib/util.pm:438", "anchor": "sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode)"},
-      "note": "writers: those of the atomic entries under this root (a temp file is renamed or removed in the same call), save-copy's mismatch temp `.<stem>.<kind>.mismatch.tmp-<pid>-<hex>` under <sid>/pending (linked to its name, then removed), and the report temp `<name>.tmp-<pid>` of report and watch report under reports/"
+      "note": "writers: those of the atomic entries under this root (a temp file is renamed or removed in the same call), save-copy's mismatch temp `.<stem>.<kind>.mismatch.tmp-<pid>-<hex>` under <sid>/pending (linked to its name, then removed), and the report temp `<name>.tmp-<pid>` of report and watch report under reports/, and the temp files under <sid>/rulings/ a write cut by the rulings deadline's alarm leaves, which rulingspages::deadline removes (this process's own, .tmp-<pid>-<4 hex>) after the code it ran (rulingspages.pm:934)"
     },
     {
       "id": "root",
@@ -2662,7 +3285,9 @@
         "hook Stop",
         "hook StopFailure",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -2678,6 +3303,7 @@
         "report",
         "restart",
         "risk",
+        "rulings",
         "save-copy",
         "smoke",
         "status",
@@ -4204,7 +4830,7 @@
         "anchor": "sysopen($fh, $path, O_WRONLY | O_CREAT | O_APPEND, 0600) or die \"append $path: $!\\n\";"
       },
       "write": "append",
-      "form": "lines: one step name per line (lib/util.pm trace: git, queue_cmd, sweep, checkpoint, measure; lib/skills/util.pm trace: the skills' steps); STORE_TEST_TRACE, test mode only. writers: the subcommands the recordings show, plus claim, dispatch, log, notice and smoke, seen in a probe (each appends `git` when the handoff root lies in a git work tree, through rc::init -> roots::check_path -> git::check_ignore); a static reach over lib/*.pm finds report too (watch::export's rc::init), which that probe did not show, so it is not listed",
+      "form": "lines: one step name per line (lib/util.pm trace: git, queue_cmd, sweep, checkpoint, measure; lib/skills/util.pm trace: the skills' steps); STORE_TEST_TRACE, test mode only. writers: the subcommands the recordings show, plus claim, dispatch, log, notice and smoke, seen in a probe (each appends `git` when the handoff root lies in a git work tree, through rc::init -> roots::check_path -> git::check_ignore); a static reach over lib/*.pm finds report too (watch::export's rc::init), which that probe did not show, so it is not listed; ledger, rulings (0.1.20) and hook UserPromptSubmit are listed from the source, as no record calls them with STORE_TEST_TRACE set: each runs rc::init's root check (`git`, as above), show (without --bucket), index and check of both and rulings pages trace rulings::index_for's `rulings-index <n> built|cached` line, and so does UserPromptSubmit when a rulings page is owed to the prompt",
       "writers": [
         "begin",
         "checkpoint",
@@ -4219,9 +4845,11 @@
         "hook SessionEnd",
         "hook SessionStart",
         "hook Stop",
+        "hook UserPromptSubmit",
         "ident",
         "inventory",
         "lane",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -4237,6 +4865,7 @@
         "reconcile",
         "restore-evidence",
         "risk",
+        "rulings",
         "save-copy",
         "smoke",
         "stamp",
@@ -4302,7 +4931,8 @@
         "hook SessionStart",
         "hook Stop",
         "hook StopFailure",
-        "hook SubagentStop"
+        "hook SubagentStop",
+        "hook UserPromptSubmit"
       ],
       "lock": null,
       "read_unlocked": false,
@@ -4454,7 +5084,9 @@
         "hook Stop",
         "hook StopFailure",
         "hook SubagentStop",
+        "hook UserPromptSubmit",
         "ident",
+        "ledger",
         "locate",
         "log",
         "measure",
@@ -4471,6 +5103,7 @@
         "restart",
         "restore-evidence",
         "risk",
+        "rulings",
         "save-copy",
         "smoke",
         "stash",
@@ -6434,6 +7067,41 @@
       "anchor": "rmdir $d;",
       "why": "watch prune rmdirs the folders of an old session set, <sid>/ itself last",
       "reach": [{"under": "watch.sid", "kind": "dir", "self": true}]
+    },
+    "plugin/helper/cmd/hook.pl:747": {
+      "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }",
+      "why": "the summary check owed to this prompt is gone or was shown: the prompt removes the owed mark (cmd/hook.pl _prompt_check)",
+      "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
+    },
+    "plugin/helper/cmd/hook.pl:751": {
+      "anchor": "unlink $flag;",
+      "why": "the prompt that shows the summary check removes the owed mark (cmd/hook.pl _prompt_check)",
+      "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
+    },
+    "plugin/helper/lib/rulings.pm:2549": {
+      "anchor": "my $p = _compacting_path($sid) // return; unlink $p",
+      "why": "PostCompact removes the mark of the compaction under way that its PreCompact wrote (rulings::clear_compacting)",
+      "reach": [{"ids": ["watch.sid.rulings.compacting"]}]
+    },
+    "plugin/helper/lib/rulingshealth.pm:813": {
+      "anchor": "unlink \"$d/check-owed\"",
+      "why": "a compaction whose summary owes no check removes the mark an earlier compaction left (rulingshealth::compaction)",
+      "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
+    },
+    "plugin/helper/lib/rulingshealth.pm:1093": {
+      "anchor": "unlink \"$d/notice-again\" if defined $d;",
+      "why": "the prompt that shows the away notices once more removes the marker a Stop made (rulingshealth::again)",
+      "reach": [{"ids": ["watch.sid.rulings.notice_again"]}]
+    },
+    "plugin/helper/lib/rulingspages.pm:944": {
+      "anchor": "unlink map { \"$d/$_\" } grep { /\\.tmp-\\Q$$\\E-[0-9a-f]{4}\\z/ } readdir $dh;",
+      "why": "a write the rulings deadline's alarm cut leaves this process's own util::write_atomic temp file (its pid in the name) in <sid>/rulings/; rulingspages::deadline removes it",
+      "own": ["watch.tmp"]
+    },
+    "plugin/helper/lib/rulingspages.pm:1015": {
+      "anchor": "unlink \"$d/pending.json\"",
+      "why": "the pages owed to the next prompt are carried, superseded by a page 1 that is not behind, or spent by a PostCompact whose summary changed no row (rulingspages::pending_clear)",
+      "reach": [{"ids": ["watch.sid.rulings.pending"]}]
     }
   },
   "row_envelope": {
@@ -6672,10 +7340,10 @@
     ]
   },
   "summary": {
-    "entries": 204,
-    "by_process": {"helper": 185, "git": 2, "fixture": 10, "mod": 6, "launcher": 1},
+    "entries": 220,
+    "by_process": {"helper": 201, "git": 2, "fixture": 10, "mod": 6, "launcher": 1},
     "by_root": {
-      "watch": 91,
+      "watch": 107,
       "handoff_root": 42,
       "disposable_root": 9,
       "repo": 4,

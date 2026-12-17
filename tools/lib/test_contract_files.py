@@ -243,7 +243,8 @@ class Branch(unittest.TestCase):
         self.assertIn("lastVersion", ent["watch.version"]["form"])
         self.assertEqual([x["id"] for x in doc["summary"]["co_written"]],
                          ["watch.sid.dispatch", "watch.orphans.mark", "watch.version", "watch.sid.resume_armed"])
-        self.assertEqual(doc["coverage"]["source_only"], [])   # report and watch: recorded since the d7 pair
+        # report and watch: recorded since the d7 pair; handoff, ledger and rulings (0.1.20) after the d8 pair
+        self.assertEqual(doc["coverage"]["source_only"], ["handoff", "ledger", "rulings"])
         for i in ("watch.classic", "watch.mod", "watch.alerts", "watch.sid", "watch.sid.dispatch", "watch.sid.mod_alive"):
             self.assertIn("watch", ent[i]["removers"], i)
         self.assertNotIn("removers", ent["watch.sid.pending.post_json"])   # prune never removes a stash
@@ -275,8 +276,13 @@ class Branch(unittest.TestCase):
         for k in ("null or empty", "cannot be read now", "STORE_TEST_CLAUDE_PID"):
             self.assertIn(k, doc["lock_record"]["about"])
         self.assertIn("delivered/<alert_id>", doc["coverage"]["dormant"])
-        self.assertTrue(ent["watch.sid.delivered"]["test_only"])
-        self.assertEqual((ent["watch.sid.delivered"]["writers"], ent["watch.sid.delivered"]["removers"]), (["hook Stop"], ["watch"]))
+        # 0.1.20: the A-30/A-31 notices are delivered in status-only mode too (production markers), and the next
+        # prompt rewrites an `away` marker `again` (rulingshealth::again)
+        self.assertNotIn("test_only", ent["watch.sid.delivered"])
+        self.assertEqual((ent["watch.sid.delivered"]["writers"], ent["watch.sid.delivered"]["removers"]),
+                         (["hook Stop", "hook UserPromptSubmit"], ["watch"]))
+        self.assertEqual([(x["writer"], x["write"]) for x in ent["watch.sid.delivered"]["writes_by"]],
+                         [("hook UserPromptSubmit", "atomic")])
         self.assertIn("publish", ent["watch.sid.once"]["writers"])
         self.assertTrue(ent["watch.sid.reconcile"]["keys"]["open"])
         self.assertEqual(next(k for k in ent["root.sessions.pin"]["keys"]["list"] if k["key"] == "worktree")["types"],
@@ -945,7 +951,7 @@ class RecordChecks(unittest.TestCase):
         write(self.recs.root, CF.GOLDEN_MARK, "written by tools/golden-record\n")
         code, out = self.check()
         self.assertEqual(code, 1, out)
-        self.assertRegex(out, r"(?m)^COVERAGE golden: coverage\.source_only is \[\], the "
+        self.assertRegex(out, r"(?m)^COVERAGE golden: coverage\.source_only is \['handoff', 'ledger', 'rulings'\], the "
                               r"subcommands no record calls are \[.*'begin'.*\]$")
 
     def test_no_records_folder(self):
@@ -1381,10 +1387,10 @@ class Planted(unittest.TestCase):
         self.fails(r"(?m)^CITE entries\[watch\.classic\] note: " + re.escape(store) + r":9999 is held by no ")
 
     def test_dropped_also_fails_at_its_citation(self):
-        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:59,
-        the MANIFEST's prune.pm:743) fail, as their holders' prose cites those lines"""
-        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:59",
-                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:59 is held by no"),
+        """Review: the two dropped-also plants of an earlier review (the transcript reader's measure.pl:63,
+        :59 before the merge of 0.1.22; the MANIFEST's prune.pm:743) fail, as their holders' prose cites those lines"""
+        for sec, eid, src, want in (("reads", "read.cc_project_transcript", "plugin/helper/cmd/measure.pl:63",
+                                     r"CITE reads\[read\.cc_project_transcript\] who: measure\.pl:63 is held by no"),
                                     ("entries", "root.evidence.manifest", "plugin/helper/lib/skills/prune.pm:743",
                                      r"CITE entries\[root\.evidence\.manifest\] note: skills/prune\.pm:743 is held by no")):
             with self.subTest(entry=eid):
@@ -1996,7 +2002,8 @@ class WritersRootsAndSeams(unittest.TestCase):
         line = self.recs.blob(b"Carp.pm Config.pm Cwd.pm POSIX.pm strict.pm warnings.pm\n")
         f = entry("$TMP/perl-inc/A-Stop.txt", sha=line)
         self.recs.add(["hook", "Stop"], env=env, changed=[f])
-        self.recs.add(["hook", "UserPromptSubmit"], env=env, changed=[f])
+        self.recs.add(["hook", "UserPromptSubmit"], env=env, changed=[f])   # a hook verb since 0.1.20
+        self.recs.add(["hook", "Notification"], env=env, changed=[f])
         self.recs.add(["cache", "--stdin", "--bar"], env=env, changed=[f])
         self.passes()
         self.recs.add(["hook", "Stop"], env={"STORE_TEST_PERL_INC_OUT": "$TMP/perl-inc/A-Stop.txt"}, changed=[f])
@@ -2004,11 +2011,11 @@ class WritersRootsAndSeams(unittest.TestCase):
                       changed=[entry("$TMP/perl-inc/B-Stop.txt", sha=line)])
         self.recs.add(["hook", "Stop"], env=env, changed=[entry("$TMP/perl-inc/A-Stop.txt", sha=line, mode="0644")])
         self.recs.add(["usage", "--sid", "$SID"], env=env, changed=[f])
-        self.fails(r"(?m)^UNMATCHED file \$TMP/perl-inc/A-Stop\.txt: wrote by hook Stop \(T-01#1/4/1\)$",
-                   r"(?m)^UNMATCHED file \$TMP/perl-inc/B-Stop\.txt: wrote by hook Stop \(T-01#1/5/1\)$",
-                   r"(?m)^MODE perl_inc_out: hook Stop wrote \$TMP/perl-inc/A-Stop\.txt with mode 0644 \(T-01#1/6/1\), the entry "
+        self.fails(r"(?m)^UNMATCHED file \$TMP/perl-inc/A-Stop\.txt: wrote by hook Stop \(T-01#1/5/1\)$",
+                   r"(?m)^UNMATCHED file \$TMP/perl-inc/B-Stop\.txt: wrote by hook Stop \(T-01#1/6/1\)$",
+                   r"(?m)^MODE perl_inc_out: hook Stop wrote \$TMP/perl-inc/A-Stop\.txt with mode 0644 \(T-01#1/7/1\), the entry "
                    r"says 0600$",
-                   r"(?m)^WRITER perl_inc_out: usage wrote \$TMP/perl-inc/A-Stop\.txt \(T-01#1/7/1\), not in its writers$")
+                   r"(?m)^WRITER perl_inc_out: usage wrote \$TMP/perl-inc/A-Stop\.txt \(T-01#1/8/1\), not in its writers$")
 
     def test_trial_shadows_and_example_queue(self):
         """trial-save's shadow copies under the trial folder, and the example queue program's
@@ -2137,30 +2144,33 @@ class PlantedWritersRoots(unittest.TestCase):
     def test_perl_module_list_root_and_entry(self):
         """The perl_inc_out root and entry: no root, a wrong source line, a writer name that is no
         subcommand (an unhandled event by its own name), and without `hook <other event>` a
-        UserPromptSubmit call's write fails."""
+        Notification call's write fails (UserPromptSubmit is a hook verb since 0.1.20, its own writer)."""
         doc = self.doc()
         ent = {x["id"]: x for x in doc["entries"]}
         good = json.loads(json.dumps(doc))
         del doc["roots"]["perl_inc_out"]
         ent["perl_inc_out"]["src"] = "plugin/helper/main.pl:176"
-        ent["perl_inc_out"]["writers"] = ["hook UserPromptSubmit" if w == "hook <other event>" else w
+        ent["perl_inc_out"]["writers"] = ["hook Notification" if w == "hook <other event>" else w
                                           for w in ent["perl_inc_out"]["writers"]]
         self.put(doc)
         self.fails(r"(?m)^ROOT MISSING perl_inc_out: this tool finds it, tests/contract/files\.json does not describe it$",
                    r"(?m)^STALE SRC entry perl_inc_out: plugin/helper/main\.pl:176 does not hold \"open\(my \$fh, '>>', \$g\)\"$",
-                   r"(?m)^ENTRY entry perl_inc_out: writers 'hook UserPromptSubmit' is not a subcommand of ")
+                   r"(?m)^ENTRY entry perl_inc_out: writers 'hook Notification' is not a subcommand of ")
         g = {x["id"]: x for x in good["entries"]}
         g["perl_inc_out"]["writers"].remove(CF.OTHER_EVENT)
         self.put(good)
         recs = Records(os.path.join(os.path.dirname(self.d), "golden"))
-        recs.add(["hook", "UserPromptSubmit"], env={"STORE_TEST_MODE": "1", "STORE_TEST_PERL_INC_OUT": "$TMP/u.txt"},
+        recs.add(["hook", "Notification"], env={"STORE_TEST_MODE": "1", "STORE_TEST_PERL_INC_OUT": "$TMP/u.txt"},
                  changed=[entry("$TMP/u.txt")])
         code, out = run(["--check", "--records", recs.root], self.d)
         self.assertEqual(code, 1, out)
         self.assertRegex(out, r"(?m)^WRITER perl_inc_out: hook <other event> wrote \$TMP/u\.txt \(T-01#1/1/1\), not in "
                               r"its writers$")
-        self.assertEqual(CF.writer_of({"call": ["hook", "UserPromptSubmit"]}, {"Stop"}), CF.OTHER_EVENT)
+        self.assertEqual(CF.writer_of({"call": ["hook", "Notification"]}, {"Stop"}), CF.OTHER_EVENT)
         self.assertEqual(CF.writer_of({"call": ["hook", "Stop"]}, {"Stop"}), "hook Stop")
+        verbs = CF.hook_verbs(REPO)
+        self.assertEqual(CF.writer_of({"call": ["hook", "UserPromptSubmit"]}, verbs), "hook UserPromptSubmit")
+        self.assertEqual(CF.writer_of({"call": ["hook", "Notification"]}, verbs), CF.OTHER_EVENT)
 
     def test_mode_keep_and_launcher_writers(self):
         doc = self.doc()
