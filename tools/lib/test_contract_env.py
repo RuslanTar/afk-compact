@@ -409,7 +409,7 @@ class Planted(unittest.TestCase):
                         % line_of("src/launcher.tmpl", "ts=$(date '+%Y-%m-%dT%H:%M:%S%z'"),
                         r"^IMPLICIT MISSING CDPATH: in the implicit list",
                         r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:%d is the shim's cd; "
-                        % line_of("src/launcher.tmpl", 'root=$(cd "$here/.."'))
+                        % line_of("src/launcher.tmpl", 'root=$(cd -P "$here/.."'))
 
     def test_new_implicit_reader_sites(self):
         self.append("plugin/helper/lib/util.pm", "\nsub _p1 { return scalar localtime(0) }\n"

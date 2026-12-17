@@ -54,7 +54,8 @@
 #   link-*      the launcher reached through links whose names hold a blank and " -> ", a
 #               relative target among them, under every QUOTING_STYLE: with readlink, without it
 #               (this system's ls with forced colours asked for, and GNU ls where one is found),
-#               and with a readlink that fails
+#               and with a readlink that fails; a relative target with `..` under a linked folder
+#               gives the physical root, not a decoy where a lexical `cd` lands (link-dotdot*)
 #   missing-*   the helper-missing row of a hook whose payload holds a NUL byte in its id: unknown
 # Fake helpers: a fake `perl` (answers a version check, then prints what it was given, the
 # launcher's own path and pid pair left out) stands in for the Perl helper, sh stubs stand in for a native helper, and a fake
@@ -1170,8 +1171,21 @@ printf "root=%s\n" "${STORE_PLUGIN_ROOT-}"'
   mkdir -p "$WORK/k dir" "$WORK/k a -> b"
   ln -s "$K/scripts/$NAME-store" "$WORK/k a -> b/$NAME-store" 2>/dev/null
   ln -s "../k a -> b/$NAME-store" "$WORK/k dir/L" 2>/dev/null
-  if [ ! -h "$WORK/k dir/L" ] || [ ! -h "$WORK/k a -> b/$NAME-store" ]; then
-    for id in link-readlink link-no-readlink link-gnu-ls link-readlink-fails; do
+  # link-dotdot: `k deep/L -> ../k/scripts/<entry>`, called as `k up/alias/L` where `k up/alias` is
+  # a link to `k deep`; `k up` holds a decoy plugin `k`, the root a lexical `cd <here>/..` takes
+  # (`k up/alias/../k/scripts/..` read as text is `k up/k`), while the file system reads the `..`
+  # after the link physically (`k deep/..`, $WORK)
+  mkdir -p "$WORK/k deep" "$WORK/k up"
+  ln -s "../k/scripts/$NAME-store" "$WORK/k deep/L" 2>/dev/null
+  ln -s "$WORK/k deep" "$WORK/k up/alias" 2>/dev/null
+  mkplugin "$WORK/k up/k"
+  stub "$WORK/k up/k" ok.sh 'printf "decoy %s\n" "$*"
+printf "root=%s\n" "${STORE_PLUGIN_ROOT-}"'
+  manifest "$WORK/k up/k" '* exe ok.sh'
+  k_call="$WORK/k dir/L"
+  if [ ! -h "$WORK/k dir/L" ] || [ ! -h "$WORK/k a -> b/$NAME-store" ] || [ ! -h "$WORK/k deep/L" ] ||
+    [ ! -h "$WORK/k up/alias" ]; then
+    for id in link-readlink link-no-readlink link-gnu-ls link-readlink-fails link-dotdot link-dotdot-ls; do
       want "$id" && skip "$id" "ln -s made no symbolic link here (Git Bash's ln copies without winsymlinks)"
     done
     return 0
@@ -1198,15 +1212,15 @@ printf "root=%s\n" "${STORE_PLUGIN_ROOT-}"'
     ln -s "$2" "$WORK/kb-$1/ls"
     [ -z "${3-}" ] || ln -s "$3" "$WORK/kb-$1/readlink"
   }
-  # krun <id> <PATH folder> <VAR=value>...: the forced native call through the chain, once per
-  # QUOTING_STYLE; sets k_bad
+  # krun <id> <PATH folder> <VAR=value>...: the forced native call through the chain ($k_call),
+  # once per QUOTING_STYLE; sets k_bad
   krun() {
     k_id=$1 k_bin=$2
     shift 2
     k_bad=
     for q in literal shell shell-always escape c; do
       # shellcheck disable=SC2086
-      runl "$K" '' PATH="$WORK/kb-$k_bin" QUOTING_STYLE=$q STORE_TEST_MODE=1 STORE_HELPER=native STORE_TEST_UNAME='Darwin 23.6.0 arm64' "$@" $k_sh "$WORK/k dir/L" ident
+      runl "$K" '' PATH="$WORK/kb-$k_bin" QUOTING_STYLE=$q STORE_TEST_MODE=1 STORE_HELPER=native STORE_TEST_UNAME='Darwin 23.6.0 arm64' "$@" $k_sh "$k_call" ident
       [ "$RC" = 0 ] && [ "$OUT" = "stub ident
 root=$KREAL" ] || k_bad="$k_bad; QUOTING_STYLE=$q rc $RC [$OUT] err [$ERR]"
     done
@@ -1238,6 +1252,21 @@ root=$KREAL" ] || k_bad="$k_bad; QUOTING_STYLE=$q rc $RC [$OUT] err [$ERR]"
       krun link-readlink-fails rlf
     fi
   fi
+  # a relative target with `..` read under a linked folder (ENT-2's physical path): the root is
+  # the plugin the links lead to, not the decoy a lexical `cd` of <here>/.. lands in; with
+  # readlink, then from ls alone. A system whose path lookup reads `..` lexically too (one that
+  # normalises a path before it looks it up; whether MSYS does is not yet seen on the PC) finds no
+  # `k deep` beside `k up/alias/..`: there no shell can tell the two roots apart, so the tests skip
+  k_call="$WORK/k up/alias/L"
+  for id in link-dotdot link-dotdot-ls; do
+    want "$id" || continue
+    if [ ! -d "$WORK/k up/alias/../k deep" ]; then skip "$id" "this system reads .. after a link lexically"; continue; fi
+    if [ "$id" = link-dotdot ]; then
+      if [ -z "$sysrl" ] || [ -z "$sysls" ]; then skip "$id" "no readlink or ls on $BASEPATH"
+      else kbin ddr "${gnuls:-$sysls}" "$sysrl"; krun "$id" ddr; fi
+    elif [ -z "$sysls" ]; then skip "$id" "no ls on $BASEPATH"
+    else kbin ddl "${gnuls:-$sysls}"; krun "$id" ddl; fi
+  done
 }
 
 # ---------------------------------------------------------------- the helper-missing row

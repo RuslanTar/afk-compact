@@ -33,12 +33,12 @@
 store_native=''
 store_windows_routed=0
 
-# Resolve this file's real path (follow symlinks); the root is the parent of scripts/. A link's
-# target comes from readlink, else (a system without it, or a readlink that fails) from all that
-# `ls -ld` prints after "<link> -> ", a " -> " in the target kept, with GNU ls's quoting off
-# (QUOTING_STYLE would quote the names) and BSD ls's forced colours off (CLICOLOR_FORCE). A
-# relative target is read against the link's folder. A link that neither reads ends the walk,
-# as do 64 links (a loop).
+# Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
+# cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that
+# folder's parent on disk; a plain cd drops it as text). A link's target comes from readlink, else
+# from all that `ls -ld` prints after "<link> -> ", a " -> " in the target kept, with GNU ls's
+# quoting (QUOTING_STYLE) and BSD ls's forced colours (CLICOLOR_FORCE) off. A relative target is
+# read against the link's folder. A link that neither reads ends the walk, as do 64 (a loop).
 self=$0
 store_hops=0
 while [ -h "$self" ] && [ "$store_hops" -lt 64 ]; do
@@ -64,7 +64,7 @@ case $self in
   */*) here=${self%/*} ;;
   *) here=. ;;
 esac
-root=$(cd "$here/.." 2>/dev/null && pwd -P) || root=$here/..
+root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 
 # Test mode (store_test=1): STORE_TEST_MODE=1 and a test stage, a plugin root that
 # holds the marker .store-test-stage, a regular file (not a link) owned by this
