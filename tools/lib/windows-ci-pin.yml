@@ -38,7 +38,7 @@ on:
         type: boolean
         default: false
       claude_code_version:
-        description: "Claude Code npm version for the probes"
+        description: "Claude Code npm version for the probes: a version (2.1.300, 2.1.300-beta.1) or the tag latest, stable or next"
         type: string
         default: latest
       probe_model:
@@ -188,7 +188,14 @@ jobs:
           $name = (Get-Content brand.json -Raw | ConvertFrom-Json).name
           $h = $env:HELPER_INPUT
           if (-not $h) { throw 'the helper input is empty: give perl or cmd=<argv prefix>' }
-          if ($env:BUILD_NATIVE -eq 'true' -and $h -notlike '*scripts/native/store-windows-amd64.exe*') { throw ('build_native is set, so the helper must run the build (cmd=$PLUGIN/scripts/native/store-windows-amd64.exe), not ' + $h) }
+          if ($h -match '[\r\n]') { throw 'the helper input holds a CR or LF: give one line, perl or cmd=<argv prefix>' }
+          # with build_native the replay runs the build: the helper is the artifact's path, never
+          # an input that only names it (a wrapper could run something else)
+          $native = 'cmd=$PLUGIN/scripts/native/store-windows-amd64.exe'
+          if ($env:BUILD_NATIVE -eq 'true') {
+            if ($h -cne $native) { throw ('build_native is set, so the helper must be exactly ' + $native + ', not ' + $h) }
+            $h = $native
+          }
           $r = 'none'
           if ($env:GIT_BASH -eq 'present') {
             $r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store'
@@ -339,6 +346,8 @@ jobs:
         env:
           CC_VERSION: ${{ inputs.claude_code_version }}
         run: |
+          # a version or a dist-tag only: npm takes an alias, a URL or a tarball in the same place
+          if ($env:CC_VERSION -cnotmatch '\A(?!.*\.(?i:tgz|tar.gz|tar)\z)(?:latest|stable|next|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\z') { throw 'claude_code_version is a version (2.1.300, 2.1.300-beta.1) or the tag latest, stable or next' }
           npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"
           claude --version
       - name: Hide Git Bash

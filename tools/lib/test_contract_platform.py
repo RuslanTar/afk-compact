@@ -98,7 +98,8 @@ PLAN_RULES = {
                 "the path, after ~ expansion, is absolute as W-PATH-3 reads it (X:/ or //, the verbatim forms "
                 "included) and names a regular file whose last extension, in any letter case, is .exe or .com "
                 "(started directly) or .bat or .cmd (started through cmd.exe with the runtime's batch-argument "
-                "quoting); a relative path, a bare name, a drive-relative path (C:queue.exe) and a rooted path with "
+                "quoting, and a % in the script's own path protected as that quoting protects one in an argument, "
+                "so cmd.exe expands no variable in the path and starts the file that was checked); a relative path, a bare name, a drive-relative path (C:queue.exe) and a rooted path with "
                 "no drive are not executable (not-executable), whatever the cwd or PATH holds, so neither the "
                 "project folder nor a PATH folder picks the program; no extension is added and nothing is searched: "
                 "the file checked is the file started, never <path>.exe beside it or a file of that name on PATH; "
@@ -749,9 +750,9 @@ class Planted(unittest.TestCase):
         to its src like the helper's (W-HOOK-1, W-PATH-7 and W-MOD-2 were stale), and a code name
         that resolves to no file fails"""
         for iid, field, old, new, want in (
-                ("W-HOOK-1", "today", "(src/launcher.tmpl:159-170,", "(src/launcher.tmpl:127-139,",
+                ("W-HOOK-1", "today", "(src/launcher.tmpl:176-187,", "(src/launcher.tmpl:127-139,",
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
-                ("W-HOOK-1", "today", "(:354, :361, :404)", "(:240-241, :361, :404)",
+                ("W-HOOK-1", "today", "(:374, :381, :424)", "(:240-241, :381, :424)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
                 ("W-PATH-7", "today", "(spec.gen.ts:596-608:", "(spec.gen.ts:488-500:",
                  r"^CITE W-PATH-7 today: spec\.gen\.ts:488-500 is no range of the item's src"),
@@ -1108,7 +1109,7 @@ class Planted(unittest.TestCase):
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:601,620-623: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
                    r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:547,554: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
-                   r"^SRC W-HOOK-1 src/launcher\.tmpl:159-170: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
+                   r"^SRC W-HOOK-1 src/launcher\.tmpl:176-187: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 
     def test_plan_test_is_required(self):
         d = self.doc()

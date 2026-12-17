@@ -60,21 +60,38 @@ fi
 store_native='{{native_subs}}'
 store_windows_routed={{windows_routed}}
 
-# Resolve this file's real path (follow symlinks: a target is all `ls -ld` prints
-# after "<link> -> ", a " -> " in it kept); the root is the parent of scripts/.
+# Resolve this file's real path (follow symlinks); the root is the parent of scripts/, read with
+# cd -P (a `..` after a linked folder, as a relative target `../x` read under a link gives, is that
+# folder's parent on disk; a plain cd drops it as text). A link's target comes from readlink, else
+# from all that `ls -ld` prints after "<link> -> ", a " -> " in the target kept, with GNU ls's
+# quoting (QUOTING_STYLE) and BSD ls's forced colours (CLICOLOR_FORCE) off. A relative target is
+# read against the link's folder. A link that neither reads ends the walk, as do 64 (a loop).
 self=$0
-while [ -h "$self" ]; do
-  link=$(ls -ld "$self"); link=${link#*" $self -> "}
+store_hops=0
+while [ -h "$self" ] && [ "$store_hops" -lt 64 ]; do
+  store_hops=$((store_hops + 1))
+  store_lp=$self
+  case $store_lp in -*) store_lp=./$store_lp ;; esac
+  link=
+  if command -v readlink >/dev/null 2>&1; then link=$(readlink "$store_lp" 2>/dev/null) || link=; fi
+  if [ -z "$link" ]; then
+    link=$(unset CLICOLOR_FORCE CLICOLOR; QUOTING_STYLE=literal ls -ld "$store_lp" 2>/dev/null) || link=
+    case $link in
+      *" $store_lp -> "?*) link=${link#*" $store_lp -> "} ;;
+      *) break ;;
+    esac
+  fi
   case $link in
+    '') break ;;
     /*) self=$link ;;
-    *) self=${self%/*}/$link ;;
+    *) case $self in */*) self=${self%/*}/$link ;; *) self=$link ;; esac ;;
   esac
 done
 case $self in
   */*) here=${self%/*} ;;
   *) here=. ;;
 esac
-root=$(cd "$here/.." 2>/dev/null && pwd -P) || root=$here/..
+root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 
 # Test mode (store_test=1): STORE_TEST_MODE=1 and a test stage, a plugin root that
 # holds the marker .store-test-stage, a regular file (not a link) owned by this
@@ -177,8 +194,11 @@ store_perl() {
 # --fallback-hook) a perl older than 5.28 (exits).
 store_missing() {
   if [ "${1-}" = hook ]; then
-    payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)
-    sid=$(printf '%s' "$payload" | LC_ALL=C sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' 2>/dev/null | head -n 1)
+    # The payload's bytes stay in the pipe (a command substitution drops NUL bytes, and bash 4.4 and
+    # later say so on stderr: `abcd<NUL>efgh` read as the id abcdefgh). tr turns each NUL into 0x01,
+    # which no id holds and which ends no line (some seds end a line at a NUL); sed reads 64 KiB.
+    sid=$(LC_ALL=C tr '\000' '\001' 2>/dev/null | head -c 65536 2>/dev/null |
+      LC_ALL=C sed -n 's/.*"session_id"[ ]*:[ ]*"\([0-9A-Za-z-]\{8,64\}\)".*/\1/p' 2>/dev/null | head -n 1)
     [ -n "$sid" ] || sid=unknown
     ver=$(sed -n 's/.*"version"[ ]*:[ ]*"\([0-9A-Za-z.+-]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
     watch=${CLAUDE_PLUGIN_OPTION_LOG_DIR-}
@@ -525,35 +545,51 @@ if [ -z "$store_inner" ]; then
 fi
 # @test-build-end
 
+# store_flag <flag> <sub> [arg]...: status 0 when an argument after <sub> is <flag>, each
+# argument compared whole (an argument that holds the flag between blanks is not the flag).
+store_flag() {
+  store_fl=$1
+  shift
+  [ $# -eq 0 ] || shift
+  for store_fa in "$@"; do [ "$store_fa" = "$store_fl" ] && return 0; done
+  return 1
+}
+
 store_sel=perl
 store_why=
 store_check=
 store_forced=
-# STORE_HELPER=native counts only in test mode: anywhere else a stray variable
-# would turn every hook into a no-op and every command into a refusal.
-store_hsel=${STORE_HELPER-}
-[ "$store_hsel" != native ] || [ "$store_test" = 1 ] || store_hsel=
-case $store_hsel in
-  perl) ;;
-  native) store_sel=native store_forced=1 ;;
-  *)
-    store_list=$store_native
-    if [ "$store_test" = 1 ] && [ "${STORE_NATIVE_SUBS+set}" = set ]; then store_list=$STORE_NATIVE_SUBS; fi
-    if [ -n "$store_list" ]; then
-      set -f
-      for store_r in $store_list; do
-        case $store_r in
-          "${1-}") store_sel=native; break ;;
-          "${1-}+"*) case " $* " in *" ${store_r#*+} "*) store_sel=native; break ;; esac ;;
-        esac
-      done
-      set +f
-      # hook SessionStart checks the platform and the helper file whenever
-      # anything routes natively, so a fallback that the routed calls take is
-      # counted once per session (Perl writes the row).
-      if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi
-    fi ;;
-esac
+# The switch, the subcommand and the flag are compared with test(1), exactly: a `case` pattern
+# would follow bash's nocasematch, which bash 4.1 and later import from BASHOPTS in the
+# environment (NATIVE would then force the native helper, IDENT route as ident). STORE_HELPER=perl
+# runs Perl for every call; STORE_HELPER=native forces the native helper only in test mode:
+# anywhere else a stray variable would turn every hook into a no-op and every command into a
+# refusal.
+if [ "${STORE_HELPER-}" = perl ]; then
+  :
+elif [ "$store_test" = 1 ] && [ "${STORE_HELPER-}" = native ]; then
+  store_sel=native store_forced=1
+else
+  store_list=$store_native
+  if [ "$store_test" = 1 ] && [ "${STORE_NATIVE_SUBS+set}" = set ]; then store_list=$STORE_NATIVE_SUBS; fi
+  if [ -n "$store_list" ]; then
+    set -f
+    # an entry `sub` routes that subcommand; `sub+--flag` routes it only with that flag among the
+    # arguments after it (the subcommand is the entry up to its first +, the flag the rest)
+    for store_r in $store_list; do
+      if [ "$store_r" = "${1-}" ]; then store_sel=native; break; fi
+      if [ "${store_r%%+*}" = "${1-}" ] && [ "${store_r%%+*}" != "$store_r" ] && store_flag "${store_r#*+}" "$@"; then
+        store_sel=native
+        break
+      fi
+    done
+    set +f
+    # hook SessionStart checks the platform and the helper file whenever
+    # anything routes natively, so a fallback that the routed calls take is
+    # counted once per session (Perl writes the row).
+    if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi
+  fi
+fi
 
 if [ "$store_sel" = native ]; then
   store_native "$@"

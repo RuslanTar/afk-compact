@@ -1236,7 +1236,7 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(ids[0], "vectors")
         for want in ("lock-contention-8", "lock-holder-killed", "lock-foreign-record", "append-8", "long-path",
                      "non-ascii-path", "dev-ino-perl", "ident-alive-denied", "run-helper-killed", "run-cwd-exe",
-                     "run-batch-args", "run-own-start-args", "stage-gate"):
+                     "run-batch-args", "run-batch-percent", "run-own-start-args", "stage-gate", "home-env"):
             self.assertIn(want, ids)
 
     def test_own_start_words_and_names(self):
@@ -1258,13 +1258,29 @@ class TestCheck(unittest.TestCase):
         with self.assertRaises(NTC.Fail):
             NTC.own_env_view(pairs + [("afk_own_start_x", "parent")], True)
         unix = [("AFK_OWN_START_X", "parent"), ("AFK_OWN_START_GONE", "gone"), ("afk_own_start_x", "child"),
-                ("AFK_OWN_START_NEW", "new")]
+                ("AFK_OWN_START_NEW", "new"), ("NoDefaultCurrentDirectoryInExePath", "0")]
         self.assertEqual(NTC.own_env_view(unix, False), NTC.own_env_want(False))
         # a Windows child that kept the parent's value, or the unset name, fails the want
         self.assertNotEqual(NTC.own_env_view(unix[:1] + unix[3:], True), NTC.own_env_want(True))
         self.assertNotEqual(NTC.own_env_view(pairs + [("AFK_OWN_START_GONE", "gone")], True), NTC.own_env_want(True))
         for name in NTC.OWN_CHANGES:
             self.assertTrue(any(name.upper() == k.upper() for k in NTC.OWN_PARENT) or name.isupper())
+
+    def test_own_start_parent_env(self):
+        """run-own-start-args' helper runs with the check's own NoDefaultCurrentDirectoryInExePath=0,
+        whatever the caller's: the agent's session the plugin runs in sets 1, which the unix child of
+        std's start inherits, so the line failed there (the first review). Under unix rules that child keeps the
+        parent's entries and the want holds the check's 0; under Windows rules a caller's entry in
+        any spelling gives way, and the want holds the 1 W-PROC-4 sets"""
+        caller = {"PATH": "p", NTC.NO_CWD_EXE: "1"}
+        parent = NTC.own_parent_env(caller, windows=False)
+        child = NTC.with_changes(parent, NTC.OWN_CHANGES, windows=False)
+        self.assertEqual(NTC.own_env_view(child.items(), False), NTC.own_env_want(False))
+        self.assertEqual(NTC.own_env_want(False)[NTC.NO_CWD_EXE], "0")
+        self.assertEqual(caller, {"PATH": "p", NTC.NO_CWD_EXE: "1"})
+        win = NTC.own_parent_env({"Path": "p", NTC.NO_CWD_EXE.upper(): "1"}, windows=True)
+        self.assertEqual({k: v for k, v in win.items() if k.upper() == NTC.NO_CWD_EXE.upper()}, {NTC.NO_CWD_EXE: "0"})
+        self.assertEqual(NTC.own_env_want(True)[NTC.NO_CWD_EXE.upper()], "1")
 
     def test_batch_args_script(self):
         """run-batch-args' script: `%*` (cmd.exe's own reading of the line) on Windows, "$@" on
@@ -1304,6 +1320,129 @@ class TestCheck(unittest.TestCase):
                     self.assertTrue(os.access(p, os.X_OK))
         finally:
             shutil.rmtree(tmp)
+
+    def test_env_changes_compare_names_as_the_os(self):
+        """a change replaces or removes an entry by the OS's name rule (case-blind on Windows),
+        None unsets, and the given environment is not changed"""
+        e = {"Path": "p", "HOME": "h", "home": "x"}
+        self.assertEqual(NTC.with_changes(e, {"PATH": "q", "Home": None}, windows=True), {"PATH": "q"})
+        self.assertEqual(NTC.with_changes(e, {"PATH": "q", "HOME": None}, windows=False),
+                         {"Path": "p", "PATH": "q", "home": "x"})
+        self.assertEqual(NTC.with_changes(e, None), e)
+        self.assertEqual(e, {"Path": "p", "HOME": "h", "home": "x"})
+
+    def test_home_env_cases(self):
+        """home-env: Windows takes USERPROFILE for an unset and for an empty HOME, each in W-PATH-1's
+        form; unix keeps an empty HOME and takes the account's home for an unset one"""
+        win = NTC.home_env_cases(True, r"c:\h", r"C:\Prof\u", None)
+        self.assertEqual([(c["HOME"], w) for c, w in win],
+                         [(r"c:\h", "C:/h"), (None, "C:/Prof/u"), ("", "C:/Prof/u")])
+        self.assertTrue(all(c["USERPROFILE"] == r"C:\Prof\u" for c, _ in win))
+        unix = NTC.home_env_cases(False, "/t/h", "/t/p", "/acct/me")
+        self.assertEqual([(c["HOME"], w) for c, w in unix], [("/t/h", "/t/h"), (None, "/acct/me"), ("", "")])
+
+    def test_batch_percent_script(self):
+        """run-batch-percent's scripts print their word, then the path of the file that runs; the
+        folder is literally named after the variable the child sets to the decoy's folder name;
+        file names compare as the OS compares them. Both folders lie in one named `R&D`, so the batch
+        file echoes its path in double quotes (the second review: an unquoted `echo %~f0` under a
+        temp root such as C:\\R&D\\tmp ends at the `&` and starts the rest as a command), and
+        batch_percent_out takes them off"""
+        self.assertEqual(NTC.batch_percent_script(True, "literal"), ["echo literal", 'echo "%~f0"'])
+        self.assertEqual(NTC.batch_percent_script(False, "decoy"), ["echo decoy", 'echo "$0"'])
+        self.assertEqual((NTC.PCT_VAR, NTC.PCT_DECOY, NTC.PCT_PARENT), ("AFK_PCT_PROBE", "decoy", "R&D"))
+        self.assertEqual(NTC.batch_percent_out('literal\r\n"C:\\T\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"\r\n\r\n'),
+                         ["literal", "C:\\T\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"])
+        self.assertEqual(NTC.batch_percent_out("decoy\n/t/R&D/decoy/pct\n"), ["decoy", "/t/R&D/decoy/pct"])
+        self.assertEqual(NTC.batch_percent_out('literal\n"\n'), ["literal", '"'])
+        self.assertTrue(NTC.same_file_name(r"C:\A\%X%\p.cmd", "c:/a/%x%/P.CMD", windows=True))
+        self.assertFalse(NTC.same_file_name(r"C:\A\decoy\p.cmd", r"C:\A\%X%\p.cmd", windows=True))
+        self.assertFalse(NTC.same_file_name("/a/P", "/a/p", windows=False))
+
+    def test_batch_percent_path_in_a_code_page(self):
+        """The second review: cmd.exe's echo writes the path in the console's code page, so a
+        temp root such as C:\\Users\\José (CP850: é is byte 0x82, no UTF-8) comes back from the helper
+        as {"$b64": ...}, which batch_percent_out read as the text of that object and the line failed
+        with a correct helper. The bytes are read now, and the path that ran is compared by its ASCII
+        parts from the file up (PCT_PARENT, the %name% folder and the file at least); the whole path
+        when it is ASCII. The check's own folder holds such a name (PCT_HOME), so the kit's Windows
+        run meets it."""
+        import base64
+        lit = "C:\\Users\\Jos\u00e9\\T\\" + NTC.PCT_HOME + "\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"
+        raw = ('literal\r\n"' + lit + '"\r\n').encode("cp850")
+        self.assertRaises(UnicodeDecodeError, raw.decode, "utf-8")
+        out = {"$b64": base64.b64encode(raw).decode("ascii")}
+        got = NTC.batch_percent_out(out)
+        self.assertEqual(len(got), 2, got)
+        self.assertEqual(got[0], "literal")
+        self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # a letter the code page lacks comes back as `?`: UTF-8 text, but not the name on disk
+        got = NTC.batch_percent_out(('literal\r\n"' + lit.replace("\u00e9", "?") + '"\r\n'))
+        self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # the decoy beside it, or another folder above the three parts, is not the file that ran
+        for other in (lit.replace("%AFK_PCT_PROBE%", "decoy"), lit.replace("\\R&D\\", "\\R-D\\"),
+                      lit.replace("pct.cmd", "pct2.cmd"), "R&D\\%AFK_PCT_PROBE%\\pct.cmd"):
+            with self.subTest(other):
+                self.assertFalse(NTC.batch_percent_ran(other, lit, windows=True))
+        # an ASCII path is compared whole, either slash, any letter case
+        self.assertTrue(NTC.batch_percent_ran(r"c:\t\r&d\%afk_pct_probe%\PCT.CMD", "C:/T/R&D/%AFK_PCT_PROBE%/pct.cmd",
+                                              windows=True))
+        self.assertFalse(NTC.batch_percent_ran(r"D:\t\R&D\%AFK_PCT_PROBE%\pct.cmd", r"C:\t\R&D\%AFK_PCT_PROBE%\pct.cmd",
+                                               windows=True))
+        # unix: the path as it is (no code page: the sh script's echo gives the bytes back)
+        self.assertTrue(NTC.batch_percent_ran("/t/Jos\u00e9/R&D/%A%/pct", "/t/Jos\u00e9/R&D/%A%/pct", windows=False))
+        self.assertFalse(NTC.batch_percent_ran("/t/Jose/R&D/%A%/pct", "/t/Jos\u00e9/R&D/%A%/pct", windows=False))
+        self.assertFalse(NTC.PCT_HOME.isascii())
+
+    def test_batch_percent_path_with_a_line_break_byte(self):
+        """A review of the code-page reading: the $b64 bytes read one byte one character make CP850's
+        à (byte 0x85) U+0085, a line break to str.splitlines(), so a temp root such as
+        C:\\Users\\Voilà split the path line in two and the line failed with a correct helper. The
+        output is split at its newlines only (beside é, byte 0x82, which never split it)."""
+        import base64
+        for name in ("Jos\u00e9", "Voil\u00e0", "\u00e0\u00e9\u00e0"):
+            with self.subTest(name):
+                lit = "C:\\Users\\" + name + "\\T\\" + NTC.PCT_HOME + "\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"
+                raw = ('literal\r\n"' + lit + '"\r\n').encode("cp850")
+                if "\u00e0" in name:
+                    self.assertIn(b"\x85", raw)
+                out = {"$b64": base64.b64encode(raw).decode("ascii")}
+                got = NTC.batch_percent_out(out)
+                self.assertEqual(len(got), 2, got)
+                self.assertEqual(got[0], "literal")
+                self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # a line of text is split at "\n" (and its "\r" taken off), never at another line break
+        self.assertEqual(NTC.batch_percent_out("literal\r\n\"/a\x85b\u2028c\"\r\n"), ["literal", "/a\x85b\u2028c"])
+
+    @unittest.skipIf(os.name == "nt", "pwd, the password database, is unix-only")
+    def test_home_env_without_a_passwd_entry(self):
+        """A review: the unix home probe asked pwd.getpwuid() for the account's home, which raises
+        KeyError for a uid with no passwd entry (a container's), so home-env died where the helper
+        answers empty (std's home_dir finds none; native/src/plat/fs.rs home). The account's home is
+        empty then, and home-env expects the helper's empty answer for an unset HOME. Where there is
+        an entry, its home (a lookup that answers, mocked too: this test runs under a uid with no
+        entry as well)."""
+        d = tempfile.mkdtemp(prefix="ntc-home-")
+        self.addCleanup(shutil.rmtree, d, True)
+        ctx = NTC.Ctx(d, "")
+        answers = {}
+
+        def v(fn, args, changes=None):
+            home = changes.get("HOME")
+            return home if home is not None else answers.get("unset", "")
+        h = mock.Mock(v=v)
+        with mock.patch.object(NTC, "WINDOWS", False), \
+                mock.patch("pwd.getpwuid", side_effect=KeyError("getpwuid(): uid not found: 4242")):
+            self.assertEqual(NTC.account_home(), "")
+            self.assertRegex(NTC.l_home_env(h, ctx), r"^set, unset and empty HOME give ")
+            # a helper that answers anything but empty there fails the line
+            answers["unset"] = "/nowhere"
+            with self.assertRaisesRegex(NTC.Fail, r"HOME None: '/nowhere', want ''"):
+                NTC.l_home_env(h, ctx)
+        acct = os.path.join(d, "acct")
+        with mock.patch("pwd.getpwuid", return_value=mock.Mock(pw_dir=acct)) as found:
+            self.assertEqual(NTC.account_home(), acct)
+        found.assert_called_once_with(os.getuid())
 
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:

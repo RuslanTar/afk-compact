@@ -4,7 +4,7 @@
   "SEL-2",
   "SEAM-1"
  ],
- "note": "test mode and STORE_HELPER=native: the native helper runs a command and a hook; the note names it and its target",
+ "note": "test mode and STORE_HELPER=native: the native helper runs a command and a hook; the note names it and its target; steps 3-4: the switch is the exact lower-case word, never a pattern: STORE_HELPER=NATIVE forces nothing, outside the test stage (step 3: Perl runs, no note) or in test mode (step 4: the empty table sends the call to Perl), also with BASHOPTS=nocasematch in the environment, which bash 4.1 and later imports at start (a `case` on the value would then match NATIVE; the sh shim compares with test(1)). Under a shell that imports no BASHOPTS (bash 3.2, dash) the steps hold trivially; tests/launcher/shim-suite.sh's switch-nocasematch runs the shim under bash -O nocasematch",
  "steps": [
   {
    "argv": [
@@ -49,6 +49,54 @@
     "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
     "stderr_empty": true,
     "note": "helper=native target=$TARGET"
+   }
+  },
+  {
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "NATIVE",
+    "BASHOPTS": "nocasematch"
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "NATIVE",
+    "STORE_NATIVE_SUBS": "",
+    "BASHOPTS": "nocasematch"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl ident fallback=\n",
+    "note": "helper=perl reason="
    }
   }
  ]

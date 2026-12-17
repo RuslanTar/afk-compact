@@ -101,8 +101,9 @@
 //! - A batch file named with a folder (`/` or `\`; its full path ending in `.bat` or `.cmd`, as
 //!   std reads it) starts as std starts one, but by its own name: the program is
 //!   GetSystemDirectoryW's `cmd.exe` and its command line a port of std's batch line
-//!   (`bat_command_tail`: `/e:ON /v:OFF /d /c ""<script>" <args>"`, std's quoting), so no
-//!   `<script>.exe` is looked for. An argument that quoting refuses (a CR, LF or NUL), or a
+//!   (`bat_command_tail`: `/e:ON /v:OFF /d /c ""<script>" <args>"`, std's quoting; a `%` in the
+//!   script's path protected as std protects one in an argument, so cmd.exe expands no variable
+//!   there and starts the file that was checked), so no `<script>.exe` is looked for. An argument that quoting refuses (a CR, LF or NUL), or a
 //!   script name holding `"` or ending in `\`, fails the start (127, nothing started), as std's
 //!   own batch start does, with no quoting of this file's own. A bare name (`x.cmd`) is std's
 //!   PATH search, as before.
@@ -2038,10 +2039,13 @@ fn env_block(
 /// closing `"`. An argument is quoted when it is empty, ends in `\`, or holds an ASCII
 /// character other than a letter, a digit and `#$*+-./:?@\_`, or a control character; inside,
 /// a `"` is doubled and the backslashes before it doubled, the backslashes before the closing
-/// quote doubled, and each `%` written `%%cd:~,%` (so cmd.exe expands no variable). Err for an
+/// quote doubled, and each `%` written `%%cd:~,%` (so cmd.exe expands no variable). One change
+/// from std: a `%` in the script's own path is written `%%cd:~,%` too (std copies the path as
+/// it is), as cmd.exe expands `%NAME%` anywhere on its line, so a script in a folder literally
+/// named `%USERNAME%` would start another file than the one checked (W-PROC-4). Err for an
 /// argument holding a CR, LF or NUL and for a script name holding `"` or ending in `\`. Pure,
 /// so unix tests check it (tools/native-test-check's run-batch-args compares it with std's own
-/// start on Windows).
+/// start on Windows, and run-batch-percent starts a script in a `%NAME%` folder).
 #[cfg(any(windows, test))]
 fn bat_command_tail(script: &[u16], args: &[Vec<u16>]) -> Result<Vec<u16>, &'static str> {
     const Q: u16 = b'"' as u16;
@@ -2052,7 +2056,12 @@ fn bat_command_tail(script: &[u16], args: &[Vec<u16>]) -> Result<Vec<u16>, &'sta
     }
     let mut cmd = w("/e:ON /v:OFF /d /c \"");
     cmd.push(Q);
-    cmd.extend_from_slice(script);
+    for &x in script {
+        if x == b'%' as u16 {
+            cmd.extend(w("%%cd:~,"));
+        }
+        cmd.push(x);
+    }
     cmd.push(Q);
     for a in args {
         cmd.push(b' ' as u16);
@@ -3346,6 +3355,16 @@ mod tests {
                 "{arg:?}"
             );
         }
+        // the script's own path: a `%` there is protected as in an argument, so cmd.exe
+        // expands no variable in it and starts the file that was checked (W-PROC-4)
+        assert_eq!(
+            line(r"C:\q\%USERNAME%\q.cmd", &["%x"]).unwrap(),
+            r#"/e:ON /v:OFF /d /c ""C:\q\%%cd:~,%USERNAME%%cd:~,%\q.cmd" "%%cd:~,%x"""#
+        );
+        assert_eq!(
+            line("C:/100%/q.cmd", &[]).unwrap(),
+            r#"/e:ON /v:OFF /d /c ""C:/100%%cd:~,%/q.cmd"""#
+        );
         // refused: CR, LF, NUL in an argument; a `"` in the script or a trailing `\`
         for bad in ["a\rb", "a\nb", "a\0b"] {
             assert!(line("C:/q/q.cmd", &["ok", bad]).is_err(), "{bad:?}");

@@ -2280,3 +2280,45 @@ class AnchoredFixedShapes(unittest.TestCase):
             mod="plugin/hooks/lib/helper.ts:181"))
         self.fails(r"^STALE SRC handoff-state reply #5 \(mod\): plugin/hooks/lib/helper\.ts:181 does not hold ")
 
+
+
+class JsonHasTypes(unittest.TestCase):
+    """PR #2 review finding 9: json_has compared with Python's ==, where False == 0 and True == 1, so a
+    reply holding `false` passed a vector that wants the number 0 (unset-values vector 4,
+    config.disposable_keep_days.value)."""
+
+    def test_json_same(self):
+        same = ((0, 0), (0, 0.0), (1.5, 1.5), (False, False), (True, True), ("0", "0"), (None, None),
+                ([0, [True]], [0, [True]]), ({"a": 0, "b": [False]}, {"b": [False], "a": 0}))
+        for a, b in same:
+            with self.subTest(a=a, b=b):
+                self.assertTrue(CC.json_same(a, b))
+                self.assertTrue(CC.json_same(b, a))
+        differ = ((False, 0), (True, 1), (0, "0"), (None, 0), (None, False), ([0], [False]), ([1], [1, 1]),
+                  ({"a": 1}, {"a": True}), ({"a": 0}, {"a": 0, "b": 0}), ("", None), ([], {}))
+        for a, b in differ:
+            with self.subTest(a=a, b=b):
+                self.assertFalse(CC.json_same(a, b))
+                self.assertFalse(CC.json_same(b, a))
+
+    def stub(self, reply):
+        """A helper argv prefix that prints reply, whatever the vector's argv"""
+        return [b"/bin/sh", b"-c", b"printf '%s\\n' '" + json.dumps(reply).encode() + b"'", b"stub"]
+
+    def test_a_vector_wants_the_type(self):
+        with open(os.path.join(REPO, CC.CONTRACT), encoding="utf-8") as f:
+            doc = json.load(f)
+        rule = next(r for r in doc["rules"] if r.get("id") == "unset-values")
+        v = next(x for x in rule["vectors"] if x.get("argv", [])[-2:] == ["--keep-days", "${X}"])
+        self.assertEqual(v["json_has"]["config.disposable_keep_days.value"], 0)
+        want = {"bucket": {"source": "topic"},
+                "config": {"disposable_keep_days": {"value": 0, "note": "unsubstituted; default used"}}}
+        t = CC.Tree(REPO)
+        self.assertEqual(CC._run_vector(t, v, helper=self.stub(want)), [])
+        want["config"]["disposable_keep_days"]["value"] = False
+        self.assertEqual(CC._run_vector(t, v, helper=self.stub(want)),
+                         ["json config.disposable_keep_days.value is false (want 0)"])
+        v = dict(v, json_has={"bucket.source": "topic", "config.disposable_keep_days.value": False})
+        want["config"]["disposable_keep_days"]["value"] = 0
+        self.assertEqual(CC._run_vector(t, v, helper=self.stub(want)),
+                         ["json config.disposable_keep_days.value is 0 (want false)"])

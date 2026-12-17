@@ -3,7 +3,7 @@
  "spec": [
   "SEL-1"
  ],
- "note": "STORE_HELPER=perl gives Perl for a routed call, with no platform check (the FreeBSD seam gives no reason), in test mode and outside it",
+ "note": "STORE_HELPER=perl gives Perl for a routed call, with no platform check (the FreeBSD seam gives no reason), in test mode and outside it; step 3: only the exact lower-case perl is the switch: STORE_HELPER=PERL leaves the call to the table (here STORE_NATIVE_SUBS routes it), also with BASHOPTS=nocasematch in the environment (bash 4.1 and later imports it)",
  "steps": [
   {
    "argv": [
@@ -46,6 +46,28 @@
     "exit": 0,
     "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\nstdin={\"session_id\":\"$SID\"}\n",
     "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "PERL",
+    "STORE_NATIVE_SUBS": "ident",
+    "BASHOPTS": "nocasematch"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\n",
+    "note": "helper=native target=$TARGET"
    }
   }
  ]

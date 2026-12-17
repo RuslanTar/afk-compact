@@ -22,7 +22,8 @@
 # Prints `ok - <id>` or `not ok - <id>: <why>` per test, `# skip <id>: <why>`, then
 # `# passed N, failed N, skipped N`; exits 1 on any failure.
 #   targets-*   every row of targets.tsv, forced native and routed; the STORE_TEST_UNAME
-#               seam is ignored without STORE_TEST_MODE=1
+#               seam is ignored without STORE_TEST_MODE=1; a `sub+--flag` entry routes only
+#               with the flag as one whole argument
 #   manifest-*  both helper kinds run; no-binary, not-executable, no-runtime (missing,
 #               too old); reading the manifest forks nothing (counting stubs on PATH)
 #   crash-*     a native hook exits 0 with empty stderr and the stub's stdout, whatever
@@ -31,9 +32,11 @@
 #   forks-*     with an empty routing table the Perl path runs no external command
 #               the release's own launcher (v1-launcher.tmpl: 0.1.11's src/launcher.tmpl, the
 #               Perl-only launcher the port's v2 replaces) does not run (it may run fewer), and
-#               never uname
+#               never uname (a link read with readlink stands for v1's `ls -ld` of that link, and the
+#               helper-missing path's `tr \000 \001` for v1's `cat`)
 #   switch-*    STORE_HELPER=native and STORE_RECORD_NOTE count only in test
-#               mode
+#               mode; the switch values, subcommands and flags are compared exactly under
+#               bash's nocasematch too (-O, and BASHOPTS where a bash on the PATH imports it)
 #   stage-*     0.1.17: STORE_TEST_MODE=1 in a tree without the test-stage marker (.store-test-stage)
 #               is no test mode on any route: STORE_HELPER=native and STORE_NATIVE_SUBS are ignored
 #               (Perl runs), on the helper-missing path too, and with the marker a hard link to a
@@ -48,6 +51,12 @@
 #               already carries .store-record-dir (run.pl --record writes it); outside test
 #               mode a test build writes STORE_RECORD_NOTE only as a new <folder>/raw/.note-<pid>-<hex>;
 #               without the test-stage marker it starts no recorder (the call gets no STORE_RECORD_INNER)
+#   link-*      the launcher reached through links whose names hold a blank and " -> ", a
+#               relative target among them, under every QUOTING_STYLE: with readlink, without it
+#               (this system's ls with forced colours asked for, and GNU ls where one is found),
+#               and with a readlink that fails; a relative target with `..` under a linked folder
+#               gives the physical root, not a decoy where a lexical `cd` lands (link-dotdot*)
+#   missing-*   the helper-missing row of a hook whose payload holds a NUL byte in its id: unknown
 # Fake helpers: a fake `perl` (answers a version check, then prints what it was given, the
 # launcher's own path and pid pair left out) stands in for the Perl helper, sh stubs stand in for a native helper, and a fake
 # `node` stands in for an interpreter.
@@ -273,6 +282,18 @@ stdin={\"session_id\":\"s\"}" ]; then ok targets-sessionstart-check
     if [ "$o1" = "stub measure --sid x --compact
 root=$PREAL" ] && [ "$OUT" = "perl $P/helper/main.pl measure h.md fallback=" ]; then ok targets-flag-route
     else nok targets-flag-route "with flag [$o1] without [$OUT]"; fi
+  fi
+  # The flag is one whole argument (SEL-3): an argument that holds it between blanks is not the flag
+  # (the arguments are never joined into one string and searched).
+  if want targets-flag-whole; then
+    # shellcheck disable=SC2046
+    runl "$P" '' STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS='measure+--compact' $(sut) "$P/scripts/$NAME-store" measure 'note --compact later'
+    o1=$OUT
+    # shellcheck disable=SC2046
+    runl "$P" '' STORE_TEST_MODE=1 STORE_TEST_UNAME='Darwin 23.6.0 arm64' STORE_NATIVE_SUBS='measure+--compact' $(sut) "$P/scripts/$NAME-store" measure ' --compact' 'x' '--compact '
+    if [ "$o1" = "perl $P/helper/main.pl measure note --compact later fallback=" ] \
+      && [ "$OUT" = "perl $P/helper/main.pl measure  --compact x --compact  fallback=" ]; then ok targets-flag-whole
+    else nok targets-flag-whole "one argument [$o1]; blank-edged arguments [$OUT]"; fi
   fi
 }
 
@@ -561,10 +582,11 @@ stdin={\"session_id\":\"s1\"}"
       manifest "$C" '* exe stub.sh'
       printf '#!/no/such/interpreter\n' >"$C/scripts/native/stub.sh"
       chmod 755 "$C/scripts/native/stub.sh"
-      rm -rf "$WORK/home/.claude"
+      rm -rf "$WORK/home/.local/state"
       # shellcheck disable=SC2046
       runl "$C" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$BASEPATH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook Stop
-      row=$(cat "$WORK/home/.claude/handoffs/.watch/11111111-2222-4333-8444-555555555555.classic.jsonl" 2>/dev/null)
+      # the default watch folder (0.1.11: ~/.local/state/<name>/handoffs/.watch, no XDG_STATE_HOME here)
+      row=$(cat "$WORK/home/.local/state/$NAME/handoffs/.watch/11111111-2222-4333-8444-555555555555.classic.jsonl" 2>/dev/null)
       case $RC/$ERR/$OUT/$row in
         0///*'"ev":"helper_runtime_missing"'*'"event":"Stop"'*) ok crash-hook-exec-no-perl ;;
         *) nok crash-hook-exec-no-perl "rc $RC err [$ERR] out [$OUT] row [$row]" ;;
@@ -718,8 +740,13 @@ forks() {
       # shellcheck disable=SC2046,SC2086
       runl "$WORK/v$v" "$sin" PATH="$WORK/count:$BASEPATH" COUNT_LOG="$WORK/count.log" HOME="$WORK/home" $(sut) "$L" $args
       # sorted: the two sides of a pipeline log in either order
-      # (pids: ps -p N, and the "<pid>:<parent>" pair a hook's perl is given)
-      sed -e "s#$WORK/v$v#ROOT#g" -e 's/-p [0-9][0-9]*/-p N/g' -e 's/ [0-9][0-9]*:[0-9][0-9]* / N:N /g' "$WORK/count.log" | sort >"$WORK/forks-$v.log"
+      # (pids: ps -p N, and the "<pid>:<parent>" pair a hook's perl is given). Two commands of v2
+      # stand where v1 ran another, one for one, and are logged as v1's: `readlink <link>` reads a
+      # link where v1 ran `ls -ld <link>` (and sed), and on the helper-missing path (a host with no
+      # perl) `tr \000 \001` is the first stage of the payload's pipe where v1 ran `cat`; a v2 that
+      # ran both of a pair would log v1's command twice and fail
+      sed -e "s#$WORK/v$v#ROOT#g" -e 's/-p [0-9][0-9]*/-p N/g' -e 's/ [0-9][0-9]*:[0-9][0-9]* / N:N /g' \
+        -e 's/^readlink /ls -ld /' -e 's/^tr \\000 \\001$/cat /' "$WORK/count.log" | sort >"$WORK/forks-$v.log"
       eval "rc$v=\$RC; out$v=\$OUT"
     done
     # last check of the forks tests: no fork v1 does not make (v2 may make fewer: its link read needs no sed);
@@ -746,8 +773,9 @@ records() {
   if want "$id"; then
     words=$(grep -c -e STORE_RECORD_DIR -e record-calls -e 'perl -x' -e STORE_RECORDER "$LAUNCHER")
     R=$WORK/rec-shipped
-    mkdir -p "$WORK/sh-home/.claude/handoffs/.watch"
-    : >"$WORK/sh-home/.claude/handoffs/.watch/record-calls"
+    # the switch file where a test build's recorder looks: the default watch folder (0.1.11)
+    mkdir -p "$WORK/sh-home/.local/state/$NAME/handoffs/.watch"
+    : >"$WORK/sh-home/.local/state/$NAME/handoffs/.watch/record-calls"
     runl "$WORK" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$WORK/bin:$BASEPATH" HOME="$WORK/sh-home" STORE_TEST_MODE=1 STORE_RECORD_DIR="$R" $SUT "$LAUNCHER" hook Stop
     if [ "$words" = 0 ] && [ ! -e "$R" ] && [ ! -e "$WORK/sh-home/.cache" ] && [ "$RC" = 0 ]; then ok "$id"
     else nok "$id" "recorder lines in the launcher: $words; STORE_RECORD_DIR made: $([ -e "$R" ] && echo yes || echo no); .cache made: $([ -e "$WORK/sh-home/.cache" ] && echo yes || echo no); rc $RC"; fi
@@ -912,6 +940,77 @@ switches() {
 stdin={\"session_id\":\"s\"}" ]; then ok switch-native-needs-test-mode
     else nok switch-native-needs-test-mode "ident rc $r1 [$o1]; hook [$OUT]"; fi
   fi
+  # The switch values, the routing table's subcommands and its flags are compared exactly (SEL-1..SEL-3),
+  # never by a `case` pattern, which follows bash's nocasematch: given with -O, or imported from
+  # BASHOPTS in the environment by bash 4.1 and later (also when it runs as sh). Each run checks
+  # that the shell really has the option on, so a shell that ignores it cannot pass the test.
+  if want switch-nocasematch || want switch-nocasematch-bashopts; then
+    NCO=
+    NCB=
+    # shellcheck disable=SC2046
+    if env -i PATH="$BASEPATH" $(sut) -O nocasematch -c 'shopt -q nocasematch' >/dev/null 2>&1; then NCO=$(sut)
+    else
+      nb=$(PATH=$BASEPATH command -v bash 2>/dev/null)
+      if [ -n "$nb" ] && env -i PATH="$BASEPATH" "$nb" -O nocasematch -c 'shopt -q nocasematch' >/dev/null 2>&1; then NCO=$nb; fi
+    fi
+    for nb in $NCO bash; do
+      nb=$(PATH=$BASEPATH command -v "$nb" 2>/dev/null) || continue
+      if env -i PATH="$BASEPATH" BASHOPTS=nocasematch "$nb" -c 'shopt -q nocasematch' >/dev/null 2>&1; then NCB=$nb; break; fi
+    done
+    N=$WORK/nc
+    mkplugin "$N"
+    stub "$N" ok.sh 'printf "stub %s\n" "$*"'
+    manifest "$N" '* exe ok.sh'
+    NU=$WORK/ncu
+    mkplugin "$NU"
+    unmark "$NU"
+    stub "$NU" ok.sh 'printf "stub %s\n" "$*"'
+    manifest "$NU" '* exe ok.sh'
+    # nc_runs <id> <shell words> [VAR=value]: every check under that shell; sets nc_bad
+    nc_runs() {
+      nc_id=$1 nc_sh=$2 nc_env=${3-}
+      nc_bad=
+      # shellcheck disable=SC2086
+      runl "$N" '' $nc_env $nc_sh -c 'shopt -q nocasematch && echo on'
+      [ "$OUT" = on ] || nc_bad="$nc_bad; the shell has no nocasematch on [$OUT]"
+      # outside the test stage, NATIVE is no switch at all: Perl, for a command and a hook
+      # shellcheck disable=SC2086
+      runl "$NU" '' $nc_env STORE_TEST_MODE=1 STORE_HELPER=NATIVE STORE_TEST_UNAME='Darwin 23.6.0 arm64' $nc_sh "$NU/scripts/$NAME-store" ident --sid x
+      [ "$RC" = 0 ] && [ "$OUT" = "perl $NU/helper/main.pl ident --sid x fallback=" ] || nc_bad="$nc_bad; unstaged NATIVE ident rc $RC [$OUT]"
+      # shellcheck disable=SC2086
+      runl "$NU" '{"session_id":"s"}' $nc_env STORE_TEST_MODE=1 STORE_HELPER=NATIVE $nc_sh "$NU/scripts/$NAME-store" hook Stop
+      [ "$OUT" = "perl $NU/helper/main.pl hook Stop fallback=
+stdin={\"session_id\":\"s\"}" ] || nc_bad="$nc_bad; unstaged NATIVE hook rc $RC [$OUT]"
+      # in test mode only the lower-case native forces: NATIVE with an empty table runs Perl
+      # shellcheck disable=SC2086
+      runl "$N" '' $nc_env STORE_TEST_MODE=1 STORE_HELPER=NATIVE STORE_NATIVE_SUBS= STORE_TEST_UNAME='Darwin 23.6.0 arm64' $nc_sh "$N/scripts/$NAME-store" ident
+      [ "$OUT" = "perl $N/helper/main.pl ident fallback=" ] || nc_bad="$nc_bad; staged NATIVE rc $RC [$OUT]"
+      # only the lower-case perl is the rollback switch: PERL leaves a routed call to the table
+      # shellcheck disable=SC2086
+      runl "$N" '' $nc_env STORE_TEST_MODE=1 STORE_HELPER=PERL STORE_NATIVE_SUBS=ident STORE_TEST_UNAME='Darwin 23.6.0 arm64' $nc_sh "$N/scripts/$NAME-store" ident
+      [ "$OUT" = "stub ident" ] || nc_bad="$nc_bad; PERL rc $RC [$OUT]"
+      # the table's subcommand and flag are exact: IDENT, MEASURE --compact and measure --COMPACT go to Perl
+      for nc_args in 'IDENT' 'MEASURE --compact' 'measure --COMPACT'; do
+        # shellcheck disable=SC2086
+        runl "$N" '' $nc_env STORE_TEST_MODE=1 STORE_NATIVE_SUBS='ident measure+--compact' STORE_TEST_UNAME='Darwin 23.6.0 arm64' $nc_sh "$N/scripts/$NAME-store" $nc_args
+        [ "$OUT" = "perl $N/helper/main.pl $nc_args fallback=" ] || nc_bad="$nc_bad; routed $nc_args rc $RC [$OUT]"
+      done
+      # and the lower-case forms still route
+      # shellcheck disable=SC2086
+      runl "$N" '' $nc_env STORE_TEST_MODE=1 STORE_NATIVE_SUBS='ident measure+--compact' STORE_TEST_UNAME='Darwin 23.6.0 arm64' $nc_sh "$N/scripts/$NAME-store" measure --compact
+      [ "$OUT" = "stub measure --compact" ] || nc_bad="$nc_bad; routed measure --compact rc $RC [$OUT]"
+      if [ -z "$nc_bad" ]; then ok "$nc_id ($nc_sh${nc_env:+ with $nc_env})"
+      else nok "$nc_id" "under $nc_sh${nc_env:+ with $nc_env}:${nc_bad#;}"; fi
+    }
+    if want switch-nocasematch; then
+      if [ -n "$NCO" ]; then nc_runs switch-nocasematch "$NCO -O nocasematch"
+      else skip switch-nocasematch "neither $(sut) nor a bash on $BASEPATH takes -O nocasematch"; fi
+    fi
+    if want switch-nocasematch-bashopts; then
+      if [ -n "$NCB" ]; then nc_runs switch-nocasematch-bashopts "$NCB" BASHOPTS=nocasematch
+      else skip switch-nocasematch-bashopts "no bash on $BASEPATH imports BASHOPTS (bash 4.1 and later do; macOS has 3.2)"; fi
+    fi
+  fi
   # STORE_RECORD_NOTE without test mode writes nothing.
   if want switch-note-needs-test-mode; then
     # shellcheck disable=SC2046
@@ -1053,6 +1152,146 @@ stdin={\"session_id\":\"s\"}" ] && [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = 
   fi
 }
 
+# ---------------------------------------------------------------- the link read (ENT-2)
+# links: the shim reached through a link whose folder name holds a blank, whose relative target
+# goes through a folder named `k a -> b` to a second link with an absolute target. Each target
+# comes from readlink, else (a system without it, or a readlink that fails) from `ls -ld` after
+# `<link> -> `, with GNU ls's quoting turned off (QUOTING_STYLE: shell, shell-always, escape and
+# c quote the names) and BSD ls's forced colours too (CLICOLOR_FORCE). The forced native call
+# with the STORE_TEST_UNAME seam runs no other external command, so each run's PATH holds only
+# `ls` (GNU ls where one is found: `ls --version` names GNU, or gls; else this system's) and,
+# for the runs that use it, `readlink` (the system's, or a stand-in that fails).
+links() {
+  K=$WORK/k
+  mkplugin "$K"
+  KREAL=$(cd "$K" && pwd -P)
+  stub "$K" ok.sh 'printf "stub %s\n" "$*"
+printf "root=%s\n" "${STORE_PLUGIN_ROOT-}"'
+  manifest "$K" '* exe ok.sh'
+  mkdir -p "$WORK/k dir" "$WORK/k a -> b"
+  ln -s "$K/scripts/$NAME-store" "$WORK/k a -> b/$NAME-store" 2>/dev/null
+  ln -s "../k a -> b/$NAME-store" "$WORK/k dir/L" 2>/dev/null
+  # link-dotdot: `k deep/L -> ../k/scripts/<entry>`, called as `k up/alias/L` where `k up/alias` is
+  # a link to `k deep`; `k up` holds a decoy plugin `k`, the root a lexical `cd <here>/..` takes
+  # (`k up/alias/../k/scripts/..` read as text is `k up/k`), while the file system reads the `..`
+  # after the link physically (`k deep/..`, $WORK)
+  mkdir -p "$WORK/k deep" "$WORK/k up"
+  ln -s "../k/scripts/$NAME-store" "$WORK/k deep/L" 2>/dev/null
+  ln -s "$WORK/k deep" "$WORK/k up/alias" 2>/dev/null
+  mkplugin "$WORK/k up/k"
+  stub "$WORK/k up/k" ok.sh 'printf "decoy %s\n" "$*"
+printf "root=%s\n" "${STORE_PLUGIN_ROOT-}"'
+  manifest "$WORK/k up/k" '* exe ok.sh'
+  k_call="$WORK/k dir/L"
+  if [ ! -h "$WORK/k dir/L" ] || [ ! -h "$WORK/k a -> b/$NAME-store" ] || [ ! -h "$WORK/k deep/L" ] ||
+    [ ! -h "$WORK/k up/alias" ]; then
+    for id in link-readlink link-no-readlink link-gnu-ls link-readlink-fails link-dotdot link-dotdot-ls; do
+      want "$id" && skip "$id" "ln -s made no symbolic link here (Git Bash's ln copies without winsymlinks)"
+    done
+    return 0
+  fi
+  sysls=$(PATH=$BASEPATH command -v ls 2>/dev/null)
+  sysrl=$(PATH=$BASEPATH command -v readlink 2>/dev/null)
+  gnuls=
+  for c in ls gls; do
+    p=$(PATH=$BASEPATH:/opt/homebrew/bin:/usr/local/bin command -v "$c" 2>/dev/null) || continue
+    case $p in /*) ;; *) continue ;; esac
+    case $("$p" --version 2>/dev/null) in *GNU*) gnuls=$p; break ;; esac
+  done
+  # the shell as an absolute path: each run's PATH holds no shell
+  set -f
+  # shellcheck disable=SC2046
+  set -- $(sut)
+  set +f
+  k_sh=$(command -v "$1" 2>/dev/null)
+  shift
+  k_sh="$k_sh $*"
+  # kbin <name> <ls> [readlink]: a PATH folder with these two tools only
+  kbin() {
+    mkdir -p "$WORK/kb-$1"
+    ln -s "$2" "$WORK/kb-$1/ls"
+    [ -z "${3-}" ] || ln -s "$3" "$WORK/kb-$1/readlink"
+  }
+  # krun <id> <PATH folder> <VAR=value>...: the forced native call through the chain ($k_call),
+  # once per QUOTING_STYLE; sets k_bad
+  krun() {
+    k_id=$1 k_bin=$2
+    shift 2
+    k_bad=
+    for q in literal shell shell-always escape c; do
+      # shellcheck disable=SC2086
+      runl "$K" '' PATH="$WORK/kb-$k_bin" QUOTING_STYLE=$q STORE_TEST_MODE=1 STORE_HELPER=native STORE_TEST_UNAME='Darwin 23.6.0 arm64' "$@" $k_sh "$k_call" ident
+      [ "$RC" = 0 ] && [ "$OUT" = "stub ident
+root=$KREAL" ] || k_bad="$k_bad; QUOTING_STYLE=$q rc $RC [$OUT] err [$ERR]"
+    done
+    if [ -z "$k_bad" ]; then ok "$k_id"; else nok "$k_id" "${k_bad#; }"; fi
+  }
+  # readlink present: the shim reads each target with it, whatever ls would print
+  if want link-readlink; then
+    if [ -z "$sysrl" ] || [ -z "$sysls" ]; then skip link-readlink "no readlink or ls on $BASEPATH"
+    else kbin rl "${gnuls:-$sysls}" "$sysrl"; krun link-readlink rl CLICOLOR=1 CLICOLOR_FORCE=1 TERM=xterm; fi
+  fi
+  # no readlink: this system's ls, with its forced colours asked for (BSD ls prints colour codes
+  # around the names into a pipe with CLICOLOR_FORCE and a colour TERM)
+  if want link-no-readlink; then
+    if [ -z "$sysls" ]; then skip link-no-readlink "no ls on $BASEPATH"
+    else kbin nrl "$sysls"; krun link-no-readlink nrl CLICOLOR=1 CLICOLOR_FORCE=1 TERM=xterm; fi
+  fi
+  # no readlink and GNU ls: every QUOTING_STYLE, which only GNU ls reads
+  if want link-gnu-ls; then
+    if [ -z "$gnuls" ]; then skip link-gnu-ls "no GNU ls here (ls --version, or gls)"
+    else kbin gnu "$gnuls"; krun link-gnu-ls gnu; fi
+  fi
+  # a readlink that fails (prints nothing, exits 1): the ls read stands in
+  if want link-readlink-fails; then
+    if [ -z "$sysls" ]; then skip link-readlink-fails "no ls on $BASEPATH"
+    else
+      printf '#!/bin/sh\nexit 1\n' >"$WORK/rl-fails"
+      chmod 755 "$WORK/rl-fails"
+      kbin rlf "${gnuls:-$sysls}" "$WORK/rl-fails"
+      krun link-readlink-fails rlf
+    fi
+  fi
+  # a relative target with `..` read under a linked folder (ENT-2's physical path): the root is
+  # the plugin the links lead to, not the decoy a lexical `cd` of <here>/.. lands in; with
+  # readlink, then from ls alone. A system whose path lookup reads `..` lexically too (one that
+  # normalises a path before it looks it up; whether MSYS does is not yet seen on the PC) finds no
+  # `k deep` beside `k up/alias/..`: there no shell can tell the two roots apart, so the tests skip
+  k_call="$WORK/k up/alias/L"
+  for id in link-dotdot link-dotdot-ls; do
+    want "$id" || continue
+    if [ ! -d "$WORK/k up/alias/../k deep" ]; then skip "$id" "this system reads .. after a link lexically"; continue; fi
+    if [ "$id" = link-dotdot ]; then
+      if [ -z "$sysrl" ] || [ -z "$sysls" ]; then skip "$id" "no readlink or ls on $BASEPATH"
+      else kbin ddr "${gnuls:-$sysls}" "$sysrl"; krun "$id" ddr; fi
+    elif [ -z "$sysls" ]; then skip "$id" "no ls on $BASEPATH"
+    else kbin ddl "${gnuls:-$sysls}"; krun "$id" ddl; fi
+  done
+}
+
+# ---------------------------------------------------------------- the helper-missing row
+# missing: a NUL byte in the hook's payload is a byte like any other (MISS-1): `abcd<NUL>efgh`
+# is no session id (unknown), not the id abcdefgh that a command substitution, which drops NUL
+# bytes, would make of it; stderr stays empty (bash 4.4 and later warn when they drop one)
+missings() {
+  if want missing-sid-nul; then
+    MN=$WORK/mn
+    mkplugin "$MN"
+    mv "$MN/helper/main.pl" "$MN/helper/main.pl.gone"
+    printf '{"session_id":"abcd\000efgh"}\n' >"$WORK/nul-in"
+    if [ "$(wc -c <"$WORK/nul-in" | tr -d ' ')" != 27 ]; then skip missing-sid-nul "printf here wrote no NUL byte"
+    else
+      # shellcheck disable=SC2046
+      ( cd "$WORK" && env -i PATH="$WORK/bin:$BASEPATH" HOME="$WORK/home" CLAUDE_PLUGIN_OPTION_LOG_DIR="$WORK/nul-logs" \
+        $(sut) "$MN/scripts/$NAME-store" hook Stop ) <"$WORK/nul-in" >"$WORK/out" 2>"$WORK/err"
+      RC=$?
+      rows=$(cd "$WORK/nul-logs" 2>/dev/null && ls)
+      if [ "$RC" = 0 ] && [ ! -s "$WORK/out" ] && [ ! -s "$WORK/err" ] && [ "$rows" = unknown.classic.jsonl ]; then ok missing-sid-nul
+      else nok missing-sid-nul "rc $RC out [$(cat "$WORK/out")] err [$(cat "$WORK/err")] rows [$rows]"; fi
+    fi
+  fi
+}
+
 # section <prefix>: run a section when --only is unset, matches its prefix, or starts with it
 section() {
   [ -z "$ONLY" ] || printf '%s\n' "$1" | grep -E -q "$ONLY" || case $ONLY in "$1"*|"^$1"*) true ;; *) false ;; esac
@@ -1064,5 +1303,7 @@ section forks && forks
 section switch && switches
 section record && records
 section stage && stages
+section link && links
+section missing && missings
 echo "# passed $PASS, failed $FAILS, skipped $SKIPS"
 [ "$FAILS" = 0 ]
