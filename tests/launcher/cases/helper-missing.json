@@ -3,7 +3,7 @@
  "spec": [
   "MISS-1"
  ],
- "note": "no readable helper/main.pl, or a perl older than 5.28 (the stub's STUB_PERL_OLD=1): a hook prints nothing, exits 0 and appends one helper_runtime_missing row to <watch>/<sid>.classic.jsonl (log folder, else handoff root/.watch, else ~/.local/state/<name>/handoffs/.watch, under $XDG_STATE_HOME when that is absolute; ${user_config. values unset; ~ is HOME); a command prints REFUSED: helper-runtime and exits 3; the row is the full row envelope (v, ts, ev, sid, actor, writer, pid, plugin_version, cc_version, turn_seq) plus event; the sid comes from the first 64 KiB of the payload ([0-9A-Za-z-]{8,64}, else unknown), and the event is the argument reduced to letters; the sid is taken from the first line on which the whole pattern matches (a line that names session_id with a short id does not count), and a tab beside the ':' does not match (unknown); steps 14-19: a 65-character id gives unknown; a literal ${user_config. HANDOFF_ROOT counts as unset; a main.pl that cannot be read (mode 000, unix; NOT RUN as root) takes the helper-missing path; the version is the first line's of a plugin.json with two; the folders and the row file are made with umask 077 (unix); under a UTF-8 locale a session_id line that ends in a cut multibyte character still gives the id, with empty stderr (the payload is read as bytes). Every row file holds exactly one line. Every row ends in LF and holds no CR (`lf`). Step 20: a log that already holds a row keeps it byte for byte (`keeps`), and the new row is appended after it (two lines: an entry that truncates or rewrites the file fails). Step 21: a 432 KB payload with the session_id on every line; at windows_routed 1 it goes through a pipe that the entry must read to the end (MISS-1's drain, due in the sh shim with the template change at the flip: at 0 it is given as a file)",
+ "note": "no readable helper/main.pl, or a perl older than 5.28 (the stub's STUB_PERL_OLD=1): a hook prints nothing, exits 0 and appends one helper_runtime_missing row to <watch>/<sid>.classic.jsonl (log folder, else handoff root/.watch, else ~/.local/state/<name>/handoffs/.watch, under $XDG_STATE_HOME when that is absolute; ${user_config. values unset; ~ is HOME); a command prints REFUSED: helper-runtime and exits 3; the row is the full row envelope (v, ts, ev, sid, actor, writer, pid, plugin_version, cc_version, turn_seq) plus event; the sid comes from the first 64 KiB of the payload ([0-9A-Za-z-]{8,64}, else unknown), and the event is the argument reduced to letters; the sid is taken from the first line on which the whole pattern matches (a line that names session_id with a short id does not count), and a tab beside the ':' does not match (unknown); steps 14-19: a 65-character id gives unknown; a literal ${user_config. HANDOFF_ROOT counts as unset; a main.pl that cannot be read (mode 000, unix; NOT RUN as root) takes the helper-missing path; the version is the first line's of a plugin.json with two; the folders and the row file are made with umask 077 (unix); under a UTF-8 locale a session_id line that ends in a cut multibyte character still gives the id, with empty stderr (the payload is read as bytes). Every row file holds exactly one line. Every row ends in LF and holds no CR (`lf`). Step 20: a log that already holds a row keeps it byte for byte (`keeps`), and the new row is appended after it (two lines: an entry that truncates or rewrites the file fails). Step 21: a 432 KB payload with the session_id on every line; at windows_routed 1 it goes through a pipe that the entry must read to the end (MISS-1's drain, due in the sh shim with the template change at the flip: at 0 it is given as a file). Steps 23-24: a NUL byte is a byte like any other, no id character and no line end: `abcd<NUL>efgh` gives unknown, never the id abcdefgh that a shell's command substitution (which drops NUL bytes) would make of it (step 23), and two ids on one line with a NUL between them give the last one, as on any line (step 24); stderr stays empty (bash 4.4 and later warns on stderr when a command substitution drops a NUL)",
  "env": {
   "STORE_TEST_MODE": "1",
   "STORE_NATIVE_SUBS": ""
@@ -826,6 +826,88 @@
      "exact": true,
      "lines": 1,
      "lf": true
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin_hex": "7b2273657373696f6e5f6964223a22616263640065666768227d",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/unknown.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "unknown",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    },
+    "glob_count": {
+     "$HOME/.local/state/$NAME/handoffs/.watch/*.classic.jsonl": 1
+    }
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin_hex": "7b2273657373696f6e5f6964223a2239393939393939392d323232322d343333332d383434342d353535353535353535353535227d007b2273657373696f6e5f6964223a2231313131313131312d323232322d343333332d383434342d353535353535353535353535227d0a",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    },
+    "glob_count": {
+     "$HOME/.local/state/$NAME/handoffs/.watch/*.classic.jsonl": 1
     }
    }
   }

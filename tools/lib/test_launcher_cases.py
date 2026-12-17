@@ -50,8 +50,8 @@ PICK_WEAK = pick(check="if ! store_manifest; then if [ \"$store_tgt\" = \"$store
 PICK_SEL4 = ("if ! { store_target && store_manifest; }; then", "if ! { store_target && store_pick; }; then")
 FLIP_FIX = [
     ("\nstore_windows_routed=0\n", "\nstore_windows_routed=1\nunset STORE_NATIVE_FALLBACK\n"),
-    ("payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)",
-     "payload=$(cat 2>/dev/null | { head -c 65536; cat >/dev/null; } 2>/dev/null)"),
+    ("| head -c 65536 2>/dev/null |\n",
+     "| { head -c 65536; cat >/dev/null; } 2>/dev/null |\n"),
     PICK,
     ("  store_manifest || return 1\n  STORE_PLUGIN_ROOT=$root", "  store_pick || return 1\n  STORE_PLUGIN_ROOT=$root"),
     PICK_SEL4,
@@ -707,7 +707,7 @@ class LauncherFaults(Copy):
         code, out = run(self.root, only=only)
         self.assertEqual(code, 0, out)
         self.assertNotIn("routing table", out)
-        self.assertLines(out, r"^PASS helper-missing \(22 steps\)$", r"^PASS seams-need-test-mode \(3 steps\)$",
+        self.assertLines(out, r"^PASS helper-missing \(24 steps\)$", r"^PASS seams-need-test-mode \(3 steps\)$",
                          r"^CASES: PASS \(6 pass, 0 fail, 0 not run; ")
 
     def test_entry_without_windows_routed_waits_on_windows_routed_rows(self):
@@ -728,10 +728,10 @@ class LauncherFaults(Copy):
         # stray variable makes every hook a no-op); the SessionStart check with an empty table;
         # a tab beside the sid's ':' accepted; a manifest split on spaces only; a helper-missing
         # row with an extra key on the exec-failed path
-        self.edit(LAUNCHER, '[ "$store_hsel" != native ] || [ "$store_test" = 1 ] || store_hsel=',
-                  '[ "$store_hsel" != native ] || [ "$store_test" = 1 ] || [ "${1-}" = hook ] || store_hsel=')
-        self.edit(LAUNCHER, 'if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi\n    fi ;;',
-                  '    fi\n    if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi ;;')
+        self.edit(LAUNCHER, 'elif [ "$store_test" = 1 ] && [ "${STORE_HELPER-}" = native ]; then',
+                  'elif { [ "$store_test" = 1 ] || [ "${1-}" = hook ]; } && [ "${STORE_HELPER-}" = native ]; then')
+        self.edit(LAUNCHER, 'if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi\n  fi\nfi',
+                  '  fi\n  if [ "$store_sel" = perl ] && [ "${1-}" = hook ] && [ "${2-}" = SessionStart ]; then store_check=1; fi\nfi')
         self.edit(LAUNCHER, '"session_id"[ ]*:[ ]*', '"session_id"[[:space:]]*:[[:space:]]*')
         self.edit(LAUNCHER, "    while read -r store_t", "    while IFS=' ' read -r store_t")
         self.edit(LAUNCHER, ',"event":"%s"}', ',"event":"%s","extra":1}')
@@ -751,8 +751,8 @@ class LauncherFaults(Copy):
         code, out = run(self.root, only="^helper-missing$")
         self.assertLines(out, r"^FAIL helper-missing step 13 \(hook Stop\): no row in \S+/unknown\.classic\.jsonl")
         self.edit(LAUNCHER, '"session_id"[[:space:]]*:[[:space:]]*', '"session_id"[ ]*:[ ]*')
-        self.edit(LAUNCHER, "sid=$(printf '%s' \"$payload\" | LC_ALL=C sed -n",
-                  "sid=$(printf '%s' \"$payload\" | grep '\"session_id\"' | head -n 1 | LC_ALL=C sed -n")
+        self.edit(LAUNCHER, "| head -c 65536 2>/dev/null |\n",
+                  "| head -c 65536 2>/dev/null | grep '\"session_id\"' | head -n 1 |\n")
         code, out = run(self.root, only="^helper-missing$")
         self.assertLines(out, r"^FAIL helper-missing step 12 \(hook Stop\): no row in \S+/11111111-2222-4333-8444-555555555555\.classic")
         # PERL-1's threshold: the sh shim of 0.1.11 runs no version check of its own (SPEC.md PERL-1);
@@ -799,10 +799,17 @@ class LauncherFaults(Copy):
                 ('[ -r "$root/helper/main.pl" ]', '[ -e "$root/helper/main.pl" ]', r"^FAIL helper-missing step 16 \(hook Stop\): "),
                 ("plugin.json\" 2>/dev/null | head -n 1)", "plugin.json\" 2>/dev/null | tail -n 1)",
                  r"^FAIL helper-missing step 17 \(hook Stop\): row plugin_version: '1\.0\.0', want '9\.9\.9'$"),
-                ("\"$payload\" | LC_ALL=C sed -n", "\"$payload\" | sed -n", r"^FAIL helper-missing step 19 \(hook Stop\): ")):
+                ("2>/dev/null |\n      LC_ALL=C sed -n", "2>/dev/null |\n      sed -n", r"^FAIL helper-missing step 19 \(hook Stop\): "),
+                # PR #2 review finding 3: the payload read into a variable (a command substitution drops
+                # NUL bytes, so abcd<NUL>efgh read as the id abcdefgh), and a NUL read as a line end
+                ("sid=$(LC_ALL=C tr '\\000' '\\001' 2>/dev/null | head -c 65536 2>/dev/null |\n",
+                 "payload=$(cat 2>/dev/null | head -c 65536 2>/dev/null)\n    sid=$(printf '%s' \"$payload\" |\n",
+                 r"^FAIL helper-missing step 23 \(hook Stop\): no row in \S+/unknown\.classic\.jsonl"),
+                ("tr '\\000' '\\001'", "tr '\\000' '\\n'",
+                 r"^FAIL helper-missing step 24 \(hook Stop\): no row in \S+/" + sid)):
             if "main.pl" in old and os.geteuid() == 0:
                 continue    # root reads a mode-000 file: that step is NOT RUN
-            if "LC_ALL" in old and not LC.utf8_locale():
+            if "LC_ALL=C sed" in old and not LC.utf8_locale():
                 continue    # no UTF-8 locale here: that step is NOT RUN
             with self.subTest(plant=new[:40]):
                 self.plant_fails("helper-missing", old, new, pat)
@@ -902,8 +909,13 @@ class LauncherFaults(Copy):
         # shim that honours STORE_TEST_UNAME outside test mode, with a table that routes hook
         self.plant_fails("sel-forced-cannot-run", "      cat >/dev/null 2>&1\n", "",
                          r"^FAIL sel-forced-cannot-run step 5 \(hook Stop\): the entry did not read its stdin to the end")
-        self.plant_fails("sel-flag-route", '*" ${store_r#*+} "*', '*"${store_r#*+}"*',
+        self.plant_fails("sel-flag-route", '[ "$store_fa" = "$store_fl" ] && return 0',
+                         'case $store_fa in *"$store_fl"*) return 0 ;; esac',
                          r"^FAIL sel-flag-route step 3 \(measure --sid x --compactx\): stdout \[stub ")
+        # PR #2 review finding 4: the flag searched in the arguments joined into one string
+        self.plant_fails("sel-flag-route", 'store_flag "${store_r#*+}" "$@"',
+                         '{ case " $* " in *" ${store_r#*+} "*) true ;; *) false ;; esac; }',
+                         r"^FAIL sel-flag-route step 6 \(measure note --compact later\): stdout \[stub ")
         self.plant_fails("record-shipped-none", '    [ -n "$store_inner" ] || return 0\n', "",
                          r"^FAIL record-shipped-none step 3 \(no-such-sub --sid x\): 1 files match \$WORK/rec/raw/\.note-\*, want 0$")
         shutil.copy2(os.path.join(REPO, *LAUNCHER.split("/")), self.path(LAUNCHER))

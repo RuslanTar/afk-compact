@@ -530,15 +530,15 @@
       "name": "locale-quiet",
       "perl_has": "640644a4",
       "ruling": "small flaw 6; env.json had marked it an open call; today's launcher fixes it in 0.1.1",
-      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:127-128, plugin/scripts/{{brand}}-store:117-118), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
+      "native": "No helper call writes a locale warning on stderr when the locale variables (LC_ALL, LC_*, LANG) name a locale the system lacks: the native entry runs no Perl, and both launcher entries set PERL_BADLANG=0 for their perl (launcher SPEC PERL-1): the sh shim since the 0.1.11 merge (640644a4/3fa1572b: src/launcher.tmpl:144-145, plugin/scripts/{{brand}}-store:134-135), the Windows entry from the start (perl-env-cleanup step 2). `hook` is quiet already (its perl's stderr goes to /dev/null).",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) the launcher's Perl route sets PERL_BADLANG=0, so no helper call prints perl's locale warning, as `native` says. Before it, perl printed `perl: warning: Setting locale failed.` and four more lines for every non-hook subcommand (env.json PERL_BADLANG).",
-      "src": "src/launcher.tmpl:139",
+      "src": "src/launcher.tmpl:156",
       "anchor": "exec \"$perl\" \"$root/helper/main.pl\" \"$@\"",
       "subcommands": ["*"],
       "scenarios": ["pf-locale-quiet"],
       "cites": [
-        {"at": "plugin/scripts/{{brand}}-store:117-118", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
-        {"at": "src/launcher.tmpl:127-128", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
+        {"at": "plugin/scripts/{{brand}}-store:134-135", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]},
+        {"at": "src/launcher.tmpl:144-145", "has": ["PERL_BADLANG=0", "export PERL_BADLANG"]}
       ]
     },
     {
@@ -641,7 +641,7 @@
     "73": {"meaning": "the output folder is not writable (`report`, `watch report`)", "src": "plugin/helper/lib/watch/export.pm:1259"},
     "127": {
       "meaning": "the launcher: a perl that cannot start (a version manager's shim with no perl picked) ends with its own error and 127, as the launcher execs it; `cache --bar` runs it as a child and exits 0, a hook reruns or takes the fallback",
-      "src": "src/launcher.tmpl:131",
+      "src": "src/launcher.tmpl:148",
       "anchor": "exits 127"
     },
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
@@ -8107,7 +8107,7 @@
         },
         "127": {
           "meaning": "without --bar: a perl that cannot start (a version manager's shim with no perl picked) exits with its own code and error, as the launcher execs it; the launcher runs --bar as a child and exits 0",
-          "src": "src/launcher.tmpl:131",
+          "src": "src/launcher.tmpl:148",
           "anchor": "exits 127"
         }
       },

@@ -405,9 +405,11 @@ class Planted(unittest.TestCase):
         self.edit_doc(f)
         self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
                         r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:58 is a local-time conversion",
-                        r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:218 is the shim's date; ",
+                        r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:%d is the shim's date; "
+                        % line_of("src/launcher.tmpl", "ts=$(date '+%Y-%m-%dT%H:%M:%S%z'"),
                         r"^IMPLICIT MISSING CDPATH: in the implicit list",
-                        r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:60 is the shim's cd; ")
+                        r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:%d is the shim's cd; "
+                        % line_of("src/launcher.tmpl", 'root=$(cd "$here/.."'))
 
     def test_new_implicit_reader_sites(self):
         self.append("plugin/helper/lib/util.pm", "\nsub _p1 { return scalar localtime(0) }\n"
@@ -559,8 +561,9 @@ class Planted(unittest.TestCase):
     def test_sh_read_in_the_else_branch(self):
         self.edit("src/launcher.tmpl", "[ \"${STORE_TEST_UNAME+set}\" = set ]; then\n",
                   "[ \"${STORE_TEST_UNAME+set}\" = set ]; then :; else\n")
-        self.fails_with(r"^GUARD BAD STORE_TEST_UNAME guard for src/launcher\.tmpl:238: line 237's `if` reaches its "
-                        r"`else`/`elif` on the same line$")
+        n = line_of("src/launcher.tmpl", "store_u=$STORE_TEST_UNAME")
+        self.fails_with(r"^GUARD BAD STORE_TEST_UNAME guard for src/launcher\.tmpl:%d: line %d's `if` reaches its "
+                        r"`else`/`elif` on the same line$" % (n, n - 1))
 
     def test_sh_case_arm_not_test_mode(self):
         self.edit("src/launcher.tmpl", "      1:*) store_nf=$store_rec/raw/", "      *) store_nf=$store_rec/raw/")

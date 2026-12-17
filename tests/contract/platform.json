@@ -813,10 +813,10 @@
    "status": "probed",
    "waits_for": ["P-W1a", "P-W1b"],
    "tests": ["case:hook-exit-0-empty-stderr", "probe:P-W1a", "probe:P-W1b"],
-   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:142-153, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:337, :344, :387)",
+   "today": "the sh shim's hook mode: a Perl hook runs as the shim's child with stderr to /dev/null and its exit forced to 0 by an END block, and a perl that cannot start or ends on a signal takes the fallback, which exits 0 too (src/launcher.tmpl:159-170, since 0.1.11); a native hook runs under store_supervise, which sends its own stderr to /dev/null and ends with exit 0 whatever the helper does (:357, :364, :407)",
    "src": [
-    {"at": "src/launcher.tmpl:142-153", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
-    {"at": "src/launcher.tmpl:337-337,344,387", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
+    {"at": "src/launcher.tmpl:159-170", "has": ["A hook always exits 0", "END { $? = 0 }", "2>/dev/null"]},
+    {"at": "src/launcher.tmpl:357-357,364,407", "has": ["exit 0 with empty stderr, whatever it does", "exec 2>/dev/null 3<&0", "  exit 0"]}
    ],
    "windows": [],
    "rule": "exit 0 and empty stderr on every event, whatever the helper does; covered by the shim (Git Bash) or the Windows entry; the hook form is one exec-form entry per event (H2): command ${CLAUDE_PLUGIN_ROOT}/scripts/<name>-store with args [hook, <Event>], the Windows entry <name>-store.exe beside the sh shim: on Windows an extensionless exec command resolved to the .exe beside it, with and without Git on PATH, and no shell sat between claude.exe and the program (the P-W1b row of PROBES.md); on macOS the same entry ran the extensionless sh shim through its #! line as an exec command, with ${CLAUDE_PLUGIN_ROOT} replaced inside command and both args intact (P-W1a, tests/windows/probes/PROBES.md); still open, for the Windows entry's run: a check that Claude Code on Windows replaces ${CLAUDE_PLUGIN_ROOT} inside an exec command (P-W1b showed it replaced in args, and ${CLAUDE_PROJECT_DIR} inside the command)",

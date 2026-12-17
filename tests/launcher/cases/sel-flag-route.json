@@ -3,7 +3,7 @@
  "spec": [
   "SEL-3"
  ],
- "note": "`sub+--flag` routes only with that flag among the arguments (measure --compact until slice D): the whole argument, so --compactx, x--compact and --compact=1 go to Perl",
+ "note": "`sub+--flag` routes only with that flag among the arguments (measure --compact until slice D): the whole argument, so --compactx, x--compact and --compact=1 go to Perl; step 6: one argument that holds the flag between blanks (`note --compact later`) is not the flag: each argument is compared whole, never the arguments joined into one string; steps 7-8: the subcommand and the flag are compared exactly, also with BASHOPTS=nocasematch in the environment (bash 4.1 and later imports it)",
  "steps": [
   {
    "argv": [
@@ -111,6 +111,68 @@
    "expect": {
     "exit": 0,
     "stdout": "perl $PLUGIN/helper/main.pl measure --sid x --compact=1 fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "note --compact later"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure note --compact later fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "MEASURE",
+    "--compact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact",
+    "BASHOPTS": "nocasematch"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl MEASURE --compact fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "measure",
+    "--COMPACT"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "measure+--compact",
+    "BASHOPTS": "nocasematch"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl measure --COMPACT fallback=\n"
    }
   }
  ]
