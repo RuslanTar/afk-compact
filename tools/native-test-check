@@ -1164,14 +1164,23 @@ def home_env_cases(windows, home, profile, pw_home):
             ({"HOME": "", "USERPROFILE": profile}, "")]
 
 
+def account_home():
+    """unix: the password database's home of the real uid, the helper's answer for an unset HOME
+    (native/src/plat/fs.rs home: std's home_dir, getpwuid_r); empty when the uid has no entry (a
+    container's uid with no passwd line: pwd.getpwuid raises KeyError, the helper finds none and
+    answers empty)."""
+    import pwd
+    try:
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        return ""
+
+
 def l_home_env(h, ctx):
     """W-PATH-4 (native/src/plat/fs.rs home) through the helper itself: `__test plat_fs` home
     with HOME and USERPROFILE set, then HOME unset, then HOME empty (home_env_cases)."""
     home, profile = nat(ctx.dir("home-env/home")), nat(ctx.dir("home-env/profile"))
-    pw_home = None
-    if not WINDOWS:
-        import pwd
-        pw_home = pwd.getpwuid(os.getuid()).pw_dir
+    pw_home = None if WINDOWS else account_home()
     bad = []
     for changes, home_want in home_env_cases(WINDOWS, home, profile, pw_home):
         got = h.v("plat_fs", {"fn": "home"}, changes=changes)

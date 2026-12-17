@@ -1414,6 +1414,31 @@ class TestCheck(unittest.TestCase):
         # a line of text is split at "\n" (and its "\r" taken off), never at another line break
         self.assertEqual(NTC.batch_percent_out("literal\r\n\"/a\x85b\u2028c\"\r\n"), ["literal", "/a\x85b\u2028c"])
 
+    def test_home_env_without_a_passwd_entry(self):
+        """A review: the unix home probe asked pwd.getpwuid() for the account's home, which raises
+        KeyError for a uid with no passwd entry (a container's), so home-env died where the helper
+        answers empty (std's home_dir finds none; native/src/plat/fs.rs home). The account's home is
+        empty then, and home-env expects the helper's empty answer for an unset HOME."""
+        d = tempfile.mkdtemp(prefix="ntc-home-")
+        self.addCleanup(shutil.rmtree, d, True)
+        ctx = NTC.Ctx(d, "")
+        answers = {}
+
+        def v(fn, args, changes=None):
+            home = changes.get("HOME")
+            return home if home is not None else answers.get("unset", "")
+        h = mock.Mock(v=v)
+        with mock.patch.object(NTC, "WINDOWS", False), \
+                mock.patch("pwd.getpwuid", side_effect=KeyError("getpwuid(): uid not found: 4242")):
+            self.assertEqual(NTC.account_home(), "")
+            self.assertRegex(NTC.l_home_env(h, ctx), r"^set, unset and empty HOME give ")
+            # a helper that answers anything but empty there fails the line
+            answers["unset"] = "/nowhere"
+            with self.assertRaisesRegex(NTC.Fail, r"HOME None: '/nowhere', want ''"):
+                NTC.l_home_env(h, ctx)
+        import pwd
+        self.assertEqual(NTC.account_home(), pwd.getpwuid(os.getuid()).pw_dir)
+
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:
             steps = {s["id"]: s for s in json.load(f)["steps"]}
