@@ -71,7 +71,7 @@ root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 # reads it; only the test stagers write it, and no plugin as built, released or installed holds
 # it. So an environment prefix alone turns no launcher switch on (nor a helper one); a shell whose
 # test lacks -O reads no test stage. Out of scope, as PATH is: an environment that runs code in
-# this shell before its first command (PS4 under an imported xtrace, BASH_ENV, BASH_FUNC_*), for
+# this shell (PS4 under imported xtrace, BASH_ENV; BASH_FUNC_* runs in place of what it names),
 # it can already set PATH; `set +x` closes PS4 after it, not its expansion for `set +x` itself.
 store_test=
 if [ "${STORE_TEST_MODE-}" = 1 ] && [ -f "$root/.store-test-stage" ] &&

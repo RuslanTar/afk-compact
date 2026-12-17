@@ -147,7 +147,7 @@ Checked:
     top level (sh_first_command(): bash takes xtrace from SHELLOPTS in the environment, and PS4,
     expanded before each traced command, can assign; `set +x` closes every expansion after it, not
     the one for `set +x` itself, which runs before the launcher's first command: an environment
-    that runs code there, that PS4, BASH_ENV or a BASH_FUNC_* function, is out of the launcher's
+    that runs code there (that PS4, BASH_ENV) or in place of a command (a BASH_FUNC_* function) is out of the launcher's
     scope, since it can already set PATH). The same is checked in the built launcher,
     plugin/scripts/<name>-store, as tools/build made it. Both files are read as their bytes are
     (no newline translation) and hold only tab, newline and printable ASCII (sh_bytes(): a lone
@@ -211,7 +211,8 @@ the comparison with bash's prints cover the spellings the PR #2 review found in 
 text bash prints as written (a word's text, a here-document's body, bash 3.2's text of a command
 substitution) relies on the refusals alone. Code review remains the guard against launcher text
 obfuscated on purpose. An environment that runs code in the shell before the launcher's first
-command (PS4 under an xtrace imported from SHELLOPTS, BASH_ENV, BASH_FUNC_* functions) is out of
+command (PS4 under an xtrace imported from SHELLOPTS, BASH_ENV), or in place of the commands it
+calls (BASH_FUNC_* functions), is out of
 scope, as PATH is: such an environment can already set PATH.
 Prints one line per problem and `CONTRACT-ENV: PASS|FAIL (...)`; exit 0, 1 on a problem, 2 on a
 usage error.

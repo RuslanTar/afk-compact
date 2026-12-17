@@ -26,8 +26,9 @@ expansion) cover the spellings the PR #2 review found in its rounds 1 to 6. Text
 written (a word's text, a here-document's body, bash 3.2's text of a command substitution) relies
 on the refusals alone. Code review remains the guard against launcher text obfuscated on purpose.
 With no bash on the host no print is compared, and the summary line says so with a WARN. Out of
-scope, as `PATH` is: an environment that runs code in the shell before the launcher's first
-command (`PS4` under an xtrace imported from `SHELLOPTS`, `BASH_ENV`, `BASH_FUNC_*` functions),
+scope, as `PATH` is: an environment that runs code in the shell (`PS4` under an xtrace imported
+from `SHELLOPTS` or `BASH_ENV`, before the launcher's first command; `BASH_FUNC_*` functions, in
+place of the commands they name),
 since such an environment can already set `PATH`.
 
 Brand tokens: no JSON contract names the plugin (brand.json's name) or a name made from it
