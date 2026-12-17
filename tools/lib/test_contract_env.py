@@ -1359,6 +1359,76 @@ class ShimConstructs(unittest.TestCase):
             with self.subTest(edits):
                 self.refused(edits, at % (line, text))
 
+    # Round 4: four places where ShLex read the text otherwise than sh and bash do, so an alias of
+    # `[` around the marker check passed the whole --check; each now fails closed where it starts.
+    # The same four through main --check, and the shell cross-check that ends the class: ShellXcheck.
+
+    def cannot_follow(self, edits, line, what):
+        return self.refused(edits, r"^TESTFLAG src/launcher\.tmpl:%d: the shell text cannot be followed from here \(%s"
+                            % (line, what))
+
+    def test_here_string(self):
+        """bash's here-string `<<<`: ShLex read `<<` and `<`, took the next word for a here-document's
+        delimiter, and a `>file` after it cleared the pending redirection, so the lines up to `X`
+        were a body to ShLex and commands to bash. `<<<` is refused (the launcher uses none), and so
+        is an operator right after a here-document's or a redirection's operator, before its word"""
+        init = self.fi - 4
+        self.cannot_follow([("store_test=\nif [", "cat<<<'X' >/dev/null\nalias '['=true\nX\nstore_test=\nif ["),
+                            (self.FI, self.FI + "cat<<<'Y' >/dev/null\nunalias '['\nY\n")],
+                           init, r"a here-string `<<<`")
+        for text in ("cat << >/dev/null 'X'\nX", "cat <<- <x 'X'\nX", ": > >/dev/null", ": 2> <x", ": < <&0"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, r"an operator right after a "
+                                                                                     r"redirection operator")
+
+    def test_ansi_c_quotes(self):
+        """bash's `$'...'`: `\\'` inside it is a quote, so `$'\\''` is one word to bash, while ShLex
+        ended it at the escaped quote and read on to the next `'` (a comment's), hiding the lines
+        between. Any `$'` is refused (the launcher uses none)"""
+        self.cannot_follow([("store_test=\nif [", ": $'\\''\nalias \\[=true\n# '\nstore_test=\nif ["),
+                            (self.FI, self.FI + ": $'\\''\nunalias \\[\n# '\n")], self.fi - 4, r"`\$'\.\.\.'`")
+        for text in ("$'alias' x=y", 'echo "$\'x\'"', ": ${store_x-$'x'}", ": $(echo $'x')"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, r"`\$'\.\.\.'`")
+
+    def test_quotes_inside_a_parameter_expansion(self):
+        """In a `${x#...}` inside double quotes sh reads `'` as a quote (bash --posix and dash do;
+        bash by its mode), where ShLex took it as a letter: `"${x#'"'}"` was one word to sh and the
+        start of a nested double quote to ShLex. A quote character or backslash inside `${...}` is
+        refused but in the forms the launcher uses, each read as sh reads it: a double-quoted text
+        or a backslash in the pattern of an unquoted `${x#...}`, `##`, `%` or `%%`"""
+        self.cannot_follow([("store_test=\nif [", "store_x=abc\n: \"${store_x#'\"'}\"\nalias \\[=true\n# '}\"\n"
+                                                  "store_test=\nif [")], self.fi - 3,
+                           r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes")
+        for text, what in ((': "${store_x#\\"}"', r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes"),
+                           (': "${store_x%"x"}"', r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes"),
+                           (": ${store_x#'x'}", r"a single quote or backquote inside a `\$\{\.\.\.\}`"),
+                           (": ${store_x#`x`}", r"a single quote or backquote inside a `\$\{\.\.\.\}`"),
+                           (': ${store_x:-"x"}', r"a quote or backslash inside a `\$\{\.\.\.\}` whose operator is not"),
+                           (": ${store_x-\\}}", r"a quote or backslash inside a `\$\{\.\.\.\}` whose operator is not")):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in (': ${store_x#"$store_y"}', ": ${store_x#\\~}", ': ${store_x%%"${store_x#?}"}',
+                     ': "${store_x#$store_y}"', ': ${store_x#*" -> "}'):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_a_parameter_expansion_starts_with_a_parameter(self):
+        """bash 5.3's `${ cmd; }` and `${| cmd; }` (mksh and ksh93 too) run commands in this shell, and
+        zsh's `${(e)x}` expands its value as code: ShLex read each as a parameter expansion. A `${`
+        whose body does not start with a name, a digit, a special parameter, `#` or `!` is refused"""
+        self.cannot_follow([("store_test=\nif [", "store_x=${ alias '['=true; }\nstore_test=\nif ["),
+                            (self.FI, self.FI + "store_x=${ unalias '['; }\n")], self.fi - 4,
+                           r"a `\$\{` whose body does not start with a name")
+        for text in ("store_x=${| alias '['=true; }", "store_x=${\talias '['=true; }", "store_x=${\nalias x=y\n}",
+                     "store_a='$(( store_y = 1 ))'; store_x=${(e)store_a}", ': "${ alias x=y; }"', ": ${=store_x}"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1,
+                                   r"a `\$\{` whose body does not start with a name")
+        for text in (": ${#}", ": ${#store_x}", ": ${!}", ": ${-}", ": ${1-}", ": ${@}", ": ${?}", ": ${$}"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
 
 class OtherEnvSpellings(unittest.TestCase):
     """Planted forms: CORE::system, ctime, strftime %Z, localeconv, IPC::Cmd, the

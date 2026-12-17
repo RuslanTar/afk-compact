@@ -108,7 +108,12 @@ Checked:
   - the shim's test flag `$store_test`, which counts as a test-mode test above, is sound
     (sh_test_flag(), TESTFLAG): one empty `store_test=`, a command of its own at the top level
     (ShLex reads the template as sh does, in both forms tools/build makes: the shipped launcher
-    and a test build; no `&&`, `||`, `|`, `!` or backslash before it, no compound command, group,
+    and a test build, and refuses what sh and bash read otherwise or from each other, which the
+    launcher does not use: bash's here-string `<<<`, an operator where a redirection's word
+    belongs, `$'...'`, a quote character or backslash inside `${...}` but in the pattern of an
+    unquoted `${x#...}` (`#`, `##`, `%`, `%%`: a double-quoted text, a backslash), and a `${` whose
+    body does not start with a parameter or `#` or `!` (bash 5.3's `${ cmd; }`, zsh's `${(e)x}`);
+    no `&&`, `||`, `|`, `!` or backslash before it, no compound command, group,
     subshell, quote or here-document around it), outside the test-build blocks, before every read;
     one `store_test=1`, a command of its own and the whole then-part of a top-level `if` whose
     condition is exactly the four marker tests (STORE_TEST_MODE = 1, and the plugin root's
@@ -1582,7 +1587,11 @@ class ShLex:
     continues a command (an `&&`, `||`, `|` or `!` ends the line before, or a backslash-newline).
     `comments` holds the (start, end) offsets of the comments, `quoted` (start, end, what) those of the
     quoted texts and here-document bodies. Text it cannot follow (a quote, `$(` or here-document left
-    open, a `fi` with no `if`, a `)` with nothing to close) ends the reading with `errors` [(line,
+    open, a `fi` with no `if`, a `)` with nothing to close), and text that sh and bash read
+    otherwise than it would or otherwise from each other and that the launcher does not use
+    (refuse(): bash's here-string `<<<`, an operator where a redirection's word belongs, `$'...'`,
+    a quote or backslash inside `${...}` but in the launcher's forms (param_quote), a `${` whose
+    body does not start with a parameter, `#` or `!`), ends the reading with `errors` [(line,
     what)], so a check built on it fails closed.
     What sh_constructs() reads: `cmds`, each simple command as {kind, words [(offset, text as
     written)], sub}: kind "cmd" (its words, assignments and command name first, its redirections
@@ -1624,6 +1633,27 @@ class ShLex:
         """The line after the newline at offset nl starts in `state`."""
         self.starts[self.line(nl) + 1] = state
 
+    def refuse(self, p, msg):
+        """Text at p that sh and bash read otherwise than this reader would, or read otherwise from
+        each other, and that the launcher does not use: the reading ends there (fails closed)."""
+        raise ShLexError(p, msg)
+
+    def param_quote(self, p, c, in_dq, pat):
+        """The quote character or backslash c at p inside a `${...}`: only the launcher's forms,
+        each read as sh reads it, are taken (a double-quoted text or a backslash in the pattern of an
+        unquoted `${x#...}`, `##`, `%` or `%%`). Inside double quotes sh reads `'` as a quote after a
+        pattern operator (dash, bash --posix) and bash by its mode, and a `"` there opens a new
+        quoted text in one shell and ends the outer one in another."""
+        if in_dq:
+            self.refuse(p, "a quote or backslash inside a `${...}` within double quotes (sh reads `'` there as a "
+                           "quote after a pattern operator, bash by its mode; the launcher uses none)")
+        elif c in "'`":
+            self.refuse(p, "a single quote or backquote inside a `${...}` (the launcher uses none)")
+        elif not pat:
+            self.refuse(p, "a quote or backslash inside a `${...}` whose operator is not `#`, `##`, `%` or `%%` (the "
+                           "launcher's forms: a double-quoted text or a backslash in the pattern of an unquoted "
+                           "`${x#...}`)")
+
     def sq(self, p):
         """p: after an opening `'`. The offset after the closing one."""
         e = self.t.find("'", p)
@@ -1636,14 +1666,17 @@ class ShLex:
         self.quoted.append((p - 1, e + 1, "single quotes"))
         return e + 1
 
-    def scan(self, p, s, where, stop, what, in_dq):
+    def scan(self, p, s, where, stop, what, in_dq, pat=False):
         """The text from p to the first `stop` (not quoted or escaped), as a `"...", `...` or ${...}
-        reads it; s: the opening's offset. The offset after `stop`."""
+        reads it; s: the opening's offset. The offset after `stop`. pat: a `${...}` whose operator
+        is `#`, `##`, `%` or `%%` (param_quote)."""
         t = self.t
         while p < len(t):
             c = t[p]
             if c == stop:
                 return p + 1
+            if where == "${" and c in "'\"`\\":
+                self.param_quote(p, c, in_dq, pat)
             if c == "\\":
                 if t[p + 1:p + 2] == "\n":
                     self.mark(p + 1, (where, (), False))
@@ -1678,12 +1711,20 @@ class ShLex:
 
     def dollar(self, p, in_dq):
         t = self.t
+        if t.startswith("$'", p):
+            self.refuse(p, "`$'...'` quoting (bash's ANSI-C strings, where `\\'` is a quote; sh reads `$` and a "
+                           "single-quoted text; the launcher uses none)")
         if t.startswith("$((", p):
             return self.arith(p + 3)
         if t.startswith("$(", p):
             return self.code(p + 2, False)
         if t.startswith("${", p):
-            e = self.scan(p + 2, p, "${", "}", "a `${`", in_dq)
+            if not re.match(r"[A-Za-z_0-9@*#?$!-]", t[p + 2:p + 3]):
+                self.refuse(p, "a `${` whose body does not start with a name, a digit, a special parameter, `#` or `!` "
+                               "(bash 5.3's `${ cmd; }` and `${| cmd; }` run commands in this shell, zsh's `${(e)x}` "
+                               "expands code)")
+            m = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*#?$!-])(##?|%%?)?").match(t, p + 2)
+            e = self.scan(p + 2, p, "${", "}", "a `${`", in_dq, bool(m and m.group(1)))
             self.params.append((p, e))
             return e
         if t.startswith("$[", p):
@@ -1805,8 +1846,12 @@ class ShLex:
                 continue
             f = stack[-1] if stack else None
             in_pat = f is not None and f[0] == "case" and f[1] == "pat"
+            if t.startswith("<<<", p):
+                self.refuse(p, "a here-string `<<<` (bash's; sh reads `<<` and then `<`, and the launcher uses none)")
             op = next((o for o in self.OPS if t.startswith(o, p)), None)
             if op is not None:
+                if hd or redir:
+                    self.refuse(p, "an operator right after a redirection operator, before its word")
                 if fnp and op != ")":
                     raise ShLexError(p, "a function's `(` without its `)`")
                 if op in ("<<", "<<-"):
