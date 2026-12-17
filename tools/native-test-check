@@ -97,11 +97,15 @@ paths as W-PATH-1 writes them (`C:/...`). Lines:
   and bring the plain words back whole; on Windows a LF argument then starts nothing: 127).
 - W-PROC-4's batch start, the script's own path: run-batch-percent (a script in a folder
   literally named `%AFK_PCT_PROBE%`, beside a `decoy` folder holding a script of the same name,
-  both in a folder named `R&D`, the child's AFK_PCT_PROBE set to `decoy`: util::run must start
-  the literal file, which prints its own full path in double quotes (cmd.exe would read a bare
-  `&` as the end of the echo), both spellings on Windows; there a control, cmd.exe given std's
-  batch line for the same path by Python, must run the decoy, a FACT line, else the line fails
-  as one that cannot show the rule; on unix a sh script, which no shell reads the path of).
+  both in a folder named `R&D`, that one in a folder whose name has a letter outside ASCII
+  (PCT_HOME, an e with an acute accent), the child's AFK_PCT_PROBE set to `decoy`: util::run must
+  start the literal file, which prints its own full path in double quotes (cmd.exe would read a
+  bare `&` as the end of the echo), both spellings on Windows, where the echo writes that letter
+  in the console's code page (the answer's {"$b64"} output is read as bytes, a FACT line says
+  which) and the path is compared by its ASCII parts from the file up;
+  there a control, cmd.exe given std's batch line for the same path by Python, must run the
+  decoy, a FACT line, else the line fails as one that cannot show the rule; on unix a sh script,
+  which no shell reads the path of, its path compared whole).
 - W-PROC-4's own start: run-own-start-args (a copy of the helper as `argv.com` started
   by util::run, by its own name through CreateProcessW on Windows, its path spelled with `\\`
   and then with `/`, and the same copy as `argv.exe` started by std, `"start": "std"`, each with
@@ -128,7 +132,7 @@ Prints `PASS|FAIL|NOT RUN <id> ...` per line (FACT and NOTE lines are informatio
 `NATIVE-TEST: PASS|FAIL (<n> pass, <n> fail, <n> not run)`; exit 1 when a line fails, 2 on a
 usage or setup error.
 """
-import atexit, calendar, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import atexit, base64, calendar, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 sys.dont_write_bytecode = True
 WINDOWS = os.name == "nt"
@@ -1032,8 +1036,11 @@ def l_run_batch_args(h, ctx):
 # run-batch-percent's variable: the name its folder is literally called, `%AFK_PCT_PROBE%`, and
 # the value the child gets, the name of the decoy folder beside it; and the folder both lie in,
 # whose `&` cmd.exe reads as a command separator wherever a line holds it unquoted (as a temp root
-# such as C:\R&D\tmp would put one in every path)
-PCT_VAR, PCT_DECOY, PCT_PARENT = "AFK_PCT_PROBE", "decoy", "R&D"
+# such as C:\R&D\tmp would put one in every path); and the folder that one lies in, a name with a
+# letter outside ASCII, as a temp root under C:\Users\José has: cmd.exe's echo writes it in the
+# console's code page (CP850's é is byte 0x82, no UTF-8), so the helper hands the output back as
+# {"$b64": ...} (the second review)
+PCT_VAR, PCT_DECOY, PCT_PARENT, PCT_HOME = "AFK_PCT_PROBE", "decoy", "R&D", "Jos\u00e9"
 
 
 def batch_percent_script(windows, word):
@@ -1045,10 +1052,20 @@ def batch_percent_script(windows, word):
     return ["echo " + word, 'echo "$0"']
 
 
+def out_text(out):
+    """A helper answer's output as text: a string as it is; {"$b64": ...} (bytes that are no UTF-8,
+    README "Values") decoded one byte one character (latin-1), so its ASCII stays as it is whatever
+    code page wrote the rest."""
+    if isinstance(out, dict) and list(out) == ["$b64"] and isinstance(out["$b64"], str):
+        return base64.b64decode(out["$b64"]).decode("latin-1")
+    return out if isinstance(out, str) else str(out)
+
+
 def batch_percent_out(out):
-    """What a run-batch-percent script printed: its lines, each stripped, blank ones left out, the
-    path's double quotes (the batch file's echo prints them) taken off."""
-    got = [x.strip() for x in str(out).splitlines() if x.strip()]
+    """What a run-batch-percent script printed (out_text: a {"$b64"} answer too): its lines, each
+    stripped, blank ones left out, the path's double quotes (the batch file's echo prints them)
+    taken off."""
+    got = [x.strip() for x in out_text(out).splitlines() if x.strip()]
     if len(got) > 1 and len(got[1]) > 1 and got[1][0] == got[1][-1] == '"':
         got[1] = got[1][1:-1]
     return got
@@ -1063,6 +1080,29 @@ def same_file_name(a, b, windows=None):
     return a == b
 
 
+def batch_percent_ran(printed, lit, windows=None):
+    """run-batch-percent's identity test: the path the batch file printed (`%~f0`) names `lit`.
+    unix: the path as it is (the sh script's echo gives its bytes back). Windows: cmd.exe's echo
+    writes the path in the console's code page, so a letter outside ASCII comes back as another
+    byte (CP850's é is 0x82, no UTF-8) or as `?`; the parts of `lit` are compared from the file up,
+    as the OS compares names, up to the first that is not ASCII (at least the three the check
+    makes: PCT_PARENT, the %name% folder and the file, which tell the literal file from the decoy;
+    something must stand above them), and the whole path when it is all ASCII."""
+    windows = WINDOWS if windows is None else windows
+    if not windows:
+        return printed == lit
+    got_parts = printed.replace("/", "\\").lower().split("\\")
+    lit_parts = lit.replace("/", "\\").lower().split("\\")
+    n = 0
+    for part in reversed(lit_parts):
+        if not part.isascii():
+            break
+        n += 1
+    if n == len(lit_parts):
+        return same_file_name(printed, lit, windows=True)
+    return n >= 3 and len(got_parts) > n and got_parts[-n:] == lit_parts[-n:]
+
+
 def l_run_batch_percent(h, ctx):
     """W-PROC-4's batch start, the script's own path (native/src/proc/run.rs bat_command_tail):
     cmd.exe expands `%NAME%` anywhere on its command line, so a batch file in a folder literally
@@ -1071,9 +1111,12 @@ def l_run_batch_percent(h, ctx):
     file: it prints `literal` and its own full path. On Windows both spellings run, and a control,
     cmd.exe started by Python with std's batch line for the same path (no `%` protection), must
     run the decoy (a FACT), else the check cannot show the hole it closes and fails. Both folders
-    lie in one named `R&D` (PCT_PARENT), so the batch file's echo of its own path must quote it. On
-    unix the script is a sh script whose path no shell reads."""
-    base = os.path.join(nat(ctx.dir("batch percent")), PCT_PARENT)
+    lie in one named `R&D` (PCT_PARENT), so the batch file's echo of its own path must quote it,
+    and that one in a folder with a letter outside ASCII (PCT_HOME), whose bytes the echo writes in
+    the console's code page: the path that ran is compared by its ASCII parts (batch_percent_ran),
+    and a FACT says how the output came back. On unix the script is a sh script whose path no shell
+    reads, and the path is compared whole."""
+    base = os.path.join(nat(ctx.dir("batch percent")), PCT_HOME, PCT_PARENT)
     ext = ".cmd" if WINDOWS else ""
     lit_dir, dec_dir = os.path.join(base, "%" + PCT_VAR + "%"), os.path.join(base, PCT_DECOY)
     for d in (lit_dir, dec_dir):
@@ -1084,9 +1127,12 @@ def l_run_batch_percent(h, ctx):
     for spelling in ([lit, fwd(lit)] if WINDOWS else [lit]):
         o = h.ok("proc_run", {"argv": [spelling], "env": {PCT_VAR: PCT_DECOY}, "timeout_ms": 30000})
         got = batch_percent_out(o.get("out", ""))
+        if WINDOWS:
+            ctx.fact("run-batch-percent {}: the output came back {}".format(
+                spelling, "as UTF-8 text" if isinstance(o.get("out"), str) else "in another code page ($b64)"))
         want(o.get("exit") == 0 and o.get("started") is True and len(got) == 2 and got[0] == "literal",
              "{}: answer {}, want exit 0 and the literal file's output".format(spelling, o))
-        want(same_file_name(got[1], lit), "{}: the file that ran is {!r}, want {!r}".format(spelling, got[1], lit))
+        want(batch_percent_ran(got[1], lit), "{}: the file that ran is {!r}, want {!r}".format(spelling, got[1], lit))
     if not WINDOWS:
         return "the script in the folder named %{}% ran".format(PCT_VAR)
     e = with_changes(env(), {PCT_VAR: PCT_DECOY})

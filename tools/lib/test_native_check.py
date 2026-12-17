@@ -1359,6 +1359,41 @@ class TestCheck(unittest.TestCase):
         self.assertFalse(NTC.same_file_name(r"C:\A\decoy\p.cmd", r"C:\A\%X%\p.cmd", windows=True))
         self.assertFalse(NTC.same_file_name("/a/P", "/a/p", windows=False))
 
+    def test_batch_percent_path_in_a_code_page(self):
+        """The second review: cmd.exe's echo writes the path in the console's code page, so a
+        temp root such as C:\\Users\\José (CP850: é is byte 0x82, no UTF-8) comes back from the helper
+        as {"$b64": ...}, which batch_percent_out read as the text of that object and the line failed
+        with a correct helper. The bytes are read now, and the path that ran is compared by its ASCII
+        parts from the file up (PCT_PARENT, the %name% folder and the file at least); the whole path
+        when it is ASCII. The check's own folder holds such a name (PCT_HOME), so the kit's Windows
+        run meets it."""
+        import base64
+        lit = "C:\\Users\\Jos\u00e9\\T\\" + NTC.PCT_HOME + "\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"
+        raw = ('literal\r\n"' + lit + '"\r\n').encode("cp850")
+        self.assertRaises(UnicodeDecodeError, raw.decode, "utf-8")
+        out = {"$b64": base64.b64encode(raw).decode("ascii")}
+        got = NTC.batch_percent_out(out)
+        self.assertEqual(len(got), 2, got)
+        self.assertEqual(got[0], "literal")
+        self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # a letter the code page lacks comes back as `?`: UTF-8 text, but not the name on disk
+        got = NTC.batch_percent_out(('literal\r\n"' + lit.replace("\u00e9", "?") + '"\r\n'))
+        self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # the decoy beside it, or another folder above the three parts, is not the file that ran
+        for other in (lit.replace("%AFK_PCT_PROBE%", "decoy"), lit.replace("\\R&D\\", "\\R-D\\"),
+                      lit.replace("pct.cmd", "pct2.cmd"), "R&D\\%AFK_PCT_PROBE%\\pct.cmd"):
+            with self.subTest(other):
+                self.assertFalse(NTC.batch_percent_ran(other, lit, windows=True))
+        # an ASCII path is compared whole, either slash, any letter case
+        self.assertTrue(NTC.batch_percent_ran(r"c:\t\r&d\%afk_pct_probe%\PCT.CMD", "C:/T/R&D/%AFK_PCT_PROBE%/pct.cmd",
+                                              windows=True))
+        self.assertFalse(NTC.batch_percent_ran(r"D:\t\R&D\%AFK_PCT_PROBE%\pct.cmd", r"C:\t\R&D\%AFK_PCT_PROBE%\pct.cmd",
+                                               windows=True))
+        # unix: the path as it is (no code page: the sh script's echo gives the bytes back)
+        self.assertTrue(NTC.batch_percent_ran("/t/Jos\u00e9/R&D/%A%/pct", "/t/Jos\u00e9/R&D/%A%/pct", windows=False))
+        self.assertFalse(NTC.batch_percent_ran("/t/Jose/R&D/%A%/pct", "/t/Jos\u00e9/R&D/%A%/pct", windows=False))
+        self.assertFalse(NTC.PCT_HOME.isascii())
+
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:
             steps = {s["id"]: s for s in json.load(f)["steps"]}
