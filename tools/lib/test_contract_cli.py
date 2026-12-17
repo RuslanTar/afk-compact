@@ -38,18 +38,43 @@ class Branch(unittest.TestCase):
     def test_check_passes(self):
         code, out = run(["--check"], REPO)
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"(?m)^CONTRACT-CLI: PASS \(44 subcommands, 8 hook events, \d+ flags, \d+ mod call sites, ")
+        self.assertRegex(out, r"(?m)^CONTRACT-CLI: PASS \(47 subcommands, 9 hook events, \d+ flags, \d+ mod call sites, ")
 
     def test_counts_are_asserted(self):
-        self.assertEqual(CC.SUBCOMMAND_COUNT, 44)
-        self.assertEqual(CC.HOOK_EVENT_COUNT, 8)
+        self.assertEqual(CC.SUBCOMMAND_COUNT, 47)
+        self.assertEqual(CC.HOOK_EVENT_COUNT, 9)
         with open(os.path.join(REPO, CC.CONTRACT), encoding="utf-8") as f:
             doc = json.load(f)
-        self.assertEqual(doc["subcommand_count"], 44)
-        self.assertEqual(len(doc["subcommands"]), 44)
+        self.assertEqual(doc["subcommand_count"], 47)
+        self.assertEqual(len(doc["subcommands"]), 47)
         self.assertEqual(sorted(doc["subcommands"]["hook"]["verbs"]),
                          sorted(["PreCompact", "PostCompact", "SessionStart", "SessionEnd", "Stop", "SubagentStop",
-                                 "StopFailure", "PermissionDenied"]))
+                                 "StopFailure", "PermissionDenied", "UserPromptSubmit"]))
+
+    def test_args_on_missing_pins_args_pm(self):
+        """ARGS_ON_MISSING is what lib/args.pm's session-id tests return for a value not given: a sub
+        whose return starts `!defined $s ||` gives 1, one that starts `defined $s &&` gives 0."""
+        with open(os.path.join(REPO, "plugin/helper/lib/args.pm"), encoding="utf-8") as f:
+            text = f.read()
+        for name, want in CC.ARGS_ON_MISSING.items():
+            m = re.search(r"(?ms)^sub " + name + r" \{.*?^\s*return (!?)defined \$s (\|\||&&)", text)
+            self.assertIsNotNone(m, name)
+            self.assertEqual((m.group(1), m.group(2)), ("!", "||") if want else ("", "&&"), name)
+
+    def test_delegated_parsers_are_read(self):
+        """handoff, ledger and rulings hand argv to a lib sub (`args::main(\\&pkg::fn, @ARGV)`): the args
+        parse is read there, and rulings' pages verb, a parse of its own, gives every flag static verbs."""
+        st = CC.extract(CC.Tree(REPO))
+        for name in ("handoff", "ledger", "rulings"):
+            self.assertEqual(st["subcommands"][name]["parser"], "args", name)
+            self.assertEqual(st["subcommands"][name]["problems"], [], name)
+        ru = st["subcommands"]["rulings"]
+        self.assertTrue(ru["static_verbs"])
+        self.assertEqual({f["name"] for f in ru["flags"] if f.get("verbs") == ["pages"]},
+                         {"sid", "cwd", "root", "log-dir", "source", "transcript", "page", "page-max", "max-pages"})
+        self.assertIn("bucket", {f["name"] for f in ru["flags"] if "show" in (f.get("verbs") or [])})
+        self.assertFalse(st["subcommands"]["ledger"]["static_verbs"])
+        self.assertEqual([f["name"] for f in st["subcommands"]["hook"]["flags"]], ["page"])
 
     def test_every_mod_call_is_read(self):
         sites = CC.mod_sites(CC.Tree(REPO))
@@ -145,7 +170,7 @@ class Planted(unittest.TestCase):
         p = os.path.join(self.root, CC.CONTRACT)
         with open(p, encoding="utf-8", newline="") as f:
             text = f.read()
-        self.assertIn('"at": "plugin/scripts/{{brand}}-store:117-118"', text)
+        self.assertIn('"at": "plugin/scripts/{{brand}}-store:134-135"', text)
         self.assertNotRegex(text, "(?i)(?<![A-Za-z0-9])" + re.escape(BRAND) + "(?![A-Za-z0-9])")
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-store:', '"at": "' + STORE + ':')
         self.fails(r"^BRAND tests/contract/cli\.json:\d+: `" + re.escape(BRAND) + r"` names the plugin \(brand\.json's name\) ",
@@ -155,11 +180,11 @@ class Planted(unittest.TestCase):
         with open(p, encoding="utf-8", newline="") as f:
             self.assertEqual(f.read(), text)
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-store:', '"at": "plugin/scripts/{{brand}}-stor:')
-        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/" + re.escape(BRAND) + r"-stor:117-118: no file ")
+        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/" + re.escape(BRAND) + r"-stor:134-135: no file ")
         # brand.json renamed with no build: the store the filled name gives is no file
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-stor:', '"at": "plugin/scripts/{{brand}}-store:')
         self.edit("brand.json", '"name": "' + BRAND + '"', '"name": "other-name"')
-        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/other-name-store:117-118: no file ")
+        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/other-name-store:134-135: no file ")
 
     def test_copy_passes_and_write_is_a_no_op(self):
         p = os.path.join(self.root, CC.CONTRACT)
@@ -424,12 +449,12 @@ class Planted(unittest.TestCase):
 
     def test_subcommand_added(self):
         self.edit("plugin/helper/main.pl", "watch report notice", "watch report notice planted")
-        self.fails(r"^COUNT plugin/helper/main\.pl: %KNOWN has 45 subcommands, want 44",
+        self.fails(r"^COUNT plugin/helper/main\.pl: %KNOWN has 48 subcommands, want 47",
                    r"^NO FILE plugin/helper/cmd/planted\.pl", r"^SUBCOMMAND MISSING planted")
 
     def test_hook_event_removed(self):
-        self.edit("plugin/helper/cmd/hook.pl", "StopFailure PermissionDenied);", "StopFailure);")
-        self.fails(r"^COUNT plugin/helper/cmd/hook\.pl: %EVENTS has 7 events, want 8", r"^VERBS hook: ")
+        self.edit("plugin/helper/cmd/hook.pl", "PermissionDenied UserPromptSubmit);", "PermissionDenied);")
+        self.fails(r"^COUNT plugin/helper/cmd/hook\.pl: %EVENTS has 8 events, want 9", r"^VERBS hook: ")
 
     def test_moved_line_is_stale(self):
         self.edit("plugin/helper/cmd/claim.pl", "use strict;", "use strict;\n# a planted line")
@@ -483,6 +508,49 @@ class Planted(unittest.TestCase):
     def test_hooks_json_event(self):
         self.edit("plugin/hooks/hooks.json", "hook PermissionDenied", "hook PlantedEvent")
         self.fails(r"^HOOKS UNKNOWN plugin/hooks/hooks\.json:\d+: `hook PlantedEvent` ")
+
+    def test_hooks_json_flags(self):
+        """A hooks.json flag is one of hook's flags that event reads, with a value when it takes one."""
+        self.edit("plugin/hooks/hooks.json", "hook SessionStart --page 2", "hook SessionStart --planted 2")
+        self.edit("plugin/hooks/hooks.json", "hook SessionStart --page 3", "hook SessionStart --page")
+        self.edit("plugin/hooks/hooks.json", "hook UserPromptSubmit", "hook UserPromptSubmit --page 1")
+        self.fails(r"^HOOKS UNKNOWN plugin/hooks/hooks\.json:\d+: `hook SessionStart` flag --planted ",
+                   r"^HOOKS UNKNOWN plugin/hooks/hooks\.json:\d+: `hook SessionStart` gives --page no value, which takes a value$",
+                   r"^HOOKS UNKNOWN plugin/hooks/hooks\.json:\d+: `hook UserPromptSubmit` flag --page ")
+
+    def test_delegated_parse_is_read(self):
+        """A flag added to the parse of a sub a cmd file hands argv to (rulings pages) is a new flag of
+        that verb, and a sub with no parse fails closed."""
+        self.edit("plugin/helper/lib/rulingspages.pm", "known => [qw(sid cwd root log-dir source transcript page",
+                  "known => [qw(sid planted cwd root log-dir source transcript page")
+        self.edit("plugin/helper/cmd/handoff.pl", "exit(args::main(\\&handoffread::cli, @ARGV));",
+                  "exit(args::main(\\&handoffread::part, @ARGV));")
+        self.fails(r"^FLAG NEW rulings --planted: value flag at plugin/helper/lib/rulingspages\.pm:\d+, not in cli\.json$",
+                   r"^UNREADABLE plugin/helper/cmd/handoff\.pl: plugin/helper/cmd/handoff\.pl: the sub it hands argv to "
+                   r"\(plugin/helper/lib/handoffread\.pm:\d+\) calls args::parse nowhere$")
+
+    def test_verb_guarded_requirement(self):
+        """`die ... if $verb eq 'check' && !defined $opt->{transcript}` is check's requirement: cli.json
+        marking --transcript not required fails."""
+        def change(doc):
+            for f in doc["subcommands"]["ledger"]["flags"]:
+                if f["name"] == "transcript":
+                    f["required"] = False
+                    for k in ("required_src", "required_anchor"):
+                        f.pop(k, None)
+        self.contract(change)
+        self.fails(r"^REQUIRED ledger --transcript: the source requires it for check \(plugin/helper/lib/rulings\.pm:\d+\)")
+
+    def test_defaulted_value_needs_missing(self):
+        """handoff --part's form at handoffread.pm's part check says what a run without the flag does
+        there (its value then is the default 1): dropping `missing` fails (REQUIRED DEFAULT)."""
+        def change(doc):
+            for f in doc["subcommands"]["handoff"]["flags"]:
+                for x in f["form"]:
+                    x.pop("missing", None)
+        self.contract(change)
+        self.fails(r"^REQUIRED DEFAULT handoff --part: plugin/helper/lib/handoffread\.pm:\d+ refuses on a condition the "
+                   r"scan cannot evaluate, and a run without the flag reads its default 1 there")
 
     def test_mod_runs_the_helper_elsewhere(self):
         self.edit("plugin/hooks/lib/log.ts", "  const r = await call(d, ['log',",
@@ -1776,12 +1844,12 @@ class Merge0111Rules(unittest.TestCase):
         self.fails(r"^EXIT[^\n]*cache[^\n]*64")
 
     def test_constraint_after_a_returning_block(self):
-        # measure's `die "usage: --copy and --brief need --compact"` follows `if ($opt->{compact}) { ...
+        # measure's `die "usage: --copy, --brief and --all need --compact"` follows `if ($opt->{compact}) { ...
         # return 0; }`: it runs only without --compact, so the needs rules hold; without the return
         # the die would refuse --compact --copy too (`0;` keeps the line numbers)
         self.edit("plugin/helper/cmd/measure.pl",
-                  "        return 0;\n    }\n    die \"usage: --copy and --brief need --compact\\n\"",
-                  "        0;\n    }\n    die \"usage: --copy and --brief need --compact\\n\"")
+                  "        return 0;\n    }\n    die \"usage: --copy, --brief and --all need --compact\\n\"",
+                  "        0;\n    }\n    die \"usage: --copy, --brief and --all need --compact\\n\"")
         self.fails(r"^CONSTRAINT measure constraint #2: with --compact, --copy given the source refuses argv, the rule "
                    r"needs says it takes")
 
@@ -1957,7 +2025,8 @@ class ProseCitations(unittest.TestCase):
         self.fresh()
         # a full repo path (also after ./), the plugin's own version and a commit's possessive are read
         for text in ("plugin/helper/lib/lock.pm:999", "./plugin/helper/lib/lock.pm:999", "lock.pm:999",
-                     "0.1.18's lock.pm:999", "v0.1.18's lock.pm:999", "651c10b1's lock.pm:999"):
+                     contract_cite.own_version(REPO) + "'s lock.pm:999", "v" + contract_cite.own_version(REPO) + "'s lock.pm:999",
+                     "651c10b1's lock.pm:999"):
             with self.subTest(text=text):
                 self.contract(lambda d: self.fact(d, "(skills::ctx::resolve_sid,", "(" + text + ", "
                                                   "skills::ctx::resolve_sid,"))

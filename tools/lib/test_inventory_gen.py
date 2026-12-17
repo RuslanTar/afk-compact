@@ -278,6 +278,11 @@ class Audit(unittest.TestCase):
         self.assertEqual((c["engine"], c["interp"]), ("linear", "\\Q$top"))
         c = self.cells("$x =~ /^$re{word}/;")
         self.assertEqual((c["engine"], c["interp"]), ("dynamic", "$re{word}"))
+        # the process id is interpolated (rulingspages.pm's temp-file sweep), and so is a dereference
+        c = self.cells("grep { /\\.tmp-\\Q$$\\E-[0-9a-f]{4}\\z/ } @n;")
+        self.assertEqual((c["engine"], c["interp"]), ("linear", "\\Q$$"))
+        self.assertEqual(self.cells("$x =~ /^$$ref/;")["interp"], "$$ref")
+        self.assertEqual(self.cells("$x =~ /a$/;")["interp"], "-")
         self.assertEqual(self.cells("my $r = qr{(?<![\\w/])tasks/$P+\\.output\\b};")["engine"], "dynamic+fancy:lookbehind")
         self.assertEqual(self.cells("$x =~ /\\G($full)/gc;")["engine"], "dynamic+fancy:\\G")
         self.assertEqual(self.cells("$x =~ tr/a/b/;")["engine"], "tr")
@@ -905,7 +910,7 @@ class Planted(unittest.TestCase):
 
     def test_today_caps_rows(self):
         rows = {r["site"]: r for r in self.rows("caps")}
-        for site, kind in (("plugin/helper/lib/watch/status.pm:236", "measure,compare"),
+        for site, kind in (("plugin/helper/lib/watch/status.pm:241", "measure,compare"),
                            ("plugin/helper/lib/skills/lint.pm:414", "measure"),
                            ("plugin/helper/lib/skills/lint.pm:415", "compare"),
                            ("plugin/helper/lib/skills/publish.pm:214", "measure"),

@@ -18,16 +18,23 @@ Usage: tools/contract-cli --check     check cli.json against the helper's source
        tools/contract-cli --extract   print the static part as JSON (what --write takes)
 
 cli.json lists everything a caller can do with the helper: the subcommands of main.pl's %KNOWN,
-the 8 `hook` events, and per subcommand its parser, verbs, positionals, flags, stdin, reply forms
+the 9 `hook` events, and per subcommand its parser, verbs, positionals, flags, stdin, reply forms
 and exit codes, each fact with a `src` (`<path>:<line>`, relative to the repo).
 
 The static part is extracted from the Perl source (standard library and tools/lib/perllex.py, which
 marks strings, regexes and comments; no Perl run):
-  - the subcommand list from `%KNOWN` in plugin/helper/main.pl (44, asserted) and the hook
-    events from `%EVENTS` in plugin/helper/cmd/hook.pl (8, asserted);
+  - the subcommand list from `%KNOWN` in plugin/helper/main.pl (47, asserted) and the hook
+    events from `%EVENTS` in plugin/helper/cmd/hook.pl (9, asserted);
   - parser `args`: the `known`, `bools` and `multi` lists of each `args::parse(...)` call in
-    cmd/<sub>.pl (a `\@VAR` list is read from the same file). An `args` parser also takes every flag of
-    settings.pm's %FLAG_ALIAS as a value flag (`settings_flags`);
+    cmd/<sub>.pl (a `\@VAR` list is read from the same file), or, where the cmd file hands its argv
+    to a lib sub (`exit(args::main(\&pkg::fn, @ARGV));`: handoff, ledger, rulings; args_delegates()),
+    in fn's body in lib/<pkg>.pm, which is then the subcommand's code as a cmd file's run sub is
+    (its verbs, requirements, value checks, exits, positionals, stdin and prints are read there,
+    with its same-file callees as for a getopt region). A call inside `if (... $ARGV[0] eq 'v') {
+    shift @ARGV; ... }` is verb v's own parse (rulings pages): every flag of such a subcommand then
+    gives static `verbs`, the verbs whose parse takes it, as a getopt dispatch's flags do
+    (`static_verbs`). An `args` parser also takes every flag of settings.pm's %FLAG_ALIAS as a
+    value flag (`settings_flags`);
   - parser `getopt`: cmd/<sub>.pl calls `skills::cli::main('<sub>', \&skills::<mod>::<fn>)`; the
     Getopt::Long specs of every `skills::cli::opts(...)` call in that sub, following the
     `return <fn>($argv) if $sub eq '<verb>'` dispatch to the verb's own sub;
@@ -35,7 +42,10 @@ marks strings, regexes and comments; no Perl run):
     `$x =~ /\A--name=/`; a value flag shifts its value on that line or the next; `eq_form` is
     whether the `--name=` form is taken); any other regex in those files that holds `--` fails
     closed (UNREADABLE);
-  - parser `event`: `hook <Event>` takes no flags;
+  - parser `event`: `hook <Event>` takes the flags cmd/hook.pl compares a word with (`$f[$i] eq
+    '--page'`: `hook SessionStart --page N`, 0.1.20's rulings pages; a value flag when that line
+    reads the next word), every other word ignored; a quoted `--name` in another form fails closed
+    (extract_event_flags());
   - for every parser, the flags the source requires (`required_by`, require_scan()): the code is
     split into Perl statements (a statement over several lines is one), and every statement that
     refuses argv (a usage or refuse die, `_usage()`, `return 64`, any `<cond> or die` or
@@ -123,6 +133,9 @@ checked:
     ctx.pm's; else a regex literal on the line), and `end` says how the Perl pattern ends
     (`dollar-before-final-newline` for `$`, `\z`); where an args subcommand hands the id to a lib
     sub that checks it (cache), the form says so in `by_hand` and names the hand-over line in `via`;
+    a line that runs args::no_sid alone (init_sid's first test, run by hand: rulings show, filed and
+    pages) gives a `test` form (an empty, spaces-only or unsubstituted value is no session id), the
+    scan reading args.pm's session-id tests on a missing value as ARGS_ON_MISSING says;
   - every check of a given value (above) is cited by a `form` of its flag at that line (a flag
     may give a list of forms): `pattern` with pattern_src and end (the pattern the line applies: a
     regex literal on it, a `pkg::valid*()` validator's regex, a `$VAR` qr// of the file), `values`
@@ -184,7 +197,9 @@ checked:
     UNREADABLE; `call (` and `call?.(` are calls too; no other
     place runs the helper (a `.helper` use outside helper.ts's `call`, `call` imported under
     another name, re-bound or bound, or called through a namespace import of helper);
-  - every launcher command in plugin/hooks/hooks.json is `hook <Event>` with one of hook's verbs;
+  - every launcher command in plugin/hooks/hooks.json is `hook <Event>` with one of hook's verbs,
+    and each `--<flag> [<value>]` after it one of hook's flags that event reads, given a value
+    exactly when the flag takes one (and a value its forms take);
   - cli.json is in --write form (byte for byte), so the static part is current;
   - the value scan follows a flag's value up to FOLLOW_DEPTH (3) levels of callees (a same-file
     sub or skills::<mod>::<fn>, the subcommand's covered lines grow with it), through a `for my
@@ -333,8 +348,8 @@ import perllex  # noqa: E402
 import contract_cite  # noqa: E402
 CONTRACT = "tests/contract/cli.json"
 FORMAT = "store-cli-contract/1"
-SUBCOMMAND_COUNT = 44
-HOOK_EVENT_COUNT = 8
+SUBCOMMAND_COUNT = 47
+HOOK_EVENT_COUNT = 9
 MAIN = "plugin/helper/main.pl"
 CMD_DIR = "plugin/helper/cmd"
 SKILLS_DIR = "plugin/helper/lib/skills"
@@ -575,22 +590,29 @@ def _list_arg(text, call, call_off, key):
     raise ValueError("cannot read `{} =>` in args::parse".format(key))
 
 
-def extract_args(t, rel):
+def extract_args(t, rel, a=0, b=None, verbs=None):
+    """(flags, {flag: [src]}) of the args::parse calls in rel[a:b] (the whole file by default; a
+    delegate's sub body, args_delegates()), each flag given `verbs` when that list is given (the
+    verbs whose own parse takes it: a subcommand whose verbs have parses of their own)."""
     text = t.text(rel)
+    b = len(text) if b is None else b
     flags, required = [], {}
-    for m in re.finditer(r"args::parse\(", text):
-        start = m.end() - 1
+    for m in re.finditer(r"args::parse\(", text[a:b]):
+        start = a + m.end() - 1
         end = perl_balanced(text, start)
         call = text[start:end]
         for key, takes, rep in (("known", "value", False), ("bools", "bool", False), ("multi", "value", True)):
             for name, off in _list_arg(text, call, start, key):
-                flags.append({"name": name, "takes": takes, "repeatable": rep, "src": src(rel, line_of(text, off))})
-    for m in re.finditer(r"\bargs::init_sid\(", text):
-        required.setdefault("sid", []).append(src(rel, line_of(text, m.start())))
-    for m in re.finditer(r"\bargs::need\(\$\w+,\s*", text):
-        end = perl_balanced(text, m.start() + len("args::need"))
-        for name, _ in _words(text, 0, text[m.end():end - 1], m.end(), end=False):
-            required.setdefault(name, []).append(src(rel, line_of(text, m.start())))
+                f = {"name": name, "takes": takes, "repeatable": rep, "src": src(rel, line_of(text, off))}
+                if verbs:
+                    f["verbs"] = list(verbs)
+                flags.append(f)
+    for m in re.finditer(r"\bargs::init_sid\(", text[a:b]):
+        required.setdefault("sid", []).append(src(rel, line_of(text, a + m.start())))
+    for m in re.finditer(r"\bargs::need\(\$\w+,\s*", text[a:b]):
+        end = perl_balanced(text, a + m.start() + len("args::need"))
+        for name, _ in _words(text, 0, text[a + m.end():end - 1], a + m.end(), end=False):
+            required.setdefault(name, []).append(src(rel, line_of(text, a + m.start())))
     # a name in both lists (a value flag and a boolean) would be read as the boolean
     seen = {}
     for f in flags:
@@ -599,6 +621,93 @@ def extract_args(t, rel):
         else:
             seen.setdefault(f["name"], f)
     return list(seen.values()), required
+
+
+EVENT_FLAG = re.compile(r"(['\"])--(" + NAME_RE + r")\1")
+
+
+def extract_event_flags(t, rel):
+    """hook's flags (0.1.20: `hook SessionStart --page N`, the rulings pages): each quoted `--name`
+    in cmd/hook.pl's code is a word compared with `eq` (`$f[$i] eq '--page'`, _page_flag), a value
+    flag when the same line reads the next word (`$f[ $i + 1 ]`); a quoted `--name` in any other
+    form fails closed (UNREADABLE)."""
+    code, _mask = masked(t, rel)
+    by = {}
+    for n, ln in enumerate(code.split("\n"), 1):
+        for m in EVENT_FLAG.finditer(ln):
+            if not re.search(r"\beq\s*$", ln[:m.start()]):
+                raise ValueError("{}:{}: {} names a flag in a form the scan does not read (want `<word> eq "
+                                 "'--name'`)".format(rel, n, m.group(0)))
+            value = re.search(r"\[\s*\$\w+\s*\+\s*1\s*\]", ln) is not None
+            by.setdefault(m.group(2), {"name": m.group(2), "takes": "value" if value else "bool", "repeatable": False,
+                                       "src": src(rel, n)})
+    return list(by.values())
+
+
+# An args cmd file that hands its argv to a lib sub (0.1.20's handoff, ledger and rulings:
+# `exit(args::main(\&rulings::cli, @ARGV));`): the sub's body is the subcommand's parse and run, as a
+# cmd file's own run sub is. One inside `if (... $ARGV[0] eq 'pages') { shift @ARGV; ... }` runs for
+# that verb alone (rulings pages, lib/rulingspages.pm), the verb word taken off first.
+ARGS_DELEGATE = re.compile(r"\bargs::main\s*\(\s*\\&((?:[A-Za-z_]\w*::)+)(\w+)\s*,\s*@ARGV\s*\)")
+ARGV_VERB = re.compile(r"\$ARGV\[0\]\s+eq\s+'([a-z][a-z-]*)'")
+
+
+def args_delegates(t, rel):
+    """[(lib, a, b, verb or None, src)] of the `args::main(\\&pkg::fn, @ARGV)` calls of a cmd file:
+    fn's body in plugin/helper/lib/<pkg>.pm, the verb of an enclosing `if (... $ARGV[0] eq 'v') {`
+    block whose body shifts @ARGV first (None: every verb the sub takes itself), and the src of that
+    block's header (the call's own line for no verb).
+    A delegate whose sub is missing, or a verb block that does not shift the word off, is a
+    ValueError (UNREADABLE)."""
+    key = ("args_delegates", rel)
+    if key in t.cache:
+        return t.cache[key]
+    out = []
+    if t.exists(rel):
+        text = t.text(rel)
+        for st in statements(t, rel, 0, len(text)):
+            for m in ARGS_DELEGATE.finditer(st.code):
+                if st.mask[m.start()] == "_":
+                    continue
+                lib = _lib_file(t, m.group(1)[:-2])
+                if lib is None:
+                    raise ValueError("line {}: args::main(\\&{}{}, ...) names a package with no plugin/helper/lib "
+                                     "file".format(st.line, m.group(1), m.group(2)))
+                la, lb = _sub_body(t.text(lib), m.group(2))
+                if la is None:
+                    raise ValueError("line {}: args::main(\\&{}{}, ...): {} has no `sub {} {{`".format(
+                        st.line, m.group(1), m.group(2), lib, m.group(2)))
+                verb, at = None, src(rel, st.line)
+                for (kind, hc, _hm, _hl), hn in zip(st.heads, st.hlines):
+                    vm = ARGV_VERB.search(hc) if kind == "if" else None
+                    if vm:
+                        if verb is not None:
+                            raise ValueError("line {}: args::main sits in two `$ARGV[0] eq` blocks".format(st.line))
+                        verb, at = vm.group(1), src(rel, hn)
+                if verb is not None:
+                    # the block takes the verb word off before the call: `shift @ARGV;` first
+                    first = [s2 for s2 in statements(t, rel, 0, len(text))
+                             if s2.heads[:len(st.heads)] == st.heads and s2.hlines[:len(st.hlines)] == st.hlines]
+                    if not first or not re.fullmatch(r"\s*shift\s*\(?\s*@ARGV\s*\)?\s*", first[0].code):
+                        raise ValueError("line {}: the `$ARGV[0] eq '{}'` block does not shift the verb off "
+                                         "before args::main".format(st.line, verb))
+                out.append((lib, la, lb, verb, at))
+    t.cache[key] = out
+    return out
+
+
+def args_regions(t, s):
+    """[(rel, a, b, verb)] of an args subcommand's own code: its cmd file's run sub, and each sub
+    the cmd file hands its argv to (args_delegates())."""
+    rel = s["file"]
+    if s.get("parser") != "args" or not t.exists(rel):
+        return []
+    out = []
+    a, b = _sub_body(t.text(rel), "run")
+    if a is not None:
+        out.append((rel, a, b, None))
+    out += [(r, a, b, v) for r, a, b, v, _at in args_delegates(t, rel)]
+    return out
 
 
 GETOPT_SPEC = re.compile(r"\A(" + NAME_RE + r")(=s@|=i@|=s\{1,\}|=i\{1,\}|=s|=i|!|\+)?\Z")
@@ -934,9 +1043,17 @@ def _perl_re_match(pat, flags, value):
         return None
 
 
+# What lib/args.pm's session-id tests give for a value not given (undef): no_sid is 1 (`!defined $s
+# || ...`), valid_sid, reserved_sid and unsubstituted 0 (`defined $s && ...`); rulings show and filed
+# and rulings pages run init_sid's tests themselves (`die ... if args::no_sid($opt->{sid})`).
+# tools/lib/test_contract_cli.py holds each to its sub's return line.
+ARGS_ON_MISSING = {"no_sid": True, "valid_sid": False, "reserved_sid": False, "unsubstituted": False}
+
+
 def _atom(s):
     """T, F or None (unknown) for one atom of a condition, the flag missing. The flag's reads
-    are READ (or `(READ // <literal>)` for an alias with a default)."""
+    are READ (or `(READ // <literal>)` for an alias with a default); `args::no_sid(READ)` and
+    args.pm's other session-id tests give ARGS_ON_MISSING."""
     s = s.strip()
     while s.startswith("(") and s.endswith(")"):
         try:
@@ -955,6 +1072,10 @@ def _atom(s):
     m = re.fullmatch(rd, s)
     if m:
         return _truth(_lit(m.group(1)) if m.group(1) else None)
+    # args.pm's session-id tests on a value not given (ARGS_ON_MISSING)
+    m = re.fullmatch(r"args::(\w+)\s*\(\s*" + READ + r"\s*\)", s)
+    if m and m.group(1) in ARGS_ON_MISSING:
+        return ARGS_ON_MISSING[m.group(1)]
     m = re.fullmatch(r"defined\s*" + rd, s)
     if m:
         return bool(m.group(1))
@@ -1477,7 +1598,7 @@ def require_scan(t, regions, names, manual=False, follow=True, verbs=None, extra
     bound to them."""
     found, unreadable = {}, []
     ext = extra if extra is not None else {}
-    for k in ("cond", "values", "msg", "after"):
+    for k in ("cond", "values", "msg", "after", "default"):
         ext.setdefault(k, {} if k != "cond" else set())
 
     ext.setdefault("derived", {})
@@ -1500,6 +1621,11 @@ def require_scan(t, regions, names, manual=False, follow=True, verbs=None, extra
             if (verb, at) not in ext["msg"].setdefault(name, []):
                 ext["msg"][name].append((verb, at))
             return
+        elif kind == "default":
+            # steps: the literal a run without the flag reads here (_defaulted)
+            if (verb, at, steps) not in ext["default"].setdefault(name, []):
+                ext["default"][name].append((verb, at, steps))
+            return
         elif (verb, at) not in found.setdefault(name, []):
             found[name].append((verb, at))
         if cond and kind == "req":
@@ -1511,11 +1637,15 @@ def require_scan(t, regions, names, manual=False, follow=True, verbs=None, extra
         if (at, what) not in unreadable:
             unreadable.append((at, what))
 
+    # a region of one verb's own (rulings pages) takes that verb: the verbs falling through a
+    # verb-less region's `if ($verb eq 'v') { ...; return }` blocks are the others
+    taken = {r[3] for r in regions if r[3]}
     for rel, a, b, verb, literal_only in regions:
         if literal_only:
             continue
         rd = Reader(names, manual=manual, arrays=arrays)
-        _scan(t, rel, a, b, verb, rd, add, bad, FOLLOW_DEPTH if follow is True else int(follow or 0), regions, verbs)
+        rverbs = [v for v in verbs if v not in taken] if verbs and verb is None else verbs
+        _scan(t, rel, a, b, verb, rd, add, bad, FOLLOW_DEPTH if follow is True else int(follow or 0), regions, rverbs)
     return found, unreadable
 
 
@@ -1549,6 +1679,16 @@ def _verb_heads(st, verb, verbs, returned):
     return [verb]
 
 
+def _verb_guard(code, mask):
+    """(verb, rest code, rest mask) of a refusal condition `$verb eq 'v' && <rest>` (rulings.pm's
+    `die "usage: $CMD check needs --transcript PATH\\n" if $verb eq 'check' && !defined $opt->{transcript}`:
+    verb check's own requirement), else None."""
+    ands = _top(mask, r"&&")
+    if not ands or not VERB_HEAD.fullmatch(code[:ands[0].start()]):
+        return None
+    return VERB_HEAD.fullmatch(code[:ands[0].start()]).group(1), code[ands[0].end():], mask[ands[0].end():]
+
+
 def _conditional(heads):
     """Whether a statement in these blocks runs only under a condition (an `if`, `unless`,
     `elsif`, `else` or `while` block other than a `$verb eq 'v'` one)."""
@@ -1560,9 +1700,12 @@ REFUSAL_OUT = re.compile(r"\bargs::out\s*\(\s*['\"]REFUSED\b|\bskills::cli::refu
                          r"|\breturn\s+3\b")
 SHIFT_ASSIGN = re.compile(r"\s*(?:my\s+)?(\$\w+(?:\{\w+\})?)\s*=\s*shift\b\s*\(?\s*@\{?\s*\$?\w+\s*\}?\s*\)?\s*")
 MSG_FLAG = re.compile(r"(?<![\w-])--([A-Za-z0-9][A-Za-z0-9-]*)")
-# A synopsis message (`die "usage: <sub> ..."`, `die usage('<sub> ...')`): a word right after `usage: `,
-# or a message that does not start with `usage: ` at all (`usage: --x ...` names a flag).
-SYNOPSIS = re.compile(r"\bdie\b\s*(?:\(\s*)?(?:skills::cli::usage\s*\(\s*)?['\"](?:usage: [a-z]|(?!usage: )[a-z])")
+# A synopsis message (`die "usage: <sub> ..."`, `die usage('<sub> ...')`): a word right after `usage: `
+# (or a variable holding the subcommand's name: rulings.pm's `usage: $CMD show|index|check|filed ...`,
+# `rulings` or its alias `ledger`), or a message that does not start with `usage: ` at all (`usage:
+# --x ...` names a flag).
+SYNOPSIS = re.compile(r"\bdie\b\s*(?:\(\s*)?(?:skills::cli::usage\s*\(\s*)?['\"](?:usage: (?:[a-z]|\$[A-Z][A-Z_]* [a-z])"
+                      r"|(?!usage: )[a-z])")
 
 
 def _value_test(code, mask, reads, flag):
@@ -1714,6 +1857,11 @@ def _scan(t, rel, a, b, verb, rd, add, bad, follow, regions, verbs=None, path=()
                 refusal = at
             continue
         for form, cc, cm, loop in forms:
+            # `die ... if $verb eq 'v' && <cond>`: the refusal is verb v's, on <cond>
+            vl_here = vlist
+            vg = _verb_guard(cc, cm) if form == "if" else None
+            if vg is not None:
+                vl_here, cc, cm = [vg[0]], vg[1], vg[2]
             lp = dict(loops)
             words = _loop_names(loop)
             if words is not None:
@@ -1730,7 +1878,7 @@ def _scan(t, rel, a, b, verb, rd, add, bad, follow, regions, verbs=None, path=()
             # a message naming a flag the condition does not read (`unless grep {...} keys %$o`)
             for f in msg:
                 if f not in flags:
-                    for vh in vlist:
+                    for vh in vl_here:
                         add(f, vh, at, kind="msg")
             # two or more flags read at different places (a loop's `$o->{$k}` is one place)
             multi = len({frozenset(v) for v in spans_.values()}) >= 2
@@ -1738,7 +1886,7 @@ def _scan(t, rel, a, b, verb, rd, add, bad, follow, regions, verbs=None, path=()
             # a callee's refusal that reads none of the flags: a check of the values it was given
             if bound and not flags and refusing:
                 for f in sorted(bound):
-                    for vh in vlist:
+                    for vh in vl_here:
                         add(f, vh, at, kind="value", after=aft, steps=None)
             for f in flags:
                 # a value derived from the flag's (any test of it checks the value; never a requirement)
@@ -1750,11 +1898,11 @@ def _scan(t, rel, a, b, verb, rd, add, bad, follow, regions, verbs=None, path=()
                             for x in alt[1:].split(DERIVED):
                                 if x and x not in steps:
                                     steps.append(x)
-                        for vh in vlist:
+                        for vh in vl_here:
                             add(f, vh, at, kind="value", after=aft, steps=tuple(steps))
                     continue
                 if not multi and _value_test(cc, cm, reads, f):
-                    for vh in vlist:
+                    for vh in vl_here:
                         add(f, vh, at, kind="value", after=aft)
                 if shifted:
                     continue
@@ -1783,21 +1931,39 @@ def _scan(t, rel, a, b, verb, rd, add, bad, follow, regions, verbs=None, path=()
                 if skip:
                     continue
                 if fires is True:
-                    for vh in vlist:
+                    for vh in vl_here:
                         add(f, vh, at, cond=_conditional(hs) or early_ok, after=aft)
                 elif fires is None:
                     if multi:
                         continue
                     if form in ("unless", "or", "block-unless") and seen and not any(seen):
-                        for vh in vlist:
+                        for vh in vl_here:
                             add(f, vh, at, cond=_conditional(hs) or early_ok, after=aft)
                     elif form in ("if", "block-if", "block-elsif") and never_alone(cc, cm, reads, f):
                         # its absence alone never refuses: a check of a given value only
                         continue
+                    elif _defaulted(reads, f) is not None:
+                        # every read here is the value with a literal default (`my $n = $opt->{part}
+                        # // 1`, handed to a callee): a run without the flag runs this line with that
+                        # literal, which the scan cannot evaluate; the flag's form at the line says
+                        # in `missing` what such a run does here (REQUIRED DEFAULT)
+                        for vh in vl_here:
+                            add(f, vh, at, kind="default", steps=_defaulted(reads, f))
                     else:
                         bad(at, f)
         if refusal is None and REFUSAL_OUT.search(st.code) and not re.search(r"\busage\b|_usage\s*\(", st.code):
             refusal = at
+
+
+def _defaulted(reads, flag):
+    """The literal of `(READ // <literal>)` when every read of flag in a condition is its value
+    with that default (an alias `my $n = $opt->{part} // 1`, or a callee's parameter bound to one),
+    else None."""
+    alts = [alt for _a, _b, f, alt in reads if f == flag]
+    lits = {alt[len("(" + READ + " // "):-1] for alt in alts if alt and alt.startswith("(" + READ + " // ")}
+    if not alts or len(lits) != 1 or any(not (alt and alt.startswith("(" + READ + " // ")) for alt in alts):
+        return None
+    return lits.pop()
 
 
 def _enclosing_loops(t, rel, st, loops):
@@ -1861,7 +2027,13 @@ def _follow_calls(t, rel, st, rd, verb, add, bad, spans, regions, depth=0, path=
                 binding.append(("value", _map_elem(st, rd, m.start())))
                 any_opt = True
             elif vm and rd.binding(vm.group(1)) is not None:
-                binding.append(("value", rd.binding(vm.group(1))))
+                al = rd.aliases.get(vm.group(1))
+                if al is not None and al[1] is not None and rd.binding(vm.group(1)) == (al[0], ()):
+                    # an alias with a literal default (`my $n = $opt->{part} // 1`): the callee's
+                    # parameter holds the literal when the flag is not given
+                    binding.append(("default", al))
+                else:
+                    binding.append(("value", rd.binding(vm.group(1))))
                 any_opt = True
             elif em and em.group(1) in rd.darrays:
                 binding.append(("value", rd.darrays[em.group(1)]))
@@ -1885,10 +2057,12 @@ def _follow_calls(t, rel, st, rd, verb, add, bad, spans, regions, depth=0, path=
             continue
         ccode, _cm = masked(t, target)
         params = _params(ccode[sp[0]:sp[1]])
-        hashes, values, lits, derived = set(), {}, {}, {}
+        hashes, values, lits, derived, defaults = set(), {}, {}, {}, {}
         for pname, (kind, val) in zip(params, binding):
             if kind == "hash":
                 hashes.add(pname)
+            elif kind == "default" and val[0] in rd.names:
+                defaults[pname] = val
             elif kind == "value" and val[0] in rd.names:
                 if val[1]:
                     derived[pname] = val
@@ -1896,11 +2070,12 @@ def _follow_calls(t, rel, st, rd, verb, add, bad, spans, regions, depth=0, path=
                     values[pname] = val[0]
             elif kind == "lit":
                 lits[pname] = val
-        if not hashes and not values and not derived:
+        if not hashes and not values and not derived and not defaults:
             continue
         sub_rd = Reader(rd.names, hashes=tuple(hashes) or ("\x00none",), manual=False, values=values, literals=lits,
                         derived=derived)
-        bound = set(values.values()) | {f for f, _s in derived.values()}
+        sub_rd.aliases.update(defaults)
+        bound = set(values.values()) | {f for f, _s in derived.values()} | {f for f, _d in defaults.values()}
         _scan(t, target, sp[0], sp[1], verb, sub_rd, add, bad, depth, regions,
               path=path + ((target, m.group(3)),), bound=bound or None)
 
@@ -2033,9 +2208,16 @@ def derived_exits(t, name, s):
             for m in re.finditer(r"(?<![\w$>:])exit\s*\(?\s*([0-9]{1,3})\b", ln):
                 add(m.group(1), src(lr, n))
     if s["parser"] == "args":
-        a, b = _sub_body(text, "run")
-        if a is not None:
-            regions.append((rel, a, b))
+        # its run sub, and the subs it hands argv to (args_delegates)
+        regions += [(r, a, b) for r, a, b, _v in args_regions(t, s)]
+        for r, a, b, _v in args_regions(t, s):
+            if r == rel:
+                continue
+            # an `exit N` in the lib subs a delegate calls (one level), as for the cmd file's own callees
+            for lr, la, lb in lib_callees(t, r, a, b):
+                for n, ln in _code_lines(t.text(lr), la, lb):
+                    for m in re.finditer(r"(?<![\w$>:])exit\s*\(?\s*([0-9]{1,3})\b", ln):
+                        add(m.group(1), src(lr, n))
     elif s["parser"] == "getopt":
         regions += [(r, a, b) for r, a, b, _v in s.get("regions") or []]
     elif s["parser"] == "manual":
@@ -2153,12 +2335,16 @@ def derived_positionals(t, name, s):
     getopt dispatch whose verbs differ)."""
     rel = s["file"]
     if s.get("parser") == "args" and t.exists(rel):
-        text = t.text(rel)
-        m = re.search(r"my\s*\(\s*\$\w+\s*,\s*\$(\w+)\s*\)\s*=\s*(?:eval\s*\{\s*)?args::parse", text)
-        if not m:
-            return "ignored", []
-        uses = [src(rel, n) for n, ln in _code_lines(text, 0, len(text))
-                if re.search(r"@\$" + m.group(1) + r"\b|@\{\s*\$" + m.group(1) + r"\s*\}|\$" + m.group(1) + r"->\[", ln)]
+        # the cmd file, and each sub it hands argv to (its own body)
+        areas = [(rel, 0, len(t.text(rel)))] + [(r, a, b) for r, a, b, _v, _at in args_delegates(t, rel)]
+        uses = []
+        for r, a, b in areas:
+            text = t.text(r)
+            m = re.search(r"my\s*\(\s*\$\w+\s*,\s*\$(\w+)\s*\)\s*=\s*(?:eval\s*\{\s*)?args::parse", text[a:b])
+            if not m:
+                continue
+            uses += [src(r, n) for n, ln in _code_lines(text, a, b)
+                     if re.search(r"@\$" + m.group(1) + r"\b|@\{\s*\$" + m.group(1) + r"\s*\}|\$" + m.group(1) + r"->\[", ln)]
         return ("reads", uses) if uses else ("ignored", [])
     if s.get("parser") == "getopt":
         regions = s.get("regions") or []
@@ -2183,12 +2369,12 @@ def derived_positionals(t, name, s):
     return None
 
 
-def lib_callees(t, rel):
-    """[(lib file, a, b)] of the subs of plugin/helper/lib/<pkg>.pm a cmd file calls as `pkg::fn(...)`
-    (one level)."""
+def lib_callees(t, rel, a=0, b=None):
+    """[(lib file, a, b)] of the subs of plugin/helper/lib/<pkg>.pm a cmd file (or the sub at
+    rel[a:b] it hands argv to) calls as `pkg::fn(...)` (one level)."""
     out = []
     code, _m = masked(t, rel)
-    for m in re.finditer(r"(?<![\w$>:])((?:[a-z_]\w*::)+)(\w+)\s*\(", code):
+    for m in re.finditer(r"(?<![\w$>:])((?:[a-z_]\w*::)+)(\w+)\s*\(", code[a:b]):
         lib = "plugin/helper/lib/{}.pm".format(m.group(1)[:-2].replace("::", "/"))
         if not t.exists(lib):
             continue
@@ -2212,6 +2398,9 @@ def derived_stdin(t, name, s):
         areas += [(r, a, b) for r, a, b, _v, _l in manual_regions(t, name)]
     else:
         areas += lib_callees(t, rel)
+        # a sub the cmd file hands argv to, and its own lib callees
+        for r, a, b, _v, _at in args_delegates(t, rel) if s["parser"] == "args" else ():
+            areas += [(r, a, b)] + [x for x in lib_callees(t, r, a, b) if x not in areas]
     out = []
     for r, a, b in areas:
         code, mask = masked(t, r)
@@ -2224,6 +2413,27 @@ def derived_stdin(t, name, s):
 
 
 VERB_ALT = re.compile(r"=~\s*/(?:\^|\\A)\((?:\?:)?([a-z][a-z|-]*)\)(?:\$|\\z)/")
+
+
+def _region_verbs(t, rel, a, b, scan_a=None, scan_b=None):
+    """[(verb, src)] of an args run sub (text[a:b]): the word it takes first (`my ($verb, ...) = @_`,
+    `my $verb = shift`) tested with `=~ /^(a|b)$/` or `eq 'a'` in text[scan_a:scan_b] (the sub's own
+    lines by default; a cmd file's run sub reads its whole file)."""
+    text = t.text(rel)
+    body = text[a:b]
+    m = re.search(r"\bmy\s*\(\s*\$(\w+)\s*(?:,[^)]*)?\)\s*=\s*@_\s*;|\bmy\s+\$(\w+)\s*=\s*shift\b(?!\s*@ARGV)", body)
+    if not m or re.match(r"\s*\$\w+\s*\)\s*=\s*args::parse", body[m.start() + 3:]):
+        return []
+    v = m.group(1) or m.group(2)
+    out = []
+    for n, ln in _code_lines(text, a if scan_a is None else scan_a, b if scan_b is None else scan_b):
+        for m2 in re.finditer(r"\$" + v + r"\s*" + VERB_ALT.pattern, ln):
+            for w in m2.group(1).split("|"):
+                if (w, src(rel, n)) not in out:
+                    out.append((w, src(rel, n)))
+        for m2 in re.finditer(r"\$" + v + r"\s+eq\s+'([a-z][a-z-]*)'", ln):
+            out.append((m2.group(1), src(rel, n)))
+    return out
 
 
 def derived_verbs(t, name, s):
@@ -2242,7 +2452,20 @@ def derived_verbs(t, name, s):
                     out.append((m.group(1), src(r, n)))
         return out
     if s.get("parser") == "args":
-        files = [s["file"]]
+        rel = s["file"]
+        if t.exists(rel):
+            text = t.text(rel)
+            a, b = _sub_body(text, "run")
+            if a is not None:
+                out += _region_verbs(t, rel, a, b, 0, len(text))
+            # a sub the cmd file hands argv to: the words it tests (its own sub only), and the verb
+            # of a block that hands one verb to a sub of its own (`$ARGV[0] eq 'pages'`)
+            for r, x, y, v, at in args_delegates(t, rel):
+                if v is not None:
+                    out.append((v, at))
+                else:
+                    out += [w for w in _region_verbs(t, r, x, y) if w not in out]
+        return out
     elif s.get("parser") == "manual":
         files = list(MANUAL.get(name, ()))
     else:
@@ -2252,16 +2475,7 @@ def derived_verbs(t, name, s):
             continue
         text = t.text(rel)
         vars_ = set()
-        if s["parser"] == "args":
-            a, b = _sub_body(text, "run")
-            if a is None:
-                continue
-            body = text[a:b]
-            m = re.search(r"\bmy\s*\(\s*\$(\w+)\s*(?:,[^)]*)?\)\s*=\s*@_\s*;|\bmy\s+\$(\w+)\s*=\s*shift\b(?!\s*@ARGV)", body)
-            if m and not re.match(r"\s*\$\w+\s*\)\s*=\s*args::parse", body[m.start() + 3:]):
-                vars_.add(m.group(1) or m.group(2))
-        else:
-            vars_.update(re.findall(r"(?m)^my\s+\$(\w+)\s*=\s*shift\s+@ARGV\s*;", text))
+        vars_.update(re.findall(r"(?m)^my\s+\$(\w+)\s*=\s*shift\s+@ARGV\s*;", text))
         for n, ln in _code_lines(text, 0, len(text)):
             for v in vars_:
                 for m in re.finditer(r"\$" + v + r"\s*" + VERB_ALT.pattern, ln):
@@ -2294,16 +2508,41 @@ def extract(t):
         try:
             if name == "hook":
                 s["parser"] = "event"
+                s["flags"] = extract_event_flags(t, rel)
             elif name in MANUAL:
                 s["parser"] = "manual"
                 s["flags"] = extract_manual(t, MANUAL[name])
                 s["required_by"], s["required_unreadable"] = require_scan(
                     t, manual_regions(t, name), {f["name"] for f in s["flags"]}, manual=True, extra=s["scan"])
-            elif "args::parse(" in text:
+            elif "args::parse(" in text or args_delegates(t, rel):
                 s["parser"] = "args"
-                s["flags"], s["required"] = extract_args(t, rel)
+                s["flags"], s["required"] = extract_args(t, rel) if "args::parse(" in text else ([], {})
+                regions = [(rel, 0, len(text), None, False)]
+                dl = args_delegates(t, rel)
+                # a verb with a parse of its own (rulings pages): every flag names the verbs whose
+                # parse takes it, as a getopt dispatch's do (static_verbs)
+                s["static_verbs"] = len(dl) > 1
+                own = {v for _r, _a, _b, v, _at in dl if v}
+                for r, a, b, v, _at in dl:
+                    vs = None
+                    if s["static_verbs"]:
+                        vs = [v] if v else [w for w in dict.fromkeys(x for x, _ in _region_verbs(t, r, a, b))
+                                            if w not in own]
+                        if not vs:
+                            raise ValueError("{}: the sub at {} takes no verb the scan reads".format(rel, src(r, line_of(
+                                t.text(r), a))))
+                    fl, rq = extract_args(t, r, a, b, verbs=vs)
+                    if not fl and "args::parse(" not in t.text(r)[a:b]:
+                        raise ValueError("{}: the sub it hands argv to ({}) calls args::parse nowhere".format(
+                            rel, src(r, line_of(t.text(r), a))))
+                    for f in fl:
+                        if not any(g["name"] == f["name"] and g.get("verbs") == f.get("verbs") for g in s["flags"]):
+                            s["flags"].append(f)
+                    for n, ats in rq.items():
+                        s["required"].setdefault(n, []).extend(x for x in ats if x not in s["required"].get(n, []))
+                    regions.append((r, a, b, v, False))
                 dv = [v for v, _ in derived_verbs(t, name, s) or []]
-                rb, s["required_unreadable"] = require_scan(t, [(rel, 0, len(text), None, False)],
+                rb, s["required_unreadable"] = require_scan(t, regions,
                                                             {f["name"] for f in s["flags"]},
                                                             verbs=list(dict.fromkeys(dv)), extra=s["scan"])
                 for n, srcs in s["required"].items():
@@ -2668,21 +2907,27 @@ def mod_other_runs(t):
 
 
 def hooks_json_sites(t):
-    """[(site, sub, verb, problem or None)] for each command of hooks.json that runs the launcher."""
+    """[(site, sub, verb, [(flag, value or None)], problem or None)] for each command of hooks.json
+    that runs the launcher: `"<launcher>" <sub> [<verb>] [--<flag> [<value>]]...` (0.1.20: `hook
+    SessionStart --page 1`)."""
     out = []
     if not t.exists(HOOKS_JSON):
-        return [(HOOKS_JSON, None, None, "missing")]
+        return [(HOOKS_JSON, None, None, [], "missing")]
     for i, ln in enumerate(t.lines(HOOKS_JSON)):
         for m in re.finditer(r'"command"\s*:\s*"((?:[^"\\]|\\.)*)"', ln):
             cmd = m.group(1)
             if "-store" not in cmd:
                 continue
             at = src(HOOKS_JSON, i + 1)
-            w = re.fullmatch(r'\\"\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[a-z0-9-]+-store\\" ([a-z][a-z-]*)(?: ([A-Za-z]+))?', cmd)
+            w = re.fullmatch(r'\\"\$\{CLAUDE_PLUGIN_ROOT\}/scripts/[a-z0-9-]+-store\\" ([a-z][a-z-]*)(?: ([A-Za-z]+))?'
+                             r'((?: --' + NAME_RE + r'(?: [A-Za-z0-9_.-]+)?)*)', cmd)
             if not w:
-                out.append((at, None, None, "`{}` is not `\"<launcher>\" <sub> [<verb>]`".format(cmd)))
+                out.append((at, None, None, [], "`{}` is not `\"<launcher>\" <sub> [<verb>] [--<flag> [<value>]]...`".format(
+                    cmd)))
             else:
-                out.append((at, w.group(1), w.group(2), None))
+                flags = [(f.group(1), f.group(2)) for f in re.finditer(r" --(" + NAME_RE + r")(?: ([A-Za-z0-9_.-]+))?",
+                                                                      w.group(3))]
+                out.append((at, w.group(1), w.group(2), flags, None))
     return out
 
 
@@ -3383,6 +3628,7 @@ class Checker:
 
 SID_SUBS = (("plugin/helper/lib/args.pm", r"\bargs::(?:init_sid|valid_sid)\b"),
             ("plugin/helper/lib/skills/ctx.pm", r"\bskills::ctx::(?:resolve_sid|valid_sid)\b"))
+NO_SID_CALL = re.compile(r"\bargs::no_sid\s*\(")
 REGEX_LIT = re.compile(r"=~\s*/((?:[^/\\]|\\.)+)/([a-z]*)")
 END_FORMS = {"$": "dollar-before-final-newline", "\\z": "\\z", "\\Z": "\\Z"}
 
@@ -3642,8 +3888,15 @@ def check_form(c, t, fw, fn, fm, covered, name, after_of, parser=None):
             c.bad("FORM {}: src {} applies no session-id pattern the check can read".format(fw, fm.get("src")))
         else:
             _form_pattern(c, fw, fm, pat, [got])
+    elif fl is not None and fn in SID_FLAGS and kind == "test" and NO_SID_CALL.search(fl) and sid_pattern(t, fl) is None:
+        # args::no_sid on its own line (init_sid's first test, run by hand: rulings show and filed,
+        # rulings pages): it takes an empty, spaces-only or unsubstituted value as no session id, a
+        # test, not a pattern; the pattern is the next line's (args::valid_sid)
+        if not isinstance(fm.get("test"), str) or not fm.get("test"):
+            c.bad("FORM {}: test says what the line checks".format(fw))
     elif fl is not None and fn in SID_FLAGS:
-        c.bad("FORM {}: a session-id flag's form gives its pattern".format(fw))
+        c.bad("FORM {}: a session-id flag's form gives its pattern{}".format(
+            fw, " (or, on a line that applies args::no_sid alone, test)" if NO_SID_CALL.search(fl) else ""))
     elif fl is not None:
         rules = value_rules(t, fm["src"], fl)
         pats = [(p, b) for k, p, b in rules if k == "pattern"]
@@ -3942,7 +4195,11 @@ def print_sites(t, name, s):
     areas = {r: set(ls) for r, ls in region_lines(t, name, s).items()}
     # an args (or event) cmd file's lib callees (`resumeblock::claim(...)`, one level) print too
     if s.get("parser") in ("args", "event") and t.exists(s["file"]):
-        for r, a, b in lib_callees(t, s["file"]):
+        callees = lib_callees(t, s["file"])
+        # and the lib callees of a sub the cmd file hands argv to (args_delegates)
+        for r, a, b, _v, _at in args_delegates(t, s["file"]) if s.get("parser") == "args" else ():
+            callees += [x for x in lib_callees(t, r, a, b) if x not in callees]
+        for r, a, b in callees:
             text = t.text(r)
             # args::out is the printer itself: its callers are the print sites
             if r == "plugin/helper/lib/args.pm" and _sub_body(text, "out")[0] == a:
@@ -4676,37 +4933,40 @@ REPLY_EXIT_RETURN = re.compile(r"\s*return\s+(\d{1,3})\s*$")
 
 def args_flag_verbs(t, s, names, verbs):
     """{flag: set of verbs (None: every verb)} of the verbs whose code in an args cmd file's run sub
-    reads the flag ($opt->{x}, a loop over qw(...) names, args::need's names): the verb of an
-    enclosing `if ($verb eq 'v') {` block, else the verbs that fall through to the statement."""
+    (or a sub it hands argv to: args_regions) reads the flag ($opt->{x}, a loop over qw(...) names,
+    args::need's names): the verb of an enclosing `if ($verb eq 'v') {` block, else the verbs that
+    fall through to the statement; in a sub of one verb's own (rulings pages), that verb."""
     out = {}
     if not t.exists(s["file"]):
         return out
-    text = t.text(s["file"])
-    a, b = _sub_body(text, "run")
-    if a is None:
-        return out
-    rd = Reader(names)
-    returned = set()
-    for st in statements(t, s["file"], a, b):
-        rd.learn(st, src(s["file"], st.line))
-        loops = {}
-        _enclosing_loops(t, s["file"], st, loops)
-        own = [h for h in st.heads if h[0] in COND_KINDS]
-        if re.match(r"\s*return\b", st.code) and len(own) == 1 and own[0][0] in ("if", "elsif"):
-            vg = VERB_HEAD.fullmatch(own[0][1])
-            if vg:
-                returned.add(vg.group(1))
-        vl = _verb_heads(st, None, verbs, returned)
-        fm = _top(st.mask, r"(?<![\w$@%>{:-])(?:for|foreach)\b")
-        if fm:
-            w = _loop_names(st.code[fm[-1].end():])
-            if w is not None:
-                loops["_"] = w
-        hit = {f for _x, _y, f, _t in rd.reads(st.code, st.mask, loops) if f}
-        for m in re.finditer(r"\bargs::need\s*\(\s*\$\w+\s*,", st.mask):
-            hit.update(x for x in re.findall(r"[\w-]+", st.code[m.end():].split(")")[0]) if x in names)
-        for f in hit:
-            out.setdefault(f, set()).update(vl)
+    # the run sub, or each sub the cmd file hands argv to (args_regions; a verb's own sub reads
+    # for that verb)
+    regions = args_regions(t, s)
+    taken = {x for _r, _a, _b, x in regions if x}
+    for rel, a, b, rverb in regions:
+        rd = Reader(names)
+        returned = set()
+        rverbs = [v for v in verbs or () if v not in taken] or None
+        for st in statements(t, rel, a, b):
+            rd.learn(st, src(rel, st.line))
+            loops = {}
+            _enclosing_loops(t, rel, st, loops)
+            own = [h for h in st.heads if h[0] in COND_KINDS]
+            if re.match(r"\s*return\b", st.code) and len(own) == 1 and own[0][0] in ("if", "elsif"):
+                vg = VERB_HEAD.fullmatch(own[0][1])
+                if vg:
+                    returned.add(vg.group(1))
+            vl = _verb_heads(st, rverb, rverbs if rverb is None else None, returned)
+            fm = _top(st.mask, r"(?<![\w$@%>{:-])(?:for|foreach)\b")
+            if fm:
+                w = _loop_names(st.code[fm[-1].end():])
+                if w is not None:
+                    loops["_"] = w
+            hit = {f for _x, _y, f, _t in rd.reads(st.code, st.mask, loops) if f}
+            for m in re.finditer(r"\bargs::need\s*\(\s*\$\w+\s*,", st.mask):
+                hit.update(x for x in re.findall(r"[\w-]+", st.code[m.end():].split(")")[0]) if x in names)
+            for f in hit:
+                out.setdefault(f, set()).update(vl)
     return out
 
 
@@ -4714,11 +4974,10 @@ def own_sub_lines(t, name, s):
     """{file: set of lines} of the subs whose return value is the subcommand's exit code: an args
     cmd file's run, a getopt verb sub (its regions), a manual parser's subs."""
     out = {}
-    if s.get("parser") == "args" and t.exists(s["file"]):
-        text = t.text(s["file"])
-        a, b = _sub_body(text, "run")
-        if a is not None:
-            out.setdefault(s["file"], set()).update(range(line_of(text, a), line_of(text, b - 1) + 1))
+    # an args cmd file's run sub, or a sub it hands argv to (args_regions)
+    for r, a, b, _v in args_regions(t, s):
+        text = t.text(r)
+        out.setdefault(r, set()).update(range(line_of(text, a), line_of(text, b - 1) + 1))
     regs = [(r, a, b) for r, a, b, _v in s.get("regions") or []] if s.get("parser") == "getopt" else \
         [(r, a, b) for r, a, b, _v, _l in manual_regions(t, name)] if s.get("parser") == "manual" else []
     for r, a, b in regs:
@@ -4813,6 +5072,18 @@ def site_verbs(t, name, s, at):
                 return {c[3:] for c in callers}
             return None
         return None
+    # a sub an args cmd file hands argv to: its verb (rulings pages), else its `$verb eq 'x'` blocks
+    for r, a, b, v in args_regions(t, s):
+        if r != rel or r == s.get("file") or not (line_of(text, a) <= n <= line_of(text, max(a, b - 1))):
+            continue
+        if v is not None:
+            return {v}
+        for st in statements(t, rel, a, b):
+            if st.line <= n <= st.line + st.code.count("\n"):
+                vs = [VERB_HEAD.fullmatch(h[1]) for h in st.heads if h[0] in ("if", "elsif")]
+                vs = [m.group(1) for m in vs if m]
+                return {vs[-1]} if vs else None
+        return None
     if s.get("parser") == "args" and rel == s.get("file"):
         for st in statements(t, rel, 0, len(text)):
             if st.line <= n <= st.line + st.code.count("\n"):
@@ -4865,6 +5136,9 @@ def _region_lines(t, name, s):
         regs += callee_regions(t, regs)
     elif s.get("parser") == "manual":
         regs = manual_regions(t, name)
+    elif s.get("parser") == "args":
+        # the subs the cmd file hands argv to (args_delegates), with their same-file callees below
+        regs = [(r, a, b, v, False) for r, a, b, v in args_regions(t, s) if r != s["file"]]
     for r, a, b, _v, _l in regs:
         text = t.text(r)
         out.setdefault(r, set()).update(range(line_of(text, a), line_of(text, max(a, b - 1)) + 1))
@@ -4934,21 +5208,23 @@ def writes_before(t, s):
     rel = s["file"]
     if s.get("parser") != "args" or not t.exists(rel):
         return None
-    text = t.text(rel)
-    init = None
-    usage, refuse = [], []
-    for n, ln in _code_lines(text, 0, len(text)):
-        if init is None:
-            if re.search(r"\bargs::init_sid\(", ln):
-                init = n
-            continue
-        if re.search(r"\bdie\s*\(?\s*['\"]usage:|\bargs::need\(", ln):
-            usage.append(src(rel, n))
-        if re.search(r"['\"]REFUSED[:'\" ]|\breturn 3\b", ln):
-            refuse.append(src(rel, n))
-    if init is None or not (usage or refuse):
-        return None
-    return src(rel, init), usage, refuse
+    # the cmd file, then each sub it hands argv to (args_delegates; its own body)
+    for r, a, b in [(rel, 0, len(t.text(rel)))] + [(r, a, b) for r, a, b, _v, _at in args_delegates(t, rel)]:
+        text = t.text(r)
+        init = None
+        usage, refuse = [], []
+        for n, ln in _code_lines(text, a, b):
+            if init is None:
+                if re.search(r"\bargs::init_sid\(", ln):
+                    init = n
+                continue
+            if re.search(r"\bdie\s*\(?\s*['\"]usage:|\bargs::need\(", ln):
+                usage.append(src(r, n))
+            if re.search(r"['\"]REFUSED[:'\" ]|\breturn 3\b", ln):
+                refuse.append(src(r, n))
+        if init is not None and (usage or refuse):
+            return src(r, init), usage, refuse
+    return None
 
 
 # the row writers (tools/inventory-gen's JSON_QUAL list and the ctx log method)
@@ -5122,7 +5398,8 @@ def check(t, doc, st):
             verbs_ok(p.get("verbs"), "<{}>".format(p["name"]))
             c.anchored("{} <{}>".format(where, p["name"]), p.get("src"), p.get("anchor", "argv"))
         # flags: static part
-        have = [(f.get("name"), f.get("takes"), f.get("repeatable"), f.get("src"), f.get("verbs") if "verbs" in f and s["parser"] == "getopt" else None,
+        static_verbs = s["parser"] == "getopt" or bool(s.get("static_verbs"))
+        have = [(f.get("name"), f.get("takes"), f.get("repeatable"), f.get("src"), f.get("verbs") if "verbs" in f and static_verbs else None,
                  f.get("eq_form"), f.get("getopt_spec"))
                 for f in e.get("flags") or []]
         want = [(f["name"], f["takes"], f["repeatable"], f["src"], f.get("verbs"), f.get("eq_form"), f.get("getopt_spec"))
@@ -5145,8 +5422,9 @@ def check(t, doc, st):
                 c.bad("FLAG GONE {} --{}: in cli.json ({}), not in the source".format(name, h[0], h[3]))
         # flags: hand-written part
         fnames = {f.get("name") for f in e.get("flags") or []}
-        # an args flag's verbs are the verbs that read it
-        if s.get("parser") == "args" and vnames:
+        # an args flag's verbs are the verbs that read it (where the verbs have parses of their own,
+        # the verbs whose parse takes it: static, as for getopt)
+        if s.get("parser") == "args" and vnames and not static_verbs:
             rb = args_flag_verbs(t, s, fnames, sorted(vnames))
             for f in e.get("flags") or []:
                 for v in f.get("verbs") or []:
@@ -5289,6 +5567,19 @@ def check(t, doc, st):
                         c.bad("REQUIRED UNREADABLE {} --{}: {} names the flag in its message, but its condition reads "
                               "it in a form the scan does not; give the flag a form (or its required_src) at that "
                               "line".format(name, n, at))
+        # a refusal the scan cannot evaluate where every read is the value with a literal default
+        # (handoff's `my $n = $opt->{part} // 1` handed to part()): a run without the flag runs the
+        # line with that literal, and the flag's form at the line says in `missing` what it does
+        for n, hits in sorted((scan.get("default") or {}).items()):
+            for verb, at, lit in hits:
+                ok = any(isinstance(x, dict) and x.get("src") == at and isinstance(x.get("missing"), str) and x["missing"]
+                         for f in e.get("flags") or [] if f.get("name") == n
+                         and not (verb is not None and f.get("verbs") and verb not in f["verbs"])
+                         for x in (f.get("form") if isinstance(f.get("form"), list) else [f.get("form")]))
+                if not ok:
+                    c.bad("REQUIRED DEFAULT {} --{}: {} refuses on a condition the scan cannot evaluate, and a run "
+                          "without the flag reads its default {} there; give the flag's form at that line `missing`, "
+                          "what such a run does there".format(name, n, at, lit))
         # the flags the source requires (args::need, init_sid, usage dies): cli.json marks each required
         for n, hits in sorted(s["required_by"].items()):
             for verb, at in hits:
@@ -5710,13 +6001,34 @@ def check(t, doc, st):
             c.bad("MOD BY HAND {}: no mod call at {} is unreadable for {!r}: drop it".format(hw, k_[0], k_[1]))
     for at in mod_other_runs(t):
         c.bad("MOD UNSCANNED {}: runs the helper outside helper.ts's call()".format(at))
-    # hooks.json runs `hook <Event>`: each event is one of hook's verbs
+    # hooks.json runs `hook <Event>`: each event is one of hook's verbs, and each flag one of hook's
+    # flags that verb reads, given a value when the flag takes one and none when it does not
     hverbs = set(((subs.get("hook") or {}).get("verbs") or {}).keys())
-    for at, sub, verb, why in hooks_json_sites(t):
+    hflags = {f.get("name"): f for f in (subs.get("hook") or {}).get("flags") or [] if isinstance(f, dict)}
+    for at, sub, verb, flags, why in hooks_json_sites(t):
         if why:
             c.bad("HOOKS UNREADABLE {}: {}".format(at, why))
         elif sub != "hook" or verb not in hverbs:
             c.bad("HOOKS UNKNOWN {}: `{} {}` (hook's verbs: {})".format(at, sub, verb, ", ".join(sorted(hverbs))))
+        else:
+            for fl, val in flags:
+                f = hflags.get(fl)
+                if f is None or (f.get("verbs") and verb not in f["verbs"]):
+                    c.bad("HOOKS UNKNOWN {}: `hook {}` flag --{} (hook's flags: {})".format(
+                        at, verb, fl, ", ".join("--{}{}".format(k, " (" + ", ".join(x.get("verbs")) + ")"
+                                                              if x.get("verbs") else "") for k, x in sorted(hflags.items()))
+                        or "none"))
+                elif (f.get("takes") == "value") != (val is not None):
+                    c.bad("HOOKS UNKNOWN {}: `hook {}` gives --{} {}, which {}".format(
+                        at, verb, fl, "the value " + val if val is not None else "no value",
+                        "takes a value" if f.get("takes") == "value" else "takes none"))
+                else:
+                    fm = f.get("form")
+                    for x in fm if isinstance(fm, list) else [fm] if isinstance(fm, dict) else []:
+                        why_v = form_rejects(x, val) if val is not None else None
+                        if why_v:
+                            c.bad("HOOKS VALUE {}: `hook {}` passes --{} {!r}, which its form at {} refuses ({})".format(
+                                at, verb, fl, val, x.get("src"), why_v))
     return c.problems, {"flags": n_flags, "codes": n_codes, "tested": n_tested, "untested": n_untested,
                         "sites": len(sites)}
 

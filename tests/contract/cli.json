@@ -681,10 +681,21 @@
         "Stop": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "Stop"},
         "SubagentStop": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "SubagentStop"},
         "StopFailure": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "StopFailure"},
-        "PermissionDenied": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "PermissionDenied"}
+        "PermissionDenied": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "PermissionDenied"},
+        "UserPromptSubmit": {"src": "plugin/helper/cmd/hook.pl:18", "anchor": "UserPromptSubmit"}
       },
       "positionals": [],
-      "flags": [],
+      "flags": [
+        {
+          "name": "page",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["SessionStart"],
+          "required": false,
+          "note": "`hook SessionStart --page N`: page N of the rulings pages, as one hookSpecificOutput line, and nothing else runs (no preamble, no keyset check, no on_SessionStart); the line takes N only as one digit 1-9 followed by nothing (`\\A[1-9]\\z`), and any other value, a --page given to another event, or a --page with no value leaves the event's own run (hook takes no other flag and never refuses: rule hook-quiet)",
+          "src": "plugin/helper/cmd/hook.pl:424"
+        }
+      ],
       "stdin": {
         "read": true,
         "form": "the event's hook payload, one JSON object (session_id must be a valid session id once Perl makes it a string; a JSON number, true or false becomes Perl's string of the value, not its text: 12345678 and 1e3 give `12345678` and `1000`, -0 gives `0`, an integer within [-2^63, 2^64-1] keeps all its digits (or, written with an exponent, the integral double in full: 1e15 gives `1000000000000000`), while 1000000000000000.0 and 18446744073709551616 give their %.15g forms, which fail, true and false give the words (rules #13 and its vectors); else one watch_error row and nothing printed); read to the end before anything else",
@@ -727,9 +738,54 @@
         },
         {
           "exit": 0,
+          "form": "json",
+          "verbs": ["SessionStart"],
+          "json": {"hookSpecificOutput": "object", "hookSpecificOutput.hookEventName": "string", "hookSpecificOutput.additionalContext": "string"},
+          "note": "`hook SessionStart --page N`: page N of the rulings pages as one line, printed as UTF-8; nothing when the rulings pages are off, there is no page N, the payload is a subagent's, a startup or /clear has no proven lineage, or the render missed its deadline (then the pages are owed to the next prompt)",
+          "src": "plugin/helper/cmd/hook.pl:706",
+          "anchor": "return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart', additionalContext => $text))) . \"\\n\";",
+          "sites": ["plugin/helper/cmd/hook.pl:162"]
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["UserPromptSubmit"],
+          "json": {
+            "systemMessage": "string",
+            "hookSpecificOutput": "object",
+            "hookSpecificOutput.hookEventName": "string",
+            "hookSpecificOutput.additionalContext": "string"
+          },
+          "note": "`hook UserPromptSubmit`: what is owed to this prompt, as one line printed as UTF-8: systemMessage, the watcher notices a Stop delivered while the user was away, shown once more; hookSpecificOutput, a rulings page and the summary check owed to the prompt. Nothing when nothing is owed (four file tests), the rulings pages are off, or the payload is a subagent's",
+          "src": "plugin/helper/cmd/hook.pl:735",
+          "anchor": "return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),",
+          "sites": ["plugin/helper/cmd/hook.pl:162"],
+          "vectors": [
+            {
+              "argv": ["hook", "UserPromptSubmit"],
+              "env": {"CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"},
+              "files": {"<root>/.watch/abc12345/rulings/notice-again": "", "<root>/.watch/abc12345/delivered/a30-0123abcd": "away\tA-30\n"},
+              "stdin": "{\"session_id\":\"abc12345\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hi\",\"cwd\":\"<cwd>\"}",
+              "exit": 0,
+              "note": "a notice a Stop delivered while the user was away (`away\\tA-30`), and its notice-again mark: shown once more as the systemMessage"
+            }
+          ]
+        },
+        {
+          "exit": 0,
           "form": "none",
-          "verbs": ["PreCompact", "PostCompact", "SessionStart", "SessionEnd", "Stop", "SubagentStop", "StopFailure", "PermissionDenied"],
-          "note": "every other event and path prints nothing; an internal error writes one watch_error row and prints nothing",
+          "verbs": [
+            "PreCompact",
+            "PostCompact",
+            "SessionStart",
+            "SessionEnd",
+            "Stop",
+            "SubagentStop",
+            "StopFailure",
+            "PermissionDenied",
+            "UserPromptSubmit"
+          ],
+          "note": "every other event and path prints nothing (`hook UserPromptSubmit` when nothing is owed to the prompt, `hook SessionStart --page N` with no page N); an internal error writes one watch_error row and prints nothing",
           "src": "plugin/helper/cmd/hook.pl:339",
           "anchor": "return ('', {});"
         }
@@ -8216,32 +8272,857 @@
     "ledger": {
       "file": "plugin/helper/cmd/ledger.pl",
       "known_src": "plugin/helper/main.pl:74",
-      "verbs": null,
-      "positionals": [],
-      "flags": [],
-      "stdin": null,
-      "replies": null,
-      "exits": null
+      "parser": "args",
+      "verbs": {
+        "show": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "index": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "check": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "filed": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"}
+      },
+      "positionals": [
+        {
+          "name": "ids",
+          "required": false,
+          "verbs": ["show"],
+          "src": "plugin/helper/lib/rulings.pm:4640",
+          "anchor": "expand_ids($ix, @$rest)",
+          "note": "the ids to show (`U-7`, `D-7′`, `D-7'`, `Q-26`, `1a2b3c4d:U-5`) and ranges (`U-1–U-16`, `U-1 to U-16`, `U-1..16`); a word that names no id is the usage error `usage: not an id: <words>`; required unless --bucket, which takes none"
+        }
+      ],
+      "flags": [
+        {
+          "name": "sid",
+          "takes": "value",
+          "repeatable": false,
+          "required": true,
+          "required_src": "plugin/helper/lib/rulings.pm:4600",
+          "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
+          "required_by_hand": "index and check require it through args::init_sid, which the scan reads as conditional: it sits in the `else` block of `if ($verb eq 'show')`, which every index and check run takes",
+          "form": [
+            {
+              "src": "plugin/helper/lib/rulings.pm:4587",
+              "anchor": "args::no_sid($opt->{sid})",
+              "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
+              "invalid": "usage error `usage: --sid is required (this command reads one session's count)`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4588",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id`, exit 64; a placeholder id (`unknown`, `smoke`, `anon-*`: args::reserved_sid) too, with the same message",
+              "invalid_exit": 64,
+              "port_fix": "PF-2"
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4600",
+              "anchor": "args::no_sid($opt->{sid})",
+              "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
+              "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4601",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id`, exit 64; a placeholder id (`unknown`, `smoke`, `anon-*`: args::reserved_sid) too, with the same message",
+              "invalid_exit": 64,
+              "port_fix": "PF-2"
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4609",
+              "anchor": "args::init_sid($opt",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id` (args.pm:69), exit 64; no session id is `usage: --sid is required (no session id; ...)`, a placeholder id `usage: --sid is not a session id (<id> is the plugin's placeholder for rows without one)`",
+              "invalid_exit": 64,
+              "port_fix": "PF-2",
+              "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
+            }
+          ],
+          "note": "show and filed run init_sid's checks themselves and write nothing (filed: no row; show: rc::init only); index and check run args::init_sid, so the session's once rows may be written",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "cwd",
+          "takes": "value",
+          "repeatable": false,
+          "required": false,
+          "note": "the folder whose handoff bucket is read (bucket::resolve); the current folder when not given; filed does not read it",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:4581"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/lib/rulings.pm:4581"},
+        {
+          "name": "transcript",
+          "takes": "value",
+          "repeatable": false,
+          "required": {"when": "verb check"},
+          "required_src": "plugin/helper/lib/rulings.pm:4608",
+          "required_anchor": "die \"usage: $CMD check needs --transcript PATH\\n\" if $verb eq 'check' && !defined $opt->{transcript};",
+          "note": "check: the transcript the quotes are checked against; filed: the transcript whose newest compaction the unfiled count must be newer than; show: the whole units of record are read back for the rows that need them; index does not read it",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "bucket",
+          "takes": "bool",
+          "repeatable": false,
+          "required": {"when": "verb show with no ids"},
+          "required_src": "plugin/helper/lib/rulings.pm:4604",
+          "required_anchor": "die \"usage: $CMD show <ids> (U-7, U-1..U-16, D-7') or --bucket\\n\" unless @$rest || $opt->{bucket};",
+          "note": "show --bucket prints the rulings other sessions filed in this bucket (each session's newest handoff; never a general bucket) and takes no ids; with any other verb it is the usage error `usage: --bucket goes with show only`",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        }
+      ],
+      "stdin": {"read": false},
+      "replies": [
+        {
+          "exit": 0,
+          "form": "line",
+          "verbs": ["filed"],
+          "pattern": "^(filed|unfiled [0-9]+|none)$",
+          "note": "the count of owner messages the summary check found unfiled, read only when the check is newer than the transcript's newest compaction (sessions::rulings_unfiled): `filed` none unfiled, `unfiled N`, `none` no such count; writes nothing",
+          "src": "plugin/helper/lib/rulings.pm:4594",
+          "anchor": "args::out(!defined $n ? 'none' : $n == 0 ? 'filed' : \"unfiled $n\");"
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["check"],
+          "json": {
+            "index": "string",
+            "docs": "number",
+            "checked_checked": "number",
+            "checked_owner": "number",
+            "checked_dialog": "number",
+            "checked_fragment": "number",
+            "checked_pasted": "number",
+            "checked_relayed": "number",
+            "checked_not_found": "number",
+            "rows": "number",
+            "active": "number",
+            "superseded": "number",
+            "limits": "number",
+            "at_risk": "number",
+            "foreign": "number",
+            "reused": "number",
+            "drift": "number",
+            "pairs": "number",
+            "retired": "number",
+            "owner": "number",
+            "dialog": "number",
+            "unchecked": "number",
+            "relayed": "number",
+            "not_found": "number",
+            "fragment": "number",
+            "pasted": "number",
+            "open_q": "number",
+            "supersede": "number",
+            "unverified": "number",
+            "ambiguous": "number"
+          },
+          "note": "one line of counts, never text: the cache path (abbreviated), the handoffs read, the quotes checked by provenance, and the index's counts; writes the quote pins and the index cache",
+          "src": "plugin/helper/lib/rulings.pm:4614",
+          "anchor": "args::out(jsonc::encode(jsonc::obj(index => util::abbrev(cache_path() // ''), docs => $ix->{docs},",
+          "vectors": [
+            {
+              "argv": ["ledger", "check", "--sid", "abc12345", "--transcript", "<missing>"],
+              "exit": 0,
+              "json_has": {"docs": 0, "checked_checked": 0},
+              "note": "no handoff in the bucket and no transcript: every count is 0"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["index"],
+          "json": {
+            "index": ["string", "null"],
+            "cache": "string",
+            "docs": "number",
+            "rows": "number",
+            "active": "number",
+            "superseded": "number",
+            "limits": "number",
+            "at_risk": "number",
+            "foreign": "number",
+            "reused": "number",
+            "drift": "number",
+            "pairs": "number",
+            "retired": "number",
+            "owner": "number",
+            "dialog": "number",
+            "unchecked": "number",
+            "relayed": "number",
+            "not_found": "number",
+            "fragment": "number",
+            "pasted": "number",
+            "open_q": "number",
+            "supersede": "number",
+            "unverified": "number",
+            "ambiguous": "number"
+          },
+          "enums": {
+            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:2765", "plugin/helper/lib/rulings.pm:2775"]}
+          },
+          "note": "one line of counts, never text: the cache path (abbreviated; null with no session folder), whether the index was built or the cache was current, the handoffs read and the index's counts",
+          "src": "plugin/helper/lib/rulings.pm:4634",
+          "anchor": "args::out(jsonc::encode(jsonc::obj(index => (defined $path ? util::abbrev($path) : undef), cache => $how,",
+          "vectors": [
+            {
+              "argv": ["ledger", "index", "--sid", "abc12345"],
+              "exit": 0,
+              "json_has": {"cache": "built", "docs": 0},
+              "note": "no handoff in the bucket: an empty index, built and cached"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "form": "line",
+          "verbs": ["show"],
+          "pattern": [
+            "^no other sessions are read for a general bucket \\(it mixes unrelated work\\)$",
+            "^no other session in this bucket filed a ruling$"
+          ],
+          "note": "show --bucket with no other session's rulings to show",
+          "src": "plugin/helper/lib/rulings.pm:4623",
+          "anchor": "args::out(util::basename($bk->{path}) eq 'general' ? 'no other sessions are read for a general bucket (it mixes unrelated work)'"
+        },
+        {
+          "exit": 0,
+          "form": "text",
+          "verbs": ["show"],
+          "pattern": "^(From session [A-Za-z0-9._-]{1,8} \\([^\\n]+; its ids are its own\\):\\n([^\\n]*\\n)*)+$",
+          "note": "show --bucket: per other session, a `From session <the first 8 characters of its id> (<handoff file>; its ids are its own):` line, then that session's rows as its newest handoff filed them, one line each",
+          "src": "plugin/helper/lib/rulings.pm:4626",
+          "anchor": "args::out('From session ' . substr($x->{sid}, 0, 8) . ' (' . util::text(util::basename($x->{path})) . '; its ids are its own):');",
+          "sites": ["plugin/helper/lib/rulings.pm:4627"]
+        },
+        {
+          "exit": 0,
+          "form": "lines",
+          "verbs": ["show"],
+          "pattern": ["^- .+$", "^  · .+$", "^\\| .+ \\|$", "^not in the rulings index: .+$"],
+          "note": "the stored rows of the ids asked for, in order: each row's line byte for byte (`- <id>: ...`, an open question's `| Q-n | ... |` table row), then one `  · ` line of what code knows about it (state, part replacements, provenance, drift, the other session), and last the ids the index lacks; writes nothing",
+          "src": "plugin/helper/lib/rulings.pm:4643",
+          "anchor": "args::out(@$lines);",
+          "sites": ["plugin/helper/lib/rulings.pm:4644"]
+        }
+      ],
+      "exits": {
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:4595"},
+        "64": {
+          "meaning": "usage error: a bad or unknown verb or flag, a missing required flag, a bad value or a word the verb does not take; one `usage: ...` line on stderr, nothing written (index and check: args::init_sid comes after every other check)",
+          "src": "plugin/helper/lib/args.pm:49"
+        },
+        "70": {
+          "meaning": "internal error: one `error: ...` line on stderr",
+          "src": "plugin/helper/lib/args.pm:51",
+          "untested": "an internal error (a die outside the usage checks); no case forces one"
+        }
+      },
+      "positionals_extra": {
+        "when": "show reads every word as an id (a word that names none is the usage error `usage: not an id: ...`); index, check and filed refuse any word (`usage: <sub> <verb> takes no ids`), exit 64"
+      },
+      "note": "an alias of `rulings show|index|check|filed` (cmd/ledger.pl sets $rulings::CMD, so the usage lines name `ledger`), kept for the name the 0.1.20 drafts used; `ledger pages` is no verb"
     },
     "rulings": {
       "file": "plugin/helper/cmd/rulings.pl",
       "known_src": "plugin/helper/main.pl:74",
-      "verbs": null,
-      "positionals": [],
-      "flags": [],
-      "stdin": null,
-      "replies": null,
-      "exits": null
+      "parser": "args",
+      "verbs": {
+        "pages": {
+          "src": "plugin/helper/cmd/rulings.pl:24",
+          "anchor": "$ARGV[0] eq 'pages'",
+          "own_parse": {
+            "flags": ["sid", "cwd", "root", "log-dir", "source", "transcript", "page", "page-max", "max-pages"],
+            "src": "plugin/helper/lib/rulingspages.pm:1155",
+            "anchor": "args::parse(\\@argv, known => [qw(sid cwd root log-dir source transcript page page-max max-pages)]);",
+            "note": "cmd/rulings.pl drops the verb and hands the rest to rulingspages::cli, which has no verb word: its parse has these flags, the main parse the others"
+          }
+        },
+        "show": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "index": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "check": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"},
+        "filed": {"src": "plugin/helper/lib/rulings.pm:4580", "anchor": "show|index|check|filed"}
+      },
+      "positionals": [
+        {
+          "name": "ids",
+          "required": false,
+          "verbs": ["show"],
+          "src": "plugin/helper/lib/rulings.pm:4640",
+          "anchor": "expand_ids($ix, @$rest)",
+          "note": "the ids to show (`U-7`, `D-7′`, `D-7'`, `Q-26`, `1a2b3c4d:U-5`) and ranges (`U-1–U-16`, `U-1 to U-16`, `U-1..16`); a word that names no id is the usage error `usage: not an id: <words>`; required unless --bucket, which takes none"
+        }
+      ],
+      "flags": [
+        {
+          "name": "sid",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": true,
+          "required_src": "plugin/helper/lib/rulingspages.pm:1157",
+          "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
+          "form": [
+            {
+              "src": "plugin/helper/lib/rulingspages.pm:1157",
+              "anchor": "args::no_sid($opt->{sid})",
+              "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
+              "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/rulingspages.pm:1158",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id`, exit 64; a placeholder id (`unknown`, `smoke`, `anon-*`: args::reserved_sid) too, with the same message",
+              "invalid_exit": 64,
+              "port_fix": "PF-2"
+            }
+          ],
+          "note": "init_sid's checks run by hand: pages writes nothing (no cache, no delivery state, no log row)",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "cwd",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "note": "the folder whose bucket the other sessions' rulings are counted in (bucket::resolve); the current folder when not given",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "root",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "log-dir",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "source",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "form": {
+            "src": "plugin/helper/lib/rulingspages.pm:1160",
+            "anchor": "$src =~ /\\A(?:compact|resume|fork|startup|clear)\\z/",
+            "pattern": "^(?:compact|resume|fork|startup|clear)$",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:1160",
+            "end": "\\z",
+            "invalid": "usage error `usage: --source compact|resume|fork|startup|clear`, exit 64",
+            "invalid_exit": 64
+          },
+          "note": "the SessionStart source the pages are rendered for; compact when not given",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "transcript",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "note": "the transcript the index's parent session is read from (index_of); without it a fork or resume has no parent",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "page",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "form": {
+            "src": "plugin/helper/lib/rulingspages.pm:1162",
+            "anchor": "!($pg =~ /\\A[1-9]\\z/ && $pg <= $MAX_PAGES)",
+            "pattern": "^[1-9]$",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:1162",
+            "end": "\\z",
+            "invalid": "usage error `usage: --page 1 to 4`, exit 64, also for a digit above $MAX_PAGES (4)",
+            "invalid_exit": 64
+          },
+          "note": "page N's text alone (nothing when there is no page N); without it one JSON line of what the pages hold",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "page-max",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "form": {
+            "src": "plugin/helper/lib/rulingspages.pm:1164",
+            "anchor": "$pm =~ /\\A[0-9]{3,4}\\z/ && $pm >= 200 && $pm <= $PAGE_MAX",
+            "pattern": "^[0-9]{3,4}$",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:1164",
+            "end": "\\z",
+            "derived": [
+              {
+                "src": "plugin/helper/lib/rulingspages.pm:1163",
+                "anchor": "my $pm = $opt->{'page-max'} // $PAGE_MAX;",
+                "what": "$PAGE_MAX (9500) when not given"
+              }
+            ],
+            "invalid": "usage error `usage: --page-max 200 to 9500`, exit 64, also for a number below 200 or above $PAGE_MAX (9500)",
+            "invalid_exit": 64
+          },
+          "note": "renders with a smaller page budget (characters), to see the fit; 9500 when not given",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "max-pages",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["pages"],
+          "required": false,
+          "form": {
+            "src": "plugin/helper/lib/rulingspages.pm:1166",
+            "anchor": "$mp =~ /\\A[1-9]\\z/ && $mp <= $MAX_PAGES",
+            "pattern": "^[1-9]$",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:1166",
+            "end": "\\z",
+            "derived": [
+              {
+                "src": "plugin/helper/lib/rulingspages.pm:1165",
+                "anchor": "my $mp = $opt->{'max-pages'} // $MAX_PAGES;",
+                "what": "$MAX_PAGES (4) when not given"
+              }
+            ],
+            "invalid": "usage error `usage: --max-pages 1 to 4`, exit 64, also for a digit above $MAX_PAGES (4)",
+            "invalid_exit": 64
+          },
+          "note": "renders with fewer pages, to see the fit; 4 when not given",
+          "src": "plugin/helper/lib/rulingspages.pm:1155"
+        },
+        {
+          "name": "sid",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": true,
+          "required_src": "plugin/helper/lib/rulings.pm:4600",
+          "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
+          "required_by_hand": "index and check require it through args::init_sid, which the scan reads as conditional: it sits in the `else` block of `if ($verb eq 'show')`, which every index and check run takes",
+          "form": [
+            {
+              "src": "plugin/helper/lib/rulings.pm:4587",
+              "anchor": "args::no_sid($opt->{sid})",
+              "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
+              "invalid": "usage error `usage: --sid is required (this command reads one session's count)`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4588",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id`, exit 64; a placeholder id (`unknown`, `smoke`, `anon-*`: args::reserved_sid) too, with the same message",
+              "invalid_exit": 64,
+              "port_fix": "PF-2"
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4600",
+              "anchor": "args::no_sid($opt->{sid})",
+              "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
+              "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4601",
+              "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id`, exit 64; a placeholder id (`unknown`, `smoke`, `anon-*`: args::reserved_sid) too, with the same message",
+              "invalid_exit": 64,
+              "port_fix": "PF-2"
+            },
+            {
+              "src": "plugin/helper/lib/rulings.pm:4609",
+              "anchor": "args::init_sid($opt",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "pattern_src": "plugin/helper/lib/args.pm:81",
+              "end": "dollar-before-final-newline",
+              "invalid": "usage error `usage: --sid is not a session id` (args.pm:69), exit 64; no session id is `usage: --sid is required (no session id; ...)`, a placeholder id `usage: --sid is not a session id (<id> is the plugin's placeholder for rows without one)`",
+              "invalid_exit": 64,
+              "port_fix": "PF-2",
+              "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
+            }
+          ],
+          "note": "show and filed run init_sid's checks themselves and write nothing (filed: no row; show: rc::init only); index and check run args::init_sid, so the session's once rows may be written",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "cwd",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": false,
+          "note": "the folder whose handoff bucket is read (bucket::resolve); the current folder when not given; filed does not read it",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "root",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": false,
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "log-dir",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": false,
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "transcript",
+          "takes": "value",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": {"when": "verb check"},
+          "required_src": "plugin/helper/lib/rulings.pm:4608",
+          "required_anchor": "die \"usage: $CMD check needs --transcript PATH\\n\" if $verb eq 'check' && !defined $opt->{transcript};",
+          "note": "check: the transcript the quotes are checked against; filed: the transcript whose newest compaction the unfiled count must be newer than; show: the whole units of record are read back for the rows that need them; index does not read it",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        },
+        {
+          "name": "bucket",
+          "takes": "bool",
+          "repeatable": false,
+          "verbs": ["show", "index", "check", "filed"],
+          "required": {"when": "verb show with no ids"},
+          "required_src": "plugin/helper/lib/rulings.pm:4604",
+          "required_anchor": "die \"usage: $CMD show <ids> (U-7, U-1..U-16, D-7') or --bucket\\n\" unless @$rest || $opt->{bucket};",
+          "note": "show --bucket prints the rulings other sessions filed in this bucket (each session's newest handoff; never a general bucket) and takes no ids; with any other verb it is the usage error `usage: --bucket goes with show only`",
+          "src": "plugin/helper/lib/rulings.pm:4581"
+        }
+      ],
+      "stdin": {"read": false},
+      "replies": [
+        {
+          "exit": 0,
+          "form": "line",
+          "verbs": ["filed"],
+          "pattern": "^(filed|unfiled [0-9]+|none)$",
+          "note": "the count of owner messages the summary check found unfiled, read only when the check is newer than the transcript's newest compaction (sessions::rulings_unfiled): `filed` none unfiled, `unfiled N`, `none` no such count; writes nothing",
+          "src": "plugin/helper/lib/rulings.pm:4594",
+          "anchor": "args::out(!defined $n ? 'none' : $n == 0 ? 'filed' : \"unfiled $n\");",
+          "mod": "plugin/hooks/lib/resume.ts:301",
+          "mod_anchor": "r.stdout.trim() === 'filed'"
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["check"],
+          "json": {
+            "index": "string",
+            "docs": "number",
+            "checked_checked": "number",
+            "checked_owner": "number",
+            "checked_dialog": "number",
+            "checked_fragment": "number",
+            "checked_pasted": "number",
+            "checked_relayed": "number",
+            "checked_not_found": "number",
+            "rows": "number",
+            "active": "number",
+            "superseded": "number",
+            "limits": "number",
+            "at_risk": "number",
+            "foreign": "number",
+            "reused": "number",
+            "drift": "number",
+            "pairs": "number",
+            "retired": "number",
+            "owner": "number",
+            "dialog": "number",
+            "unchecked": "number",
+            "relayed": "number",
+            "not_found": "number",
+            "fragment": "number",
+            "pasted": "number",
+            "open_q": "number",
+            "supersede": "number",
+            "unverified": "number",
+            "ambiguous": "number"
+          },
+          "note": "one line of counts, never text: the cache path (abbreviated), the handoffs read, the quotes checked by provenance, and the index's counts; writes the quote pins and the index cache",
+          "src": "plugin/helper/lib/rulings.pm:4614",
+          "anchor": "args::out(jsonc::encode(jsonc::obj(index => util::abbrev(cache_path() // ''), docs => $ix->{docs},",
+          "vectors": [
+            {
+              "argv": ["rulings", "check", "--sid", "abc12345", "--transcript", "<missing>"],
+              "exit": 0,
+              "json_has": {"docs": 0, "checked_checked": 0},
+              "note": "no handoff in the bucket and no transcript: every count is 0"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["index"],
+          "json": {
+            "index": ["string", "null"],
+            "cache": "string",
+            "docs": "number",
+            "rows": "number",
+            "active": "number",
+            "superseded": "number",
+            "limits": "number",
+            "at_risk": "number",
+            "foreign": "number",
+            "reused": "number",
+            "drift": "number",
+            "pairs": "number",
+            "retired": "number",
+            "owner": "number",
+            "dialog": "number",
+            "unchecked": "number",
+            "relayed": "number",
+            "not_found": "number",
+            "fragment": "number",
+            "pasted": "number",
+            "open_q": "number",
+            "supersede": "number",
+            "unverified": "number",
+            "ambiguous": "number"
+          },
+          "enums": {
+            "cache": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:2765", "plugin/helper/lib/rulings.pm:2775"]}
+          },
+          "note": "one line of counts, never text: the cache path (abbreviated; null with no session folder), whether the index was built or the cache was current, the handoffs read and the index's counts",
+          "src": "plugin/helper/lib/rulings.pm:4634",
+          "anchor": "args::out(jsonc::encode(jsonc::obj(index => (defined $path ? util::abbrev($path) : undef), cache => $how,",
+          "vectors": [
+            {
+              "argv": ["rulings", "index", "--sid", "abc12345"],
+              "exit": 0,
+              "json_has": {"cache": "built", "docs": 0},
+              "note": "no handoff in the bucket: an empty index, built and cached"
+            }
+          ]
+        },
+        {
+          "exit": 0,
+          "form": "line",
+          "verbs": ["show"],
+          "pattern": [
+            "^no other sessions are read for a general bucket \\(it mixes unrelated work\\)$",
+            "^no other session in this bucket filed a ruling$"
+          ],
+          "note": "show --bucket with no other session's rulings to show",
+          "src": "plugin/helper/lib/rulings.pm:4623",
+          "anchor": "args::out(util::basename($bk->{path}) eq 'general' ? 'no other sessions are read for a general bucket (it mixes unrelated work)'"
+        },
+        {
+          "exit": 0,
+          "form": "text",
+          "verbs": ["show"],
+          "pattern": "^(From session [A-Za-z0-9._-]{1,8} \\([^\\n]+; its ids are its own\\):\\n([^\\n]*\\n)*)+$",
+          "note": "show --bucket: per other session, a `From session <the first 8 characters of its id> (<handoff file>; its ids are its own):` line, then that session's rows as its newest handoff filed them, one line each",
+          "src": "plugin/helper/lib/rulings.pm:4626",
+          "anchor": "args::out('From session ' . substr($x->{sid}, 0, 8) . ' (' . util::text(util::basename($x->{path})) . '; its ids are its own):');",
+          "sites": ["plugin/helper/lib/rulings.pm:4627"]
+        },
+        {
+          "exit": 0,
+          "form": "lines",
+          "verbs": ["show"],
+          "pattern": ["^- .+$", "^  · .+$", "^\\| .+ \\|$", "^not in the rulings index: .+$"],
+          "note": "the stored rows of the ids asked for, in order: each row's line byte for byte (`- <id>: ...`, an open question's `| Q-n | ... |` table row), then one `  · ` line of what code knows about it (state, part replacements, provenance, drift, the other session), and last the ids the index lacks; writes nothing",
+          "src": "plugin/helper/lib/rulings.pm:4643",
+          "anchor": "args::out(@$lines);",
+          "sites": ["plugin/helper/lib/rulings.pm:4644"]
+        },
+        {
+          "exit": 0,
+          "form": "text",
+          "verbs": ["pages"],
+          "pattern": "^[\\s\\S]+$",
+          "note": "`rulings pages --page N`: page N's text, as the hooks print it; nothing when there is no page N",
+          "src": "plugin/helper/lib/rulingspages.pm:1175",
+          "anchor": "args::out($t) if defined $t;",
+          "loose": "the page is the rendered rulings text (rulingspages.pm render), so this pattern only says it is not empty"
+        },
+        {
+          "exit": 0,
+          "form": "none",
+          "verbs": ["pages"],
+          "note": "`rulings pages --page N` with no page N prints nothing",
+          "src": "plugin/helper/lib/rulingspages.pm:1176",
+          "anchor": "return 0;"
+        },
+        {
+          "exit": 0,
+          "form": "json",
+          "verbs": ["pages"],
+          "json": {
+            "pages": "number",
+            "gen": ["string", "null"],
+            "chars": "array",
+            "chars[]": "number",
+            "max_chars": "number",
+            "full_n": "number",
+            "quoted_n": "number",
+            "counted_n": "number",
+            "full": "array",
+            "full[]": "string",
+            "quoted": "array",
+            "quoted[]": "string",
+            "counted": "array",
+            "counted[]": "string",
+            "lines_counted": "number",
+            "retired": "number",
+            "pairs": "number",
+            "asks": "number",
+            "kept_n": "number",
+            "kept": "array",
+            "kept[]": "string",
+            "out": "array",
+            "out[]": "string",
+            "ambiguous": "number",
+            "others": "number",
+            "index": "string",
+            "parts": "object",
+            "enabled": "boolean"
+          },
+          "maps": {"parts": "number"},
+          "enums": {
+            "index": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:2765", "plugin/helper/lib/rulings.pm:2775"]}
+          },
+          "note": "`rulings pages` without --page: one line of what the pages hold (counts, sizes, the rows' ids, the content hash as gen), never text; read-only",
+          "src": "plugin/helper/lib/rulingspages.pm:1179",
+          "anchor": "args::out(jsonc::encode(jsonc::obj(pages => $r->{n}, gen => $r->{gen}, chars => $r->{chars}, max_chars => $mc // 0,",
+          "vectors": [
+            {
+              "argv": ["rulings", "pages", "--sid", "abc12345"],
+              "exit": 0,
+              "json_has": {"pages": 0, "enabled": false},
+              "note": "no rulings and the setting off: nothing to show"
+            }
+          ],
+          "conditional": {
+            "chars[]": "one per page; the vector renders no page",
+            "full[]": "the ids of the rows shown in full; the vector has no rows",
+            "quoted[]": "the ids of the rows shown as quotes; the vector has no rows",
+            "counted[]": "the ids of the rows only counted; the vector has no rows",
+            "kept[]": "the ids kept from earlier pages; the vector has no rows (RP-08 asserts kept)",
+            "out[]": "the ids left out; the vector has no rows"
+          }
+        }
+      ],
+      "exits": {
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/rulings.pm:4595"},
+        "64": {
+          "meaning": "usage error: a bad or unknown verb or flag, a missing required flag, a bad value or a word the verb does not take; one `usage: ...` line on stderr, nothing written (index and check: args::init_sid comes after every other check)",
+          "src": "plugin/helper/lib/args.pm:49"
+        },
+        "70": {
+          "meaning": "internal error: one `error: ...` line on stderr",
+          "src": "plugin/helper/lib/args.pm:51",
+          "untested": "an internal error (a die outside the usage checks); no case forces one"
+        }
+      },
+      "positionals_extra": {
+        "when": "show reads every word as an id (a word that names none is the usage error `usage: not an id: ...`); index, check and filed refuse any word (`usage: rulings <verb> takes no ids`) and pages any word (`usage: rulings pages --sid S [--page N] takes no other arguments`), exit 64"
+      }
     },
     "handoff": {
       "file": "plugin/helper/cmd/handoff.pl",
       "known_src": "plugin/helper/main.pl:74",
-      "verbs": null,
-      "positionals": [],
-      "flags": [],
-      "stdin": null,
-      "replies": null,
-      "exits": null
+      "parser": "args",
+      "verbs": {"read": {"src": "plugin/helper/lib/handoffread.pm:71", "anchor": "$verb eq 'read'"}},
+      "positionals": [
+        {
+          "name": "path",
+          "required": true,
+          "verbs": ["read"],
+          "src": "plugin/helper/lib/handoffread.pm:73",
+          "anchor": "@$rest == 1",
+          "note": "the file to read (a handoff or any saved copy), exactly one; read whole up to 16 MiB"
+        }
+      ],
+      "flags": [
+        {
+          "name": "part",
+          "takes": "value",
+          "repeatable": false,
+          "required": false,
+          "form": [
+            {
+              "src": "plugin/helper/lib/handoffread.pm:75",
+              "anchor": "$n =~ /\\A[1-9][0-9]{0,3}\\z/",
+              "pattern": "^[1-9][0-9]{0,3}$",
+              "pattern_src": "plugin/helper/lib/handoffread.pm:75",
+              "end": "\\z",
+              "invalid": "usage error `usage: --part is a whole number from 1`, exit 64",
+              "invalid_exit": 64
+            },
+            {
+              "src": "plugin/helper/lib/handoffread.pm:63",
+              "anchor": "if $n > @$sp;",
+              "test": "the part exists: N is at most the file's number of parts",
+              "invalid": "usage error `usage: <path> has N part(s)`, exit 64",
+              "invalid_exit": 64,
+              "missing": "part 1, which every file has (spans gives at least one part), so a run without the flag is never refused here"
+            }
+          ],
+          "note": "the part to print, 1 when not given",
+          "src": "plugin/helper/lib/handoffread.pm:72"
+        }
+      ],
+      "stdin": {"read": false},
+      "replies": [
+        {
+          "exit": 0,
+          "form": "text",
+          "verbs": ["read"],
+          "pattern": "^\\[handoff read · part [0-9]+ of [0-9]+ · characters [0-9,]+–[0-9,]+ of [0-9,]+ · .+\\]\\n[\\s\\S]*\\[(next: `.*handoff read .+ --part [0-9]+`|end of file)\\]\\n$",
+          "note": "one part of the file: a line naming the part, its character span, the file's size and the path; the part's text (at most 40,000 characters, cut at `## ` section boundaries, then line ends); then the command for the next part (the store command, `handoff read`, the path as a shell word and --part N+1) or `[end of file]`; read-only",
+          "src": "plugin/helper/lib/handoffread.pm:80",
+          "anchor": "args::out(\"[handoff read \\x{b7} part $n of $count \\x{b7} characters \" . _n($a + 1) . \"\\x{2013}\" . _n($b) . ' of ' . _n($len) . \" \\x{b7} $path]\");",
+          "sites": ["plugin/helper/lib/handoffread.pm:81", "plugin/helper/lib/handoffread.pm:83"],
+          "loose": "the text between the two lines is the file's own, so the pattern only bounds it"
+        }
+      ],
+      "exits": {
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/handoffread.pm:84"},
+        "64": {
+          "meaning": "usage error: no `read` verb, not exactly one path, a bad --part or a part the file does not have; one `usage: ...` line on stderr, nothing done",
+          "src": "plugin/helper/lib/args.pm:49"
+        },
+        "70": {
+          "meaning": "internal error, or a file it cannot read (`error: cannot read <path>`): one `error: ...` line on stderr",
+          "src": "plugin/helper/lib/args.pm:51",
+          "untested": "no case reads a missing or unreadable file, and no case forces another internal error"
+        }
+      },
+      "positionals_extra": "usage"
     }
   }
 }

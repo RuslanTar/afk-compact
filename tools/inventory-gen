@@ -277,7 +277,14 @@ def pattern_features(lit):
             i = j
             continue
         if interp and c in "$@" and i + 1 < n:
-            m = re.compile(r"[$@](?:\{[^}]*\}|::)?[A-Za-z_][\w:]*(?:->)?(?:\[[^\]]*\]|\{[^}]*\})*").match(pat, i)
+            # the process id `$$` (rulingspages.pm's `/\.tmp-\Q$$\E-[0-9a-f]{4}\z/`), not followed by a
+            # name or a brace: `$$name` and `${$ref}` dereference a scalar, read below
+            m = re.compile(r"\$\$(?![\w{:])").match(pat, i)
+            if m:
+                add("interp", ("\\Q" if quoted else "") + m.group(0))
+                i = m.end()
+                continue
+            m = re.compile(r"[$@]\$?(?:\{[^}]*\}|::)?[A-Za-z_][\w:]*(?:->)?(?:\[[^\]]*\]|\{[^}]*\})*").match(pat, i)
             if m and (c == "$" or m.end() > i + 1):
                 add("interp", ("\\Q" if quoted else "") + m.group(0))
                 i = m.end()

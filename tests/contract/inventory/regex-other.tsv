@@ -172,7 +172,7 @@ plugin/helper/lib/rulingshealth.pm:1095	S1	again	1	match	-	-	-	-	-	-	-	linear	-	
 plugin/helper/lib/rulingspages.pm:299	S1	_adds_nothing	1	match	-	-	-	-	-	-	-	linear	-	/\Asaid /		my %fn = map { ($_ => 1) } grep { !/\Asaid / } rulings::oc_notes($f);
 plugin/helper/lib/rulingspages.pm:300	S1	_adds_nothing	1	match	-	-	-	-	-	-	-	linear	-	/\Asaid /		return 0 if grep { !/\Asaid / && !$fn{$_} } rulings::oc_notes($r);
 plugin/helper/lib/rulingspages.pm:415	S1	id_span	1	match	-	-	-	-	-	-	-	linear	-	/\AU-([0-9]+)\z/		for (@ids) { if (/\AU-([0-9]+)\z/) { push @plain, $1 } else { push @rest, $_ } }
-plugin/helper/lib/rulingspages.pm:944	S1	deadline	1	match	-	-	-	-	-	-	-	linear	-	/\.tmp-\Q$$\E-[0-9a-f]{4}\z/		if (defined $d && opendir(my $dh, $d)) { unlink map { "$d/$_" } grep { /\.tmp-\Q$$\E-[0-9a-f]{4}\z/ } readdir $dh; closedir $dh }
+plugin/helper/lib/rulingspages.pm:944	S1	deadline	1	match	-	-	-	-	-	-	-	linear	\Q$$	/\.tmp-\Q$$\E-[0-9a-f]{4}\z/		if (defined $d && opendir(my $dh, $d)) { unlink map { "$d/$_" } grep { /\.tmp-\Q$$\E-[0-9a-f]{4}\z/ } readdir $dh; closedir $dh }
 plugin/helper/lib/secrets.pm:12	S1	_entropy	1	split	-	-	-	-	-	-	-	linear	-	//		$c{$_}++ for split //, $s;
 plugin/helper/lib/secrets.pm:35	S2	_matches	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($s, $e) = ($-[0], $+[0]);
 plugin/helper/lib/secrets.pm:36	S2	_matches	0	pos	-	-	-	pos()	-	-	-	-	-	-		last if $e == $s && !defined pos($text);
