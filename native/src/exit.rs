@@ -379,6 +379,7 @@ pub fn hook_deadline(event: &[u8]) -> Duration {
         b"Stop" => 7700,
         b"StopFailure" => 1700,
         b"SubagentStop" => 2700,
+        b"UserPromptSubmit" => 4700,
         _ => 1700,
     };
     Duration::from_millis(ms)
@@ -565,7 +566,7 @@ mod tests {
             assert_eq!(hook_deadline(ev.as_bytes()), want, "{ev}");
             n += 1;
         }
-        assert_eq!(n, 8);
+        assert_eq!(n, 9);
         assert_eq!(hook_deadline(b"NoSuchEvent"), Duration::from_millis(1700));
         assert!(WATCHDOG_GRACE < Duration::from_millis(300));
     }

@@ -1229,12 +1229,14 @@ pub struct ArgsVerbs {
 }
 
 /// A verb with a parse of its own: Perl's body shifts `word` (any other word, or none, is a
-/// usage error with `usage`, before the parse), then args::parse with these lists. The flags of
-/// cli.json whose `verbs` name this verb are its lists; a flag with no `verbs` is the main parse's.
+/// usage error with `usage`, before the parse), then args::parse with these lists; `word: None`
+/// is a verb that has no word (`rulings pages`: cmd/rulings.pl drops the verb and hands the
+/// rest to the parse of rulingspages::cli). The flags of cli.json whose `verbs` name this verb
+/// are its lists; a flag with no `verbs` (or whose `verbs` do not name it) is the main parse's.
 #[derive(Clone, Copy, Debug)]
 pub struct VerbArgs {
     pub verb: &'static str,
-    pub word: &'static str,
+    pub word: Option<&'static str>,
     pub known: &'static [&'static str],
     pub bools: &'static [&'static str],
     pub usage: &'static str,
@@ -1321,6 +1323,19 @@ const HANDOFF_TURN_VERBS: ArgsVerbs = ArgsVerbs {
     before_parse: true,
     own: &[],
 };
+const HANDOFF_VERBS: ArgsVerbs = ArgsVerbs {
+    words: &["read"],
+    usage: "usage: handoff read <path> [--part N]",
+    before_parse: true,
+    own: &[],
+};
+const LEDGER_VERBS: ArgsVerbs = ArgsVerbs {
+    words: &["show", "index", "check", "filed"],
+    usage: "usage: ledger show|index|check|filed --sid S [--cwd DIR] [--transcript PATH] \
+            [ids | --bucket]",
+    before_parse: true,
+    own: &[],
+};
 const NOTICE_VERBS: ArgsVerbs = ArgsVerbs {
     words: &["claim", "text"],
     usage: "usage: notice claim --id ID | notice text [--id ID]",
@@ -1333,6 +1348,31 @@ const QUEUE_VERBS: ArgsVerbs = ArgsVerbs {
     before_parse: true,
     own: &[],
 };
+// cmd/rulings.pl: `pages` is taken before args::main (rulingspages::cli, which has no verb word
+// and a parse of its own); every other verb is rulings::cli's, checked before its parse.
+const RULINGS_VERBS: ArgsVerbs = ArgsVerbs {
+    words: &["pages", "show", "index", "check", "filed"],
+    usage: "usage: rulings show|index|check|filed --sid S [--cwd DIR] [--transcript PATH] \
+            [ids | --bucket]",
+    before_parse: true,
+    own: &[VerbArgs {
+        verb: "pages",
+        word: None,
+        known: &[
+            "sid",
+            "cwd",
+            "root",
+            "log-dir",
+            "source",
+            "transcript",
+            "page",
+            "page-max",
+            "max-pages",
+        ],
+        bools: &[],
+        usage: "usage: rulings pages --sid S [--page N] takes no other arguments",
+    }],
+};
 const SETTINGS_VERBS: ArgsVerbs = ArgsVerbs {
     words: &["show", "set", "reset", "migrate", "statusline"],
     usage: "usage: settings show | settings set <key>=<value>... [--apply] | settings reset \
@@ -1342,7 +1382,7 @@ const SETTINGS_VERBS: ArgsVerbs = ArgsVerbs {
     // 0.1.13: settings.pl's statusline_cmd
     own: &[VerbArgs {
         verb: "statusline",
-        word: "show",
+        word: Some("show"),
         known: &["sid"],
         bools: &["json"],
         usage: "usage: settings statusline show [--json] [--sid <id>]",
@@ -1379,6 +1419,7 @@ pub const SUBS: &[SubSpec] = &[
         "idle-gap-s", "model", "root", "log-dir"], &["idle"]), SID_ARGS),
     entry("evidence", SubParser::Getopt(&[one(&["stage=s", "keep=s{1,} => \\@keep",
         "dispose=s{1,} => \\@dispose", "clone=s{1,} => \\@clone"])]), &[]),
+    entry("handoff", args(&["part"], &[]), &[]).verbs(HANDOFF_VERBS),
     entry("handoff-state", args(&["sid", "ht", "root", "log-dir"], &[]), SID_ARGS),
     entry("handoff-turn", args(&["sid", "ht", "reason", "max-calls", "max-tokens", "nonce", "why",
         "root", "log-dir"], &[]), SID_ARGS).verbs(HANDOFF_TURN_VERBS),
@@ -1388,11 +1429,13 @@ pub const SUBS: &[SubSpec] = &[
     entry("ident", args(&["sid", "root", "log-dir"], &[]), SID_ARGS),
     entry("inventory", SubParser::Getopt(&[one(&[])]), &[]),
     entry("lane", SubParser::Getopt(&[one(&["lane=s", "if-free"])]), &[]),
+    entry("ledger", args(&["sid", "cwd", "root", "log-dir", "transcript"], &["bucket"]), SID_ARGS)
+        .verbs(LEDGER_VERBS),
     entry("locate", SubParser::Getopt(&[one(&["sid=s", "cwd=s", "arg=s"])]), SID_CTX_IGNORED),
     entry("log", args(&["sid", "stream", "json", "root", "log-dir", "disposable-root"], &["stdin"]),
         SID_ARGS),
     entry("measure", args(&["sid", "cwd", "nonce", "root", "log-dir", "queue-cmd",
-        "disposable-root", "copy", "transcript", "budget-ms"], &["compact", "brief"]), SID_ARGS),
+        "disposable-root", "copy", "transcript", "budget-ms"], &["compact", "brief", "all"]), SID_ARGS),
     entry("migrate", args(&["root", "log-dir", "disposable-root"], &["apply"]), &[]),
     entry("notice", args(&["id", "sid", "root", "log-dir"], &[]), SID_ARGS).verbs(NOTICE_VERBS),
     entry("pin", SubParser::Getopt(&[one(&["sid=s", "resumed-from=s", "lane=s"])]),
@@ -1420,6 +1463,8 @@ pub const SUBS: &[SubSpec] = &[
         "effort", "load-id", "state", "exiting-at", "short", "wait-ms"], &["bg"]), SID_ARGS),
     entry("restore-evidence", SubParser::Getopt(&[one(&["to=s"])]), &[]),
     entry("risk", SubParser::Getopt(&[one(&["cmd-file=s", "source=s", "cwd=s"])]), &[]),
+    entry("rulings", args(&["sid", "cwd", "root", "log-dir", "transcript"], &["bucket"]), SID_ARGS)
+        .verbs(RULINGS_VERBS),
     entry("save-copy", args(&["sid", "nonce", "from", "writer", "scope", "agent", "tokens", "cwd",
         "transcript", "root", "log-dir"], &[]), SID_ARGS),
     entry("settings", args(&["plan", "root", "log-dir", "tier"], &["apply", "all", "json"]),
@@ -1622,16 +1667,20 @@ impl SubSpec {
             .args_verbs
             .and_then(|v| v.own.iter().find(|o| verb == Some(o.verb.as_bytes())))
         {
-            if argv.first().map(Vec::as_slice) != Some(own.word.as_bytes()) {
-                return Some(Err(Usage(own.usage.as_bytes().to_vec())));
-            }
+            let skip = match own.word {
+                Some(w) if argv.first().map(Vec::as_slice) != Some(w.as_bytes()) => {
+                    return Some(Err(Usage(own.usage.as_bytes().to_vec())));
+                }
+                Some(_) => 1,
+                None => 0,
+            };
             let spec = ArgsSpec {
                 known: Some(own.known),
                 bools: own.bools,
                 multi: &[],
             };
-            return Some(match parse(&argv[1..], &spec) {
-                Ok(_) => parse_strict(&argv[1..], &spec, usize::MAX),
+            return Some(match parse(&argv[skip..], &spec) {
+                Ok(_) => parse_strict(&argv[skip..], &spec, usize::MAX),
                 Err(u) => Err(u),
             });
         }
@@ -2057,6 +2106,11 @@ mod tests {
                         for o in own {
                             if owned(o.verb).iter().any(|x| x == name) {
                                 listed = true;
+                                // a flag entry for other verbs (rulings' main `sid`) is not
+                                // this verb's entry
+                                if !fverbs.is_empty() && !fverbs.iter().any(|v| v == o.verb) {
+                                    continue;
+                                }
                                 if takes == "value" {
                                     own_v.push((o.verb, name));
                                 } else {
@@ -2205,6 +2259,12 @@ mod tests {
                 if !(name == "sid" || (s.name == "heal-check" && name == "origin")) {
                     continue;
                 }
+                // several sites of one check (rulings, ledger) are a list: they all carry the
+                // same pattern, end and exit, which the first with a pattern gives
+                let fm = match fm {
+                    Tv::Arr(l) => l.iter().find(|x| x.get("pattern").is_some()).unwrap(),
+                    o => o,
+                };
                 let inv = match fm.get("invalid_exit").unwrap() {
                     Tv::Num(n) => n.clone(),
                     Tv::Str(s) => s.clone(),
@@ -2217,6 +2277,8 @@ mod tests {
                     inv,
                 ));
             }
+            // rulings has one sid flag entry per verb set (pages, the others): one table form
+            want.dedup();
             let have: Vec<(String, String, String, String)> = s
                 .sid
                 .iter()
@@ -2237,7 +2299,7 @@ mod tests {
             assert_eq!(have, want, "{}", s.name);
             seen += have.len();
         }
-        assert_eq!(seen, 27);
+        assert_eq!(seen, 29);
     }
 
     #[test]

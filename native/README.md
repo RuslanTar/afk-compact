@@ -48,7 +48,7 @@ subset).
 
 | File | Holds |
 |---|---|
-| `src/main.rs` | argv dispatch over the 44 subcommands of `tests/contract/cli.json` (`SUBCOMMANDS`; `run` is None until a slice ports one), `__test` (test mode only), the hook-mode guard, `plugin_root()` |
+| `src/main.rs` | argv dispatch over the 47 subcommands of `tests/contract/cli.json` (`SUBCOMMANDS`; `run` is None until a slice ports one), `__test` (test mode only), the hook-mode guard, `plugin_root()` |
 | `src/exit.rs` | the one exit routine: clean-ups, the panic hook, the signal mapping, the hook watchdog |
 | `src/seams.rs` | STORE_TEST_* seams (only with STORE_TEST_MODE=1 on a test stage: the marker `.store-test-stage` three folders above the binary, or a dev build), and STORE_TEST_NATIVE_DO, the crash-case stand-in |
 | `src/testcmd.rs` | `__test <builtin> --root DIR`: the registry of every module's builtins and the line loop |

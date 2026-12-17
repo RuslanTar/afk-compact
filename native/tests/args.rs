@@ -48,14 +48,14 @@ if ($mode eq 'flags') {
         next unless $s->{parser} eq 'args' || $s->{parser} eq 'getopt';
         my $args = $s->{parser} eq 'args';
         my @verbs = ref $s->{verbs} eq 'HASH' && ($n eq 'project' || $args) ? sort keys %{ $s->{verbs} } : ('-');
-        # an args verb with a parse of its own (own_parse: settings statusline): its word, and
-        # its flags (own_parse's list); the main parse has every other flag, and a listed flag
+        # an args verb with a parse of its own (own_parse: settings statusline): its word (empty
+        # when it has none: rulings pages), and its flags (own_parse's list); the main parse has every other flag, and a listed flag
         # whose verbs name a main verb too
         my %own = map { ($_ => $s->{verbs}{$_}{own_parse}) }
             grep { $args && ref $s->{verbs}{$_} eq 'HASH' && ref $s->{verbs}{$_}{own_parse} eq 'HASH' } @verbs;
         my %owned = map { ($_ => 1) } map { @{ $_->{flags} || [] } } values %own;
         for my $v (@verbs) {
-            print join("\t", $n, $s->{parser}, $v, '-', exists $own{$v} ? $own{$v}{word} : '-', '-'), "\n";
+            print join("\t", $n, $s->{parser}, $v, '-', exists $own{$v} ? ($own{$v}{word} // '') : '-', '-'), "\n";
             for my $f (@{ $s->{flags} }) {
                 next if $v ne '-' && !$args && !grep { $_ eq $v } @{ $f->{verbs} || [] };
                 my @fv = @{ $f->{verbs} || [] };
@@ -493,7 +493,9 @@ struct Form {
     sub: String,
     parser: String,
     verb: String,
-    /// The word an args verb with a parse of its own shifts first (cli.json own_parse).
+    /// An args verb with a parse of its own (cli.json own_parse).
+    own: bool,
+    /// The word it shifts first (None: it has none, `rulings pages`).
     word: Option<String>,
     flags: Vec<(String, String, String)>,
 }
@@ -509,7 +511,8 @@ fn forms() -> Vec<Form> {
                 sub: c[0].into(),
                 parser: c[1].into(),
                 verb: c[2].into(),
-                word: (c[4] != "-").then(|| c[4].to_string()),
+                own: c[4] != "-",
+                word: (c[4] != "-" && !c[4].is_empty()).then(|| c[4].to_string()),
                 flags: Vec::new(),
             });
         } else {
@@ -525,9 +528,9 @@ fn every_subcommand_flag_matches_perl() {
     let forms = forms();
     assert_eq!(
         forms.len(),
-        50,
-        "24 args + 17 getopt subcommands, project's 3 verbs, handoff-turn's 3, notice's 2, \
-         settings' 5, queue's 1"
+        60,
+        "27 args + 17 getopt subcommands, project's 3 verbs, handoff-turn's 3, notice's 2, \
+         settings' 5, queue's 1, handoff's 1, ledger's 4, rulings' 5"
     );
     let mut native_in = Vec::new();
     let mut perl_in = Vec::new();
@@ -580,9 +583,10 @@ fn every_subcommand_flag_matches_perl() {
                     list(&bools)
                 ),
                 // a verb with a parse of its own: the native table's lists for that verb
-                match f.word {
-                    Some(_) => format!(r#","verb":{}"#, jstr(&f.verb)),
-                    None => String::new(),
+                if f.own {
+                    format!(r#","verb":{}"#, jstr(&f.verb))
+                } else {
+                    String::new()
                 },
             )
         } else {
