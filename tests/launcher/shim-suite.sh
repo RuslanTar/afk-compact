@@ -39,8 +39,10 @@
 #               bash's nocasematch too (-O, and BASHOPTS where a bash on the PATH imports it)
 #   stage-*     0.1.17: STORE_TEST_MODE=1 in a tree without the test-stage marker (.store-test-stage)
 #               is no test mode on any route: STORE_HELPER=native and STORE_NATIVE_SUBS are ignored
-#               (Perl runs), on the helper-missing path too, and with the marker a hard link to a
-#               file another user owns (the owner half of the gate, skipped where none links); a
+#               (Perl runs), on the helper-missing path too, under an xtrace bash takes from
+#               SHELLOPTS with a PS4 that sets the shim's flag (`$((store_test=1))`), and with the
+#               marker a hard link to a file another user owns (the owner half of the gate, skipped
+#               where none links); a
 #               routed native helper (a copy whose table routes the call, on this machine's real
 #               target) gets no STORE_TEST_MODE, so with --native the real binary runs no STORE_TEST_NATIVE_DO seam and refuses
 #               `__test`; `cache --bar` stays silent and exits 0 on each route
@@ -1042,6 +1044,21 @@ stages() {
 stdin={\"session_id\":\"s\"}" ] && [ "$RC" = 0 ] && [ -z "$ERR" ] && [ "$OUT" = "perl $G/helper/main.pl cache --bar fallback=" ]; then
       ok stage-forced-ignored
     else nok stage-forced-ignored "ident rc $r1 [$o1]; hook rc $r2 [$o2] err [$e2]; bar rc $RC [$OUT] err [$ERR]"; fi
+  fi
+  # an xtrace from the environment (bash imports SHELLOPTS; dash and ash do not) expands PS4 before
+  # each traced command, and this PS4 sets the shim's flag: the shim turns tracing off as its first
+  # command, so its `store_test=` comes after the one expansion and Perl runs, with no note. (Its
+  # stderr is not read: under dash the fake perl, a #!/bin/sh that is bash here, traces itself.)
+  if want stage-xtrace-ignored; then
+    stub "$G" ok.sh 'printf "stub %s\n" "$*"'
+    manifest "$G" '* exe ok.sh'
+    rm -f "$WORK/note-x"
+    # shellcheck disable=SC2046,SC2016
+    runl "$G" '' STORE_TEST_MODE=1 STORE_HELPER=native STORE_RECORD_NOTE="$WORK/note-x" SHELLOPTS=xtrace \
+      'PS4=$((store_test=1))' $(sut) "$G/scripts/$NAME-store" ident --sid x
+    if [ "$RC" = 0 ] && [ "$OUT" = "perl $G/helper/main.pl ident --sid x fallback=" ] && [ ! -e "$WORK/note-x" ]; then
+      ok stage-xtrace-ignored
+    else nok stage-xtrace-ignored "rc $RC [$OUT] err [$ERR]; note written: $([ -e "$WORK/note-x" ] && echo yes || echo no)"; fi
   fi
   # the helper-missing path: no main.pl, and STORE_HELPER=native ignored, so a command refuses with
   # helper-runtime (not helper-native), the meter prints nothing, a hook exits 0 with nothing

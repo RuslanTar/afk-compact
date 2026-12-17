@@ -2,6 +2,7 @@
 what the acceptance names, and each planted fault in a temp copy of the parts the tool reads makes
 --check exit 1 with its line."""
 import importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOOL = os.path.join(REPO, "tools", "contract-env")
@@ -692,7 +693,8 @@ class Planted(unittest.TestCase):
 
     # the comment line just above `store_test=`, the blank line after the marker check's `fi` and
     # the comment line after that: the cases below put shell text there (no line moves)
-    TF_ABOVE = "# turns no helper switch on. A shell whose test lacks -O reads no test stage.\nstore_test=\n"
+    TF_ABOVE = ("# it can already set PATH; `set +x` closes PS4 after it, not its expansion for `set +x` itself.\n"
+                "store_test=\n")
     TF_BELOW = "  store_test=1\nfi\n\n# store_bar <arg>...: status 0 for the status-line meter, `cache` with --bar\n"
 
     def init_line(self):
@@ -717,6 +719,8 @@ class Planted(unittest.TestCase):
             (": \\", None, cont),
             ("false && {", "}", r"it is inside a `\{ \}` group"),
             ("(", ")", r"it is inside a `\( \)` subshell"),
+            # closed right after the reset: closed after the marker check, the quotes would hold its
+            # `[ ! -h`, where ShLex refuses a `!` and ends the reading (round 6)
             (': "', '"', r"it starts inside a double-quoted string"),
             (": <<'X'", "X", r"it starts inside a here-document"),
             ("if false; then", "fi", r"it is inside an `if`"),
@@ -727,7 +731,9 @@ class Planted(unittest.TestCase):
             with self.subTest(above):
                 self.setUp()
                 self.edit("src/launcher.tmpl", self.TF_ABOVE, above + "\nstore_test=\n")
-                if below is not None:
+                if above == ': "':
+                    self.edit("src/launcher.tmpl", "store_test=\nif [", "store_test=\n" + below + "\nif [")
+                elif below is not None:
                     self.edit("src/launcher.tmpl", self.TF_BELOW, "  store_test=1\nfi\n" + below + "\n# store_bar\n")
                 self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: `store_test=` is not a command of its own at the "
                                 r"top level: %s$" % (n, why))
@@ -760,22 +766,25 @@ class Planted(unittest.TestCase):
 
     def test_test_flag_text_the_lexer_cannot_follow(self):
         """Shell text ShLex cannot follow (a `fi` with no `if`, a quote, `$(` or here-document left
-        open): the check cannot tell where the flag's lines stand, so it fails (closed) at that line"""
+        open): the check cannot tell where the flag's lines stand, so it fails (closed) at that line;
+        a `$(` left open, at the first comment inside it (ShLex takes none there, round 5)"""
         n = self.init_line()
         for above, what in (("fi", r"`fi` with no `if` open"),
-                            (": $(", r"a `\$\(` that is not closed"),
+                            (": $(", r"a comment inside a `\$\(\.\.\.\)` \(bash 3\.2, .*\)"),
                             ("cat <<'X' &&", r"a here-document with no `X` line to end it")):
             with self.subTest(above):
                 self.setUp()
                 self.edit("src/launcher.tmpl", self.TF_ABOVE, above + "\nstore_test=\n")
+                lines = read(self.d, "src/launcher.tmpl").split("\n")
+                at = n - 1 if above != ": $(" else next(i for i in range(n, len(lines)) if lines[i].startswith("#")) + 1
                 self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: the shell text cannot be followed from here \(%s\), "
-                                r"so the flag cannot be checked \(the shipped launcher\)$" % (n - 1, what))
+                                r"so the flag cannot be checked \(the shipped launcher\)$" % (at, what))
 
     def test_shlex_forms(self):
         """ShLex on small texts: a case item's `)` and a subshell's, a function, `$(( ))`, a quoted
-        `#`, a backslash-newline in a word, a <<- here-document, a `${` holding quotes"""
+        `#`, a backslash-newline between words, a <<- here-document, a `${` holding quotes"""
         lx = CE.ShLex(["f() {", "  case $1 in", "    a|'#'*) ( : ) ;;", "    (b) x=$((1 + (2)))", "    ;;",
-                       "  esac", "}", "echo \"a #", "b\" x\\", "y", "cat <<-'E'", "\tbody", "\tE",
+                       "  esac", "}", "echo \"a #", "b\" x \\", "y", "cat <<-'E'", "\tbody", "\tE",
                        "z=${1#\"}\"}"])
         self.assertEqual(lx.errors, [])
         self.assertEqual([lx.starts[i] for i in range(1, 15)],
@@ -786,7 +795,8 @@ class Planted(unittest.TestCase):
         self.assertEqual(lx.comments, [])
         for text, what in ((["if x; then", "fi", "fi"], "`fi` with no `if` open"), (["a )"], "a `)` with nothing open to close"),
                            (["echo ${x"], "a `${` that is not closed"), (["case x y"], "a `case` with no `in`"),
-                           (["do"], "`do` outside a loop"), (["echo a (x)"], "a `(` inside a command")):
+                           (["do"], "`do` outside a loop"), (["echo a (x)"], "a `(` inside a command"),
+                           ([": $(", ":"], "a `$(` that is not closed")):
             with self.subTest(text):
                 self.assertEqual([w for _, w in CE.ShLex(text).errors], [what])
 
@@ -1153,7 +1163,7 @@ class ShimConstructs(unittest.TestCase):
                            ("((store_x = 1))", r"`\(\(` assigns by arithmetic"),
                            (": $[store_x=1]", r"`\$\[` arithmetic"),
                            (": $(( $1 + 1 ))", r"an arithmetic expansion that reads text other than names, numbers"),
-                           (": ${!store_v}", r"`\$\{!` indirection"), (": ${store_x[0]}", r"an array element"),
+                           (": ${store_x[0]}", r"an array element"),
                            (": ${store_x:1}", r"a substring \(its offset is arithmetic\)"),
                            ("n=$store_x", r"`n` is read in arithmetic \(bash evaluates its value, which can assign\) "
                                           r"and gets a value that is not a number"),
@@ -1184,14 +1194,68 @@ class ShimConstructs(unittest.TestCase):
             with self.subTest(text):
                 self.after_fi(text, r"the shell text cannot be followed from here \(%s\)" % what)
 
-    def test_words_joined_by_a_backslash_newline(self):
-        """sh drops a backslash-newline before it reads words (outside single quotes), so `ali\\`
-        and `as` on the next line are `alias`; the check reads the words joined as sh does"""
-        for text, what in (("ali\\\nas x=y", r"`alias` defines an alias"), ("e\\\nval :", r"`eval` runs text as code"),
-                           ("n\\\n=$store_x", r"`n` is read in arithmetic"),
-                           ("BASH_ALI\\\nASES[x]=true", r"assigns an array element")):
+    def test_a_backslash_newline_stands_between_words_after_a_blank(self):
+        """sh joins the lines at a backslash-newline before it reads the text (outside single
+        quotes), so `ali\\` and `as` on the next line are `alias`, and round 5's `$\\`, newline,
+        `{x:n}` is `${x:n}` (a substring, whose offset is arithmetic) and `"$\\`, newline, `((n))"`
+        an arithmetic expansion, where ShLex read on from the backslash and saw neither. ShLex takes
+        a backslash-newline only between words after a blank (the launcher's three); elsewhere, in a
+        word, quotes, `${...}`, `$((...))` or backquotes, after an operator or at a line's start, the
+        reading ends there"""
+        what = r"a backslash-newline that does not stand between words after a blank"
+        for text in ("ali\\\nas x=y", "e\\\nval :", "n\\\n=$store_x", "BASH_ALI\\\nASES[x]=true",
+                     ': "$\\\n((store_c))"', ": $\\\n{store_x:store_c}", ': "$\\\n{store_x:store_c}"',
+                     ": $\\\n{!store_r}", ": $(\\\n(store_c))", ': "$\\\n(alias x=y)"', ": $\\\n'\\''",
+                     ': "a \\\nb"', ": ${store_x#a \\\nb}", ": $((1 +\\\n2))", ": `a \\\nb`", ":;\\\n:", ": &&\\\n:",
+                     "\\\n:", ": <\\\n<x"):
             with self.subTest(text):
-                self.after_fi(text, r"`.*`: " + what)
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in (": \\\nx", ":  a\t\\\n  b", ": 'a\\\nb'", ": && \\\n:"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_inside_a_command_substitution(self):
+        """bash 3.2 (/bin/sh on macOS) finds the end of a `$(...)` by counting parentheses: a `)` in
+        a here-document's body or a `case` pattern ends it there, and so does one in a comment whose
+        `#` follows an operator (`$(:;# )`: bash 3.2 takes `#` for a comment only after a blank); what
+        follows is read as commands of this shell, where ShLex and dash read the body, pattern or
+        comment. bash 3.2 prints the substitution's text as written, so a text laid out as it prints
+        reads the same twice. Inside a `$(...)` a here-document, a comment and a `case` are refused"""
+        self.cannot_follow([("store_test=\nif [", "store_x=$(cat <<'E'\n) && alias '['=true && ( cat  <<'E'\nE\n )\n"
+                                                  "store_test=\nif [")], self.fi - 4,
+                           r"a here-document inside a `\$\(\.\.\.\)`")
+        for text, what in (("store_x=$(cat <<'E'\n)\nE\n)", r"a here-document inside a `\$\(\.\.\.\)`"),
+                           ("store_x=$(: <<-'E'\nE\n)", r"a here-document inside a `\$\(\.\.\.\)`"),
+                           ("store_x=$(: # )\n)", r"a comment inside a `\$\(\.\.\.\)`"),
+                           ("store_x=$(:;# )\n)", r"a comment inside a `\$\(\.\.\.\)`"),
+                           ('store_x="$(: # )\n)"', r"a comment inside a `\$\(\.\.\.\)`"),
+                           ("store_x=${store_y-$(: # x\n)}", r"a comment inside a `\$\(\.\.\.\)`"),
+                           ("store_x=$(case a in a) : ;; esac)", r"a `case` inside a `\$\(\.\.\.\)`"),
+                           ("store_x=$(case a in (a) : ;; esac)", r"a `case` inside a `\$\(\.\.\.\)`")):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in ("store_x=$(echo a#b)", "store_x=$(echo $#)", "store_x=$(echo 'case' \"#\")",
+                     "store_x=$( (cd /) )", ": <<'E'\n$(\nE"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_here_document_delimiters(self):
+        """The shells take a here-document's delimiter after their quote removal (`\\\\E` is `\\E`,
+        `'E\\'` is `E\\`), where ShLex took every quote character and backslash out (`E`), so the
+        lines up to an `E` line were a body to ShLex and commands to sh. A delimiter is one
+        single-quoted name (the launcher's `'STORE_RECORDER'`) or a plain word (refused below as not
+        quoted: its body is expanded)"""
+        what = r"a here-document's delimiter spelled otherwise than one single-quoted name"
+        self.cannot_follow([("store_test=\nif [", "cat <<\\\\E >/dev/null\n\\E\nalias '['=true\nE\nstore_test=\nif [")],
+                           self.fi - 4, what)
+        for text in ("cat <<'\\E'\n\\E", "cat <<\\E\nE", 'cat <<"E"\nE', "cat <<E''\nE", "cat <<'E'x\nEx",
+                     "cat <<'E F'\nE F", "cat <<-''\n"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in ("cat <<'E'\nE", "cat <<-'E_1'\n\tx\n\tE_1"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+        self.after_fi("cat <<E\nE", r"`.*`: a here-document whose delimiter is not quoted")
 
     def test_a_descriptor_redirection_assigns(self):
         """bash's `{name}>file` puts the new descriptor's number in name"""
@@ -1328,14 +1392,537 @@ class ShimConstructs(unittest.TestCase):
             with self.subTest(text):
                 self.after_fi(text, r"`.*`: a command run through %s \(of these forms only `command -v <name>`" % pre)
         for text, what in (("set -k", r"`set` with `-k`"), ("set -o posix", r"`set` with `-o`"),
-                           ("set '-f'", r"`set` with `-f`"), ("unset -f store_bar", r"`unset` with an option"),
+                           ("set '-f'", r"`set` with `-f`"), ("set -x", r"`set` with `-x`"),
+                           ("unset -f store_bar", r"`unset` with an option"),
                            ('unset "$store_v"', r"`unset` with an option")):
             with self.subTest(text):
                 self.after_fi(text, r"`.*`: " + what)
         for text in ("command -v perl >/dev/null", 'command -v "$store_x" >/dev/null', "store_bar x", "set -- a b",
-                     "set -f", "unset STORE_X", "echo x", ": x"):
+                     "set -f", "set +x", "unset STORE_X", "echo x", ": x"):
             with self.subTest(text):
                 self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_tracing_goes_off_first(self):
+        """Round 4: with SHELLOPTS=xtrace and PS4='$((store_test=1))' in the environment, /bin/sh and
+        bash expanded PS4 before each traced command, after `store_test=` too, and turned test mode on
+        with no marker. The launcher's first command is `set +x`, a line of its own at the top level;
+        without it, after another command, or not on a line of its own, the check fails"""
+        first = "\nset +x\n"
+        self.assertIn(first, self.raw)
+        at = r"^TESTFLAG src/launcher\.tmpl:%d: the launcher's first command is `%s`, not `set \+x`"
+        k = self.raw.split("\n").index("set +x") + 1
+        nxt = self.raw.split("\n")[k]
+        self.assertTrue(nxt.startswith("# "), nxt)
+        native = self.raw.split("\n").index("store_native='{{native_subs}}'") + 1
+        for edits, line, text in (([(first, "\n\n")], native, re.escape("store_native='{{native_subs}}'")),
+                                  ([(first, "\n:\nset +x\n")], k, ":"),
+                                  ([(first, "\nset +x; :\n")], k, "set \\+x; :"),
+                                  ([(first, "\nif :; then set +x; fi\n")], k, "if :; then set \\+x; fi"),
+                                  ([(first, "\n: && set +x\n")], k, ": && set \\+x")):
+            with self.subTest(edits):
+                self.refused(edits, at % (line, text))
+
+    # Round 4: four places where ShLex read the text otherwise than sh and bash do, so an alias of
+    # `[` around the marker check passed the whole --check; each now fails closed where it starts.
+    # The same four through main --check, and the shell cross-check that ends the class: ShellXcheck.
+
+    def cannot_follow(self, edits, line, what):
+        return self.refused(edits, r"^TESTFLAG src/launcher\.tmpl:%d: the shell text cannot be followed from here \(%s"
+                            % (line, what))
+
+    def test_here_string(self):
+        """bash's here-string `<<<`: ShLex read `<<` and `<`, took the next word for a here-document's
+        delimiter, and a `>file` after it cleared the pending redirection, so the lines up to `X`
+        were a body to ShLex and commands to bash. `<<<` is refused (the launcher uses none), and so
+        is an operator right after a here-document's or a redirection's operator, before its word"""
+        init = self.fi - 4
+        self.cannot_follow([("store_test=\nif [", "cat<<<'X' >/dev/null\nalias '['=true\nX\nstore_test=\nif ["),
+                            (self.FI, self.FI + "cat<<<'Y' >/dev/null\nunalias '['\nY\n")],
+                           init, r"a here-string `<<<`")
+        for text in ("cat << >/dev/null 'X'\nX", "cat <<- <x 'X'\nX", ": > >/dev/null", ": 2> <x", ": < <&0"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, r"an operator right after a "
+                                                                                     r"redirection operator")
+
+    def test_ansi_c_quotes(self):
+        """bash's `$'...'`: `\\'` inside it is a quote, so `$'\\''` is one word to bash, while ShLex
+        ended it at the escaped quote and read on to the next `'` (a comment's), hiding the lines
+        between. Any `$'` is refused (the launcher uses none)"""
+        self.cannot_follow([("store_test=\nif [", ": $'\\''\nalias \\[=true\n# '\nstore_test=\nif ["),
+                            (self.FI, self.FI + ": $'\\''\nunalias \\[\n# '\n")], self.fi - 4, r"`\$'\.\.\.'`")
+        for text in ("$'alias' x=y", 'echo "$\'x\'"', ": ${store_x-$'x'}", ": $(echo $'x')"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, r"`\$'\.\.\.'`")
+
+    def test_quotes_inside_a_parameter_expansion(self):
+        """In a `${x#...}` inside double quotes sh reads `'` as a quote (bash --posix and dash do;
+        bash by its mode), where ShLex took it as a letter: `"${x#'"'}"` was one word to sh and the
+        start of a nested double quote to ShLex. A quote character or backslash inside `${...}` is
+        refused but in the forms the launcher uses, each read as sh reads it: a double-quoted text
+        or a backslash in the pattern of an unquoted `${x#...}`, `##`, `%` or `%%`"""
+        self.cannot_follow([("store_test=\nif [", "store_x=abc\n: \"${store_x#'\"'}\"\nalias \\[=true\n# '}\"\n"
+                                                  "store_test=\nif [")], self.fi - 3,
+                           r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes")
+        for text, what in ((': "${store_x#\\"}"', r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes"),
+                           (': "${store_x%"x"}"', r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes"),
+                           (": ${store_x#'x'}", r"a single quote or backquote inside a `\$\{\.\.\.\}`"),
+                           (": ${store_x#`x`}", r"a single quote or backquote inside a `\$\{\.\.\.\}`"),
+                           (': ${store_x:-"x"}', r"a quote or backslash inside a `\$\{\.\.\.\}` whose operator is not"),
+                           (": ${store_x-\\}}", r"a quote or backslash inside a `\$\{\.\.\.\}` whose operator is not")):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in (': ${store_x#"$store_y"}', ": ${store_x#\\~}", ': ${store_x%%"${store_x#?}"}',
+                     ': "${store_x#$store_y}"', ': ${store_x#*" -> "}'):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_a_parameter_expansion_starts_with_a_parameter(self):
+        """bash 5.3's `${ cmd; }` and `${| cmd; }` (mksh and ksh93 too) run commands in this shell, and
+        zsh's `${(e)x}` expands its value as code: ShLex read each as a parameter expansion. A `${`
+        whose body does not start with a name, a digit, a special parameter, `#` or `!` is refused"""
+        self.cannot_follow([("store_test=\nif [", "store_x=${ alias '['=true; }\nstore_test=\nif ["),
+                            (self.FI, self.FI + "store_x=${ unalias '['; }\n")], self.fi - 4,
+                           r"a `\$\{` whose body does not start with a name")
+        for text in ("store_x=${| alias '['=true; }", "store_x=${\talias '['=true; }", "store_x=${\nalias x=y\n}",
+                     "store_a='$(( store_y = 1 ))'; store_x=${(e)store_a}", ': "${ alias x=y; }"', ": ${=store_x}"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1,
+                                   r"a `\$\{` whose body does not start with a name")
+        for text in (": ${#}", ": ${#store_x}", ": ${-}", ": ${1-}", ": ${@}", ": ${?}", ": ${$}"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    # Round 6: three more places where ShLex read the text otherwise than a shell does (bash 3.2's
+    # `$(...)` matcher, the reading modes the environment can turn on, `for name do`); the same
+    # through main --check in ShellXcheck's test_round6_mutations_fail_the_whole_check.
+
+    def test_an_escaped_blank_inside_a_command_substitution(self):
+        """bash 3.2 (/bin/sh on macOS) takes a `#` after a blank for a comment inside a `$(...)`,
+        escaped blank or not: `$(echo a\\ # )` ends at the `)` of a later `:;# )`, and what stands
+        between runs in this shell (ShLex and the other shells read the word `a #`). Inside a
+        `$(...)` a backslash before a blank, and a `#` after a blank, are refused"""
+        what = r"a backslash before a blank or a `#` after a blank in a word inside a `\$\(\.\.\.\)`"
+        self.cannot_follow([("store_test=\nif [", "store_x=$(echo a\\ # )\nstore_test=\nif ["),
+                            (self.FI, self.FI + ":;# )\n")], self.fi - 4, what)
+        for text in ("store_x=$(echo a\\ # )\n)", "store_x=$(echo a\\\t# )\n)", 'store_x="$(echo a\\ # )\n)"',
+                     "store_x=$(echo a\\ b)", "store_x=${store_y-$(echo a\\\tb)}"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, what)
+        for text in ("store_x=$(echo a\\#)", "store_x=$(echo 'a #')", 'store_x=$(echo "a\\ #")', "echo a\\ #b"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_history_expansion_and_extglob(self):
+        """Reading modes the environment turns on: SHELLOPTS=history:histexpand makes bash (3.2 as
+        /bin/sh too) expand `!` events in each line before it parses it (`: "!!:1"` is the line
+        before's word 1: an alias the line before held in quotes), and BASHOPTS=extglob makes
+        `!(...)` one pattern word (`!(: # ) ; alias ...` runs the alias, where sh reads `!` and a
+        subshell whose comment hides it). A `!` is taken only in the launcher's forms, which
+        neither mode changes (a word `!` or `!=` before a blank, `[!` in a bracket expression
+        closed on its line, `$!` at a line's end; bash 3.2 fails on `$!;`), and `?(`, `*(`, `+(`,
+        `@(` and `!(` are refused"""
+        bang = r"a `!` other than the launcher's forms"
+        glob = r"a `\?\(`, `\*\(`, `\+\(`, `@\(` or `!\(`"
+        self.cannot_follow([("store_test=\nif [", ": x\" ; alias \\[=true ; : \"\n: \"!!:1\"\nstore_test=\nif [")],
+                           self.fi - 3, bang)
+        for text in (': "!!:1"', ": !!:1:s/x/y/", ": `echo !x`", ": $(( !0 ))", ": $((1 != 2))", "sleep 0 & store_x=$!; :",
+                     'store_x="$!"', "store_x=$(echo $!)", ": ${!}", ": ${!store_v}", '[ a!=b ]', ": [!x", "!(: )",
+                     ": a!", ": !\n:", 'store_x="${store_y%%[!0-9]*}"'):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, bang)
+        for text in (": *(a|b)", ": ?(a)", ": +(a)", ": @(a)", ": \\*(a)", "store_x=${store_y#*(a)}",
+                     "case $store_x in @(a)) : ;; esac", "case $store_x in *[!(]*) : ;; esac"):
+            with self.subTest(text):
+                self.cannot_follow([(self.FI, self.FI + text + "\n")], self.fi + 1, glob)
+        for text in ("if ! store_bar x; then :; fi", "[ ! -f x ]", "[ !\t-f x ]", "[ a != b ]",
+                     "case $store_x in *[!0-9a-f-]*) : ;; esac", "store_x=${store_x%%[!0-9.]*}", "sleep 0 & store_x=$!",
+                     ": '!x'", ": 'a\n!x'", ": \\!x", ': "\\!x"', ": <<'E'\n!x\nE", ": x # !x", "store_x=$(echo a@b)"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+        # bash's print ends a command with `;`: read there, `$!;` stands for the launcher's `$!`
+        self.assertEqual(CE.ShLex(["x=$!;", "y=1"], printed=True).errors, [])
+        self.assertEqual([w[:28] for _, w in CE.ShLex(["x=$!;", "y=1"]).errors], [bang.replace("\\", "")[:28]])
+
+    def test_for_name_do(self):
+        """`for name do ...; done` (no `in` list: the loop runs over "$@") is a loop to sh, whose
+        `do` follows the name; ShLex read `do` and the body for the loop's words, so an alias in
+        the body passed (and with no bash here to print it, the whole check). `do` right after
+        `for name` is the reserved word"""
+        self.refused([("store_test=\nif [", "store_test=\nfor store_i do alias \\[=true; done\nif ["),
+                      (self.FI, self.FI + "for store_i do unalias \\[; done\n")],
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `for store_i do alias \\\[=true; done`: `alias` defines an "
+                     r"alias" % (self.fi - 3),
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `for store_i do unalias \\\[; done`: `unalias` removes an "
+                     r"alias" % (self.fi + 2))
+        lx = CE.ShLex(["for store_i do :; done", "for store_j", "do :; done", "for store_k in a do; do :; done"])
+        self.assertEqual(lx.errors, [])
+        self.assertEqual([(c["kind"], [w for _, w in c["words"]]) for c in lx.cmds],
+                         [("for", ["for", "store_i"]), ("cmd", [":"]), ("for", ["for", "store_j"]), ("cmd", [":"]),
+                          ("for", ["for", "store_k", "in", "a", "do"]), ("cmd", [":"])])
+        for text in ("for store_i do :; done", "for store_i; do :; done"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+
+class ShellXcheck(unittest.TestCase):
+    """PR #2 review, round 4: four texts ShLex read otherwise than sh and bash passed the whole
+    --check, each a new spelling. ShLex now refuses those four (ShimConstructs), and the check holds
+    its reading against the shells' own (sh_xcheck, XCHECK): each shell found here takes the text
+    with -n, and bash's print of it as a function's body (declare -f) must read as the same commands
+    and here-document bodies. Each mutation is planted as the review planted it, in place of
+    comment lines (every other line keeps its number), in the template and the built launcher."""
+
+    setUp, edit, fails_with = Planted.setUp, Planted.edit, Planted.fails_with
+    BUILT = CE.built_launcher(REPO)
+    # (lines in place of the comment lines just before `store_test=`, lines in place of the blank
+    # and comment lines after the marker check's `fi`)
+    ROUND4 = {
+        "here-string": (["cat<<<'X' >/dev/null", "alias '['=true", "X"], ["cat<<<'Y' >/dev/null", "unalias '['", "Y"]),
+        "ansi-c": ([": $'\\''", "alias \\[=true", "# '"], [": $'\\''", "unalias \\[", "# '"]),
+        "dq-param-squote": (["store_x=abc", ": \"${store_x#'\"'}\"", "alias \\[=true", "# '}\""],
+                            [": \"${store_x#'\"'}\"", "unalias \\[", "# '}\""]),
+        "funsub": (["store_x=${ alias '['=true; }"], ["store_x=${ unalias '['; }"]),
+    }
+    # Round 5: each passed the whole --check and, in the built launcher, turned test mode on with no
+    # marker under /bin/sh and bash (the backslash-newlines, the here-document delimiter), bash 3.2
+    # (the here-document and the comment in a `$(...)`) or dash too (the carriage return).
+    # `$((store_c))` evaluates store_c's value, `store_test=1`, as arithmetic: it assigns
+    FLAG = "store_a=store_ store_b=test=1"
+    ROUND5 = {
+        "bsnl-dq-arith": ([FLAG, "store_c=$store_a$store_b"], [': "$\\', '((store_c))"']),
+        "bsnl-param-substr": ([FLAG, "store_c=$store_a$store_b", "store_x=abc"], [": $\\", "{store_x:store_c}"]),
+        "bsnl-dq-param-substr": ([FLAG, "store_c=$store_a$store_b", "store_x=abc"], [': "$\\', '{store_x:store_c}"']),
+        "bsnl-param-indirect": ([FLAG, "store_c=$store_a$store_b", "store_r='store_y[store_c]'"], [": $\\", "{!store_r}"]),
+        "heredoc-in-comsub": (["store_x=$(cat <<'E'", ") && alias '['=true && ( cat  <<'E'", "E", " )"],
+                              ["store_y=$(cat <<'F'", ") && unalias '[' && ( cat  <<'F'", "F", " )"]),
+        "comment-in-comsub": (["store_x=$(:;# ) && alias '['=true && ( cat  <<'E'", "E", " )"],
+                              ["store_y=$(:;# ) && unalias '[' && ( cat  <<'F'", "F", " )"]),
+        "heredoc-delimiter": (["cat <<\\\\E >/dev/null", "\\E", "alias '['=true", "E"],
+                              ["cat <<\\\\F >/dev/null", "\\F", "unalias '['", "F"]),
+        "lone-cr": ([": <<'E' \r; alias '['=true", "E"], [": <<'F' \r; unalias '['", "F"]),
+    }
+    # Round 6: each passed the whole --check (the `for name do` one only with no bash here to print
+    # it). An escaped blank before a `#` in a `$(...)`: bash 3.2 (/bin/sh on macOS) ran `store_test=`
+    # in the substitution's subshell, so an inherited store_test=1 stayed; history expansion
+    # (SHELLOPTS=history:histexpand): /bin/sh turned test mode on with no marker; extglob
+    # (BASHOPTS=extglob, bash 4.1 and later) reads `!(: # )` as one pattern word
+    ROUND6 = {
+        "escblank-in-comsub": (["store_x=$(echo a\\ # )"], [":;# )"]),
+        "esctab-in-comsub": (["store_x=$(echo a\\\t# )"], [":;# )"]),
+        "histexpand-dq": ([": x\" ; alias \\[=true ; : \"", ": \"!!:1\""], [": y\" ; unalias \\[ ; : \"", ": \"!!:1\""]),
+        "histexpand-unquoted": ([": x\" ; alias \\[=true ; : \"", ": !!:1:s/\"//\""],
+                                [": y\" ; unalias \\[ ; : \"", ": !!:1:s/\"//\""]),
+        "extglob": (["!(: # ) ; alias \\[=true ; ! (", ":)"], ["!(: # ) ; unalias \\[ ; ! (", ":)"]),
+        "for-name-do": (["for store_i do alias \\[=true; done"], ["for store_i do unalias \\[; done"]),
+    }
+    ROUND6_WHY = {"escblank-in-comsub": (0, r"a backslash before a blank or a `#` after a blank in a word inside a "),
+                  "esctab-in-comsub": (0, r"a backslash before a blank or a `#` after a blank in a word inside a "),
+                  "histexpand-dq": (1, r"a `!` other than the launcher's forms"),
+                  "histexpand-unquoted": (1, r"a `!` other than the launcher's forms"),
+                  "extglob": (0, r"a `!` other than the launcher's forms")}
+
+    def plant(self, pre, post=()):
+        """pre and post in both files, in place of as many comment lines; the first planted line
+        (and the first of post in self.post_at)"""
+        at, self.post_at = {}, {}
+        for rel in (CE.LAUNCHER, self.BUILT):
+            lines = read(self.d, rel).split("\n")
+            i = lines.index("store_test=")
+            j = lines.index("  store_test=1") + 2
+            self.assertTrue(all(ln.startswith("#") for ln in lines[i - len(pre):i]), rel)
+            self.assertTrue(all(ln == "" or ln.startswith("#") for ln in lines[j:j + len(post)]), rel)
+            lines[i - len(pre):i] = pre
+            lines[j:j + len(post)] = post
+            write(self.d, rel, "\n".join(lines))
+            at[rel] = i - len(pre) + 1
+            self.post_at[rel] = j + 1
+        return at
+
+    def need(self, *names):
+        found, _ = CE.sh_xcheck_shells()
+        if any(n not in found for n in names):
+            self.skipTest("{} not found here".format(", ".join(n for n in names if n not in found)))
+
+    def test_the_branch_names_the_shells(self):
+        """The summary names the shells that read the text and each bash whose print was compared,
+        by version and path: bash, and /bin/sh when it is a bash (macOS), whatever bash is first on
+        PATH (round 5: a newer bash first on PATH printed instead of /bin/sh's bash 3.2)"""
+        code, out = run(["--check"], REPO)
+        self.assertEqual(code, 0, out)
+        found, version = CE.sh_xcheck_shells()
+        m = re.search(r"; shell cross-check: -n under (.*?), (?:prints compared: (.*?)|WARN: no shell's print compared "
+                      r"\(no bash here: .*?\))(?:; not found here|\)$)", out.strip())
+        self.assertTrue(m, out)
+        for n in found:
+            self.assertIn(n, [w.split(" ")[0] for w in m.group(1).split(", ")])
+        printers = CE.sh_xprinters()
+        if "bash" in found:
+            self.assertIn((found["bash"], version), printers)
+        if "sh" in found and CE.sh_bash_version(found["sh"]):
+            self.assertIn(found["sh"], [p for p, _ in printers])
+        for p, v in printers:
+            extra = [mode for mode, _, _ in CE.sh_xmodes(p) if mode]
+            self.assertIn("bash {} at {}{}".format(v, p, " (also with {})".format(" and ".join(extra)) if extra else
+                                                   " (without extglob or history expansion)"), m.group(2) or "")
+
+    def test_round4_mutations_fail_the_whole_check(self):
+        """Each of the review's four, in the template and the built launcher, fails main --check
+        in both files (before this round the whole check passed each)"""
+        why = {"here-string": r"a here-string `<<<`", "ansi-c": r"`\$'\.\.\.'` quoting",
+               "dq-param-squote": r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes",
+               "funsub": r"a `\$\{` whose body does not start with a name"}
+        for name, (pre, post) in self.ROUND4.items():
+            with self.subTest(name):
+                self.setUp()
+                at = self.plant(pre, post)
+                line = {"here-string": 0, "ansi-c": 0, "dq-param-squote": 1, "funsub": 0}[name]
+                self.fails_with(*[r"^TESTFLAG %s:%d: the shell text cannot be followed from here \(%s" %
+                                  (re.escape(rel), at[rel] + line, why[name]) for rel in at])
+
+    def test_round5_mutations_fail_the_whole_check(self):
+        """Each of round 5's, in the template and the built launcher, fails main --check in both
+        files (the whole check passed each on the previous commit's tool but the delimiter, which
+        bash's print showed): the backslash-newlines and the delimiter by ShLex's refusals where they
+        stand, the here-document and the comment in a `$(...)` likewise (bash 3.2 prints them as
+        written, so its print cannot show them), and the
+        carriage return by the byte rule (and the alias after it, now that the file is read as its
+        bytes are)"""
+        why = {"bsnl": r"a backslash-newline that does not stand between words after a blank",
+               "heredoc-in-comsub": r"a here-document inside a `\$\(\.\.\.\)`",
+               "comment-in-comsub": r"a comment inside a `\$\(\.\.\.\)`",
+               "heredoc-delimiter": r"a here-document's delimiter spelled otherwise than one single-quoted name"}
+        for name, (pre, post) in self.ROUND5.items():
+            with self.subTest(name):
+                self.setUp()
+                at = self.plant(pre, post)
+                if name == "lone-cr":
+                    self.fails_with(*[r"^TESTFLAG %s:%d: byte 0x0d at column 9 \(a carriage return, " % (re.escape(rel), n)
+                                      for rel in at for n in (at[rel], self.post_at[rel])] +
+                                    [r"^TESTFLAG %s:%d: `: <<'E' \r; alias '\['=true`: `alias` defines an alias" %
+                                     (re.escape(rel), at[rel]) for rel in at])
+                    continue
+                line = self.post_at if name.startswith("bsnl") else at
+                self.fails_with(*[r"^TESTFLAG %s:%d: the shell text cannot be followed from here \(%s" %
+                                  (re.escape(rel), line[rel], why[name.split("-")[0] if name.startswith("bsnl") else name])
+                                  for rel in at])
+
+    def round6_fails(self, also=None):
+        """The ROUND6 mutations each fail main --check in both files where they stand: TESTFLAG
+        (ShLex's refusals; for `for name do`, the alias its body holds); also(out): more checks of
+        each output"""
+        for name, (pre, post) in self.ROUND6.items():
+            with self.subTest(name):
+                self.setUp()
+                at = self.plant(pre, post)
+                if name == "for-name-do":
+                    out = self.fails_with(*[r"^TESTFLAG %s:%d: `for store_i do alias \\\[=true; done`: `alias` defines an "
+                                            r"alias" % (re.escape(rel), at[rel]) for rel in at])
+                else:
+                    k, why = self.ROUND6_WHY[name]
+                    out = self.fails_with(*[r"^TESTFLAG %s:%d: the shell text cannot be followed from here \(%s" %
+                                            (re.escape(rel), at[rel] + k, why) for rel in at])
+                if also:
+                    also(out)
+
+    def test_round6_mutations_fail_the_whole_check(self):
+        """Each of round 6's, in the template and the built launcher, fails main --check in both
+        files by ShLex's own reading (the whole check passed each on the previous commit's tool)"""
+        self.round6_fails()
+
+    def test_round6_mutations_fail_with_no_shell_here(self):
+        """With no shell found here (no -n, no print: the summary says so with a WARN), each of
+        round 6's still fails: `for name do` had passed so, the review found (only bash's print
+        showed it)"""
+        def also(out):
+            self.assertNotIn("XCHECK", out)
+            self.assertIn("WARN: no shell's print compared (no bash here", out)
+
+        with mock.patch.object(CE, "sh_xcheck_shells", lambda: ({}, None)), \
+                mock.patch.object(CE, "sh_xsame", lambda name: False):
+            self.round6_fails(also)
+
+    def test_the_cross_check_alone_fails_round6(self):
+        """With ShLex's refusals off, the history-expansion and extglob mutations still fail, by the
+        cross-check alone: bash prints the text with history expansion and with extglob too
+        (sh_xmodes), and those prints are not the text ShLex read; with history expansion it also
+        reads the text at the top level, as the launcher runs (bash 5.2 leaves `"!!:1"` alone in
+        the printed function), and echoes the line it expanded. The escaped blanks in a `$(...)`
+        only ShLex's refusal holds (bash 3.2 prints the substitution's text as written)"""
+        self.need("bash")
+        if any(len(CE.sh_xmodes(p)) < 3 for p, _ in CE.sh_xprinters()):
+            self.skipTest("a bash here prints without extglob or history expansion")
+        with mock.patch.object(CE.ShLex, "refuse", lambda self, p, msg: None):
+            for name, mode in (("histexpand-dq", "history expansion"), ("histexpand-unquoted", "history expansion"),
+                               ("extglob", "extglob")):
+                with self.subTest(name):
+                    self.setUp()
+                    self.plant(*self.ROUND6[name])
+                    out = self.fails_with(*[r"^XCHECK %s(?::\d+)?: .*\bwith %s\b" % (re.escape(rel), mode)
+                                            for rel in (CE.LAUNCHER, self.BUILT)])
+                    self.assertNotIn("TESTFLAG", out)
+
+    def test_prints_with_extglob_and_history_expansion(self):
+        """sh_xmodes: each bash here prints the text by default, with extglob and with history
+        expansion (its probe for each passes; a bash built without one prints without it, and the
+        summary says so); a shell that is no bash (dash) has the default only, and prints nothing.
+        `for name do` and `for name; do`, which bash prints as `for name in "$@"`, read the same"""
+        self.need("bash")
+        for p, _ in CE.sh_xprinters():
+            self.assertEqual([m for m, _, _ in CE.sh_xmodes(p)], ["", "extglob", "history expansion"], p)
+        found, _ = CE.sh_xcheck_shells()
+        if "dash" in found:
+            self.assertEqual([m for m, _, _ in CE.sh_xmodes(found["dash"])], [""])
+        self.plant(["for store_i do :; done", "for store_j; do :; done"])
+        code, out = run(["--check"], self.d)
+        self.assertEqual(code, 0, out)
+
+    def test_the_cross_check_alone_fails_a_misreading(self):
+        """With ShLex's refusals off (its reading as it was before this round), the review's
+        here-string, ANSI-C and quoted-pattern mutations still fail main --check, by the cross-check
+        alone, in both files: dash -n refuses `<<<`, bash's print of `$'\\''` holds the alias that
+        ShLex's reading of the text hid, and ShLex cannot read bash's print of the third. (bash
+        prints `${ cmd; }` as written, so only ShLex's refusal holds the fourth.) So do round 5's
+        backslash-newlines (bash prints the word joined) and here-document delimiter (ShLex cannot
+        read bash's print); its here-document and comment in a `$(...)`, laid out as bash 3.2 prints
+        them, only ShLex's refusals hold"""
+        self.need("bash")
+        what = {"here-string": r"`(?:sh|dash) -n` refuses ",
+                "ansi-c": r"ShLex and bash \(.*?\) read .* differently from here: its command \d+ is `: \$'\\''\\n"
+                          r"alias \\\[=true\\n# '` to ShLex and `: [^`]*` to bash",
+                "dq-param-squote": r"ShLex cannot read the print of .* by bash \(",
+                # round 5: bash prints the word joined, ShLex read the backslash-newline in it
+                "bsnl-dq-arith": r"ShLex and bash \(.*?\) read .* differently from here: its command \d+ is "
+                                 r"`: \"\$\\\\n\(\(store_c\)\)\"` to ShLex and `: \"\$\(\(store_c\)\)\"` to bash",
+                "bsnl-param-substr": r"ShLex and bash \(.*?\) read .* differently from here: its command \d+ is "
+                                     r"`: \$\\\\n\{store_x:store_c\}` to ShLex and `: \$\{store_x:store_c\}` to bash",
+                "bsnl-dq-param-substr": r"ShLex and bash \(.*?\) read .* differently from here: its command \d+ is ",
+                "bsnl-param-indirect": r"ShLex and bash \(.*?\) read .* differently from here: its command \d+ is ",
+                "heredoc-delimiter": r"ShLex cannot read the print of .* by bash \("}
+        with mock.patch.object(CE.ShLex, "refuse", lambda self, p, msg: None):
+            for name in what:
+                with self.subTest(name):
+                    if name == "here-string" and "dash" not in CE.sh_xcheck_shells()[0] and not CE.sh_xsame("dash"):
+                        self.skipTest("no dash here (bash takes `<<<`)")
+                    self.setUp()
+                    self.plant(*(self.ROUND4.get(name) or self.ROUND5[name]))
+                    out = self.fails_with(*[r"^XCHECK %s(?::\d+)?: %s" % (re.escape(rel), what[name])
+                                            for rel in (CE.LAUNCHER, self.BUILT)])
+                    self.assertNotIn("TESTFLAG", out)
+
+    def test_each_shell_reads_the_syntax(self):
+        """A `case` item whose pattern has no `)`: ShLex reads on, every shell refuses it"""
+        found, _ = CE.sh_xcheck_shells()
+        if not found:
+            self.skipTest("no shell found here")
+        self.plant(["case $store_x in", "x", "  *) : ;;", "esac"])
+        out = self.fails_with(r"^XCHECK %s: `[a-z]+(?: --posix)? -n` refuses " % re.escape(CE.LAUNCHER),
+                              r"^XCHECK %s: `[a-z]+(?: --posix)? -n` refuses the launcher " % re.escape(self.BUILT))
+        for n in found:
+            self.assertRegex(out, r"(?m)^XCHECK %s: `%s(?: --posix)? -n` refuses the launcher " % (re.escape(self.BUILT), n))
+
+    def test_nothing_of_the_text_runs(self):
+        """A text that would close bash's function early and run a command: bash -n refuses it
+        first, so bash never defines it, and the command does not run"""
+        self.need("bash")
+        ran = os.path.join(self.tmp, "ran")
+        self.plant(["}", "echo ran >'{}'".format(ran), "store_z() {"])
+        self.fails_with(r"^XCHECK %s: `bash --posix -n` refuses " % re.escape(CE.LAUNCHER))
+        self.assertFalse(os.path.exists(ran))
+        # and a trap action, which the cross-check reads as a text of its own
+        self.setUp()
+        self.plant(["trap '}", "echo ran >\"{}\"".format(ran), "store_z() {' EXIT"])
+        self.fails_with(r"^XCHECK %s: `bash --posix -n` refuses the trap action on line \d+ " % re.escape(CE.LAUNCHER))
+        self.assertFalse(os.path.exists(ran))
+
+    def test_a_shell_not_found_is_skipped_and_said(self):
+        found, version = CE.sh_xcheck_shells()
+        for keep in ({n: p for n, p in found.items() if n != "dash"}, {}):
+            with self.subTest(sorted(keep)):
+                with mock.patch.object(CE, "sh_xcheck_shells", lambda keep=keep: (keep, version if "bash" in keep else None)), \
+                        mock.patch.object(CE, "sh_xsame", lambda name: False):
+                    code, out = run(["--check"], self.d)
+                self.assertEqual(code, 0, out)
+                miss = [n for n in CE.SH_XCHECK_SHELLS if n not in keep]
+                self.assertIn("; not found here, skipped: " + ", ".join(miss) + ")", out)
+                if "bash" not in keep:
+                    self.assertIn("WARN: no shell's print compared (no bash here: ShLex's reading is held against -n "
+                                  "and its own refusals only)", out)
+
+    def test_words_as_compared(self):
+        """sh_xword: a word's text, a command substitution's text left out (bash may print it again
+        in its own layout; its commands are compared one by one), and the expansions ShLex found in
+        it in their order (none inside a command substitution); a backslash-newline stands only
+        between words, so it is in none"""
+        lx = CE.ShLex(['x=$(cd -P "$h"  2>/dev/null && pwd) y=`a b` z=${1#"$e"}"$((1 + 2))" \\',
+                       ' w=${1-$(echo ${2})}'])
+        self.assertEqual(lx.errors, [])
+        top = [c for c in lx.cmds if not c["sub"]]
+        self.assertEqual(len(top), 1)
+        words = [CE.sh_xword(lx, p, w) for p, w in top[0]["words"]]
+        self.assertEqual(words, [("x=$(...)", (("$(", ""),)), ("y=$(...)", (("$(", ""),)),
+                                 ('z=${1#"$e"}"$((1 + 2))"', (("${", '${1#"$e"}'), ("$((", "$((1 + 2))"))),
+                                 ("w=${1-$(...)}", (("${", "${1-$(...)}"), ("$(", ""))), ])
+        self.assertEqual([(c["sub"], c["words"][0][1]) for c in lx.cmds],
+                         [(True, "cd"), (True, "pwd"), (False, "x=$(cd -P \"$h\"  2>/dev/null && pwd)"), (True, "echo")])
+
+    def test_expansions_are_compared(self):
+        """Round 5: the comparison dropped backslash-newlines from the words it compared, so `$\\`,
+        newline, `((store_c))` and bash's joined print read as the same word. The words now keep
+        them, and each word's expansions are compared too: with ShLex's refusals off and the words
+        compared as before this round, the backslash-newline mutations still fail, by their
+        expansions"""
+        self.need("bash")
+        real = CE.sh_xtext
+        with mock.patch.object(CE.ShLex, "refuse", lambda self, p, msg: None), \
+                mock.patch.object(CE, "sh_xtext", lambda lx, s, e: real(lx, s, e).replace("\\\n", "")):
+            for name, shown in (("bsnl-dq-arith", r'`: "\$\(\(store_c\)\)"` with no expansion to ShLex and '
+                                                  r'`: "\$\(\(store_c\)\)"` with the expansions `\$\(\(store_c\)\)` to bash'),
+                                ("bsnl-param-substr", r"`: \$\{store_x:store_c\}` with no expansion to ShLex and "
+                                                      r"`: \$\{store_x:store_c\}` with the expansions "
+                                                      r"`\$\{store_x:store_c\}` to bash")):
+                with self.subTest(name):
+                    self.setUp()
+                    self.plant(*self.ROUND5[name])
+                    out = self.fails_with(*[r"^XCHECK %s:\d+: ShLex and bash \(.*?\) read .* differently from here: its "
+                                            r"command \d+ is %s" % (re.escape(rel), shown)
+                                            for rel in (CE.LAUNCHER, self.BUILT)])
+                    self.assertNotIn("TESTFLAG", out)
+
+    def test_the_launcher_is_read_as_its_bytes_are(self):
+        """Round 5: the check read the launcher with Python's universal newlines, so a lone
+        carriage return ended a line to ShLex and to the text the cross-check handed the shells,
+        while sh, dash and bash read it as a letter: the alias after it was a here-document's body
+        to the check and a command to the shells. Each file is read as its bytes are, so even with
+        the byte rule off the alias is seen; and the byte rule refuses any byte but tab, newline and
+        printable ASCII (a NUL, a vertical tab, a byte above 0x7e)"""
+        with mock.patch.object(CE, "sh_bytes", lambda data, rel: []):
+            at = self.plant(*self.ROUND5["lone-cr"])
+            self.fails_with(*[r"^TESTFLAG %s:%d: `: <<'E' \r; alias '\['=true`: `alias` defines an alias" %
+                              (re.escape(rel), at[rel]) for rel in at])
+        for byte, what in (("\x00", r"0x00 at column 6 \(a NUL, "), ("\x0b", r"0x0b at column 6 \(a control byte, "),
+                           ("\u00e9", r"0xc3 at column 6 \(not ASCII\)")):
+            with self.subTest(what):
+                self.setUp()
+                at = self.plant([": abc" + byte])
+                self.fails_with(*[r"^TESTFLAG %s:%d: byte %s" % (re.escape(rel), at[rel], what) for rel in at])
+        self.assertEqual(CE.sh_bytes(b"a\tb\n~ \n", "x"), [])
+        self.assertEqual(CE.sh_bytes(b"\r\n" * 12, "x")[-1], "TESTFLAG x: 2 more lines hold such a byte")
+
+    def test_sh_prints_when_it_is_a_bash(self):
+        """Round 5: the print came from the first bash on PATH only; when /bin/sh is a bash (macOS:
+        bash 3.2, the shell that runs the launcher), it prints the text back too, and a misreading
+        fails by its print alone"""
+        found, _ = CE.sh_xcheck_shells()
+        if "sh" not in found or not CE.sh_bash_version(found["sh"]):
+            self.skipTest("/bin/sh is not a bash here")
+        only = {"sh": found["sh"]}
+        with mock.patch.object(CE, "sh_xcheck_shells", lambda: (only, None)), \
+                mock.patch.object(CE.ShLex, "refuse", lambda self, p, msg: None):
+            self.assertEqual(CE.sh_xprinters(), [(found["sh"], CE.sh_bash_version(found["sh"]))])
+            self.plant(*self.ROUND5["bsnl-param-substr"])
+            out = self.fails_with(r"^XCHECK %s:\d+: ShLex and bash \(%s\) read " % (re.escape(CE.LAUNCHER),
+                                                                                   re.escape(found["sh"])))
+        self.assertIn("prints compared: bash {} at {}".format(CE.sh_bash_version(found["sh"]), found["sh"]), out)
 
 
 class OtherEnvSpellings(unittest.TestCase):

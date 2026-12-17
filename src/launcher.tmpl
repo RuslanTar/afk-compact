@@ -1,16 +1,15 @@
 #!/bin/sh
 # {{plugin}}-store: launcher for the plugin helper (POSIX sh; dash, ash,
 # bash 3.2 and Git Bash). It picks the helper for this call and runs it:
-# - Perl: helper/main.pl, the default and the fallback, with no version check
-#   of its own: main.pl's first lines refuse a perl older than 5.28, and for a
-#   hook they run this file again as `--fallback-hook hook <Event>`, stdin unread;
-# - native: the file scripts/native/MANIFEST names for this platform, only for
-#   the subcommands in the routing table below (empty: Perl runs every call).
-# Without perl or a readable main.pl, from a --fallback-hook call, or for a
-# hook whose perl cannot start or ends on a signal, the Perl branch takes the
-# fallback path: a hook prints nothing and exits 0 after one content-free row
-# (none under a root the helper would refuse); `cache --bar` prints nothing
-# and exits 0; any other command refuses.
+# - Perl: helper/main.pl, the default and the fallback, with no version check of its own:
+#   main.pl's first lines refuse a perl older than 5.28, and for a hook they run this file
+#   again as `--fallback-hook hook <Event>`, stdin unread;
+# - native: the file scripts/native/MANIFEST names for this platform, only for the
+#   subcommands in the routing table below (empty: Perl runs every call).
+# Without perl or a readable main.pl, from a --fallback-hook call, or for a hook whose perl
+# cannot start or ends on a signal, the Perl branch takes the fallback path: a hook prints
+# nothing and exits 0 after one content-free row (none under a root the helper would refuse);
+# `cache --bar` prints nothing and exits 0; any other command refuses.
 #
 # Switches (environment):
 #   STORE_HELPER=perl     Perl for every call (debugging and rollback)
@@ -36,13 +35,15 @@
 #                         recorder (src/recorder.pl has the rules)
 # @test-build-end
 
+# Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
+set +x
 # 0.1.20 off-switch cost: with the rulings pages off through Claude Code's plugin option
 # (CLAUDE_PLUGIN_OPTION_RULINGS_PAGES set to one of its false words: 0, false, no or off in any
 # case; tests/fixtures/settings/rulings-pages-values.json, the one table the helper and the mod
 # read too), the rulings commands `hook UserPromptSubmit`
 # and `hook SessionStart --page N` end here, their payload read, before perl starts: the setting off
 # costs one shell per prompt, no helper. Off in settings.json alone, or at its default (false since
-# verdict 8 §9: experimental) with no option given, the helper ends them itself.
+# verdict 8 section 9: experimental) with no option given, the helper ends them itself.
 if [ "${1-}" = hook ]; then
   case ${2-}:${3-} in
     UserPromptSubmit:* | SessionStart:--page)
@@ -53,10 +54,9 @@ if [ "${1-}" = hook ]; then
   esac
 fi
 
-# GEN by tools/build from src/native/routing.json: the subcommands the native
-# helper runs (`sub`, or `sub+--flag`: only with that flag among the
-# arguments), and whether Windows routes to it at all (1: yes; all or nothing
-# per machine, never per subcommand).
+# GEN by tools/build from src/native/routing.json: the subcommands the native helper runs (`sub`,
+# or `sub+--flag`: only with that flag among the arguments), and whether Windows routes to it at
+# all (1: yes; all or nothing per machine, never per subcommand).
 store_native='{{native_subs}}'
 store_windows_routed={{windows_routed}}
 
@@ -93,13 +93,13 @@ case $self in
 esac
 root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 
-# Test mode (store_test=1): STORE_TEST_MODE=1 and a test stage, a plugin root that
-# holds the marker .store-test-stage, a regular file (not a link) owned by this
-# user, as helper/lib/testgate.pm reads it. Only the test stagers write it into
-# their copies; the plugin as built, released and installed never holds it. So an
-# environment prefix alone turns no launcher switch on (STORE_HELPER=native,
-# STORE_NATIVE_SUBS, STORE_TEST_UNAME, STORE_RECORD_NOTE and the recorder's), as it
-# turns no helper switch on. A shell whose test lacks -O reads no test stage.
+# Test mode (store_test=1): STORE_TEST_MODE=1 and a plugin root that holds the marker
+# .store-test-stage, a regular file (not a link) owned by this user, as helper/lib/testgate.pm
+# reads it; only the test stagers write it, and no plugin as built, released or installed holds
+# it. So an environment prefix alone turns no launcher switch on (nor a helper one); a shell whose
+# test lacks -O reads no test stage. Out of scope, as PATH is: an environment that runs code in
+# this shell (PS4 under imported xtrace, BASH_ENV; BASH_FUNC_* runs in place of what it names),
+# it can already set PATH; `set +x` closes PS4 after it, not its expansion for `set +x` itself.
 store_test=
 if [ "${STORE_TEST_MODE-}" = 1 ] && [ -f "$root/.store-test-stage" ] &&
   [ ! -h "$root/.store-test-stage" ] && [ -O "$root/.store-test-stage" ] 2>/dev/null; then
