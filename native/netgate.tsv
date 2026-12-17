@@ -97,6 +97,8 @@ libc	src/lock.rs	kill	lock_stale's reason: kill(0, pid) as lock.pm:59 sends it, 
 libc	src/lock.rs	pid_t	lock_stale's reason: Perl's Pid_t cut of that IV
 libc	src/lock.rs	EPERM	lock_stale's reason: EPERM counts as running (lock.pm:59)
 libc	src/lock.rs	close	util::append's and util::write_excl's `close or die`
+libc	src/lock.rs	O_NOFOLLOW	write_excl's pin, the second open of its own name: a link put under that name is not followed
+libc	src/lock.rs	O_NONBLOCK	write_excl's pin: a FIFO put under its own name does not hold the open
 
 ## src/proc/mod.rs
 
