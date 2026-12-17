@@ -6679,6 +6679,23 @@ def _staged_main(t):
     return _STAGES[root]
 
 
+def json_same(a, b):
+    """True when JSON values a and b are equal with their types: Python's == takes False for 0 and
+    True for 1 (PR #2 review finding 9), so a bool equals only a bool, a number (int or float, never
+    a bool) only a number, and arrays and objects compare element by element."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if isinstance(a, (int, float)) or isinstance(b, (int, float)):
+        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and a == b
+    if isinstance(a, list) or isinstance(b, list):
+        return (isinstance(a, list) and isinstance(b, list) and len(a) == len(b)
+                and all(json_same(x, y) for x, y in zip(a, b)))
+    if isinstance(a, dict) or isinstance(b, dict):
+        return (isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys()
+                and all(json_same(a[k], b[k]) for k in a))
+    return type(a) is type(b) and a == b
+
+
 def _run_vector(t, v, printed=None, helper=None):
     """Runs one `run` vector: main.pl with argv (`\\xHH` is a byte; <dir> an empty folder, <missing>
     a path that does not exist) under env -i in a fresh scratch HOME, CLAUDE_CONFIG_DIR and handoff
@@ -6688,7 +6705,7 @@ def _run_vector(t, v, printed=None, helper=None):
     for the run; `env` adds variables to every main.pl run (<ppid> and <ppid-lstart> are this process,
     the helper's parent, and its start time in UTC: STORE_TEST_CLAUDE_PID for a run that checks its
     caller); checked: exit, stderr's first line, stdout (`stdout` whole, stdout_first, stdout_has/_lacks
-    hex), `json_has` {dotted path: value}, `files_after` {path: hex of its bytes} and `files_has`
+    hex), `json_has` {dotted path: value, compared with its JSON type: json_same}, `files_after` {path: hex of its bytes} and `files_has`
     {path: [hex the file must hold]}. `printed` (a set) collects
     the JSON keys the run prints. `helper` (an argv prefix of byte strings) runs in place of
     `/usr/bin/perl main.pl`, for the setup's `before` runs too."""
@@ -6777,7 +6794,7 @@ def _run_vector(t, v, printed=None, helper=None):
                     ok = False
                     break
             want = _sandbox_text(want, sb) if isinstance(want, str) else want
-            if not ok or cur != want:
+            if not ok or not json_same(cur, want):
                 bad.append("json {} is {} (want {})".format(path, json.dumps(cur) if ok else "missing", json.dumps(want)))
     if "stdout" in v and r.stdout != v["stdout"].encode("utf-8"):
         bad.append("stdout {!r} (want {!r})".format(r.stdout[:200], v["stdout"]))

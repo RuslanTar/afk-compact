@@ -104,6 +104,12 @@ Checked:
     `[ "${STORE_TEST_MODE-}" = 1 ] &&` (no `||`, `;` or `|` between), sits in the condition or
     then-part of an `if` on that positive test, or in the word of a `case ${STORE_TEST_MODE-}:...`.
     Every read of the anchor on the line must be guarded. A STORE_TEST_* var is test_only;
+  - the shim's test flag `$store_test`, which counts as a test-mode test above, is sound
+    (sh_test_flag(), TESTFLAG): one empty `store_test=` at the top level, outside the test-build
+    blocks, before every read; one `store_test=1`, alone in the then-part of a top-level `if`
+    whose condition is exactly the four marker tests (STORE_TEST_MODE = 1, and the plugin root's
+    .store-test-stage is a regular file, not a link, owned by this user) joined by `&&`; no other
+    line names store_test bare, and no `${store_test` takes an operator;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -1420,6 +1426,120 @@ def sh_guard_scope(code, g, r, col):
     return None
 
 
+# The shim's test flag. GUARD_RE takes `[ "$store_test" = 1 ]` as a test-mode test, so the flag
+# itself is checked: one top-level `store_test=` (empty) before any read, outside the test-build
+# blocks (an environment entry store_test=1 would otherwise reach the shell variable); one
+# `store_test=1`, alone in the then-part of a top-level `if` whose condition is exactly the marker
+# predicate below joined by `&&`; no other line names store_test bare (`unset`, `read`, `for`,
+# `export`, another assignment) and no `${store_test` takes an operator (`:=`, `:-`).
+TEST_FLAG_CHECKS = (
+    ("STORE_TEST_MODE is 1", r'\[ "\$\{STORE_TEST_MODE-\}" = "?1"? \]'),
+    ("the marker is a regular file", r'\[ -f "\$root/\.store-test-stage" \]'),
+    ("the marker is not a link", r'\[ ! -h "\$root/\.store-test-stage" \]'),
+    ("this user owns the marker", r'\[ -O "\$root/\.store-test-stage" \](?: 2>/dev/null)?'),
+)
+TEST_FLAG_BARE = re.compile(r"(?<!\$\{)(?<![\w$])store_test(?!\w)")
+TEST_FLAG_READ = re.compile(r"\$(?:\{store_test\}|store_test(?!\w))")
+TEST_FLAG_OP = re.compile(r"\$\{store_test(?!\})[^}]*\}?")
+
+
+def sh_test_flag(raw, rel=LAUNCHER):
+    """Problems with the shim's test flag (TEST_FLAG_CHECKS above); raw: the template's lines."""
+    code = sh_blank(raw)
+    problems = []
+    tb, test_build = False, set()
+    for i, ln in enumerate(raw, 1):
+        if ln.strip() == "# @test-build-begin":
+            tb = True
+        elif ln.strip() == "# @test-build-end":
+            tb = False
+        elif tb:
+            test_build.add(i)
+
+    def top_level(n):
+        """True when line n opens at the template's top level: no function, if, case or loop open."""
+        fn = blk = loop = 0
+        for c in code[:n - 1]:
+            if re.match(r"\s*[A-Za-z_]\w*\s*\(\)\s*\{", c):
+                fn += 1
+            elif re.match(r"\}\s*$", c):
+                fn -= 1
+            for w in sh_words(c):
+                blk += 1 if w in ("if", "case") else -1 if w in ("fi", "esac") else 0
+            ws = re.findall(r"(?<![\w$./{-])(do|done)(?![\w-])", re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', c))
+            loop += ws.count("do") - ws.count("done")
+        return fn == 0 and blk == 0 and loop == 0
+
+    init, enable = [], []
+    for i, c in enumerate(code, 1):
+        for m in TEST_FLAG_OP.finditer(c):
+            problems.append("TESTFLAG {}:{}: `{}` can set or default store_test; read it as \"$store_test\"".format(
+                rel, i, m.group(0)))
+        for m in TEST_FLAG_BARE.finditer(c):
+            if c == "store_test=":
+                init.append(i)
+            elif c.strip() == "store_test=1":
+                enable.append(i)
+            else:
+                problems.append("TESTFLAG {}:{}: `{}` names store_test bare; only the empty top-level `store_test=` and "
+                                "the marker check's `store_test=1` may set it".format(rel, i, c.strip()))
+    reads = [i for i, c in enumerate(code, 1) if TEST_FLAG_READ.search(c)]
+    if len(init) != 1:
+        problems.append("TESTFLAG {}: {} `store_test=` lines at column 1 (want one, empty, before every read){}".format(
+            rel, len(init), ": " + ", ".join(map(str, init)) if init else ""))
+    else:
+        n = init[0]
+        if n in test_build:
+            problems.append("TESTFLAG {}:{}: `store_test=` is inside a test-build block (the built launcher would "
+                            "keep an inherited store_test)".format(rel, n))
+        if not top_level(n):
+            problems.append("TESTFLAG {}:{}: `store_test=` is not at the top level".format(rel, n))
+        early = [i for i in reads if i <= n]
+        if early:
+            problems.append("TESTFLAG {}:{}: store_test is read before it is set empty".format(rel, early[0]))
+    if len(enable) != 1:
+        problems.append("TESTFLAG {}: {} `store_test=1` lines (want one, under the marker check){}".format(
+            rel, len(enable), ": " + ", ".join(map(str, enable)) if enable else ""))
+        return problems
+    k = enable[0]
+    if init and k < init[0]:
+        problems.append("TESTFLAG {}:{}: `store_test=1` comes before `store_test=`".format(rel, k))
+    if k in test_build:
+        problems.append("TESTFLAG {}:{}: `store_test=1` is inside a test-build block".format(rel, k))
+    if k >= len(code) or code[k].strip() != "fi":
+        problems.append("TESTFLAG {}:{}: `store_test=1` is not the last line of its `if` block (the next line is "
+                        "not `fi`)".format(rel, k))
+    g = k - 1
+    while g > 0 and not re.match(r"if\s", code[g - 1]):
+        if re.search(r"\b(?:then|fi|else|elif|do|done)\b|^\s*$", code[g - 1]) and g != k - 1:
+            g = 0
+            break
+        g -= 1
+    if g < 1 or not top_level(g):
+        problems.append("TESTFLAG {}:{}: `store_test=1` is not the then-part of a top-level `if`".format(rel, k))
+        return problems
+    cond = " ".join(code[j - 1].strip() for j in range(g, k))
+    m = re.fullmatch(r"if\s+(.*?)\s*;\s*then", cond)
+    if not m:
+        problems.append("TESTFLAG {}:{}: the `if` that sets store_test=1 is not `if <tests>; then` followed by it "
+                        "alone".format(rel, g))
+        return problems
+    pred = m.group(1)
+    if re.search(r"\|\||(?<!\|)\|(?!\|)|;|`|\$\(|(?:^|&&)\s*!\s", pred):
+        problems.append("TESTFLAG {}:{}: the marker check holds `||`, `|`, `;`, a command substitution or a negation; "
+                        "it must be its tests joined by `&&`".format(rel, g))
+        return problems
+    parts = [re.sub(r"\s+", " ", p.strip()) for p in pred.split("&&")]
+    for what, rx in TEST_FLAG_CHECKS:
+        if not any(re.fullmatch(rx, p) for p in parts):
+            problems.append("TESTFLAG {}:{}: the marker check lacks `{}` ({})".format(
+                rel, g, rx.replace("\\", ""), what))
+    for p in parts:
+        if not any(re.fullmatch(rx, p) for _, rx in TEST_FLAG_CHECKS):
+            problems.append("TESTFLAG {}:{}: the marker check holds `{}`, which is none of its four tests".format(rel, g, p))
+    return problems
+
+
 # ---------------------------------------------------------------- extract
 
 def extract(t):
@@ -2075,6 +2195,8 @@ def check(t, doc, st):
     for n, at in st["sh_unassigned"]:
         problems.append("SH NAME {}: the template reads ${} and never assigns it (an environment variable must be "
                         "upper case)".format(at, n))
+    # 8b. the shim's test flag, which GUARD_RE trusts as a test-mode test
+    problems += sh_test_flag(t.lines(LAUNCHER))
     # 9. rules
     for i, r in enumerate(doc.get("rules") or []):
         if not isinstance(r, dict) or not text_ok(r.get("text")):

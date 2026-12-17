@@ -1,7 +1,7 @@
 """Tests of tools/windows-ci: the branch's .github/workflows/windows.yml passes, and each
 planted fault in a temp copy of it makes --check exit 1 with its rule's line. Needs ruby (the
 YAML reader); without it every test but the no-ruby one is skipped."""
-import copy, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, tempfile, unittest
+import base64, copy, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, tempfile, unittest
 from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -682,9 +682,76 @@ class Faults(unittest.TestCase):
 
     def test_build_native_unused(self):
         t = edit(TEXT, "          BUILD_NATIVE: ${{ inputs.build_native }}\n", "")
-        t = edit(t, "-and $h -notlike '*scripts/native/store-windows-amd64.exe*'", "-and $h -eq 'never'")
+        t = edit(t, "          if ($env:BUILD_NATIVE -eq 'true') {\n", "          if ($false) {\n")
         self.planted(t, r'^WINDOWS job windows step "Pick the helper": env BUILD_NATIVE is not \$\{\{ inputs\.build_native \}\}$',
-                     r'^WINDOWS job windows step "Pick the helper": no line that throws when build_native is set ')
+                     r'^WINDOWS job windows step "Pick the helper": with build_native the helper is not the build\'s own path')
+
+    # PR #2 review finding 11: with build_native the helper only had to name the build's path (a
+    # wrapper whose argument names it passed), and a CR or LF in the input wrote another GITHUB_ENV line
+    NATIVE_BLOCK = ("          $native = 'cmd=$PLUGIN/scripts/native/store-windows-amd64.exe'\n"
+                    "          if ($env:BUILD_NATIVE -eq 'true') {\n"
+                    "            if ($h -cne $native) { throw ('build_native is set, so the helper must be exactly ' + $native + ', not ' + $h) }\n"
+                    "            $h = $native\n"
+                    "          }\n")
+    CRLF_LINE = ("          if ($h -match '[\\r\\n]') { throw 'the helper input holds a CR or LF: give one line, perl or "
+                 "cmd=<argv prefix>' }\n")
+
+    def test_build_native_by_substring(self):
+        """The form before the fix: a helper that only names the build passes"""
+        old = ("          if ($env:BUILD_NATIVE -eq 'true' -and $h -notlike '*scripts/native/store-windows-amd64.exe*') "
+               "{ throw ('build_native is set, so the helper must run the build (cmd=$PLUGIN/scripts/native/"
+               "store-windows-amd64.exe), not ' + $h) }\n")
+        t = edit(TEXT, self.NATIVE_BLOCK, old)
+        self.rules_fail(t, r'^WINDOWS job windows step "Pick the helper": with build_native the helper is not the build\'s own '
+                           r'path: want, on consecutive code lines, \$native = ')
+
+    def test_build_native_keeps_the_input(self):
+        for old, new in (("            $h = $native\n", ""),
+                         ("            $h = $native\n", "            $h = $env:HELPER_INPUT\n"),
+                         ("if ($h -cne $native) {", "if ($h -notlike '*store-windows-amd64.exe*') {"),
+                         ("$native = 'cmd=$PLUGIN/scripts/native/store-windows-amd64.exe'",
+                          "$native = 'cmd=C:/wrap.exe $PLUGIN/scripts/native/store-windows-amd64.exe'")):
+            with self.subTest(new):
+                t = edit(TEXT, self.NATIVE_BLOCK, self.NATIVE_BLOCK.replace(old, new))
+                self.rules_fail(t, r'^WINDOWS job windows step "Pick the helper": with build_native the helper is not ')
+        t = edit(TEXT, "          $r = 'none'\n", "          $r = 'none'\n          $h = $h + ' --x'\n")
+        self.rules_fail(t, r"^WINDOWS job windows step \"Pick the helper\": `\$h = \$h \+ ' --x'` sets the helper some other way$")
+
+    def test_helper_input_with_a_line_break(self):
+        t = edit(TEXT, self.CRLF_LINE, "")
+        self.rules_fail(t, r"^WINDOWS job windows step \"Pick the helper\": no `if \(\$h -match '\[\\r\\n\]'\) \{ throw \.\.\. \}` "
+                           r"right after the empty check ")
+        t = edit(TEXT, self.CRLF_LINE, self.CRLF_LINE.replace("[\\r\\n]", "\\n"))
+        self.rules_fail(t, r"^WINDOWS job windows step \"Pick the helper\": no `if \(\$h -match ")
+
+    # PR #2 review finding 10: claude_code_version went into npm's package spec unchecked (an alias,
+    # a URL or a tarball installs other code on the runner the API key reaches)
+    CC_LINE = ("          if ($env:CC_VERSION -cnotmatch '\\A(?:latest|stable|next|[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z]+"
+               "(?:\\.[0-9A-Za-z]+)*)?)\\z') { throw 'claude_code_version is a version (2.1.300, 2.1.300-beta.1) or the "
+               "tag latest, stable or next' }\n")
+
+    def test_claude_code_version_unchecked(self):
+        t = edit(TEXT, self.CC_LINE, "")
+        self.rules_fail(t, r'^PROBES job probes step "Install Claude Code": want, on consecutive code lines, '
+                           r'`if \(\$env:CC_VERSION -cnotmatch ')
+        for old, new in (("\\z')", "$')"),                     # $ takes a trailing newline
+                         ("-cnotmatch '\\A", "-cnotmatch '"),   # unanchored: npm:x@1.2.3 holds a version
+                         ("|next|", "|next|.+|")):
+            with self.subTest(new):
+                t = edit(TEXT, self.CC_LINE, self.CC_LINE.replace(old, new))
+                self.rules_fail(t, r'^PROBES job probes step "Install Claude Code": want, on consecutive code lines, ')
+        t = edit(TEXT, self.CC_LINE + "          npm install -g", "          npm install -g")
+        t = edit(t, "          claude --version\n", "          claude --version\n" + self.CC_LINE)
+        self.rules_fail(t, r'^PROBES job probes step "Install Claude Code": want, on consecutive code lines, ')
+
+    def test_claude_code_installed_elsewhere(self):
+        t = edit(TEXT, "          claude --version\n",
+                 "          claude --version\n      - name: Again\n        env:\n          V: ${{ inputs.claude_code_version }}\n"
+                 "        run: npm install -g \"@anthropic-ai/claude-code@$env:V\"\n")
+        self.rules_fail(t, r'^PROBES job probes step "Again" names the Claude Code version or package: only job probes step '
+                           r'"Install Claude Code" may')
+        t = edit(TEXT, "          CC_VERSION: ${{ inputs.claude_code_version }}\n", "          CC_VERSION: latest\n")
+        self.rules_fail(t, r'^PROBES job probes step "Install Claude Code": env CC_VERSION is not ')
 
     def test_replay_without_the_empty_helper_skip(self):
         old = ("          if (-not $env:HELPER) {\n"
@@ -1114,8 +1181,12 @@ class Faults(unittest.TestCase):
         # plant (b): `<# x #> $h = ''` empties the helper; the replay then writes NOT RUN, green
         old = '          "HELPER=$h" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n'
         t = edit(TEXT, old, "          <# x #> $h = ''\n" + old)
-        self.planted(t, r'^SCRIPT job windows step "Pick the helper": line 20 has <#', r'^PIN windows/"Pick the helper": run line 20 is ')
-        self.rules_fail(t, r'^SCRIPT job windows step "Pick the helper": line 20 has <#')
+        # its line in the step's run (the run starts after `run: |`)
+        step = TEXT[TEXT.index("      - name: Pick the helper\n"):].split("\n")
+        n = step.index(old.rstrip("\n")) - step.index("        run: |")
+        self.planted(t, r'^SCRIPT job windows step "Pick the helper": line %d has <#' % n,
+                     r'^PIN windows/"Pick the helper": run line %d is ' % n)
+        self.rules_fail(t, r'^SCRIPT job windows step "Pick the helper": line %d has <#' % n)
 
     def test_block_comment_over_the_program(self):
         # plant (c): `<# a #> <#` opens a block over the pinned program lines, `# #>` closes it
@@ -1406,6 +1477,135 @@ class Pure(unittest.TestCase):
                          'w: on.workflow_dispatch is missing, the pinned form has it ({"x": 1})')
         self.assertEqual(CI.pin_text("w", ("run", "run", (3, None), "x")),
                          "w: run line 3 is missing (the script ends), the pinned form is 'x'")
+
+
+# what npm takes in a version's place and claude_code_version must not be (PR #2 review finding 10)
+NPM_OTHER = ("npm:left-pad@1.3.0", "1.2.3 || npm:x@1", "https://example.invalid/x.tgz", "file:../x.tgz",
+             "github:o/r", "git+https://example.invalid/r.git", "../x", "x@1.2.3", "1.2.3\n", "1.2.3\r", " 1.2.3",
+             "1.2.3 ", "Latest", "latest\n", "^1.2.3", "~1.2", "1.2", "*", "", "1.2.3-", "1.2.3-a..b", "1.2.3+b")
+NPM_OK = ("latest", "stable", "next", "2.1.300", "0.0.0", "2.1.300-beta.1", "2.1.300-rc1", "10.20.30-a.b.c")
+
+
+class VersionPattern(unittest.TestCase):
+    """CC_VERSION_RE, the pattern the workflow's "Install Claude Code" holds, read the way .NET reads it
+    (\\A and \\z: the string's start and its very end, a trailing newline included; Python spells
+    \\z as \\Z before 3.14). No ruby needed."""
+
+    def test_versions_and_tags_only(self):
+        rx = re.compile(CI.CC_VERSION_RE.replace("\\z", "\\Z"))
+        for v in NPM_OK:
+            self.assertTrue(rx.match(v), v)
+        for v in NPM_OTHER:
+            self.assertFalse(rx.match(v), v)
+        self.assertIn("'" + CI.CC_VERSION_RE + "'", TEXT)
+
+
+def pwsh_argv():
+    """pwsh on PATH (a Windows runner, the PC, a Linux host with PowerShell), or a PowerShell
+    container image named by WINDOWS_CI_PWSH_IMAGE (a Mac without pwsh), run with no network and
+    no mount; None when neither."""
+    img = os.environ.get("WINDOWS_CI_PWSH_IMAGE")
+    if img and shutil.which("docker"):
+        return ["docker", "run", "--rm", "--network", "none", img, "pwsh"]
+    if shutil.which("pwsh"):
+        return [shutil.which("pwsh")]
+    return None
+
+
+PWSH = pwsh_argv()
+
+
+def ps_str(v):
+    """A pwsh expression for the text v: single-quoted parts, CR and LF as [char]13 and [char]10."""
+    parts = re.split(r"([\r\n])", v)
+    out = ["[string][char]{}".format(ord(x)) if x in "\r\n" else "'" + x.replace("'", "''") + "'" for x in parts if x != ""]
+    return " + ".join(out) or "''"
+
+
+@unittest.skipUnless(HAVE_RUBY and PWSH, "needs ruby and pwsh (or WINDOWS_CI_PWSH_IMAGE with docker)")
+class StepScripts(unittest.TestCase):
+    """The workflow's own "Pick the helper" and "Install Claude Code" scripts, run by pwsh with the
+    inputs a dispatch gives (PR #2 review findings 10 and 11), in a fresh folder of pwsh's temp
+    folder holding a brand.json; GITHUB_ENV is a file there, npm and claude are functions that
+    print their arguments. The whole run is one -EncodedCommand: no file is shared with pwsh."""
+
+    @classmethod
+    def setUpClass(cls):
+        doc, why = CI.parse_yaml(WORKFLOW)
+        assert why is None, why
+        cls.run_of = {(job, st.get("name")): st.get("run") for job in ("windows", "probes")
+                      for st in doc["jobs"][job]["steps"]}
+
+    def step(self, job, name, env):
+        body = self.run_of[(job, name)]
+        lines = ["$ErrorActionPreference = 'Stop'",
+                 "$d = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())",
+                 "New-Item -ItemType Directory -Path $d | Out-Null",
+                 "Set-Location $d",
+                 "Set-Content -Path brand.json -Value '{\"name\": \"brand\"}'",
+                 "$env:GITHUB_ENV = Join-Path $d 'github.env'",
+                 "function npm { 'NPM ' + ($args -join ' ') }",
+                 "function claude { 'CLAUDE ' + ($args -join ' ') }"]
+        lines += ["${{env:{}}} = {}".format(k, ps_str(v)) for k, v in env.items()]
+        lines += ["$code = 0",
+                  "try { & ([scriptblock]::Create('" + body.replace("'", "''") + "')) } "
+                  "catch { 'THROW ' + $_.Exception.Message; $code = 9 }",
+                  "'::GITHUB_ENV::'",
+                  "if (Test-Path $env:GITHUB_ENV) { Get-Content -Raw $env:GITHUB_ENV }",
+                  "Set-Location ([IO.Path]::GetTempPath())",
+                  "Remove-Item -Recurse -Force $d",
+                  "exit $code"]
+        enc = base64.b64encode("\n".join(lines).encode("utf-16-le")).decode()
+        r = subprocess.run(PWSH + ["-NoProfile", "-NonInteractive", "-EncodedCommand", enc], capture_output=True,
+                           text=True, timeout=300)
+        out, _, written = r.stdout.partition("::GITHUB_ENV::\n")
+        self.assertIn("::GITHUB_ENV::", r.stdout, r.stdout + r.stderr)
+        return r.returncode, out + r.stderr, written.replace("\r\n", "\n")
+
+    def pick(self, helper, build_native, git_bash="present"):
+        return self.step("windows", CI.PICK, {"HELPER_INPUT": helper, "BUILD_NATIVE": build_native, "GIT_BASH": git_bash})
+
+    def test_pick_with_build_native(self):
+        code, out, env = self.pick(CI.NATIVE_CMD, "true")
+        self.assertEqual(code, 0, out)
+        self.assertIn("HELPER=" + CI.NATIVE_CMD + "\n", env)
+        self.assertIn("HELPER_KIND=native\n", env)
+        # a wrapper whose argument names the build, and perl, are refused: the build must run
+        for h in ("cmd=C:/wrap.exe $PLUGIN/scripts/native/store-windows-amd64.exe",
+                  "cmd=$PLUGIN/scripts/native/store-windows-amd64.exe --x", "perl"):
+            with self.subTest(h):
+                code, out, env = self.pick(h, "true")
+                self.assertEqual(code, 9, out)
+                self.assertIn("THROW build_native is set, so the helper must be exactly ", out)
+                self.assertEqual(env, "")
+        code, out, env = self.pick("cmd=C:/other.exe", "false")
+        self.assertEqual(code, 0, out)
+        self.assertIn("HELPER=cmd=C:/other.exe\n", env)
+
+    def test_pick_refuses_a_line_break(self):
+        for h in ("perl\nPATH=C:/evil", "cmd=C:/x.exe\r\nEVIL=1", "perl\r"):
+            with self.subTest(h):
+                code, out, env = self.pick(h, "false")
+                self.assertEqual(code, 9, out)
+                self.assertIn("THROW the helper input holds a CR or LF", out)
+                self.assertEqual(env, "")
+
+    def install(self, version):
+        return self.step("probes", "Install Claude Code", {"CC_VERSION": version})
+
+    def test_install_takes_a_version_or_a_tag(self):
+        for v in ("latest", "2.1.300", "2.1.300-beta.1"):
+            with self.subTest(v):
+                code, out, _ = self.install(v)
+                self.assertEqual(code, 0, out)
+                self.assertIn("NPM install -g @anthropic-ai/claude-code@" + v + "\n", out)
+        for v in ("npm:left-pad@1.3.0", "https://example.invalid/x.tgz", "file:../x.tgz", "2.1.300\n", "latest\n",
+                  "Latest", "2.1.300 || npm:x@1"):
+            with self.subTest(v):
+                code, out, _ = self.install(v)
+                self.assertEqual(code, 9, out)
+                self.assertIn("THROW claude_code_version is a version ", out)
+                self.assertNotIn("NPM ", out)
 
 
 class FileTimes(unittest.TestCase):

@@ -574,6 +574,92 @@ class Planted(unittest.TestCase):
                         r"^GUARD BAD STORE_RECORD_FAULT guard for src/launcher\.tmpl:%d: the read's `case` arm \(\*\) is not a "
                         r"test-mode arm" % fault)
 
+    # ---- the shim's test flag (PR #2 review finding 8: the guard trusts $store_test, so its setting is checked)
+
+    TF_MARKER = ("store_test=\nif [ \"${STORE_TEST_MODE-}\" = 1 ] && [ -f \"$root/.store-test-stage\" ] &&\n"
+                 "  [ ! -h \"$root/.store-test-stage\" ] && [ -O \"$root/.store-test-stage\" ] 2>/dev/null; then\n"
+                 "  store_test=1\nfi\n")
+
+    def line_in(self, needle):
+        """line_of in the planted copy"""
+        hits = [i for i, ln in enumerate(read(self.d, "src/launcher.tmpl").split("\n"), 1) if needle in ln]
+        self.assertEqual(len(hits), 1, needle)
+        return hits[0]
+
+    def test_test_flag_block_is_as_pinned(self):
+        """The planted cases below edit this text: the launcher must hold it as written"""
+        self.assertIn(self.TF_MARKER, read(self.d, "src/launcher.tmpl"))
+
+    def test_test_flag_unconditional_init(self):
+        """The review's mutation: the first `store_test=` becomes `store_test=1`"""
+        self.edit("src/launcher.tmpl", "store_test=\n", "store_test=1\n")
+        n = self.line_in("  store_test=1")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl: 0 `store_test=` lines at column 1 ",
+                        r"^TESTFLAG src/launcher\.tmpl: 2 `store_test=1` lines \(want one, under the marker check\): "
+                        r"%d, %d$" % (n - 3, n))
+
+    def test_test_flag_init_removed(self):
+        self.edit("src/launcher.tmpl", "store_test=\nif [", "if [")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl: 0 `store_test=` lines at column 1 ")
+
+    def test_test_flag_init_in_a_test_build_block(self):
+        self.edit("src/launcher.tmpl", "store_test=\nif [", "# @test-build-begin\nstore_test=\n# @test-build-end\nif [")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: `store_test=` is inside a test-build block ")
+
+    def test_test_flag_each_marker_check_removed(self):
+        cuts = (
+            ("if [ \"${STORE_TEST_MODE-}\" = 1 ] && [ -f", "if [ -f", "STORE_TEST_MODE is 1"),
+            ("&& [ -f \"$root/.store-test-stage\" ] &&\n", "&&\n", "the marker is a regular file"),
+            ("  [ ! -h \"$root/.store-test-stage\" ] && [ -O", "  [ -O", "the marker is not a link"),
+            (" && [ -O \"$root/.store-test-stage\" ] 2>/dev/null; then", "; then", "this user owns the marker"),
+        )
+        for old, new, what in cuts:
+            with self.subTest(what):
+                self.setUp()
+                self.edit("src/launcher.tmpl", old, new)
+                g = self.line_in("  store_test=1") - 2
+                self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: the marker check lacks `.*` \(%s\)$" % (g, re.escape(what)))
+
+    def test_test_flag_predicate_with_an_alternative(self):
+        self.edit("src/launcher.tmpl", "2>/dev/null; then\n  store_test=1", "2>/dev/null || true; then\n  store_test=1")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check holds `\|\|`")
+
+    def test_test_flag_predicate_negated_or_weakened(self):
+        self.edit("src/launcher.tmpl", "[ -f \"$root/.store-test-stage\" ] &&\n", "! [ -f \"$root/.store-test-stage\" ] &&\n")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check holds `\|\|`, `\|`, `;`, a command "
+                        r"substitution or a negation")
+        self.setUp()
+        self.edit("src/launcher.tmpl", "[ -f \"$root/.store-test-stage\" ]", "[ -e \"$root/.store-test-stage\" ]")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check lacks `.*` \(the marker is a regular file\)$",
+                        r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check holds `\[ -e .*`, which is none of its four tests$")
+
+    def test_test_flag_set_elsewhere(self):
+        """A second way to set the flag: another assignment, an unset-and-import, a := default"""
+        for old, new, rx in (
+                ("store_sel=perl\n", "store_sel=perl\nstore_test=1\n", r"2 `store_test=1` lines"),
+                ("store_sel=perl\n", "store_sel=perl\nstore_test=${STORE_TEST_MODE-}\n",
+                 r"`store_test=\$\{STORE_TEST_MODE-\}` names store_test bare"),
+                ("store_sel=perl\n", "store_sel=perl\nunset store_test\n", r"`unset store_test` names store_test bare"),
+                ("store_sel=perl\n", "store_sel=perl\n: \"${store_test:=1}\"\n", r"`\$\{store_test:=1\}` can set or default"),
+                ("[ \"$store_test\" = 1 ] || unset STORE_TEST_MODE", "[ \"${store_test:-1}\" = 1 ] || unset STORE_TEST_MODE",
+                 r"`\$\{store_test:-1\}` can set or default")):
+            with self.subTest(new):
+                self.setUp()
+                self.edit("src/launcher.tmpl", old, new)
+                self.fails_with(r"^TESTFLAG src/launcher\.tmpl(?::\d+)?: " + rx)
+
+    def test_test_flag_enabled_outside_its_block(self):
+        """store_test=1 after the fi, or in a block that holds more"""
+        self.edit("src/launcher.tmpl", "2>/dev/null; then\n  store_test=1\nfi\n", "2>/dev/null; then\n  :\nfi\nstore_test=1\n")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: `store_test=1` is not the then-part of a top-level `if`")
+        self.setUp()
+        self.edit("src/launcher.tmpl", "  store_test=1\nfi\n", "  store_test=1\n  :\nfi\n")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: `store_test=1` is not the last line of its `if` block")
+
+    def test_test_flag_read_before_init(self):
+        self.edit("src/launcher.tmpl", "store_test=\nif [", "[ \"$store_test\" = 1 ] && :\nstore_test=\nif [")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: store_test is read before it is set empty$")
+
     # ---- option keys whose env value is ignored
 
     def test_file_only_list_changed(self):

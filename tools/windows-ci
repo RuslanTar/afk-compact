@@ -63,8 +63,12 @@ Rules:
                with no `if`, continue-on-error or shell and before the replay, has
                HELPER_INPUT: ${{ inputs.helper }} and BUILD_NATIVE: ${{ inputs.build_native }}
                in its env, and in its code lines sets $h = $env:HELPER_INPUT, throws when $h is
-               empty, throws when BUILD_NATIVE is true and $h does not run
-               scripts/native/store-windows-amd64.exe, sets $r = 'none' and then, right after
+               empty, right after that throws when $h holds a CR or LF (if ($h -match '[\\r\\n]')
+               { throw ... }: another GITHUB_ENV line), then, on consecutive lines,
+               $native = 'cmd=$PLUGIN/scripts/native/store-windows-amd64.exe',
+               if ($env:BUILD_NATIVE -eq 'true') {, if ($h -cne $native) { throw ... }, $h = $native,
+               } (with build_native the helper is the build's own path, never an input that only
+               names it), sets $h nowhere else but from $r or '', sets $r = 'none' and then, right after
                if ($env:GIT_BASH -eq 'present') {,
                $r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store' (stock
                Perl through the sh shim: the replay's --reference, none with Git Bash hidden),
@@ -130,7 +134,14 @@ Rules:
                echo "has_key=true" >> "$GITHUB_OUTPUT". Step "Run the probes" has PROBE_MODEL, PROBE_EFFORT
                and PROBE_MAX_TURNS in its env from inputs.probe_model, inputs.probe_effort and
                inputs.probe_max_turns (the nested sessions' limits), and an earlier step with the
-               same env throws when PROBE_MODEL or PROBE_EFFORT is empty.
+               same env throws when PROBE_MODEL or PROBE_EFFORT is empty. An earlier step "Install
+               Claude Code" has CC_VERSION: ${{ inputs.claude_code_version }} in its env, and its
+               only code lines naming CC_VERSION or claude-code are, consecutive,
+               if ($env:CC_VERSION -cnotmatch '<CC_VERSION_RE>') { throw ... } (a version such as
+               2.1.300 or 2.1.300-beta.1, or the tag latest, stable or next: npm reads an alias, a
+               URL or a tarball in the same place) and
+               npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"; no other step names the
+               input, CC_VERSION or the package.
   SECRET       secrets.* appear only in step env values of jobs secret-gate and probes.
   INJECT       no ${{ }} in a run script reads inputs, secrets, github.event or env (they go
                through env, read as $env:X or "$X", so a typed value is never script text; a
@@ -310,6 +321,27 @@ GONE_LINE = ("${} = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContin
              "{{ $_.Source -match '\\\\(git|msys[^\\\\]*|mingw[^\\\\]*)\\\\' }})")
 PICK = "Pick the helper"
 NATIVE_EXE = "scripts/native/store-windows-amd64.exe"
+# WINDOWS: with build_native the helper is the downloaded build itself, set from this literal, never
+# an input that only names its path (a wrapper whose argument names it would pass a substring
+# test); and a helper input with a CR or LF is refused before "HELPER=$h" reaches GITHUB_ENV (a
+# second line there is another variable) (PR #2 review finding 11)
+NATIVE_CMD = "cmd=$PLUGIN/" + NATIVE_EXE
+NATIVE_PICK = (
+    "$native = '" + NATIVE_CMD + "'",
+    "if ($env:BUILD_NATIVE -eq 'true') {",
+    None,                       # if ($h -cne $native) { throw ... }
+    "$h = $native",
+    "}",
+)
+NATIVE_MISMATCH = re.compile(r"if \(\$h -cne \$native\) \{ throw .+ \}")
+CRLF_CHECK = re.compile(r"if \(\$h -match '\[\\r\\n\]'\) \{ throw .+ \}")
+# PROBES: job probes' "Install Claude Code" takes claude_code_version only as a version or a dist-tag;
+# npm reads an alias (npm:other@1), a URL or a tarball in the same place, and the step runs before the
+# one that gets ANTHROPIC_API_KEY (PR #2 review finding 10). The check is the line before npm's.
+CC_STEP = "Install Claude Code"
+CC_VERSION_RE = r"\A(?:latest|stable|next|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\z"
+CC_CHECK = re.compile(r"if \(\$env:CC_VERSION -cnotmatch '" + re.escape(CC_VERSION_RE) + r"'\) \{ throw .+ \}")
+CC_INSTALL = 'npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"'
 NATIVE_DIR = "plugin/scripts/native"
 PERL_REF = "$r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store'"
 TIMES_FILE = "files.mtime"
@@ -1023,9 +1055,6 @@ class Checker:
         need = (
             (lambda ln: ln == "$h = $env:HELPER_INPUT", "sets $h = $env:HELPER_INPUT"),
             (lambda ln: re.fullmatch(r"if \(-not \$h\) \{ throw .+ \}", ln), "throws when the helper input is empty"),
-            (lambda ln: re.fullmatch(r"if \(\$env:BUILD_NATIVE -eq 'true' -and \$h -notlike '\*" + re.escape(NATIVE_EXE)
-                                     + r"\*'\) \{ throw .+ \}", ln),
-             "throws when build_native is set and the helper does not run " + NATIVE_EXE),
             (lambda ln: re.fullmatch(r'"HELPER=\$h" \| Out-File -FilePath \$env:GITHUB_ENV -Append(?: -Encoding utf8)?', ln),
              "writes \"HELPER=$h\" to GITHUB_ENV"),
             (lambda ln: re.fullmatch(r'"REFERENCE=\$r" \| Out-File -FilePath \$env:GITHUB_ENV -Append(?: -Encoding utf8)?', ln),
@@ -1036,6 +1065,7 @@ class Checker:
         for test, what in need:
             if not any(test(ln) for ln in lines):
                 self.bad("WINDOWS", "{}: no line that {}".format(where, what))
+        self.pick_input(where, lines)
         # stock Perl through the sh shim is the replay's --reference in the Git Bash leg,
         # none in the hidden one, and helper perl is that same command (a replay of the reference)
         present = "if ($env:GIT_BASH -eq 'present') {"
@@ -1049,6 +1079,31 @@ class Checker:
             self.bad("WINDOWS", "{}: perl does not become $h = $r right after if ($env:GIT_BASH -eq 'present') {{ inside "
                                 "if ($h -eq 'perl') {{ (the Git Bash leg runs the sh shim)".format(where))
         self.pick_kind(where, lines)
+
+    def pick_input(self, where, lines):
+        """WINDOWS, the helper input (PR #2 review finding 11): right after the empty check, a throw
+        when it holds a CR or LF (else "HELPER=$h" writes a second GITHUB_ENV line); then the
+        NATIVE_PICK block, so with build_native $h is the build's path from a literal (the input
+        must equal it exactly, and is then replaced by it); and $h is set nowhere else but there,
+        from the input and from the Perl leg's $r or ''."""
+        empty = [i for i, ln in enumerate(lines) if re.fullmatch(r"if \(-not \$h\) \{ throw .+ \}", ln)]
+        if not empty or empty[0] + 1 >= len(lines) or not CRLF_CHECK.fullmatch(lines[empty[0] + 1]):
+            self.bad("WINDOWS", "{}: no `if ($h -match '[\\r\\n]') {{ throw ... }}` right after the empty check (a CR or "
+                                "LF in the helper input would write another GITHUB_ENV line)".format(where))
+        at = [i for i, ln in enumerate(lines) if ln == NATIVE_PICK[0]]
+        got = lines[at[0]:at[0] + len(NATIVE_PICK)] if at else []
+        if (len(got) != len(NATIVE_PICK) or any(w is not None and g != w for g, w in zip(got, NATIVE_PICK))
+                or not NATIVE_MISMATCH.fullmatch(got[2])):
+            self.bad("WINDOWS", "{}: with build_native the helper is not the build's own path: want, on consecutive code "
+                                "lines, {}, {}, `if ($h -cne $native) {{ throw ... }}`, {}, `}}` (a helper that only names "
+                                "{} can run something else)".format(where, NATIVE_PICK[0], NATIVE_PICK[1], NATIVE_PICK[3],
+                                                                    NATIVE_EXE))
+        elif empty and at[0] < empty[0]:
+            self.bad("WINDOWS", "{}: the build_native block comes before $h = $env:HELPER_INPUT's checks".format(where))
+        ok = {"$h = $env:HELPER_INPUT", "$h = $native", "$h = $r", "$h = ''"}
+        for ln in lines:
+            if re.match(r"(?i)\$h\s*[-+*/]?=", ln) and ln not in ok:
+                self.bad("WINDOWS", "{}: `{}` sets the helper some other way".format(where, ln))
 
     def pick_kind(self, where, lines):
         """WINDOWS, the helper's kind: $kind = 'native' before if ($h -eq 'perl') {, $kind = 'perl'
@@ -1378,6 +1433,36 @@ class Checker:
         if not guard:
             self.bad("PROBES", "job probes: no step before \"Run the probes\" with the same env throws when "
                                "PROBE_MODEL or PROBE_EFFORT is empty")
+        self.cc_install(steps[:at])
+
+    def cc_install(self, steps):
+        """PROBES, the Claude Code version (PR #2 review finding 10): a step CC_STEP before the probes
+        has env CC_VERSION: ${{ inputs.claude_code_version }}, and its code lines that name CC_VERSION
+        are exactly CC_CHECK then CC_INSTALL, consecutive; no other step of any job names
+        claude_code_version, CC_VERSION or the npm package."""
+        where = "job probes step \"{}\"".format(CC_STEP)
+        st = next((s for s in steps if s.get("name") == CC_STEP), None)
+        if st is None:
+            self.bad("PROBES", "job probes: no step \"{}\" before \"Run the probes\"".format(CC_STEP))
+            return
+        env = st.get("env") if isinstance(st.get("env"), dict) else {}
+        if norm(env.get("CC_VERSION")) != "${{ inputs.claude_code_version }}":
+            self.bad("PROBES", "{}: env CC_VERSION is not ${{{{ inputs.claude_code_version }}}}".format(where))
+        lines = [" ".join(ln.split()) for ln in code_lines(cond(st.get("run")))]
+        named = [ln for ln in lines if "CC_VERSION" in ln or "claude-code" in ln]
+        if len(named) != 2 or not CC_CHECK.fullmatch(named[0]) or named[1] != CC_INSTALL or \
+                lines.index(named[1]) != lines.index(named[0]) + 1:
+            self.bad("PROBES", "{}: want, on consecutive code lines, `if ($env:CC_VERSION -cnotmatch '{}') {{ throw ... }}` "
+                               "and `{}`, and no other line naming CC_VERSION or claude-code (npm reads an alias, a URL "
+                               "or a tarball in a version's place)".format(where, CC_VERSION_RE, CC_INSTALL))
+        for job in self.jobs:
+            for s in self.steps(job):
+                if s is st:
+                    continue
+                text = json.dumps({k: v for k, v in s.items() if k != "name"})
+                if re.search(r"claude_code_version|CC_VERSION|@anthropic-ai/claude-code", text):
+                    self.bad("PROBES", "job {} step \"{}\" names the Claude Code version or package: only {} may "
+                                       "(it checks the version first)".format(job, s.get("name"), where))
 
     def secrets(self):
         for path, s in walk(self.doc):
