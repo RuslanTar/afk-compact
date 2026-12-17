@@ -170,7 +170,7 @@ class Planted(unittest.TestCase):
         p = os.path.join(self.root, CC.CONTRACT)
         with open(p, encoding="utf-8", newline="") as f:
             text = f.read()
-        self.assertIn('"at": "plugin/scripts/{{brand}}-store:134-135"', text)
+        self.assertIn('"at": "plugin/scripts/{{brand}}-store:151-152"', text)
         self.assertNotRegex(text, "(?i)(?<![A-Za-z0-9])" + re.escape(BRAND) + "(?![A-Za-z0-9])")
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-store:', '"at": "' + STORE + ':')
         self.fails(r"^BRAND tests/contract/cli\.json:\d+: `" + re.escape(BRAND) + r"` names the plugin \(brand\.json's name\) ",
@@ -180,11 +180,11 @@ class Planted(unittest.TestCase):
         with open(p, encoding="utf-8", newline="") as f:
             self.assertEqual(f.read(), text)
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-store:', '"at": "plugin/scripts/{{brand}}-stor:')
-        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/" + re.escape(BRAND) + r"-stor:134-135: no file ")
+        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/" + re.escape(BRAND) + r"-stor:151-152: no file ")
         # brand.json renamed with no build: the store the filled name gives is no file
         self.edit(CC.CONTRACT, '"at": "plugin/scripts/{{brand}}-stor:', '"at": "plugin/scripts/{{brand}}-store:')
         self.edit("brand.json", '"name": "' + BRAND + '"', '"name": "other-name"')
-        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/other-name-store:134-135: no file ")
+        self.fails(r"^CITE port_fixes\[PF-10\] cites plugin/scripts/other-name-store:151-152: no file ")
 
     def test_copy_passes_and_write_is_a_no_op(self):
         p = os.path.join(self.root, CC.CONTRACT)
