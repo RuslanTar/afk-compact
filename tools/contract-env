@@ -111,8 +111,13 @@ Checked:
     and a test build, and refuses what sh and bash read otherwise or from each other, which the
     launcher does not use: bash's here-string `<<<`, an operator where a redirection's word
     belongs, `$'...'`, a quote character or backslash inside `${...}` but in the pattern of an
-    unquoted `${x#...}` (`#`, `##`, `%`, `%%`: a double-quoted text, a backslash), and a `${` whose
-    body does not start with a parameter or `#` or `!` (bash 5.3's `${ cmd; }`, zsh's `${(e)x}`);
+    unquoted `${x#...}` (`#`, `##`, `%`, `%%`: a double-quoted text, a backslash), a `${` whose
+    body does not start with a parameter or `#` or `!` (bash 5.3's `${ cmd; }`, zsh's `${(e)x}`),
+    a backslash-newline but between words after a blank (the shells join `$\`, newline, `{x}`
+    into `${x}`), a here-document's delimiter spelled otherwise than one single-quoted name or a
+    plain word (`\\E` is `\E` to sh), and inside a `$(...)` a here-document, a comment or a
+    `case` (bash 3.2, /bin/sh on macOS, ends the substitution at a `)` in a here-document's body,
+    a pattern or a comment whose `#` follows an operator);
     no `&&`, `||`, `|`, `!` or backslash before it, no compound command, group,
     subshell, quote or here-document around it), outside the test-build blocks, before every read;
     one `store_test=1`, a command of its own and the whole then-part of a top-level `if` whose
@@ -134,17 +139,27 @@ Checked:
     command of its own; and the launcher's first command is `set +x`, a line of its own at the
     top level (sh_first_command(): bash takes xtrace from SHELLOPTS in the environment, and PS4,
     expanded before each traced command, can assign). The same is checked in the built launcher,
-    plugin/scripts/<name>-store, as tools/build made it;
+    plugin/scripts/<name>-store, as tools/build made it. Both files are read as their bytes are
+    (no newline translation) and hold only tab, newline and printable ASCII (sh_bytes(): a lone
+    carriage return is a line end to Python's universal newlines and a letter to sh, and the
+    shells drop a NUL);
   - ShLex reads the launcher as the shells do (sh_xcheck(), XCHECK), in each form of the template
     and in the built launcher, and in each single-quoted trap action: sh (/bin/sh), dash and bash
-    --posix, each found here, take the text with -n (syntax only, nothing runs), and bash prints
-    it back as a function's body (declare -f, in its own layout), whose reading by ShLex must give
-    the same simple commands (each word as written, a command substitution's text left out and its
-    commands compared one by one) and here-document bodies as ShLex's reading of the text. So a
-    text that ShLex and bash read differently fails whatever its spelling, where the difference
-    shows in bash's print; a word bash prints as written but runs otherwise (bash 5.3's
-    `${ cmd; }`) is held by ShLex's own refusals above. A shell not found here is skipped, and the
-    summary line names the shells read and those skipped;
+    --posix, each found here, take the text with -n (syntax only, nothing runs), and each bash that
+    prints (sh_xprinters(): bash, and /bin/sh when it is a bash, as on macOS, whatever bash comes
+    first on PATH) prints it back as a function's body (declare -f, in its own layout), whose
+    reading by ShLex must give the same simple commands (each word as written, with the expansions
+    ShLex finds in it in their order; a command substitution's text left out and its commands
+    compared one by one) and here-document bodies as ShLex's reading of the text. So a text that
+    ShLex and bash read differently fails whatever its spelling, where the difference shows in
+    bash's print. It cannot show where bash prints the text as it read it: a word's text (bash
+    5.3's `${ cmd; }`), a here-document's body and, in bash 3.2, a command substitution's text, so
+    a text already laid out as bash prints it reads the same twice; those places are held by
+    ShLex's own refusals above (the quoting and expansions it does not follow, a backslash-newline
+    but between words after a blank, a here-document's delimiter spelled otherwise than `'NAME'`,
+    and inside a `$(...)` a here-document, a comment or a `case`, where bash 3.2 ends the
+    substitution at a `)`). A shell not found here is skipped, and the summary line names the
+    shells read, the bashes whose prints were compared (version and path), and those skipped;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -585,6 +600,12 @@ class Tree:
 
     def lines(self, rel):
         return self.text(rel).split("\n")
+
+    def exact(self, rel):
+        """rel's bytes as they are: no newline translation (text() reads a lone carriage return as
+        a line end, where sh reads a letter)."""
+        with open(self.path(rel), "rb") as f:
+            return f.read()
 
     def files(self, top, exts):
         out = []
@@ -1601,7 +1622,14 @@ class ShLex:
     otherwise than it would or otherwise from each other and that the launcher does not use
     (refuse(): bash's here-string `<<<`, an operator where a redirection's word belongs, `$'...'`,
     a quote or backslash inside `${...}` but in the launcher's forms (param_quote), a `${` whose
-    body does not start with a parameter, `#` or `!`), ends the reading with `errors` [(line,
+    body does not start with a parameter, `#` or `!`; a backslash-newline anywhere but between
+    words after a blank (the shells join the lines before they read the text, so `$\\`, newline,
+    `{x}` is `${x}` to them, while this reader read on from the backslash); a here-document's
+    delimiter spelled otherwise than one single-quoted name or a plain word (the shells take it
+    after their quote removal: `\\\\E` is `\\E`); and inside a `$(...)` a here-document, a comment
+    or a `case` (bash 3.2, /bin/sh on macOS, finds the substitution's end by counting
+    parentheses, so a `)` in a here-document's body or a pattern ends it there, and one in a
+    comment whose `#` follows an operator, `$(:;# )`)), ends the reading with `errors` [(line,
     what)], so a check built on it fails closed.
     What sh_constructs() reads: `cmds`, each simple command as {kind, words [(offset, text as
     written)], sub}: kind "cmd" (its words, assignments and command name first, its redirections
@@ -1651,6 +1679,15 @@ class ShLex:
         each other, and that the launcher does not use: the reading ends there (fails closed)."""
         raise ShLexError(p, msg)
 
+    BSNL = ("a backslash-newline that does not stand between words after a blank (the shells join the lines "
+            "before they read the text: `$\\`, newline, `{x}` is `${x}` to them; the launcher's stand between words "
+            "after a space)")
+
+    def bsnl(self, p, between):
+        """The backslash at p ends its line: taken only between words (between) after a blank."""
+        if not (between and p > 0 and self.t[p - 1] in " \t"):
+            self.refuse(p, self.BSNL)
+
     def param_quote(self, p, c, in_dq, pat):
         """The quote character or backslash c at p inside a `${...}`: only the launcher's forms,
         each read as sh reads it, are taken (a double-quoted text or a backslash in the pattern of an
@@ -1688,11 +1725,11 @@ class ShLex:
             c = t[p]
             if c == stop:
                 return p + 1
+            if c == "\\" and t[p + 1:p + 2] == "\n":
+                self.bsnl(p, False)
             if where == "${" and c in "'\"`\\":
                 self.param_quote(p, c, in_dq, pat)
             if c == "\\":
-                if t[p + 1:p + 2] == "\n":
-                    self.mark(p + 1, (where, (), False))
                 p += 2
             elif where == "`":
                 if c == "\n":
@@ -1769,17 +1806,19 @@ class ShLex:
             else:
                 if c == "\n":
                     self.mark(p, ("$((", (), False))
+                elif c == "\\" and t[p + 1:p + 2] == "\n":
+                    self.bsnl(p, False)
                 p += 2 if c == "\\" else 1
         raise ShLexError(s, "a `$((` that is not closed")
 
-    def word(self, p, state):
+    def word(self, p):
         """The word at p: (the offset after it, its text as written)."""
         s, t = p, self.t
         while p < len(t) and t[p] not in self.WORD_END:
             c = t[p]
             if c == "\\":
                 if t[p + 1:p + 2] == "\n":
-                    self.mark(p + 1, state(True))
+                    self.bsnl(p, False)
                 p += 2
             elif c == "'":
                 p = self.sq(p + 1)
@@ -1845,6 +1884,7 @@ class ShLex:
                 p += 1
                 continue
             if c == "\\" and t[p + 1:p + 2] == "\n":
+                self.bsnl(p, True)
                 self.mark(p + 1, state(True))
                 p += 2
                 continue
@@ -1860,6 +1900,9 @@ class ShLex:
                 cmd, fn, cur = True, False, None
                 continue
             if c == "#":
+                if not top:
+                    self.refuse(p, "a comment inside a `$(...)` (bash 3.2, /bin/sh on macOS, takes a `#` there for a "
+                                   "comment only after a blank, so `$(:;# )` ends at that `)`; the launcher uses none)")
                 e = t.index("\n", p)
                 self.comments.append((p, e))
                 p = e
@@ -1875,6 +1918,9 @@ class ShLex:
                 if fnp and op != ")":
                     raise ShLexError(p, "a function's `(` without its `)`")
                 if op in ("<<", "<<-"):
+                    if not top:
+                        self.refuse(p, "a here-document inside a `$(...)` (bash 3.2, /bin/sh on macOS, ends the "
+                                       "substitution at a `)` in its body; the launcher uses none)")
                     hd, hd_at = op, p
                 elif op in self.REDIRS:
                     redir = True
@@ -1919,12 +1965,16 @@ class ShLex:
                 p += len(op)
                 continue
             p0 = p
-            p, w = self.word(p, state)
+            p, w = self.word(p)
             if fnp:
                 raise ShLexError(p0, "a function's `(` without its `)`")
             if w.isdigit() and t[p:p + 1] in ("<", ">"):
                 continue    # a redirection's file descriptor
             if hd:
+                if re.search(r"[\"'\\]", w) and not re.fullmatch(r"'[A-Za-z0-9_]+'", w):
+                    self.refuse(p0, "a here-document's delimiter spelled otherwise than one single-quoted name "
+                                    "(`'E'`, the launcher's form) or a plain word (the shells take it after their "
+                                    "quote removal: `\\\\E` is `\\E`, `'E\\'` is `E\\`)")
                 self.pending.append((re.sub(r"[\"'\\]", "", w), hd == "<<-", hd_at, w))
                 self.heredocs.append((hd_at, w))
                 hd, last = None, "w"
@@ -1953,6 +2003,9 @@ class ShLex:
                     cur["words"].append((p0, w))
                 continue
             if w in self.OPEN:
+                if w == "case" and not top:
+                    self.refuse(p0, "a `case` inside a `$(...)` (bash 3.2, /bin/sh on macOS, ends the substitution at "
+                                    "a pattern's `)`; the launcher uses none)")
                 stack.append([self.OPEN[w], "subject" if w == "case" else None, False, p0])
                 cmd = w not in ("for", "case")
                 cur = start("for", p0, w) if w == "for" else None
@@ -2549,19 +2602,27 @@ def sh_test_flag(raw, rel=LAUNCHER):
 
 # ShLex's reading of the launcher held against the shells' own (sh_xcheck, XCHECK), so a text that
 # ShLex reads otherwise than a shell does fails the check, whatever its spelling. Each shell found
-# here reads the text with -n (syntax only: nothing runs); bash, once its -n has taken the text,
-# defines it as a function's body and prints it back (declare -f, in its own layout: comments gone,
-# a command a line, `;` between, here-document bodies after their command), and ShLex's reading of
-# that print must give the same simple commands (their words as written) and here-document bodies
-# as its reading of the text. A text bash -n takes is a list of whole commands, so as a function's
-# body it cannot close the function early and run: nothing of it runs. A shell not found here is
-# skipped, and the summary says which. Each form tools/build makes is read (the template's
-# placeholders that stand for whole lines, `{{hook_watchdog}}` and `{{recorder}}`, blanked), and each
-# single-quoted trap action, which the shell reads as code when the trap runs.
+# here reads the text with -n (syntax only: nothing runs); each bash that prints (sh_xprinters: bash,
+# and /bin/sh when it is a bash, as on macOS), once its -n has taken the text, defines it as a
+# function's body and prints it back (declare -f, in its own layout: comments gone, a command a line,
+# `;` between, here-document bodies after their command), and ShLex's reading of that print must give
+# the same simple commands (their words as written, and the expansions ShLex finds in each word) and
+# here-document bodies as its reading of the text. A text bash -n takes is a list of whole commands,
+# so as a function's body it cannot close the function early and run: nothing of it runs. A shell
+# not found here is skipped, and the summary says which. Each form tools/build makes is read (the
+# template's placeholders that stand for whole lines, `{{hook_watchdog}}` and `{{recorder}}`,
+# blanked), and each single-quoted trap action, which the shell reads as code when the trap runs.
+# What the comparison cannot see: a misreading inside text that bash prints as it read it. bash
+# prints a word's text, a here-document's body and (bash 3.2) a command substitution's text as
+# written, so ShLex reads them in its print as it read them in the text, and a text already laid out
+# as bash prints it reads the same twice. Those places are held by ShLex's refusals (the quoting and
+# expansions it does not follow, a here-document's delimiter spelled otherwise than `'NAME'`, and
+# inside a `$(...)` a here-document, a comment or a `case`), and by the launcher's bytes (sh_bytes).
 SH_XCHECK_SHELLS = ("sh", "dash", "bash")
 SH_XCHECK_FUNC = "__store_xcheck"
 SH_PLACEHOLDER_LINE = re.compile(r"\s*\{\{[a-z_]+\}\}\s*")
 _SH_FOUND = []
+_SH_BASH = {}
 
 
 def sh_xcheck_shells():
@@ -2580,13 +2641,31 @@ def sh_xcheck_shells():
                         found[name] = c
                         real.add(os.path.realpath(c))
                     break
-        version = None
-        if "bash" in found:
-            rc, so, _ = sh_xrun([found["bash"], "--version"], "")
-            m = re.search(r"version (\S+)", so) if rc == 0 else None
-            version = m.group(1) if m else None
-        _SH_FOUND.append((found, version))
+        _SH_FOUND.append((found, sh_bash_version(found["bash"]) if "bash" in found else None))
     return _SH_FOUND[0]
+
+
+def sh_bash_version(path):
+    """The version of the bash at path, or None when it is not a bash (dash refuses --version).
+    Read once per path."""
+    if path not in _SH_BASH:
+        rc, so, _ = sh_xrun([path, "--version"], "")
+        m = re.search(r"GNU bash, version (\S+)", so) if rc == 0 else None
+        _SH_BASH[path] = m.group(1) if m else None
+    return _SH_BASH[path]
+
+
+def sh_xprinters():
+    """[(path, version)] of the bashes that print the text back: bash as found (PATH, else
+    /bin/bash), and /bin/sh when it is a bash too (macOS: bash 3.2, the shell that runs the
+    launcher), whatever bash comes first on PATH."""
+    found, version = sh_xcheck_shells()
+    out = [(found["bash"], version)] if "bash" in found else []
+    if "sh" in found:
+        v = sh_bash_version(found["sh"])
+        if v:
+            out.append((found["sh"], v))
+    return out
 
 
 def sh_xrun(argv, text, cwd=None):
@@ -2610,22 +2689,41 @@ def sh_xrun(argv, text, cwd=None):
             shutil.rmtree(cwd, ignore_errors=True)
 
 
-def sh_xword(lx, p0, w):
-    """The word w at offset p0 of lx's text as the cross-check compares it: its backslash-newlines
-    gone and the text of each command substitution in it (`$(...)`, backquotes) left out as
-    `$(...)`, since bash may print that text again in its own layout (its commands are compared
-    one by one)."""
-    end = p0 + len(w)
-    spans = sorted([(a, b) for a, b in lx.subs if p0 <= a and b <= end] +
-                   [(a, b) for a, b, k in lx.quoted if k == "backquotes" and p0 <= a and b <= end])
-    out, at = [], p0
+def sh_xtext(lx, s, e):
+    """lx's text from offset s to e as the cross-check compares it: the text of each command
+    substitution in it (`$(...)`, backquotes) left out as `$(...)`, since bash may print that text
+    again in its own layout (its commands are compared one by one)."""
+    spans = sorted([(a, b) for a, b in lx.subs if s <= a and b <= e] +
+                   [(a, b) for a, b, k in lx.quoted if k == "backquotes" and s <= a and b <= e])
+    out, at = [], s
     for a, b in spans:
         if a < at:
             continue    # inside one already left out
         out += [lx.t[at:a], "$(...)"]
         at = b
-    out.append(lx.t[at:end])
-    return "".join(out).replace("\\\n", "")
+    out.append(lx.t[at:e])
+    return "".join(out)
+
+
+def sh_xword(lx, p0, w):
+    """The word w at offset p0 of lx's text as the cross-check compares it: (its text (sh_xtext),
+    the expansions ShLex found in it in their order, each (kind, text)): "${" and "$((" with their
+    text (sh_xtext), "$(" for a command substitution or backquotes (their text left out), "$[" for
+    bash's old arithmetic; none inside a command substitution. bash prints a word as it read it, so
+    the text alone cannot show a word ShLex reads otherwise than bash (`$\\`, newline, `{x}`, which
+    bash joins into `${x}`): its expansions in ShLex's reading of the text and of bash's print differ."""
+    end = p0 + len(w)
+    subs = [(a, b) for a, b in lx.subs if p0 <= a and b <= end] + \
+           [(a, b) for a, b, k in lx.quoted if k == "backquotes" and p0 <= a and b <= end]
+
+    def outside(a):
+        return not any(sa < a < sb for sa, sb in subs)
+
+    found = [(a, "$(", "") for a, _ in subs if outside(a)] + \
+            [(a, "${", sh_xtext(lx, a, b)) for a, b in lx.params if p0 <= a and b <= end and outside(a)] + \
+            [(a, "$((", sh_xtext(lx, a, b)) for a, b in lx.ariths if p0 <= a and b <= end and outside(a)] + \
+            [(a, "$[", "") for a in lx.legacy if p0 <= a < end and outside(a)]
+    return sh_xtext(lx, p0, end), tuple((k, x) for _, k, x in sorted(found))
 
 
 def sh_xsig(lx):
@@ -2636,13 +2734,19 @@ def sh_xsig(lx):
              for c in lx.cmds], list(lx.bodies_read))
 
 
-def sh_xshow(cmd):
+def sh_xshow(cmd, other=None):
+    """A command of sh_xsig for a problem; with its expansions when other, the command it is held
+    against, has the same words."""
     if cmd is None:
         return "nothing more"
     kind, sub, words = cmd
-    text = (" ".join(words) + ("()" if kind == "func" else "")).replace("\n", "\\n")
+    text = (" ".join(x for x, _ in words) + ("()" if kind == "func" else "")).replace("\n", "\\n")
     text = text if len(text) <= 90 else text[:87] + "..."
-    return "`{}`{}".format(text, " (in a command substitution)" if sub else "")
+    s = "`{}`{}".format(text, " (in a command substitution)" if sub else "")
+    if other is not None and [x for x, _ in other[2]] == [x for x, _ in words]:
+        ex = ["`{}`".format(x or {"$(": "$(...)", "$[": "$[...]"}[k]) for _, e in words for k, x in e]
+        s += " with " + ("the expansions " + ", ".join(ex) if ex else "no expansion")
+    return s
 
 
 def sh_xcheck_text(lines, where, rel, what, cwd):
@@ -2661,39 +2765,75 @@ def sh_xcheck_text(lines, where, rel, what, cwd):
             out.append("XCHECK {}: `{}` refuses {} ({}), so ShLex's reading of it cannot be held against the "
                        "shell's".format(rel, " ".join([name] + argv[1:]), what, why[:200]))
     lx = ShLex(lines)
-    if "bash" not in found or out or lx.errors:
+    printers = sh_xprinters()
+    if not printers or out or lx.errors:
         return out      # ShLex's own errors are TESTFLAG problems (sh_test_flag)
-    rc, so, err = sh_xrun([found["bash"], "--posix"], "{0}() {{\n{1}}}\ndeclare -f {0}\n".format(SH_XCHECK_FUNC, text),
-                          cwd)
-    head, tail = "{} () \n{{ \n".format(SH_XCHECK_FUNC), "\n}\n"
-    if rc != 0 or err.strip() or not so.startswith(head) or not so.endswith(tail):
-        return out + ["XCHECK {}: bash cannot print {} back as a function's body ({})".format(
-            rel, what, (err.strip().split("\n") or [""])[0][:200] or "exit {}, {} bytes".format(rc, len(so)))]
-    body = so[len(head):len(so) - len(tail)]
-    # bash 3.2 prints a function inside a function as `function name () `; ShLex reads `name () `
-    body = re.sub(r"(?m)^([ \t]*)function ([^\s()]+) \(\) $", r"\1\2 () ", body)
-    px = ShLex(body.split("\n"))
-    if px.errors:
-        k, why = px.errors[0]
-        return out + ["XCHECK {}: ShLex cannot read bash's print of {} ({} at line {} of the print): ShLex and bash "
-                      "read the text differently".format(rel, what, why, k)]
-    (a, ha), (b, hb) = sh_xsig(lx), sh_xsig(px)
-    for i in range(max(len(a), len(b))):
-        x, y = (a[i] if i < len(a) else None), (b[i] if i < len(b) else None)
-        if x is None or y is None or x[0] != y[0]:
-            off = x[1] if x else (a[-1][1] if a else 0)
-            out.append("XCHECK {}:{}: ShLex and bash read {} differently from here: its command {} is {} to ShLex and "
-                       "{} to bash".format(rel, where(lx.line(off)), what, i + 1, sh_xshow(x and x[0]),
-                                           sh_xshow(y and y[0])))
-            break
-    if ha != hb:
-        i = next(i for i in range(max(len(ha), len(hb))) if (ha[i:i + 1] or [None]) != (hb[i:i + 1] or [None]))
-        out.append("XCHECK {}: ShLex and bash read the here-documents of {} differently: the {} one is {} to ShLex and "
-                   "{} to bash".format(rel, what, "first" if i == 0 else "#{}".format(i + 1),
-                                       "`<<{}` ({} lines)".format(ha[i][0], ha[i][1].count("\n") + 1)
-                                       if i < len(ha) else "none",
-                                       "`<<{}` ({} lines)".format(hb[i][0], hb[i][1].count("\n") + 1)
-                                       if i < len(hb) else "none"))
+    (a, ha), prints = sh_xsig(lx), set()
+    for path, _ in printers:
+        rc, so, err = sh_xrun([path, "--posix"], "{0}() {{\n{1}}}\ndeclare -f {0}\n".format(SH_XCHECK_FUNC, text),
+                              cwd)
+        if so in prints:
+            continue    # the same print as a bash before it
+        prints.add(so)
+        head, tail = "{} () \n{{ \n".format(SH_XCHECK_FUNC), "\n}\n"
+        if rc != 0 or err.strip() or not so.startswith(head) or not so.endswith(tail):
+            out.append("XCHECK {}: bash ({}) cannot print {} back as a function's body ({})".format(
+                rel, path, what, (err.strip().split("\n") or [""])[0][:200] or "exit {}, {} bytes".format(rc, len(so))))
+            continue
+        body = so[len(head):len(so) - len(tail)]
+        # bash 3.2 prints a function inside a function as `function name () `; ShLex reads `name () `
+        body = re.sub(r"(?m)^([ \t]*)function ([^\s()]+) \(\) $", r"\1\2 () ", body)
+        px = ShLex(body.split("\n"))
+        if px.errors:
+            k, why = px.errors[0]
+            out.append("XCHECK {}: ShLex cannot read the print of {} by bash ({}) ({} at line {} of the print): "
+                       "ShLex and bash read the text differently".format(rel, what, path, why, k))
+            continue
+        b, hb = sh_xsig(px)
+        for i in range(max(len(a), len(b))):
+            x, y = (a[i] if i < len(a) else None), (b[i] if i < len(b) else None)
+            if x is None or y is None or x[0] != y[0]:
+                off = x[1] if x else (a[-1][1] if a else 0)
+                out.append("XCHECK {}:{}: ShLex and bash ({}) read {} differently from here: its command {} is {} to "
+                           "ShLex and {} to bash".format(rel, where(lx.line(off)), path, what, i + 1,
+                                                        sh_xshow(x and x[0], y and y[0]), sh_xshow(y and y[0], x and x[0])))
+                break
+        if ha != hb:
+            i = next(i for i in range(max(len(ha), len(hb))) if (ha[i:i + 1] or [None]) != (hb[i:i + 1] or [None]))
+            out.append("XCHECK {}: ShLex and bash ({}) read the here-documents of {} differently: the {} one is {} to "
+                       "ShLex and {} to bash".format(rel, path, what, "first" if i == 0 else "#{}".format(i + 1),
+                                                     "`<<{}` ({} lines)".format(ha[i][0], ha[i][1].count("\n") + 1)
+                                                     if i < len(ha) else "none",
+                                                     "`<<{}` ({} lines)".format(hb[i][0], hb[i][1].count("\n") + 1)
+                                                     if i < len(hb) else "none"))
+    return out
+
+
+SH_BYTES = frozenset([9, 10] + list(range(0x20, 0x7f)))
+
+
+def sh_bytes(data, rel):
+    """TESTFLAG problems of a launcher file's bytes (data): tab, newline and printable ASCII only,
+    so the check reads the text the shells read. Python's universal newlines take a lone carriage
+    return for a line end and its regexes' \\s take other control bytes for blanks, where sh reads
+    them as letters; the shells drop or stop at a NUL. The first such byte of each line, up to 10
+    lines."""
+    out, bad = [], 0
+    for k, ln in enumerate(data.split(b"\n"), 1):
+        i = next((i for i, b in enumerate(ln) if b not in SH_BYTES), None)
+        if i is None:
+            continue
+        bad += 1
+        b = ln[i]
+        what = ("a carriage return, which Python's universal newlines take for a line end and sh for a letter"
+                if b == 0x0d else "a NUL, which the shells drop or stop at" if b == 0 else
+                "a control byte, which Python's \\s can take for a blank and sh takes for a letter" if b < 0x80 else
+                "not ASCII")
+        if bad <= 10:
+            out.append("TESTFLAG {}:{}: byte 0x{:02x} at column {} ({}): the launcher holds only tab, newline and "
+                       "printable ASCII, so the check reads the text the shells read".format(rel, k, b, i + 1, what))
+    if bad > 10:
+        out.append("TESTFLAG {}: {} more lines hold such a byte".format(rel, bad - 10))
     return out
 
 
@@ -2753,15 +2893,18 @@ def sh_xsame(name):
 
 
 def sh_xcheck_note():
-    """The summary's words on the cross-check: the shells it ran and those not found here."""
-    found, version = sh_xcheck_shells()
+    """The summary's words on the cross-check: the shells it ran, the bashes whose prints it
+    compared (sh_xprinters) and the shells not found here."""
+    found, _ = sh_xcheck_shells()
     # a name not in found: not here, or the same file as one before it (sh as a link to dash)
     same = {n for n in SH_XCHECK_SHELLS if n not in found and sh_xsame(n)}
     have = [n + (" (the same file as {})".format(" and ".join(sorted(same))) if n == "sh" and same else "")
             for n in SH_XCHECK_SHELLS if n in found]
     miss = [n for n in SH_XCHECK_SHELLS if n not in found and n not in same]
     s = "shell cross-check: -n under {}".format(", ".join(have) or "no shell")
-    s += ", bash {}'s print compared".format(version or "(version unknown)") if "bash" in found else \
+    printers = sh_xprinters()
+    s += ", prints compared: {}".format(", ".join("bash {} at {}".format(v or "(version unknown)", p)
+                                                  for p, v in printers)) if printers else \
         ", no shell's print compared (no bash)"
     return s + ("; not found here, skipped: " + ", ".join(miss) if miss else "")
 
@@ -3422,15 +3565,17 @@ def check(t, doc, st):
         problems.append("SH NAME {}: the template reads ${} and never assigns it (an environment variable must be "
                         "upper case)".format(at, n))
     # 8b. the shim's test flag, which GUARD_RE trusts as a test-mode test: in the template and in the
-    # launcher tools/build made of it
-    problems += sh_test_flag(t.lines(LAUNCHER))
-    problems += sh_xcheck(t.lines(LAUNCHER), LAUNCHER)
+    # launcher tools/build made of it, each read as its bytes are (Tree.exact), as the shells read it
     built = built_launcher(t.root)
-    if t.exists(built):
-        problems += sh_test_flag(t.lines(built), built)
-        problems += sh_xcheck(t.lines(built), built)
-    else:
-        problems.append("TESTFLAG {}: no built launcher (tools/build makes it)".format(built))
+    for rel in (LAUNCHER, built):
+        if rel == built and not t.exists(built):
+            problems.append("TESTFLAG {}: no built launcher (tools/build makes it)".format(built))
+            continue
+        data = t.exact(rel)
+        raw = data.decode("utf-8", "surrogateescape").split("\n")
+        problems += sh_bytes(data, rel)
+        problems += sh_test_flag(raw, rel)
+        problems += sh_xcheck(raw, rel)
     # 9. rules
     for i, r in enumerate(doc.get("rules") or []):
         if not isinstance(r, dict) or not text_ok(r.get("text")):
