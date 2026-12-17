@@ -30,7 +30,8 @@ The static scan (its patterns are also written into env.json's `scan` header, fr
   - sh, the shim (src/launcher.tmpl): `${NAME` and `$NAME` with an upper-case NAME (the template
     names its own variables in lower case, and every lower-case name it reads must be assigned in
     it), outside single quotes and comments, and inside the single-quoted body of a `trap` or an
-    `sh -c` on one line (it runs as code); `NAME=`, `export NAME`, `unset NAME`; `printenv NAME`
+    `sh -c` on one line (it runs as code), and a bare NAME inside `$((...))` (sh reads its value
+    there too); `NAME=`, `export NAME`, `unset NAME`; `printenv NAME`
     reads NAME; an `eval` line is a dynamic site; `env`, `printenv`, `export -p` or `set` with no
     name is a whole-environment site. Lines between `# @test-build-begin` and `# @test-build-end` are part
     `shim-test-build`.
@@ -118,10 +119,14 @@ Checked:
     with quote characters and backslashes taken out (`eval 's''tore_test=1'`), and no
     `${store_test` takes an operator; every line that holds store_test (no word boundary asked
     for: `printf -vstore_test`) is one of TEST_FLAG_LINES; and nothing assigns or redefines but a
-    plain `name=` (sh_constructs(): alias and unalias, eval, `.` and source, printf -v, read and
-    getopts into store_* names, declare and the rest with store_test or a built name, a function
-    not named store_*, a command name or arithmetic the shell builds, and the like), unless
-    SH_ALLOWED holds that command as written. The same is checked in the built launcher,
+    plain `name=` (sh_constructs(): a command is one of SH_COMMANDS in the forms its rule takes,
+    or one of the launcher's store_* functions, so alias, eval, `.`, read, getopts, declare and
+    the like are refused, and so are printf -v, `[ -v ...]` and a word the shell builds where
+    a test's operator can stand, set and unset options, a prefix other than `command -v <name>`
+    (time, builtin, `!`), a brace expansion (`{export,}`), a function not named store_*, a
+    command name or arithmetic the shell builds, and arithmetic that reads a name), unless
+    SH_ALLOWED holds that command as written, right after the lines it holds before it, each a
+    command of its own. The same is checked in the built launcher,
     plugin/scripts/<name>-store, as tools/build made it;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
@@ -235,7 +240,9 @@ SCAN = [
          "whole": r"(?:^|[\s;&|(`])(?:(?:/usr)?/bin/)?(?:env(?:\s+-[A-Za-z0-9]+)*|printenv|export(?:\s+-p)?|set)\s*(?:$|[;&|)`])"
                   r"|/proc/(?:self|\$\$|\$\{?\w+\}?|\d+|\*)/environ\b",
          "dq_code": r"\b(?:(?:ba|da|k|z)?sh|\$\{?SHELL\}?\"?)\s+-c\s+\"((?:[^\"\\]|\\.)*)\"",
-         "dq_code_name": r"\\\$\{?(" + UPPER + r")"},
+         "dq_code_name": r"\\\$\{?(" + UPPER + r")",
+         "arith": r"\$\(\(((?:[^()]|\([^()]*\))*)\)\)",
+         "arith_name": r"(?<![\w$#{])(" + NAME + r")"},
      "notes": "single-quoted text and comments are blanked first; an upper-case name read is an environment "
               "variable, a lower-case one must be assigned in the template; an eval line is only a dynamic site; "
               "the single-quoted body of a trap or an `sh -c` (quoted_code, on one line) runs as code, so its "
@@ -244,7 +251,7 @@ SCAN = [
               "/proc/<pid>/environ; in the double-quoted body of an `sh -c` (dq_code) an escaped `\\$NAME` "
               "(dq_code_name) is read by that shell; the single-quoted body of a `perl -e` (perl_e) is Perl, read "
               "with the helper's env_key pattern; awk's ENVIRON[\"NAME\"] (awk_environ) reads NAME, another subscript is "
-              "a dynamic site"},
+              "a dynamic site; a bare name inside `$((...))` (arith, arith_name) is read too (sh reads its value)"},
     {"part": "mod", "files": "plugin/hooks/**/*.ts",
      "patterns": {
          "env_get": r"(?:\$\.env|\$\[\s*(['\"])env\1\s*\]|\bDeno\.env|(?<![\w.$])env)\.get\(\s*(['\"])(" + NAME + r")\2\s*\)",
@@ -797,6 +804,13 @@ def sh_sites(t, rel):
                     sites.append({"name": name, "part": part, "src": at, "anchor": m.group(0), "use": use})
                 else:
                     lower_read.setdefault(name, at)
+        # a bare name inside $((...)) is read as well (sh reads its value; bash evaluates it)
+        for q in pat("shim", "arith").finditer(c):
+            for m in pat("shim", "arith_name").finditer(q.group(1)):
+                if re.fullmatch(UPPER, m.group(1)):
+                    sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(1), "use": "read"})
+                else:
+                    lower_read.setdefault(m.group(1), at)
         for m in pat("shim", "assign").finditer(c):
             sites.append({"name": m.group(1), "part": part, "src": at, "anchor": m.group(1) + "=", "use": "write"})
         for m in pat("shim", "export_unset").finditer(c):
@@ -1502,6 +1516,11 @@ SH_ALLOWED = (
     ((), ('if [ "$store_kind" = exe ]; then "$store_bin" "$@"; else "$store_interp" "$store_bin" "$@"; fi',)),
     ((), ("if ! { [ -x \"$store_rp\" ] && [ -r \"$self\" ] && \"$store_rp\" -e 'exit($] < 5.010 ? 1 : 0)' "
           "2>/dev/null; }; then",)),
+    # the arithmetic that reads a name, each right after the lines that give the name a number
+    (("store_hops=0", 'while [ -h "$self" ] && [ "$store_hops" -lt 64 ]; do'), ("store_hops=$((store_hops + 1))",)),
+    (("e=$t n=0",), ('while [ -n "$e" ] && [ ! -d "$e" ] && [ "$n" -lt 64 ]; do n=$((n + 1)); e=${e%/*}; done',)),
+    (("n=0", "while :; do", 'if [ -e "$d/.git" ] || [ -e "$d/.planning" ]; then safe=0; break; fi',
+      '[ -n "$d" ] || break'), ("n=$((n + 1))",)),
 )
 # What sh_constructs refuses as a command name, and why (each can assign or redefine without `name=`)
 SH_REFUSED = {
@@ -1515,6 +1534,29 @@ SH_REFUSED = {
     "fc": "`fc` runs history text as code",
 }
 SH_DECLARE = ("declare", "typeset", "local", "readonly", "export")
+# The commands the launcher runs, each with the rule its words follow in sh_constructs. Any other
+# command name (but the launcher's own store_* functions) is refused, so a builtin that can assign
+# or redefine (alias, eval, read, getopts, declare, mapfile, ...) gets in only on a line SH_ALLOWED
+# holds, and a new one is refused until it is added here, where a review sees it. "free": its words
+# can neither assign a shell variable nor redefine a command (a number it takes is read as a number,
+# not as arithmetic; exec runs a program in the shell's place).
+SH_COMMANDS = {
+    "[": "test", "test": "test", "printf": "printf", "set": "set", "unset": "unset", "export": "declare",
+    "trap": "trap", "wait": "wait",
+    ":": "free", "break": "free", "continue": "free", "exit": "free", "return": "free", "shift": "free",
+    "echo": "free", "exec": "free", "kill": "free", "sleep": "free", "umask": "free", "cat": "free", "mkdir": "free",
+    "cd": "free", "pwd": "free", "readlink": "free", "ls": "free", "tr": "free", "head": "free", "sed": "free",
+    "date": "free", "uname": "free",
+}
+# set's words before `--` (the launcher's options)
+SH_SET_WORDS = ("-f", "+f", "-C", "+C")
+# test(1)'s operators a word the shell builds may stand beside (sh_constructs, the test rule): bash's
+# test takes a word in an operator's place for that operator, and `-v` evaluates the array subscript
+# of the name after it (`test -v 'a[x=1]'` assigns). Not -a, -o, `!` and the parentheses: a word after
+# them starts a new test.
+SH_TEST_UNARY = ("-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-n", "-p", "-r", "-s", "-t", "-u", "-w", "-x", "-z",
+                 "-G", "-L", "-N", "-O", "-S")
+SH_TEST_BINARY = ("=", "==", "!=", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef")
 # variables whose value the shell runs or expands as code later (the prompts under `set -x`, an
 # interactive or a child shell's start)
 SH_CODE_VARS = ("PS0", "PS1", "PS2", "PS3", "PS4", "PROMPT_COMMAND", "ENV", "BASH_ENV")
@@ -1962,6 +2004,13 @@ def sh_flag_lines(lx):
 def sh_constructs(lx, names=None):
     """Each place in the text lx read that can assign or redefine without a plain `name=`, as
     (start, end, what) offsets in lx.t; the command's own words for a command. Refused:
+    - a command that is none of SH_COMMANDS (but the launcher's store_* functions), or one of them
+      in a form its rule does not take: `[` and `test` with `-v` or `-R` (bash's -v evaluates an
+      array subscript) or a word the shell builds that does not stand right beside an operator that
+      takes it (its value could be `-v`), set with an option other than SH_SET_WORDS, unset with
+      an option or a name not written plainly; a command run through `command`, `builtin`, `time`
+      or `!` (what it runs is read too), but `command -v <one word>`, a query; a word with a brace
+      expansion (bash's `{export,}` is the command export);
     - a command (after its `name=` words and a `command`, `builtin` or `time` before it; `command -v`
       and `-V` run nothing) named in SH_REFUSED (alias, unalias, enable, eval, `.`, source, let,
       `[[`, function, mapfile, readarray, compgen, coproc, select, bind, fc); a command name the
@@ -1975,7 +2024,9 @@ def sh_constructs(lx, names=None):
       the `function` keyword ShLex cannot follow); an array element's assignment (BASH_ALIASES[x]);
       an assignment of a variable the shell expands as code (SH_CODE_VARS: PS4 under `set -x`);
     - arithmetic that assigns (`$((x = 1))`, `+=`, `++`), `((...))`, `$[...]`, or reads anything
-      but names, numbers, `$#` and operators; a name read in arithmetic (bash evaluates its value,
+      but names, numbers, `$#` and operators; arithmetic that reads a name at all (a name the
+      launcher has not set comes from the environment: only SH_ALLOWED's, after the lines that give
+      the name a number); a name read in arithmetic (bash evaluates its value,
       which can assign) that gets anything but a number or one `$((...))` (`n=$x`, `for n`, `read n`,
       `${n:=...}`); `${!x}`, `${x[i]}`, `${x:offset}` and `${x@P}`;
     - a here-document whose delimiter is not quoted (its text is expanded where it stands); bash's
@@ -1993,6 +2044,12 @@ def sh_constructs(lx, names=None):
             out.append((s, e, "an arithmetic expansion that assigns"))
         if re.sub(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$#|[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[-+*/%<>=!&|^~?:()\s]", "", body):
             out.append((s, e, "an arithmetic expansion that reads text other than names, numbers and operators"))
+        read = sorted(set(re.findall(r"(?<![0-9#])\$?\{?([A-Za-z_][A-Za-z0-9_]*)", body)))
+        if read:
+            out.append((s, e, "an arithmetic expansion that reads {} (bash evaluates a name's value as arithmetic, "
+                              "which can assign, and a name the launcher has not set comes from the environment): "
+                              "only SH_ALLOWED's arithmetic, right after the lines that give its names a "
+                              "number".format(", ".join("`{}`".format(n) for n in read))))
     for p in lx.dparen:
         out.append((p, p + 2, "`((` assigns by arithmetic"))
     for p in lx.legacy:
@@ -2032,6 +2089,9 @@ def sh_constructs(lx, names=None):
         if any(re.fullmatch(r"\{[A-Za-z_][A-Za-z0-9_]*\}", w) and t[p + len(w0):p + len(w0) + 1] in ("<", ">")
                for (p, w), (_, w0) in zip(words, c["words"])):
             out.append((s, e, "a `{name}` redirection (bash assigns the descriptor's number to the name)"))
+        if any(sh_brace(w) for _, w in words):
+            out.append((s, e, "a word with a brace expansion (bash makes several words of it: `{export,}` is the "
+                              "command export)"))
         if c["kind"] == "func":
             if not re.fullmatch(r"store_[A-Za-z0-9_]+", words[0][1]):
                 out.append((s, e, "defines the function `{}`; the launcher's own are store_* (another name can stand "
@@ -2053,26 +2113,42 @@ def sh_constructs(lx, names=None):
             elif m.group(1) in names and not SH_ARITH_NUMBER.fullmatch(words[i][1][m.end():]):
                 out.append((s, e, arith_value(m.group(1))))
             i += 1
-        while i < len(words) and sh_unquote(words[i][1]) in ("command", "builtin", "time"):
-            pre = sh_unquote(words[i][1])
+        # a command run through command, builtin, time or `!` (after time): what it runs is read
+        # below; of these forms only `command -v <one word>` (a query: nothing runs) is the launcher's
+        pre, query = [], False
+        while i < len(words) and sh_unquote(words[i][1]) in ("command", "builtin", "time", "!"):
+            p = sh_unquote(words[i][1])
             i += 1
             opts = []
             while i < len(words) and sh_unquote(words[i][1]).startswith("-"):
                 opts.append(sh_unquote(words[i][1]))
                 i += 1
-            if pre == "command" and any(set(o[1:]) & set("vV") for o in opts):
-                i = len(words)    # a query: nothing runs
-        if i >= len(words):
+            pre.append((p, opts))
+            if p == "command" and any(set(o[1:]) & set("vV") for o in opts):
+                query = True
+                break
+        if pre and not (query and pre == [("command", ["-v"])] and len(words) - i == 1):
+            out.append((s, e, "a command run through {} (of these forms only `command -v <name>`, a query, is the "
+                              "launcher's)".format(", ".join("`{}`".format(" ".join([p] + o)) for p, o in pre))))
+        if query or i >= len(words):
             continue
         raw, args = words[i][1], words[i + 1:]
         name = sh_unquote(raw)
         if re.search(r"[$`]", raw):
             out.append((s, e, "a command name the shell builds at run time"))
-        elif name in SH_REFUSED:
+            continue
+        if name in SH_REFUSED:
             out.append((s, e, SH_REFUSED[name]))
-        elif name != "[" and re.search(r"[*?\[]", name):
+            continue
+        if name != "[" and re.search(r"[*?\[]", name):
             out.append((s, e, "a command name with a glob pattern"))
-        elif name == "printf":
+            continue
+        rule = "free" if re.fullmatch(r"store_[A-Za-z0-9_]+", name) else SH_COMMANDS.get(name)
+        if rule is None:
+            out.append((s, e, "`{}` is none of the commands the launcher runs (SH_COMMANDS, each in the forms its "
+                              "rule takes, and its own store_* functions); another can assign or redefine (read, "
+                              "getopts, declare, ...)".format(name)))
+        if name == "printf":
             if args and (re.search(r"[$`]", args[0][1]) or sh_unquote(args[0][1]).startswith("-")):
                 out.append((s, e, "`printf` with an option or a first word the shell builds (`printf -v` assigns)"))
         elif name in ("read", "getopts"):
@@ -2097,6 +2173,22 @@ def sh_constructs(lx, names=None):
                 if nm in names and "=" in a and not SH_ARITH_NUMBER.fullmatch(a.split("=", 1)[1]):
                     out.append((s, e, arith_value(nm)))
                     break
+        elif rule == "test":
+            why = sh_test_words(args)
+            if why:
+                out.append((s, e, why))
+        elif rule == "set":
+            for _, a in args:
+                u = sh_unquote(a)
+                if u == "--":
+                    break
+                if a != u or u not in SH_SET_WORDS:
+                    out.append((s, e, "`set` with `{}`: the launcher's options are {} (then `--` and its "
+                                      "words)".format(u, ", ".join(SH_SET_WORDS))))
+                    break
+        elif rule == "unset":
+            if any(not re.fullmatch(NAME, a) for _, a in args):
+                out.append((s, e, "`unset` with an option or a name that is not written plainly"))
         elif name == "trap" and args:
             k = 1 if sh_unquote(args[0][1]) == "--" and len(args) > 1 else 0
             act = args[k][1]
@@ -2119,18 +2211,112 @@ def sh_unquote(w):
     return re.sub(r"[\"'\\]", "", w.replace("\\\n", ""))
 
 
+def sh_skip(w, i):
+    """w[i] opens a quote, `${`, `$(` or `$'`: the index after what it opens (its end when it is
+    not closed). Nested quotes, braces and parentheses are followed."""
+    if w[i] == "'":
+        j = w.find("'", i + 1)
+        return len(w) if j < 0 else j + 1
+    if w[i] == "$" and w[i + 1:i + 2] == "'":
+        j = i + 2
+        while j < len(w) and w[j] != "'":
+            j += 2 if w[j] == "\\" else 1
+        return j + 1
+    if w[i] in "\"`":
+        j = i + 1
+        while j < len(w) and w[j] != w[i]:
+            if w[j] == "\\":
+                j += 2
+            elif w[j] == "$" and w[j + 1:j + 2] in ("{", "("):
+                j = sh_skip(w, j)
+            else:
+                j += 1
+        return j + 1
+    close = "}" if w[i + 1] == "{" else ")"
+    j, depth = i + 2, 1
+    while j < len(w):
+        c = w[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c in "'\"`" or (c == "$" and w[j + 1:j + 2] in ("{", "(", "'")):
+            j = sh_skip(w, j)
+            continue
+        if c in "({":
+            depth += 1
+        elif c in ")}":
+            depth -= 1
+            if not depth:
+                return j + 1
+        j += 1
+    return j
+
+
+def sh_brace(w):
+    """The word w (as written) holds a brace expansion: an unquoted `{` with an unquoted `,` or
+    `..` before its `}` (bash makes several words of it: `{export,}` is the command export,
+    `{1..3}` three words). `${...}`, `$(...)` and quoted text are skipped; a `{` with no comma or
+    `..` (the template's `{{plugin}}`) is none."""
+    i, opened = 0, 0
+    while i < len(w):
+        c = w[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c in "'\"`" or (c == "$" and w[i + 1:i + 2] in ("{", "(", "'")):
+            i = sh_skip(w, i)
+            continue
+        if c == "{":
+            opened += 1
+        elif c == "}" and opened:
+            opened -= 1
+        elif opened and (c == "," or w.startswith("..", i)):
+            return True
+        i += 1
+    return False
+
+
+def sh_test_words(args):
+    """Why the words of a `[` or `test` (after its name; a `]` that ends it left out) can assign,
+    or None: a `-v` or `-R` (bash's `-v` evaluates the array subscript of the name after it,
+    `[ -v 'a[x=1]' ]` assigns), or a word the shell builds that does not stand right after an
+    operator that takes it (SH_TEST_UNARY, SH_TEST_BINARY) or right before a binary one: there
+    its value could be `-v`, read as that operator."""
+    ws = [w for _, w in args]
+    if ws and sh_unquote(ws[-1]) == "]":
+        ws = ws[:-1]
+    built = [bool(re.search(r"[$`]", w)) for w in ws]
+    for k, w in enumerate(ws):
+        if not built[k]:
+            if sh_unquote(w) in ("-v", "-R"):
+                return "`{}` in a test (bash evaluates the array subscript of the name after it, which can " \
+                       "assign)".format(sh_unquote(w))
+            continue
+        prev = sh_unquote(ws[k - 1]) if k and not built[k - 1] else None
+        nxt = sh_unquote(ws[k + 1]) if k + 1 < len(ws) and not built[k + 1] else None
+        if prev not in SH_TEST_UNARY + SH_TEST_BINARY and nxt not in SH_TEST_BINARY:
+            return "a test word the shell builds where an operator can stand (a `-v` from its value evaluates the " \
+                   "next word's subscript, which can assign)"
+    return None
+
+
 def sh_construct_problems(lx, rows, rel):
     """sh_constructs and the store_test lines over one form of the launcher: {(line, problem)}, line
     the template's (rows: [(template line, text)])."""
     out = set()
     text = lambda k: rows[k - 1][1].strip()  # noqa: E731
+    # a line that starts a command of its own (not inside a quote or a here-document, nor continuing
+    # the line before): an allowed command's lines before it and its first line must be, so no
+    # `x && \` before `store_hops=0` makes the value the arithmetic reads come from the environment
+    fresh = lambda k: (lx.starts.get(k) or ("",))[0] == "code" and not lx.starts[k][2]  # noqa: E731
     used = {}
     for s, e, what in sh_constructs(lx):
         a, b = lx.line(s), lx.line(max(s, e - 1))
         span = tuple(text(k) for k in range(a, b + 1))
         ok = None
         for j, (before, lines) in enumerate(SH_ALLOWED):
-            if span == lines and a > len(before) and tuple(text(k) for k in range(a - len(before), a)) == before:
+            if span == lines and a > len(before) and tuple(text(k) for k in range(a - len(before), a)) == before \
+                    and all(fresh(k) for k in range(a - len(before), a + 1)):
                 ok = j
                 break
         if ok is not None:

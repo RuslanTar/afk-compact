@@ -830,6 +830,20 @@ class Planted(unittest.TestCase):
         os.remove(os.path.join(self.d, *built.split("/")))
         self.fails_with(r"^TESTFLAG %s: no built launcher \(tools/build makes it\)$" % re.escape(built))
 
+    def test_arithmetic_names_are_reads(self):
+        """A review: the scan did not see a bare name inside `$((...))`, so an environment variable read
+        there was in no list. An upper-case one is now a read env.json must list (VAR MISSING), a
+        lower-case one must be assigned (SH NAME), as for `$NAME`"""
+        for text, rx in (("store_x=$((STORE_HOP_STEP + 0))", r"^VAR MISSING STORE_HOP_STEP: read at src/launcher\.tmpl:%d"),
+                         ('[ "$((STORE_HOP_STEP))" = 0 ] || :', r"^VAR MISSING STORE_HOP_STEP: read at src/launcher\.tmpl:%d"),
+                         ("store_x=$((store_y + 0))", r"^SH NAME src/launcher\.tmpl:%d: the template reads \$store_y and "
+                                                      r"never assigns it")):
+            with self.subTest(text):
+                self.setUp()
+                self.edit("src/launcher.tmpl", "store_sel=perl\n", "store_sel=perl\n" + text + "\n")
+                self.fails_with(rx % self.line_in(text),
+                                r"^TESTFLAG src/launcher\.tmpl:%d: `.*`: an arithmetic expansion that reads " % self.line_in(text))
+
     # ---- option keys whose env value is ignored
 
     def test_file_only_list_changed(self):
@@ -1215,10 +1229,113 @@ class ShimConstructs(unittest.TestCase):
             built = f.read()
         self.assertEqual(CE.sh_test_flag(built.split("\n"), rel), [])
         fi = built.split("\n").index("  store_test=1") + 2
-        for text in ("printf -vstore_test 1", "alias '['=true"):
+        for text in ("printf -vstore_test 1", "alias '['=true", "{alias,} [=true", '{export,} "$store_a$store_b=1"',
+                     "time ! alias [=true", "read -astore_x", "getopts -- ab store_o -a",
+                     "store_x=$((STORE_HOP_STEP + 0))", '[ -v "root[$store_x]" ]'):
             with self.subTest(text):
                 out = CE.sh_test_flag(built.replace(self.FI, self.FI + text + "\n", 1).split("\n"), rel)
                 self.assertTrue(any(p.startswith("TESTFLAG {}:{}: ".format(rel, fi + 1)) for p in out), out)
+
+    # The reviews of the fix above: five more ways in, each a class the check now refuses as a class
+    # (only the launcher's own commands, each in the forms its rule takes; no brace expansion; no
+    # arithmetic that reads a name but SH_ALLOWED's), not as a spelling.
+
+    def test_brace_expansion_makes_a_command(self):
+        """bash's brace expansion makes `{export,}` the command export and `{alias,}` alias (macOS
+        /bin/sh is bash: store_test=1 with no marker); the check read them as unknown words"""
+        self.after_fi('store_a=store_ store_b=test; {export,} "$store_a$store_b=1"',
+                      r"`.*`: a word with a brace expansion \(bash makes several words of it",
+                      r"`.*`: `\{export,\}` is none of the commands the launcher runs")
+        self.refused([("store_test=\nif [", "store_test=\n{alias,} [=true\nif ["), (self.FI, self.FI + "{unalias,} [\n")],
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `\{alias,\} \[=true`: a word with a brace expansion" % (self.fi - 3),
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `\{unalias,\} \[`: a word with a brace expansion" % (self.fi + 2))
+        for text in ("{printf,} -v x 1", "{read,} store_x", "set -- {1..3}", "echo x{a,b}", "store_x={a,b} :",
+                     '[ "$store_x" = {a,b} ]'):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: a word with a brace expansion")
+
+    def test_brace_expansion_reading(self):
+        """sh_brace: an unquoted `{` with an unquoted `,` or `..` before its `}`; quoted text,
+        `${...}`, `$(...)` and a backslash are skipped, and the template's `{{plugin}}` is none"""
+        for w in ("{a,b}", "{export,}", "x{1..3}", "{a,{b,c}}", "'q'{a,b}", "{,}"):
+            with self.subTest(w):
+                self.assertTrue(CE.sh_brace(w))
+        for w in ("{{plugin}}", "$root/{{native_manifest}}", "'{a,b}'", '"{a,b}"', "\\{a,b}", "${x:-a,b}", "${x%%,*}",
+                  "$(printf '%s,%s' a b)", "{name}", "a,b", "{", "}", "x..y"):
+            with self.subTest(w):
+                self.assertFalse(CE.sh_brace(w))
+
+    def test_arithmetic_reads_only_allowed_names(self):
+        """A name read in arithmetic is evaluated by bash (STORE_HOP_STEP='store_test=1' assigns),
+        and one the launcher never set comes from the environment: arithmetic that reads a name is
+        refused but SH_ALLOWED's three, each right after the lines that give its name a number, as
+        commands of their own"""
+        for text, names in (("store_x=$((STORE_HOP_STEP + 0))", "`STORE_HOP_STEP`"),
+                            ("store_x=$((store_y + 0))", "`store_y`"),
+                            ('[ "$((STORE_HOP_STEP))" = 0 ] || :', "`STORE_HOP_STEP`"),
+                            ("store_x=$(( $store_y + ${store_z} ))", "`store_y`, `store_z`"),
+                            ("store_hops=$((store_hops + 1))", "`store_hops`")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: an arithmetic expansion that reads %s \(bash evaluates" % re.escape(names))
+        self.assertEqual(self.problems((self.FI, self.FI + "store_x=$((1 + 2 * $#))\n")), [])
+        # the allowed ones lose their place: a line before them changed, or made conditional
+        for edits in ([("store_hops=0\n", "store_hops=00\n")],
+                      [("store_hops=0\n", "false && \\\nstore_hops=0\n")],
+                      [("store_hops=0\n", ": <<'X'\nstore_hops=0\nX\n")],
+                      [("      e=$t n=0\n", "      e=$t n=0 store_y=1\n")],
+                      [("              n=0\n", "              [ -n \"$d\" ] ||\n              n=0\n")]):
+            with self.subTest(edits):
+                self.refused(edits, r"^TESTFLAG src/launcher\.tmpl:\d+: `.*`: an arithmetic expansion that reads "
+                                    r"`(?:store_hops|n)`")
+
+    def test_test_v_and_operators_the_shell_builds(self):
+        """bash's `test -v 'a[sub]'` evaluates the subscript (it can assign), and a word the shell
+        builds can carry `-v` into an operator's place; a built word stands only beside an operator
+        that takes it"""
+        for text in ('store_x=store_; store_y=test=1; [ -v "root[$store_x$store_y]" ]', "test -v x", "[ '-v' x ]",
+                     "[ -R x ]"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `-[vR]` in a test \(bash evaluates the array subscript")
+        for text in ('[ "$store_x" "$store_y" ]', '[ "$store_x" ]', '[ ! "$store_x" "$store_y" ]',
+                     '[ -n x -a "$store_x" "$store_y" = y ]', '[ "$store_x" -a "$store_y" ]',
+                     '[ \\( "$store_x" \\) ]'):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: a test word the shell builds where an operator can stand")
+        for text in ('[ "$store_x" = "$store_y" ]', '[ -n "$store_x" ]', '[ $# -lt 3 ]', '[ ! -f "$store_x" ]',
+                     '[ "$store_x" -eq 1 ] && [ "${store_y%%+*}" != "$store_x" ]'):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+    def test_prefixes_and_commands_the_launcher_does_not_run(self):
+        """The second review's mutations: `time ! alias` (time took as a prefix, then `!` read as the
+        command name), `getopts -- ab store_o -a` and `read -astore_x` (options the name checks did not
+        follow). A command is one of SH_COMMANDS in the forms its rule takes, or the launcher's own
+        store_* function, or SH_ALLOWED holds it; of the prefixes only `command -v <name>`"""
+        self.refused([("store_test=\nif [", "store_test=\ntime ! alias [=true\nif ["),
+                      (self.FI, self.FI + "time ! unalias [\n")],
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `time ! alias \[=true`: a command run through `time`, `!`" % (self.fi - 3),
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `time ! alias \[=true`: `alias` defines an alias" % (self.fi - 3),
+                     r"^TESTFLAG src/launcher\.tmpl:%d: `time ! unalias \[`: `unalias` removes an alias" % (self.fi + 2))
+        for text, name in (("getopts -- ab store_o -a", "getopts"), ("read -astore_x", "read"), ("read -r x", "read"),
+                           ("declare x=1", "declare"), ("local x", "local"), ("readonly x", "readonly"),
+                           ("typeset x", "typeset"), ("hash -p /bin/true x", "hash"), ("type x", "type"),
+                           ("ulimit -n 1", "ulimit"), ("env x=1 true", "env"), ("true", "true")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `%s` is none of the commands the launcher runs \(SH_COMMANDS" % name)
+        for text, pre in (("time -p echo x", r"`time -p`"), ("builtin echo x", r"`builtin`"),
+                          ("command echo x", r"`command`"), ("command -v x y", r"`command -v`"),
+                          ("command -V x", r"`command -V`"), ("command -p -v x", r"`command -p -v`")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: a command run through %s \(of these forms only `command -v <name>`" % pre)
+        for text, what in (("set -k", r"`set` with `-k`"), ("set -o posix", r"`set` with `-o`"),
+                           ("set '-f'", r"`set` with `-f`"), ("unset -f store_bar", r"`unset` with an option"),
+                           ('unset "$store_v"', r"`unset` with an option")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: " + what)
+        for text in ("command -v perl >/dev/null", 'command -v "$store_x" >/dev/null', "store_bar x", "set -- a b",
+                     "set -f", "unset STORE_X", "echo x", ": x"):
+            with self.subTest(text):
+                self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
 
 
 class OtherEnvSpellings(unittest.TestCase):
