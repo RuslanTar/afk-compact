@@ -111,7 +111,9 @@ Checked:
     subshell, quote or here-document around it), outside the test-build blocks, before every read;
     one `store_test=1`, a command of its own and the whole then-part of a top-level `if` whose
     condition is exactly the four marker tests (STORE_TEST_MODE = 1, and the plugin root's
-    .store-test-stage is a regular file, not a link, owned by this user) joined by `&&`; outside
+    .store-test-stage is a regular file, not a link, owned by this user) joined by `&&`, each read
+    as written with its quoted words kept (a quoted command word before a test, `'true' [ -f ... ]`,
+    or quoted words inside one, `[ -f ... '-o' 'x' ]`, make it none of the four); outside
     the comments no other text names store_test but a read, quoted and here-document text too and
     with quote characters and backslashes taken out (`eval 's''tore_test=1'`), and no
     `${store_test` takes an operator. A name the shell builds at run time is beyond it (an eval of
@@ -694,8 +696,11 @@ def perl_sites(t, rel, part):
 
 # ---------------------------------------------------------------- sh
 
-def sh_blank(lines):
-    """The template's lines with single-quoted text and comments blanked (a quote may span lines)."""
+def sh_blank(lines, keep_quoted=False):
+    """The template's lines with single-quoted text and comments blanked (a quote may span lines);
+    keep_quoted: comments only, the single-quoted text (its quotes too) kept as written, for text
+    that is compared as sh runs it (the test flag's marker check: a blanked `'true' [ -f ... ]`
+    would read as the file test alone)."""
     out, sq = [], False
     for ln in lines:
         s, i, dq, o = ln, 0, False, []
@@ -704,7 +709,7 @@ def sh_blank(lines):
             if sq:
                 if c == "'":
                     sq = False
-                o.append(" ")
+                o.append(c if keep_quoted else " ")
                 i += 1
                 continue
             if c == "\\" and i + 1 < len(s):
@@ -713,7 +718,7 @@ def sh_blank(lines):
                 continue
             if c == "'" and not dq:
                 sq = True
-                o.append(" ")
+                o.append(c if keep_quoted else " ")
                 i += 1
                 continue
             if c == '"':
@@ -1437,7 +1442,7 @@ def sh_guard_scope(code, g, r, col):
 # level, outside the test-build blocks and before any read (an environment entry store_test=1 would
 # otherwise reach the shell variable); one `store_test=1`, a command of its own and the whole
 # then-part of a top-level `if` whose condition is exactly the marker predicate below joined by
-# `&&`; no other text outside the comments names store_test but a read ($store_test, ${store_test}):
+# `&&`, its tests read with their quoted words kept (sh_blank keep_quoted); no other text outside the comments names store_test but a read ($store_test, ${store_test}):
 # not a quoted or here-document text (an eval, readonly, export or `. /dev/stdin` of it sets it), not
 # `unset`, `read`, `for` or another assignment, and no `${store_test` takes an operator (`:=`, `:-`).
 # "A command of its own at the top level" is read with ShLex in both forms the build makes, the
@@ -1939,7 +1944,10 @@ def sh_test_flag(raw, rel=LAUNCHER):
     for form, why in sorted(placed(k, ("if",)).items()):
         problems.append("TESTFLAG {}:{}: `store_test=1` is not a command of its own in its `if` block{}: {}".format(
             rel, k, form, why))
-    cond = " ".join(code[j - 1].strip() for j in range(g, k))
+    # the tests as sh runs them: comments off, quoted words kept (sh_blank's blanks would hide a
+    # quoted command word before a test, `'true' [ -f ... ]`, or quoted words inside one)
+    kept = sh_blank(raw, keep_quoted=True)
+    cond = " ".join(kept[j - 1].strip() for j in range(g, k))
     m = re.fullmatch(r"if\s+(.*?)\s*;\s*then", cond)
     if not m:
         problems.append("TESTFLAG {}:{}: the `if` that sets store_test=1 is not `if <tests>; then` followed by it "

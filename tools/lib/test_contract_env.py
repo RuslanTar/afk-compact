@@ -633,6 +633,36 @@ class Planted(unittest.TestCase):
         self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check lacks `.*` \(the marker is a regular file\)$",
                         r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check holds `\[ -e .*`, which is none of its four tests$")
 
+    def test_test_flag_predicate_quoted_command(self):
+        """The second review's mutation: a quoted command word before a test (`'true' [ -f ... ]`
+        runs true with the test as its arguments, so /bin/sh sets the flag with no marker). The
+        tests are read with their quoted words kept, so such a part is none of the four tests."""
+        for q in ("'true'", '"true"', "t'ru'e", "'tr''ue'"):
+            with self.subTest(q):
+                self.setUp()
+                self.edit("src/launcher.tmpl", "[ -f \"$root/.store-test-stage\" ] &&\n",
+                          q + " [ -f \"$root/.store-test-stage\" ] &&\n")
+                self.edit("src/launcher.tmpl", "&& [ -O \"$root/.store-test-stage\" ] 2>/dev/null; then",
+                          "&& " + q + " [ -O \"$root/.store-test-stage\" ] 2>/dev/null; then")
+                g = self.line_in("  store_test=1") - 2
+                self.fails_with(
+                    r"^TESTFLAG src/launcher\.tmpl:%d: the marker check lacks `.*` \(the marker is a regular file\)$" % g,
+                    r"^TESTFLAG src/launcher\.tmpl:%d: the marker check lacks `.*` \(this user owns the marker\)$" % g,
+                    r"^TESTFLAG src/launcher\.tmpl:%d: the marker check holds `%s \[ -f .*`, which is none of its four "
+                    r"tests$" % (g, re.escape(q)),
+                    r"^TESTFLAG src/launcher\.tmpl:%d: the marker check holds `%s \[ -O .*`, which is none of its four "
+                    r"tests$" % (g, re.escape(q)))
+
+    def test_test_flag_predicate_quoted_word_inside_a_test(self):
+        """Quoted words inside a test change what it tests: `[ -f "$root/..." '-o' 'x' ]` is the file
+        test or a non-empty string, true without a marker. The test is compared as written, so it no
+        longer matches its pattern."""
+        self.edit("src/launcher.tmpl", "[ -f \"$root/.store-test-stage\" ] &&\n",
+                  "[ -f \"$root/.store-test-stage\" '-o' 'x' ] &&\n")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check lacks `.*` \(the marker is a regular file\)$",
+                        r"^TESTFLAG src/launcher\.tmpl:\d+: the marker check holds `\[ -f \"\$root/\.store-test-stage\" "
+                        r"'-o' 'x' \]`, which is none of its four tests$")
+
     def test_test_flag_set_elsewhere(self):
         """A second way to set the flag: another assignment, an unset-and-import, a := default"""
         for old, new, rx in (
