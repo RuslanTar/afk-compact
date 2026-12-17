@@ -18,6 +18,18 @@ The helper port's contracts (R0a). Each file has its own check, and X-port
 | `gates.md` | each gate of `tools/gates` and its native successor | `tools/contract-gates --check` |
 | `inventory/*.tsv` | the Perl source inventories | `tools/inventory-gen --check` |
 
+The scope of `contract-env`'s launcher checks (TESTFLAG, its reading of the shell text, and
+XCHECK, the comparison with the shells' own reading): they guard the launcher against honest
+edits that read the environment or set the test switch by an unexpected route. Its refusals and
+the comparison with bash's prints of the launcher (by default, with extglob and with history
+expansion) cover the spellings the PR #2 review found in its rounds 1 to 6. Text bash prints as
+written (a word's text, a here-document's body, bash 3.2's text of a command substitution) relies
+on the refusals alone. Code review remains the guard against launcher text obfuscated on purpose.
+With no bash on the host no print is compared, and the summary line says so with a WARN. Out of
+scope, as `PATH` is: an environment that runs code in the shell before the launcher's first
+command (`PS4` under an xtrace imported from `SHELLOPTS`, `BASH_ENV`, `BASH_FUNC_*` functions),
+since such an environment can already set `PATH`.
+
 Brand tokens: no JSON contract names the plugin (brand.json's name) or a name made from it
 literally, since `tools/check`'s BT-02 renames the plugin in a copy of the tree and runs X-port
 there. `{{brand}}` is the name (`plugin/scripts/{{brand}}-store`), `{{brand_re}}` the name as a

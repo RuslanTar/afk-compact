@@ -145,7 +145,10 @@ Checked:
     SH_ALLOWED holds that command as written, right after the lines it holds before it, each a
     command of its own; and the launcher's first command is `set +x`, a line of its own at the
     top level (sh_first_command(): bash takes xtrace from SHELLOPTS in the environment, and PS4,
-    expanded before each traced command, can assign). The same is checked in the built launcher,
+    expanded before each traced command, can assign; `set +x` closes every expansion after it, not
+    the one for `set +x` itself, which runs before the launcher's first command: an environment
+    that runs code there, that PS4, BASH_ENV or a BASH_FUNC_* function, is out of the launcher's
+    scope, since it can already set PATH). The same is checked in the built launcher,
     plugin/scripts/<name>-store, as tools/build made it. Both files are read as their bytes are
     (no newline translation) and hold only tab, newline and printable ASCII (sh_bytes(): a lone
     carriage return is a line end to Python's universal newlines and a letter to sh, and the
@@ -171,7 +174,9 @@ Checked:
     and inside a `$(...)` a here-document, a comment, a `case` or a backslash before a blank, where
     bash 3.2 ends the substitution at a `)`). A shell not found here is skipped, and the summary
     line names the shells read, the bashes whose prints were compared (version, path and the
-    modes besides the default), and those skipped;
+    modes besides the default), and those skipped; with no bash here no print is compared, and
+    the summary says so with a WARN (ShLex's reading is then held against -n and its own
+    refusals only);
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -200,6 +205,14 @@ Checked:
   - env.json has no top-level key but format, about, scan, rules, seams, families, dynamic,
     whole_env, vars and cites (TOP);
   - env.json is in --write form (byte for byte), so the static part is current.
+Scope of the launcher's checks (TESTFLAG, XCHECK): they guard the launcher against honest edits
+that read the environment or set the test switch by an unexpected route. ShLex's refusals and
+the comparison with bash's prints cover the spellings the PR #2 review found in its rounds 1 to 6;
+text bash prints as written (a word's text, a here-document's body, bash 3.2's text of a command
+substitution) relies on the refusals alone. Code review remains the guard against launcher text
+obfuscated on purpose. An environment that runs code in the shell before the launcher's first
+command (PS4 under an xtrace imported from SHELLOPTS, BASH_ENV, BASH_FUNC_* functions) is out of
+scope, as PATH is: such an environment can already set PATH.
 Prints one line per problem and `CONTRACT-ENV: PASS|FAIL (...)`; exit 0, 1 on a problem, 2 on a
 usage error.
 """
@@ -2692,7 +2705,8 @@ def sh_test_flag(raw, rel=LAUNCHER):
 # as bash prints it reads the same twice. Those places are held by ShLex's refusals (the quoting and
 # expansions it does not follow, a here-document's delimiter spelled otherwise than `'NAME'`, inside
 # a `$(...)` a here-document, a comment, a `case`, a backslash before a blank, and a `!` or an extglob
-# pattern but the launcher's forms), and by the launcher's bytes (sh_bytes).
+# pattern but the launcher's forms), and by the launcher's bytes (sh_bytes). With no bash here
+# nothing is printed, and the summary says so with a WARN.
 SH_XCHECK_SHELLS = ("sh", "dash", "bash")
 SH_XCHECK_FUNC = "__store_xcheck"
 SH_PLACEHOLDER_LINE = re.compile(r"\s*\{\{[a-z_]+\}\}\s*")
@@ -3011,7 +3025,9 @@ def sh_xsame(name):
 
 def sh_xcheck_note():
     """The summary's words on the cross-check: the shells it ran, the bashes whose prints it
-    compared (sh_xprinters) and in which reading modes (sh_xmodes), and the shells not found here."""
+    compared (sh_xprinters) and in which reading modes (sh_xmodes), and the shells not found here.
+    With no bash here no print is compared: a WARN says so (ShLex's reading is then held against
+    the shells' -n and its own refusals only)."""
     found, _ = sh_xcheck_shells()
     # a name not in found: not here, or the same file as one before it (sh as a link to dash)
     same = {n for n in SH_XCHECK_SHELLS if n not in found and sh_xsame(n)}
@@ -3027,7 +3043,7 @@ def sh_xcheck_note():
 
     s += ", prints compared: {}".format(", ".join("bash {} at {}{}".format(v or "(version unknown)", p, modes(p))
                                                   for p, v in printers)) if printers else \
-        ", no shell's print compared (no bash)"
+        ", WARN: no shell's print compared (no bash here: ShLex's reading is held against -n and its own refusals only)"
     return s + ("; not found here, skipped: " + ", ".join(miss) if miss else "")
 
 

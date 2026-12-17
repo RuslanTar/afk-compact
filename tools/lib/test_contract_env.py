@@ -693,7 +693,7 @@ class Planted(unittest.TestCase):
 
     # the comment line just above `store_test=`, the blank line after the marker check's `fi` and
     # the comment line after that: the cases below put shell text there (no line moves)
-    TF_ABOVE = ("# stage. Out of scope, as PATH is: code bash runs from the environment (BASH_FUNC_x%%, BASH_ENV).\n"
+    TF_ABOVE = ("# it can already set PATH; `set +x` closes PS4 after it, not its expansion for `set +x` itself.\n"
                 "store_test=\n")
     TF_BELOW = "  store_test=1\nfi\n\n# store_bar <arg>...: status 0 for the status-line meter, `cache` with --bar\n"
 
@@ -1650,8 +1650,8 @@ class ShellXcheck(unittest.TestCase):
         code, out = run(["--check"], REPO)
         self.assertEqual(code, 0, out)
         found, version = CE.sh_xcheck_shells()
-        m = re.search(r"; shell cross-check: -n under (.*?), (?:prints compared: (.*?)|no shell's print compared "
-                      r"\(no bash\))(?:; not found here|\)$)", out.strip())
+        m = re.search(r"; shell cross-check: -n under (.*?), (?:prints compared: (.*?)|WARN: no shell's print compared "
+                      r"\(no bash here: .*?\))(?:; not found here|\)$)", out.strip())
         self.assertTrue(m, out)
         for n in found:
             self.assertIn(n, [w.split(" ")[0] for w in m.group(1).split(", ")])
@@ -1730,12 +1730,12 @@ class ShellXcheck(unittest.TestCase):
         self.round6_fails()
 
     def test_round6_mutations_fail_with_no_shell_here(self):
-        """With no shell found here (no -n, no print: the summary says so), each of
+        """With no shell found here (no -n, no print: the summary says so with a WARN), each of
         round 6's still fails: `for name do` had passed so, the review found (only bash's print
         showed it)"""
         def also(out):
             self.assertNotIn("XCHECK", out)
-            self.assertIn("no shell's print compared (no bash)", out)
+            self.assertIn("WARN: no shell's print compared (no bash here", out)
 
         with mock.patch.object(CE, "sh_xcheck_shells", lambda: ({}, None)), \
                 mock.patch.object(CE, "sh_xsame", lambda name: False):
@@ -1845,7 +1845,8 @@ class ShellXcheck(unittest.TestCase):
                 miss = [n for n in CE.SH_XCHECK_SHELLS if n not in keep]
                 self.assertIn("; not found here, skipped: " + ", ".join(miss) + ")", out)
                 if "bash" not in keep:
-                    self.assertIn("no shell's print compared (no bash)", out)
+                    self.assertIn("WARN: no shell's print compared (no bash here: ShLex's reading is held against -n "
+                                  "and its own refusals only)", out)
 
     def test_words_as_compared(self):
         """sh_xword: a word's text, a command substitution's text left out (bash may print it again

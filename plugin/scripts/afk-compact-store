@@ -25,7 +25,7 @@
 # Given to the helper: STORE_NATIVE_FALLBACK=<reason> when a call routed to the
 # native helper runs in Perl; STORE_PLUGIN_ROOT (physical path) to a native one.
 
-# Tracing off first: bash takes xtrace from SHELLOPTS, and PS4 can assign (`$((store_test=1))`).
+# Tracing off first: an xtrace from SHELLOPTS expands PS4, which can assign, before each command.
 set +x
 # GEN by tools/build from src/native/routing.json: the subcommands the native helper runs (`sub`,
 # or `sub+--flag`: only with that flag among the arguments), and whether Windows routes to it at
@@ -66,13 +66,13 @@ case $self in
 esac
 root=$(cd -P "$here/.." 2>/dev/null && pwd -P) || root=$here/..
 
-# Test mode (store_test=1): STORE_TEST_MODE=1 and a test stage, a plugin root that holds the
-# marker .store-test-stage, a regular file (not a link) owned by this user, as
-# helper/lib/testgate.pm reads it. Only the test stagers write it into their copies; the plugin
-# as built, released and installed never holds it. So an environment prefix alone turns no
-# launcher switch on (STORE_HELPER=native, STORE_NATIVE_SUBS, STORE_TEST_UNAME, STORE_RECORD_NOTE
-# and the recorder's), as it turns no helper switch on. A shell whose test lacks -O reads no test
-# stage. Out of scope, as PATH is: code bash runs from the environment (BASH_FUNC_x%%, BASH_ENV).
+# Test mode (store_test=1): STORE_TEST_MODE=1 and a plugin root that holds the marker
+# .store-test-stage, a regular file (not a link) owned by this user, as helper/lib/testgate.pm
+# reads it; only the test stagers write it, and no plugin as built, released or installed holds
+# it. So an environment prefix alone turns no launcher switch on (nor a helper one); a shell whose
+# test lacks -O reads no test stage. Out of scope, as PATH is: an environment that runs code in
+# this shell before its first command (PS4 under an imported xtrace, BASH_ENV, BASH_FUNC_*), for
+# it can already set PATH; `set +x` closes PS4 after it, not its expansion for `set +x` itself.
 store_test=
 if [ "${STORE_TEST_MODE-}" = 1 ] && [ -f "$root/.store-test-stage" ] &&
   [ ! -h "$root/.store-test-stage" ] && [ -O "$root/.store-test-stage" ] 2>/dev/null; then
