@@ -581,10 +581,11 @@ stdin={\"session_id\":\"s1\"}"
       manifest "$C" '* exe stub.sh'
       printf '#!/no/such/interpreter\n' >"$C/scripts/native/stub.sh"
       chmod 755 "$C/scripts/native/stub.sh"
-      rm -rf "$WORK/home/.claude"
+      rm -rf "$WORK/home/.local/state"
       # shellcheck disable=SC2046
       runl "$C" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$BASEPATH" STORE_TEST_MODE=1 STORE_TEST_UNAME="$U" STORE_NATIVE_SUBS=hook $(sut) "$C/scripts/$NAME-store" hook Stop
-      row=$(cat "$WORK/home/.claude/handoffs/.watch/11111111-2222-4333-8444-555555555555.classic.jsonl" 2>/dev/null)
+      # the default watch folder (0.1.11: ~/.local/state/<name>/handoffs/.watch, no XDG_STATE_HOME here)
+      row=$(cat "$WORK/home/.local/state/$NAME/handoffs/.watch/11111111-2222-4333-8444-555555555555.classic.jsonl" 2>/dev/null)
       case $RC/$ERR/$OUT/$row in
         0///*'"ev":"helper_runtime_missing"'*'"event":"Stop"'*) ok crash-hook-exec-no-perl ;;
         *) nok crash-hook-exec-no-perl "rc $RC err [$ERR] out [$OUT] row [$row]" ;;
@@ -771,8 +772,9 @@ records() {
   if want "$id"; then
     words=$(grep -c -e STORE_RECORD_DIR -e record-calls -e 'perl -x' -e STORE_RECORDER "$LAUNCHER")
     R=$WORK/rec-shipped
-    mkdir -p "$WORK/sh-home/.claude/handoffs/.watch"
-    : >"$WORK/sh-home/.claude/handoffs/.watch/record-calls"
+    # the switch file where a test build's recorder looks: the default watch folder (0.1.11)
+    mkdir -p "$WORK/sh-home/.local/state/$NAME/handoffs/.watch"
+    : >"$WORK/sh-home/.local/state/$NAME/handoffs/.watch/record-calls"
     runl "$WORK" '{"session_id":"11111111-2222-4333-8444-555555555555"}' PATH="$WORK/bin:$BASEPATH" HOME="$WORK/sh-home" STORE_TEST_MODE=1 STORE_RECORD_DIR="$R" $SUT "$LAUNCHER" hook Stop
     if [ "$words" = 0 ] && [ ! -e "$R" ] && [ ! -e "$WORK/sh-home/.cache" ] && [ "$RC" = 0 ]; then ok "$id"
     else nok "$id" "recorder lines in the launcher: $words; STORE_RECORD_DIR made: $([ -e "$R" ] && echo yes || echo no); .cache made: $([ -e "$WORK/sh-home/.cache" ] && echo yes || echo no); rc $RC"; fi
