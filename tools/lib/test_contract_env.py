@@ -5,11 +5,11 @@ import importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOOL = os.path.join(REPO, "tools", "contract-env")
-# what the tool reads: the helper, the mod, the hooks and skills, plugin.json, the shim and the
-# recorder, the cases, the contract, itself
-PARTS = ("plugin/helper", "plugin/hooks", "plugin/skills", "plugin/.claude-plugin/plugin.json", "src/launcher.tmpl",
-         "src/recorder.pl", "tests/helper", "tests/fixtures", "tests/launcher", "tests/contract", "tools/contract-env",
-         "brand.json")
+# what the tool reads: the helper, the mod, the hooks and skills, plugin.json, the shim (its template
+# and the built launcher) and the recorder, the cases, the contract, itself
+PARTS = ("plugin/helper", "plugin/hooks", "plugin/skills", "plugin/.claude-plugin/plugin.json", "plugin/scripts",
+         "src/launcher.tmpl", "src/recorder.pl", "tests/helper", "tests/fixtures", "tests/launcher", "tests/contract",
+         "tools/contract-env", "brand.json")
 
 
 def load_tool():
@@ -815,6 +815,21 @@ class Planted(unittest.TestCase):
         self.assertEqual(lx.starts[at("{{recorder}}") + 2], ("code", (), False))
         self.assertEqual(CE.sh_test_flag(raw), [])
 
+    def test_test_flag_constructs_in_both_launchers(self):
+        """--check reads the template and the built launcher (plugin/scripts/<name>-store): the
+        review's alias of `[` around the marker check fails in the template, its `printf -vstore_test
+        1` in the built launcher (ShimConstructs has every construct)"""
+        built = CE.built_launcher(self.d)
+        self.edit("src/launcher.tmpl", "store_test=\nif [", "store_test=\nalias '['=true\nif [")
+        self.edit(built, "  store_test=1\nfi\n", "  store_test=1\nfi\nprintf -vstore_test 1\n")
+        n = self.line_in("alias '['=true")
+        m = read(self.d, built).split("\n").index("printf -vstore_test 1") + 1
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: `alias '\['=true`: `alias` defines an alias" % n,
+                        r"^TESTFLAG %s:%d: `printf -vstore_test 1`: `printf` with an option" % (re.escape(built), m))
+        self.setUp()
+        os.remove(os.path.join(self.d, *built.split("/")))
+        self.fails_with(r"^TESTFLAG %s: no built launcher \(tools/build makes it\)$" % re.escape(built))
+
     # ---- option keys whose env value is ignored
 
     def test_file_only_list_changed(self):
@@ -1011,6 +1026,200 @@ class Planted(unittest.TestCase):
                 self.setUp()
                 self.append("plugin/hooks/lib/nonce.ts", "\n" + code + "\n")
                 self.fails_with(r"^DYNAMIC UNRESOLVED plugin/hooks/lib/nonce\.ts:\d+")
+
+class ShimConstructs(unittest.TestCase):
+    """PR #2 review finding 8, round 4: the shim's test flag holds only when nothing else in the
+    launcher can assign it or redefine what its marker check runs. The review's mutations (an alias
+    of `[` around the marker check, then unaliased; bash's `printf -vstore_test 1`) passed the check.
+    Now every construct that can assign or redefine without a plain `name=` is refused wherever it
+    stands, unless an allowed line (SH_ALLOWED) holds it as written; and every line that names
+    store_test is one of the known ones (TEST_FLAG_LINES). Each mutation below is read by
+    sh_test_flag as the check reads the template (both build forms), and fails."""
+
+    FI = "  store_test=1\nfi\n"
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(REPO, "src", "launcher.tmpl"), encoding="utf-8") as f:
+            cls.raw = f.read()
+        cls.fi = cls.raw.split("\n").index("  store_test=1") + 2
+
+    def problems(self, *edits):
+        t = self.raw
+        for old, new in edits:
+            self.assertIn(old, t)
+            t = t.replace(old, new, 1)
+        return CE.sh_test_flag(t.split("\n"))
+
+    def refused(self, edits, *rxs):
+        out = self.problems(*edits)
+        for rx in rxs:
+            self.assertTrue(any(re.search(rx, p) for p in out), "{!r} not in {}".format(rx, "\n".join(out)))
+        return out
+
+    def after_fi(self, text, *rxs):
+        """`text` on the lines after the marker check's `fi`; each rx is looked for in a TESTFLAG
+        line at the first of them"""
+        at = r"^TESTFLAG src/launcher\.tmpl:%d: " % (self.fi + 1)
+        return self.refused([(self.FI, self.FI + text + "\n")], *[at + rx for rx in rxs])
+
+    def test_the_launcher_passes(self):
+        self.assertEqual(CE.sh_test_flag(self.raw.split("\n")), [])
+
+    def test_alias_around_the_marker_check(self):
+        """The review's mutation: `alias '['=true` before the marker check makes each of its tests
+        `true` (dash and /bin/sh expand aliases in a script), and `unalias '['` after it hides that"""
+        out = self.refused([("store_test=\nif [", "store_test=\nalias '['=true\nif ["),
+                            (self.FI, self.FI + "unalias '['\n")],
+                           r"^TESTFLAG src/launcher\.tmpl:%d: `alias '\['=true`: `alias` defines an alias" % (self.fi - 3),
+                           r"^TESTFLAG src/launcher\.tmpl:%d: `unalias '\['`: `unalias` removes an alias" % (self.fi + 2))
+        self.assertTrue(out)
+        for text in ("\\alias x=y", "command alias x=y", "builtin alias x=y", "unalias -a", "a''lias x=y"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `(?:un)?alias` (?:defines|removes) an alias")
+
+    def test_printf_v_in_any_spacing(self):
+        """The review's mutation `printf -vstore_test 1` (bash's printf -v assigns; /bin/sh on macOS is
+        bash): the name glued to the option hid it from the name check. Any option word of printf,
+        and a first word the shell builds (an option could come out of it), is refused"""
+        self.after_fi("printf -vstore_test 1", r"`printf -vstore_test 1`: `printf` with an option",
+                      r"`printf -vstore_test 1` names store_test and is none of the known store_test lines")
+        for text in ("printf -v store_x 1", "printf  -v   store_x  1", "printf '-v' store_x 1", 'printf -"v"store_x 1',
+                     "printf -- -v x", "builtin printf -vstore_x 1", "command printf -v store_x 1",
+                     'printf "$store_f" store_x 1', "store_x= printf -vstore_x 1"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `printf` with an option or a first word the shell builds")
+
+    def test_eval_source_enable_let(self):
+        for text, what in (('eval "$store_x"', r"`eval` runs text as code"), ("\\eval :", r"`eval` runs text as code"),
+                           ("e''val :", r"`eval` runs text as code"), ("command eval :", r"`eval` runs text as code"),
+                           ('. "$root/x.sh"', r"`\.` runs a file's text"), (". ./x", r"`\.` runs a file's text"),
+                           ("source /dev/stdin </dev/null", r"`source` runs a file's text"),
+                           ("enable -n test", r"`enable` turns a builtin off or on"),
+                           ("let store_x=1", r"`let` assigns by arithmetic"),
+                           ("[[ $store_x -eq 1 ]]", r"`\[\[` evaluates arithmetic")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: " + what)
+
+    def test_read_and_getopts_into_store_names(self):
+        for text in ("read -r store_x </dev/null", 'read -r "$store_v" </dev/null', "getopts ab store_o",
+                     'getopts ab "$store_v"', "IFS= read -r -a store_a </dev/null"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `(?:read|getopts)` into a store_\* name, a name the shell builds or an "
+                                    r"arithmetic name")
+
+    def test_declarations(self):
+        for text, cmd in (("declare -i store_x", "declare"), ("typeset -n store_r=store_x", "typeset"),
+                          ("local -n store_r", "local"), ('export "$store_v=1"', "export"),
+                          ('readonly "$store_v"', "readonly"), ("export store_test", "export"),
+                          ("declare store_test=1", "declare"), ("local store_test", "local")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: `%s` with an option, a name the shell builds or store_test" % cmd)
+
+    def test_functions_that_stand_in_for_builtins(self):
+        for text, name in (("test() { return 0; }", "test"), ("true() { :; }", "true"), ("store() { :; }", "store")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: defines the function `%s`; the launcher's own are store_\*" % name)
+        # `[()` and the `function` keyword: the lexer cannot follow them (fails closed)
+        for text in ("[() { return 0; }", "function test { return 0; }", "function test() { return 0; }"):
+            with self.subTest(text):
+                self.refused([(self.FI, self.FI + text + "\n")], r"^TESTFLAG src/launcher\.tmpl:\d+: ")
+
+    def test_command_names_built_at_run_time(self):
+        for text in ('store_x=eval; "$store_x" :', "$(printf eval) :", "`printf eval` :", "$store_x :"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: a command name the shell builds at run time")
+        self.after_fi("[e]val :", r"`\[e\]val :`: a command name with a glob pattern")
+
+    def test_arrays_and_arithmetic(self):
+        for text, what in (("BASH_ALIASES[x]=true", r"assigns an array element"),
+                           (": $((store_x = 1))", r"an arithmetic expansion that assigns"),
+                           (": $((store_x += 1))", r"an arithmetic expansion that assigns"),
+                           (": $((store_x++))", r"an arithmetic expansion that assigns"),
+                           ("((store_x = 1))", r"`\(\(` assigns by arithmetic"),
+                           (": $[store_x=1]", r"`\$\[` arithmetic"),
+                           (": $(( $1 + 1 ))", r"an arithmetic expansion that reads text other than names, numbers"),
+                           (": ${!store_v}", r"`\$\{!` indirection"), (": ${store_x[0]}", r"an array element"),
+                           (": ${store_x:1}", r"a substring \(its offset is arithmetic\)"),
+                           ("n=$store_x", r"`n` is read in arithmetic \(bash evaluates its value, which can assign\) "
+                                          r"and gets a value that is not a number"),
+                           (": ${n:=$store_x}", r"`n` is read in arithmetic"),
+                           ("for n in $store_x; do :; done", r"`n` is read in arithmetic"),
+                           (": <<X\n${store_x=1}\nX", r"a here-document whose delimiter is not quoted")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: " + what)
+
+    def test_other_builtins_that_assign_or_run_text(self):
+        """The rest of the class: bash builtins that assign the name they are given, and values the
+        shell expands as code later"""
+        for text, what in (("mapfile -t store_x </dev/null", r"`mapfile` assigns the array it names"),
+                           ('readarray "$store_v" </dev/null', r"`readarray` assigns the array it names"),
+                           ("compgen -V store_x -W x", r"`compgen` assigns the array -V names"),
+                           ("coproc cat </dev/null", r"`coproc` assigns the array it names"),
+                           ("select store_x in a b", r"`select` assigns the name it loops over"),
+                           ("bind -x x", r"`bind` runs text as code"), ("fc -s", r"`fc` runs history text as code"),
+                           ('wait -p "$store_v" "$store_s"', r"`wait` with an option"),
+                           ("PS4='$(( $store_v = 1 ))'", r"assigns PS4, whose value the shell expands as code"),
+                           ("export PS4=x", r"assigns PS4, whose value the shell expands as code"),
+                           (': "${store_x@P}"', r"a `\$\{x@\.\.\.\}` transformation")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: " + what)
+        # the compound forms ShLex cannot follow fail closed
+        for text, what in (("coproc store_x { :; }", r"`\}` with no `\{` open"),
+                           ("select store_x in a; do break; done", r"`do` outside a loop")):
+            with self.subTest(text):
+                self.after_fi(text, r"the shell text cannot be followed from here \(%s\)" % what)
+
+    def test_words_joined_by_a_backslash_newline(self):
+        """sh drops a backslash-newline before it reads words (outside single quotes), so `ali\\`
+        and `as` on the next line are `alias`; the check reads the words joined as sh does"""
+        for text, what in (("ali\\\nas x=y", r"`alias` defines an alias"), ("e\\\nval :", r"`eval` runs text as code"),
+                           ("n\\\n=$store_x", r"`n` is read in arithmetic"),
+                           ("BASH_ALI\\\nASES[x]=true", r"assigns an array element")):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: " + what)
+
+    def test_a_descriptor_redirection_assigns(self):
+        """bash's `{name}>file` puts the new descriptor's number in name"""
+        for text in ("exec {store_x}>/dev/null", "{store_x}</dev/null :", ": {n}>&2"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*`: a `\{name\}` redirection \(bash assigns the descriptor's number to the name\)")
+
+    def test_trap_actions_are_read_as_code(self):
+        self.after_fi("trap 'eval \"$store_x\"' EXIT", r"`.*`: in its trap action: `eval` runs text as code")
+        self.after_fi("trap 'alias x=y' EXIT", r"`.*`: in its trap action: `alias` defines an alias")
+        self.after_fi('trap "$store_x" EXIT', r"`.*`: a trap action that is not one single-quoted text")
+
+    def test_every_store_test_line_is_a_known_one(self):
+        for text in (": store_test", "store_tests=1", '[ "$store_test" = 1 ] || store_x=1', ": s'tore_te'st"):
+            with self.subTest(text):
+                self.after_fi(text, r"`.*` names store_test and is none of the known store_test lines")
+
+    def test_allowed_lines_stand_once_and_in_their_place(self):
+        line = '  [ $# -lt 3 ] || eval "store_arch=\\${$#}"\n'
+        self.assertIn(line, self.raw)
+        out = self.after_fi(line.strip(), r"`.*` is an allowed line \(SH_ALLOWED\) that stands more than once")
+        self.assertTrue(out)
+        # the recorder's stash loop with another word: its evals are no longer the allowed ones
+        loop = "for store_v in PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO; do"
+        self.refused([(loop, loop.replace("PERLIO;", "PERLIO \"$store_x\";"))],
+                     r"^TESTFLAG src/launcher\.tmpl:\d+: `eval \"store_set=.*`: `eval` runs text as code",
+                     r"^TESTFLAG src/launcher\.tmpl:\d+: `eval \"STORE_RECORD_KEEP_.*`: `eval` runs text as code")
+
+    def test_the_built_launcher_is_read_too(self):
+        """plugin/scripts/<name>-store, as tools/build made it, passes; the review's mutations planted in
+        it fail with its own path"""
+        rel = CE.built_launcher(REPO)
+        self.assertEqual(rel, "plugin/scripts/{}-store".format(BRAND))
+        with open(os.path.join(REPO, *rel.split("/")), encoding="utf-8") as f:
+            built = f.read()
+        self.assertEqual(CE.sh_test_flag(built.split("\n"), rel), [])
+        fi = built.split("\n").index("  store_test=1") + 2
+        for text in ("printf -vstore_test 1", "alias '['=true"):
+            with self.subTest(text):
+                out = CE.sh_test_flag(built.replace(self.FI, self.FI + text + "\n", 1).split("\n"), rel)
+                self.assertTrue(any(p.startswith("TESTFLAG {}:{}: ".format(rel, fi + 1)) for p in out), out)
+
 
 class OtherEnvSpellings(unittest.TestCase):
     """Planted forms: CORE::system, ctime, strftime %Z, localeconv, IPC::Cmd, the
