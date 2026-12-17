@@ -53,7 +53,8 @@ a JSON lines file: `list` of {key, types, optional}, the building line as src an
 read-modify-write keeps keys it does not know (the line that reads the old object back), `mod`
 {src, anchor} when the mod writes the same object (the anchor ends at the opening brace of its
 TypeScript object literal), `also`, `note`), `order` (a JSON object or JSON lines form's key
-order on disk: `sorted`, or `listed`: the order of keys.list), `seam_writers` (a subcommand
+order on disk: `sorted`, `listed`: the order of keys.list, or `v-first-sorted`: v first, then
+the other keys sorted), `seam_writers` (a subcommand
 that writes the path only through a STORE_TEST_ seam in test mode: writer, env, write, what,
 src, anchor; not a production writer), `lock_src` (an entry guarded by a lock entry: the
 lock::with, with_lock or flock line that takes it), `lock_sites` (a lock file entry: every
@@ -169,8 +170,9 @@ Checked:
     production writer may have a seam item only for another write method: in a call that sets
     the seam's variable either method passes); writes_by items: a writer of the entry, once
     each, a helper write method whose call the anchor holds, an order with an order_src that is
-    a sorting encoder (sorted) or a jsonc::obj list (listed); the token `brand` is plugin.json's
-    name;
+    a sorting encoder (sorted), a jsonc::obj list (listed) or a line that sorts the keys with v
+    left out (v-first-sorted: `sort keys` and `ne 'v'`, for a writer such as
+    rulingshealth::_write_json that puts v first); the token `brand` is plugin.json's name;
   - the write method against the source (WRITE): when a helper entry's src or also anchors
     hold a write call (write_excl, excl_create or O_EXCL; write_atomic, write_replace or a
     rename; an append or O_APPEND; O_RDWR or watch::io::open_locked; lock::with or with_lock;
@@ -285,8 +287,12 @@ KEY_TYPES = ("int", "number", "string", "bool", "null", "array", "object")
 JSON_FORMS = ("JSON object", "JSON lines", "rows")
 # the key order a JSON object file is written in: `sorted` (an encoder that sorts a hash's
 # keys: jsonc::encode, watch::json::encode, skills::util::json_encode), `listed` (an ordered
-# list, jsonc::obj or a literal text: the order of `keys.list`, keys a call leaves out skipped)
-ORDERS = ("sorted", "listed")
+# list, jsonc::obj or a literal text: the order of `keys.list`, keys a call leaves out skipped),
+# `v-first-sorted` (a jsonc::obj list of v and then a hash's other keys sorted: the rulings
+# state a Stop rewrites, rulingshealth::health_write through _write_json's jsonc::obj(v => $V, @kv))
+ORDERS = ("sorted", "listed", "v-first-sorted")
+# the order_src line of a writes_by order v-first-sorted: it sorts the keys and leaves v out
+V_FIRST_SORTED_RX = (r"\bsort keys\b", r"\bne\s*(['\"])v\1")
 # a line that reads an old object back (keys `open`): a decode, a *_read or *_load call, %$h
 RMW_RX = r"decode\(|_read\(|_load\(|%\$\w+"
 # a line that takes a lock (lock_src): lib/lock.pm's lock::with, the skills' with_lock, a flock
@@ -1982,7 +1988,7 @@ def check_entry_extras(c, where, e, writers_ok):
         if e.get("order") == "listed" and not isinstance(e.get("keys"), dict):
             c.bad("ENTRY {}: order listed needs `keys` (the list gives the order)".format(where))
     elif form.startswith("JSON object") and e.get("process") == "helper":
-        c.bad("ENTRY {}: a helper-written JSON object needs `order` (sorted or listed)".format(where))
+        c.bad("ENTRY {}: a helper-written JSON object needs `order` ({})".format(where, ", ".join(ORDERS)))
     if "writes_by" in e:
         check_writes_by(c, where, e)
     if "move" in e:
@@ -2044,8 +2050,10 @@ def check_writes_by(c, where, e):
     object) and `mode`. The writer is one of the entry's writers, at most one item each; the
     write is a known helper method other than mkdir; src holds anchor and the anchor a call of
     that method (WRITE_CALLS); an order is a known order, `listed` only with `keys`, sorted's
-    order_src an encoder that sorts (no jsonc::obj), listed's a jsonc::obj list. The records
-    hold that writer's writes to the item's method, order and mode instead of the entry's."""
+    order_src an encoder that sorts (no jsonc::obj), listed's a jsonc::obj list, v-first-sorted's
+    a line that sorts the keys with v left out (`sort keys`, `ne 'v'`), with v first in a
+    `jsonc::obj(v =>` list on that line or on the item's write line. The records hold that
+    writer's writes to the item's method, order and mode instead of the entry's."""
     wb = e.get("writes_by")
     if not isinstance(wb, list) or not wb or e.get("process") != "helper" or e.get("kind") != "file":
         c.bad("ENTRY {}: writes_by is a helper file entry's list of {{writer, write, src, anchor}}".format(where))
@@ -2081,11 +2089,21 @@ def check_writes_by(c, where, e):
                 c.bad("ENTRY {}: writes_by {} order needs order_src {{src, anchor}}".format(where, x["writer"]))
             elif c.src_line("{} writes_by {} order_src".format(where, x["writer"]), os_["src"], os_["anchor"]) is not None:
                 a = os_["anchor"]
-                ok = "jsonc::obj(" in a if o == "listed" else (
-                    re.search(r"json_encode\(|jsonc::encode(?:_bytes)?\(|watch::json::encode\(", a) and "jsonc::obj(" not in a)
+                if o == "listed":
+                    ok, what = "jsonc::obj(" in a, "a jsonc::obj list"
+                elif o == "v-first-sorted":
+                    # the rest sorted with v left out on the order_src line, v first in a jsonc::obj
+                    # list on that line or on the item's write line (_write_json's jsonc::obj(v => $V, @kv))
+                    ok = all(re.search(rx, a) for rx in V_FIRST_SORTED_RX) and any(
+                        re.search(r"jsonc::obj\(\s*v\s*=>", s) for s in (a, x["anchor"]))
+                    what = "a line that sorts the keys with v left out (sort keys, ne 'v'), with v first in a " \
+                           "jsonc::obj(v => ...) list on it or on the item's write line"
+                else:
+                    ok = re.search(r"json_encode\(|jsonc::encode(?:_bytes)?\(|watch::json::encode\(", a) and "jsonc::obj(" not in a
+                    what = "an encoder that sorts"
                 if not ok:
                     c.bad("ORDER {}: writes_by {} order {} but order_src {!r} is not {}".format(
-                        e.get("id"), x["writer"], o, a, "a jsonc::obj list" if o == "listed" else "an encoder that sorts"))
+                        e.get("id"), x["writer"], o, a, what))
         elif "order_src" in x:
             c.bad("ENTRY {}: writes_by {} order_src without order".format(where, x["writer"]))
 
@@ -2901,6 +2919,9 @@ class RecordCheck:
         if order == "sorted" and keys != sorted(keys):
             self.note("ORDER", (e["id"], "sorted"), "ORDER {}: {} wrote {} with keys {}, files.json says sorted ({})".format(
                 e["id"], w, at, keys[:12], rid))
+        if order == "v-first-sorted" and keys != ["v"] * ("v" in keys) + sorted(k for k in keys if k != "v"):
+            self.note("ORDER", (e["id"], "v-first-sorted"), "ORDER {}: {} wrote {} with keys {}, files.json says v "
+                      "first, then the other keys sorted ({})".format(e["id"], w, at, keys[:12], rid))
         if len(set(keys)) != len(keys):
             self.note("KEYS", (e["id"], "twice"), "KEYS {}: {} wrote {} with a key twice: {} ({})".format(
                 e["id"], w, at, sorted(set(k for k in keys if keys.count(k) > 1)), rid))

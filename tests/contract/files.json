@@ -2564,9 +2564,22 @@
           },
           {"src": "plugin/helper/lib/rulingshealth.pm:811", "anchor": "restated => $h->{restated} || []"}
         ],
-        "note": "a Stop's rewrite (rulingshealth::health_write) keeps the keys it read back and writes v first, then the other keys sorted, not in this list's order; once its A-30 decision is made a30_done is the number 1 (rulingshealth::a30), not a JSON true"
+        "note": "a Stop's rewrite (rulingshealth::health_write) keeps the keys it read back and writes v first, then the other keys sorted, not in this list's order (writes_by hook Stop: v-first-sorted); once its A-30 decision is made a30_done is the number 1 (rulingshealth::a30), not a JSON true"
       },
-      "note": "key order: PostCompact writes keys.list's order (listed); a Stop's rewrite writes v first and then the other keys sorted (rulingshealth::health_write), an order neither `sorted` nor `listed` names, so no writes_by item can state it; no recording calls a Stop with the rulings_pages setting on, so the records hold no such write"
+      "writes_by": [
+        {
+          "writer": "hook Stop",
+          "write": "atomic",
+          "order": "v-first-sorted",
+          "order_src": {
+            "src": "plugin/helper/lib/rulingshealth.pm:1081",
+            "anchor": "_write_json('health.json', map { ($_ => $h->{$_}) } grep { $_ ne 'v' } sort keys %$h);"
+          },
+          "src": "plugin/helper/lib/rulingshealth.pm:69",
+          "anchor": "util::write_atomic(\"$d/$name\", jsonc::encode_bytes(jsonc::obj(v => $V, @kv)) . \"\\n\", 0600);",
+          "why": "a main Stop's rewrite (rulingshealth::health_write) passes the keys it read back, v left out, sorted, to _write_json, whose jsonc::obj list puts v first: v, then the other keys sorted, not keys.list's order (PostCompact's, listed)"
+        }
+      ]
     },
     {
       "id": "watch.sid.rulings.check_owed",

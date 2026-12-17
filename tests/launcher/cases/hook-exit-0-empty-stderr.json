@@ -7,7 +7,7 @@
  "covers": [
   "W-HOOK-1"
  ],
- "note": "every hook event exits 0 with empty stderr and the helper's stdout, whatever the helper does: exit 2 with stderr on all 8 events, exit 1 and 70, death by SIGPIPE, TERM and KILL, stderr only; and with a reader that goes away after the first line",
+ "note": "every hook event exits 0 with empty stderr and the helper's stdout, whatever the helper does: exit 2 with stderr on all 9 events and on SessionStart --page N (the two rulings calls the launcher's rulings-off switch reads when the plugin option is off, which no step sets: here they reach the helper), exit 1 and 70, death by SIGPIPE, TERM and KILL, stderr only; and with a reader that goes away after the first line",
  "steps": [
   {
    "argv": [
@@ -191,6 +191,54 @@
     "exit": 0,
     "stderr_empty": true,
     "stdout": "stub hook PermissionDenied root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook UserPromptSubmit root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SessionStart --page 1 root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n"
    }
   },
   {

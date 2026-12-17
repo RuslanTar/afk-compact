@@ -1758,6 +1758,47 @@ class WritersRootsAndSeams(unittest.TestCase):
                    r"(?m)^ORDER root\.sessions\.lineage: hook SessionStart wrote \S+ with keys in the order "
                    r"\['lineage_reason', 'previous_session_id'\], files\.json lists ")
 
+    def test_writer_order_stop_v_first_sorted_post_compact_listed(self):
+        """The rulings health state: PostCompact writes keys.list's order (rulingshealth.pm:808,
+        listed); a Stop's rewrite (rulingshealth.pm:1081) writes v first, then the other keys
+        sorted (v-first-sorted): each is held to its own order, and plain sorted keys (v not
+        first) fail the Stop's."""
+        health = "$WATCH/$SID/rulings/health.json"
+        lst = {"v": 1, "sid": SID, "gen": "g1", "at": "2026-10-21T14:05:12+03:00", "retired": 0, "risk": ["L-1"],
+               "risk_full": [], "a30_done": False, "a30_stops": 0, "offset": 120, "scanned_ino": "16777220:42",
+               "last_person_at": None, "restated": []}
+        vfs = {"v": 1}
+        vfs.update((k, dict(lst, a30_done=1, a30_stops=1)[k]) for k in sorted(lst) if k != "v")
+        self.assertNotEqual(list(vfs), list(lst))
+        self.recs.add(["hook", "PostCompact"], changed=[self.obj(health, lst)])
+        self.recs.add(["hook", "Stop"], changed=[self.obj(health, vfs)])
+        self.passes()
+        self.recs.add(["hook", "Stop"], changed=[self.obj(health, lst)])
+        self.recs.add(["hook", "PostCompact"], changed=[self.obj(health, vfs)])
+        self.fails(r"(?m)^ORDER watch\.sid\.rulings\.health: hook Stop wrote \S+ with keys \['v', 'sid', 'gen', "
+                   r".*\], files\.json says v first, then the other keys sorted ",
+                   r"(?m)^ORDER watch\.sid\.rulings\.health: hook PostCompact wrote \S+ with keys in the order "
+                   r"\['v', 'a30_done', .*\], files\.json lists ")
+
+    def test_writer_order_v_first_sorted_is_not_sorted(self):
+        """A Stop's rewrite with every key sorted (v among them, not first) fails v-first-sorted,
+        as does one with v first and the rest out of order."""
+        health = "$WATCH/$SID/rulings/health.json"
+        rest = {"a30_done": 1, "a30_stops": 1, "at": "2026-10-21T14:05:12+03:00", "gen": "g1", "last_person_at": None,
+                "offset": 120, "restated": [], "retired": 0, "risk": [], "risk_full": [], "scanned_ino": None, "sid": SID}
+        srt = dict(rest, v=1)
+        srt = {k: srt[k] for k in sorted(srt)}
+        self.assertNotEqual(list(srt)[0], "v")
+        self.recs.add(["hook", "Stop"], changed=[self.obj(health, srt)])
+        self.fails(r"(?m)^ORDER watch\.sid\.rulings\.health: hook Stop wrote \S+ with keys \['a30_done', 'a30_stops', "
+                   r".*\], files\.json says v first, then the other keys sorted ")
+        self.setUp()
+        swapped = {"v": 1, "a30_stops": 1, "a30_done": 1}
+        swapped.update((k, rest[k]) for k in rest if k not in swapped)
+        self.recs.add(["hook", "Stop"], changed=[self.obj(health, swapped)])
+        self.fails(r"(?m)^ORDER watch\.sid\.rulings\.health: hook Stop wrote \S+ with keys \['v', 'a30_stops', 'a30_done', "
+                   r".*\], files\.json says v first, then the other keys sorted ")
+
     LOAD = "$ROOT/.sessions/loads/1790420712_4242-1790420702_0.1.0_0a1b2c3d.json"
     DROP = "$ROOT/.sessions/loads-drop/1792580712-38073"
 
@@ -2086,6 +2127,37 @@ class PlantedWritersRoots(unittest.TestCase):
                    r"not an encoder that sorts$",
                    r"(?m)^ENTRY entry root\.sessions\.pin: writes_by\[0\] has an unknown key planted$",
                    r"(?m)^ENTRY entry disp\.evidence\.file: writes_by lists migrate twice$")
+
+    def test_writes_by_v_first_sorted_source(self):
+        """v-first-sorted's order_src sorts the keys with v left out, and v is first in a
+        jsonc::obj(v => ...) list on that line or on the item's write line: the health rewrite's
+        order_src moved to PostCompact's listed write, pin's sorted encoder called v-first-sorted,
+        the write line cut before its jsonc::obj, and an unknown order each fail."""
+        orig = read(self.d, CF.CONTRACT)
+        doc = self.doc()
+        ent = {x["id"]: x for x in doc["entries"]}
+        stop = [x for x in ent["watch.sid.rulings.health"]["writes_by"] if x["writer"] == "hook Stop"][0]
+        self.assertEqual(stop["order"], "v-first-sorted")
+        stop["order_src"] = {"src": ent["watch.sid.rulings.health"]["src"], "anchor": ent["watch.sid.rulings.health"]["anchor"]}
+        lin = [x for x in ent["root.sessions.lineage"]["writes_by"] if x["writer"] == "pin"][0]
+        lin["order"] = "v-first-sorted"
+        self.put(doc)
+        self.fails(r"(?m)^ORDER watch\.sid\.rulings\.health: writes_by hook Stop order v-first-sorted but order_src "
+                   r"[\"']_write_json\('health\.json', sid => .* is not a line that sorts the keys with v left out ",
+                   r"(?m)^ORDER root\.sessions\.lineage: writes_by pin order v-first-sorted but order_src "
+                   r"[\"']skills::util::json_encode\(.* is not a line that sorts the keys with v left out ")
+        write(self.d, CF.CONTRACT, orig)
+        doc = self.doc()
+        ent = {x["id"]: x for x in doc["entries"]}
+        stop = [x for x in ent["watch.sid.rulings.health"]["writes_by"] if x["writer"] == "hook Stop"][0]
+        stop["anchor"] = "util::write_atomic(\"$d/$name\""
+        ent["watch.sid.rulings.health"]["order"] = "v-first"
+        self.put(doc)
+        self.fails(r"(?m)^ORDER watch\.sid\.rulings\.health: writes_by hook Stop order v-first-sorted but order_src "
+                   r"[\"']_write_json\('health\.json', map .* is not a line that sorts the keys with v left out \(sort keys, "
+                   r"ne 'v'\), with v first in a jsonc::obj\(v => \.\.\.\) list on it or on the item's write line$",
+                   r"(?m)^ENTRY entry watch\.sid\.rulings\.health: order 'v-first' not in \('sorted', 'listed', "
+                   r"'v-first-sorted'\)$")
 
     def test_a_writes_by_that_makes_no_folder_is_needed(self):
         """Without prune's writes_by, its MANIFEST write would make the folders above it, so
