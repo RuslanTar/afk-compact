@@ -950,7 +950,7 @@ class Runs(Base):
                      "restore-evidence", "stash", "lane", "pin", "receipt", "wait", "project")),
         ("R4", "E", ("watch", "report")),
         ("R4", "F", ("trial-measure", "trial-save", "restart", "settings", "migrate", "prune", "queue", "cache", "usage",
-                     "risk")),
+                     "risk", "rulings", "ledger", "handoff")),
     )
 
     def test_round_gives_the_ported_slices(self):

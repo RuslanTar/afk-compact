@@ -234,7 +234,7 @@ helper's, and MSYS `$$` is not a Windows pid.
 | M1-sessionstart-budget step 2 (TERM while queue_cmd runs) | `checkpoint-queue-term` |
 | HT-WA-07 step 10 (SIGTERM) | `wait-term` |
 | HT-WA-07 step 11 (SIGINT) | `wait-int` |
-| AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 65 (parallel `restart claim`) | `restart-claim-race` |
+| AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 68 (parallel `restart claim`) | `restart-claim-race` |
 | CACHE-02-keep-warm-state step 37 (parallel `log --stdin`) | `keep-warm-state-writers` |
 | RF-10 (watch report picks its file name by exclusive create) step 3 (parallel `watch report`) | `report-name-clash` |
 

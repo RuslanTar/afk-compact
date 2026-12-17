@@ -17,6 +17,8 @@ SPEC = os.path.join("plugin", "assets", "handoff-spec.json")
 with open(os.path.join(REPO, "brand.json"), encoding="utf-8") as _f:
     # the store script's path is made from the plugin's name (brand.json), which BT-02 renames
     STORE = "plugin/scripts/" + json.load(_f)["name"] + "-store"
+with open(os.path.join(REPO, "plugin", ".claude-plugin", "plugin.json"), encoding="utf-8") as _f:
+    OWN_VERSION = json.load(_f)["version"]   # the plugin's own version: a citation of it is no past version's
 
 
 def jsonl(path):
@@ -88,7 +90,7 @@ class Branch(unittest.TestCase):
     def test_check_passes(self):
         r = subprocess.run([GEN, "--check"], cwd=REPO, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout, r"(?m)^REGEX-SPANS: PASS \(74 patterns: secret 18, marker 7, class 23, time 6, ledger 11, risk 9; "
+        self.assertRegex(r.stdout, r"(?m)^REGEX-SPANS: PASS \(75 patterns: secret 18, marker 8, class 23, time 6, ledger 11, risk 9; "
                                    r"\d+ inputs; \d+ span lines, \d+ with a match, 0 empty matches; lookahead 7, backref 1, lookbehind 0\)$")
 
     def test_twice_same_bytes(self):
@@ -118,15 +120,15 @@ class Reading(unittest.TestCase):
 
     def test_patterns(self):
         pats, _, _ = Data.get()
-        self.assertEqual(len(pats), 74)   # acceptance 1 (63 first; 0.1.11 adds 10; 0.1.16 adds standing_words_re)
+        self.assertEqual(len(pats), 75)   # acceptance 1 (63 first; 0.1.11 adds 10; 0.1.16 adds standing_words_re; 0.1.19 adds marker_scopeless_re)
         ids = [p["id"] for p in pats]
-        self.assertEqual(len(set(ids)), 74)
+        self.assertEqual(len(set(ids)), 75)
         for p in pats:
             self.assertEqual(set(p) - {"name"}, {"id", "path", "class", "re", "chars", "features"}, p["id"])
             self.assertIn(p["class"], CLASSES)
             self.assertEqual(p["chars"], any(ord(ch) > 0x7f for ch in p["re"]), p["id"])
         per = {c: sum(1 for p in pats if p["class"] == c) for c in CLASSES}
-        self.assertEqual(per, {"secret": 18, "marker": 7, "class": 23, "time": 6, "ledger": 11, "risk": 9})
+        self.assertEqual(per, {"secret": 18, "marker": 8, "class": 23, "time": 6, "ledger": 11, "risk": 9})
         feats = {p["id"]: p["features"] for p in pats if p["features"]}
         self.assertEqual(feats, {"secret_rules.pem": ["lookahead", "backref"], "secret_rules.cloud-key-bare": ["lookahead"],
                                  "secret_rules.high-entropy": ["lookahead"], "readonly_cmd_re": ["lookahead"],
@@ -159,7 +161,7 @@ class Reading(unittest.TestCase):
             self.assertNotIn(brand, p["re"])
 
     def test_readers_table(self):
-        """README "Readers": each of the 74 patterns has one row; a site outside brackets is a
+        """README "Readers": each of the 75 patterns has one row; a site outside brackets is a
         line that compiles (`qr/` or `compile(`), a caller in brackets a line that reads the spec"""
         pats, _, _ = Data.get()
         ids = [p["id"] for p in pats]
@@ -394,7 +396,7 @@ class PlantedGen(unittest.TestCase):
         self.assertRegex(out, r"(?m)^CITE ANCHOR tests/vectors/regex-spans/README\.md: skills/wait\.pm:152 does not hold ")
         for name, text, want in (
                 ("cite-full", "plugin/helper/lib/lock.pm:47", r"plugin/helper/lib/lock\.pm:47 is in no line"),
-                ("cite-own", "0.1.18's lock.pm:47", r"lock\.pm:47 is in no line"),
+                ("cite-own", OWN_VERSION + "'s lock.pm:47", r"lock\.pm:47 is in no line"),
                 ("cite-amb", "export.pm:1", r"export\.pm is the name of several helper files"),
                 # a name that resolves to no file, another spelling of a line citation, the mod's code
                 ("cite-nofile", "utils.pm:1", r"utils\.pm:1 names no file of the checkout"),
@@ -465,10 +467,10 @@ class PlantedGen(unittest.TestCase):
         self.edit(d, SPEC, '"lane_re": "', '"planted_re": "^planted$",\n  "lane_re": "')
         code, out = self.run_check(d)
         self.assertEqual(code, 1, out)
-        self.assertRegex(out, r"(?m)^COUNT patterns: 75, want 74$")
+        self.assertRegex(out, r"(?m)^COUNT patterns: 76, want 75$")
         self.assertRegex(out, r"(?m)^PATTERN planted_re: no class in tools/regex-spans-gen @CLASSES$")
         self.assertRegex(out, r"(?m)^STALE tests/vectors/regex-spans/patterns\.jsonl: not what --write makes")
-        self.assertRegex(out, r"(?m)^REGEX-SPANS: FAIL \(75 patterns")
+        self.assertRegex(out, r"(?m)^REGEX-SPANS: FAIL \(76 patterns")
 
     def test_an_edited_pattern(self):
         d = self.copy("edit")

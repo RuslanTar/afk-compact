@@ -405,9 +405,9 @@ class Planted(unittest.TestCase):
         self.edit_doc(f)
         self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
                         r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:58 is a local-time conversion",
-                        r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:218 is the shim's date; ",
+                        r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:235 is the shim's date; ",
                         r"^IMPLICIT MISSING CDPATH: in the implicit list",
-                        r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:60 is the shim's cd; ")
+                        r"^IMPLICIT MISSING CDPATH: src/launcher\.tmpl:77 is the shim's cd; ")
 
     def test_new_implicit_reader_sites(self):
         self.append("plugin/helper/lib/util.pm", "\nsub _p1 { return scalar localtime(0) }\n"
@@ -529,15 +529,15 @@ class Planted(unittest.TestCase):
 
     def test_guard_on_an_alias_definition(self):
         self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_PUBLISH_NOLINK"].__setitem__("guards", [
-            {"site": "plugin/helper/lib/skills/publish.pm:538", "src": "plugin/helper/lib/skills/publish.pm:537",
+            {"site": "plugin/helper/lib/skills/publish.pm:546", "src": "plugin/helper/lib/skills/publish.pm:545",
              "anchor": "test_mode()"}]))
-        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:538: line 537 "
+        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:546: line 545 "
                         r"defines a test-mode alias; use the alias on the read's line instead$")
 
     def test_alias_dropped_from_the_read_line(self):
         self.edit("plugin/helper/lib/skills/publish.pm", "if $tm && ($ENV{STORE_TEST_PUBLISH_FAIL}",
                   "if ($ENV{STORE_TEST_PUBLISH_FAIL}")
-        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:554 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:562 ")
 
     def test_perl_read_moved_out_of_its_if_block(self):
         # same line numbers: skills/util.pm:276 now closes its block, so the read on 277 is outside
@@ -559,7 +559,7 @@ class Planted(unittest.TestCase):
     def test_sh_read_in_the_else_branch(self):
         self.edit("src/launcher.tmpl", "[ \"${STORE_TEST_UNAME+set}\" = set ]; then\n",
                   "[ \"${STORE_TEST_UNAME+set}\" = set ]; then :; else\n")
-        self.fails_with(r"^GUARD BAD STORE_TEST_UNAME guard for src/launcher\.tmpl:238: line 237's `if` reaches its "
+        self.fails_with(r"^GUARD BAD STORE_TEST_UNAME guard for src/launcher\.tmpl:255: line 254's `if` reaches its "
                         r"`else`/`elif` on the same line$")
 
     def test_sh_case_arm_not_test_mode(self):
@@ -576,7 +576,7 @@ class Planted(unittest.TestCase):
     def test_file_only_list_changed(self):
         self.edit("plugin/helper/lib/settings.pm", "relaunch_allow unattended_prod_reads queue_cmd restart_on_update);",
                   "relaunch_allow unattended_prod_reads queue_cmd restart_on_update stall_min);")
-        self.fails_with(r"^OPTION ENV-IGNORED DIFFERS plugin/helper/lib/settings\.pm:189: %FILE_ONLY holds .*"
+        self.fails_with(r"^OPTION ENV-IGNORED DIFFERS plugin/helper/lib/settings\.pm:195: %FILE_ONLY holds .*"
                         r"CLAUDE_PLUGIN_OPTION_STALL_MIN",
                         r"^OPTION ENV-FALLBACK CLAUDE_PLUGIN_OPTION_STALL_MIN: watch/ctx\.pm \(plugin/helper/lib/watch/ctx\.pm:51\) "
                         r"reads it from the environment",
@@ -855,7 +855,7 @@ class Merge0111(unittest.TestCase):
         main = "plugin/helper/main.pl"
         # `!$TEST || ...` reads the seam outside test mode
         self.edit(main, "!($TEST && ($ENV{STORE_TEST_LAZY} || '') eq 'full')", "!(!$TEST || ($ENV{STORE_TEST_LAZY} || '') eq 'full')")
-        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: the test-only read at plugin/helper/main\.pl:146 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_LAZY: the test-only read at plugin/helper/main\.pl:149 ")
         self.setUp()
         # an alias that is not a test of '1' is no alias
         self.edit(main, "my $TEST = testgate::on();", "my $TEST = ($ENV{STORE_TEST_MODE} || '') ne '';")

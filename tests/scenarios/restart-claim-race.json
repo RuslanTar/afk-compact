@@ -2,7 +2,7 @@
  "id": "restart-claim-race",
  "note": "AT-RS-24 (0.1.x restart on update, background route): two new loads claim one sent restart record at once (cmd/restart.pl claim --bg): exactly one wins, so one restart.claimed-<load>.json is left and restart.json is gone (5 rounds)",
  "golden": [
-  "AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 65"
+  "AT-RS-14 (helper part), AT-RS-22, AT-RS-24, AT-RS-41, AT-RS-42 step 68"
  ],
  "now": "2026-10-21T14:07:15+03:00",
  "tz": "Etc/GMT-3",

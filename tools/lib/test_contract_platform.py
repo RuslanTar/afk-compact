@@ -7,6 +7,8 @@ import importlib.machinery, importlib.util, io, json, os, re, shutil, sys, tempf
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOOL = os.path.join(REPO, "tools", "contract-platform")
+with open(os.path.join(REPO, "plugin", ".claude-plugin", "plugin.json"), encoding="utf-8") as _f:
+    OWN_VERSION = json.load(_f)["version"]   # the plugin's own version: a citation of it is no other version's
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import contract_cite  # noqa: E402
 PARTS = ("tests/contract/platform.json", "tests/contract/platform.schema.json", "tests/scenarios", "tests/vectors",
@@ -747,11 +749,11 @@ class Planted(unittest.TestCase):
         to its src like the helper's (W-HOOK-1, W-PATH-7 and W-MOD-2 were stale), and a code name
         that resolves to no file fails"""
         for iid, field, old, new, want in (
-                ("W-HOOK-1", "today", "(src/launcher.tmpl:142-153,", "(src/launcher.tmpl:127-139,",
+                ("W-HOOK-1", "today", "(src/launcher.tmpl:159-170,", "(src/launcher.tmpl:127-139,",
                  r"^CITE W-HOOK-1 today: src/launcher\.tmpl:127-139 is no range of the item's src"),
-                ("W-HOOK-1", "today", "(:337, :344, :387)", "(:240-241, :344, :387)",
+                ("W-HOOK-1", "today", "(:354, :361, :404)", "(:240-241, :361, :404)",
                  r"^CITE W-HOOK-1 today: :240-241 \(read as src/launcher\.tmpl:240-241, "),
-                ("W-PATH-7", "today", "(spec.gen.ts:595-607:", "(spec.gen.ts:488-500:",
+                ("W-PATH-7", "today", "(spec.gen.ts:596-608:", "(spec.gen.ts:488-500:",
                  r"^CITE W-PATH-7 today: spec\.gen\.ts:488-500 is no range of the item's src"),
                 ("W-MOD-2", "rule", "", " (platforms.ts:3)", r"^CITE NOFILE W-MOD-2 rule: platforms\.ts:3 names no file")):
             with self.subTest(item=iid, new=new):
@@ -773,7 +775,7 @@ class Planted(unittest.TestCase):
         # a stale line (the reaper moved from :419-424 to :620-623), a bare lib name, a skills
         # name, a cmd file, an ` and :N` and a `, :N` continuation, and a text outside today
         it["today"] += " (util.pm:419-424)"
-        it["also"][0] += "; wait.pm:73-74; smoke.pl:182; queue.pm:28 and :215; settings.pm:189, :31"
+        it["also"][0] += "; wait.pm:73-74; smoke.pl:182; queue.pm:28 and :215; settings.pm:195, :31"
         it["origin"]["today"] += " (lock.pm:44)"
         # a commit's possessive is no version (a review): write the version
         it["rule"] += " (651c10b1's util.pm:9)"
@@ -786,8 +788,8 @@ class Planted(unittest.TestCase):
                          r"^CITE W-PROC-4 also\[0\]: settings\.pm:31 is no range ",
                          r"^CITE W-PROC-4 origin\.today: lock\.pm:44 is no range .* for plugin/helper/lib/lock\.pm ",
                          r"^CITE W-PROC-4 rule: util\.pm:9 is no range ")
-        # the ranges the item's src gives pass: util.pm:620-623, queue.pm:28, settings.pm:189
-        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:620|queue\.pm:28 |settings\.pm:189 )")
+        # the ranges the item's src gives pass: util.pm:620-623, queue.pm:28, settings.pm:195
+        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:620|queue\.pm:28 |settings\.pm:195 )")
         self.reset()
         # another version's lines are not read; a .pl name that is no helper file fails (CITE
         # NOFILE), and the same file named with its folder is read (and held to the item's src)
@@ -823,8 +825,9 @@ class Planted(unittest.TestCase):
     def test_cite_reads_full_paths_and_the_own_version(self):
         """A full repo path is read, the plugin's own version is no other version, and a bare
         name two helper files end in is reported; another version's lines are still not read"""
+        own = OWN_VERSION   # read from plugin/.claude-plugin/plugin.json, which the check reads too
         for text, want in (("plugin/helper/lib/lock.pm:999", r"plugin/helper/lib/lock\.pm:999"),
-                           ("0.1.18's lock.pm:999", r"lock\.pm:999"), ("v0.1.18's lock.pm:999", r"lock\.pm:999")):
+                           (own + "'s lock.pm:999", r"lock\.pm:999"), ("v" + own + "'s lock.pm:999", r"lock\.pm:999")):
             with self.subTest(text=text):
                 d = self.doc()
                 self.item(d, "W-PROC-4")["today"] += " (" + text + ")"
@@ -1103,9 +1106,9 @@ class Planted(unittest.TestCase):
                 f.write(t.replace(old, new, 1))
         self.fails(r"^SRC W-PROC-4 plugin/helper/lib/skills/wait\.pm:67-68: \[.*POSIX::_exit\(128 \+ 2\).*\] not in the lines",
                    r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:601,620-623: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
-                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:539,546: ",
-                   r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,29,36,43,50,57: lines 7 hold none of ",
-                   r"^SRC W-HOOK-1 src/launcher\.tmpl:142-153: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
+                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:547,554: ",
+                   r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,44,51,58,65,72: lines 7 hold none of ",
+                   r"^SRC W-HOOK-1 src/launcher\.tmpl:159-170: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 
     def test_plan_test_is_required(self):
         d = self.doc()
@@ -1126,7 +1129,7 @@ class Planted(unittest.TestCase):
             f.write(t.replace('hook SubagentStop", "timeout": 3', 'hook SubagentStop", "timeout": 1'))
         with open(self.path(".gitattributes"), "w", encoding="utf-8") as f:
             f.write("# planted: no eol line\n")
-        self.fails(r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,29,36,43,50,57: lines 43 hold none of \[.hook PreCompact\", ",
+        self.fails(r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,44,51,58,65,72: lines 58 hold none of \[.hook PreCompact\", ",
                    r"^SRC W-FS-6 \.gitattributes:4: lines 4 outside \.gitattributes \(1 lines\)$")
 
     def test_probe_heading_with_two_ids(self):

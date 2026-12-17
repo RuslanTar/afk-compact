@@ -1169,9 +1169,9 @@ class Planted(unittest.TestCase):
              r"removes no file"),
             (lambda d: (d["removals"][r752].pop("reach"), d["removals"][r752].update(own=["disp.day"])),
              r"(?m)^REMOVAL plugin/helper/lib/skills/prune\.pm:752: own disp\.day, but none of its pinned lines"),
-            (lambda d: (d["removals"][rows + "restart.pm:832"].pop("reach"),
-                        d["removals"][rows + "restart.pm:832"].update(own=["watch.sid.restart_note"])),
-             r"(?m)^REMOVAL plugin/helper/lib/restart\.pm:832: own watch\.sid\.restart_note, but none of its pinned lines"),
+            (lambda d: (d["removals"][rows + "restart.pm:834"].pop("reach"),
+                        d["removals"][rows + "restart.pm:834"].update(own=["watch.sid.restart_note"])),
+             r"(?m)^REMOVAL plugin/helper/lib/restart\.pm:834: own watch\.sid\.restart_note, but none of its pinned lines"),
             (lambda d: (d["removals"][rows + "skills/prune.pm:735"]["except"].update({"disp.stash": "kept"}),
                         drop(d, "disp.stash")),
              r"(?m)^REMOVAL plugin/helper/lib/skills/prune\.pm:735: except disp\.stash: a reason alone is for a path"),
@@ -1770,7 +1770,7 @@ class WritersRootsAndSeams(unittest.TestCase):
                       removed=[self.LOAD])
 
     def test_a_move_keeps_its_sources_inode(self):
-        """`move` (plugver.pm:287, :289, :337; restart.pm:832; resumeblock.pm:148): 0.1.11 moves
+        """`move` (plugver.pm:287, :289, :337; restart.pm:834; resumeblock.pm:148): 0.1.11 moves
         a load record, the loads folder, the claimed carry note and the armed resume record by
         one rename. The rename keeps the inode; a port that copies the file, sets its source's
         mtime and unlinks the source (a new inode) fails, as does a new folder in place of the
@@ -2052,7 +2052,7 @@ class PlantedWritersRoots(unittest.TestCase):
     def test_move_shape_and_source(self):
         doc = self.doc()
         ent = {x["id"]: x for x in doc["entries"]}
-        ent["watch.sid.restart_claimed"]["move"] = [{"src": "plugin/helper/lib/restart.pm:832",
+        ent["watch.sid.restart_claimed"]["move"] = [{"src": "plugin/helper/lib/restart.pm:834",
                                                     "anchor": "if (rename(carry_path($d), \"$d/restart.claimed-$id.json\")) {",
                                                     "why": "x"}]
         ent["root.sessions.loads_drop.record"]["move"] = [{"src": "plugin/helper/lib/plugver.pm:286",

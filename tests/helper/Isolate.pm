@@ -1069,10 +1069,11 @@ sub child_path {
 # root_form: the guard reads those roots as this host does and refuses a drive form outside the
 # work dirs. tools/lib/test_isolate.py holds the two lists to main.pl's, so a new subcommand
 # gets a side before it runs under this guard
+# (rulings and ledger go through rc::init like core's; handoff only reads the path it is given)
 our @SEAM_SUBS = qw(hook ident dispatch prev-copy checkpoint save-copy sweep claim measure log reconcile status
                     smoke handoff-turn handoff-state queue-add begin stamp evidence publish locate inventory
                     heal-check verify restore-evidence stash lane pin receipt risk wait project notice
-                    trial-measure trial-save restart settings migrate prune queue cache usage);
+                    trial-measure trial-save restart settings migrate prune queue cache usage rulings ledger handoff);
 our @RAW_ROOT_SUBS = qw(watch report);
 our %SEAM_SUB = map { $_ => 1 } @SEAM_SUBS;
 
