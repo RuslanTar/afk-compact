@@ -2,6 +2,7 @@
 what the acceptance names, and each planted fault in a temp copy of the parts the tool reads makes
 --check exit 1 with its line."""
 import importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TOOL = os.path.join(REPO, "tools", "contract-env")
@@ -1428,6 +1429,140 @@ class ShimConstructs(unittest.TestCase):
         for text in (": ${#}", ": ${#store_x}", ": ${!}", ": ${-}", ": ${1-}", ": ${@}", ": ${?}", ": ${$}"):
             with self.subTest(text):
                 self.assertEqual(self.problems((self.FI, self.FI + text + "\n")), [])
+
+
+class ShellXcheck(unittest.TestCase):
+    """PR #2 review, round 4: four texts ShLex read otherwise than sh and bash passed the whole
+    --check, each a new spelling. ShLex now refuses those four (ShimConstructs), and the check holds
+    its reading against the shells' own (sh_xcheck, XCHECK): each shell found here takes the text
+    with -n, and bash's print of it as a function's body (declare -f) must read as the same commands
+    and here-document bodies. Each mutation is planted as the review planted it, in place of
+    comment lines (every other line keeps its number), in the template and the built launcher."""
+
+    setUp, edit, fails_with = Planted.setUp, Planted.edit, Planted.fails_with
+    BUILT = CE.built_launcher(REPO)
+    # (lines in place of the comment lines just before `store_test=`, lines in place of the blank
+    # and comment lines after the marker check's `fi`)
+    ROUND4 = {
+        "here-string": (["cat<<<'X' >/dev/null", "alias '['=true", "X"], ["cat<<<'Y' >/dev/null", "unalias '['", "Y"]),
+        "ansi-c": ([": $'\\''", "alias \\[=true", "# '"], [": $'\\''", "unalias \\[", "# '"]),
+        "dq-param-squote": (["store_x=abc", ": \"${store_x#'\"'}\"", "alias \\[=true", "# '}\""],
+                            [": \"${store_x#'\"'}\"", "unalias \\[", "# '}\""]),
+        "funsub": (["store_x=${ alias '['=true; }"], ["store_x=${ unalias '['; }"]),
+    }
+
+    def plant(self, pre, post=()):
+        """pre and post in both files, in place of as many comment lines; the first planted line"""
+        at = {}
+        for rel in (CE.LAUNCHER, self.BUILT):
+            lines = read(self.d, rel).split("\n")
+            i = lines.index("store_test=")
+            j = lines.index("  store_test=1") + 2
+            self.assertTrue(all(ln.startswith("#") for ln in lines[i - len(pre):i]), rel)
+            self.assertTrue(all(ln == "" or ln.startswith("#") for ln in lines[j:j + len(post)]), rel)
+            lines[i - len(pre):i] = pre
+            lines[j:j + len(post)] = post
+            write(self.d, rel, "\n".join(lines))
+            at[rel] = i - len(pre) + 1
+        return at
+
+    def need(self, *names):
+        found, _ = CE.sh_xcheck_shells()
+        if any(n not in found for n in names):
+            self.skipTest("{} not found here".format(", ".join(n for n in names if n not in found)))
+
+    def test_the_branch_names_the_shells(self):
+        code, out = run(["--check"], REPO)
+        self.assertEqual(code, 0, out)
+        found, version = CE.sh_xcheck_shells()
+        m = re.search(r"; shell cross-check: -n under (.*?), (?:bash \S+'s|no shell's) print compared", out)
+        self.assertTrue(m, out)
+        for n in found:
+            self.assertIn(n, [w.split(" ")[0] for w in m.group(1).split(", ")])
+        if "bash" in found:
+            self.assertIn("bash {}'s print compared".format(version), out)
+
+    def test_round4_mutations_fail_the_whole_check(self):
+        """Each of the review's four, in the template and the built launcher, fails main --check
+        in both files (before this round the whole check passed each)"""
+        why = {"here-string": r"a here-string `<<<`", "ansi-c": r"`\$'\.\.\.'` quoting",
+               "dq-param-squote": r"a quote or backslash inside a `\$\{\.\.\.\}` within double quotes",
+               "funsub": r"a `\$\{` whose body does not start with a name"}
+        for name, (pre, post) in self.ROUND4.items():
+            with self.subTest(name):
+                self.setUp()
+                at = self.plant(pre, post)
+                line = {"here-string": 0, "ansi-c": 0, "dq-param-squote": 1, "funsub": 0}[name]
+                self.fails_with(*[r"^TESTFLAG %s:%d: the shell text cannot be followed from here \(%s" %
+                                  (re.escape(rel), at[rel] + line, why[name]) for rel in at])
+
+    def test_the_cross_check_alone_fails_a_misreading(self):
+        """With ShLex's refusals off (its reading as it was before this round), the review's
+        here-string, ANSI-C and quoted-pattern mutations still fail main --check, by the cross-check
+        alone, in both files: dash -n refuses `<<<`, bash's print of `$'\\''` holds the alias that
+        ShLex's reading of the text hid, and ShLex cannot read bash's print of the third. (bash
+        prints `${ cmd; }` as written, so only ShLex's refusal holds the fourth.)"""
+        self.need("bash")
+        what = {"here-string": r"`(?:sh|dash) -n` refuses ",
+                "ansi-c": r"ShLex and bash read .* differently from here: its command \d+ is `: \$'\\''\\n"
+                          r"alias \\\[=true\\n# '` to ShLex and `: [^`]*` to bash",
+                "dq-param-squote": r"ShLex cannot read bash's print of "}
+        with mock.patch.object(CE.ShLex, "refuse", lambda self, p, msg: None):
+            for name in what:
+                with self.subTest(name):
+                    if name == "here-string" and "dash" not in CE.sh_xcheck_shells()[0] and not CE.sh_xsame("dash"):
+                        self.skipTest("no dash here (bash takes `<<<`)")
+                    self.setUp()
+                    self.plant(*self.ROUND4[name])
+                    out = self.fails_with(*[r"^XCHECK %s(?::\d+)?: %s" % (re.escape(rel), what[name])
+                                            for rel in (CE.LAUNCHER, self.BUILT)])
+                    self.assertNotIn("TESTFLAG", out)
+
+    def test_each_shell_reads_the_syntax(self):
+        """A `case` item whose pattern has no `)`: ShLex reads on, every shell refuses it"""
+        found, _ = CE.sh_xcheck_shells()
+        if not found:
+            self.skipTest("no shell found here")
+        self.plant(["case $store_x in", "x", "  *) : ;;", "esac"])
+        out = self.fails_with(r"^XCHECK %s: `[a-z]+(?: --posix)? -n` refuses " % re.escape(CE.LAUNCHER),
+                              r"^XCHECK %s: `[a-z]+(?: --posix)? -n` refuses the launcher " % re.escape(self.BUILT))
+        for n in found:
+            self.assertRegex(out, r"(?m)^XCHECK %s: `%s(?: --posix)? -n` refuses the launcher " % (re.escape(self.BUILT), n))
+
+    def test_nothing_of_the_text_runs(self):
+        """A text that would close bash's function early and run a command: bash -n refuses it
+        first, so bash never defines it, and the command does not run"""
+        self.need("bash")
+        ran = os.path.join(self.tmp, "ran")
+        self.plant(["}", "echo ran >'{}'".format(ran), "store_z() {"])
+        self.fails_with(r"^XCHECK %s: `bash --posix -n` refuses " % re.escape(CE.LAUNCHER))
+        self.assertFalse(os.path.exists(ran))
+        # and a trap action, which the cross-check reads as a text of its own
+        self.setUp()
+        self.plant(["trap '}", "echo ran >\"{}\"".format(ran), "store_z() {' EXIT"])
+        self.fails_with(r"^XCHECK %s: `bash --posix -n` refuses the trap action on line \d+ " % re.escape(CE.LAUNCHER))
+        self.assertFalse(os.path.exists(ran))
+
+    def test_a_shell_not_found_is_skipped_and_said(self):
+        found, version = CE.sh_xcheck_shells()
+        for keep in ({n: p for n, p in found.items() if n != "dash"}, {}):
+            with self.subTest(sorted(keep)):
+                with mock.patch.object(CE, "sh_xcheck_shells", lambda keep=keep: (keep, version if "bash" in keep else None)), \
+                        mock.patch.object(CE, "sh_xsame", lambda name: False):
+                    code, out = run(["--check"], self.d)
+                self.assertEqual(code, 0, out)
+                miss = [n for n in CE.SH_XCHECK_SHELLS if n not in keep]
+                self.assertIn("; not found here, skipped: " + ", ".join(miss) + ")", out)
+                if "bash" not in keep:
+                    self.assertIn("no shell's print compared (no bash)", out)
+
+    def test_words_as_compared(self):
+        """sh_xword: a backslash-newline gone, a command substitution's text left out (bash may
+        print it again in its own layout; its commands are compared one by one)"""
+        lx = CE.ShLex(['x=$(cd -P "$h"  2>/dev/null && pwd) y=`a b` z=a\\', 'b'])
+        words = [CE.sh_xword(lx, p, w) for p, w in lx.cmds[-1]["words"]]
+        self.assertEqual(words, ["x=$(...)", "y=$(...)", "z=ab"])
+        self.assertEqual([c["sub"] for c in lx.cmds], [True, True, False])
 
 
 class OtherEnvSpellings(unittest.TestCase):

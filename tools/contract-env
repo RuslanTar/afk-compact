@@ -135,6 +135,16 @@ Checked:
     top level (sh_first_command(): bash takes xtrace from SHELLOPTS in the environment, and PS4,
     expanded before each traced command, can assign). The same is checked in the built launcher,
     plugin/scripts/<name>-store, as tools/build made it;
+  - ShLex reads the launcher as the shells do (sh_xcheck(), XCHECK), in each form of the template
+    and in the built launcher, and in each single-quoted trap action: sh (/bin/sh), dash and bash
+    --posix, each found here, take the text with -n (syntax only, nothing runs), and bash prints
+    it back as a function's body (declare -f, in its own layout), whose reading by ShLex must give
+    the same simple commands (each word as written, a command substitution's text left out and its
+    commands compared one by one) and here-document bodies as ShLex's reading of the text. So a
+    text that ShLex and bash read differently fails whatever its spelling, where the difference
+    shows in bash's print; a word bash prints as written but runs otherwise (bash 5.3's
+    `${ cmd; }`) is held by ShLex's own refusals above. A shell not found here is skipped, and the
+    summary line names the shells read and those skipped;
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -1598,7 +1608,9 @@ class ShLex:
     left out), "for" (`for`, its name and list) or "func" (a function definition: its name); sub is
     True inside a command substitution (a subshell, which cannot assign the launcher's names);
     `ariths` and `params`, the (start, end) offsets of each `$((...))` and `${...}`; `dparen`, `$[`
-    in `legacy` and `heredocs` [(offset, delimiter as written)]."""
+    in `legacy` and `heredocs` [(offset, delimiter as written)]. What sh_xcheck() reads too:
+    `subs`, the (start, end) offsets of each `$(...)`, and `bodies_read` [(delimiter as written,
+    body)]."""
 
     OPS = ("<<-", "&&", "||", ";;", "<<", ">>", "<&", ">&", "<>", ">|", ";", "&", "|", "(", ")", "<", ">")
     REDIRS = ("<", ">", ">>", "<&", ">&", "<>", ">|")
@@ -1613,6 +1625,7 @@ class ShLex:
         self.starts = {1: ("code", (), False)}
         self.comments, self.quoted, self.errors, self.pending = [], [], [], []
         self.cmds, self.ariths, self.params, self.dparen, self.legacy, self.heredocs = [], [], [], [], [], []
+        self.subs, self.bodies_read = [], []
         try:
             self.code(0, True)
         except ShLexError as e:
@@ -1717,7 +1730,9 @@ class ShLex:
         if t.startswith("$((", p):
             return self.arith(p + 3)
         if t.startswith("$(", p):
-            return self.code(p + 2, False)
+            e = self.code(p + 2, False)
+            self.subs.append((p, e))
+            return e
         if t.startswith("${", p):
             if not re.match(r"[A-Za-z_0-9@*#?$!-]", t[p + 2:p + 3]):
                 self.refuse(p, "a `${` whose body does not start with a name, a digit, a special parameter, `#` or `!` "
@@ -1780,9 +1795,11 @@ class ShLex:
 
     def bodies(self, nl):
         """Read the here-documents that start after the newline at nl; the offset of the newline
-        that ends the last one's delimiter line."""
+        that ends the last one's delimiter line. Each body goes to `bodies_read` as (its delimiter
+        as written, its lines as sh reads them: a `<<-` one's leading tabs taken off)."""
         t = self.t
-        for delim, strip, at in self.pending:
+        for delim, strip, at, written in self.pending:
+            body = []
             while True:
                 s = nl + 1
                 if s >= len(t):
@@ -1790,8 +1807,11 @@ class ShLex:
                 nl = t.index("\n", s)
                 self.starts[self.line(s)] = ("heredoc", (), False)
                 self.quoted.append((s, nl, "a here-document"))
-                if (t[s:nl].lstrip("\t") if strip else t[s:nl]) == delim:
+                ln = t[s:nl].lstrip("\t") if strip else t[s:nl]
+                if ln == delim:
                     break
+                body.append(ln)
+            self.bodies_read.append((written, "\n".join(body)))
         self.pending = []
         return nl
 
@@ -1905,7 +1925,7 @@ class ShLex:
             if w.isdigit() and t[p:p + 1] in ("<", ">"):
                 continue    # a redirection's file descriptor
             if hd:
-                self.pending.append((re.sub(r"[\"'\\]", "", w), hd == "<<-", hd_at))
+                self.pending.append((re.sub(r"[\"'\\]", "", w), hd == "<<-", hd_at, w))
                 self.heredocs.append((hd_at, w))
                 hd, last = None, "w"
                 continue
@@ -2523,6 +2543,227 @@ def sh_test_flag(raw, rel=LAUNCHER):
         if not any(re.fullmatch(rx, p) for _, rx in TEST_FLAG_CHECKS):
             problems.append("TESTFLAG {}:{}: the marker check holds `{}`, which is none of its four tests".format(rel, g, p))
     return problems
+
+
+# ---------------------------------------------------------------- the shell cross-check
+
+# ShLex's reading of the launcher held against the shells' own (sh_xcheck, XCHECK), so a text that
+# ShLex reads otherwise than a shell does fails the check, whatever its spelling. Each shell found
+# here reads the text with -n (syntax only: nothing runs); bash, once its -n has taken the text,
+# defines it as a function's body and prints it back (declare -f, in its own layout: comments gone,
+# a command a line, `;` between, here-document bodies after their command), and ShLex's reading of
+# that print must give the same simple commands (their words as written) and here-document bodies
+# as its reading of the text. A text bash -n takes is a list of whole commands, so as a function's
+# body it cannot close the function early and run: nothing of it runs. A shell not found here is
+# skipped, and the summary says which. Each form tools/build makes is read (the template's
+# placeholders that stand for whole lines, `{{hook_watchdog}}` and `{{recorder}}`, blanked), and each
+# single-quoted trap action, which the shell reads as code when the trap runs.
+SH_XCHECK_SHELLS = ("sh", "dash", "bash")
+SH_XCHECK_FUNC = "__store_xcheck"
+SH_PLACEHOLDER_LINE = re.compile(r"\s*\{\{[a-z_]+\}\}\s*")
+_SH_FOUND = []
+
+
+def sh_xcheck_shells():
+    """{name: path} of SH_XCHECK_SHELLS found here (sh: /bin/sh, else on PATH; dash and bash: on
+    PATH, else in /bin), and bash's version or None: ({...}, version). Read once."""
+    if not _SH_FOUND:
+        import shutil
+        found, real = {}, set()
+        for name in SH_XCHECK_SHELLS:
+            cands = (["/bin/sh"] if name == "sh" else []) + [shutil.which(name) or "", "/bin/" + name]
+            for c in cands:
+                # not Windows' WSL launcher (System32\bash.exe), which starts another system
+                if c and os.path.isfile(c) and os.access(c, os.X_OK) and \
+                        not (os.name == "nt" and "system32" in c.lower()):
+                    if os.path.realpath(c) not in real:     # sh, a link to dash, is read once
+                        found[name] = c
+                        real.add(os.path.realpath(c))
+                    break
+        version = None
+        if "bash" in found:
+            rc, so, _ = sh_xrun([found["bash"], "--version"], "")
+            m = re.search(r"version (\S+)", so) if rc == 0 else None
+            version = m.group(1) if m else None
+        _SH_FOUND.append((found, version))
+    return _SH_FOUND[0]
+
+
+def sh_xrun(argv, text, cwd=None):
+    """(exit code, stdout, stderr) of argv reading text on its stdin, in an empty folder (cwd, or
+    a new one) and an environment of PATH (that folder) and LC_ALL=C; (None, "", why) when it
+    cannot start or does not end in 60 s."""
+    import subprocess, shutil, tempfile
+    own = cwd is None
+    cwd = cwd or tempfile.mkdtemp(prefix="contract-env-sh-")
+    env = {"PATH": cwd, "LC_ALL": "C"}
+    if os.name == "nt":
+        env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+    try:
+        r = subprocess.run(argv, input=text.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, cwd=cwd, env=env, timeout=60)
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, "", str(e)
+    finally:
+        if own:
+            shutil.rmtree(cwd, ignore_errors=True)
+
+
+def sh_xword(lx, p0, w):
+    """The word w at offset p0 of lx's text as the cross-check compares it: its backslash-newlines
+    gone and the text of each command substitution in it (`$(...)`, backquotes) left out as
+    `$(...)`, since bash may print that text again in its own layout (its commands are compared
+    one by one)."""
+    end = p0 + len(w)
+    spans = sorted([(a, b) for a, b in lx.subs if p0 <= a and b <= end] +
+                   [(a, b) for a, b, k in lx.quoted if k == "backquotes" and p0 <= a and b <= end])
+    out, at = [], p0
+    for a, b in spans:
+        if a < at:
+            continue    # inside one already left out
+        out += [lx.t[at:a], "$(...)"]
+        at = b
+    out.append(lx.t[at:end])
+    return "".join(out).replace("\\\n", "")
+
+
+def sh_xsig(lx):
+    """What the cross-check compares of one reading: its simple commands [(kind, in a command
+    substitution, its words (sh_xword)), offset] and its here-document bodies [(delimiter as
+    written, body)]."""
+    return ([((c["kind"], c["sub"], tuple(sh_xword(lx, p, w) for p, w in c["words"])), c["words"][0][0])
+             for c in lx.cmds], list(lx.bodies_read))
+
+
+def sh_xshow(cmd):
+    if cmd is None:
+        return "nothing more"
+    kind, sub, words = cmd
+    text = (" ".join(words) + ("()" if kind == "func" else "")).replace("\n", "\\n")
+    text = text if len(text) <= 90 else text[:87] + "..."
+    return "`{}`{}".format(text, " (in a command substitution)" if sub else "")
+
+
+def sh_xcheck_text(lines, where, rel, what, cwd):
+    """XCHECK problems of one text (lines, as ShLex takes them); where(k): the file's line of the
+    text's line k; what: the text's name in the problem."""
+    found, _ = sh_xcheck_shells()
+    text = "\n".join(lines) + "\n"
+    out = []
+    for name in SH_XCHECK_SHELLS:
+        if name not in found:
+            continue
+        argv = [found[name]] + (["--posix"] if name == "bash" else []) + ["-n"]
+        rc, _, err = sh_xrun(argv, text, cwd)
+        if rc != 0 or err.strip():
+            why = (err.strip().split("\n") or [""])[0] or "exit {}".format(rc)
+            out.append("XCHECK {}: `{}` refuses {} ({}), so ShLex's reading of it cannot be held against the "
+                       "shell's".format(rel, " ".join([name] + argv[1:]), what, why[:200]))
+    lx = ShLex(lines)
+    if "bash" not in found or out or lx.errors:
+        return out      # ShLex's own errors are TESTFLAG problems (sh_test_flag)
+    rc, so, err = sh_xrun([found["bash"], "--posix"], "{0}() {{\n{1}}}\ndeclare -f {0}\n".format(SH_XCHECK_FUNC, text),
+                          cwd)
+    head, tail = "{} () \n{{ \n".format(SH_XCHECK_FUNC), "\n}\n"
+    if rc != 0 or err.strip() or not so.startswith(head) or not so.endswith(tail):
+        return out + ["XCHECK {}: bash cannot print {} back as a function's body ({})".format(
+            rel, what, (err.strip().split("\n") or [""])[0][:200] or "exit {}, {} bytes".format(rc, len(so)))]
+    body = so[len(head):len(so) - len(tail)]
+    # bash 3.2 prints a function inside a function as `function name () `; ShLex reads `name () `
+    body = re.sub(r"(?m)^([ \t]*)function ([^\s()]+) \(\) $", r"\1\2 () ", body)
+    px = ShLex(body.split("\n"))
+    if px.errors:
+        k, why = px.errors[0]
+        return out + ["XCHECK {}: ShLex cannot read bash's print of {} ({} at line {} of the print): ShLex and bash "
+                      "read the text differently".format(rel, what, why, k)]
+    (a, ha), (b, hb) = sh_xsig(lx), sh_xsig(px)
+    for i in range(max(len(a), len(b))):
+        x, y = (a[i] if i < len(a) else None), (b[i] if i < len(b) else None)
+        if x is None or y is None or x[0] != y[0]:
+            off = x[1] if x else (a[-1][1] if a else 0)
+            out.append("XCHECK {}:{}: ShLex and bash read {} differently from here: its command {} is {} to ShLex and "
+                       "{} to bash".format(rel, where(lx.line(off)), what, i + 1, sh_xshow(x and x[0]),
+                                           sh_xshow(y and y[0])))
+            break
+    if ha != hb:
+        i = next(i for i in range(max(len(ha), len(hb))) if (ha[i:i + 1] or [None]) != (hb[i:i + 1] or [None]))
+        out.append("XCHECK {}: ShLex and bash read the here-documents of {} differently: the {} one is {} to ShLex and "
+                   "{} to bash".format(rel, what, "first" if i == 0 else "#{}".format(i + 1),
+                                       "`<<{}` ({} lines)".format(ha[i][0], ha[i][1].count("\n") + 1)
+                                       if i < len(ha) else "none",
+                                       "`<<{}` ({} lines)".format(hb[i][0], hb[i][1].count("\n") + 1)
+                                       if i < len(hb) else "none"))
+    return out
+
+
+def sh_trap_actions(lx):
+    """(offset, text) of each trap action of lx's commands outside a command substitution that is
+    one single-quoted text (sh_constructs reads it as code; a trap's other forms are refused there)."""
+    out = []
+    for c in lx.cmds:
+        ws = [w.replace("\\\n", "") for _, w in c["words"]]
+        i = 0
+        while i < len(ws) and re.match(r"[A-Za-z_][A-Za-z0-9_]*\+?=", ws[i]):
+            i += 1
+        if c["sub"] or c["kind"] != "cmd" or i + 1 >= len(ws) or sh_unquote(ws[i]) != "trap":
+            continue
+        args = ws[i + 1:]
+        k = 1 if sh_unquote(args[0]) == "--" and len(args) > 1 else 0
+        if re.fullmatch(r"'[^']*'", args[k]):
+            out.append((c["words"][0][0], args[k][1:-1]))
+    return out
+
+
+def sh_xcheck(raw, rel):
+    """XCHECK problems of one launcher file (raw: its lines): each distinct text of the forms
+    tools/build makes (sh_build_forms; a line that is only a `{{placeholder}}` blanked), and each
+    trap action in them."""
+    import shutil, tempfile
+    forms, _ = sh_build_forms(raw)
+    texts = []
+    for name, rows in forms.items():
+        lines = ["" if SH_PLACEHOLDER_LINE.fullmatch(ln) else ln for _, ln in rows]
+        if all(lines != t for _, _, t in texts):
+            texts.append((name, rows, lines))
+    if len(texts) == 1:
+        texts[0] = ("the launcher",) + texts[0][1:]
+    out, seen = [], set()
+    cwd = tempfile.mkdtemp(prefix="contract-env-sh-")
+    try:
+        for name, rows, lines in texts:
+            out += sh_xcheck_text(lines, lambda k, rows=rows: rows[min(k, len(rows)) - 1][0], rel, name, cwd)
+            lx = ShLex(lines)
+            for at, act in ([] if lx.errors else sh_trap_actions(lx)):
+                line = rows[lx.line(at) - 1][0]
+                if (line, act) not in seen:
+                    seen.add((line, act))
+                    out += sh_xcheck_text(act.split("\n"), lambda k, line=line: line, rel,
+                                          "the trap action on line {}".format(line), cwd)
+    finally:
+        shutil.rmtree(cwd, ignore_errors=True)
+    return out
+
+
+def sh_xsame(name):
+    """name is found here as the same file as a shell before it (sh, a link to dash)."""
+    import shutil
+    c = "/bin/sh" if name == "sh" and os.path.isfile("/bin/sh") else shutil.which(name)
+    return bool(c) and any(os.path.realpath(c) == os.path.realpath(p) for p in sh_xcheck_shells()[0].values())
+
+
+def sh_xcheck_note():
+    """The summary's words on the cross-check: the shells it ran and those not found here."""
+    found, version = sh_xcheck_shells()
+    # a name not in found: not here, or the same file as one before it (sh as a link to dash)
+    same = {n for n in SH_XCHECK_SHELLS if n not in found and sh_xsame(n)}
+    have = [n + (" (the same file as {})".format(" and ".join(sorted(same))) if n == "sh" and same else "")
+            for n in SH_XCHECK_SHELLS if n in found]
+    miss = [n for n in SH_XCHECK_SHELLS if n not in found and n not in same]
+    s = "shell cross-check: -n under {}".format(", ".join(have) or "no shell")
+    s += ", bash {}'s print compared".format(version or "(version unknown)") if "bash" in found else \
+        ", no shell's print compared (no bash)"
+    return s + ("; not found here, skipped: " + ", ".join(miss) if miss else "")
 
 
 # ---------------------------------------------------------------- extract
@@ -3183,9 +3424,11 @@ def check(t, doc, st):
     # 8b. the shim's test flag, which GUARD_RE trusts as a test-mode test: in the template and in the
     # launcher tools/build made of it
     problems += sh_test_flag(t.lines(LAUNCHER))
+    problems += sh_xcheck(t.lines(LAUNCHER), LAUNCHER)
     built = built_launcher(t.root)
     if t.exists(built):
         problems += sh_test_flag(t.lines(built), built)
+        problems += sh_xcheck(t.lines(built), built)
     else:
         problems.append("TESTFLAG {}: no built launcher (tools/build makes it)".format(built))
     # 9. rules
@@ -3201,7 +3444,7 @@ def check(t, doc, st):
     n = {"vars": len(vs), "sites": len(st["sites"]), "families": len(fams),
          "seams": len([1 for e in vs.values() if isinstance(e, dict) and e.get("test_only") is True and not e.get("unread")]),
          "partly": len([1 for e in vs.values() if isinstance(e, dict) and e.get("test_only") == "partly"]),
-         "effects": len(eff), "dynamic": len(st["dynamic"]), "whole": len(st["whole_env"])}
+         "effects": len(eff), "dynamic": len(st["dynamic"]), "whole": len(st["whole_env"]), "shells": sh_xcheck_note()}
     return problems, n
 
 
@@ -3253,7 +3496,7 @@ def main(argv, root=REPO, out=sys.stdout):
     for p in problems:
         out.write(p + "\n")
     summary = ("{vars} variables, {families} families, {sites} sites; seams: {seams} test-only, {partly} partly, "
-               "{effects} test-mode effects; {dynamic} dynamic, {whole} whole-environment sites").format(**n)
+               "{effects} test-mode effects; {dynamic} dynamic, {whole} whole-environment sites; {shells}").format(**n)
     if problems:
         out.write("CONTRACT-ENV: FAIL ({} problems; {})\n".format(len(problems), summary))
         return 1
