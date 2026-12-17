@@ -127,7 +127,14 @@
 //! file would make every later call Ok(false), a claim held by nobody). Unlike Perl, then, a
 //! file system that refuses chmod (vfat without `quiet`, some FUSE and SMB mounts) fails every
 //! native write_excl where Perl's succeeds; an R1 caller must read the error as a claim not
-//! taken.
+//! taken. The identity check and the removal are two steps (POSIX has no unlink-if-same-file):
+//! a party that removed or renamed over the new file in that instant, and let another writer
+//! create its own claim there, would see that claim go. A write_excl contender cannot be that
+//! party (create_new gives it Ok(false) while the file is there; the test
+//! write_excl_contender_gets_nothing_while_the_file_is_there), and the Perl helper's only remover
+//! of a claim it does not hold, plugver.pm's _locked, removes a lock over 120 s old. Such a party
+//! breaks a claim without this path too (a claim removed after a call that succeeded has two
+//! holders).
 //! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
 //! `chmod <path>: <reason>`, `close <path>: <reason>`.
 //!
@@ -1683,6 +1690,34 @@ mod tests {
         assert!(r.is_err());
         assert_eq!(std::fs::read(&c).unwrap(), b"other\n");
         assert_eq!(std::fs::read(&moved).unwrap(), b"a\n");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The second review's race (a claim put at the path between the identity check and the
+    /// removal) needs a party that takes the new file away: a write_excl contender running while
+    /// the file is there gets Ok(false) and writes nothing, so the removal can only reach the
+    /// file this call created, and the next call makes the claim.
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_contender_gets_nothing_while_the_file_is_there() {
+        let d = scratch("excl-mode-contender");
+        let c = d.join("c/claim");
+        let mut contender = None;
+        let r = write_excl_with(
+            &bytes(&c),
+            b"a\n",
+            0o600,
+            || contender = Some(write_excl(&bytes(&c), b"b\n", 0o600)),
+            |_, _| Err(std::io::Error::from_raw_os_error(libc::EPERM)),
+        );
+        assert!(r.is_err());
+        assert_eq!(contender, Some(Ok(false)));
+        assert!(
+            std::fs::symlink_metadata(&c).is_err(),
+            "the created file stayed"
+        );
+        assert_eq!(write_excl(&bytes(&c), b"c\n", 0o600), Ok(true));
+        assert_eq!(std::fs::read(&c).unwrap(), b"c\n");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
