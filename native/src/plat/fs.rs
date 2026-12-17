@@ -609,8 +609,8 @@ fn read_opened(p: &[u8], max: Option<usize>, folder_none: bool) -> Option<Vec<u8
 /// empty HOME too, as Perl's `//` keeps it), else the password database's home of the real
 /// uid, else empty. The fallback is std::env::home_dir, which reads HOME (unset here, so
 /// skipped) and then calls getpwuid_r for getuid(), Perl's getpwuid($<), with no libc name in
-/// this file. Windows (W-PATH-4): HOME when set, else USERPROFILE, in W-PATH-1's output form;
-/// settings' account home (the OS's profile folder) is another function, settings' slice's.
+/// this file. Windows (W-PATH-4): `windows_home` over HOME and USERPROFILE; settings' account
+/// home (the OS's profile folder) is another function, settings' slice's.
 pub fn home() -> Vec<u8> {
     #[cfg(unix)]
     {
@@ -624,13 +624,23 @@ pub fn home() -> Vec<u8> {
     }
     #[cfg(windows)]
     {
-        let h = crate::seams::env("HOME").or_else(|| crate::seams::env("USERPROFILE"));
-        h.map(|h| {
+        windows_home(crate::seams::env("HOME"), crate::seams::env("USERPROFILE"))
+    }
+}
+
+/// W-PATH-4's Windows home from the values of HOME and USERPROFILE (None: unset): HOME when
+/// set and not empty, else USERPROFILE, in W-PATH-1's output form; empty when neither gives
+/// one. An empty HOME falls through, as the mod's windowsHome (plugin/hooks/lib/platform.ts)
+/// does, where unix keeps it (Perl's `//`). Pure, so unix tests check it.
+#[cfg(any(windows, test))]
+fn windows_home(home: Option<std::ffi::OsString>, profile: Option<std::ffi::OsString>) -> Vec<u8> {
+    home.filter(|h| !h.is_empty())
+        .or(profile)
+        .map(|h| {
             let t = h.to_string_lossy();
             super::output_form(t.as_bytes(), super::OsKind::Windows)
         })
         .unwrap_or_default()
-    }
 }
 
 /// util::expand_tilde: `~` alone is home(), a leading `~/` is home() and `/`; anything else
@@ -762,6 +772,21 @@ mod tests {
 
     fn b(p: &str) -> String {
         String::from_utf8(basename(p.as_bytes())).unwrap()
+    }
+
+    /// W-PATH-4 on Windows, as the mod's windowsHome: HOME when set and not empty, else
+    /// USERPROFILE, in W-PATH-1's form; an empty HOME (set, but empty) falls through too.
+    #[test]
+    fn windows_home_skips_an_empty_home() {
+        let h = |home: Option<&str>, profile: Option<&str>| {
+            String::from_utf8(windows_home(home.map(Into::into), profile.map(Into::into))).unwrap()
+        };
+        assert_eq!(h(None, Some(r"C:\Prof\u")), "C:/Prof/u");
+        assert_eq!(h(Some(""), Some(r"C:\Prof\u")), "C:/Prof/u");
+        assert_eq!(h(Some(r"d:\h"), Some(r"C:\Prof\u")), "D:/h");
+        assert_eq!(h(Some(""), None), "");
+        assert_eq!(h(None, None), "");
+        assert_eq!(h(Some(""), Some("")), "");
     }
 
     #[test]

@@ -118,9 +118,12 @@
 //! `close <path>: <reason>`.
 //!
 //! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), an exclusive create with
-//! `mode` (the umask applies), Ok(false) when the file exists, the data written, closed, then
-//! chmod `mode`. Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
-//! `close <path>: <reason>`.
+//! `mode` (the umask applies), Ok(false) when the file exists, the data written, then `mode`
+//! set through the open handle (fchmod; nothing on Windows), then closed. Perl's chmod by path
+//! after the close, its result ignored, could reach a file another writer put at the path, and
+//! reported success when it failed: the port sets the mode on the file it created and returns
+//! the failure. Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
+//! `chmod <path>: <reason>`, `close <path>: <reason>`.
 //!
 //! **os_lock, os_unlock**: the OS lock alone, blocking or not, for the R1 lock users without
 //! an owner record (sidecar.pm's blocking slot.lock, watch/io.pm's non-blocking open_locked,
@@ -672,6 +675,18 @@ pub fn append(path: &[u8], data: &[u8]) -> Result<(), String> {
 /// util::write_excl: an exclusive create; Ok(false) when the file already exists (module
 /// text).
 pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, String> {
+    write_excl_then(path, data, mode, || {})
+}
+
+/// write_excl with `between` run after the data is written and before the mode is set (tests
+/// change the file system there: the mode must reach the file this call created, through its
+/// handle, and a failure to set it must come back).
+fn write_excl_then(
+    path: &[u8],
+    data: &[u8],
+    mode: u32,
+    between: impl FnOnce(),
+) -> Result<bool, String> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut o = OpenOptions::new();
     o.write(true).create_new(true);
@@ -682,8 +697,9 @@ pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, String> {
         Err(e) => return Err(format!("create {}: {}", lossy(path), fs::os_reason(&e))),
     };
     write_all(&mut f, data)?;
+    between();
+    sys::set_mode(&f, mode).map_err(|e| format!("chmod {}: {}", lossy(path), fs::os_reason(&e)))?;
     sys::close(f).map_err(|e| format!("close {}: {}", lossy(path), fs::os_reason(&e)))?;
-    sys::chmod(&fs::path(path), mode);
     Ok(true)
 }
 
@@ -747,8 +763,10 @@ mod sys {
         }
     }
 
-    pub fn chmod(p: &std::path::Path, mode: u32) {
-        let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
+    /// fchmod through the handle the file was created with (not its path, which another
+    /// writer may have replaced by now), with its error.
+    pub fn set_mode(f: &File, mode: u32) -> std::io::Result<()> {
+        f.set_permissions(std::fs::Permissions::from_mode(mode))
     }
 }
 
@@ -829,7 +847,10 @@ mod sys {
         Ok(())
     }
 
-    pub fn chmod(_p: &std::path::Path, _mode: u32) {}
+    /// The mode has no Windows form (W-FS-1's ACLs are RW's): nothing to set.
+    pub fn set_mode(_f: &File, _mode: u32) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 // --------------------------------------------------------------------- __test lock_with
@@ -1524,5 +1545,57 @@ mod tests {
         let dir = bytes(&d.join("x"));
         assert!(append(&dir, b"z").unwrap_err().starts_with("open "));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// write_excl sets the mode through the handle it created the file with, before closing
+    /// it: a file another writer puts at the path once the data is written (the created one
+    /// moved away) keeps its own mode, and the created file gets `mode`.
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_sets_the_mode_on_its_own_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("excl-mode");
+        let c = d.join("c/claim");
+        let moved = d.join("c/moved");
+        let set = |p: &std::path::Path, m: u32| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+        };
+        let mode_of =
+            |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let r = write_excl_then(&bytes(&c), b"a\n", 0o600, || {
+            set(&c, 0o400);
+            std::fs::rename(&c, &moved).unwrap();
+            std::fs::write(&c, b"other\n").unwrap();
+            set(&c, 0o644);
+        });
+        assert_eq!(r, Ok(true));
+        assert_eq!(std::fs::read(&moved).unwrap(), b"a\n");
+        assert_eq!(mode_of(&moved), 0o600, "the created file");
+        assert_eq!(mode_of(&c), 0o644, "the file put at the path later");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A mode write_excl cannot set is an error, `chmod <path>: <reason>`, not a success:
+    /// macOS lets the owner make a file immutable (`chflags uchg`), after which fchmod fails.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn write_excl_reports_a_mode_it_cannot_set() {
+        let d = scratch("excl-mode-err");
+        let c = d.join("c/claim");
+        let chflags = |flags: &str| {
+            std::process::Command::new("/usr/bin/chflags")
+                .arg(flags)
+                .arg(&c)
+                .status()
+                .is_ok_and(|s| s.success())
+        };
+        let mut flagged = false;
+        let r = write_excl_then(&bytes(&c), b"a\n", 0o600, || flagged = chflags("uchg"));
+        // the flag cleared so the folder can go
+        chflags("nouchg");
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(flagged, "chflags uchg failed");
+        let e = r.unwrap_err();
+        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
     }
 }

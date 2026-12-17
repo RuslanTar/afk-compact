@@ -400,7 +400,9 @@ fn fold_case(p: &[u8]) -> Vec<u8> {
 /// answer `{"v": [text, ...]}`; and `{"fn": "env"}`, this process's whole environment in the
 /// OS's order (seams::whole_env_for_child, names and values as fs::os_text gives them), answer
 /// `{"v": [[name, value], ...]}`, and `{"fn": "exe"}`, the file this process runs
-/// (current_exe), answer `{"v": text}` (both for tools/native-test-check's run-own-start-args).
+/// (current_exe), answer `{"v": text}` (both for tools/native-test-check's run-own-start-args);
+/// and `{"fn": "home"}`, fs::home (W-PATH-4) from this process's HOME and USERPROFILE, answer
+/// `{"v": text}` (tools/native-test-check's home-env).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
     &[
         crate::testkit::Builtin {
@@ -490,6 +492,9 @@ fn plat_fs(
             Tv::text(&fs::os_text(exe.as_os_str())),
         )]));
     }
+    if f == Some("home") {
+        return Ok(Tv::Obj(vec![("v".into(), Tv::text(&fs::home()))]));
+    }
     if f == Some("env") {
         let pairs = crate::seams::whole_env_for_child()
             .iter()
@@ -510,7 +515,8 @@ fn plat_fs(
         }
         _ => {
             return Err(
-                "in.fn: not dev_ino, real_path, clean_path, read_file, mkdir_p or argv".into(),
+                "in.fn: not dev_ino, real_path, clean_path, read_file, mkdir_p, argv, exe, env or home"
+                    .into(),
             );
         }
     };

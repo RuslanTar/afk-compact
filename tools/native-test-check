@@ -46,6 +46,10 @@ paths as W-PATH-1 writes them (`C:/...`). Lines:
 - W-PATH-6: long-path (lock::with on a lock file whose path is over 300 characters, its
   folders made by mkdir_p: acquired, seq 1, the files there; real_path of it in W-PATH-1's
   form, no `\\\\?\\`).
+- W-PATH-4: home-env (`__test plat_fs` home, plat::fs::home, with HOME and USERPROFILE set,
+  HOME unset and HOME empty: on Windows HOME when set and not empty, else USERPROFILE, in
+  W-PATH-1's form, so an empty HOME falls through as in the mod's windowsHome; on unix HOME as
+  it is, an empty one too, as Perl's `//` keeps it, else the password database's home).
 - W-ENC: non-ascii-path (lock::with, mkdir_p and real_path under a folder named
   `caf\\u00e9-\\u2713-\\U0001f600`: the OS holds that very name) and argv-non-ascii (a
   non-ASCII argv word with a space, as `--root`, read back by `__test plat_fs` argv through
@@ -91,6 +95,12 @@ paths as W-PATH-1 writes them (`C:/...`). Lines:
   its path spelled with `\\` and then with `/`; util::run's start, by the script's own name
   through cmd.exe on Windows, and std's own start, `"start": "std"`, must print the same argv
   and bring the plain words back whole; on Windows a LF argument then starts nothing: 127).
+- W-PROC-4's batch start, the script's own path: run-batch-percent (a script in a folder
+  literally named `%AFK_PCT_PROBE%`, beside a `decoy` folder holding a script of the same name,
+  the child's AFK_PCT_PROBE set to `decoy`: util::run must start the literal file, which prints
+  its own full path, both spellings on Windows; there a control, cmd.exe given std's batch line
+  for the same path by Python, must run the decoy, a FACT line, else the line fails as one that
+  cannot show the rule; on unix a sh script, which no shell reads the path of).
 - W-PROC-4's own start: run-own-start-args (a copy of the helper as `argv.com` started
   by util::run, by its own name through CreateProcessW on Windows, its path spelled with `\\`
   and then with `/`, and the same copy as `argv.exe` started by std, `"start": "std"`, each with
@@ -190,10 +200,11 @@ class Helper:
     def __init__(self, exe):
         self.exe = exe
 
-    def start(self, builtin, ins):
-        """A `__test builtin` process fed `ins` (dicts), stdin closed after them."""
-        p = subprocess.Popen([self.exe, "__test", builtin, "--root", REPO], env=env(), stdin=subprocess.PIPE,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def start(self, builtin, ins, changes=None):
+        """A `__test builtin` process fed `ins` (dicts), stdin closed after them; `changes`
+        ({name: value or None to unset}) applied to its environment (with_changes)."""
+        p = subprocess.Popen([self.exe, "__test", builtin, "--root", REPO], env=with_changes(env(), changes),
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         data = "".join(json.dumps({"id": str(i), "in": x}, ensure_ascii=False) + "\n"
                        for i, x in enumerate(ins)).encode("utf-8")
         threading.Thread(target=feed, args=(p, data), daemon=True).start()
@@ -218,23 +229,37 @@ class Helper:
                                                                  res[:3]))
         return res
 
-    def call(self, builtin, ins, limit=CALL_LIMIT):
-        return self.finish(self.start(builtin, ins), limit)
+    def call(self, builtin, ins, limit=CALL_LIMIT, changes=None):
+        return self.finish(self.start(builtin, ins, changes), limit)
 
-    def one(self, builtin, x, limit=CALL_LIMIT):
-        res = self.call(builtin, [x], limit)
+    def one(self, builtin, x, limit=CALL_LIMIT, changes=None):
+        res = self.call(builtin, [x], limit, changes)
         if len(res) != 1:
             raise Fail("{} answers to one line".format(len(res)))
         return res[0]
 
-    def ok(self, builtin, x, limit=CALL_LIMIT):
-        kind, v = self.one(builtin, x, limit)
+    def ok(self, builtin, x, limit=CALL_LIMIT, changes=None):
+        kind, v = self.one(builtin, x, limit, changes)
         if kind != "ok":
             raise Fail("{} {}: error {!r}".format(builtin, json.dumps(x)[:200], v))
         return v
 
-    def v(self, builtin, x):
-        return self.ok(builtin, x)["v"]
+    def v(self, builtin, x, changes=None):
+        return self.ok(builtin, x, changes=changes)["v"]
+
+
+def with_changes(e, changes, windows=None):
+    """A copy of the environment `e` with `changes` ({name: value, or None to unset}) applied,
+    names compared as the OS compares them (case-blind on Windows, so a change replaces or
+    removes the entry whatever its spelling)."""
+    windows = WINDOWS if windows is None else windows
+    out = dict(e)
+    for name, value in (changes or {}).items():
+        for k in [k for k in out if (k.upper() == name.upper() if windows else k == name)]:
+            del out[k]
+        if value is not None:
+            out[name] = value
+    return out
 
 
 def drain(p, limit):
@@ -1001,6 +1026,98 @@ def l_run_batch_args(h, ctx):
            "nothing (127)".format(len(BATCH_ARGS))
 
 
+# run-batch-percent's variable: the name its folder is literally called, `%AFK_PCT_PROBE%`, and
+# the value the child gets, the name of the decoy folder beside it
+PCT_VAR, PCT_DECOY = "AFK_PCT_PROBE", "decoy"
+
+
+def batch_percent_script(windows, word):
+    """run-batch-percent's script: `word`, then the full path of the file that runs (`%~f0` in a
+    batch file, `$0` in a sh script)."""
+    if windows:
+        return ["echo " + word, "echo %~f0"]
+    return ["echo " + word, 'echo "$0"']
+
+
+def same_file_name(a, b, windows=None):
+    """Two spellings of one path name the same file name, as the OS compares them (Windows:
+    either slash, any letter case)."""
+    windows = WINDOWS if windows is None else windows
+    if windows:
+        return a.replace("/", "\\").lower() == b.replace("/", "\\").lower()
+    return a == b
+
+
+def l_run_batch_percent(h, ctx):
+    """W-PROC-4's batch start, the script's own path (native/src/proc/run.rs bat_command_tail):
+    cmd.exe expands `%NAME%` anywhere on its command line, so a batch file in a folder literally
+    named `%AFK_PCT_PROBE%` would start as `<d>/decoy/pct.cmd` were the helper to hand cmd.exe its
+    path as it is. util::run (the child's AFK_PCT_PROBE set to `decoy`) must start the literal
+    file: it prints `literal` and its own full path. On Windows both spellings run, and a control,
+    cmd.exe started by Python with std's batch line for the same path (no `%` protection), must
+    run the decoy (a FACT), else the check cannot show the hole it closes and fails. On unix the
+    script is a sh script whose path no shell reads."""
+    base = nat(ctx.dir("batch percent"))
+    ext = ".cmd" if WINDOWS else ""
+    lit_dir, dec_dir = os.path.join(base, "%" + PCT_VAR + "%"), os.path.join(base, PCT_DECOY)
+    for d in (lit_dir, dec_dir):
+        os.makedirs(osp(d), exist_ok=True)
+    lit, dec = os.path.join(lit_dir, "pct" + ext), os.path.join(dec_dir, "pct" + ext)
+    script(lit, batch_percent_script(WINDOWS, "literal"))
+    script(dec, batch_percent_script(WINDOWS, "decoy"))
+    for spelling in ([lit, fwd(lit)] if WINDOWS else [lit]):
+        o = h.ok("proc_run", {"argv": [spelling], "env": {PCT_VAR: PCT_DECOY}, "timeout_ms": 30000})
+        got = [x.strip() for x in str(o.get("out", "")).splitlines() if x.strip()]
+        want(o.get("exit") == 0 and o.get("started") is True and len(got) == 2 and got[0] == "literal",
+             "{}: answer {}, want exit 0 and the literal file's output".format(spelling, o))
+        want(same_file_name(got[1], lit), "{}: the file that ran is {!r}, want {!r}".format(spelling, got[1], lit))
+    if not WINDOWS:
+        return "the script in the folder named %{}% ran".format(PCT_VAR)
+    e = with_changes(env(), {PCT_VAR: PCT_DECOY})
+    r = subprocess.run('cmd.exe /e:ON /v:OFF /d /c ""{}""'.format(lit), env=e, capture_output=True,
+                       timeout=CALL_LIMIT)
+    ctl = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]
+    ctx.fact("run-batch-percent control (std's batch line, the path as it is): out {!r}".format(ctl))
+    want(ctl[:1] == ["decoy"], "the control did not run the decoy (out {!r}), so this check cannot show the "
+         "rule".format(ctl))
+    return "both spellings started the file in the folder named %{}% (the control ran the decoy)".format(PCT_VAR)
+
+
+def home_env_cases(windows, home, profile, pw_home):
+    """home-env's calls: (environment changes, the home plat::fs::home must answer). `home` and
+    `profile` are two folders in this OS's form, `pw_home` the password database's home (unix).
+    Windows (W-PATH-4): HOME when set and not empty, else USERPROFILE, in W-PATH-1's form (`/`,
+    the drive letter upper case). unix: HOME as it is, an empty one too, else pw_home."""
+    def w(p):
+        p = p.replace("\\", "/")
+        return p[:1].upper() + p[1:] if p[1:2] == ":" else p
+    if windows:
+        return [({"HOME": home, "USERPROFILE": profile}, w(home)),
+                ({"HOME": None, "USERPROFILE": profile}, w(profile)),
+                ({"HOME": "", "USERPROFILE": profile}, w(profile))]
+    return [({"HOME": home, "USERPROFILE": profile}, home),
+            ({"HOME": None, "USERPROFILE": profile}, pw_home),
+            ({"HOME": "", "USERPROFILE": profile}, "")]
+
+
+def l_home_env(h, ctx):
+    """W-PATH-4 (native/src/plat/fs.rs home) through the helper itself: `__test plat_fs` home
+    with HOME and USERPROFILE set, then HOME unset, then HOME empty (home_env_cases)."""
+    home, profile = nat(ctx.dir("home-env/home")), nat(ctx.dir("home-env/profile"))
+    pw_home = None
+    if not WINDOWS:
+        import pwd
+        pw_home = pwd.getpwuid(os.getuid()).pw_dir
+    bad = []
+    for changes, home_want in home_env_cases(WINDOWS, home, profile, pw_home):
+        got = h.v("plat_fs", {"fn": "home"}, changes=changes)
+        if got != home_want:
+            bad.append("HOME {!r}: {!r}, want {!r}".format(changes["HOME"], got, home_want))
+    want(not bad, "; ".join(bad))
+    return "set, unset and empty HOME give {}".format(
+        "HOME, USERPROFILE and USERPROFILE" if WINDOWS else "HOME, the account's home and empty")
+
+
 # run-own-start-args' words: each quoting rule of std's command line (empty, a space, a tab, a
 # quote, backslashes before a quote and at the end, two quotes, a UNC-like run of backslashes),
 # cmd.exe's characters (which no shell reads here) and non-ASCII letters, one outside the BMP; none
@@ -1140,6 +1257,7 @@ LINES = [
     ("append-8", "W-LOCK-2", l_append_8),
     ("append-waits", "W-LOCK-2", l_append_waits),
     ("long-path", "W-PATH-6", l_long_path),
+    ("home-env", "W-PATH-4", l_home_env),
     ("non-ascii-path", "W-ENC", l_non_ascii),
     ("argv-non-ascii", "W-ENC", l_argv_non_ascii),
     ("dev-ino-python", "H-5", l_dev_ino_python),
@@ -1155,6 +1273,7 @@ LINES = [
     ("run-helper-killed", "W-PROC-4", l_run_helper_killed),
     ("run-cwd-exe", "W-PROC-4 cwd rule", l_run_cwd_exe),
     ("run-batch-args", "W-PROC-4 batch start", l_run_batch_args),
+    ("run-batch-percent", "W-PROC-4 batch start, the script's path", l_run_batch_percent),
     ("run-own-start-args", "W-PROC-4 own start", l_run_own_start_args),
     ("stage-gate", "the test-stage gate's shipped side", l_stage_gate),
 ]

@@ -1236,7 +1236,7 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(ids[0], "vectors")
         for want in ("lock-contention-8", "lock-holder-killed", "lock-foreign-record", "append-8", "long-path",
                      "non-ascii-path", "dev-ino-perl", "ident-alive-denied", "run-helper-killed", "run-cwd-exe",
-                     "run-batch-args", "run-own-start-args", "stage-gate"):
+                     "run-batch-args", "run-batch-percent", "run-own-start-args", "stage-gate", "home-env"):
             self.assertIn(want, ids)
 
     def test_own_start_words_and_names(self):
@@ -1304,6 +1304,37 @@ class TestCheck(unittest.TestCase):
                     self.assertTrue(os.access(p, os.X_OK))
         finally:
             shutil.rmtree(tmp)
+
+    def test_env_changes_compare_names_as_the_os(self):
+        """a change replaces or removes an entry by the OS's name rule (case-blind on Windows),
+        None unsets, and the given environment is not changed"""
+        e = {"Path": "p", "HOME": "h", "home": "x"}
+        self.assertEqual(NTC.with_changes(e, {"PATH": "q", "Home": None}, windows=True), {"PATH": "q"})
+        self.assertEqual(NTC.with_changes(e, {"PATH": "q", "HOME": None}, windows=False),
+                         {"Path": "p", "PATH": "q", "home": "x"})
+        self.assertEqual(NTC.with_changes(e, None), e)
+        self.assertEqual(e, {"Path": "p", "HOME": "h", "home": "x"})
+
+    def test_home_env_cases(self):
+        """home-env: Windows takes USERPROFILE for an unset and for an empty HOME, each in W-PATH-1's
+        form; unix keeps an empty HOME and takes the account's home for an unset one"""
+        win = NTC.home_env_cases(True, r"c:\h", r"C:\Prof\u", None)
+        self.assertEqual([(c["HOME"], w) for c, w in win],
+                         [(r"c:\h", "C:/h"), (None, "C:/Prof/u"), ("", "C:/Prof/u")])
+        self.assertTrue(all(c["USERPROFILE"] == r"C:\Prof\u" for c, _ in win))
+        unix = NTC.home_env_cases(False, "/t/h", "/t/p", "/acct/me")
+        self.assertEqual([(c["HOME"], w) for c, w in unix], [("/t/h", "/t/h"), (None, "/acct/me"), ("", "")])
+
+    def test_batch_percent_script(self):
+        """run-batch-percent's scripts print their word, then the path of the file that runs; the
+        folder is literally named after the variable the child sets to the decoy's folder name;
+        file names compare as the OS compares them"""
+        self.assertEqual(NTC.batch_percent_script(True, "literal"), ["echo literal", "echo %~f0"])
+        self.assertEqual(NTC.batch_percent_script(False, "decoy"), ["echo decoy", 'echo "$0"'])
+        self.assertEqual((NTC.PCT_VAR, NTC.PCT_DECOY), ("AFK_PCT_PROBE", "decoy"))
+        self.assertTrue(NTC.same_file_name(r"C:\A\%X%\p.cmd", "c:/a/%x%/P.CMD", windows=True))
+        self.assertFalse(NTC.same_file_name(r"C:\A\decoy\p.cmd", r"C:\A\%X%\p.cmd", windows=True))
+        self.assertFalse(NTC.same_file_name("/a/P", "/a/p", windows=False))
 
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:
