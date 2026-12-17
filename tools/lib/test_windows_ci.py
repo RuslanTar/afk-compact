@@ -726,7 +726,8 @@ class Faults(unittest.TestCase):
 
     # PR #2 review finding 10: claude_code_version went into npm's package spec unchecked (an alias,
     # a URL or a tarball installs other code on the runner the API key reaches)
-    CC_LINE = ("          if ($env:CC_VERSION -cnotmatch '\\A(?:latest|stable|next|[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z]+"
+    CC_LINE = ("          if ($env:CC_VERSION -cnotmatch '\\A(?!.*\\.(?i:tgz|tar.gz|tar)\\z)(?:latest|stable|next|[0-9]+\\.[0-9]+"
+               "\\.[0-9]+(?:-[0-9A-Za-z]+"
                "(?:\\.[0-9A-Za-z]+)*)?)\\z') { throw 'claude_code_version is a version (2.1.300, 2.1.300-beta.1) or the "
                "tag latest, stable or next' }\n")
 
@@ -736,7 +737,9 @@ class Faults(unittest.TestCase):
                            r'`if \(\$env:CC_VERSION -cnotmatch ')
         for old, new in (("\\z')", "$')"),                     # $ takes a trailing newline
                          ("-cnotmatch '\\A", "-cnotmatch '"),   # unanchored: npm:x@1.2.3 holds a version
-                         ("|next|", "|next|.+|")):
+                         ("|next|", "|next|.+|"),
+                         ("(?!.*\\.(?i:tgz|tar.gz|tar)\\z)", ""),   # 2.1.300-beta.tgz: npm installs a local archive
+                         ("(?i:tgz|tar.gz|tar)", "(?:tgz|tar.gz|tar)")):  # case-blind as npm: 2.1.300-beta.TGZ
             with self.subTest(new):
                 t = edit(TEXT, self.CC_LINE, self.CC_LINE.replace(old, new))
                 self.rules_fail(t, r'^PROBES job probes step "Install Claude Code": want, on consecutive code lines, ')
@@ -1483,7 +1486,14 @@ class Pure(unittest.TestCase):
 NPM_OTHER = ("npm:left-pad@1.3.0", "1.2.3 || npm:x@1", "https://example.invalid/x.tgz", "file:../x.tgz",
              "github:o/r", "git+https://example.invalid/r.git", "../x", "x@1.2.3", "1.2.3\n", "1.2.3\r", " 1.2.3",
              "1.2.3 ", "Latest", "latest\n", "^1.2.3", "~1.2", "1.2", "*", "", "1.2.3-", "1.2.3-a..b", "1.2.3+b")
-NPM_OK = ("latest", "stable", "next", "2.1.300", "0.0.0", "2.1.300-beta.1", "2.1.300-rc1", "10.20.30-a.b.c")
+# a prerelease that ends as an archive's name does: npm-package-arg reads <name>@<spec> with a spec ending
+# in .tgz, .tar.gz or .tar, any letter case, as a local archive (type file, not version; seen with
+# npm-package-arg 13.0.2) (the second review of finding 10); the pattern's tar.gz takes any character
+# for its dot, so it refuses 2.1.300-a.tar0gz too (npm: version), never less than npm reads as a file
+NPM_FILE = ("2.1.300-beta.tgz", "2.1.300-beta.tar.gz", "2.1.300-beta.TGZ", "2.1.300-beta.Tar", "2.1.300-a.TaR.Gz",
+            "2.1.300-a.tar0gz", "2.1.300-a.b.tar")
+NPM_OK = ("latest", "stable", "next", "2.1.300", "0.0.0", "2.1.300-beta.1", "2.1.300-rc1", "10.20.30-a.b.c",
+          "2.1.300-tgz", "2.1.300-tar", "2.1.300-tar.gz", "2.1.300-beta.tgz1", "2.1.300-x.tar.gz.1", "2.1.300-a.tgzx")
 
 
 class VersionPattern(unittest.TestCase):
@@ -1495,7 +1505,7 @@ class VersionPattern(unittest.TestCase):
         rx = re.compile(CI.CC_VERSION_RE.replace("\\z", "\\Z"))
         for v in NPM_OK:
             self.assertTrue(rx.match(v), v)
-        for v in NPM_OTHER:
+        for v in NPM_OTHER + NPM_FILE:
             self.assertFalse(rx.match(v), v)
         self.assertIn("'" + CI.CC_VERSION_RE + "'", TEXT)
 
@@ -1599,8 +1609,14 @@ class StepScripts(unittest.TestCase):
                 code, out, _ = self.install(v)
                 self.assertEqual(code, 0, out)
                 self.assertIn("NPM install -g @anthropic-ai/claude-code@" + v + "\n", out)
+        for v in ("2.1.300-tgz", "2.1.300-beta.tgz1"):
+            with self.subTest(v):
+                code, out, _ = self.install(v)
+                self.assertEqual(code, 0, out)
+                self.assertIn("NPM install -g @anthropic-ai/claude-code@" + v + "\n", out)
         for v in ("npm:left-pad@1.3.0", "https://example.invalid/x.tgz", "file:../x.tgz", "2.1.300\n", "latest\n",
-                  "Latest", "2.1.300 || npm:x@1"):
+                  "Latest", "2.1.300 || npm:x@1", "2.1.300-beta.tgz", "2.1.300-beta.tar.gz", "2.1.300-beta.TGZ",
+                  "2.1.300-a.TaR.Gz", "2.1.300-a.b.tar"):
             with self.subTest(v):
                 code, out, _ = self.install(v)
                 self.assertEqual(code, 9, out)

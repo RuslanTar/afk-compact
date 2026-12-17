@@ -139,7 +139,8 @@ Rules:
                only code lines naming CC_VERSION or claude-code are, consecutive,
                if ($env:CC_VERSION -cnotmatch '<CC_VERSION_RE>') { throw ... } (a version such as
                2.1.300 or 2.1.300-beta.1, or the tag latest, stable or next: npm reads an alias, a
-               URL or a tarball in the same place) and
+               URL or a tarball in the same place, and a version ending in .tgz, .tar.gz or .tar,
+               any letter case, as a local archive) and
                npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"; no other step names the
                input, CC_VERSION or the package.
   SECRET       secrets.* appear only in step env values of jobs secret-gate and probes.
@@ -337,9 +338,13 @@ NATIVE_MISMATCH = re.compile(r"if \(\$h -cne \$native\) \{ throw .+ \}")
 CRLF_CHECK = re.compile(r"if \(\$h -match '\[\\r\\n\]'\) \{ throw .+ \}")
 # PROBES: job probes' "Install Claude Code" takes claude_code_version only as a version or a dist-tag;
 # npm reads an alias (npm:other@1), a URL or a tarball in the same place, and the step runs before the
-# one that gets ANTHROPIC_API_KEY (PR #2 review finding 10). The check is the line before npm's.
+# one that gets ANTHROPIC_API_KEY (PR #2 review finding 10). The check is the line before npm's. A
+# version whose prerelease ends as an archive's name does (2.1.300-beta.tgz, .tar.gz, .tar, any letter
+# case) is refused too: npm-package-arg reads such a spec as a local file (13.0.2: `[.](?:tgz|tar\.gz|tar)$`,
+# case-blind). The lookahead's tar.gz takes any character for its dot: a little more than npm reads
+# as a file (2.1.300-a.tar0gz), never less.
 CC_STEP = "Install Claude Code"
-CC_VERSION_RE = r"\A(?:latest|stable|next|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\z"
+CC_VERSION_RE = r"\A(?!.*\.(?i:tgz|tar.gz|tar)\z)(?:latest|stable|next|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\z"
 CC_CHECK = re.compile(r"if \(\$env:CC_VERSION -cnotmatch '" + re.escape(CC_VERSION_RE) + r"'\) \{ throw .+ \}")
 CC_INSTALL = 'npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"'
 NATIVE_DIR = "plugin/scripts/native"
