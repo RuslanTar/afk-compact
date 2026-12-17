@@ -122,7 +122,13 @@
 //! set through the open handle (fchmod; nothing on Windows), then closed. Perl's chmod by path
 //! after the close, its result ignored, could reach a file another writer put at the path, and
 //! reported success when it failed: the port sets the mode on the file it created and returns
-//! the failure. Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
+//! the failure, removing that file first (only while the path still names it, same device and
+//! inode), so a failed call holds no claim and the next one can make it (left in place, the
+//! file would make every later call Ok(false), a claim held by nobody). Unlike Perl, then, a
+//! file system that refuses chmod (vfat without `quiet`, some FUSE and SMB mounts) fails every
+//! native write_excl where Perl's succeeds; an R1 caller must read the error as a claim not
+//! taken.
+//! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
 //! `chmod <path>: <reason>`, `close <path>: <reason>`.
 //!
 //! **os_lock, os_unlock**: the OS lock alone, blocking or not, for the R1 lock users without
@@ -687,6 +693,17 @@ fn write_excl_then(
     mode: u32,
     between: impl FnOnce(),
 ) -> Result<bool, String> {
+    write_excl_with(path, data, mode, between, sys::set_mode)
+}
+
+/// write_excl_then with `set` setting the mode (tests make it fail).
+fn write_excl_with(
+    path: &[u8],
+    data: &[u8],
+    mode: u32,
+    between: impl FnOnce(),
+    set: impl FnOnce(&File, u32) -> std::io::Result<()>,
+) -> Result<bool, String> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut o = OpenOptions::new();
     o.write(true).create_new(true);
@@ -698,7 +715,11 @@ fn write_excl_then(
     };
     write_all(&mut f, data)?;
     between();
-    sys::set_mode(&f, mode).map_err(|e| format!("chmod {}: {}", lossy(path), fs::os_reason(&e)))?;
+    if let Err(e) = set(&f, mode) {
+        // not a claim this call holds: the file it created goes, so the next call can make it
+        sys::remove_created(&f, &fs::path(path));
+        return Err(format!("chmod {}: {}", lossy(path), fs::os_reason(&e)));
+    }
     sys::close(f).map_err(|e| format!("close {}: {}", lossy(path), fs::os_reason(&e)))?;
     Ok(true)
 }
@@ -767,6 +788,20 @@ mod sys {
     /// writer may have replaced by now), with its error.
     pub fn set_mode(f: &File, mode: u32) -> std::io::Result<()> {
         f.set_permissions(std::fs::Permissions::from_mode(mode))
+    }
+
+    /// Remove the file at `p` while it is still the one `f` has open (the same device and
+    /// inode, the path read without following a link): a file another writer put at the path
+    /// since stays. A removal that fails (an immutable file) leaves it.
+    pub fn remove_created(f: &File, p: &std::path::Path) {
+        use std::os::unix::fs::MetadataExt;
+        let same = match (f.metadata(), std::fs::symlink_metadata(p)) {
+            (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+            _ => false,
+        };
+        if same {
+            let _ = std::fs::remove_file(p);
+        }
     }
 }
 
@@ -851,6 +886,9 @@ mod sys {
     pub fn set_mode(_f: &File, _mode: u32) -> std::io::Result<()> {
         Ok(())
     }
+
+    /// set_mode cannot fail here, so write_excl has no created file to let go.
+    pub fn remove_created(_f: &File, _p: &std::path::Path) {}
 }
 
 // --------------------------------------------------------------------- __test lock_with
@@ -1597,5 +1635,54 @@ mod tests {
         assert!(flagged, "chflags uchg failed");
         let e = r.unwrap_err();
         assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
+    }
+
+    /// A mode write_excl cannot set leaves no file: the call removes the one it created, so the
+    /// claim is not held by nobody, and the next call creates it again (Ok(true), not Ok(false)).
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_removes_its_file_when_the_mode_fails() {
+        let d = scratch("excl-mode-gone");
+        let c = d.join("c/claim");
+        let r = write_excl_with(
+            &bytes(&c),
+            b"a\n",
+            0o600,
+            || {},
+            |_, _| Err(std::io::Error::from_raw_os_error(libc::EPERM)),
+        );
+        let e = r.unwrap_err();
+        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
+        assert!(
+            std::fs::symlink_metadata(&c).is_err(),
+            "the created file stayed"
+        );
+        assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(true));
+        assert_eq!(std::fs::read(&c).unwrap(), b"b\n");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The removal reaches only the file this call created: one another writer put at the path
+    /// once the data was written (the created one moved away) stays, and so does the moved one.
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_removes_only_its_own_file() {
+        let d = scratch("excl-mode-other");
+        let c = d.join("c/claim");
+        let moved = d.join("c/moved");
+        let r = write_excl_with(
+            &bytes(&c),
+            b"a\n",
+            0o600,
+            || {
+                std::fs::rename(&c, &moved).unwrap();
+                std::fs::write(&c, b"other\n").unwrap();
+            },
+            |_, _| Err(std::io::Error::from_raw_os_error(libc::EPERM)),
+        );
+        assert!(r.is_err());
+        assert_eq!(std::fs::read(&c).unwrap(), b"other\n");
+        assert_eq!(std::fs::read(&moved).unwrap(), b"a\n");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
