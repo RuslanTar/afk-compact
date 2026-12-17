@@ -97,10 +97,11 @@ paths as W-PATH-1 writes them (`C:/...`). Lines:
   and bring the plain words back whole; on Windows a LF argument then starts nothing: 127).
 - W-PROC-4's batch start, the script's own path: run-batch-percent (a script in a folder
   literally named `%AFK_PCT_PROBE%`, beside a `decoy` folder holding a script of the same name,
-  the child's AFK_PCT_PROBE set to `decoy`: util::run must start the literal file, which prints
-  its own full path, both spellings on Windows; there a control, cmd.exe given std's batch line
-  for the same path by Python, must run the decoy, a FACT line, else the line fails as one that
-  cannot show the rule; on unix a sh script, which no shell reads the path of).
+  both in a folder named `R&D`, the child's AFK_PCT_PROBE set to `decoy`: util::run must start
+  the literal file, which prints its own full path in double quotes (cmd.exe would read a bare
+  `&` as the end of the echo), both spellings on Windows; there a control, cmd.exe given std's
+  batch line for the same path by Python, must run the decoy, a FACT line, else the line fails
+  as one that cannot show the rule; on unix a sh script, which no shell reads the path of).
 - W-PROC-4's own start: run-own-start-args (a copy of the helper as `argv.com` started
   by util::run, by its own name through CreateProcessW on Windows, its path spelled with `\\`
   and then with `/`, and the same copy as `argv.exe` started by std, `"start": "std"`, each with
@@ -109,7 +110,9 @@ paths as W-PATH-1 writes them (`C:/...`). Lines:
   file that runs, its argv and its whole environment, `__test plat_fs` exe, argv and env: each
   runs its own file and reads every word as sent, and the own start's environment equals std's
   entry for entry and in order, the changes applied as Windows compares names, case-blind; on
-  unix both starts are std's and the names case-sensitive).
+  unix both starts are std's and the names case-sensitive; the helper's own environment holds
+  NoDefaultCurrentDirectoryInExePath=0, whatever the caller's, which a unix child keeps and a
+  Windows child gets as 1).
 - the test-stage gate's shipped side: stage-gate (Windows: tools/lib/stagegate.py's lines over
   copies of the kit's release helper, each in a stage of its own: a marker the running user
   wrote counts, so the marker's owner SID is compared with the token's user SID,
@@ -1027,16 +1030,28 @@ def l_run_batch_args(h, ctx):
 
 
 # run-batch-percent's variable: the name its folder is literally called, `%AFK_PCT_PROBE%`, and
-# the value the child gets, the name of the decoy folder beside it
-PCT_VAR, PCT_DECOY = "AFK_PCT_PROBE", "decoy"
+# the value the child gets, the name of the decoy folder beside it; and the folder both lie in,
+# whose `&` cmd.exe reads as a command separator wherever a line holds it unquoted (as a temp root
+# such as C:\R&D\tmp would put one in every path)
+PCT_VAR, PCT_DECOY, PCT_PARENT = "AFK_PCT_PROBE", "decoy", "R&D"
 
 
 def batch_percent_script(windows, word):
-    """run-batch-percent's script: `word`, then the full path of the file that runs (`%~f0` in a
-    batch file, `$0` in a sh script)."""
+    """run-batch-percent's script: `word`, then the full path of the file that runs in double
+    quotes (`"%~f0"` in a batch file: unquoted, a `&` in the path would end the echo and start the
+    rest as a command; `"$0"` in a sh script, whose echo prints no quotes)."""
     if windows:
-        return ["echo " + word, "echo %~f0"]
+        return ["echo " + word, 'echo "%~f0"']
     return ["echo " + word, 'echo "$0"']
+
+
+def batch_percent_out(out):
+    """What a run-batch-percent script printed: its lines, each stripped, blank ones left out, the
+    path's double quotes (the batch file's echo prints them) taken off."""
+    got = [x.strip() for x in str(out).splitlines() if x.strip()]
+    if len(got) > 1 and len(got[1]) > 1 and got[1][0] == got[1][-1] == '"':
+        got[1] = got[1][1:-1]
+    return got
 
 
 def same_file_name(a, b, windows=None):
@@ -1055,9 +1070,10 @@ def l_run_batch_percent(h, ctx):
     path as it is. util::run (the child's AFK_PCT_PROBE set to `decoy`) must start the literal
     file: it prints `literal` and its own full path. On Windows both spellings run, and a control,
     cmd.exe started by Python with std's batch line for the same path (no `%` protection), must
-    run the decoy (a FACT), else the check cannot show the hole it closes and fails. On unix the
-    script is a sh script whose path no shell reads."""
-    base = nat(ctx.dir("batch percent"))
+    run the decoy (a FACT), else the check cannot show the hole it closes and fails. Both folders
+    lie in one named `R&D` (PCT_PARENT), so the batch file's echo of its own path must quote it. On
+    unix the script is a sh script whose path no shell reads."""
+    base = os.path.join(nat(ctx.dir("batch percent")), PCT_PARENT)
     ext = ".cmd" if WINDOWS else ""
     lit_dir, dec_dir = os.path.join(base, "%" + PCT_VAR + "%"), os.path.join(base, PCT_DECOY)
     for d in (lit_dir, dec_dir):
@@ -1067,7 +1083,7 @@ def l_run_batch_percent(h, ctx):
     script(dec, batch_percent_script(WINDOWS, "decoy"))
     for spelling in ([lit, fwd(lit)] if WINDOWS else [lit]):
         o = h.ok("proc_run", {"argv": [spelling], "env": {PCT_VAR: PCT_DECOY}, "timeout_ms": 30000})
-        got = [x.strip() for x in str(o.get("out", "")).splitlines() if x.strip()]
+        got = batch_percent_out(o.get("out", ""))
         want(o.get("exit") == 0 and o.get("started") is True and len(got) == 2 and got[0] == "literal",
              "{}: answer {}, want exit 0 and the literal file's output".format(spelling, o))
         want(same_file_name(got[1], lit), "{}: the file that ran is {!r}, want {!r}".format(spelling, got[1], lit))
@@ -1125,9 +1141,12 @@ def l_home_env(h, ctx):
 # pair and keeps the last), so the child's argv holds them in order.
 OWN_ARGS = ["", "a b", "\t", 'q"t', 'b\\"q', "tail\\", "two\\\\", " lead", "trail ", '""', 'a""b',
             "\\\\srv\\share\\", "%PATH%", "^&|<>()", "caf\u00e9", "\u65e5\u672c", "\U0001f600"]
-# its environment: names the helper running util::run has (OWN_PARENT), and util::run's env changes
-# (OWN_CHANGES): a case variant of a name the parent has (set), one of another (unset), a new name
-OWN_PARENT = {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone"}
+# its environment: names the helper running util::run has (OWN_PARENT, own_parent_env), and
+# util::run's env changes (OWN_CHANGES): a case variant of a name the parent has (set), one of
+# another (unset), a new name. The parent's NoDefaultCurrentDirectoryInExePath=0 is the check's own
+# too (a caller's, 1 in a Claude Code session, would reach a unix child): a unix child keeps it, a
+# Windows child gets 1 (W-PROC-4)
+OWN_PARENT = {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone", NO_CWD_EXE: "0"}
 OWN_CHANGES = {"afk_own_start_x": "child", "afk_own_start_gone": None, "AFK_OWN_START_NEW": "new"}
 
 
@@ -1159,7 +1178,14 @@ def own_env_want(windows):
     if windows:
         return {"AFK_OWN_START_X": "child", "AFK_OWN_START_NEW": "new", NO_CWD_EXE.upper(): "1"}
     return {"AFK_OWN_START_X": "parent", "AFK_OWN_START_GONE": "gone", "afk_own_start_x": "child",
-            "AFK_OWN_START_NEW": "new"}
+            "AFK_OWN_START_NEW": "new", NO_CWD_EXE: OWN_PARENT[NO_CWD_EXE]}
+
+
+def own_parent_env(base, windows=None):
+    """The environment of the helper that starts run-own-start-args' children: `base` with OWN_PARENT
+    applied as the OS compares names (with_changes: a caller's NoDefaultCurrentDirectoryInExePath, in
+    any spelling on Windows, gives way to the check's own)."""
+    return with_changes(base, OWN_PARENT, windows)
 
 
 def l_run_own_start_args(h, ctx):
@@ -1186,8 +1212,7 @@ def l_run_own_start_args(h, ctx):
     for p in (com, exe):
         shutil.copy2(osp(nat(h.exe)), osp(p))
     feed_in = "".join(json.dumps({"id": i, "in": {"fn": i}}) + "\n" for i in ("exe", "argv", "env"))
-    e = env()
-    e.update(OWN_PARENT)
+    e = own_parent_env(env())
 
     def child(prog, std):
         call = {"argv": own_child_argv(prog), "stdin": feed_in, "env": OWN_CHANGES, "timeout_ms": 30000}

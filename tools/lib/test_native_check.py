@@ -1258,13 +1258,29 @@ class TestCheck(unittest.TestCase):
         with self.assertRaises(NTC.Fail):
             NTC.own_env_view(pairs + [("afk_own_start_x", "parent")], True)
         unix = [("AFK_OWN_START_X", "parent"), ("AFK_OWN_START_GONE", "gone"), ("afk_own_start_x", "child"),
-                ("AFK_OWN_START_NEW", "new")]
+                ("AFK_OWN_START_NEW", "new"), ("NoDefaultCurrentDirectoryInExePath", "0")]
         self.assertEqual(NTC.own_env_view(unix, False), NTC.own_env_want(False))
         # a Windows child that kept the parent's value, or the unset name, fails the want
         self.assertNotEqual(NTC.own_env_view(unix[:1] + unix[3:], True), NTC.own_env_want(True))
         self.assertNotEqual(NTC.own_env_view(pairs + [("AFK_OWN_START_GONE", "gone")], True), NTC.own_env_want(True))
         for name in NTC.OWN_CHANGES:
             self.assertTrue(any(name.upper() == k.upper() for k in NTC.OWN_PARENT) or name.isupper())
+
+    def test_own_start_parent_env(self):
+        """run-own-start-args' helper runs with the check's own NoDefaultCurrentDirectoryInExePath=0,
+        whatever the caller's: a Claude Code session sets 1, which the unix child of std's start
+        inherits, so the line failed there (the first review). Under unix rules that child keeps the
+        parent's entries and the want holds the check's 0; under Windows rules a caller's entry in
+        any spelling gives way, and the want holds the 1 W-PROC-4 sets"""
+        caller = {"PATH": "p", NTC.NO_CWD_EXE: "1"}
+        parent = NTC.own_parent_env(caller, windows=False)
+        child = NTC.with_changes(parent, NTC.OWN_CHANGES, windows=False)
+        self.assertEqual(NTC.own_env_view(child.items(), False), NTC.own_env_want(False))
+        self.assertEqual(NTC.own_env_want(False)[NTC.NO_CWD_EXE], "0")
+        self.assertEqual(caller, {"PATH": "p", NTC.NO_CWD_EXE: "1"})
+        win = NTC.own_parent_env({"Path": "p", NTC.NO_CWD_EXE.upper(): "1"}, windows=True)
+        self.assertEqual({k: v for k, v in win.items() if k.upper() == NTC.NO_CWD_EXE.upper()}, {NTC.NO_CWD_EXE: "0"})
+        self.assertEqual(NTC.own_env_want(True)[NTC.NO_CWD_EXE.upper()], "1")
 
     def test_batch_args_script(self):
         """run-batch-args' script: `%*` (cmd.exe's own reading of the line) on Windows, "$@" on
@@ -1328,10 +1344,17 @@ class TestCheck(unittest.TestCase):
     def test_batch_percent_script(self):
         """run-batch-percent's scripts print their word, then the path of the file that runs; the
         folder is literally named after the variable the child sets to the decoy's folder name;
-        file names compare as the OS compares them"""
-        self.assertEqual(NTC.batch_percent_script(True, "literal"), ["echo literal", "echo %~f0"])
+        file names compare as the OS compares them. Both folders lie in one named `R&D`, so the batch
+        file echoes its path in double quotes (the second review: an unquoted `echo %~f0` under a
+        temp root such as C:\\R&D\\tmp ends at the `&` and starts the rest as a command), and
+        batch_percent_out takes them off"""
+        self.assertEqual(NTC.batch_percent_script(True, "literal"), ["echo literal", 'echo "%~f0"'])
         self.assertEqual(NTC.batch_percent_script(False, "decoy"), ["echo decoy", 'echo "$0"'])
-        self.assertEqual((NTC.PCT_VAR, NTC.PCT_DECOY), ("AFK_PCT_PROBE", "decoy"))
+        self.assertEqual((NTC.PCT_VAR, NTC.PCT_DECOY, NTC.PCT_PARENT), ("AFK_PCT_PROBE", "decoy", "R&D"))
+        self.assertEqual(NTC.batch_percent_out('literal\r\n"C:\\T\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"\r\n\r\n'),
+                         ["literal", "C:\\T\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"])
+        self.assertEqual(NTC.batch_percent_out("decoy\n/t/R&D/decoy/pct\n"), ["decoy", "/t/R&D/decoy/pct"])
+        self.assertEqual(NTC.batch_percent_out('literal\n"\n'), ["literal", '"'])
         self.assertTrue(NTC.same_file_name(r"C:\A\%X%\p.cmd", "c:/a/%x%/P.CMD", windows=True))
         self.assertFalse(NTC.same_file_name(r"C:\A\decoy\p.cmd", r"C:\A\%X%\p.cmd", windows=True))
         self.assertFalse(NTC.same_file_name("/a/P", "/a/p", windows=False))

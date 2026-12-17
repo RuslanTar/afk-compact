@@ -1210,11 +1210,13 @@ What R0b, the slices and RW add to `steps.json` before their Windows runs (every
   control run of the `.cmd` by Python without the variable must run the planted file, a FACT line, else the line fails), for W-PROC-4's batch start (`run-batch-args`: a
   `.cmd` named with a folder starts through cmd.exe by its own name with std's batch line, and its
   child's argv equals std's own start's; `run-batch-percent`: a `.cmd` in a folder literally named
-  `%AFK_PCT_PROBE%` runs itself, not the decoy that variable names, while a control, cmd.exe given
-  the path as it is, runs the decoy), for W-PATH-4's home (`home-env`: `__test plat_fs` home with
+  `%AFK_PCT_PROBE%`, both under a folder named `R&D`, runs itself and echoes its own path in
+  double quotes, not the decoy that variable names, while a control, cmd.exe given the path as it
+  is, runs the decoy), for W-PATH-4's home (`home-env`: `__test plat_fs` home with
   HOME set, unset and empty, USERPROFILE for the last two), for W-PROC-4's own start (`run-own-start-args`, D-42: a `.com` copy of the helper started by its own name through CreateProcessW and the same copy
   as `.exe` started by std each run their own file, read every hard argv word as sent, and the own
-  start's environment equals std's entry for entry, the `=C:` entries and the sort order included)
+  start's environment equals std's entry for entry, the `=C:` entries and the sort order included,
+  the helper's own NoDefaultCurrentDirectoryInExePath=0 given to both children as 1)
   and for the child's stdin and stderr on the null
   device (W-FS-7's NUL half);
   `__test proc_ident` lines for start_time (GetProcessTimes), parent_and_comm (the Toolhelp
