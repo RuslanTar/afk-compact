@@ -660,6 +660,131 @@ class Planted(unittest.TestCase):
         self.edit("src/launcher.tmpl", "store_test=\nif [", "[ \"$store_test\" = 1 ] && :\nstore_test=\nif [")
         self.fails_with(r"^TESTFLAG src/launcher\.tmpl:\d+: store_test is read before it is set empty$")
 
+    # the comment line just above `store_test=`, the blank line after the marker check's `fi` and
+    # the comment line after that: the cases below put shell text there (no line moves)
+    TF_ABOVE = "# turns no helper switch on. A shell whose test lacks -O reads no test stage.\nstore_test=\n"
+    TF_BELOW = "  store_test=1\nfi\n\n# store_bar <arg>...: status 0 for the status-line meter, `cache` with --bar\n"
+
+    def init_line(self):
+        lines = read(self.d, "src/launcher.tmpl").split("\n")
+        self.assertEqual(lines.count("store_test="), 1)
+        return lines.index("store_test=") + 1
+
+    def test_test_flag_init_must_run_on_its_own(self):
+        """The second review's mutation (a): the comment line above `store_test=` becomes `true ||`,
+        so the reset never runs and an inherited store_test=1 stays (the check passed it). So does a
+        line that makes the reset a part of another command or puts it out of the top level: `&&`, a
+        pipe (a subshell runs it), a backslash, a `{ }` group, a `( )` subshell, a double-quoted
+        string, a here-document, an `if`, a loop, a function body; and an `||` above a test-build
+        block, which the shipped launcher leaves out (there the reset follows the `||`)"""
+        n = self.init_line()
+        cont = r"it continues the command on the line before \(an `&&`, `\|\|`, `\|` or `!` ends that line, or a " \
+               r"backslash\)"
+        cases = (
+            ("true ||", None, cont),
+            ("false &&", None, cont),
+            (": |", None, cont),
+            (": \\", None, cont),
+            ("false && {", "}", r"it is inside a `\{ \}` group"),
+            ("(", ")", r"it is inside a `\( \)` subshell"),
+            (': "', '"', r"it starts inside a double-quoted string"),
+            (": <<'X'", "X", r"it starts inside a here-document"),
+            ("if false; then", "fi", r"it is inside an `if`"),
+            ("while false; do", "done", r"it is inside a loop"),
+            ("f() {", "}", r"it is inside a `\{ \}` group"),
+        )
+        for above, below, why in cases:
+            with self.subTest(above):
+                self.setUp()
+                self.edit("src/launcher.tmpl", self.TF_ABOVE, above + "\nstore_test=\n")
+                if below is not None:
+                    self.edit("src/launcher.tmpl", self.TF_BELOW, "  store_test=1\nfi\n" + below + "\n# store_bar\n")
+                self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: `store_test=` is not a command of its own at the "
+                                r"top level: %s$" % (n, why))
+        self.setUp()
+        self.edit("src/launcher.tmpl", self.TF_ABOVE, "true ||\n# @test-build-begin\n:\n# @test-build-end\nstore_test=\n")
+        self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: `store_test=` is not a command of its own at the top level "
+                        r"in the shipped launcher: %s$" % (n + 3, cont))
+
+    def test_test_flag_named_in_quoted_text(self):
+        """The second review's mutation (b): a comment line becomes `readonly 'store_test=1'`, which
+        sets the flag for good, while the text the check read had its single-quoted part blanked. So
+        do an export, a declare and an eval of a quoted assignment (the first review's `eval`), a name
+        split by quotes or a backslash, a `${store_test:=1}` in single quotes and a here-document's
+        text (a here-document can be run)"""
+        n = self.init_line() + 6
+        for new, rx in (
+                ("readonly 'store_test=1'", r"`readonly 'store_test=1'` names store_test in single quotes"),
+                ("export 'store_test=1'", r"`export 'store_test=1'` names store_test in single quotes"),
+                ("declare \"store_test=1\"", r"`declare \"store_test=1\"` names store_test in double quotes"),
+                ("eval 'store_test=1'", r"`eval 'store_test=1'` names store_test in single quotes"),
+                ("eval s'tore_test'=1", r"`eval s'tore_test'=1` names store_test in single quotes"),
+                ("eval store\\_test=1", r"`eval store\\_test=1` names store_test bare"),
+                ("eval ': ${store_test:=1}'", r"`\$\{store_test:=1\}` can set or default store_test"),
+                (". /dev/stdin <<'X'\n: ; store_test=1\nX", r"`: ; store_test=1` names store_test in a here-document")):
+            with self.subTest(new):
+                self.setUp()
+                self.edit("src/launcher.tmpl", self.TF_BELOW, "  store_test=1\nfi\n\n" + new + "\n")
+                at = n + 1 if "\n" in new else n
+                self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: %s" % (at, rx))
+
+    def test_test_flag_text_the_lexer_cannot_follow(self):
+        """Shell text ShLex cannot follow (a `fi` with no `if`, a quote, `$(` or here-document left
+        open): the check cannot tell where the flag's lines stand, so it fails (closed) at that line"""
+        n = self.init_line()
+        for above, what in (("fi", r"`fi` with no `if` open"),
+                            (": $(", r"a `\$\(` that is not closed"),
+                            ("cat <<'X' &&", r"a here-document with no `X` line to end it")):
+            with self.subTest(above):
+                self.setUp()
+                self.edit("src/launcher.tmpl", self.TF_ABOVE, above + "\nstore_test=\n")
+                self.fails_with(r"^TESTFLAG src/launcher\.tmpl:%d: the shell text cannot be followed from here \(%s\), "
+                                r"so the flag cannot be checked \(the shipped launcher\)$" % (n - 1, what))
+
+    def test_shlex_forms(self):
+        """ShLex on small texts: a case item's `)` and a subshell's, a function, `$(( ))`, a quoted
+        `#`, a backslash-newline in a word, a <<- here-document, a `${` holding quotes"""
+        lx = CE.ShLex(["f() {", "  case $1 in", "    a|'#'*) ( : ) ;;", "    (b) x=$((1 + (2)))", "    ;;",
+                       "  esac", "}", "echo \"a #", "b\" x\\", "y", "cat <<-'E'", "\tbody", "\tE",
+                       "z=${1#\"}\"}"])
+        self.assertEqual(lx.errors, [])
+        self.assertEqual([lx.starts[i] for i in range(1, 15)],
+                         [("code", (), False), ("code", ("{",), False), ("code", ("{", "case"), False),
+                          ("code", ("{", "case"), False), ("code", ("{", "case"), False), ("code", ("{", "case"), False),
+                          ("code", ("{",), False), ("code", (), False), ('"', (), False), ("code", (), True),
+                          ("code", (), False), ("heredoc", (), False), ("heredoc", (), False), ("code", (), False)])
+        self.assertEqual(lx.comments, [])
+        for text, what in ((["if x; then", "fi", "fi"], "`fi` with no `if` open"), (["a )"], "a `)` with nothing open to close"),
+                           (["echo ${x"], "a `${` that is not closed"), (["case x y"], "a `case` with no `in`"),
+                           (["do"], "`do` outside a loop"), (["echo a (x)"], "a `(` inside a command")):
+            with self.subTest(text):
+                self.assertEqual([w for _, w in CE.ShLex(text).errors], [what])
+
+    def test_test_flag_lexer_reads_the_template(self):
+        """ShLex on the launcher as it is: no error; the reset at the top level on its own, the
+        marker check's second line continuing its first, the flag set in the `if`, a function's
+        body in its `{`, a line in a `case` arm in a loop, a continued pipe in a command
+        substitution, a single-quoted line, the recorder's here-document; each `store_test`
+        outside the comments is the reset, the setting or a read"""
+        with open(os.path.join(REPO, "src", "launcher.tmpl"), encoding="utf-8") as f:
+            raw = f.read().split("\n")
+        lx = CE.ShLex(raw)
+        self.assertEqual(lx.errors, [])
+        at = lambda needle: line_of("src/launcher.tmpl", needle)  # noqa: E731
+        n = raw.index("store_test=") + 1
+        self.assertEqual(lx.starts[n], ("code", (), False))
+        self.assertEqual(lx.starts[n + 2], ("code", ("if",), True))
+        self.assertEqual(lx.starts[n + 3], ("code", ("if",), False))
+        self.assertEqual(lx.starts[at("[ \"${1-}\" = cache ] || return 1")], ("code", ("{",), False))
+        self.assertEqual(lx.starts[at("    '') break ;;")], ("code", ("loop", "case"), False))
+        self.assertEqual(lx.starts[at("LC_ALL=C sed -n 's/.*\"session_id\"")], ("$(", (), True))
+        self.assertEqual(lx.starts[at("\"$root/helper/main.pl\" \"$root/scripts/${self##*/}\"")],
+                         ("code", ("{", "if"), True))
+        self.assertEqual(lx.starts[at("{{recorder}}")], ("heredoc", (), False))
+        self.assertEqual(lx.starts[at("{{recorder}}") + 1], ("heredoc", (), False))
+        self.assertEqual(lx.starts[at("{{recorder}}") + 2], ("code", (), False))
+        self.assertEqual(CE.sh_test_flag(raw), [])
+
     # ---- option keys whose env value is ignored
 
     def test_file_only_list_changed(self):

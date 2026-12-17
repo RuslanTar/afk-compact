@@ -5,7 +5,7 @@
   "SEL-3",
   "SEAM-1"
  ],
- "note": "0.1.17's test-stage marker: STORE_TEST_MODE=1 alone, in a plugin tree without .store-test-stage (plugin test_stage false), turns no switch on: STORE_HELPER=native, STORE_NATIVE_SUBS, STORE_TEST_UNAME and STORE_RECORD_NOTE are ignored and Perl runs, with no reason of their making and no note, as in seams-need-test-mode without STORE_TEST_MODE. Every other case's tree holds the marker. The steps are the sh shim's (tag sh): the native helper reads the marker too (native/src/seams.rs), and the Windows entry, still to be written, is to read it beside itself (SPEC.md's test mode).",
+ "note": "0.1.17's test-stage marker: STORE_TEST_MODE=1 alone, in a plugin tree without .store-test-stage (plugin test_stage false), turns no switch on: STORE_HELPER=native, STORE_NATIVE_SUBS, STORE_TEST_UNAME and STORE_RECORD_NOTE are ignored and Perl runs, with no reason of their making and no note, as in seams-need-test-mode without STORE_TEST_MODE. Steps 3-4: the shim's own flag (store_test) is set empty before the marker check, so an environment entry store_test=1, with STORE_TEST_MODE=1 and no marker (step 3) or with the marker and no STORE_TEST_MODE (step 4), turns no switch on either (tools/contract-env's TESTFLAG checks the same statically). Every other case's tree holds the marker except steps 1-3's. The steps are the sh shim's (tag sh): the native helper reads the marker too (native/src/seams.rs), and the Windows entry, still to be written, is to read it beside itself (SPEC.md's test mode).",
  "steps": [
   {
    "manifest": [
@@ -61,6 +61,62 @@
    },
    "plugin": {
     "test_stage": false
+   },
+   "tags": [
+    "sh"
+   ]
+  },
+  {
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "store_test": "1",
+    "STORE_HELPER": "native",
+    "STORE_RECORD_NOTE": "$WORK/note"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "note": null
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "tags": [
+    "sh"
+   ]
+  },
+  {
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "store_test": "1",
+    "STORE_HELPER": "native",
+    "STORE_RECORD_NOTE": "$WORK/note"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "note": null
    },
    "tags": [
     "sh"

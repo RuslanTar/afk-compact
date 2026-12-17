@@ -105,11 +105,17 @@ Checked:
     then-part of an `if` on that positive test, or in the word of a `case ${STORE_TEST_MODE-}:...`.
     Every read of the anchor on the line must be guarded. A STORE_TEST_* var is test_only;
   - the shim's test flag `$store_test`, which counts as a test-mode test above, is sound
-    (sh_test_flag(), TESTFLAG): one empty `store_test=` at the top level, outside the test-build
-    blocks, before every read; one `store_test=1`, alone in the then-part of a top-level `if`
-    whose condition is exactly the four marker tests (STORE_TEST_MODE = 1, and the plugin root's
-    .store-test-stage is a regular file, not a link, owned by this user) joined by `&&`; no other
-    line names store_test bare, and no `${store_test` takes an operator;
+    (sh_test_flag(), TESTFLAG): one empty `store_test=`, a command of its own at the top level
+    (ShLex reads the template as sh does, in both forms tools/build makes: the shipped launcher
+    and a test build; no `&&`, `||`, `|`, `!` or backslash before it, no compound command, group,
+    subshell, quote or here-document around it), outside the test-build blocks, before every read;
+    one `store_test=1`, a command of its own and the whole then-part of a top-level `if` whose
+    condition is exactly the four marker tests (STORE_TEST_MODE = 1, and the plugin root's
+    .store-test-stage is a regular file, not a link, owned by this user) joined by `&&`; outside
+    the comments no other text names store_test but a read, quoted and here-document text too and
+    with quote characters and backslashes taken out (`eval 's''tore_test=1'`), and no
+    `${store_test` takes an operator. A name the shell builds at run time is beyond it (an eval of
+    made-up text needs a `dynamic` entry);
   - every place that tests test mode (GUARD_RE, and uses of a `my $x = <test-mode test>` alias)
     is an accessor or alias definition, reads a seam on the same line, is a listed guard, or has
     an entry in `STORE_TEST_MODE.effects`;
@@ -1427,63 +1433,472 @@ def sh_guard_scope(code, g, r, col):
 
 
 # The shim's test flag. GUARD_RE takes `[ "$store_test" = 1 ]` as a test-mode test, so the flag
-# itself is checked: one top-level `store_test=` (empty) before any read, outside the test-build
-# blocks (an environment entry store_test=1 would otherwise reach the shell variable); one
-# `store_test=1`, alone in the then-part of a top-level `if` whose condition is exactly the marker
-# predicate below joined by `&&`; no other line names store_test bare (`unset`, `read`, `for`,
-# `export`, another assignment) and no `${store_test` takes an operator (`:=`, `:-`).
+# itself is checked (sh_test_flag): one `store_test=` (empty), a command of its own at the top
+# level, outside the test-build blocks and before any read (an environment entry store_test=1 would
+# otherwise reach the shell variable); one `store_test=1`, a command of its own and the whole
+# then-part of a top-level `if` whose condition is exactly the marker predicate below joined by
+# `&&`; no other text outside the comments names store_test but a read ($store_test, ${store_test}):
+# not a quoted or here-document text (an eval, readonly, export or `. /dev/stdin` of it sets it), not
+# `unset`, `read`, `for` or another assignment, and no `${store_test` takes an operator (`:=`, `:-`).
+# "A command of its own at the top level" is read with ShLex in both forms the build makes, the
+# shipped launcher (no test-build blocks) and a test build (their lines kept): no `&&`, `||`, `|`,
+# `!` or backslash before it, no compound command, group, subshell, quote or here-document around
+# it. A name the shell builds at run time (an eval of made-up text, which DYNAMIC holds to an entry;
+# `export "$n=1"`, `read "$n"`, `$(( $n = 1 ))`, `$'\163tore_test'`) is beyond this static check.
 TEST_FLAG_CHECKS = (
     ("STORE_TEST_MODE is 1", r'\[ "\$\{STORE_TEST_MODE-\}" = "?1"? \]'),
     ("the marker is a regular file", r'\[ -f "\$root/\.store-test-stage" \]'),
     ("the marker is not a link", r'\[ ! -h "\$root/\.store-test-stage" \]'),
     ("this user owns the marker", r'\[ -O "\$root/\.store-test-stage" \](?: 2>/dev/null)?'),
 )
-TEST_FLAG_BARE = re.compile(r"(?<!\$\{)(?<![\w$])store_test(?!\w)")
-TEST_FLAG_READ = re.compile(r"\$(?:\{store_test\}|store_test(?!\w))")
+TEST_FLAG_NAME = re.compile(r"(?<![A-Za-z0-9_])store_test(?![A-Za-z0-9_])")
 TEST_FLAG_OP = re.compile(r"\$\{store_test(?!\})[^}]*\}?")
+TEST_BUILD_MARKS = ("# @test-build-begin", "# @test-build-end")
+
+
+class ShLexError(Exception):
+    def __init__(self, pos, msg):
+        Exception.__init__(self, msg)
+        self.pos, self.msg = pos, msg
+
+
+class ShLex:
+    """Shell text read as sh reads it, as far as the test flag's check needs: where each line starts
+    and which text is a comment. `starts[n]` (lines from 1) is (where, open, cont): `where` is "code",
+    or what the line starts inside: "'", '"', "`", "${", "$((", "$(" (the code of a command
+    substitution) or "heredoc" (a here-document's body, its delimiter line too); for code, `open`
+    names the compound commands open there, outermost first ("if", "case", "loop" for for, while and
+    until, "{" for a group or a function's body, "(" for a subshell), and `cont` is True when the line
+    continues a command (an `&&`, `||`, `|` or `!` ends the line before, or a backslash-newline).
+    `comments` holds the (start, end) offsets of the comments, `quoted` (start, end, what) those of the
+    quoted texts and here-document bodies. Text it cannot follow (a quote, `$(` or here-document left
+    open, a `fi` with no `if`, a `)` with nothing to close) ends the reading with `errors` [(line,
+    what)], so a check built on it fails closed."""
+
+    OPS = ("<<-", "&&", "||", ";;", "<<", ">>", "<&", ">&", "<>", ">|", ";", "&", "|", "(", ")", "<", ">")
+    REDIRS = ("<", ">", ">>", "<&", ">&", "<>", ">|")
+    OPEN = {"if": "if", "while": "loop", "until": "loop", "for": "loop", "case": "case", "{": "{"}
+    CLOSE = {"fi": "if", "done": "loop", "esac": "case", "}": "{"}
+    INNER = {"then": "if", "elif": "if", "else": "if", "do": "loop"}
+    WORD_END = " \t\n;&|<>()"
+
+    def __init__(self, lines):
+        self.t = "\n".join(lines) + "\n"
+        self.nls = [i for i, ch in enumerate(self.t) if ch == "\n"]
+        self.starts = {1: ("code", (), False)}
+        self.comments, self.quoted, self.errors, self.pending = [], [], [], []
+        try:
+            self.code(0, True)
+        except ShLexError as e:
+            self.errors.append((self.line(e.pos), e.msg))
+
+    def line(self, pos):
+        """The line (from 1) of the offset pos."""
+        lo, hi = 0, len(self.nls)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if self.nls[mid] < pos:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo + 1
+
+    def mark(self, nl, state):
+        """The line after the newline at offset nl starts in `state`."""
+        self.starts[self.line(nl) + 1] = state
+
+    def sq(self, p):
+        """p: after an opening `'`. The offset after the closing one."""
+        e = self.t.find("'", p)
+        if e < 0:
+            raise ShLexError(p - 1, "a single quote that is not closed")
+        q = self.t.find("\n", p, e)
+        while q >= 0:
+            self.mark(q, ("'", (), False))
+            q = self.t.find("\n", q + 1, e)
+        self.quoted.append((p - 1, e + 1, "single quotes"))
+        return e + 1
+
+    def scan(self, p, s, where, stop, what, in_dq):
+        """The text from p to the first `stop` (not quoted or escaped), as a `"...", `...` or ${...}
+        reads it; s: the opening's offset. The offset after `stop`."""
+        t = self.t
+        while p < len(t):
+            c = t[p]
+            if c == stop:
+                return p + 1
+            if c == "\\":
+                if t[p + 1:p + 2] == "\n":
+                    self.mark(p + 1, (where, (), False))
+                p += 2
+            elif where == "`":
+                if c == "\n":
+                    self.mark(p, (where, (), False))
+                p += 1
+            elif c == '"' and where == "${":
+                p = self.dq(p + 1)
+            elif c == "'" and where == "${" and not in_dq:
+                p = self.sq(p + 1)
+            elif c == "$":
+                p = self.dollar(p, in_dq or where == '"')
+            elif c == "`":
+                p = self.bq(p + 1)
+            else:
+                if c == "\n":
+                    self.mark(p, (where, (), False))
+                p += 1
+        raise ShLexError(s, what + " that is not closed")
+
+    def dq(self, p):
+        e = self.scan(p, p - 1, '"', '"', "a double quote", True)
+        self.quoted.append((p - 1, e, "double quotes"))
+        return e
+
+    def bq(self, p):
+        e = self.scan(p, p - 1, "`", "`", "a backquote", False)
+        self.quoted.append((p - 1, e, "backquotes"))
+        return e
+
+    def dollar(self, p, in_dq):
+        t = self.t
+        if t.startswith("$((", p):
+            return self.arith(p + 3)
+        if t.startswith("$(", p):
+            return self.code(p + 2, False)
+        if t.startswith("${", p):
+            return self.scan(p + 2, p, "${", "}", "a `${`", in_dq)
+        return p + 1
+
+    def arith(self, p):
+        s, t, depth = p - 3, self.t, 0
+        while p < len(t):
+            c = t[p]
+            if c == ")" and not depth:
+                if t[p + 1:p + 2] != ")":
+                    raise ShLexError(p, "a `$((` closed by one `)`")
+                return p + 2
+            if c in "()":
+                depth += 1 if c == "(" else -1
+                p += 1
+            elif c == "$":
+                p = self.dollar(p, False)
+            elif c == '"':
+                p = self.dq(p + 1)
+            elif c == "'":
+                p = self.sq(p + 1)
+            elif c == "`":
+                p = self.bq(p + 1)
+            else:
+                if c == "\n":
+                    self.mark(p, ("$((", (), False))
+                p += 2 if c == "\\" else 1
+        raise ShLexError(s, "a `$((` that is not closed")
+
+    def word(self, p, state):
+        """The word at p: (the offset after it, its text as written)."""
+        s, t = p, self.t
+        while p < len(t) and t[p] not in self.WORD_END:
+            c = t[p]
+            if c == "\\":
+                if t[p + 1:p + 2] == "\n":
+                    self.mark(p + 1, state(True))
+                p += 2
+            elif c == "'":
+                p = self.sq(p + 1)
+            elif c == '"':
+                p = self.dq(p + 1)
+            elif c == "`":
+                p = self.bq(p + 1)
+            elif c == "$":
+                p = self.dollar(p, False)
+            else:
+                p += 1
+        return p, t[s:p]
+
+    def bodies(self, nl):
+        """Read the here-documents that start after the newline at nl; the offset of the newline
+        that ends the last one's delimiter line."""
+        t = self.t
+        for delim, strip, at in self.pending:
+            while True:
+                s = nl + 1
+                if s >= len(t):
+                    raise ShLexError(at, "a here-document with no `{}` line to end it".format(delim))
+                nl = t.index("\n", s)
+                self.starts[self.line(s)] = ("heredoc", (), False)
+                self.quoted.append((s, nl, "a here-document"))
+                if (t[s:nl].lstrip("\t") if strip else t[s:nl]) == delim:
+                    break
+        self.pending = []
+        return nl
+
+    def code(self, p, top):
+        """Commands from p: to the end of the text (top) or to the `)` that closes a `$(`, the
+        offset after it."""
+        t, n, opened = self.t, len(self.t), p - 2
+        stack = []   # [kind, case state (subject, in, pat, cmd), at a pattern's start, offset]
+        cmd, last, redir, hd, hd_at, fn, fnp = True, "\n", False, None, 0, False, False
+
+        def state(cont):
+            return ("code", tuple(f[0] for f in stack), cont) if top else ("$(", (), cont)
+
+        while True:
+            if p >= n:
+                if not top:
+                    raise ShLexError(opened, "a `$(` that is not closed")
+                if stack:
+                    raise ShLexError(stack[-1][3], "`{}` that is not closed".format(stack[-1][0]))
+                if hd or self.pending:
+                    raise ShLexError(hd_at, "a here-document with no body")
+                return n
+            c = t[p]
+            if c in " \t":
+                p += 1
+                continue
+            if c == "\\" and t[p + 1:p + 2] == "\n":
+                self.mark(p + 1, state(True))
+                p += 2
+                continue
+            if c == "\n":
+                if hd or redir:
+                    raise ShLexError(p, "a redirection with no word")
+                cont = last in ("&&", "||", "|", "!")
+                if self.pending:
+                    p = self.bodies(p)
+                self.mark(p, state(cont))
+                p += 1
+                last = last if cont else "\n"
+                cmd, fn = True, False
+                continue
+            if c == "#":
+                e = t.index("\n", p)
+                self.comments.append((p, e))
+                p = e
+                continue
+            f = stack[-1] if stack else None
+            in_pat = f is not None and f[0] == "case" and f[1] == "pat"
+            op = next((o for o in self.OPS if t.startswith(o, p)), None)
+            if op is not None:
+                if fnp and op != ")":
+                    raise ShLexError(p, "a function's `(` without its `)`")
+                if op in ("<<", "<<-"):
+                    hd, hd_at = op, p
+                elif op in self.REDIRS:
+                    redir = True
+                elif op == "(":
+                    if in_pat:
+                        f[2] = False
+                    elif fn:
+                        fnp = True
+                    elif cmd:
+                        stack.append(["(", None, False, p])
+                    else:
+                        raise ShLexError(p, "a `(` inside a command")
+                    last = "("
+                elif op == ")":
+                    if fnp:
+                        fnp, cmd = False, True
+                    elif in_pat:
+                        f[1], cmd = "cmd", True
+                    elif f is not None and f[0] == "(":
+                        stack.pop()
+                        cmd = False
+                    elif not top and not stack:
+                        return p + 1
+                    else:
+                        raise ShLexError(p, "a `)` with nothing open to close")
+                    last = ")"
+                elif op == ";;":
+                    if f is None or f[0] != "case" or f[1] != "cmd":
+                        raise ShLexError(p, "`;;` outside a `case` item")
+                    f[1], f[2], cmd, last = "pat", True, True, ";;"
+                elif op == "|" and in_pat:
+                    f[2] = False
+                else:
+                    cmd, last = True, op
+                fn = False
+                p += len(op)
+                continue
+            p0 = p
+            p, w = self.word(p, state)
+            if fnp:
+                raise ShLexError(p0, "a function's `(` without its `)`")
+            if w.isdigit() and t[p:p + 1] in ("<", ">"):
+                continue    # a redirection's file descriptor
+            if hd:
+                self.pending.append((re.sub(r"[\"'\\]", "", w), hd == "<<-", hd_at))
+                hd, last = None, "w"
+                continue
+            if redir:
+                redir, last = False, "w"
+                continue
+            last = "w"
+            if f is not None and f[0] == "case" and f[1] != "cmd":
+                if f[1] == "subject":
+                    f[1] = "in"
+                elif f[1] == "in":
+                    if w != "in":
+                        raise ShLexError(p0, "a `case` with no `in`")
+                    f[1], f[2] = "pat", True
+                elif w == "esac" and f[2]:
+                    stack.pop()
+                    cmd = False
+                else:
+                    f[2] = False
+                fn = False
+                continue
+            fn = False
+            if not cmd:
+                continue
+            if w in self.OPEN:
+                stack.append([self.OPEN[w], "subject" if w == "case" else None, False, p0])
+                cmd = w not in ("for", "case")
+            elif w in self.CLOSE:
+                if f is None or f[0] != self.CLOSE[w]:
+                    raise ShLexError(p0, "`{}` with no `{}` open".format(w, self.CLOSE[w]))
+                stack.pop()
+                cmd = False
+            elif w in self.INNER:
+                if f is None or f[0] != self.INNER[w]:
+                    raise ShLexError(p0, "`{}` outside {}".format(w, "a loop" if w == "do" else "an `if`"))
+            elif w == "!":
+                last = "!"
+            else:
+                cmd = False
+                fn = re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", w) is not None
+
+
+SH_INSIDE = {"'": "a single-quoted string", '"': "a double-quoted string", "`": "backquotes", "${": "a `${...}`",
+             "$((": "a `$((...))`", "$(": "a command substitution", "heredoc": "a here-document"}
+SH_KIND = {"if": "an `if`", "case": "a `case`", "loop": "a loop", "{": "a `{ }` group", "(": "a `( )` subshell"}
+
+
+def sh_start_why(st, want):
+    """None when a line that starts in `st` (ShLex.starts) is a command of its own inside exactly the
+    compound commands `want` (a tuple of kinds); else why not."""
+    if st is None:
+        return "the shell text cannot be read up to it"
+    where, opn, cont = st
+    if where != "code":
+        return "it starts inside " + SH_INSIDE[where]
+    if opn != want:
+        extra = opn[len(want):] if opn[:len(want)] == want else opn
+        if extra:
+            return "it is inside " + ", ".join(SH_KIND[k] for k in extra)
+        return "it is not inside " + ", ".join(SH_KIND[k] for k in want)
+    if cont:
+        return "it continues the command on the line before (an `&&`, `||`, `|` or `!` ends that line, or a backslash)"
+    return None
+
+
+def sh_build_forms(raw):
+    """The two texts tools/build makes of the template (test_blocks): {name: [(template line, text)]},
+    the shipped launcher without the test-build blocks and a test build with their lines; and the
+    template lines inside a block."""
+    shipped, test, inside, tb = [], [], set(), False
+    for i, ln in enumerate(raw, 1):
+        if ln.strip() in TEST_BUILD_MARKS:
+            tb = ln.strip() == TEST_BUILD_MARKS[0]
+            continue
+        test.append((i, ln))
+        if tb:
+            inside.add(i)
+        else:
+            shipped.append((i, ln))
+    return {"the shipped launcher": shipped, "a test build": test}, inside
+
+
+def sh_flag_names(lx, rows):
+    """Each place the text names store_test outside its comments: (template line, kind, text), kind
+    `read` ($store_test, ${store_test}), `op` (a `${store_test` with an operator; text: that), or the
+    quoting it stands in (`bare`, `single quotes`, ...; text: the line). The name is looked for with
+    every quote character and backslash taken out, so `s'tore_test'` and `store\\_test` name it too."""
+    t, keep, pos = lx.t, [], []
+    cuts = sorted(lx.comments)
+    k = 0
+    p = 0
+    while p < len(t):
+        while k < len(cuts) and cuts[k][1] <= p:
+            k += 1
+        if k < len(cuts) and cuts[k][0] <= p < cuts[k][1]:
+            p = cuts[k][1]
+            continue
+        c = t[p]
+        if c in "'\"`":
+            p += 1
+            continue
+        if c == "\\":
+            p += 2 if t[p + 1:p + 2] == "\n" else 1
+            continue
+        keep.append(c)
+        pos.append(p)
+        p += 1
+    norm = "".join(keep)
+    out = []
+    for m in TEST_FLAG_NAME.finditer(norm):
+        a, b = pos[m.start()], pos[m.end() - 1]
+        line = rows[lx.line(a) - 1][0]
+        if norm[m.start() - 1:m.start()] == "$":
+            out.append((line, "read", None))
+        elif norm[max(0, m.start() - 2):m.start()] == "${":
+            if norm[m.end():m.end() + 1] == "}":
+                out.append((line, "read", None))
+            else:
+                out.append((line, "op", TEST_FLAG_OP.match(norm, m.start() - 2).group(0)))
+        else:
+            inq = [q for q in lx.quoted if q[0] <= b and a < q[1]]
+            out.append((line, max(inq)[2] if inq else "bare", rows[lx.line(a) - 1][1].strip()))
+    return out
 
 
 def sh_test_flag(raw, rel=LAUNCHER):
     """Problems with the shim's test flag (TEST_FLAG_CHECKS above); raw: the template's lines."""
-    code = sh_blank(raw)
     problems = []
-    tb, test_build = False, set()
-    for i, ln in enumerate(raw, 1):
-        if ln.strip() == "# @test-build-begin":
-            tb = True
-        elif ln.strip() == "# @test-build-end":
-            tb = False
-        elif tb:
-            test_build.add(i)
+    forms, test_build = sh_build_forms(raw)
+    lexed = {}
+    for name, rows in forms.items():
+        lx = ShLex([ln for _, ln in rows])
+        for at, what in lx.errors:
+            problems.append("TESTFLAG {}:{}: the shell text cannot be followed from here ({}), so the flag cannot "
+                            "be checked ({})".format(rel, rows[at - 1][0] if at <= len(rows) else len(raw), what, name))
+        starts = {rows[k - 1][0]: v for k, v in lx.starts.items() if k <= len(rows)}
+        lexed[name] = (lx, rows, starts)
 
-    def top_level(n):
-        """True when line n opens at the template's top level: no function, if, case or loop open."""
-        fn = blk = loop = 0
-        for c in code[:n - 1]:
-            if re.match(r"\s*[A-Za-z_]\w*\s*\(\)\s*\{", c):
-                fn += 1
-            elif re.match(r"\}\s*$", c):
-                fn -= 1
-            for w in sh_words(c):
-                blk += 1 if w in ("if", "case") else -1 if w in ("fi", "esac") else 0
-            ws = re.findall(r"(?<![\w$./{-])(do|done)(?![\w-])", re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', c))
-            loop += ws.count("do") - ws.count("done")
-        return fn == 0 and blk == 0 and loop == 0
+    def placed(n, want):
+        """Problems of line n: a command of its own inside exactly `want` in both forms."""
+        why = {name: sh_start_why(starts.get(n), want) for name, (_, rws, starts) in lexed.items()
+               if any(i == n for i, _ in rws)}
+        bad = {k: v for k, v in why.items() if v}
+        if not bad:
+            return {}
+        if len(set(bad.values())) == 1 and len(bad) == len(why):
+            return {"": next(iter(bad.values()))}
+        return {" in " + k: v for k, v in bad.items()}
 
-    init, enable = [], []
-    for i, c in enumerate(code, 1):
-        for m in TEST_FLAG_OP.finditer(c):
-            problems.append("TESTFLAG {}:{}: `{}` can set or default store_test; read it as \"$store_test\"".format(
-                rel, i, m.group(0)))
-        for m in TEST_FLAG_BARE.finditer(c):
-            if c == "store_test=":
-                init.append(i)
-            elif c.strip() == "store_test=1":
-                enable.append(i)
+    init, enable, reads, seen = [], [], [], set()
+    for name, (lx, rows, _) in lexed.items():
+        if lx.errors:
+            continue
+        for line, kind, text in sh_flag_names(lx, rows):
+            if (line, kind, text) in seen:
+                continue
+            seen.add((line, kind, text))
+            if kind == "read":
+                reads.append(line)
+            elif kind == "op":
+                problems.append("TESTFLAG {}:{}: `{}` can set or default store_test; read it as \"$store_test\"".format(
+                    rel, line, text))
+            elif raw[line - 1] == "store_test=":
+                init.append(line)    # in a quote or a here-document: placed() says so below
+            elif raw[line - 1].strip() == "store_test=1":
+                enable.append(line)
             else:
-                problems.append("TESTFLAG {}:{}: `{}` names store_test bare; only the empty top-level `store_test=` and "
-                                "the marker check's `store_test=1` may set it".format(rel, i, c.strip()))
-    reads = [i for i, c in enumerate(code, 1) if TEST_FLAG_READ.search(c)]
+                problems.append("TESTFLAG {}:{}: `{}` names store_test {}; only the empty top-level `store_test=` and "
+                                "the marker check's `store_test=1` may set it, and only a read may name it "
+                                "elsewhere".format(rel, line, text, kind if kind == "bare" else "in " + kind))
+    if any(lx.errors for lx, _, _ in lexed.values()):
+        return problems
+    init, enable = sorted(set(init)), sorted(set(enable))
     if len(init) != 1:
         problems.append("TESTFLAG {}: {} `store_test=` lines at column 1 (want one, empty, before every read){}".format(
             rel, len(init), ": " + ", ".join(map(str, init)) if init else ""))
@@ -1492,9 +1907,10 @@ def sh_test_flag(raw, rel=LAUNCHER):
         if n in test_build:
             problems.append("TESTFLAG {}:{}: `store_test=` is inside a test-build block (the built launcher would "
                             "keep an inherited store_test)".format(rel, n))
-        if not top_level(n):
-            problems.append("TESTFLAG {}:{}: `store_test=` is not at the top level".format(rel, n))
-        early = [i for i in reads if i <= n]
+        for form, why in sorted(placed(n, ()).items()):
+            problems.append("TESTFLAG {}:{}: `store_test=` is not a command of its own at the top level{}: {}".format(
+                rel, n, form, why))
+        early = sorted(i for i in reads if i <= n)
         if early:
             problems.append("TESTFLAG {}:{}: store_test is read before it is set empty".format(rel, early[0]))
     if len(enable) != 1:
@@ -1506,6 +1922,8 @@ def sh_test_flag(raw, rel=LAUNCHER):
         problems.append("TESTFLAG {}:{}: `store_test=1` comes before `store_test=`".format(rel, k))
     if k in test_build:
         problems.append("TESTFLAG {}:{}: `store_test=1` is inside a test-build block".format(rel, k))
+        return problems
+    code = sh_blank(raw)
     if k >= len(code) or code[k].strip() != "fi":
         problems.append("TESTFLAG {}:{}: `store_test=1` is not the last line of its `if` block (the next line is "
                         "not `fi`)".format(rel, k))
@@ -1515,9 +1933,12 @@ def sh_test_flag(raw, rel=LAUNCHER):
             g = 0
             break
         g -= 1
-    if g < 1 or not top_level(g):
+    if g < 1 or placed(g, ()):
         problems.append("TESTFLAG {}:{}: `store_test=1` is not the then-part of a top-level `if`".format(rel, k))
         return problems
+    for form, why in sorted(placed(k, ("if",)).items()):
+        problems.append("TESTFLAG {}:{}: `store_test=1` is not a command of its own in its `if` block{}: {}".format(
+            rel, k, form, why))
     cond = " ".join(code[j - 1].strip() for j in range(g, k))
     m = re.fullmatch(r"if\s+(.*?)\s*;\s*then", cond)
     if not m:
