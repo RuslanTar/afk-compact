@@ -4,8 +4,10 @@
 # given on the command line (files or folders), each case in a fresh temporary HOME
 # with STORE_TEST_MODE=1, and asserts exit codes, stdout, files, log rows and traces.
 #
-# Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--assume-missing LIST]
-#                            <case dir|case.json|cases root>...
+# Usage: tests/helper/run.pl [--filter RE] [--shard K/N] [--keep] [-v] [--fixtures DIR]
+#                            [--assume-missing LIST] <case dir|case.json|cases root>...
+#   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
+#                so N runs with K = 1..N together run every case once (CI splits the suite so).
 #   --assume-missing LIST  test the runner as another machine sees it: the comma-separated need
 #                tokens (e.g. unix-pid1,ps-lstart) count as missing whatever this machine has,
 #                and the token exact-modes makes expected file modes compare the owner write
@@ -261,6 +263,7 @@ my ($RUN_TMP, $REPO_TMP, $SHORT_TMP, $CLEANED, @FAILED_DIRS, %KIDS);
 # 27 bytes on the Linux rows) put a reply trimmed to its real 3,072 B over the cap.
 our $TMP_REF_BYTES = 82;
 my ($FILTER, $KEEP, $VERBOSE, $PLUGIN_SRC, $REPO_TMP_BASE, $FIXTURES_DIR, @ARGS);
+my ($SHARD_K, $SHARD_N);
 # --assume-missing tokens; owner-write-bit mode compares made (noacl_modes), for the summary line
 my %ASSUME_MISSING;
 my $NOACL_CHECKS = 0;
@@ -274,6 +277,12 @@ END {
 while (@ARGV) {
     my $a = shift @ARGV;
     if ($a eq '--filter') { $FILTER = shift @ARGV; next }
+    if ($a eq '--shard') {
+        my $s = shift @ARGV // '';
+        ($SHARD_K, $SHARD_N) = $s =~ m{\A([1-9][0-9]*)/([1-9][0-9]*)\z};
+        if (!defined $SHARD_N || $SHARD_K > $SHARD_N) { print STDERR "run.pl: --shard wants K/N with 1 <= K <= N, not '$s'\n"; exit 2 }
+        next;
+    }
     if ($a eq '--keep') { $KEEP = 1; next }
     if ($a eq '-v') { $VERBOSE = 1; next }
     # Self-test hooks (AT-RN-04, AT-RN-05): stage another plugin tree; use another folder
@@ -588,6 +597,10 @@ sub find_cases {
 }
 
 my @CASES = map { find_cases(Cwd::abs_path($_) // $_) } @ARGS;
+if ($SHARD_N) {
+    @CASES = @CASES[grep { $_ % $SHARD_N == $SHARD_K - 1 } 0 .. $#CASES];
+    print "# shard $SHARD_K/$SHARD_N: " . scalar(@CASES) . " case files\n";
+}
 my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN) = (0, 0, 0, 0, 0);
 my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN);
 print "# stage: spec $STAGE_INFO{spec}; baseline $STAGE_INFO{baseline}\n";
