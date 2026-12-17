@@ -142,6 +142,7 @@ Words used here:
 - **HOOK-6** An entry that is killed outright (KILL; TerminateProcess) leaves no helper process. On unix the sh shim's watchdog keeps running and still ends the helper at the deadline. The Windows entry starts the helper in a Job Object with kill-on-close (created suspended, assigned, then resumed), so the helper dies as soon as the entry does (items: §3.6, W-PROC-4)
 - **HOOK-7** A start that fails before the helper reads stdin (exit 126 or 127 on unix; a failed CreateProcess on Windows) reruns the hook in Perl on the same stdin, with `STORE_NATIVE_FALLBACK=exec-failed`. With no Perl, it takes the helper-missing path (MISS-1). The sh shim reruns on any 126 or 127, whether or not the helper read its stdin, so the native helper must never exit 126 or 127 in hook mode, or the hook runs twice (the helper's rule, R0b: §10) (items: §3.2, §3.3)
 - **HOOK-8** A hook that runs in Perl also exits 0 with empty stderr, whatever Perl does. The sh shim wraps `main.pl` in `END { $? = 0 }` and sends stderr to `/dev/null`. **proposed:** the Windows entry supervises Perl the same way it supervises a native helper (exit 0, empty stderr, the Job Object), but runs no watchdog on a Perl hook. The sh shim runs none either: it `exec`s perl (`store_perl` in `src/launcher.tmpl`), so Claude Code's own timeout ends a Perl hook. No watchdog on a Perl hook is accepted as RW's starting point (items: §3.2)
+- **HOOK-9** The rulings-off switch (0.1.20's rulings pages): when `CLAUDE_PLUGIN_OPTION_RULINGS_PAGES` is one of its false words (`0`, `false`, `no` or `off`, in any case; `tests/fixtures/settings/rulings-pages-values.json`, the table the helper and the mod read too), `hook UserPromptSubmit` (whatever words follow) and `hook SessionStart --page N` (`--page` the third argument) read their stdin to the end and exit 0 with empty stdout and stderr before any other step of the entry: no helper starts, native (forced or routed) or Perl, and no record note is written. Any other value, an unset option, `hook SessionStart` without `--page` and every other event go on as the rest of this spec says; the setting off in settings.json alone, or at its default, is the helper's to honour. The sh shim does it with `exec cat >/dev/null` at its top (`src/launcher.tmpl`), so the setting off costs one shell per prompt and no helper. **proposed:** the Windows entry does the same before its manifest read; that part is RW's, written with the entry, and `hook-rulings-off` runs against it there (items: §3.2)
 
 ## 6. Other commands (items §3.1, §3.2)
 
@@ -171,7 +172,7 @@ Words used here:
 | Item | Requirements |
 |---|---|
 | §3.1 | SEL-1, SEL-2, SEL-3, SEL-4, SEL-5, SEL-6, TGT-3, PERL-1, SEAM-1, CMD-5 |
-| §3.2 | HOOK-1, HOOK-2, HOOK-3, HOOK-4, HOOK-5, HOOK-7, HOOK-8, CMD-1, CMD-2, CMD-5 |
+| §3.2 | HOOK-1, HOOK-2, HOOK-3, HOOK-4, HOOK-5, HOOK-7, HOOK-8, HOOK-9, CMD-1, CMD-2, CMD-5 |
 | §3.3 | SEL-4, SEL-5, HOOK-7 |
 | §3.4 | ENT-2 |
 | §3.5 | TGT-1, TGT-2, SEAM-1 |

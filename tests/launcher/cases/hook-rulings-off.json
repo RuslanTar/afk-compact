@@ -1,0 +1,236 @@
+{
+ "id": "hook-rulings-off",
+ "spec": [
+  "HOOK-9"
+ ],
+ "note": "the rulings-off switch: with CLAUDE_PLUGIN_OPTION_RULINGS_PAGES a false word (0, false, no, off, any case) hook UserPromptSubmit and hook SessionStart --page N read stdin to the end and exit 0 with no output, before any helper starts (no record note; steps 1-5, step 5 with a forced native helper); any other value or none, SessionStart without --page and another event run the helper as usual (steps 6-11)",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "off"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "FALSE"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "0"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "No"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "oFf"
+   },
+   "stdin_repeat": {
+    "text": "{\"session_id\":\"$SID\",\"pad\":\"0123456789abcdef\"}\n",
+    "count": 6000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_drained": true,
+    "note": null
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "on"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "offx"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook UserPromptSubmit fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "off"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "off"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart --page 2 fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  }
+ ]
+}
