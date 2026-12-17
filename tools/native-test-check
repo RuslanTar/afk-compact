@@ -1062,10 +1062,12 @@ def out_text(out):
 
 
 def batch_percent_out(out):
-    """What a run-batch-percent script printed (out_text: a {"$b64"} answer too): its lines, each
-    stripped, blank ones left out, the path's double quotes (the batch file's echo prints them)
-    taken off."""
-    got = [x.strip() for x in out_text(out).splitlines() if x.strip()]
+    """What a run-batch-percent script printed (out_text: a {"$b64"} answer too): its lines, split
+    at "\\n" only, each stripped of blanks, tabs and "\\r", blank ones left out, the path's double
+    quotes (the batch file's echo prints them) taken off. Not str.splitlines(): a {"$b64"} answer
+    read one byte one character makes CP850's à (byte 0x85) U+0085, which splitlines() takes for
+    a line break, as it takes U+2028 in text, and strip() for a blank (and U+00A0, CP850's á)."""
+    got = [x.strip(" \t\r") for x in out_text(out).split("\n") if x.strip(" \t\r")]
     if len(got) > 1 and len(got[1]) > 1 and got[1][0] == got[1][-1] == '"':
         got[1] = got[1][1:-1]
     return got

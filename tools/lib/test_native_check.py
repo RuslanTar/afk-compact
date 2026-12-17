@@ -1394,6 +1394,26 @@ class TestCheck(unittest.TestCase):
         self.assertFalse(NTC.batch_percent_ran("/t/Jose/R&D/%A%/pct", "/t/Jos\u00e9/R&D/%A%/pct", windows=False))
         self.assertFalse(NTC.PCT_HOME.isascii())
 
+    def test_batch_percent_path_with_a_line_break_byte(self):
+        """A review of the code-page reading: the $b64 bytes read one byte one character make CP850's
+        à (byte 0x85) U+0085, a line break to str.splitlines(), so a temp root such as
+        C:\\Users\\Voilà split the path line in two and the line failed with a correct helper. The
+        output is split at its newlines only (beside é, byte 0x82, which never split it)."""
+        import base64
+        for name in ("Jos\u00e9", "Voil\u00e0", "\u00e0\u00e9\u00e0"):
+            with self.subTest(name):
+                lit = "C:\\Users\\" + name + "\\T\\" + NTC.PCT_HOME + "\\R&D\\%AFK_PCT_PROBE%\\pct.cmd"
+                raw = ('literal\r\n"' + lit + '"\r\n').encode("cp850")
+                if "\u00e0" in name:
+                    self.assertIn(b"\x85", raw)
+                out = {"$b64": base64.b64encode(raw).decode("ascii")}
+                got = NTC.batch_percent_out(out)
+                self.assertEqual(len(got), 2, got)
+                self.assertEqual(got[0], "literal")
+                self.assertTrue(NTC.batch_percent_ran(got[1], lit, windows=True), got)
+        # a line of text is split at "\n" (and its "\r" taken off), never at another line break
+        self.assertEqual(NTC.batch_percent_out("literal\r\n\"/a\x85b\u2028c\"\r\n"), ["literal", "/a\x85b\u2028c"])
+
     def test_kit_step(self):
         with open(os.path.join(REPO, "tests", "windows", "kit", "steps.json"), encoding="utf-8") as f:
             steps = {s["id"]: s for s in json.load(f)["steps"]}
