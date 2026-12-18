@@ -1413,8 +1413,12 @@ class ShimConstructs(unittest.TestCase):
         k = self.raw.split("\n").index("set +x") + 1
         nxt = self.raw.split("\n")[k]
         self.assertTrue(nxt.startswith("# "), nxt)
-        native = self.raw.split("\n").index("store_native='{{native_subs}}'") + 1
-        for edits, line, text in (([(first, "\n\n")], native, re.escape("store_native='{{native_subs}}'")),
+        # Without `set +x`, the first command is the next line that is neither blank nor a comment
+        # (the rulings-off switch's `if` since the merge of main's rulings, before that the
+        # routing table); the edit keeps the line count, so its number is the same.
+        lines = self.raw.split("\n")
+        then = next(i for i in range(k, len(lines)) if lines[i].strip() and not lines[i].lstrip().startswith("#"))
+        for edits, line, text in (([(first, "\n\n")], then + 1, re.escape(lines[then])),
                                   ([(first, "\n:\nset +x\n")], k, ":"),
                                   ([(first, "\nset +x; :\n")], k, "set \\+x; :"),
                                   ([(first, "\nif :; then set +x; fi\n")], k, "if :; then set \\+x; fi"),
