@@ -132,8 +132,9 @@ class Branch(unittest.TestCase):
         # bd2 56 (0.1.12's path-shaped corpus entries, their fragments that name a local folder split off)
         # since the merge of 0.1.22: json_roundtrip 8834 (0.1.19 to 0.1.22's case.json files, the rulings
         # suites most of them, and AT-RN-14's case and its six inner cases), detect_tsv 121 (MK-01's
-        # summaries/scopeless table, read once for its two cases)
-        want = {"json_roundtrip": 8834, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # summaries/scopeless table, read once for its two cases); json_roundtrip 8835 with the launcher
+        # case hook-rulings-off
+        want = {"json_roundtrip": 8835, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 121, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
