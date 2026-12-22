@@ -134,7 +134,9 @@ class Branch(unittest.TestCase):
         # suites most of them, and AT-RN-14's case and its six inner cases), detect_tsv 121 (MK-01's
         # summaries/scopeless table, read once for its two cases); json_roundtrip 8835 with the launcher
         # case hook-rulings-off
-        want = {"json_roundtrip": 8835, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # since the merge of 0.1.23: json_roundtrip 9070 (its case.json files, the rulings suites most of
+        # them, a tempfiles fixture, and AT-RN-15's case and its five inner cases)
+        want = {"json_roundtrip": 9070, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 121, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
