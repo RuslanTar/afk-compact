@@ -667,7 +667,7 @@
    },
    "env": {
     "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004",
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "expect": {
     "exit": 0
@@ -693,7 +693,7 @@
    },
    "env": {
     "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004",
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "expect": {
     "exit": 0,
@@ -726,7 +726,7 @@
    },
    "env": {
     "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004",
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "expect": {
     "exit": 0
@@ -752,7 +752,7 @@
    },
    "env": {
     "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004",
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "expect": {
     "exit": 0
