@@ -870,7 +870,7 @@
    "now": "2026-10-21T09:04:55+02:00",
    "env": {
     "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004",
-    "STORE_TEST_RULINGS_SHOW_MS": "1"
+    "STORE_TEST_RULINGS_SHOW_MS": "0"
    },
    "expect": {
     "exit": 0,

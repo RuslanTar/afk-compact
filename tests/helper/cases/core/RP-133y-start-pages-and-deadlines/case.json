@@ -353,7 +353,7 @@
     "exit": 0
    },
    "env": {
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "now": "2026-10-21T09:40:00+03:00"
   },
@@ -382,7 +382,7 @@
     ]
    },
    "env": {
-    "STORE_TEST_RULINGS_START_MS": "1"
+    "STORE_TEST_RULINGS_START_MS": "0"
    },
    "now": "2026-10-21T09:40:00+03:00"
   },

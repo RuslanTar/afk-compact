@@ -598,8 +598,8 @@
     "custom_instructions": null
    },
    "env": {
-    "STORE_TEST_RULINGS_MARK_MS": "1",
-    "STORE_TEST_RULINGS_CHECK_MS": "1"
+    "STORE_TEST_RULINGS_MARK_MS": "0",
+    "STORE_TEST_RULINGS_CHECK_MS": "0"
    },
    "expect": {
     "exit": 0
@@ -625,8 +625,8 @@
     "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# WR-4 — wren work\n## User constraints\n- U-1: \"cap the wren index at 5 GB\" — scope wren; user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"never rotate the finch keys\" — scope wren; user, 5e55a0a0 2026-10-21 09:01 +0200\n- U-3: \"cap the wren index at 2 GB\" — scope wren; user, 5e55a0a0 2026-10-21 09:02 +0200\n- Superseded: U-1 by U-3 (2026-10-21 09:02 +0200)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- go on with the wren work\n⟪/$BRAND n=$NONCE2⟫\n"
    },
    "env": {
-    "STORE_TEST_RULINGS_MARK_MS": "1",
-    "STORE_TEST_RULINGS_CHECK_MS": "1"
+    "STORE_TEST_RULINGS_MARK_MS": "0",
+    "STORE_TEST_RULINGS_CHECK_MS": "0"
    },
    "expect": {
     "exit": 0

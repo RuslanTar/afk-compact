@@ -340,7 +340,7 @@
     "N2": "re:n=([0-9a-f]{8})"
    },
    "env": {
-    "STORE_TEST_RULINGS_MARK_MS": "1"
+    "STORE_TEST_RULINGS_MARK_MS": "0"
    },
    "now": "2026-10-21T10:30:00+03:00"
   },
@@ -362,7 +362,7 @@
     "exit": 0
    },
    "env": {
-    "STORE_TEST_RULINGS_CHECK_MS": "1"
+    "STORE_TEST_RULINGS_CHECK_MS": "0"
    },
    "now": "2026-10-21T10:30:00+03:00"
   },
