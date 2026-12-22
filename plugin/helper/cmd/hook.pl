@@ -72,6 +72,8 @@ our $RULINGS_MARK_MS = 1500;
 # A fork's start: the window check's share of a page command's 2 s rulings deadline (VERDICT-18 rule 1), the render
 # keeping the rest
 our $RULINGS_START_CHECK_MS = 1000;
+# VERDICT-19 rule 2: what a linked session's check at a start page or an owed prompt leaves of the deadline for the render
+our $LINKED_RESERVE_MS = 300;
 # The rulings health at a main Stop (lib/rulingshealth.pm): its share of the Stop budget, under the
 # same minimum (design §6.4 G1: at most 150 ms per Stop on the P95 chain; the cap only bounds a
 # loaded host).
@@ -217,7 +219,10 @@ sub on_PreCompact {
     my $sid = rc::sid();
     # this compaction's words read the last finished check before the mark below makes it stale
     # (verdict 9 rule 5: only a count newer than the transcript's newest compaction)
-    my $unfiled = eval { sessions::rulings_unfiled($sid, util::fsb($p->{transcript_path})) };
+    my ($unfiled, $ctp) = eval { sessions::rulings_unfiled($sid, util::fsb($p->{transcript_path})) };
+    # VERDICT-21 rule 1 (P5; R21DC-02): and only while this session's last render of the pages since the newest
+    # compaction reached the model (rulingspages::delivered), read before the mark below owes this compaction's pages
+    my $dlv = defined $unfiled && $unfiled == 0 ? _rulings_delivered($p, $ctp) : 0;
     eval { _rulings_mark($p) };
     my $ci = $p->{custom_instructions};
     my $trigger = (defined $p->{trigger} && $p->{trigger} =~ /^(manual|auto)$/) ? $p->{trigger} : 'unknown';
@@ -242,7 +247,7 @@ sub on_PreCompact {
     my $text = $sub ? assemble::asset('sub', [], { nonce => $nonce })
              : assemble::classic_fallback(nonce => $nonce, auto => ($trigger eq 'auto'), previous_copy => $prev_abbrev, queue => $queue,
                                           fork_unknown => (eval { sessions::fork_unknown($sid) } ? 1 : 0),
-                                          unfiled => $unfiled);
+                                          unfiled => $unfiled, delivered => $dlv);
     my @tags = (($trigger eq 'auto' ? ('auto') : ()), (defined $prev ? ('chain') : ()), ($queue ? ('queue') : ()), ($sub ? ('sub') : ()));
     my $bytes = do { my $c = $text; utf8::encode($c); length $c };
     if (defined(my $w = rc::watch())) {
@@ -275,7 +280,24 @@ sub on_PostCompact {
     # the rulings index and its quote check (lib/rulings.pm), once per compaction, under its own
     # deadline; the next SessionStart renders the pages from this cache
     eval { _rulings_index($p, $r) } unless _sub_payload($p);
+    eval { _owed_done($p) };
     return ('', { detect => $r });
+}
+
+# VERDICT-19 rule 3 (P5; R19DC-02): this compaction finished, so the start-owed mark its PreCompact left with the setting on
+# owes its start pages to a prompt from now on, unless a start page 1 runs with the setting on (it removes the mark,
+# before or after this hook: a compaction's, or another start's that is not behind, VERDICT-20 DC20-01). Whatever the
+# setting reads here: a mark exists only when PreCompact read it on, so a session with the setting off writes nothing. A
+# PreCompact no compaction follows leaves the mark owing nothing.
+sub _owed_done {
+    my ($p) = @_;
+    return if _sub_payload($p) || defined _subagent_how($p);
+    my $d = rc::sid_dir() // return;
+    # (appended to the open file only: a page 1 that removed it meanwhile is not undone)
+    open(my $fh, '+<', "$d/rulings/start-owed") or return;
+    seek($fh, 0, 2);
+    print {$fh} "done\n";
+    close $fh;
 }
 
 # ------------------------------------------------------------------ SessionStart
@@ -429,6 +451,19 @@ sub _page_flag {
 # only; the window check after them loads the rulings libraries, VERDICT-17 rule 3). SessionStart(compact)
 # may run before PostCompact (seen on 2.1.317): a render then knows it is behind this compaction's summary
 # (lib/rulings.pm compacting).
+# _rulings_delivered(payload, the count's transcript) -> 1 when rulingspages::delivered finds this session's last render
+# delivered (the payload's transcript, else the one the count's check read), else 0; the setting off reads 0 (the words
+# are the 0.1.18 words then anyway)
+sub _rulings_delivered {
+    my ($p, $ctp) = @_;
+    my $v = rc::val('rulings_pages');
+    return 0 if defined $v && !$v;
+    my $tp = defined $p->{transcript_path} && !ref $p->{transcript_path} ? util::fsb($p->{transcript_path}) : undef;
+    $tp = $ctp unless defined $tp && $tp ne '' && -f $tp;
+    my ($ok) = eval { _rulings_libs(); rulingspages::delivered($tp) };
+    return $ok ? 1 : 0;
+}
+
 sub _rulings_mark {
     my ($p) = @_;
     return if _sub_payload($p);
@@ -440,6 +475,10 @@ sub _rulings_mark {
     my $d = rc::sid_dir() // return;
     my $at = util::iso_ms(util::now());
     util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+    # VERDICT-19 rule 3 (P5; R19DC-02): this compaction's words name the pages, so they count as given only once its start
+    # pages are: the mark stays until a start page 1 runs with the setting on (session_page), and a prompt
+    # that runs with it on before then is owed page 1 (prompt_page)
+    util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
     # verdict 6 rule 7 (RV6D-03, P5): no check finished for this compaction means no count. The last
     # check's file is replaced by a stale mark (read false: both readers, sessions::rulings_unfiled and
     # the mod's resume.ts rulingsFiled, then give the 0.1.18 words, and status says not checked); only
@@ -532,15 +571,29 @@ sub _subagent_skip {
 sub _rulings_libs { for my $l (qw(lock nonce bucket frontmatter sessions idrange ledger copies rulings rulingspages rulingshealth)) { require "$l.pm" } return 1 }
 
 # The rulings other sessions filed in this session's bucket (design OD-4 (b): a count line), or undef.
+sub _others_apply { my ($p) = @_; return rc::root_ok('handoff_root') && defined $p->{cwd} && !ref $p->{cwd} ? 1 : 0 }
 sub _others {
     my ($p, $sid) = @_;
-    return undef unless rc::root_ok('handoff_root') && defined $p->{cwd} && !ref $p->{cwd};
+    return undef unless _others_apply($p);
     my $bk = eval { bucket::resolve($sid, $p->{cwd}) } or return undef;
     return eval { rulingspages::others($sid, $bk->{path}) };
 }
 
 # The count of the rulings of the session before a /clear the lineage links (verdict 3 must-fix 10), or undef.
 sub _linked { my ($sid, $w) = @_; return eval { rulingspages::linked($sid, write => $w) } }
+
+# VERDICT-19 rule 2 (P2, P5; R19DC-01): the same count for a start page or a page owed to a prompt, each linked session's
+# count resting on a window check that read every row of its own transcript that can be an input. When its last finished
+# check did not, that check runs again on its transcript, as _start_check runs at a resume, in the start check's share of
+# what is left of the deadline (every link up to four back shares it); a count it could not back says so by form
+# (rulingspages::linked, linked_line).
+sub _linked_checked {
+    my ($sid, $tp, $w) = @_;
+    my $ms = _scheck_ms();
+    my $left = _rulings_left() - $LINKED_RESERVE_MS;
+    $ms = $left if $left < $ms;
+    return eval { rulingspages::linked($sid, write => $w, tp => $tp, until => util::clock_ms() + ($ms > 0 ? $ms : 0)) };
+}
 
 # A fork's parent (sid8), for the header, or undef.
 sub _parent8 { my ($sid) = @_; my $ps = eval { scalar rulings::fork_parent($sid) }; return defined $ps ? substr($ps, 0, 8) : undef }
@@ -641,8 +694,9 @@ sub _scheck_ms {
 # `hook SessionStart --page N`: page N of the rulings pages (N at most rulingspages ss_pages), as
 # one hookSpecificOutput JSON line; '' when there is nothing to show, for a subagent, with the
 # setting off, and for a startup or /clear the lineage does not link to a session (design §4.2:
-# only proven lineage). Past the deadline nothing is printed and the pages are owed to the next
-# prompt (pending, no text); every page command writes the same delivery state.
+# only proven lineage). Past the deadline the pages are owed to the next prompt (pending, no text) and page 1 prints
+# one fixed line in their place (VERDICT-21 rule 1 (b): rulingspages::late_line); every page command writes the same
+# delivery state.
 sub session_page {
     my ($p, $n) = @_;
     return '' if _sub_payload($p);
@@ -665,28 +719,52 @@ sub session_page {
     return '' if _subagent_skip($p, 'SessionStart', $n == 1);
     my $t0 = util::clock_ms();
     my $sc = _start_check($sid, $src, $tp);
-    my $unread;
+    my $lk = _linked_checked($sid, $tp, 1);
+    my ($unread, %fx);
+    # (VERDICT-22 rule 3: what the fixed line can state, each part as read before the deadline; `oread` 0 until the other
+    # sessions' count is read, undef when there is none to read)
+    $fx{oread} = _others_apply($p) ? 0 : undef;
     my ($r, $err) = rulingspages::deadline(_rulings_left(), sub {
         my ($ix, $how, $parent, $unk) = rulingspages::index_of($sid, $src, $tp, write => 1);
+        @fx{qw(ix parent unk)} = ($ix, $parent, $unk // 0);
+        $fx{nf} = scalar @{ rulingshealth::rulings_in_force($ix) };
         $unread = defined $sc && !$sc ? 'start' : _unread($sid, $tp, $src);
-        my $x = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => _others($p, $sid), linked => _linked($sid, 1),
+        my $oth = _others($p, $sid);
+        @fx{qw(others oread)} = ($oth, 1) if defined $fx{oread};
+        my $x = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => $oth, linked => $lk,
                                      unread => $unread);
         $x->{how} = $how;
         return $x;
     });
+    # (VERDICT-19 rule 3: a page 1 that ran with the setting on spends the compaction's start-owed mark once its outcome is
+    # written: its render, else the pages owed to the next prompt. VERDICT-20 DC20-01: a page 1 of any start source does,
+    # as it spends the pages owed to the next prompt (pending_clear below): a compaction's always, another start's when
+    # its render is not behind a compaction's summary, so a resume before the first prompt does not leave page 1 owed twice)
+    my $sd = rc::sid_dir();
+    my $owed = $n == 1 && defined $sd ? "$sd/rulings/start-owed" : undef;
     if (!$r) {
         if ($n == 1) {
-            rulingspages::pending($src, $err, $tp);
+            # (R22DC-05: the line this page prints is the owed render's one line)
+            rulingspages::pending($src, $err, $tp, lined => 1);
             rc::emit('watch_error', [stage => 'rulings-pages', error_class => $err]);
+            unlink $owed if defined $owed;
+        } else {
+            # VERDICT-22 rule 2 (P5; R22DC-01): a start page 2 or 3 that missed is owed to the next prompt too, as page 1 is
+            rulingspages::late_mark($n, $src, $tp);
         }
-        return '';
+        # VERDICT-21 rule 1 (b) (P5; R21DC-02): the page prints the fixed line in its place (rulingspages::late_line: no
+        # render), naming its page (VERDICT-22 rule 2) and what was read in time, per source (rule 3)
+        return jsonc::encode(jsonc::obj(hookSpecificOutput => jsonc::obj(hookEventName => 'SessionStart',
+            additionalContext => rulingspages::late_line(%fx, store => ctx::store_chars(), sid => $sid, page => $n, linked => $lk)))) . "\n";
     }
+    $owed = undef unless $src eq 'compact' || !$r->{behind};
     # rendered before this compaction's PostCompact: the mark keeps what was shown, so PostCompact can
     # owe the next prompt a fresh render when the summary changed the rows (verdict 2 rule 9)
     eval { rulings::mark_compacting($sid, at => util::iso_ms(util::now()), rows_gen => $r->{rows_gen} // '', n => $r->{n} // 0) }
         if $n == 1 && $src eq 'compact';
-    return '' unless $r->{n};
+    unless ($r->{n}) { unlink $owed if defined $owed; return '' }
     my $s = rulingspages::note_render($r, $src, $tp);
+    unlink $owed if defined $owed;
     # verdict 3 DC3-10: a page 1 that is not behind supersedes a render still owed to the next
     # prompt (a refresh or a missed SessionStart before a resume), so page 1 is not carried twice
     eval { rulingspages::pending_clear() } if $n == 1 && !$r->{behind};
@@ -708,14 +786,20 @@ sub session_page {
 
 # `hook UserPromptSubmit`: a rulings page owed to this prompt (one per prompt), as one
 # hookSpecificOutput JSON line: page 1 first when the SessionStart rendered nothing in time or a
-# Stop found it missing, then a page past the SessionStart pages. '' when nothing is owed (the
-# common case: two file tests), for a subagent and with the setting off.
+# Stop found it missing, or a compaction's SessionStart ran with the setting off (VERDICT-19 rule 3), then a page past
+# the SessionStart pages. '' when nothing is owed (the common case: five file tests), for a subagent and with the
+# setting off.
 #
 # The same prompt also carries, once per compaction, the summary check (lib/rulingshealth.pm,
 # ≤ 2,500 chars; it waits for a prompt with room beside a page, so the context stays under 9,500),
 # and, once more as a message to the user, the A-30/A-31 notices a Stop delivered while the user was
-# away (design §6.2). Each has its own flag file, so a prompt owed nothing still makes four file
+# away (design §6.2). Each has its own flag file, so a prompt owed nothing still makes five file
 # tests and exits.
+# (the page a prompt carried, [page number, gen], for its printed text's digest: prompt_page)
+our $PROMPT_CARRIED;
+# (the owed pages a missed render's line names, [page numbers], or 'pending' for a whole render owed: prompt_page notes
+# the line with the digest of this prompt's whole added context)
+our $PROMPT_LINED;
 sub prompt_page {
     my ($p) = @_;
     return '' if _sub_payload($p);
@@ -724,12 +808,29 @@ sub prompt_page {
     my $has_p = -e "$d/rulings/pending.json";
     my $has_c = -e "$d/rulings/check-owed";
     my $has_a = -e "$d/rulings/notice-again";
-    return '' unless $has_s || $has_p || $has_c || $has_a;
+    # (VERDICT-19 rule 3: a start-owed mark whose compaction finished, _owed_done)
+    my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+    return '' unless $has_s || $has_p || $has_c || $has_a || $has_o;
     _rulings_libs();
     return '' unless rulingspages::enabled();
+    # VERDICT-19 rule 3 (P5; R19DC-02): a compaction whose PreCompact ran with the setting on and whose SessionStart(compact)
+    # page 1 did not (the setting off there) owes its start pages to this prompt, the first that runs with it on, once its
+    # PostCompact marked it finished (_owed_done): the mark becomes the pages owed to the next prompt, as a start page that
+    # rendered nothing in time leaves them
+    if ($has_o) {
+        eval { rulingspages::pending('compact', 'start', $p->{transcript_path}) } unless $has_p;
+        $has_p = -e "$d/rulings/pending.json";
+        unlink "$d/rulings/start-owed" if $has_p;
+    }
+    local $PROMPT_CARRIED;
+    local $PROMPT_LINED;
     my $page = ($has_s || $has_p) ? _prompt_page_text($p, $has_s, $has_p) : '';
     my $check = $has_c ? _prompt_check(length $page) : '';
     my $ctx = join "\n\n", grep { length } $page, $check;
+    # VERDICT-23 rule 1 (P5; R23DC-02): the page this prompt carries is proven only by a row holding this whole text
+    eval { rulingspages::note_printed(@$PROMPT_CARRIED, $ctx) } if $PROMPT_CARRIED && length $page;
+    # (VERDICT-25 rule 3: so is the line naming owed pages, while that row lies on the live branch)
+    eval { rulingspages::note_lined($PROMPT_LINED, $ctx, $p->{transcript_path}) } if $PROMPT_LINED && length $page;
     my $again = $has_a ? (eval { _notice_again($d) } // '') : '';
     return '' unless length $ctx || length $again;
     return jsonc::encode(jsonc::obj((length $again ? (systemMessage => $again) : ()),
@@ -775,6 +876,9 @@ sub _prompt_page_text {
     my $tp = $p->{transcript_path};
     my $s = $has_s ? rulingspages::state_read() : undef;
     my $pend = $has_p ? rulingspages::pending_read() : undef;
+    # VERDICT-22 rule 2 (P5; R22DC-01): a start page 2 or 3 that missed its deadline is owed to this prompt (its mark,
+    # rulingspages::late_take); with the whole render owed (pending) the marks are spent unread
+    rulingspages::state_write($s) if rulingspages::late_take($pend ? undef : $s);
     return '' unless $pend || ($s && !$s->{done} && rulingspages::owed($s));
     # verdict 9 rule 5 (P5; RDC9-03): the owed mark is cleared only after the render and the delivery state it owes
     # were written (note_render, state_write) and the deadline returned the work as finished; a deadline anywhere
@@ -787,11 +891,18 @@ sub _prompt_page_text {
     my $osrc = $pend ? ($pend->{source} // 'compact') : ($s->{source} // 'compact');
     my $sc = _start_check($sid, $osrc, $tp, 'prompt');
     my $unread = $sc && _prompt_seen($tp, $sid) ? 0 : 'prompt';
+    my $lk = _linked_checked($sid, $tp, 0);
+    # (VERDICT-22 rule 3: what the fixed line can state, as session_page keeps it)
+    my %fx = (oread => _others_apply($p) ? 0 : undef);
     my ($text, $err) = rulingspages::deadline(_rulings_left(), sub {
         my $src = $osrc;
         my ($ix, undef, $parent, $unk) = rulingspages::index_of($sid, $src, $tp, write => 0, note => 1);
+        @fx{qw(ix parent unk)} = ($ix, $parent, $unk // 0);
+        $fx{nf} = scalar @{ rulingshealth::rulings_in_force($ix) };
         $unread ||= _unread($sid, $tp, $src) ? 'prompt' : 0;
-        my $r = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => _others($p, $sid), linked => _linked($sid, 0),
+        my $oth = _others($p, $sid);
+        @fx{qw(others oread)} = ($oth, 1) if defined $fx{oread};
+        my $r = rulingspages::render($ix, sid => $sid, store => ctx::store_chars(), parent => $parent, parent_unknown => $unk, others => $oth, linked => $lk,
                                      unread => $unread);
         if ($pend) {
             $clear = 1;
@@ -815,18 +926,62 @@ sub _prompt_page_text {
         # (VERDICT-18 rule 2: page 1 under the caveat header goes whole, so no one-line `unchanged` page drops the caveat)
         my $pv = $unread && $o->{i} == 1 ? undef : rulingspages::same_as($s, $r, $o->{i});
         $t = rulingspages::unchanged_line($o->{i}, $r->{n}, $r->{gen}, $pv) if $pv;
-        $o->{same} = $pv->{gen} if $pv;
-        push @{ $o->{gens} }, $r->{gen} unless grep { $_ eq $r->{gen} } @{ $o->{gens} || [] };
-        $o->{carried} = util::iso(util::now());
-        $o->{tries} = ($o->{tries} // 0) + 1;
-        $o->{missed} = 0;
-        rulingspages::state_write($s);
-        rc::emit('rulings_page_carried', [gen => $r->{gen}, page => $o->{i}, pages => $s->{n}, tries => $o->{tries}, ($pv ? (same => jsonc::bool(1)) : ())]);
-        return $t;
+        # (the carry is written only after the deadline returned the text: below). Test seam (STORE_TEST_MODE only):
+        # STORE_TEST_RULINGS_CARRY_DELAY_MS makes the work end that much later, after the page was chosen and built, as a
+        # descheduled process on a loaded host would
+        my $cd = util::test_mode() ? ($ENV{STORE_TEST_RULINGS_CARRY_DELAY_MS} // '') : '';
+        select(undef, undef, undef, $cd / 1000) if $cd =~ /\A[0-9]{1,5}\z/;
+        return [ $t, $s, $o, $r->{gen}, $pv ];
     });
+    # Round 23 (rule 2, P5): a page counts as carried only when this prompt prints it. A render that finished past the
+    # deadline returns no text, so its page stays owed, unlined and untried: the line below names it, the next prompt
+    # carries it, and no carry this prompt never printed counts toward giving the page up.
+    my $cm;
+    if (ref $text eq 'ARRAY') { $cm = $text; $text = $cm->[0] }
     if (!defined $text) {
         rc::emit('watch_error', [stage => 'rulings-prompt', error_class => $err]);
-        return '';
+        # VERDICT-21 rule 1 (b) (P5; R21DC-02): the owed pages stay owed, and this prompt carries the fixed line in their
+        # place (rulingspages::late_line: no render).
+        # VERDICT-22 R22DC-05 (the root's long-term option): once per owed render, not on every prompt: a whole render owed
+        # (pending) is named once (a start page 1 that missed named it already), and pages a state owes are named once
+        # each (`lined`, spent when a prompt carries the page); the line names only the pages owed
+        # VERDICT-25 rule 3 (P5; R25DC-04): a prompt's line counts as given only while its own hook row lies on the live
+        # branch, by a read this prompt finished (rulingspages::line_check, pending_named); the line printed here is noted
+        # once the prompt's whole added context is known (prompt_page, rulingspages::note_lined)
+        my ($named, @ow);
+        if ($pend) {
+            $named = rulingspages::pending_named($tp);
+            $PROMPT_LINED = 'pending' unless $named;
+        } else {
+            my $cs = rulingspages::state_read();
+            my @o = $cs ? rulingspages::owed_pages($cs) : ();
+            if (@o && !(grep { !$_->{lined} } @o) && grep { defined $_->{ld} } @o) {
+                rulingspages::line_check($cs, $tp);
+                @o = rulingspages::owed_pages($cs);
+            }
+            @ow = map { $_->{i} } @o;
+            $named = (@o && !(grep { !$_->{lined} || (defined $_->{ld} && !$_->{lon}) } @o)) ? 1 : 0;
+            $PROMPT_LINED = [ @ow ] if @o && !$named;
+        }
+        return '' if $named;
+        return rulingspages::late_line(%fx, store => ctx::store_chars(), sid => $sid, owed => (@ow ? \@ow : undef), linked => $lk);
+    }
+    if ($cm) {
+        my (undef, $cs, $o, $gen, $pv) = @$cm;
+        $o->{same} = $pv->{gen} if $pv;
+        push @{ $o->{gens} }, $gen unless grep { $_ eq $gen } @{ $o->{gens} || [] };
+        $o->{carried} = util::iso(util::now());
+        # (round 25, VERDICT-24 rule 3: the transcript's size now; this carry's row comes after it, so the turn's end
+        # looks for it from there, not from rows a large turn left unread before the rewind that owed it again)
+        my $tsz = defined $tp && !ref $tp && $tp ne '' ? -s $tp : undef;
+        if (defined $tsz) { $o->{co} = $tsz } else { delete $o->{co} }
+        $o->{tries} = ($o->{tries} // 0) + 1;
+        $o->{missed} = 0;
+        # (R22DC-05: a page carried is no longer named by a missed render's line; owed again, a new line may name it)
+        delete $o->{lined};
+        rulingspages::state_write($cs);
+        rc::emit('rulings_page_carried', [gen => $gen, page => $o->{i}, pages => $cs->{n}, tries => $o->{tries}, ($pv ? (same => jsonc::bool(1)) : ())]);
+        $PROMPT_CARRIED = [ $o->{i}, $gen ];
     }
     eval { rulingspages::pending_clear() } if $clear;
     return $text;
@@ -840,8 +995,31 @@ sub _rulings_stop {
     _rulings_libs();
     return unless rulingspages::enabled();
     my $s = rulingspages::state_read() or return;
-    return if $s->{done};
-    my ($found) = rulingspages::deadline($ms, sub { return rulingspages::scan($s, $p->{transcript_path}) });
+    # VERDICT-23 rule 1 (P5; R23DC-01): a page found before stays found only while its own row lies on the live branch,
+    # so a render whose pages all arrived is read again at each turn's end (only the rows written since, unless they
+    # leave the branch the last check read); a page a rewind left is owed again. VERDICT-24 rule 3 (P5; R24DC-01): the
+    # read (a walk back along the chain from the tip) keeps its place in the state when the deadline cuts it, and the
+    # next turn's end goes on from there, so it always finishes; what it proved before the cut applies at once (every
+    # found page on rows it has read past and not on its chain is owed again: after a rewind, each page past the rewind's
+    # target). The compaction words read it themselves (rulingspages::delivered) and keep the 0.1.18 words while it has
+    # not decided every page.
+    my $tp = $p->{transcript_path};
+    if ($s->{done}) {
+        my $was = rulingspages::_bw_sig($s);
+        rulingspages::deadline($ms, sub { return rulingspages::branch($s, $tp) // [] });
+        my $off = rulingspages::branch_off($s);
+        if (!@$off) {
+            rulingspages::state_write($s) if $was ne rulingspages::_bw_sig($s);
+            return;
+        }
+        rulingspages::_unfind($s, $off);
+    }
+    my ($found) = rulingspages::deadline($ms, sub {
+        my $f = rulingspages::scan($s, $tp);
+        rulingspages::branch($s, $tp);
+        return $f;
+    });
+    rulingspages::_unfind($s, rulingspages::branch_off($s));
     $found //= 0;
     for my $x (@{ $s->{pages} }) { $x->{missed} = 1 if !$x->{found} && !$x->{undelivered} && ($x->{how} eq 'sessionstart' || defined $x->{carried}) }
     # verdict 2 rule 10: a page carried $CARRY_MAX times and still not found is undelivered, logged once

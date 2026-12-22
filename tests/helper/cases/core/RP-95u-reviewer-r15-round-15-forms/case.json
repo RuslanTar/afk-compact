@@ -1,6 +1,6 @@
 {
  "id": "RP-95u",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L130 case, count 2. Gate (fails at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. grandparent hook row after the parent successor (psid)",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L130 case, count 2. Gate (fails at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. grandparent hook row after the parent successor (psid) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -211,6 +211,141 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T07:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel queue under 900 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T07:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel queue under 600 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "t-12",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "kestrel status: ok"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T07:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel queue under 900 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T07:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the kestrel queue under 600 jobs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "0c0c0c0c-4f4f-4a5a-9b6b-3c3c4d4d5e5e",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "t-12",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "kestrel status: ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -249,7 +384,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep the kestrel queue under 600 jobs\" · said 2026\\-10\\-21 08:00 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the kestrel queue under 600 jobs\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the kestrel queue under 900 jobs\" · said 2026\\-10\\-21 07:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
@@ -294,7 +429,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RL-48j",
- "note": "Invented wording. Verdict 8 rule 4 (P2, P5): a later typing is the same typing only when it is the same whole order, the words and the question they answer. A later answer-like input (an assent, a pick, a short value) moves a row's latest typing, and is covered by it, only when it answers the row's checked question; else it is a new input: counted, never re-timing the row. Only a row the pages show in full as a ruling in force covers an input: an approval row and a row that is no ruling cover nothing. Controls: the same answer to the same question again; the words typed again whole. This case: a row that is no ruling covers nothing.",
+ "note": "Invented wording. Verdict 8 rule 4 (P2, P5): a later typing is the same typing only when it is the same whole order, the words and the question they answer. A later answer-like input (an assent, a pick, a short value) moves a row's latest typing, and is covered by it, only when it answers the row's checked question; else it is a new input: counted, never re-timing the row. Only a row the pages show in full as a ruling in force covers an input: an approval row and a row that is no ruling cover nothing. Controls: the same answer to the same question again; the words typed again whole. This case: a row that is no ruling covers nothing. Round 23 (VERDICT-22 rule 1, P1, P2, P5; R22RV-01): no reading of a question in an owner-checked row's words ends it: such a row is a ruling in force, shown in full (with the code note `typed as a question` when the owner's typed unit holds a question mark, read at the check), so it covers its own typing; it still replaces nothing.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -170,7 +170,7 @@
    ]
   },
   {
-   "name": "PostCompact counts 1 unfiled owner input",
+   "name": "PostCompact counts no unfiled owner input",
    "argv": [
     "hook",
     "PostCompact"
@@ -191,7 +191,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 0
       }
      }
     ]

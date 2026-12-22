@@ -1,6 +1,6 @@
 {
  "id": "RL-114cm",
- "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 3 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 3's Q05 case, count 2. Gate (fails at 5a879473): Round-17 lane B. nested, no base rows: the parent's successor, Ok.; another session's rejection in the child, then nothing (either)",
+ "note": "Invented wording, values, ids and stamps. Round 17 lane B self-attack set 3 against the readings round 17 changed (VERDICT-16 rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone, every word of it a ruled courtesy or assent form, or the successor's own words whole again, pass, and only an input with no text at all is no input; rule 2: the owner's rejection row, a subagent's call's too, with or without a reason, never another session's, qualifies every open window), both directions. Judged by P1-P5. lane B's set 3's Q05 case, count 2. Gate (fails at 5a879473): Round-17 lane B. nested, no base rows: the parent's successor, Ok.; another session's rejection in the child, then nothing (either) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -27,6 +27,253 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:30:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike queue under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:31:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "keep 50 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "keep 20 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T11:00:00+03:00",
+       "uuid": "a-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_b3q5",
+          "name": "Bash",
+          "input": {
+           "command": "make shrike"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T11:00:20+03:00",
+       "uuid": "u-2",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b3q5",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nno, use the earlier figure"
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:30:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike queue under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:31:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:30:00+03:00",
+       "uuid": "u-3",
+       "message": {
+        "role": "user",
+        "content": "keep the shrike queue under 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:31:00+03:00",
+       "uuid": "a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-5",
+       "message": {
+        "role": "user",
+        "content": "keep 50 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-7",
+       "message": {
+        "role": "user",
+        "content": "keep 20 GB free on the moth disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-8",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2.jsonl",
      "rows": [
       {
        "type": "user",
@@ -230,7 +477,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

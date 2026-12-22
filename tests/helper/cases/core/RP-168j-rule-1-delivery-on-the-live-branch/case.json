@@ -1,0 +1,307 @@
+{
+ "id": "RP-168j",
+ "note": "Invented wording, values, ids, nonces and stamps (the bittern archive). Round 24 (VERDICT-23 rule 1, P5; R23DC-01, R23DC-02): a page is delivered only when its own hook row lies on the parentUuid chain that ends at the newest main row of this session and holds the whole text the hook printed for it; a row a rewind left, or one holding part of the page, is no delivery, so the page is owed again and the next prompt carries it (`rulings filed --delivered` reads `undelivered missed`, so the compaction words stay 0.1.18). With no parentUuid on the rows, file order stands. Another hook's SessionStart row of this session that repeats page 3's first line, in place of page 3's own row, PostCompact first. Gate (fails at 0923d2035).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "rulings_pages": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the bittern archive on the cold tier"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r24a-1",
+       "parentUuid": null
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r24a-2",
+       "parentUuid": "r24a-1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:03:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C2 PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# BITTERN — archive work\n## Resume here (≤5 lines)\nStep 1: `make bittern` — for \"run the bittern sweep\"\n## User constraints\n- U-1: \"keep the bittern archive on the cold tier\" — scope bittern; user, 11111111\n- U-2: \"never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-3: \"never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-4: \"never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-5: \"never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-6: \"never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-7: \"never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-8: \"never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-9: \"never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-10: \"never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-11: \"never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-12: \"never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-13: \"never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-14: \"never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-15: \"never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-16: \"never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-17: \"never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-18: \"never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-19: \"never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-20: \"never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-21: \"never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-22: \"never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-23: \"never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-24: \"never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-25: \"never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-26: \"never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-27: \"never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-28: \"never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-29: \"never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-30: \"never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-31: \"never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-32: \"never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-33: \"never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-34: \"never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-35: \"never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-36: \"never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-37: \"never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-38: \"never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-39: \"never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-40: \"never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-41: \"never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-42: \"never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-43: \"never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-44: \"never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-45: \"never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-46: \"never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-47: \"never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-48: \"never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-49: \"never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-50: \"never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE2⟫"
+   },
+   "now": "2026-10-21T09:05:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C2 boundary and summary rows",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:06:00+03:00",
+        "uuid": "b-c2",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "uuid": "c2-sum",
+       "isCompactSummary": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued."
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "parentUuid": "b-c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:08:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P1": "json:hookSpecificOutput.additionalContext",
+    "G1": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:09:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P2": "json:hookSpecificOutput.additionalContext",
+    "G2": "re:page 2 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P3": "json:hookSpecificOutput.additionalContext",
+    "G3": "re:page 3 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 start pages in the transcript",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$C2P1"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "r24a-5",
+       "parentUuid": "c2-sum"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$C2P2"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "r24a-6",
+       "parentUuid": "r24a-5"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[skua-tools] session context echo:\n[$BRAND rulings · page 3 of 4 · $G3]"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "r24a-7",
+       "parentUuid": "r24a-6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 turn ends",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:14:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the next prompt carries page 3",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "what now?"
+   },
+   "now": "2026-10-21T09:15:00+03:00",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 3 of 4 "
+    ]
+   },
+   "capture": {
+    "CP1": "json:hookSpecificOutput.additionalContext"
+   }
+  }
+ ]
+}

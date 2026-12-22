@@ -1,0 +1,157 @@
+{
+ "id": "RP-179f",
+ "note": "Invented wording, values, ids, nonces and stamps (the plover dock, the dunlin index). Round 25 (VERDICT-24 must-fix 2, P1; R24RV-02): words the check finds only in a row the session test reads as another session's (a live row after this session's first own row: a relay or a teammate) are that session's line, read as the pages read a `[from …]` row the check does not find: `not checked (another session's line)`, no `said`, no paste mark, `rulings show` says `another session's line`, never `owner typed`, and a pair naming it as successor ends nothing. Decided by the row's sessionId and position, never by its words. control: the same words in a sidechain row of this session read as a relay.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c17.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1781\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1781 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"never shrink the dunlin index below 20 workers\" — user, 11111111 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1781⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dock quota at 40 TB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p178-44"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p178-45"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p178-46"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "p178-47"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "never shrink the dunlin index below 20 workers"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p178-48",
+       "isSidechain": true
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "p178-49"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-2: .*not the owner's typing \\(a relay, an SDK prompt or a tool result\\)"
+    ],
+    "stdout_lacks": [
+     "not checked \\(another session's line\\)"
+    ]
+   }
+  }
+ ]
+}

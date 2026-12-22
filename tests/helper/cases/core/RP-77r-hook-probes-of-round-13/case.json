@@ -1,6 +1,6 @@
 {
  "id": "RP-77r",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkownfirst-ctl: the same with no own row first",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkownfirst-ctl: the same with no own row first Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -126,6 +126,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-1212-4343-8565-878787878787.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -137,6 +226,95 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r14b-1",
+       "message": {
+        "role": "user",
+        "content": "keep 30 GB free on the juniper volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r14b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r14b-3",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r14b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r14b-5",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6f6f6f6f-1212-4343-8565-878787878787",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r14b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6f6f6f6f-1212-4343-8565-878787878787.jsonl",
      "rows": [
       {
        "type": "user",
@@ -400,7 +578,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

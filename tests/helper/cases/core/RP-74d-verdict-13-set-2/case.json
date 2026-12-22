@@ -1,6 +1,6 @@
 {
  "id": "RP-74d",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S204 case, count 2. Gate (fails at 81d923f5, RDC13-01): a third session retypes the parent ruling inside the prefix after it: said must not move Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S204 case, count 2. Gate (fails at 81d923f5, RDC13-01): a third session retypes the parent ruling inside the prefix after it: said must not move Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 row.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -225,6 +225,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the curlew archive at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a",
+       "timestamp": "2026-10-21T09:30:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the curlew archive at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:31:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -307,7 +368,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

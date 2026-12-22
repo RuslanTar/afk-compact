@@ -1,6 +1,6 @@
 {
  "id": "RL-85r",
- "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): B5 the leading form (root ruling): another session's row first, then the parent's run: the leading row reads as copied history and the parent's 7 GB replaces its 3 GB Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented wording. Round 14 lane B self-attack set 1 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): B5 the leading form (root ruling): another session's row first, then the parent's run: the leading row reads as copied history and the parent's 7 GB replaces its 3 GB Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -199,6 +199,70 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T10:01:00+03:00",
        "uuid": "a-b12-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7e7e7e7e-8f8f-4a0a-9b1b-2c2c3d3d4e4e.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7e7e7e7e-8f8f-4a0a-9b1b-2c2c3d3d4e4e",
+       "timestamp": "2026-10-21T08:30:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the auk ledger at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7e7e7e7e-8f8f-4a0a-9b1b-2c2c3d3d4e4e",
+       "timestamp": "2026-10-21T08:30:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the auk ledger at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-2",
+       "message": {
+        "role": "user",
+        "content": "keep the auk ledger at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-3",
        "message": {
         "role": "assistant",
         "content": [

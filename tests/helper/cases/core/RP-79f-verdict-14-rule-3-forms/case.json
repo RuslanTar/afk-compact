@@ -1,6 +1,6 @@
 {
  "id": "RP-79f",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. the round-14 loses-a-ruling reviewer's R341 case, count 1. Gate (fails at 6d45cf62): direction 2: a copied parent row holds this session id in a nested object, so the copied rows after it read as after an own row; the parent owner own successor filed. Want: no owner ruling out of force Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. the round-14 loses-a-ruling reviewer's R341 case, count 1. Gate (fails at 6d45cf62): direction 2: a copied parent row holds this session id in a nested object, so the copied rows after it read as after an own row; the parent owner own successor filed. Want: no owner ruling out of force Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -217,6 +217,87 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dumps under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-n1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_n1",
+          "name": "Bash",
+          "input": {
+           "command": "echo",
+           "sessionId": "$SID"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:10:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dumps under 80 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:11:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -299,7 +380,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

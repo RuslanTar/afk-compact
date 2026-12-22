@@ -1,6 +1,6 @@
 {
  "id": "RL-100m",
- "note": "Invented wording, values, ids and stamps. Round 16 lane B self-attack set 1 against the readings round 16 changed (VERDICT-15 rule 1: another session's reply or input row removes only itself from the turn and marks the interval, an input there stays counted, its question not checked; rule 2: in a successor's next-input window an input in answer position qualifies the window whatever its words, and another session's input row takes no part in that window), both directions. Judged by P1-P5. lane B's set 1's B113 case, count 2. Gate (fails at a6e1ea4b): Round-16 lane A. psid parent: successor, another session's tool call, ok; the fork files it",
+ "note": "Invented wording, values, ids and stamps. Round 16 lane B self-attack set 1 against the readings round 16 changed (VERDICT-15 rule 1: another session's reply or input row removes only itself from the turn and marks the interval, an input there stays counted, its question not checked; rule 2: in a successor's next-input window an input in answer position qualifies the window whatever its words, and another session's input row takes no part in that window), both directions. Judged by P1-P5. lane B's set 1's B113 case, count 2. Gate (fails at a6e1ea4b): Round-16 lane A. psid parent: successor, another session's tool call, ok; the fork files it Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -272,6 +272,114 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "cap the osprey mirror at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:30+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T08:01:50+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_b13",
+          "name": "Bash",
+          "input": {
+           "command": "make mirror"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-14",
+       "message": {
+        "role": "user",
+        "content": "ok"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -359,7 +467,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

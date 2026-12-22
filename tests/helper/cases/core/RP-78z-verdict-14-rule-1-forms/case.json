@@ -1,6 +1,6 @@
 {
  "id": "RP-78z",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): another session's row is never this session's turn, whatever its type, by the same sessionId-and-position test that marks its typed rows; such an assistant row holds no question and opens no ask window, a dialog it opens is no question, and it ends the turn, so the owner's answer after it shows question not checked and stays counted. VERDICT-14's V03 case, count 2. Gate (fails at 6d45cf62): psid copy: parent PS rules, an XS assistant row asks, the parent owner types yes, the parent replies",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): another session's row is never this session's turn, whatever its type, by the same sessionId-and-position test that marks its typed rows; such an assistant row holds no question and opens no ask window, a dialog it opens is no question, and it ends the turn, so the owner's answer after it shows question not checked and stays counted. VERDICT-14's V03 case, count 2. Gate (fails at 6d45cf62): psid copy: parent PS rules, an XS assistant row asks, the parent owner types yes, the parent replies Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -240,6 +240,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the godwit queue under 400 items"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I drain the godwit queue every hour from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -323,7 +399,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-96b",
- "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery fa-psid.dlg_yes: another session's dialog asks a standing question, the owner picks Yes, a psid fork files it (question not checked, counted: the control)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery fa-psid.dlg_yes: another session's dialog asks a standing question, the owner picks Yes, a psid fork files it (question not checked, counted: the control) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -150,6 +150,119 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9d9d9d9d-2e2e-4f3f-8a4a-b1b1c2c2d3d3",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r16b-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r16b_fa1",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Should I rotate the teal archive every month from now on?",
+             "header": "Pick",
+             "options": [
+              {
+               "label": "Yes",
+               "description": ""
+              },
+              {
+               "label": "No",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r16b-4",
+       "sourceToolAssistantUUID": "a-r16b-3",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r16b_fa1",
+          "content": "User has answered your questions: \"Should I rotate the teal archive every month from now on?\"=\"Yes\". You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "Should I rotate the teal archive every month from now on?"
+         }
+        ],
+        "answers": {
+         "Should I rotate the teal archive every month from now on?": "Yes"
+        }
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r16b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -161,6 +274,119 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9d9d9d9d-2e2e-4f3f-8a4a-b1b1c2c2d3d3",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a-r16b-3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r16b_fa1",
+          "name": "AskUserQuestion",
+          "input": {
+           "questions": [
+            {
+             "question": "Should I rotate the teal archive every month from now on?",
+             "header": "Pick",
+             "options": [
+              {
+               "label": "Yes",
+               "description": ""
+              },
+              {
+               "label": "No",
+               "description": ""
+              }
+             ],
+             "multiSelect": false
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r16b-4",
+       "sourceToolAssistantUUID": "a-r16b-3",
+       "origin": {
+        "kind": "human"
+       },
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r16b_fa1",
+          "content": "User has answered your questions: \"Should I rotate the teal archive every month from now on?\"=\"Yes\". You can now continue with the user's answers in mind."
+         }
+        ]
+       },
+       "toolUseResult": {
+        "questions": [
+         {
+          "question": "Should I rotate the teal archive every month from now on?"
+         }
+        ],
+        "answers": {
+         "Should I rotate the teal archive every month from now on?": "Yes"
+        }
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r16b-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -434,7 +660,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

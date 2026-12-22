@@ -1,6 +1,6 @@
 {
  "id": "RP-79i",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. VERDICT-14's V22 case, count 2. Gate (fails at 6d45cf62): a leading -1e999-id row alone, filed Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 3, P1-P4): a row's session is its decoded top-level sessionId, read the same way for every session test; a value that is no JSON string is no session's row, decided by the row's raw text, and this session's own row is one whose decoded top-level id is this session's, never a raw match elsewhere on the line. VERDICT-14's V22 case, count 2. Gate (fails at 6d45cf62): a leading -1e999-id row alone, filed Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -66,7 +66,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"cap the stint mirror at 80 GB\" · said 2026\\-10\\-21 07:50 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"cap the stint mirror at 80 GB\" — user, 11111111 2026\\-10\\-21 07:50 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -110,7 +110,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,0 +1,971 @@
+{
+ "id": "RP-189a",
+ "note": "Invented wording, values, ids, nonces and stamps (the bittern archive, from RP-177a). Round 25 (lane B, P5), VERDICT-24 rule 3: control with the test seam STORE_TEST_RULINGS_WALK_STEPS=4: a turn of 8 tool rows after page 4; each Stop walks 4 steps back and keeps its place, a later turn's walk meets the earlier walk's tip and goes on from there, so the walk finishes within a bounded number of turns; no page is carried again on the way, and the reader reads filed at the end.",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "rulings_pages": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the bittern archive on the cold tier"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r25b-1",
+       "parentUuid": null
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r25b-2",
+       "parentUuid": "r25b-1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:03:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   }
+  },
+  {
+   "name": "C2 PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# BITTERN — archive work\n## Resume here (≤5 lines)\nStep 1: `make bittern` — for \"run the bittern sweep\"\n## User constraints\n- U-1: \"keep the bittern archive on the cold tier\" — scope bittern; user, 11111111\n- U-2: \"never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 02 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-3: \"never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 03 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-4: \"never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 04 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-5: \"never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 05 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-6: \"never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 06 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-7: \"never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 07 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-8: \"never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 08 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-9: \"never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 09 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-10: \"never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 10 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-11: \"never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 11 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-12: \"never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 12 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-13: \"never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 13 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-14: \"never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 14 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-15: \"never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 15 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-16: \"never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 16 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-17: \"never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 17 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-18: \"never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 18 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-19: \"never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 19 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-20: \"never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 20 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-21: \"never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 21 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-22: \"never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 22 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-23: \"never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 23 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-24: \"never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 24 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-25: \"never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 25 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-26: \"never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 26 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-27: \"never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 27 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-28: \"never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 28 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-29: \"never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 29 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-30: \"never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 30 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-31: \"never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 31 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-32: \"never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 32 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-33: \"never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 33 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-34: \"never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 34 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-35: \"never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 35 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-36: \"never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 36 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-37: \"never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 37 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-38: \"never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 38 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-39: \"never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 39 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-40: \"never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 40 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-41: \"never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 41 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-42: \"never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 42 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-43: \"never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 43 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-44: \"never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 44 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-45: \"never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 45 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-46: \"never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 46 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-47: \"never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 47 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-48: \"never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 48 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-49: \"never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 49 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n- U-50: \"never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe restore notes and the avocet checksum table in the folders they use today so whoever is on call next can open each one without asking around never purge bittern archive shelf 50 before the yearly review closes, and keep the egret index, the snipe\" — scope bittern; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE2⟫"
+   },
+   "now": "2026-10-21T09:05:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C2 boundary and summary rows",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:06:00+03:00",
+        "uuid": "b-c2",
+        "trigger": "manual"
+       }
+      },
+      {
+       "type": "user",
+       "uuid": "c2-sum",
+       "isCompactSummary": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued."
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:07:00+03:00",
+       "parentUuid": "b-c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:08:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P1": "json:hookSpecificOutput.additionalContext",
+    "G1": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:09:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P2": "json:hookSpecificOutput.additionalContext",
+    "G2": "re:page 2 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "C2P3": "json:hookSpecificOutput.additionalContext",
+    "G3": "re:page 3 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "C2 start pages in the transcript",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$C2P1"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "r25b-5",
+       "parentUuid": "c2-sum"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$C2P2"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "r25b-6",
+       "parentUuid": "r25b-5"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$C2P3"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "r25b-7",
+       "parentUuid": "r25b-6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 turn ends",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:14:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the prompt carries page 4",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "what now?"
+   },
+   "now": "2026-10-21T09:15:00+03:00",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 4 of 4 "
+    ]
+   },
+   "capture": {
+    "CP1": "json:hookSpecificOutput.additionalContext"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what now?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "r25b-8",
+       "parentUuid": "r25b-7"
+      },
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$CP1"
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "r25b-9",
+       "parentUuid": "r25b-8"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r25b0",
+          "name": "Bash",
+          "input": {
+           "command": "ls shelf-0"
+          }
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:10+03:00",
+       "uuid": "r25b-t0",
+       "parentUuid": "r25b-9"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r25b0",
+          "content": "shelf 1 listed"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:11+03:00",
+       "uuid": "r25b-t1",
+       "parentUuid": "r25b-t0"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r25b2",
+          "name": "Bash",
+          "input": {
+           "command": "ls shelf-2"
+          }
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:12+03:00",
+       "uuid": "r25b-t2",
+       "parentUuid": "r25b-t1"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r25b2",
+          "content": "shelf 3 listed"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:13+03:00",
+       "uuid": "r25b-t3",
+       "parentUuid": "r25b-t2"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r25b4",
+          "name": "Bash",
+          "input": {
+           "command": "ls shelf-4"
+          }
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:14+03:00",
+       "uuid": "r25b-t4",
+       "parentUuid": "r25b-t3"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r25b4",
+          "content": "shelf 5 listed"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:15+03:00",
+       "uuid": "r25b-t5",
+       "parentUuid": "r25b-t4"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_r25b6",
+          "name": "Bash",
+          "input": {
+           "command": "ls shelf-6"
+          }
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:16+03:00",
+       "uuid": "r25b-t6",
+       "parentUuid": "r25b-t5"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r25b6",
+          "content": "shelf 7 listed"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:17+03:00",
+       "uuid": "r25b-t7",
+       "parentUuid": "r25b-t6"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "r25b-10",
+       "parentUuid": "r25b-t7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "its turn ends: the walk stops after 4 steps, its place kept",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:19:00+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "prompt 1 carries no page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on 0"
+   },
+   "now": "2026-10-21T09:20:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page [0-9] of 4"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on 0"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:10+03:00",
+       "uuid": "r25b-p0",
+       "parentUuid": "r25b-10"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:20+03:00",
+       "uuid": "r25b-q0",
+       "parentUuid": "r25b-p0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn 1 ends: the walk goes on from its place",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:20:30+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "prompt 2 carries no page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on 1"
+   },
+   "now": "2026-10-21T09:21:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page [0-9] of 4"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on 1"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:10+03:00",
+       "uuid": "r25b-p1",
+       "parentUuid": "r25b-q0"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:20+03:00",
+       "uuid": "r25b-q1",
+       "parentUuid": "r25b-p1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn 2 ends: the walk goes on from its place",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:21:30+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "prompt 3 carries no page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on 2"
+   },
+   "now": "2026-10-21T09:22:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page [0-9] of 4"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on 2"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:10+03:00",
+       "uuid": "r25b-p2",
+       "parentUuid": "r25b-q1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:20+03:00",
+       "uuid": "r25b-q2",
+       "parentUuid": "r25b-p2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn 3 ends: the walk goes on from its place",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:22:30+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "prompt 4 carries no page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on 3"
+   },
+   "now": "2026-10-21T09:23:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page [0-9] of 4"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on 3"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:10+03:00",
+       "uuid": "r25b-p3",
+       "parentUuid": "r25b-q2"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:20+03:00",
+       "uuid": "r25b-q3",
+       "parentUuid": "r25b-p3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn 4 ends: the walk goes on from its place",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:23:30+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "prompt 5 carries no page",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on 4"
+   },
+   "now": "2026-10-21T09:24:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "page [0-9] of 4"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on 4"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:24:10+03:00",
+       "uuid": "r25b-p4",
+       "parentUuid": "r25b-q3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:24:20+03:00",
+       "uuid": "r25b-q4",
+       "parentUuid": "r25b-p4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn 5 ends: the walk goes on from its place",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:24:30+03:00",
+   "expect": {
+    "exit": 0
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  },
+  {
+   "name": "the reader: the walk finished, every page on the branch",
+   "argv": [
+    "rulings",
+    "filed",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--delivered"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^filed$"
+    ]
+   },
+   "env": {
+    "STORE_TEST_RULINGS_WALK_STEPS": "4"
+   }
+  }
+ ]
+}

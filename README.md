@@ -57,7 +57,7 @@ flowchart LR
     direction TB
     P0["Turns 1-40<br/>compacted at a clean<br/>turn end, on large windows"]
     P1["Summary 1 in handoff form<br/>U-1 (your constraint)<br/>never touch prod<br/>D-1 (decision)<br/>keep the v2 API<br/>Step 1: the next command"]
-    P2["Summary 2<br/>told to copy U-, D-, X-<br/>lines unchanged"]
+    P2["Summary 2<br/>told to copy U-, D-, X-<br/>lines unchanged<br/>(rulings_pages off)"]
     C1[("Saved copy 1<br/>read-only")]
     C2[("Saved copy 2<br/>a dropped ledger line<br/>carried back from copy 1")]
     R["Resume block<br/>Resumed · step 1<br/>fresh git and job facts"]
@@ -79,7 +79,7 @@ flowchart LR
   end
 ```
 
-*Illustrative, not measured; turn numbers illustrative. Without the plugin each summary is written from the one before it; with it, `U-`/`D-`/`X-` ledger lines are told to carry unchanged and every summary is saved read-only, with dropped lines carried back into the saved copy. The live conversation still holds only what the summarizer wrote. More in [Compared with Claude Code alone](docs/comparison.md#why-context-fades-over-repeated-compactions).*
+*Illustrative, not measured; turn numbers illustrative. Without the plugin each summary is written from the one before it; with it, `U-`/`D-`/`X-` ledger lines are told to carry unchanged (with the experimental `rulings_pages` setting off; with it on, see [Limits](docs/limitations.md#rulings-pages-experimental)) and every summary is saved read-only, with dropped lines carried back into the saved copy. The live conversation still holds only what the summarizer wrote. More in [Compared with Claude Code alone](docs/comparison.md#why-context-fades-over-repeated-compactions).*
 
 **Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); results will be published there.
 
@@ -91,7 +91,7 @@ flowchart LR
 - **Compaction at a clean turn end** once the context passes `compact_target_tokens`, with one note past `compact_soft_max_tokens` (600K) asking the model to reach a stopping point (large windows). [How it works](docs/how-it-works.md)
 - **A read-only copy of every summary**, with session, branch, commit, trigger and verdict. [Files and storage](docs/files-and-storage.md)
 - **A verdict for every compaction** (`ok`, `truncated`, `unshaped`, …); two bad ones in a row pause the plugin's own automation. [How it works](docs/how-it-works.md)
-- **A ledger that carries by id:** `U-` constraints in your words, `D-` decisions and `X-` rejected options, which every summary is told to copy unchanged; a dropped line is carried back into the saved copy. [Usage](docs/usage.md)
+- **A ledger that carries by id:** `U-` constraints in your words, `D-` decisions and `X-` rejected options, which every summary is told to copy unchanged (with the experimental `rulings_pages` setting off; with it on, see [Limits](docs/limitations.md#rulings-pages-experimental)); a dropped line is carried back into the saved copy. [Usage](docs/usage.md)
 - **A resume block** with the copy's path, fresh git and background-job facts, and a question you had not answered. [Handoffs and resume](docs/handoffs-and-resume.md)
 - **Handoff turns** before a planned compaction and before the last one of a run that stops (cap reached or auto-continue off; that last one not yet run live). [Handoffs and resume](docs/handoffs-and-resume.md)
 - **Six skills:** `/afk-compact:handoff`, `:resume`, `:status`, `:settings`, `:report` and `:prune`. [Usage](docs/usage.md)

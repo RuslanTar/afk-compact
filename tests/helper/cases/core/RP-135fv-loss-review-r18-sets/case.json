@@ -1,6 +1,6 @@
 {
  "id": "RP-135fv",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's o30-copy-ffobj case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). another session row inside a ffobj copy",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's o30-copy-ffobj case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). another session row inside a ffobj copy Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -224,6 +224,151 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:40:00+03:00",
+       "uuid": "u-0001",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the alder volume"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:41:00+03:00",
+       "uuid": "a-0002",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:45:00+03:00",
+       "uuid": "u-0003",
+       "message": {
+        "role": "user",
+        "content": "write the finch reports in plain text"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:46:00+03:00",
+       "uuid": "a-0004",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:50:00+03:00",
+       "uuid": "u-0005",
+       "message": {
+        "role": "user",
+        "content": "cap the heron archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:51:00+03:00",
+       "uuid": "a-0006",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:55:00+03:00",
+       "uuid": "u-0007",
+       "message": {
+        "role": "user",
+        "content": "never delete the vole snapshots"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T09:56:00+03:00",
+       "uuid": "a-0008",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:20:00+03:00",
+       "uuid": "u-0009",
+       "message": {
+        "role": "user",
+        "content": "never purge the stoat archive"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6a6a6a6a-7b7b-4c8c-9d9d-aeaebfbfc0c0",
+       "timestamp": "2026-10-21T10:20:30+03:00",
+       "uuid": "a-0010",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -262,7 +407,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"never purge the stoat archive\" · said 2026\\-10\\-21 10:20 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"never purge the stoat archive\" — user, 11111111 2026\\-10\\-21 10:20 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the finch reports in plain text\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -306,7 +451,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

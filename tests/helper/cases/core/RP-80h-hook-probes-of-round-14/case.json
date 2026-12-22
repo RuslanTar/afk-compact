@@ -1,6 +1,6 @@
 {
  "id": "RP-80h",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at 6d45cf62, R14L-01): reviewer vf14 psid: the same inside parent P's run; a psid fork of P compacts",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): VERDICT-14's hook probe vf14 fask and the round-14 loses-a-ruling reviewer's vf14 forms, through the hooks. Another session's row is never this session's turn, whatever its type: its assistant ask holds no question and ends the turn, so the owner's yes after it shows question not checked and stays counted (the 0.1.18 compaction words), after this session's rows, inside a parent's run, and in every copy model of a fork of that parent. Gate (fails at 6d45cf62, R14L-01): reviewer vf14 psid: the same inside parent P's run; a psid fork of P compacts Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -141,6 +141,110 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15a-1",
+       "message": {
+        "role": "user",
+        "content": "keep the heron archive under 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r15a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the ibis queue at 12 items"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r15a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5c5c5c5c-1d1d-4e2e-8f3f-4a4a5b5b6c6c",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r15a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I purge the heron archive every night from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r15a-6",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r15a-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -152,6 +256,110 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15a-1",
+       "message": {
+        "role": "user",
+        "content": "keep the heron archive under 40 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r15a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the ibis queue at 12 items"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r15a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5c5c5c5c-1d1d-4e2e-8f3f-4a4a5b5b6c6c",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a-r15a-5",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I purge the heron archive every night from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r15a-6",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r15a-7",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5f5f5f5f-6a6a-4b7b-8c8c-9d9dae0eaf1f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -417,7 +625,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

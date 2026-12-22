@@ -1,6 +1,6 @@
 {
  "id": "RL-83q",
- "note": "Invented wording. Round 14 self-attack set 2 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too; held at 81d923f5): C3 psid: another session's numbered guillemet retype of a new value inside the parent's run",
+ "note": "Invented wording. Round 14 self-attack set 2 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too; held at 81d923f5): C3 psid: another session's numbered guillemet retype of a new value inside the parent's run Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -214,6 +214,67 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T10:01:00+03:00",
        "uuid": "a-b12-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "keep the skua archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7f7f-4a8a-8b9b-0c0c1d1d2e2e",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "1. «keep the skua archive at 7 GB»"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-b12-4",
        "message": {
         "role": "assistant",
         "content": [

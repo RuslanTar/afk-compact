@@ -1,6 +1,6 @@
 {
  "id": "RL-92s",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 2 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 2's C219 case, count 2. Gate (fails at 6d45cf62): psid gpret form with GS 3 GB; PS 6 GB between GS rows; this session types 6 GB again at 10:00 and files it Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 2 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 2's C219 case, count 2. Gate (fails at 6d45cf62): psid gpret form with GS 3 GB; PS 6 GB between GS rows; this session types 6 GB again at 10:00 and files it Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -282,6 +282,171 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "cap the grouse cache at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "cap the grouse cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "t-15",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "cap the grouse cache at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "cap the grouse cache at 6 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "t-15",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -365,7 +530,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

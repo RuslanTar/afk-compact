@@ -1,6 +1,6 @@
 {
  "id": "RP-82t",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Gate (fails at 6d45cf62, RDC14-01): reviewer gpret-psid, SessionStart first",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Gate (fails at 6d45cf62, RDC14-01): reviewer gpret-psid, SessionStart first Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -70,6 +70,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -81,6 +114,39 @@
     },
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a.jsonl",
      "rows": [
       {
        "type": "user",
@@ -223,6 +289,96 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6e6e6e6e-5656-4767-8989-ababababcdcd.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-r15b-101",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-r15b-102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-r15b-103",
+       "message": {
+        "role": "user",
+        "content": "never prune the gannet tapes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-r15b-104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "h-r15b-105",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:07:00+03:00",
+       "uuid": "a-r15b-106",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -234,6 +390,227 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-r15b-101",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-r15b-102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-r15b-103",
+       "message": {
+        "role": "user",
+        "content": "never prune the gannet tapes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-r15b-104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "h-r15b-105",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:07:00+03:00",
+       "uuid": "a-r15b-106",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-r15b-101",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-r15b-102",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "u-r15b-103",
+       "message": {
+        "role": "user",
+        "content": "never prune the gannet tapes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6e6e6e6e-5656-4767-8989-ababababcdcd",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-r15b-104",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "2a2a2a2a-3b3b-4c4c-8d5d-6e6e7f7f8a8a",
+       "timestamp": "2026-10-21T08:06:00+03:00",
+       "uuid": "h-r15b-105",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6e6e6e6e-5656-4767-8989-ababababcdcd.jsonl",
      "rows": [
       {
        "type": "user",
@@ -510,7 +887,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

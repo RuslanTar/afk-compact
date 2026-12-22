@@ -1,6 +1,6 @@
 {
  "id": "RP-61a",
- "note": "Round 12 (RDC11-04, the root's ruling): a main summary the PostCompact check noted is one document whether its stash is pending or the classic copy a Stop saves from it holds it, so that copy leaves the count fresh; any other saved document still makes it stale. classic path: the copy a Stop saves from the stash the check read leaves the count fresh (filed)",
+ "note": "Round 12 (RDC11-04, the root's ruling): a main summary the PostCompact check noted is one document whether its stash is pending or the classic copy a Stop saves from it holds it, so that copy leaves the count fresh; any other saved document still makes it stale. classic path: the copy a Stop saves from the stash the check read leaves the count fresh (filed) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -308,6 +308,22 @@
    "now": "2026-10-21T09:33:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "after the Stop that saved the classic copy: the mod's reader reads the count",
    "argv": [
     "rulings",
@@ -317,7 +333,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

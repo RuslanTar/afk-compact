@@ -1,6 +1,6 @@
 {
  "id": "RP-131am",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Gate (fails at 71bbfb52, R18L-03): vf18 frk.rej.ffobj, SessionStart before PostCompact at the child's C2",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Gate (fails at 71bbfb52, R18L-03): vf18 frk.rej.ffobj, SessionStart before PostCompact at the child's C2 Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -41,6 +41,67 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r19a-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r19a-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r19a-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r19a-4"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c.jsonl",
      "rows": [
       {
        "type": "user",
@@ -184,6 +245,36 @@
        "uuid": "u-r19a-906"
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "s-r19a-905"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N1 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N1⟫\n"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-r19a-906"
+      }
+     ]
     }
    ]
   },
@@ -213,6 +304,22 @@
    "now": "2026-10-21T09:10:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c/rulings",
+    "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+    "$TMP/p.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for C1 7d7d7d7d",
    "argv": [
     "rulings",
@@ -222,7 +329,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/p.jsonl"
+    "$TMP/p.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
@@ -258,6 +366,67 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trimming the tern shards."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_r19rej01",
+          "name": "Bash",
+          "input": {
+           "command": "make tern-trim"
+          }
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "a-r19a-201"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r19rej01",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.",
+          "is_error": true
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use",
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "u-r19a-202"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Stopped."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "a-r19a-203"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c.jsonl",
      "rows": [
       {
        "type": "assistant",
@@ -502,6 +671,148 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 9 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r19a-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r19a-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the tern shards at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r19a-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r19a-4"
+      },
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "compactMetadata": {
+        "trigger": "auto",
+        "preTokens": 52000
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "s-r19a-905"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued from a previous conversation.\n⟪$BRAND v1 n=$N1 s=main⟫\n# TE-1 — tern work\n## Resume here (≤5 lines)\nStep 1: `make tern` — for \"run the tern batch\"\n## User constraints\n- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:00 +0300\n- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Live state\nnone beyond git (not checked)\n## Next steps\n1. `make tern` — done when the batch ends · todo\n⟪/$BRAND n=$N1⟫\n"
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "u-r19a-906"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trimming the tern shards."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_r19rej01",
+          "name": "Bash",
+          "input": {
+           "command": "make tern-trim"
+          }
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "a-r19a-201"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_r19rej01",
+          "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.",
+          "is_error": true
+         }
+        ]
+       },
+       "toolUseResult": "User rejected tool use",
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "u-r19a-202"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Stopped."
+         }
+        ]
+       },
+       "sessionId": "7d7d7d7d-3c3c-4e4e-8f8f-1a1a2b2b3c3c",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "a-r19a-203"
+      }
+     ]
     }
    ]
   },
@@ -727,7 +1038,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

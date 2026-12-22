@@ -1,6 +1,6 @@
 {
  "id": "RP-121r",
- "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 3, P2; RDC17-02): when SessionStart runs before PostCompact, a compaction's start page states no row out of force on a window outcome an input typed since the last check can change: PreCompact's quote check reads the owner's inputs up to the compaction, and when it does not finish in time the page's header says that a row it names as retired, replaced or not in force may be back in force. So after C1 a retype of the replaced ruling, a new order, or any input after a successor whose window is still open keeps the 7 GB ruling on the C2 start page in both hook orders. Gate (fails at 92e5f360, RDC17-02): vf17 rdcn.none SessionStart first, PreCompact's window check out of time: the header says a row named as not in force may be back in force",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 3, P2; RDC17-02): when SessionStart runs before PostCompact, a compaction's start page states no row out of force on a window outcome an input typed since the last check can change: PreCompact's quote check reads the owner's inputs up to the compaction, and when it does not finish in time the page's header says that a row it names as retired, replaced or not in force may be back in force. So after C1 a retype of the replaced ruling, a new order, or any input after a successor whose window is still open keeps the 7 GB ruling on the C2 start page in both hook orders. Gate (fails at 92e5f360, RDC17-02): vf17 rdcn.none SessionStart first, PreCompact's window check out of time: the header says a row named as not in force may be back in force Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 22 (VERDICT-21 rule 1, P5): this window's page 1 ran before its PostCompact, so a fresh page 1 is owed to the next prompt, and the reader and PreCompact that come before any prompt read the pages as still owed: the mod's reader says `undelivered owed` and the compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -204,7 +204,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0
@@ -368,6 +369,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID comp-c02",
    "argv": [
     "rulings",
@@ -377,12 +394,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^filed$"
+     "^undelivered owed$"
     ]
    }
   },

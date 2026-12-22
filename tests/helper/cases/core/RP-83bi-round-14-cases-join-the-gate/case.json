@@ -1,6 +1,6 @@
 {
  "id": "RP-83bi",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R340 case, count 2. Gate (fails at 6d45cf62): A13: this session first rows carry the id with a \\u escape; then another session row after them, filed as successor of an own ruling. Want: marked, replaces nothing",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R340 case, count 2. Gate (fails at 6d45cf62): A13: this session first rows carry the id with a \\u escape; then another session row after them, filed as successor of an own ruling. Want: marked, replaces nothing Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks; unfiled 3; count unfiled 3.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -28,6 +28,10 @@
     {
      "write": "$TMP/t.jsonl",
      "content": "{\"type\":\"user\",\"sessionId\":\"\\u0031111111-2222-4333-8444-555555555555\",\"timestamp\":\"2026-10-21T09:30:00+03:00\",\"uuid\":\"u-1\",\"message\":{\"role\":\"user\",\"content\":\"write the tern notes in short lines\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"\\u0031111111-2222-4333-8444-555555555555\",\"timestamp\":\"2026-10-21T09:31:00+03:00\",\"uuid\":\"a-2\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:40:00+03:00\",\"uuid\":\"u-1\",\"message\":{\"role\":\"user\",\"content\":\"keep 30 GB free on the juniper volume\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:41:00+03:00\",\"uuid\":\"a-2\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:45:00+03:00\",\"uuid\":\"u-3\",\"message\":{\"role\":\"user\",\"content\":\"write the bramble notes in short lines\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:46:00+03:00\",\"uuid\":\"a-4\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:50:00+03:00\",\"uuid\":\"u-5\",\"message\":{\"role\":\"user\",\"content\":\"cap the osprey mirror at 6 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:51:00+03:00\",\"uuid\":\"a-6\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:55:00+03:00\",\"uuid\":\"u-7\",\"message\":{\"role\":\"user\",\"content\":\"never purge the marten logs\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T09:56:00+03:00\",\"uuid\":\"a-8\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T10:00:00+03:00\",\"uuid\":\"u-3\",\"message\":{\"role\":\"user\",\"content\":\"keep the plover dumps under 8 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"$SID\",\"timestamp\":\"2026-10-21T10:01:00+03:00\",\"uuid\":\"a-4\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n{\"type\":\"user\",\"sessionId\":\"d4d4d4d4-1111-4222-8333-444444444444\",\"timestamp\":\"2026-10-21T10:05:00+03:00\",\"uuid\":\"u-5\",\"message\":{\"role\":\"user\",\"content\":\"keep the plover dumps under 80 GB\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"d4d4d4d4-1111-4222-8333-444444444444\",\"timestamp\":\"2026-10-21T10:06:00+03:00\",\"uuid\":\"a-6\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n"
+    },
+    {
+     "write": "$TMP/1111111-2222-4333-8444-555555555555.jsonl",
+     "content": "{\"type\":\"user\",\"sessionId\":\"\\u0031111111-2222-4333-8444-555555555555\",\"timestamp\":\"2026-10-21T09:30:00+03:00\",\"uuid\":\"u-1\",\"message\":{\"role\":\"user\",\"content\":\"write the tern notes in short lines\"},\"origin\":{\"kind\":\"human\"}}\n{\"type\":\"assistant\",\"sessionId\":\"\\u0031111111-2222-4333-8444-555555555555\",\"timestamp\":\"2026-10-21T09:31:00+03:00\",\"uuid\":\"a-2\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Ok.\"}]}}\n"
     }
    ]
   },
@@ -64,12 +68,14 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-6: \"keep the plover dumps under 80 GB\" · said 2026\\-10\\-21 10:05 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the plover dumps under 80 GB\" — user, 11111111 2026\\-10\\-21 10:05 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the plover dumps under 8 GB\" · said 2026\\-10\\-21 10:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(80 GB\\) · U\\-5 \\(8 GB\\): plover, dumps$"
     ]
@@ -97,7 +103,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 2
+       "unfiled": 3
       }
      }
     ]
@@ -113,12 +119,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 2$"
+     "^unfiled 3$"
     ]
    }
   },

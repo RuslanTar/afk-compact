@@ -1,6 +1,6 @@
 {
  "id": "RL-11 (round 4, P1-P5: one owner-checked reading of a ruling)",
- "note": "Invented rulings. (P2) An owner-checked row leaves force in one way only: a later owner-checked successor, not an approval, on its subject (shared subject words and, for values, a unit), named by a Superseded pair, a `superseded by` line or a D- row because of it; status words, quotes of other owner words, unrelated, self, approval, older and other-unit successors, a D- row backed by the old row and a range with any failing pair leave it in force with `model says …`. (P1) A form (ask, approval), a section (Approvals), a prefix (D- with an owner claim) or a later filing never changes its tier, words, values or state; a later filing worded otherwise is a revision note; a [from]-tagged line of this session's own typing is this session's row; an unchecked question neither sets a value nor makes a limit, and a checked one gives a choice number its option's value. (5) Approval wordings stay approvals with an incidental only, stop, over or a value of a thing. (7, P5) Every owner claim, in any form, is indexed. (8) The pinned owner time decides order, the reinstated-value test and retired-line times, and an owner restatement after the successor keeps the row. (R3L-14) Pairs only between owner-checked rows. (Self-attack) A successor is a ruling by its own checked words (no question back, refusal, past mention, condition or narrowing) and shares two subject words; an owner question back and courtesy words are no ruling. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so the wordings with a named object, a place, a condition or a permission (`lgtm, tag the kiln release`, `you can force-push … whenever you need`, `standing: …`) now read as rulings.",
+ "note": "Invented rulings. (P2) An owner-checked row leaves force in one way only: a later owner-checked successor, not an approval, on its subject (shared subject words and, for values, a unit), named by a Superseded pair, a `superseded by` line or a D- row because of it; status words, quotes of other owner words, unrelated, self, approval, older and other-unit successors, a D- row backed by the old row and a range with any failing pair leave it in force with `model says …`. (P1) A form (ask, approval), a section (Approvals), a prefix (D- with an owner claim) or a later filing never changes its tier, words, values or state; a later filing worded otherwise is a revision note; a [from]-tagged line of this session's own typing is this session's row; an unchecked question neither sets a value nor makes a limit, and a checked one gives a choice number its option's value. (5) Approval wordings stay approvals with an incidental only, stop, over or a value of a thing. (7, P5) Every owner claim, in any form, is indexed. (8) The pinned owner time decides order, the reinstated-value test and retired-line times, and an owner restatement after the successor keeps the row. (R3L-14) Pairs only between owner-checked rows. (Self-attack) A successor is a ruling by its own checked words (no question back, refusal, past mention, condition or narrowing) and shares two subject words; an owner question back and courtesy words are no ruling. Verdict 6 rule 3 (P2 default deny): an approval is a listed one-time form, whole, so the wordings with a named object, a place, a condition or a permission (`lgtm, tag the kiln release`, `you can force-push … whenever you need`, `standing: …`) now read as rulings. Round 23 (VERDICT-22 rule 1, P1, P2, P5; R22RV-01): no reading of a question in an owner-checked row's words ends it: such a row is a ruling in force, shown in full (with the code note `typed as a question` when the owner's typed unit holds a question mark, read at the check), so it covers its own typing; it still replaces nothing.",
  "steps": [
   {
    "name": "P2: an owner-checked row leaves force only by a later owner-checked successor on its subject; status words, other owner words, unrelated, self, approval, older, other-unit successors and a failing range leave it in force",
@@ -283,8 +283,9 @@
      },
      {
       "id": "U-33",
-      "state": "closed",
-      "oc": null
+      "state": "active",
+      "oc": null,
+      "msaid": "closed"
      },
      {
       "id": "U-34",
@@ -1111,7 +1112,7 @@
      },
      {
       "id": "U-111",
-      "ruling": false
+      "ruling": true
      }
     ]
    }
@@ -1265,7 +1266,7 @@
      {
       "id": "U-204",
       "oc": 1,
-      "ruling": false
+      "ruling": true
      },
      {
       "id": "U-205",

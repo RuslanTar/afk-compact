@@ -1,6 +1,6 @@
 {
  "id": "RL-93o",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E315 case, count 2. Gate (fails at 6d45cf62): psid: PS's standing ask, an XS row, the PS owner 👍, an XS row: 👍 marked, counted Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E315 case, count 2. Gate (fails at 6d45cf62): psid: PS's standing ask, an XS row, the PS owner 👍, an XS row: 👍 marked, counted Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-6 another session's line; unfiled 4; count unfiled 4.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -292,9 +292,9 @@
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-5: \"never compress the egret logs\" · said 2026\\-10\\-21 07:50$",
+     "^\\- U\\-5: \"never compress the egret logs\" — user, 11111111 2026\\-10\\-21 07:50 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-6: \"👍\" \\(answer to \"Should I trim the stork shards every week from now on\\?\"\\) · said 2026\\-10\\-21 07:53 · may be pasted or taken back; unverified$"
+     "^\\- U\\-6: \"👍\" \\(answer to \"Should I trim the stork shards every week from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 07:53 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },
@@ -320,7 +320,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 3
+       "unfiled": 4
       }
      }
     ]
@@ -336,12 +336,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 3$"
+     "^unfiled 4$"
     ]
    }
   },

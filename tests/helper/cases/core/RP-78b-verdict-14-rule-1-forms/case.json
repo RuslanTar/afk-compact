@@ -1,6 +1,6 @@
 {
  "id": "RP-78b",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): another session's row is never this session's turn, whatever its type, by the same sessionId-and-position test that marks its typed rows; such an assistant row holds no question and opens no ask window, a dialog it opens is no question, and it ends the turn, so the owner's answer after it shows question not checked and stays counted. the round-14 loses-a-ruling reviewer's R102 case, count 1. Gate (fails at 6d45cf62): psid fork: the parent ask, then another session assistant ask inside the parent run, then the parent owner yes; filed as the answer to the other session ask. Want: not checked, counted",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 1, P1, P4): another session's row is never this session's turn, whatever its type, by the same sessionId-and-position test that marks its typed rows; such an assistant row holds no question and opens no ask window, a dialog it opens is no question, and it ends the turn, so the owner's answer after it shows question not checked and stays counted. the round-14 loses-a-ruling reviewer's R102 case, count 1. Gate (fails at 6d45cf62): psid fork: the parent ask, then another session assistant ask inside the parent run, then the parent owner yes; filed as the answer to the other session ask. Want: not checked, counted Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -199,6 +199,69 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "a-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the plover dumps under 8 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "d4d4d4d4-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I purge the plover dumps every day from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -281,7 +344,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

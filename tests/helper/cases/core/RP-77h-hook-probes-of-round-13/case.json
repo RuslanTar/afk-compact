@@ -1,6 +1,6 @@
 {
  "id": "RP-77h",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): vf13 nest: the same with a compaction in F (F's page and G's)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): vf13 nest: the same with a compaction in F (F's page and G's) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: unfiled 7; U-3 another session's line; U-2 another session's line; U-1 another session's line; count unfiled 6; count unfiled 7.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -380,7 +380,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 4
+       "unfiled": 6
       }
      }
     ]
@@ -439,9 +439,9 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the wren digest at 20 pages\" · said 2026-10-21 09:12 · owner's next message may take this back; unverified · may be pasted or taken back; unverified · model says: user, 8c8c8c8c 2026-10-21 09:12 +0300; unverified\n",
-     "- U-2: \"cap the wren digest at 12 pages\" · said 2026-10-21 09:02 · model says: user, 8c8c8c8c 2026-10-21 09:02 +0300 / superseded by U-3; unverified\n",
-     "- U-1: \"keep the kestrel exports under 40 GB\" · said 2026-10-21 09:00 · model says: user, 8c8c8c8c 2026-10-21 09:00 +0300; unverified\n",
+     "- U-3: \"cap the wren digest at 20 pages\" — user, 8c8c8c8c 2026-10-21 09:12 +0300 · not checked (another session's line)\n",
+     "- U-2: \"cap the wren digest at 12 pages\" — user, 8c8c8c8c 2026-10-21 09:02 +0300 · not checked (another session's line) · model says: superseded by U-3; unverified\n",
+     "- U-1: \"keep the kestrel exports under 40 GB\" — user, 8c8c8c8c 2026-10-21 09:00 +0300 · not checked (another session's line)\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
     ]
    }
@@ -456,12 +456,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/f.jsonl"
+    "$TMP/f.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 4$"
+     "^unfiled 6$"
     ]
    }
   },
@@ -790,7 +791,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 5
+       "unfiled": 7
       }
      }
     ]
@@ -849,9 +850,9 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-3: \"cap the wren digest at 20 pages\" · said 2026-10-21 09:12 · owner's next message may take this back; unverified · may be pasted or taken back; unverified · model says: user, 8c8c8c8c 2026-10-21 09:12 +0300; unverified\n",
-     "- U-2: \"cap the wren digest at 12 pages\" · said 2026-10-21 09:02 · model says: user, 8c8c8c8c 2026-10-21 09:02 +0300 / superseded by U-3; unverified\n",
-     "- U-1: \"keep the kestrel exports under 40 GB\" · said 2026-10-21 09:00 · model says: user, 8c8c8c8c 2026-10-21 09:00 +0300; unverified\n",
+     "- U-3: \"cap the wren digest at 20 pages\" — user, 8c8c8c8c 2026-10-21 09:12 +0300 · not checked (another session's line)\n",
+     "- U-2: \"cap the wren digest at 12 pages\" — user, 8c8c8c8c 2026-10-21 09:02 +0300 · not checked (another session's line) · model says: superseded by U-3; unverified\n",
+     "- U-1: \"keep the kestrel exports under 40 GB\" — user, 8c8c8c8c 2026-10-21 09:00 +0300 · not checked (another session's line)\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
     ]
    }
@@ -866,12 +867,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 5$"
+     "^unfiled 7$"
     ]
    }
   },

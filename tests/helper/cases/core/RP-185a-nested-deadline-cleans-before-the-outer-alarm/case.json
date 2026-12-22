@@ -1,0 +1,21 @@
+{
+ "id": "RP-185a",
+ "note": "Invented values only. Round 25 (VERDICT-24 must-fix 4, the root's call: the inner deadline's cleanup runs first, then the outer stops synchronously in its own scope; lane A fresh set 2 on that reading): an inner deadline that its own time cut cleans up (this process's temp files a cut write left) before the outer deadline gets its alarm back for the time it has left, or, with none left, stops in its own scope. The cleanup's folder is a seam: the inner's reads one folder, slowly, the outer's another. Gate (fails at 73e279540 and at 180f65d39: the outer's alarm, armed again before the cleanup, rang inside it; the cleanup's eval swallowed it, so the files stayed and the outer's code ran on after the inner returned, its alarm gone): `slow`, 10 reps. Control: `quick` (a quick cleanup; the outer's code runs on after the inner returns and its own alarm cuts it at its time).",
+ "steps": [
+  {
+   "name": "an inner deadline's cleanup runs whole before the outer's alarm",
+   "exec": [
+    "/usr/bin/perl",
+    "-I$PLUGIN/helper/lib",
+    "$CASE/nested2.pl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^slow: deadline 10, files left 0, ran on 0, cut 10$",
+     "^quick: deadline 10, files left 0, ran on 10, cut 10$"
+    ]
+   }
+  }
+ ]
+}

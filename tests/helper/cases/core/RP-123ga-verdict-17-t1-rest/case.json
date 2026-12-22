@@ -1,6 +1,6 @@
 {
  "id": "RP-123ga",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. VERDICT-17's X-m06-ownside-i11-succwords case, count 0. Gate (fails at 92e5f360): successor U-5, context m06-ownside, input i11-succwords",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. VERDICT-17's X-m06-ownside-i11-succwords case, count 0. Gate (fails at 92e5f360): successor U-5, context m06-ownside, input i11-succwords Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -263,7 +263,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:01 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:00 · typed again 2026\\-10\\-21 10:01 after a reply · owner's next message may take this back; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -325,6 +325,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -334,7 +350,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

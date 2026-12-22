@@ -1,6 +1,6 @@
 {
  "id": "RL-86f",
- "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. C6 escaped own ids: a third session's 7 GB between this session's own rows, filed as the successor of the parent's copied 3 GB (psid before)",
+ "note": "Invented wording. Round 14 lane B self-attack set 2 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. C6 escaped own ids: a third session's 7 GB between this session's own rows, filed as the successor of the parent's copied 3 GB (psid before) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -60,8 +60,8 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-5: \"keep the auk ledger at 3 GB\" · said 2026-10-21 09:00(?![^\\n]*may be pasted or taken back; unverified)",
-     "^- U\\-6: \"keep the auk ledger at 7 GB\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-5: \"keep the auk ledger at 3 GB\" — user, 11111111 2026\\-10\\-21 09:00 \\+0300 · not checked \\(another session's line\\) · model says: superseded by U\\-6; unverified$",
+     "^\\- U\\-6: \"keep the auk ledger at 7 GB\" — user, 11111111 2026\\-10\\-21 10:05 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-5\\b"

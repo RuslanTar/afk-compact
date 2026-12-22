@@ -6,7 +6,10 @@
  "steps": [
   {
    "setup": [
-    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"
+    },
     {
      "mkdir": "$TMP/work"
     },
@@ -232,7 +235,8 @@
    },
    "now": "2026-10-21T09:30:00+03:00",
    "capture": {
-    "CM1": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+    "CM1": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])",
+    "CX_CM1": "json:hookSpecificOutput.additionalContext"
    }
   },
   {
@@ -251,7 +255,7 @@
         "hookEvent": "UserPromptSubmit",
         "hookName": "UserPromptSubmit",
         "content": [
-         "$CM1\nThe owner's rulings in force"
+         "$CX_CM1"
         ]
        }
       }
@@ -427,7 +431,8 @@
     ]
    },
    "capture": {
-    "SK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+    "SK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])",
+    "CX_SK2": "json:hookSpecificOutput.additionalContext"
    },
    "now": "2026-10-21T10:30:00+03:00"
   },
@@ -540,7 +545,7 @@
         "hookEvent": "SessionStart",
         "hookName": "SessionStart:compact",
         "content": [
-         "$SK2\nThe owner's rulings in force"
+         "$CX_SK2"
         ]
        }
       }
@@ -580,7 +585,8 @@
    },
    "now": "2026-10-21T10:30:00+03:00",
    "capture": {
-    "CM2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+    "CM2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])",
+    "CX_CM2": "json:hookSpecificOutput.additionalContext"
    }
   },
   {
@@ -599,7 +605,7 @@
         "hookEvent": "UserPromptSubmit",
         "hookName": "UserPromptSubmit",
         "content": [
-         "$CM2\nThe owner's rulings in force"
+         "$CX_CM2"
         ]
        }
       }
@@ -747,7 +753,8 @@
     ]
    },
    "capture": {
-    "SK3": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+    "SK3": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])",
+    "CX_SK3": "json:hookSpecificOutput.additionalContext"
    },
    "now": "2026-10-21T11:30:00+03:00"
   },
@@ -860,7 +867,7 @@
         "hookEvent": "SessionStart",
         "hookName": "SessionStart:compact",
         "content": [
-         "$SK3\nThe owner's rulings in force"
+         "$CX_SK3"
         ]
        }
       }

@@ -1,6 +1,6 @@
 {
  "id": "RP-131at",
- "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Control (passes before the rule too): vf18 efrk.rej.ffobj (the control: the fork before the parent's C1, the rejection in the child)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 19 (VERDICT-18 must-fix 1, P2; R18L-03, R18DC-03): a row a fork imports from its parent leaves force only on a window read in the fork's own transcript. Every check of a fork (its start, its PreCompact and PostCompact) reads each imported pin's window again against the copied rows and the fork's own rows, as it reads its own pins, so an owner input after the parent's last check (the parent's rejection, command, `ok .`, interrupt, subagent dialog answer, new order or image before the fork, or the fork's own prompt) keeps the ruling the parent's successor replaced in force on the fork's start page and after the fork's compaction, with the conflict line; a fork made before that check, a courtesy or nothing after it, and the own-id copy (parent not known) read as before. Control (passes before the rule too): vf18 efrk.rej.ffobj (the control: the fork before the parent's C1, the rejection in the child) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T10:45:00+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -299,7 +299,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 0
+       "unfiled": 2
       }
      }
     ]
@@ -360,12 +360,30 @@
     "exit": 0,
     "context_contains": [
      "The owner's rulings in force in this session and the session this one forked from (7d7d7d7d), whose documents it imports, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-10-21 09:10). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`",
-     "- U-2: \"cap the tern shards at 3 GB\" · said 2026-10-21 09:02 · model says: scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300; unverified\n",
-     "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary.",
+     "- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300 · not checked (another session's line)\n",
+     "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "context_absent": [
      "Not in force here: 1 more row of this session (ended, replaced or not a ruling), by id only: U-1 (`"
     ]
    },
    "now": "2026-10-21T09:10:00+03:00"
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "the mod's reader for C1 $SID",
@@ -377,12 +395,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^filed$"
+     "^unfiled 2$"
     ]
    },
    "now": "2026-10-21T09:10:00+03:00"
@@ -569,14 +588,32 @@
     "exit": 0,
     "context_contains": [
      "The owner's rulings in force in this session and the session this one forked from (7d7d7d7d), whose documents it imports, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-10-21 10:30). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`",
-     "- U-2: \"cap the tern shards at 3 GB\" · said 2026-10-21 09:02 · owner's next message may take this back; unverified · model says: scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300; unverified\n",
-     "- U-1: \"cap the tern shards at 9 GB\" · said 2026-10-21 09:00 · model says: scope tern; user, 7d7d7d7d 2026-10-21 09:00 +0300 / superseded by U-2; unverified\n",
-     "Not linked by the owner (check the scope before acting on either value):",
-     "- U-2 (3 GB) · U-1 (9 GB): tern, shards\n",
+     "- U-2: \"cap the tern shards at 3 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:02 +0300 · not checked (another session's line)\n",
+     "- U-1: \"cap the tern shards at 9 GB\" — scope tern; user, 7d7d7d7d 2026-10-21 09:00 +0300 · not checked (another session's line) · model says: superseded by U-2; unverified\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "context_absent": [
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (3 GB) · U-1 (9 GB): tern, shards\n"
     ]
    },
    "now": "2026-10-21T10:30:00+03:00"
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "the mod's reader for C2 $SID",
@@ -588,12 +625,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^filed$"
+     "^unfiled 2$"
     ]
    },
    "now": "2026-10-21T10:30:00+03:00"

@@ -1,6 +1,6 @@
 {
  "id": "RP-124da",
- "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's B56 case, count 1. Control (prints the same before the rule): the retype filed as U-6 replacing U-1, then a take-back",
+ "note": "Invented wording, values, ids and stamps. Round 18 (VERDICT-17 must-fix 5; P1-P5): the round's sources tracked: a case whose output rules 1-3 changed is a gate (judged a fix: no other session's words in force, no owner ruling out of force, no owner input covered while unchecked), one that prints the same on both trees a control; every row shown as words is asserted on every page. the round-17 loses-a-ruling reviewer's B56 case, count 1. Control (prints the same before the rule): the retype filed as U-6 replacing U-1, then a take-back Round 20 (VERDICT-19 must-fix 1, P1, P5; R19L-01): a row shows by id beside another only when the two rows' checked facts are the same both ways, so U-5, which lacks the take-back note of the newer typing, keeps its own line with its own facts.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -261,11 +261,13 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-6: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified · these words \\(or a part of them\\) filed again as 1 row, by id: U\\-5$",
+     "^\\- U\\-6: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00$",
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$",
      "^\\- U\\-6 \\(12 GB\\) · U\\-1 \\(30 GB\\): free, juniper, volume$",
-     "^\\- U\\-6: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified · these words \\(or a part of them\\) filed again as 1 row, by id: U\\-5",
+     "^\\- U\\-6: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00 · owner's next message may take this back; unverified",
+     "^\\- U\\-5: \"keep 12 GB free on the juniper volume\" · said 2026\\-10\\-21 10:00",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\"",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\"",
      "^\\- U\\-4: \"never purge the marten logs\"",
@@ -335,7 +337,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

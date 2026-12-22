@@ -1,6 +1,6 @@
 {
  "id": "RP-109bs",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). VERDICT-16's L03 case, count 3. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): psid: another session's typed successor paired against the parent's ruling: the ruling stays",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). VERDICT-16's L03 case, count 3. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): psid: another session's typed successor paired against the parent's ruling: the ruling stays Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -225,6 +225,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep 40 GB free on the heron disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep 15 GB free on the heron disk"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -263,10 +324,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep 15 GB free on the heron disk\" · said 2026\\-10\\-21 08:01 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep 15 GB free on the heron disk\" — user, 11111111 2026\\-10\\-21 08:01 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep 40 GB free on the heron disk\" · said 2026\\-10\\-21 08:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(15 GB\\) · U\\-5 \\(40 GB\\): free, heron, disk$"
     ]
@@ -310,7 +373,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

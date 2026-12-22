@@ -95,7 +95,8 @@
     "model": "claude-opus-4-5"
    },
    "capture": {
-    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN": "json:hookSpecificOutput.additionalContext"
    },
    "expect": {
     "exit": 0,
@@ -190,7 +191,26 @@
    "setup": [
     {
      "write": "$TMP/t.jsonl",
-     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:06:00+03:00\", \"uuid\": \"a-1\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"SessionStart\", \"hookName\": \"SessionStart:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN]\\nThe owner's rulings in force\"]}}\n"
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:06:00+03:00",
+       "uuid": "a-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN"
+        ]
+       }
+      }
+     ]
     }
    ],
    "expect": {
@@ -353,7 +373,8 @@
     ]
    },
    "capture": {
-    "GEN2": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+    "GEN2": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN2": "json:hookSpecificOutput.additionalContext"
    }
   },
   {
@@ -390,7 +411,26 @@
    "setup": [
     {
      "write": "$TMP/t.jsonl",
-     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T14:07:00+03:00\", \"uuid\": \"a-2\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"UserPromptSubmit\", \"hookName\": \"UserPromptSubmit:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN2]\\nThe owner's rulings in force\"]}}\n"
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:42:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"never delete the staging bucket\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:43:00+03:00\", \"uuid\": \"u-3\", \"message\": {\"role\": \"user\", \"content\": \"keep the retry window at 25 min\"}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:44:00+03:00\", \"uuid\": \"u-4\", \"message\": {\"role\": \"user\", \"content\": \"use the blue palette for the charts\"}}\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T14:07:00+03:00",
+       "uuid": "a-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit:compact",
+        "content": [
+         "$CX_GEN2"
+        ]
+       }
+      }
+     ]
     }
    ],
    "expect": {

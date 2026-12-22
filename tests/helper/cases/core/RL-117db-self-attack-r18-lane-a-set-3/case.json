@@ -344,7 +344,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:01 · owner's next message may take this back; unverified$",
+     "^\\- U\\-5: \"cap the osprey mirror at 9 GB\" · said 2026\\-10\\-21 10:00 · typed again 2026\\-10\\-21 10:01 after a reply · owner's next message may take this back; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
@@ -392,7 +392,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

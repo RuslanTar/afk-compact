@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "RP-188",
+  "files": [
+    {
+      "path": "$TMP/pad.jsonl",
+      "bytes": 28800000,
+      "fill": "{\"type\":\"progress\",\"uuid\":\"pd\"}\n"
+    }
+  ]
+}

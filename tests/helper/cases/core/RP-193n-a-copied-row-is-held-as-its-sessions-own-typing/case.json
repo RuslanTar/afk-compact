@@ -1,0 +1,270 @@
+{
+ "id": "RP-193n",
+ "note": "Invented wording, values, ids, nonces and stamps (the egret shelf). Round 26 (P1, P2; VERDICT-25 must-fix 2, R25L-01, R25L-02): a copied row is the owner's typing only when the session it names holds that row as that session's own typing: the row there passes that transcript's own session test (its session id is that session's, or a copy of its own lineage the lineage holds in turn), and its whole input is the copy's, compared as decoded values (the row type, the message, a queued command's attachment); every row form is read, with no token shortcut. Anything else reads as another session's line, not checked, counted, and replaces nothing. Control (passes at 9721f8dce too): ffall, another session's relay, then the owner typed the same words himself: U-2 is his, the pair ends U-1.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c9c31.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c9c1931\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c9c1931 s=main⟫\n# EG-1 — egret work\n## Resume here (≤5 lines)\nStep 1: `make egret` — for \"run the egret sync\"\n## User constraints\n- U-1: \"keep the egret shelf cap at 12 GB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"keep the egret shelf cap at 30 GB\" — user, 11111111 2026-10-21 09:02 +0300\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next egret sync\n⟪/$BRAND n=7c9c1931⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "f-p193-1",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-1"
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "f-p193-2",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-2"
+       }
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "f-p193-3",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-3"
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "f-p193-4",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-4"
+       }
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "f-p193-5",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-5"
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "f-p193-6",
+       "forkedFrom": {
+        "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+        "messageUuid": "p193-6"
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/0f0f0f0f-7777-4888-9999-aaaabbbb1931.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p193-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p193-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1932",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p193-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "p193-4"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the egret shelf cap at 30 GB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p193-5"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1931",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "p193-6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-2: \"keep the egret shelf cap at 30 GB\" · said 2026-10-21 09:02",
+     "Not in force here.*U-1"
+    ],
+    "stdout_lacks": [
+     "^- U-1: "
+    ]
+   }
+  }
+ ]
+}

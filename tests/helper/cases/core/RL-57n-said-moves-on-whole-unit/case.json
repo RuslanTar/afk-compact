@@ -1,6 +1,6 @@
 {
  "id": "RL-57n",
- "note": "Invented wording. Verdict 9 rule 3 (P3): a later owner typing or rejection reason prints as a row's `said` only when its unit (verdict 9 rule 1) is the row's words whole, a listed opener or lead aside. Containment may still keep a row in force against an older successor (verdict 7 rule 2's keep direction), but it never prints a later time. This case: control: the same words typed again whole move said.",
+ "note": "Invented wording. Verdict 9 rule 3 (P3): a later owner typing or rejection reason prints as a row's `said` only when its unit (verdict 9 rule 1) is the row's words whole, a listed opener or lead aside. Containment may still keep a row in force against an older successor (verdict 7 rule 2's keep direction), but it never prints a later time. This case: control: the same words typed again whole move said. Round 23 (VERDICT-22 rule 5): a retype after a turn that holds reply text other than a courtesy or assent alone no longer moves `said`; the line keeps the earlier time and shows `typed again <time> after a reply` (or `after a question`), the fail-safe cost the root accepted. The steps that read the moved time now read both.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -214,7 +214,7 @@
    }
   },
   {
-   "name": "control: the same words typed again whole move said",
+   "name": "control: the same words typed again whole keep said and show the typing again (rule 5)",
    "argv": [
     "rulings",
     "pages",
@@ -231,7 +231,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-7: \"delete\\ the\\ fern\\ branch\" · said [^\\n]*",
-     "^- U\\-7: [^\\n]*· said 2026-10-21 11:20(?:[^0-9]|$)"
+     "^- U\\-7: [^\\n]*· said 2026-10-21 11:00 · typed again 2026-10-21 11:20 after a reply(?:[^0-9]|$)"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b"

@@ -438,7 +438,8 @@ require "$HERE/Isolate.pm";
 # written (the run dir, the staged plugin and the case folders would land in it). Then the
 # caller's Claude Code, XDG, helper, git and shell start-up variables go (homeguard::drop_env: a
 # runner started in a Claude Code session or a plugin hook passes no CLAUDE_PLUGIN_DATA,
-# XDG_STATE_HOME, CLAUDE_PLUGIN_OPTION_* or STORE_TEST_* to a builtin run in-process or a command
+# XDG_STATE_HOME, CLAUDE_PLUGIN_OPTION_* or STORE_TEST_* (but a STORE_TEST_RULINGS_CHECK_MS of digits, which each
+# helper call gets under its case's and step's own env) to a builtin run in-process or a command
 # it starts, one started from a git hook no GIT_DIR or GIT_INDEX_FILE to the fixture git commands,
 # and none passes a BASH_ENV, ENV or ZDOTDIR; a helper call's environment is built fresh anyway,
 # child_env). Once its run dir exists the runner itself runs with a temp HOME ($RUN_TMP/home),
@@ -452,6 +453,12 @@ eval { homeguard::init(); 1 } or do { print STDERR $@; exit 2 };
 # the docker config folder of the real HOME, read for its endpoint once (docker_endpoint, below:
 # only when no DOCKER_CONFIG is given, which the children then read themselves)
 my $DOCKER_CONFIG_DIR = defined $ENV{HOME} && $ENV{HOME} =~ m{\A/} ? "$ENV{HOME}/.docker" : undef;
+# (round 24, lane B's round-23 item 3, the root's long-term option: the one STORE_* name the runner keeps is an outer
+# STORE_TEST_RULINGS_CHECK_MS, the rulings check's deadline in test mode, digits only; child_env passes it to every
+# helper call under the case's and the step's own env, which win, so a deadline-class rerun with a real 30,000 ms check
+# needs no edit of the cases. RP-174a-c)
+my $OUTER_CHECK_MS = defined $ENV{STORE_TEST_RULINGS_CHECK_MS} && $ENV{STORE_TEST_RULINGS_CHECK_MS} =~ /\A[0-9]{1,5}\z/
+                   ? $ENV{STORE_TEST_RULINGS_CHECK_MS} : undef;
 homeguard::drop_env(\%ENV);
 my ($REAL_HOME, $REAL_CONFIG_DIR, $ACCOUNT_HOME) = @homeguard::REAL{qw(home config_dir account)};
 
@@ -3013,6 +3020,7 @@ sub child_env {
     $e{STORE_TEST_NOW} = $now if defined $now;
     $e{STORE_HELPER} = $HELPER eq 'stub' ? 'native' : $HELPER if defined $HELPER && $HELPER !~ /\Acmd=/;
     $e{STORE_NATIVE_SUBS} = $NATIVE_SUBS if defined $NATIVE_SUBS;
+    $e{STORE_TEST_RULINGS_CHECK_MS} = $OUTER_CHECK_MS if defined $OUTER_CHECK_MS;
     # T-8 (0.1.4): a repo-based case's work folder (tmp_base "repo", under the repo's tmp/) is not an
     # ephemeral path to the publish lint, so a checkout under /tmp runs these cases as any other;
     # every other temp path in such a case stays ephemeral (lib/skills/lint.pm _test_exempt)

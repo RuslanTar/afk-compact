@@ -1,6 +1,6 @@
 {
  "id": "RP-95bx",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L207 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. foreign retype of the owner ruling",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L207 case, count 1. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. foreign retype of the owner ruling Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 row.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -279,7 +279,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

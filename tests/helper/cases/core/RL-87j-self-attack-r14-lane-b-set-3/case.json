@@ -1,6 +1,6 @@
 {
  "id": "RL-87j",
- "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. E8 ffobj: the parent's rows under this session's id with forkedFrom, a third session's chained thumbs-up answers inside them (one-time, then standing); the standing one filed",
+ "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. E8 ffobj: the parent's rows under this session's id with forkedFrom, a third session's chained thumbs-up answers inside them (one-time, then standing); the standing one filed Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -277,6 +277,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c.jsonl",
+     "rows": [
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "m-u396",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "write the pipit notes in short lines"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "m-a85",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I trim it?"
+         }
+        ]
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "m-u11",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "👍"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "m-a310",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Trimmed. Should I keep the ibis mirror under 4 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "m-u11",
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "👍"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "sessionId": "2c2c2c2c-3d3d-4e4e-8f8f-9a9a0b0b1c1c",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "m-a15",
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -313,7 +402,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-6: \"👍\" [^\\n]*may be pasted or taken back; unverified"
+     "^\\- U\\-6: \"👍\" \\(answer to \"Trimmed\\. Should I keep the ibis mirror under 4 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 09:04 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^- U\\-6: \"👍\" \\(answer to \"Trimmed\\. Should I keep the ibis mirror under 4 GB from now on\\?\"\\) · said 2026-10-21 09:04(?![^\\n]*may be pasted or taken back; unverified)"

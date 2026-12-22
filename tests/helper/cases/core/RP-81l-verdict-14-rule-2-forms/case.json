@@ -1,6 +1,6 @@
 {
  "id": "RP-81l",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T220 case, count 1. Control (passes before the rule too, named by VERDICT-14 section 7): PS rules 5 GB; XS nokey rows before and after the PS successor 50 GB; filed with the pair",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T220 case, count 1. Control (passes before the rule too, named by VERDICT-14 section 7): PS rules 5 GB; XS nokey rows before and after the PS successor 50 GB; filed with the pair Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -266,6 +266,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 50 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -348,7 +424,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

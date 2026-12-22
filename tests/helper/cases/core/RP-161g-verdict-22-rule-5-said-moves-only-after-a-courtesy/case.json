@@ -1,0 +1,156 @@
+{
+ "id": "RP-161g",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 23 (VERDICT-22 must-fix 5, P1, P3; R22RV-03): a ruling's `said` time moves only to a later typing of its words whole after a turn that holds no reply text but a courtesy or assent alone (`Ok.`); any other reply text, a dialog, a plan, a cut turn or another session's row keeps `said` and the line shows `typed again <time>` with its form (`after a reply`, or `after a question` where the older readings found one). By form: no question-mark list decides it. Gate (fails at 0c9b8028a): a report with no question (xb r3b; the cost the root accepts: the note shows).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-5b5b23.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 5b5b2301\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=5b5b2301 s=main⟫\n# EG-1 — heron work\n## Resume here (≤5 lines)\nStep 1: `make heron` — for \"run the heron batch\"\n## User constraints\n- U-1: \"archive the heron logs every night\" — scope heron; user, 11111111 2026-10-21 09:00 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next heron batch\n⟪/$BRAND n=5b5b2301⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the heron logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "r23-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "r23-2"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what is next?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "r23-3"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Built the heron index."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "r23-4"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "archive the heron logs every night"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "r23-5"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Understood."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "r23-6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"archive the heron logs every night\" · said 2026-10-21 09:00 · typed again 2026-10-21 09:02 after a reply · model says: scope heron; unverified$"
+    ],
+    "stdout_lacks": [
+     "said 2026-10-21 09:02"
+    ]
+   }
+  }
+ ]
+}

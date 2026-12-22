@@ -1,6 +1,6 @@
 {
  "id": "RP-66n",
- "note": "Invented wording. Round 13 (VERDICT-12 must-fix 4): the verdict's and the reviewer's hook probes as tracked cases. Rule 1 (P2, P3, P5): any owner input with text ends the assistant's turn for every reader, so an assent to a standing ask after an assent to a one-time ask is checked at its own typing, and a later answer filed with an ask the owner answered otherwise is not checked; an answer after an input in answer position stays counted. Rule 2 (P3, P4): a list marker never hides a quote form. RDC12-01: no page names a ruling typed after the last check. Control (passes before the rule too): vh12late (RDC12-01): a ruling typed after the last check is named by no page; the next PreCompact still gives the pages (only status and the next compaction's words name it)",
+ "note": "Invented wording. Round 13 (VERDICT-12 must-fix 4): the verdict's and the reviewer's hook probes as tracked cases. Rule 1 (P2, P3, P5): any owner input with text ends the assistant's turn for every reader, so an assent to a standing ask after an assent to a one-time ask is checked at its own typing, and a later answer filed with an ask the owner answered otherwise is not checked; an answer after an input in answer position stays counted. Rule 2 (P3, P4): a list marker never hides a quote form. RDC12-01: no page names a ruling typed after the last check. Control (passes before the rule too): vh12late (RDC12-01): a ruling typed after the last check is named by no page; the next PreCompact still gives the pages (only status and the next compaction's words name it) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -345,6 +345,22 @@
      ]
     }
    ]
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "the next PreCompact",

@@ -1,6 +1,6 @@
 {
  "id": "RL-76ak",
- "note": "Invented wording. Verdict 12 rule 2 (P3, P4): a list marker never hides a quote form. The tier test reads each line after the same wordless marks the unit reading sets aside (a list marker of any kind and depth), one strip shared by both readers, so a wholly quoted or > line behind a list marker stays at the pasted tier: it moves no said, pins with the paste mark and has no successor power. This case: RB04 a plus item in quote marks with a period.",
+ "note": "Invented wording. Verdict 12 rule 2 (P3, P4): a list marker never hides a quote form. The tier test reads each line after the same wordless marks the unit reading sets aside (a list marker of any kind and depth), one strip shared by both readers, so a wholly quoted or > line behind a list marker stays at the pasted tier: it moves no said, pins with the paste mark and has no successor power. This case: RB04 a plus item in quote marks with a period. Round 22 (VERDICT-21 rule 2): the row prints the owner's unit as he typed it, his letter case and end mark, never the summary's form.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -206,7 +206,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-3: \"cap\\ the\\ basil\\ mirror\\ at\\ 12\\ GB\" · said [^\\n]*",
-     "^- U\\-7: \"cap\\ the\\ basil\\ mirror\\ at\\ 20\\ GB\" [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
+     "^- U\\-7: \"cap\\ the\\ basil\\ mirror\\ at\\ 20\\ GB\\.\" [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-3\\b"

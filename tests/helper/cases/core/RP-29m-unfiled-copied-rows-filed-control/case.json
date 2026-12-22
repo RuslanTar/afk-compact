@@ -1,6 +1,6 @@
 {
  "id": "RP-29m (verdict 6 rule 6: control: a copied owner row filed whole is covered (count 0))",
- "note": "Lane B, round 7 (verdict 6 rule 6, P5: the unfiled count misses no owner input): control: a copied owner row filed whole is covered (count 0)",
+ "note": "Lane B, round 7 (verdict 6 rule 6, P5: the unfiled count misses no owner input): control: a copied owner row filed whole is covered (count 0) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -122,6 +122,39 @@
        "sessionId": "$SID",
        "timestamp": "2026-10-21T09:03:00+03:00",
        "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/eeeeeeee-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "eeeeeeee-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:50:00+03:00",
+       "uuid": "o-u1",
+       "message": {
+        "role": "user",
+        "content": "never prune the cobalt branch"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "eeeeeeee-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:50:00+03:00",
+       "uuid": "o-a1",
        "message": {
         "role": "assistant",
         "content": [

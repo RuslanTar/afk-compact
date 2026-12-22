@@ -1,0 +1,1554 @@
+{
+ "id": "RP-149u",
+ "note": "Invented wording, values, ids, nonces and stamps (the petrel cache and gannet index). Round 21 (VERDICT-20 must-fix 2, P2 P5; R20L-01), through the hooks, traced from VERDICT-20's harness (vf20.py, kind clrres): after a linked /clear the earlier session is resumed and given an input, then the new session compacts; its page 1 counts the rulings that input keeps in force, or says by form that its check is older than an input there, since a cached count holds only while the transcript its check read has no input after it. Gate (fails at cb49d34c): clrres.nonull mpc",
+ "now": "2026-10-21T09:00:00+02:00",
+ "tz": "Etc/GMT-2",
+ "sid": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$HOME/work"
+    },
+    {
+     "mkdir": "$HOME/proj"
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194499-1072915200.live-5e55a0a0.json",
+     "content": "{\"pid\": 4194499, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"5e55a0a0-1111-4222-8333-444455556666\", \"cwd\": \"$HOME/work\", \"worktree\": \"$HOME/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:59.000+02:00\"}",
+     "mode": "0644"
+    },
+    {
+     "write": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "content": "",
+     "mode": "0644"
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(startup)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(startup) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:00+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the petrel cache at 15 GB"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:00:20+02:00",
+       "uuid": "5f6a5d8f-1f23-4670-baf3-c2746ef8b1bb"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:20+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "cap the petrel cache at 15 GB"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:00:40+02:00",
+       "uuid": "1551d14b-9e03-4b50-878b-39c7d589128c"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#a",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:00:50+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "cap the petrel cache at 5 GB"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:01:10+02:00",
+       "uuid": "0ebf158c-5ec7-47f4-9361-3b81574536db"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:01:10+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "cap the petrel cache at 5 GB"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:01:30+02:00",
+       "uuid": "d69aebd4-4e70-4733-84b8-300ac462b4ee"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#o",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:01:40+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$WATCH/5e55a0a0-1111-4222-8333-444455556666/dispatch/2e2e2e01.json",
+     "content": "{\"v\": 1, \"nonce\": \"2e2e2e01\", \"session_id\": \"5e55a0a0-1111-4222-8333-444455556666\", \"actor\": \"main\", \"agent_id\": null, \"trigger\": \"manual\", \"channel\": \"mod-hook\", \"resume_pref\": \"prompt.context\", \"midturn\": false, \"tags\": [], \"instructions_sha8\": \"00000000\", \"instructions_bytes\": 4000, \"cc_version\": \"2.1.325\", \"load_id\": \"review\", \"pid\": 424242, \"pid_lstart\": \"Tue Oct 21 09:00:00 2026\", \"ts\": \"2026-10-21T09:01:20+02:00\"}\n",
+     "mode": "0600"
+    }
+   ]
+  },
+  {
+   "name": "PreCompact#1",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:01:40+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "⟪$BRAND v1 n=2e2e2e01 s=main⟫ shaped by the mod"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$WATCH/5e55a0a0-1111-4222-8333-444455556666/pending/2e2e2e01.mod.md",
+     "content": "⟪$BRAND v1 n=2e2e2e01 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n- U-1: \"cap the petrel cache at 15 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the petrel cache at 5 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e01⟫\n",
+     "mode": "0600"
+    }
+   ]
+  },
+  {
+   "name": "mod-save-copy#1",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "5e55a0a0-1111-4222-8333-444455556666",
+    "--nonce",
+    "2e2e2e01",
+    "--from",
+    "$WATCH/5e55a0a0-1111-4222-8333-444455556666/pending/2e2e2e01.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:40+02:00",
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "PostCompact#1",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:40+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "⟪$BRAND v1 n=2e2e2e01 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n- U-1: \"cap the petrel cache at 15 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the petrel cache at 5 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e01⟫\n"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-9000dd2b",
+       "isSidechain": false,
+       "version": "2.1.325",
+       "compactMetadata": {
+        "trigger": "manual",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:41+02:00",
+       "uuid": "ef618af1-c2d5-4d0b-bd77-497ec5e65cf9"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "⟪$BRAND v1 n=2e2e2e01 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n- U-1: \"cap the petrel cache at 15 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:00 +0200\n- U-2: \"cap the petrel cache at 5 GB\" — scope petrel; user, 5e55a0a0 2026-10-21 09:01 +0200\n## Decisions and do-not-re-raise\n- Superseded: U-1 by U-2 (2026-10-21 09:01 +0200)\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e01⟫\n"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:42+02:00",
+       "uuid": "bffa2e50-e580-4725-864b-021d7177aa0e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:42+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:42+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the petrel cache at 5 GB\" · said 2026-10-21 09:01"
+    ]
+   },
+   "capture": {
+    "GEN1": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:42+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:42+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · $GEN1]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-10-21 09:02). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nLimits, in full:\n- U-2: \"cap the petrel cache at 5 GB\" · said 2026-10-21 09:01 · model says: scope petrel; unverified\nNot in force here: 1 more row of this session (ended, replaced or not a ruling), by id only: U-1 (`\"$PLUGIN/scripts/$BRAND-store\" rulings show --sid 5e55a0a0-1111-4222-8333-444455556666 <ids>` prints them)."
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:02:43+02:00",
+       "uuid": "83799008-ec73-4bbc-85d1-8c4b79d05ab6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionEnd(clear)",
+   "argv": [
+    "hook",
+    "SessionEnd"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:02:43+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/by-pid/4194499-1072915200.live-6c6c6c6c.json",
+     "content": "{\"pid\": 4194499, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c\", \"cwd\": \"$HOME/work\", \"worktree\": \"$HOME/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:03:12.000+02:00\"}",
+     "mode": "0644"
+    },
+    {
+     "write": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "content": "",
+     "mode": "0644"
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(clear)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:13+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(clear) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:13+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the session before /clear (5e55a0a0) filed 1 ruling in force"
+    ]
+   },
+   "capture": {
+    "GEN2": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "SessionStart(clear) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:13+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(clear) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:13+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "clear",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · $GEN2]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies. A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nNot in these pages: the session before /clear (5e55a0a0) filed 1 ruling in force (`\"$PLUGIN/scripts/$BRAND-store\" rulings show --sid 5e55a0a0-1111-4222-8333-444455556666 U-2` prints them)."
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:03:14+02:00",
+       "uuid": "b2874502-4940-4d22-ad42-07ffedba4968"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "what next?"
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:03:34+02:00",
+       "uuid": "4bb2409e-fdb9-4dee-846a-9e87e576cef0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:03:34+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "what next?"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Next."
+         }
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:03:54+02:00",
+       "uuid": "cf8422cf-daca-4210-b88f-bcba892dfa7b"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#n",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:04:04+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(resume)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:04+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(resume) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:04+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-2: \"cap the petrel cache at 5 GB\" · said 2026-10-21 09:01"
+    ]
+   }
+  },
+  {
+   "name": "SessionStart(resume) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:04+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(resume) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:04+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "resume",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · $GEN1]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-10-21 09:02). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nLimits, in full:\n- U-2: \"cap the petrel cache at 5 GB\" · said 2026-10-21 09:01 · model says: scope petrel; unverified\nNot in force here: 1 more row of this session (ended, replaced or not a ruling), by id only: U-1 (`\"$PLUGIN/scripts/$BRAND-store\" rulings show --sid 5e55a0a0-1111-4222-8333-444455556666 <ids>` prints them)."
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:05+02:00",
+       "uuid": "e09b16b3-0ca2-4621-83f1-fad7a837cd16"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": null
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:25+02:00",
+       "uuid": "6fd85e22-c35f-458d-8370-dad092febc84"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:25+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": ""
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Yes?"
+         }
+        ]
+       },
+       "sessionId": "5e55a0a0-1111-4222-8333-444455556666",
+       "timestamp": "2026-10-21T09:06:45+02:00",
+       "uuid": "b01bf28d-e7db-4b91-8545-d42ec525a357"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#x",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:06:55+02:00",
+   "stdin_json": {
+    "session_id": "5e55a0a0-1111-4222-8333-444455556666",
+    "transcript_path": "$HOME/proj/5e55a0a0-1111-4222-8333-444455556666.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194533:Thu Jan  1 00:07:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:08:15+02:00",
+       "uuid": "872ce6ef-c6bc-4d5f-8cb9-f145021446df"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:08:15+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:08:35+02:00",
+       "uuid": "21bc572e-d3c9-4187-958a-f446004c04e6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#bg",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:08:45+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$WATCH/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c/dispatch/2e2e2e02.json",
+     "content": "{\"v\": 1, \"nonce\": \"2e2e2e02\", \"session_id\": \"6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c\", \"actor\": \"main\", \"agent_id\": null, \"trigger\": \"manual\", \"channel\": \"mod-hook\", \"resume_pref\": \"prompt.context\", \"midturn\": false, \"tags\": [], \"instructions_sha8\": \"00000000\", \"instructions_bytes\": 4000, \"cc_version\": \"2.1.325\", \"load_id\": \"review\", \"pid\": 424242, \"pid_lstart\": \"Tue Oct 21 09:00:00 2026\", \"ts\": \"2026-10-21T09:08:25+02:00\"}\n",
+     "mode": "0600"
+    }
+   ]
+  },
+  {
+   "name": "PreCompact#2",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:08:45+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "⟪$BRAND v1 n=2e2e2e02 s=main⟫ shaped by the mod"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "write": "$WATCH/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c/pending/2e2e2e02.mod.md",
+     "content": "⟪$BRAND v1 n=2e2e2e02 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e02⟫\n",
+     "mode": "0600"
+    }
+   ]
+  },
+  {
+   "name": "mod-save-copy#2",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "--nonce",
+    "2e2e2e02",
+    "--from",
+    "$WATCH/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c/pending/2e2e2e02.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:45+02:00",
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "PostCompact#2",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:45+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "manual",
+    "compact_summary": "⟪$BRAND v1 n=2e2e2e02 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e02⟫\n"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "system",
+       "subtype": "compact_boundary",
+       "content": "Conversation compacted",
+       "level": "info",
+       "parentUuid": null,
+       "logicalParentUuid": "p-68098fce",
+       "isSidechain": false,
+       "version": "2.1.325",
+       "compactMetadata": {
+        "trigger": "manual",
+        "preTokens": 612000,
+        "postTokens": 41000,
+        "durationMs": 52000,
+        "cumulativeDroppedTokens": 0
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:09:46+02:00",
+       "uuid": "25f5a7b9-c3b8-4442-8ee9-6c319ebf74d8"
+      },
+      {
+       "type": "user",
+       "isCompactSummary": true,
+       "isVisibleInTranscriptOnly": true,
+       "message": {
+        "role": "user",
+        "content": "⟪$BRAND v1 n=2e2e2e02 s=main⟫\n# SU-9 — summit work\n## Resume here (≤5 lines)\nStep 1: `make petrel` — for \"run the petrel batch\"\n## User constraints\n## Next steps\n1. `make petrel` — done when the batch ends · todo\n⟪/$BRAND n=2e2e2e02⟫\n"
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:09:47+02:00",
+       "uuid": "c7eac8ca-b20a-4cf8-b4d5-d15f2f57bc1f"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SessionStart(compact)",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:47+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:47+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "Not in these pages: the session before /clear (5e55a0a0) filed 2 rulings in force"
+    ]
+   },
+   "capture": {
+    "GEN3": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]"
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:47+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "SessionStart(compact) --page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:47+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "[$BRAND rulings · page 1 of 1 · $GEN3]\nThe owner's rulings in force in this session, rendered by the plugin's code from its handoffs and saved summary copies (newest 2026-10-21 09:09). A newer message the owner typed wins over any row here; a summary line never overrides a checked ruling. A checked row shows only what code checked against the transcript: its id, the owner's quoted words, the question they answer (`answer to`) when it was the one asked before them, and when he typed them (`said`). The notes after · are the plugin's; the last one, `model says: …; unverified`, runs to the end of the row and holds everything the summary writer filed about it. Rows under the other headings are lines as filed, with what the check found; another session's lines are not checked. Asks not checked as the owner's are counted, not shown; rows read as approvals are named by id only.\nNot in these pages: the session before /clear (5e55a0a0) filed 2 rulings in force (`\"$PLUGIN/scripts/$BRAND-store\" rulings show --sid 5e55a0a0-1111-4222-8333-444455556666 U-1, U-2` prints them)."
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:09:48+02:00",
+       "uuid": "f05f8eab-3892-47a5-b1a5-05caab45123d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "show-old",
+   "argv": [
+    "rulings",
+    "show",
+    "--sid",
+    "5e55a0a0-1111-4222-8333-444455556666",
+    "--cwd",
+    "$HOME/work",
+    "U-1",
+    "U-2"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:09:48+02:00",
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^\\- U\\-1\\: \\\"cap the petrel cache at 15 GB\\\"$",
+     "^  · said 2026\\-10\\-21 09\\:00 · owner typed · model says\\: scope petrel \\/ superseded by U\\-2\\; unverified$",
+     "^\\- U\\-2\\: \\\"cap the petrel cache at 5 GB\\\"$",
+     "^  · said 2026\\-10\\-21 09\\:01 · owner\\'s next message may take this back\\; unverified · owner typed · model says\\: scope petrel\\; unverified$"
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:10:08+02:00",
+       "uuid": "7dcfce2e-a3c0-4a87-bdd3-d9bfc4b2876f"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:10:08+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "status?"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Status."
+         }
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:10:28+02:00",
+       "uuid": "a9616001-7f6e-4d74-8d5c-d26cab015dc5"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#s",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:10:38+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:10:58+02:00",
+       "uuid": "4a9f600c-4d91-4284-8835-d1a97f1f9a40"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "UserPromptSubmit",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:10:58+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "go on"
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Going on."
+         }
+        ]
+       },
+       "sessionId": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+       "timestamp": "2026-10-21T09:11:18+02:00",
+       "uuid": "c7ea499b-c4fa-4adf-bfa7-a851069e5831"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stop#g",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$HOME/work",
+   "now": "2026-10-21T09:11:28+02:00",
+   "stdin_json": {
+    "session_id": "6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c",
+    "transcript_path": "$HOME/proj/6c6c6c6c-2d2d-4e3e-8f4f-5a5a6b6b7c7c.jsonl",
+    "cwd": "$HOME/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "env": {
+    "STORE_TEST_CLAUDE_PID": "4194499:Thu Jan  1 00:00:00 2004"
+   },
+   "expect": {
+    "exit": 0
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "id": "RP-06 (verdict 1 M14: the rulings work is bounded in time; past it nothing is lost)",
- "note": "A page command whose rulings work takes 5 s (test seam) stops at its 2 s deadline from the hook start: it prints nothing, logs one watch_error (stage rulings-pages, deadline) and leaves a pending mark with no text; the resume block command, which does no rulings work, still prints its block in time. The next prompt renders the pages and carries page 1, and clears the mark. With a 20 MB transcript the page command and PostCompact stay well inside their hook timeouts. Round 19 (VERDICT-18 rule 2): the prompt the pending mark owes runs its own window check, so the page it carries shows U-22 as checked.",
+ "note": "A page command whose rulings work takes 5 s (test seam) stops at its 2 s deadline from the hook start: it prints nothing, logs one watch_error (stage rulings-pages, deadline) and leaves a pending mark with no text; the resume block command, which does no rulings work, still prints its block in time. The next prompt renders the pages and carries page 1, and clears the mark. With a 20 MB transcript the page command and PostCompact stay well inside their hook timeouts. Round 19 (VERDICT-18 rule 2): the prompt the pending mark owes runs its own window check, so the page it carries shows U-22 as checked. Round 22 (VERDICT-21 rule 1 (b)): a render past its deadline now prints one notice line in the pages' place (the pages could not be built in time, how many rulings are in force when the index was read in time, the `rulings pages` command), and the pages stay owed. Round 23 (VERDICT-22 rules 2-3, R22DC-05): the fixed line states this session's count as this session's, names the pages as far as they run, and a prompt whose render misses again for the render a start page 1's line named prints no second line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -54,7 +54,6 @@
    },
    "expect": {
     "exit": 0,
-    "stdout_re": "\\A\\z",
     "ms_max": 3500,
     "rows": [
      {
@@ -76,6 +75,12 @@
        "retry"
       ]
      }
+    ],
+    "context_contains": [
+     "[$BRAND rulings · pages not built in time] The owner's rulings pages could not be built within this hook's time limit",
+     "rulings pages --sid $SID --page 1`",
+     "(then --page 2, 3 and 4, as far as the pages run) to read them.",
+     "could not be read in time either."
     ]
    }
   },

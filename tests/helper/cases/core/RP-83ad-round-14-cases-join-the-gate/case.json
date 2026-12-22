@@ -1,6 +1,6 @@
 {
  "id": "RP-83ad",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R222 case, count 1. Control (prints the same at 6d45cf62): psid: the parent owner fenced retype at 08:20, filed with that time. Want: said stays 08:00",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). the round-14 loses-a-ruling reviewer's R222 case, count 1. Control (prints the same at 6d45cf62): psid: the parent owner fenced retype at 08:20, filed with that time. Want: said stays 08:00 Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -197,6 +197,67 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/a7a7a7a7-1111-4222-8333-444444444444.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dumps under 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:20:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "```\nkeep the plover dumps under 8 GB\n```"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "a7a7a7a7-1111-4222-8333-444444444444",
+       "timestamp": "2026-10-21T08:21:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -235,7 +296,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"keep the plover dumps under 8 GB\" · said 2026\\-10\\-21 08:00 · model says: user, 11111111 2026\\-10\\-21 08:20 \\+0300; unverified$",
+     "^\\- U\\-5\\: \\\"keep the plover dumps under 8 GB\\\" · said 2026\\-10\\-21 08\\:00 · its words appear inside a later message at 2026\\-10\\-21 08\\:20 · model says\\: user\\, 11111111 2026\\-10\\-21 08\\:20 \\+0300\\; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -279,7 +340,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

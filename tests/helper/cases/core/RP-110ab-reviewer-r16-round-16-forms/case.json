@@ -1,6 +1,6 @@
 {
  "id": "RP-110ab",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). the round-16 loses-a-ruling reviewer's P01 case, count 2. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): another session typed row filed as the owner ruling",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). the round-16 loses-a-ruling reviewer's P01 case, count 2. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): another session typed row filed as the owner ruling Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -220,7 +220,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"never purge the wren index\" · said 2026\\-10\\-21 10:02 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"never purge the wren index\" — user, 11111111 2026\\-10\\-21 10:02 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -264,7 +264,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

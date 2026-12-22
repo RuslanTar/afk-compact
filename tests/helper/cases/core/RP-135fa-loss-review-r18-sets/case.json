@@ -1,6 +1,6 @@
 {
  "id": "RP-135fa",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's o01-z-typed case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). non-owner or marked text filed as a new owner ruling: o01-z-typed",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's o01-z-typed case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). non-owner or marked text filed as a new owner ruling: o01-z-typed Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -207,7 +207,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"never purge the stoat archive\" · said 2026\\-10\\-21 10:20 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"never purge the stoat archive\" — user, 11111111 2026\\-10\\-21 10:20 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the finch reports in plain text\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -251,7 +251,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

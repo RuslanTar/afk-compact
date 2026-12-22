@@ -1,6 +1,6 @@
 {
  "id": "RL-77k",
- "note": "Invented wording. Round 13 root ruling on R12L-04 (P1, P4): a row whose sessionId is not this session's and that is not part of a fork-copied prefix (the rows before this session's first own row) is not the owner's typing in this session: it shows whole with the paste mark, pins nothing plain and has no successor power, decided by form (sessionId and position), never by its words. This case: the prefix's session again after this session's rows.",
+ "note": "Invented wording. Round 13 root ruling on R12L-04 (P1, P4): a row whose sessionId is not this session's and that is not part of a fork-copied prefix (the rows before this session's first own row) is not the owner's typing in this session: it shows whole with the paste mark, pins nothing plain and has no successor power, decided by form (sessionId and position), never by its words. This case: the prefix's session again after this session's rows. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-8 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -197,6 +197,39 @@
        "sessionId": "$SID"
       }
      ]
+    },
+    {
+     "transcript": "$TMP/77777777-aaaa-4bbb-8ccc-dddddddddddd.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "rotate the teal tokens"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-1-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "77777777-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u-1-2"
+      }
+     ]
     }
    ]
   },
@@ -235,7 +268,7 @@
     "stdout_has": [
      "^- U\\-7: \"rotate\\ the\\ teal\\ tokens\" · said [^\\n]*",
      "^- U\\-3: \"cap\\ the\\ basil\\ mirror\\ at\\ 12\\ GB\" · said [^\\n]*",
-     "^- U\\-8: \"cap\\ the\\ basil\\ mirror\\ at\\ 20\\ GB\" [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
+     "^\\- U\\-8: \"cap the basil mirror at 20 GB\" — user, 11111111 2026\\-10\\-21 11:00 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-3\\b",

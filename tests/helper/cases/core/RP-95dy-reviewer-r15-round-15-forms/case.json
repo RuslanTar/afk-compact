@@ -1,6 +1,6 @@
 {
  "id": "RP-95dy",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L328 case, count 2. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. ffobj copy: parent rows under this id, a foreign ask keeps its id, parent yes",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 4): the round-15 scenarios join the gate, judged by P1-P5 at the final head of round 16 (rule 1: another session's reply or input row removes only itself from the turn and marks the interval; rule 2: an input in answer position qualifies a successor's window whatever its words). the round-15 loses-a-ruling reviewer's L328 case, count 2. Control (prints the same at a6e1ea4b): Invented wording (round-15 loss review). Round-15 loss review. ffobj copy: parent rows under this id, a foreign ask keeps its id, parent yes Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -228,6 +228,82 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "start the dunlin job"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:00:30+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Started."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-1c1c-4d2d-9e3e-0f0f1a1a2b2b",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I copy the dunlin backups nightly from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-12",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9b9b9b9b-3e3e-4f4f-8a5a-2b2b3c3c4d4d",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -310,7 +386,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

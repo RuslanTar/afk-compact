@@ -1,6 +1,6 @@
 {
  "id": "RP-113a",
- "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): VERDICT-17's hook probes vf17 cmd, lcmd and dots and the round-17 delivery reviewer's closing-run forms, through the hooks. In a successor's window every row of the owner's that records an input or an action is an input: a slash command record with or without arguments (a built-in one with its output row too); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. So after the successor and `Ok.` the owner's bare command or `ok!!` keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows; `ok` alone still lets the successor end it. Gate (fails at 92e5f360, R17L-01 or RDC17-01): vf17 cmd.none: A, Ok., the successor B, Ok., a slash command with no arguments",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): VERDICT-17's hook probes vf17 cmd, lcmd and dots and the round-17 delivery reviewer's closing-run forms, through the hooks. In a successor's window every row of the owner's that records an input or an action is an input: a slash command record with or without arguments (a built-in one with its output row too); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. So after the successor and `Ok.` the owner's bare command or `ok!!` keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows; `ok` alone still lets the successor end it. Gate (fails at 92e5f360, R17L-01 or RDC17-01): vf17 cmd.none: A, Ok., the successor B, Ok., a slash command with no arguments Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -225,6 +225,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID",
    "argv": [
     "rulings",
@@ -234,7 +250,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RP-52a",
- "note": "Invented wording. Verdict 9 rule 5 (P5): every reader of the unfiled count (the PreCompact words, the mod's `rulings filed`, status) takes it only when its check is newer than the transcript's newest compaction: no main compact_boundary row past the bytes the check read, apart from the boundary of the compaction a PostCompact check ran in when Claude Code had not written it yet (the first one, with no message before it). A count written before a compaction made while the setting was off (when nothing marks it stale) reads as none, and the compaction words stay the 0.1.18 ones. The prompt clears an owed page only after the render and its delivery state were written within the deadline. Round 10 lane B self-attack set 2 against that reading. This case: control the transcript under a link, no compaction after the check: the count stands.",
+ "note": "Invented wording. Verdict 9 rule 5 (P5): every reader of the unfiled count (the PreCompact words, the mod's `rulings filed`, status) takes it only when its check is newer than the transcript's newest compaction: no main compact_boundary row past the bytes the check read, apart from the boundary of the compaction a PostCompact check ran in when Claude Code had not written it yet (the first one, with no message before it). A count written before a compaction made while the setting was off (when nothing marks it stale) reads as none, and the compaction words stay the 0.1.18 ones. The prompt clears an owed page only after the render and its delivery state were written within the deadline. Round 10 lane B self-attack set 2 against that reading. This case: control the transcript under a link, no compaction after the check: the count stands. Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -165,6 +165,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/tl.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "rulings filed through the link: filed",
    "argv": [
     "rulings",
@@ -174,7 +190,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/tl.jsonl"
+    "$TMP/tl.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

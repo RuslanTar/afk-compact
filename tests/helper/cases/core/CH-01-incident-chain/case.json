@@ -6,7 +6,10 @@
  "steps": [
   {
    "setup": [
-    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:44:00.000+03:00\"}"},
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:44:00.000+03:00\"}"
+    },
     {
      "mkdir": "$TMP/work"
     },
@@ -97,7 +100,8 @@
    },
    "name": "compaction 1: page 1",
    "capture": {
-    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN1": "json:hookSpecificOutput.additionalContext"
    },
    "expect": {
     "context_contains": [
@@ -124,7 +128,26 @@
    "setup": [
     {
      "write": "$TMP/t.jsonl",
-     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep the zqcanary7 archive private\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:49:40+03:00\", \"uuid\": \"aq-0-u-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the nightly export upload cap at 72 GB, or cut it to 18 GB? (zqcanary7)\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:50:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"2. cut it to 18\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:00:05+03:00\", \"uuid\": \"a-1\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"SessionStart\", \"hookName\": \"SessionStart:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN]\"]}}\n"
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep the zqcanary7 archive private\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:49:40+03:00\", \"uuid\": \"aq-0-u-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the nightly export upload cap at 72 GB, or cut it to 18 GB? (zqcanary7)\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:50:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"2. cut it to 18\"}}\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:05+03:00",
+       "uuid": "a-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN1"
+        ]
+       }
+      }
+     ]
     }
    ],
    "expect": {
@@ -197,7 +220,8 @@
    },
    "name": "compaction 2: page 1 still holds the ruling",
    "capture": {
-    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]"
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN2": "json:hookSpecificOutput.additionalContext"
    },
    "expect": {
     "context_contains": [
@@ -224,7 +248,75 @@
    "setup": [
     {
      "write": "$TMP/t.jsonl",
-     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep the zqcanary7 archive private\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:49:40+03:00\", \"uuid\": \"aq-0-u-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the nightly export upload cap at 72 GB, or cut it to 18 GB? (zqcanary7)\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:50:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"2. cut it to 18\"}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T11:00:05+03:00\", \"uuid\": \"a-1\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"SessionStart\", \"hookName\": \"SessionStart:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN]\"]}}\n{\"type\": \"attachment\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T12:00:05+03:00\", \"uuid\": \"a-2\", \"attachment\": {\"type\": \"hook_additional_context\", \"hookEvent\": \"SessionStart\", \"hookName\": \"SessionStart:compact\", \"content\": [\"[$BRAND rulings · page 1 of 1 · $GEN]\"]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T12:01:00+03:00\", \"uuid\": \"m-1\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Nightly export check: the upload cap is 72 GB, so the 70 GB dump fits.\"}]}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T12:01:30+03:00\", \"uuid\": \"m-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_01\", \"name\": \"Agent\", \"input\": {\"description\": \"export\", \"prompt\": \"Run the export; the upload cap is 72 GB.\"}}]}}\n"
+     "content": "{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:45:00+03:00\", \"uuid\": \"u-1\", \"message\": {\"role\": \"user\", \"content\": \"keep the zqcanary7 archive private\"}}\n{\"type\": \"assistant\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:49:40+03:00\", \"uuid\": \"aq-0-u-2\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Keep the nightly export upload cap at 72 GB, or cut it to 18 GB? (zqcanary7)\"}]}}\n{\"type\": \"user\", \"sessionId\": \"$SID\", \"timestamp\": \"2026-10-21T09:50:00+03:00\", \"uuid\": \"u-2\", \"message\": {\"role\": \"user\", \"content\": \"2. cut it to 18\"}}\n"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T11:00:05+03:00",
+       "uuid": "a-1",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN1"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:00:05+03:00",
+       "uuid": "a-2",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN2"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:01:00+03:00",
+       "uuid": "m-1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Nightly export check: the upload cap is 72 GB, so the 70 GB dump fits."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T12:01:30+03:00",
+       "uuid": "m-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_01",
+          "name": "Agent",
+          "input": {
+           "description": "export",
+           "prompt": "Run the export; the upload cap is 72 GB."
+          }
+         }
+        ]
+       }
+      }
+     ]
     }
    ],
    "expect": {

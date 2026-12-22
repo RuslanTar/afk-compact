@@ -1,6 +1,6 @@
 {
  "id": "RL-94k",
- "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 1 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 1's S111 case, count 3. Control (prints the same before the rule): Round-16 lane A. psid: the split turn in the parent copy, the yes filed with the whole text",
+ "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 1 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 1's S111 case, count 3. Control (prints the same before the rule): Round-16 lane A. psid: the split turn in the parent copy, the yes filed with the whole text Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -255,6 +255,97 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "I can trim the eider cache every night."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T08:01:20+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:40+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Want me to keep doing that from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -338,7 +429,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

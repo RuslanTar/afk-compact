@@ -1,0 +1,24 @@
+{
+ "id": "RP-181a",
+ "note": "Invented values only. Round 25 (VERDICT-24 must-fix 4; R24DC-02): a deadline never arms a sub-millisecond alarm for an outer deadline whose time is gone. When an inner deadline returns with none of the outer's time left, its cleanup runs first; then the outer's late flag is set and the outer stops synchronously inside its own scope, so no signal can arrive after the outer's eval. Every rep runs in one process, as a hook runs its deadlines in sequence. Gate (fails at 73e279540: the process dies by SIGALRM, exit 142, or a `rulings-deadline` escapes, exit 2): the forms 5/50/25, 2/50/25, 20/20/25 and 50/50/60 (outer, inner, work in ms), 60 reps each. Control: 50/400/1 (the inner code ends at once).",
+ "steps": [
+  {
+   "name": "nested deadlines in one process: no death, no escape",
+   "exec": [
+    "/usr/bin/perl",
+    "-I$PLUGIN/helper/lib",
+    "$CASE/nested1.pl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^5/50/25: deadline 60$",
+     "^2/50/25: deadline 60$",
+     "^20/20/25: deadline 60$",
+     "^50/50/60: deadline 60$",
+     "^50/400/1: "
+    ]
+   }
+  }
+ ]
+}

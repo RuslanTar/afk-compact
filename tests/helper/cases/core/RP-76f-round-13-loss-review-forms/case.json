@@ -1,6 +1,6 @@
 {
  "id": "RP-76f",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). the round-13 loses-a-ruling reviewer's H851 case, count 1. Control (passes before the rule too), the limit R13L-02 (a re-affirmation binds to the first typing whose turn holds the question): the same with the re-affirmation filed as U-7 naming U-6 as replaced (expect U-7 checked; U-6 ends or both shown)",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). the round-13 loses-a-ruling reviewer's H851 case, count 1. Control (passes before the rule too), the limit R13L-02 (a re-affirmation binds to the first typing whose turn holds the question): the same with the re-affirmation filed as U-7 naming U-6 as replaced (expect U-7 checked; U-6 ends or both shown) Round 20 (VERDICT-19 must-fix 1, P1, P5; R19L-01): a row shows by id beside another only when the two rows' checked facts are the same both ways, so U-5, which lacks the take-back note of the newer typing, keeps its own line with its own facts.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -294,7 +294,8 @@
      "^\\- U\\-6: \"cap the heron cache at 4 GB\" · said 2026\\-10\\-21 11:05 · owner's next message may take this back; unverified · model says: superseded by U\\-7; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-7: \"yes\" \\(answer to \"Should I cap the heron cache at 2 GB from now on\\?\"\\) · said 2026\\-10\\-21 11:01 · owner's next message may take this back; unverified · these words \\(or a part of them\\) filed again as 1 row, by id: U\\-5 · model says: user, 11111111 2026\\-10\\-21 11:11 \\+0300; unverified$",
+     "^\\- U\\-7: \"yes\" \\(answer to \"Should I cap the heron cache at 2 GB from now on\\?\"\\) · said 2026\\-10\\-21 11:01 · owner's next message may take this back; unverified · model says: user, 11111111 2026\\-10\\-21 11:11 \\+0300; unverified$",
+     "^\\- U\\-5: \"yes\" \\(answer to \"Should I cap the heron cache at 2 GB from now on\\?\"\\) · said 2026\\-10\\-21 11:01 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -338,7 +339,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

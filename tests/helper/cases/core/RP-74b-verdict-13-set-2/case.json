@@ -1,6 +1,6 @@
 {
  "id": "RP-74b",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S202 case, count 1. Control (passes before the rule too), the limit R13L-01 (another session's row last in the copied rows reads as copied history, root ruling): the third session row is the last copied row before own rows; filed as successor Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). VERDICT-13's S202 case, count 1. Control (passes before the rule too), the limit R13L-01 (another session's row last in the copied rows reads as copied history, root ruling): the third session row is the last copied row before own rows; filed as successor Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -210,6 +210,85 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the curlew archive at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the curlew archive at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3c3c3c3c-5d5d-4e6e-8f7f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7a7a7a7a-1b1b-4c2c-8d3d-4e4e5f5f6a6a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "keep the curlew archive at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
     }
    ]
   },
@@ -292,7 +371,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

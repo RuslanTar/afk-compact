@@ -1,6 +1,6 @@
 {
  "id": "RP-67w",
- "note": "Invented wording. Round 13 lane B self-attack set 1 against VERDICT-12 rule 1's readings (the turn ends at any owner input with text, by form; an answer after an input in answer position stays counted; a row never binds to an earlier identical typing whose own turn does not hold its question), both directions. s123 L another session's yes to the standing ask after this session's rows, filed: shown with the paste mark, never plain at the owner's earlier yes",
+ "note": "Invented wording. Round 13 lane B self-attack set 1 against VERDICT-12 rule 1's readings (the turn ends at any owner input with text, by form; an answer after an input in answer position stays counted; a row never binds to an earlier identical typing whose own turn does not hold its question), both directions. s123 L another session's yes to the standing ask after this session's rows, filed: shown with the paste mark, never plain at the owner's earlier yes Round 25 (VERDICT-24 must-fix 2): another session's yes reads as that session's line, `not checked (another session's line)`, matched to its question as every answer is, so never bound at the owner's earlier yes.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -248,7 +248,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-5: [^\\n]*may be pasted or taken back; unverified"
+     "^- U\\-5: [^\\n]* · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "Not in force here[^\\n]*\\bU\\-5\\b",

@@ -1,6 +1,6 @@
 {
  "id": "RP-30b (verdict 6 rule 7: control: the compaction's check finishes and counts 0: the next compaction gets the pages' words)",
- "note": "Lane B, round 7 (verdict 6 rule 7, P5: no check finished for this compaction means no count): control: the compaction's check finishes and counts 0: the next compaction gets the pages' words",
+ "note": "Lane B, round 7 (verdict 6 rule 7, P5: no check finished for this compaction means no count): control: the compaction's check finishes and counts 0: the next compaction gets the pages' words Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -172,6 +172,22 @@
    "now": "2026-10-21T09:10:00+03:00"
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "C2 PreCompact: the last finished check counted 0, so the pages' words",
    "argv": [
     "hook",
@@ -240,6 +256,22 @@
     "exit": 0
    },
    "now": "2026-10-21T09:41:00+03:00"
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "C3 PreCompact: the pages' words",

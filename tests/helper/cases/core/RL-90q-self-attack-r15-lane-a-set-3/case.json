@@ -1,6 +1,6 @@
 {
  "id": "RL-90q",
- "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 3 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 3's C324 case, count 2. Gate (fails at 6d45cf62): psid: P ask, XS hook rows before and after P's yes (the rule-2 cost): P yes Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule). Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 3 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 3's C324 case, count 2. Gate (fails at 6d45cf62): psid: P ask, XS hook rows before and after P's yes (the rule-2 cost): P yes Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row covers no input, its own typing included, so it stays counted: count unfiled 3 (unfiled 2 before the rule). Round 16 lane A sets 2 and 3: another session's typed or queued message removes only itself from the turn as its reply does and marks the interval (the owner's input there stays counted, its question not checked), and in such an interval a bare answer in a successor's window is never exempt as an answer about another thing (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -267,6 +267,197 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:59:00+03:00",
+       "uuid": "t-9",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep the sandpiper index under 700 MB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the curlew cache under 5 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "t-12",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "t-14",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T07:59:00+03:00",
+       "uuid": "t-9",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-10",
+       "message": {
+        "role": "user",
+        "content": "keep the sandpiper index under 700 MB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep the curlew cache under 5 GB from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "t-12",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-2e2e-4f3f-8a4a-5b5b6c6c7d7d",
+       "timestamp": "2026-10-21T08:04:00+03:00",
+       "uuid": "t-14",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:05:00+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -305,10 +496,10 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"keep the sandpiper index under 700 MB\" · said 2026\\-10\\-21 08:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"keep the sandpiper index under 700 MB\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
-     "^\\- U\\-6: \"yes\" · question not checked · said 2026\\-10\\-21 08:03 · may be pasted or taken back; unverified · model says: \"…\" \\(answer to \"Should I keep the curlew cache under 5 GB from now on\\?\"\\); unverified$"
+     "^\\- U\\-6: \"yes\" \\(answer to \"Should I keep the curlew cache under 5 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 08:03 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },
@@ -350,7 +541,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

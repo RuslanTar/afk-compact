@@ -1,6 +1,6 @@
 {
  "id": "RL-93v",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E322 case, count 2. Control (prints the same at 6d45cf62): after own rows: the owner 5 GB, then an XS fenced retype of it",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E322 case, count 2. Control (prints the same at 6d45cf62): after own rows: the owner 5 GB, then an XS fenced retype of it Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 row.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -307,7 +307,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

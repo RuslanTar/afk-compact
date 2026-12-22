@@ -1,6 +1,6 @@
 {
  "id": "RP-110ad",
- "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). the round-16 loses-a-ruling reviewer's P03 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): a quoted line with a question",
+ "note": "Invented wording, values, ids and stamps. Round 17 (VERDICT-16 must-fix 4): the round-16 scenarios join the gate, judged by P1-P5 at the final head of round 17 (rule 1: in a successor's window, after a turn that neither asks, states nor acts, only a courtesy or assent alone or the successor's own words whole again pass, a filed quote included; rule 2: the owner's rejection row, with or without a reason, never another session's, qualifies every open window). the round-16 loses-a-ruling reviewer's P03 case, count 1. Force unchanged (fails at 5a879473 only by the take-back note the window now adds to rows another input follows): a quoted line with a question Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -207,7 +207,7 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"never purge the wren index what do you think\\?\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified · model says: \"never purge the wren index\"; unverified$",
+     "^\\- U\\-5\\: \\\"never purge the wren index what do you think\\?\\\" · said 2026\\-10\\-21 10\\:00 · may be pasted or taken back\\; unverified · typed as a question · model says\\: \\\"never purge the wren index\\\"\\; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -251,7 +251,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

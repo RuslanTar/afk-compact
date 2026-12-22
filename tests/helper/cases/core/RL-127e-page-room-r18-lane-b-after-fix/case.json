@@ -1,6 +1,6 @@
 {
  "id": "RL-127e",
- "note": "Invented wording, values, ids and stamps. Round 18 lane B, a fresh page-room set after the note-free pass (VERDICT-17 must-fix 2, P1, P5), both directions: every owner ruling shows his words while the pages and the overflow page can hold them; a render that leaves none only counted keeps the model notes. lane B's round-18 page-room set after the note-free fix's D05 case, count 0. Gate (fails at 92e5f360): 90 owner rulings of about 240 characters and 40 model-filed rows, all with 501-character notes. U-126 to U-128 file shorter words (no `digest`), so the overflow page keeps about 46 characters of room under the real name and the placement does not hang on the plugin's name or the temp folder's length: that page names the plugin three times (its marker and the store path twice) and the store path's folder twice, so the BT-02 drill's 14-character name takes 9 more and a 12-character longer TMPDIR 24 more",
+ "note": "Invented wording, values, ids and stamps. Round 18 lane B, a fresh page-room set after the note-free pass (VERDICT-17 must-fix 2, P1, P5), both directions: every owner ruling shows his words while the pages and the overflow page can hold them; a render that leaves none only counted keeps the model notes. lane B's round-18 page-room set after the note-free fix's D05 case, count 0. Gate (fails at 92e5f360): 90 owner rulings of about 240 characters and 40 model-filed rows, all with 501-character notes Round 21 lane A (VERDICT-20 must-fix 1): a model-filed row's quoted line carries the mark its line in full carries (here `not found in the transcript`), so fewer of them fit on the overflow page; the placement keeps every model-filed row from U-118 up on a page, in full or quoted, and every row from U-95 to U-117 on a page or counted, never silently absent. Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 23 (VERDICT-22 rule 2): page 3 keeps room for the line naming page 4, so fewer rows fit the overflow page and the model-filed U-118 is counted, by id with the `rulings show` command, never silently absent; every owner ruling keeps its place. U-126 to U-128 file shorter words (no `digest`; the 0.1.20 release's fix), so the overflow page's placement does not hang on the plugin's name or the temp folder's length: that page names the plugin three times (its marker and the store path twice) and the store path's folder twice, so the BT-02 drill's 14-character name takes 9 more and a 12-character longer TMPDIR 24 more.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -2834,16 +2834,30 @@
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-92\"",
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-93\"",
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-94\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-109\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-110\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-111\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-112\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-113\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-114\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-115\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-116\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-117\"",
-     "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-118\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-95\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-96\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-97\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-98\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-99\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-100\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-101\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-102\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-103\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-104\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-105\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-106\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-107\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-108\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-109\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-110\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-111\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-112\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-113\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-114\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-115\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-116\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-117\"",
+     "\"(?:full|quoted|counted)\":\\[[^\\]]*\"U\\-118\"",
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-119\"",
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-120\"",
      "\"(?:full|quoted)\":\\[[^\\]]*\"U\\-121\"",
@@ -2940,6 +2954,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -2949,7 +2979,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

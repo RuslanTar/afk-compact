@@ -1,0 +1,482 @@
+{
+ "id": "RP-158h",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 22, lane B (VERDICT-21 rule 1, P5; R21DC-02): (a) the compaction words leave rows to the pages only while the unfiled count is 0 and this session's last render of the pages since its newest compaction reached the model (every page found in the transcript); a render past its deadline, pages still owed or no render yet give the 0.1.18 words, on both paths (the mod reads `rulings filed --delivered`); (b) a page 1 or a prompt page whose render misses its deadline prints one notice line in the pages' place (the pages could not be built in time, how many rulings are in force when the index was read in time, the `rulings pages` command), and the pages stay owed. control, SessionStart first: C1's page 1 reached the model; C2's page 1 renders before C2's PostCompact and before its boundary row (from C1's documents) and reaches the model: C3 gets the pages' words (the boundary of the compaction a start render ran in, with no message before it, is that render's own).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "rulings_pages": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-u1",
+       "message": {
+        "role": "user",
+        "content": "keep the cobalt mirror at 3 replicas"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p-a1",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-u2",
+       "message": {
+        "role": "user",
+        "content": "write the tern digest in plain English"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p-a2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-u3",
+       "message": {
+        "role": "user",
+        "content": "never purge the slate queue before Friday"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "p-a3",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1 PreCompact (the first: the 0.1.18 words)",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "NONCE1": "re:n=([0-9a-f]{8})"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "others may be left out",
+     "U\\- limit rows"
+    ]
+   }
+  },
+  {
+   "name": "C1 PostCompact: the summary files the three",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE1 s=main⟫\n# COBALT — export\n## Resume here (≤5 lines)\nStep 1: `make cobalt` — for \"run the cobalt export\"\n## User constraints\n- U-1: \"keep the cobalt mirror at 3 replicas\" — scope cobalt; user, 11111111\n- U-2: \"write the tern digest in plain English\" — scope cobalt; user, 11111111\n- U-3: \"never purge the slate queue before Friday\" — scope cobalt; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE1⟫\n"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C1's boundary and summary rows",
+   "now": "2026-10-21T09:10:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:10:00+03:00",
+        "uuid": "b-c1"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:10:00+03:00",
+       "uuid": "c1-sum",
+       "isCompactSummary": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1 page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:11:00+03:00",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     "- U-1: \"keep the cobalt mirror at 3 replicas\"",
+     " page 1 of 1 "
+    ]
+   },
+   "capture": {
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN": "json:hookSpecificOutput.additionalContext"
+   }
+  },
+  {
+   "name": "C1 page 1 in the transcript",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:11:00+03:00",
+       "uuid": "a-pg1-0911",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the Stop finds C1 page 1",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:12:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:12:00+03:00",
+       "uuid": "p-as0912",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C2 PreCompact: the pages' words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:20:00+03:00",
+   "capture": {
+    "NONCE2": "re:n=([0-9a-f]{8})"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\."
+    ]
+   }
+  },
+  {
+   "name": "C2 page 1 before PostCompact",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:20:00+03:00",
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 1 of 1 ",
+     "- U-1: \"keep the cobalt mirror at 3 replicas\""
+    ]
+   },
+   "capture": {
+    "GEN": "re:page 1 of 1 \\S+ ([0-9a-f]{8})\\]",
+    "CX_GEN": "json:hookSpecificOutput.additionalContext"
+   }
+  },
+  {
+   "name": "C2 PostCompact: the summary files the same three",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE2 s=main⟫\n# COBALT — export\n## Resume here (≤5 lines)\nStep 1: `make cobalt` — for \"run the cobalt export\"\n## User constraints\n- U-1: \"keep the cobalt mirror at 3 replicas\" — scope cobalt; user, 11111111\n- U-2: \"write the tern digest in plain English\" — scope cobalt; user, 11111111\n- U-3: \"never purge the slate queue before Friday\" — scope cobalt; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE2⟫\n"
+   },
+   "now": "2026-10-21T09:20:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C2's boundary and summary rows",
+   "now": "2026-10-21T09:20:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:20:00+03:00",
+        "uuid": "b-c2"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "c2-sum",
+       "isCompactSummary": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C2 page 1 in the transcript",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:21:00+03:00",
+       "uuid": "a-pg1-0921",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_GEN"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the Stop finds C2 page 1",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:22:00+03:00",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "p-as0922",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "pages_delivered",
+      "count": 2,
+      "fields": {
+       "delivered": true,
+       "found": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "C3 PreCompact: the pages' words",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:30:00+03:00",
+   "capture": {
+    "NONCE3": "re:n=([0-9a-f]{8})"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out \\(the plugin shows or counts them\\), never an id range or pointer\\."
+    ]
+   }
+  }
+ ]
+}

@@ -197,7 +197,8 @@ export type MainText = { text: string; tags: Tag[] }
  * nor the plugin's handoff holds; the others may be left out (the plugin's pages show them), never
  * an id range or pointer; off, the 0.1.18 words byte for byte. The same words as the helper's
  * assemble.pm rulings_main_tokens. Verdict 5 rule 5 (default deny): the pages' words only when the
- * last check of a saved summary or handoff found every owner message filed (resume.ts `rulingsFiled`).
+ * last check of a saved summary or handoff found every owner message filed, and VERDICT-21 rule 1 only
+ * while this session's last render of the pages reached the model (resume.ts `rulingsFiled`).
  */
 export const U_ROWS = 'U- limit rows'
 export const U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds, in full; others may be left out (the plugin shows or counts them), never an id range or pointer.'

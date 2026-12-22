@@ -1,6 +1,6 @@
 {
  "id": "RL-27c",
- "note": "Invented wording. Verdict 5 rule 10 (P4): a chat log whose speaker labels follow a time (`09:12 Lena:`, `[10:02] Ines:`) and a mail header block (`From:` with `To:` or `Subject:`) are pasted structure, not the owner's typing. Controls: a name with a time in parentheses, and plain labels, stay pasted. This case: a mail.",
+ "note": "Invented wording. Verdict 5 rule 10 (P4): a chat log whose speaker labels follow a time (`09:12 Lena:`, `[10:02] Ines:`) and a mail header block (`From:` with `To:` or `Subject:`) are pasted structure, not the owner's typing. Controls: a name with a time in parentheses, and plain labels, stay pasted. This case: a mail. Round 23 (VERDICT-22 rule 1): the owner's typed unit holds a question mark (`any objections?`), so the line carries the code note `typed as a question`; the note decides nothing, the row reads as before.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -195,7 +195,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\-\\ U\\-6\\:\\ \\(the\\ whole\\ sentence\\ of\\ the\\ owner\\ that\\ holds\\ the\\ filed\\ words\\;\\ not\\ read\\ back\\ here\\)\\ ·\\ said\\ 2026\\-10\\-21\\ 10\\:10\\ ·\\ may\\ be\\ pasted\\ or\\ taken\\ back\\;\\ unverified\\ ·\\ model\\ says\\:\\ \\\"keep\\ the\\ atlas\\ cache\\ at\\ 5\\ GB\\\"\\;\\ unverified"
+     "^\\-\\ U\\-6\\:\\ \\(the\\ whole\\ sentence\\ of\\ the\\ owner\\ that\\ holds\\ the\\ filed\\ words\\;\\ not\\ read\\ back\\ here\\)\\ ·\\ said\\ 2026\\-10\\-21\\ 10\\:10\\ ·\\ may\\ be\\ pasted\\ or\\ taken\\ back\\;\\ unverified\\ ·\\ typed\\ as\\ a\\ question\\ ·\\ model\\ says\\:\\ \\\"keep\\ the\\ atlas\\ cache\\ at\\ 5\\ GB\\\"\\;\\ unverified"
     ],
     "stdout_lacks": []
    }

@@ -1,6 +1,6 @@
 {
  "id": "RP-08 (verdict 2 rules 1-7, RL2-10, RL2-14: what the pages say about the record rules)",
- "note": "Invented rulings, a handoff and a later summary copy. Before any check the rows show as not checked yet, and so does the restore their links record (never as `not found`). After the check: the header says which parts of a row are the owner's checked words; the owner put 28 GB back (U-3), so only `9 GB → 28 GB` is retired and the 28 GB of U-1 is never shown as replaced; a model `closed` leaves U-4 in force, marked `model says closed; unverified`; `once` in a ruling's sentence keeps U-5 a ruling, while U-6 (`yes, merge …`) is named by id only, with the command; the owner's newer `45 min` under U-7 is its own item, primed, shown first and paired with the older one, never as the record's drift; the reused U-8 prints primed, a Superseded line naming it changes neither item and is counted; pair lines come after every ruling; a [from]-tagged row sits under its own label, never under the session this one continues. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42). Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that.",
+ "note": "Invented rulings, a handoff and a later summary copy. Before any check the rows show as not checked yet, and so does the restore their links record (never as `not found`). After the check: the header says which parts of a row are the owner's checked words; the owner put 28 GB back (U-3), so only `9 GB → 28 GB` is retired and the 28 GB of U-1 is never shown as replaced; a model `closed` leaves U-4 in force, marked `model says closed; unverified`; `once` in a ruling's sentence keeps U-5 a ruling, while U-6 (`yes, merge …`) is named by id only, with the command; the owner's newer `45 min` under U-7 is its own item, primed, shown first and paired with the older one, never as the record's drift; the reused U-8 prints primed, a Superseded line naming it changes neither item and is counted; pair lines come after every ruling; a [from]-tagged row sits under its own label, never under the session this one continues. Verdict 8 rule 3 (round 9): an answer is a one-time approval only when the turn before it asks for a listed one-time act, so the turn before each approval form here asks `Push it now?` (after a turn that asks nothing the same words print in full as a ruling: RP-42). Round 17 (VERDICT-16 rule 1's cost, judged): a replacement whose next input of the owner is no courtesy or assent alone and not its own words again keeps the ruling it replaced in force, with the conflict line, so that value is no retired value; this case's expectations take that. Round 25 (VERDICT-24 must-fix 1 and its status-word sibling, P2): before any check no pair and no status word ends a row of this session with quoted words (no check read them), so the summary's pairs and `closed` are the model's notes there and no restore is recorded until the check runs.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -40,11 +40,15 @@
     "stdout_has": [
      "^Filed as the owner's, not checked as the owner's words \\(no authority until checked\\):$",
      "^- U-3: \"put the reindex floor back from 9 GB to 28 GB\" .* \\x{b7} not checked yet$",
-     "^- 9 GB \\x{2192} 28 GB: [a-z ]+ \\(U-3, 2026-10-21 11:00; was U-2\\) \\x{b7} not checked yet$"
+     "^- U-1: \"keep 28 GB free before the nightly reindex\" .* \\x{b7} not checked yet \\x{b7} model says: superseded by U-2; unverified$",
+     "^- U-4: \"never shrink the tile cache below 8 GB\" .* \\x{b7} not checked yet \\x{b7} model says: closed; unverified$"
     ],
     "stdout_absent": [
      "28 GB → 9 GB",
      "not found as the owner's words"
+    ],
+    "stdout_lacks": [
+     "^- 9 GB \\x{2192} 28 GB: "
     ]
    }
   },

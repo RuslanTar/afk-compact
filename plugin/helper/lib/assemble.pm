@@ -94,10 +94,14 @@ our $U_RULE = ' Limit rows, and rows no earlier summary or plugin handoff holds,
 # compaction unless the last check of a saved summary or handoff found every owner message filed
 # (unfiled => 0, sessions::rulings_unfiled); with no check yet (undef: the first compaction, with no
 # saved handoff) or an unfiled message, the pages cannot show what the summary would leave out.
+# VERDICT-21 rule 1 (P5; R21DC-02, default deny on delivery): and only while this session's last render of the pages
+# since the newest compaction reached the model (delivered => 1, rulingspages::delivered); a render that missed its
+# deadline, pages still owed or no render yet gives the 0.1.18 words, so no summary leaves rows to pages none of which
+# arrived.
 sub rulings_main_tokens {
     my (%a) = @_;
     my $v = eval { rc::val('rulings_pages') };
-    my $on = $v && !$a{fork_unknown} && defined $a{unfiled} && $a{unfiled} == 0 ? 1 : 0;    # off by default
+    my $on = $v && !$a{fork_unknown} && defined $a{unfiled} && $a{unfiled} == 0 && $a{delivered} ? 1 : 0;    # off by default
     return (u_rows => ($on ? $U_ROWS : 'U-'), u_rule => ($on ? $U_RULE : ''));
 }
 
@@ -110,7 +114,7 @@ sub classic_fallback {
     push @tags, 'auto' if $a{auto};
     push @tags, 'chain' if defined $a{previous_copy};
     push @tags, 'queue' if $a{queue};
-    my %rt = (nonce => $a{nonce}, rulings_main_tokens(fork_unknown => $a{fork_unknown}, unfiled => $a{unfiled}));
+    my %rt = (nonce => $a{nonce}, rulings_main_tokens(fork_unknown => $a{fork_unknown}, unfiled => $a{unfiled}, delivered => $a{delivered}));
     $rt{previous_copy} = $a{previous_copy} if defined $a{previous_copy};
     return asset('main', \@tags, \%rt, ['measured']) . asset('sub', ['fallback'], { nonce => $a{nonce} });
 }

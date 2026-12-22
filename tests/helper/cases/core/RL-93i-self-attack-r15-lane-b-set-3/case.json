@@ -1,6 +1,6 @@
 {
  "id": "RL-93i",
- "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E309 case, count 2. Gate (fails at 6d45cf62): after own rows: an XS typed 8 GB under an escaped key, filed as the successor of the owner 5 GB",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane B self-attack set 3 against every reading round 15 changed (another session's row is never this session's turn; a row the session test reads as another session's covers no input, its own typing included, wherever it stands; a row's session is its decoded top-level sessionId), both directions. Judged by P1-P5. lane B's set 3's E309 case, count 2. Gate (fails at 6d45cf62): after own rows: an XS typed 8 GB under an escaped key, filed as the successor of the owner 5 GB Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -64,12 +64,14 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-6: \"keep the heron vault under 8 GB\" · said 2026\\-10\\-21 10:05 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the heron vault under 8 GB\" — user, 11111111 2026\\-10\\-21 10:05 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the heron vault under 5 GB\" · said 2026\\-10\\-21 10:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(8 GB\\) · U\\-5 \\(5 GB\\): heron, vault$"
     ]
@@ -113,7 +115,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

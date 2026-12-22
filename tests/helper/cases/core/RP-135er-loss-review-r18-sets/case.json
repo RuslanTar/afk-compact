@@ -1,6 +1,6 @@
 {
  "id": "RP-135er",
- "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's m67-raw-null case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). the successor row with a null sessionId",
+ "note": "Invented wording, values, ids and stamps. Round 19 (VERDICT-18 must-fix 6): the round-18 scenarios join the gate under the root's slimming call (every gate, one control per context x input-form class; a named scenario is its own class). the round-18 loss review's m67-raw-null case, count 1. Control (passes before the rule too): Invented wording (round-18 loss review). the successor row with a null sessionId Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -64,11 +64,13 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-5: \"cap the heron archive at 12 GB\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-5: \"cap the heron archive at 12 GB\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-3: \"cap the heron archive at 8 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 40 GB free on the alder volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never delete the vole snapshots\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the finch reports in plain text\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the finch reports in plain text\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(12 GB\\) · U\\-3 \\(8 GB\\): heron, archive$"
     ]
@@ -112,7 +114,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

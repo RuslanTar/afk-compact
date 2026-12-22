@@ -1,11 +1,11 @@
 {
  "id": "RP-47g",
- "note": "Invented wording. Verdict 9 rule 5 (P5): every reader of the unfiled count (the PreCompact words, the mod's `rulings filed`, status) takes it only when its check is newer than the transcript's newest compaction: no main compact_boundary row past the bytes the check read, apart from the boundary of the compaction a PostCompact check ran in when Claude Code had not written it yet (the first one, with no message before it). A count written before a compaction made while the setting was off (when nothing marks it stale) reads as none, and the compaction words stay the 0.1.18 ones. The prompt clears an owed page only after the render and its delivery state were written within the deadline. This case (RDC9-03): the prompt's render of an owed page misses its deadline inside the state write; the owed mark stays, so the next prompt carries the page.",
+ "note": "Invented wording. Verdict 9 rule 5 (P5): every reader of the unfiled count (the PreCompact words, the mod's `rulings filed`, status) takes it only when its check is newer than the transcript's newest compaction: no main compact_boundary row past the bytes the check read, apart from the boundary of the compaction a PostCompact check ran in when Claude Code had not written it yet (the first one, with no message before it). A count written before a compaction made while the setting was off (when nothing marks it stale) reads as none, and the compaction words stay the 0.1.18 ones. The prompt clears an owed page only after the render and its delivery state were written within the deadline. This case (RDC9-03): the prompt's render of an owed page misses its deadline inside the state write; the owed mark stays, so the next prompt carries the page. Round 22 (VERDICT-21 rule 1 (b)): a render past its deadline now prints one notice line in the pages' place (the pages could not be built in time, how many rulings are in force when the index was read in time, the `rulings pages` command), and the pages stay owed. Round 23 (VERDICT-22 rule 3): the fixed line states this session's count as this session's.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
   {
-   "name": "a deadline inside the state write keeps the owed mark; the next prompt carries the page",
+   "name": "a deadline inside the state write keeps the owed mark and prints the notice line; the next prompt carries the page",
    "exec": [
     "/usr/bin/perl",
     "$CASE/pend10.pl",
@@ -15,7 +15,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^FIRST text=none pending=1$",
+     "^FIRST text=\\[\\S+ rulings \\S+ pages not built in time\\] .* 0 rulings are in force in this session\\. Run .*rulings pages --sid 7c7c7c7c-2222-4333-8444-555566667777 --page 1` .* pending=1$",
      "^SECOND text=page pending=0$"
     ]
    }

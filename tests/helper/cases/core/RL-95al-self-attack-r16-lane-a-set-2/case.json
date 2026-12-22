@@ -1,6 +1,6 @@
 {
  "id": "RL-95al",
- "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 2 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 2's T238 case, count 1. Control (prints the same before the rule): Round-16 lane A. split by Done.; the owner quotes U-1 behind a star marker; said stays",
+ "note": "Invented wording, values, ids and stamps. Round 16 lane A self-attack set 2 against the readings VERDICT-15 rule 1 changed (another session's reply that shows anything removes only itself from the turn; an input whose interval since the owner's previous input holds one stays counted, its question not checked), both directions. Judged by P1-P5. lane A's set 2's T238 case, count 1. Control (prints the same before the rule): Round-16 lane A. split by Done.; the owner quotes U-1 behind a star marker; said stays Round 23 (VERDICT-22 rules 1 and 5, R22A-03): the line carries the code notes those rules add (`typed as a question` when the owner's message holds a question mark; `typed again <time> after a reply` where a retype after a reply that held more than a courtesy no longer moves `said`; `its words appear inside a later … at <time>` for a later typing that holds the words inside a longer or quoted message or a rejection's reason).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -251,7 +251,7 @@
     "exit": 0,
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
-     "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
+     "^\\- U\\-1\\: \\\"keep 30 GB free on the juniper volume\\\" · said 2026\\-10\\-21 09\\:40 · its words appear inside a later message at 2026\\-10\\-21 10\\:01$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
@@ -295,7 +295,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

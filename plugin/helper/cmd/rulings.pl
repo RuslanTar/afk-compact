@@ -3,7 +3,9 @@
 #     `D-7′`, `Q-26`, `1a2b3c4d:U-5`, ranges: `U-1–U-16`, `U-1 to U-16`, `U-1..16`), each row's
 #     line byte for byte, then one `  · ` line of what code knows about it (state, part
 #     replacements, provenance, drift, the other session); the ids the index lacks on a last line
-#     `not in the rulings index: <ids>`. Read-only: no cache, no pin, no log row is written.
+#     `not in the rulings index: <ids>`. The states rest on the session's last window check when no row that
+#     can be an input follows it, else on that check run again now, in memory (VERDICT-19 rule 2), else a first
+#     line says the check is older than an input. Read-only: no cache, no pin, no log row is written.
 #   rulings index --sid S [--cwd DIR]  -> builds the index (or finds the cache current), writes the
 #     cache <watch>/<sid>/rulings/index.json (0600, no ruling text) and prints one JSON line of
 #     counts, never text.

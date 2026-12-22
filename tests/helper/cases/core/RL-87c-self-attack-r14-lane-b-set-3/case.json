@@ -1,6 +1,6 @@
 {
  "id": "RL-87c",
- "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): E1c control (the leading limit): a leading row whose sessionId is the string `7`, a session id the decoder reads as text, reads as copied history",
+ "note": "Invented wording. Round 14 lane B self-attack set 3 against the lineage reading (VERDICT-13 rule 1 as written: copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's, beyond the ruled limits; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): E1c control (the leading limit): a leading row whose sessionId is the string `7`, a session id the decoder reads as text, reads as copied history Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -179,6 +179,24 @@
           "text": "Ok."
          }
         ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7",
+       "timestamp": "2026-10-21T08:30:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "cap the tamarind mirror at 14 GB"
+       },
+       "origin": {
+        "kind": "human"
        }
       }
      ]

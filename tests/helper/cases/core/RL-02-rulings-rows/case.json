@@ -1,6 +1,6 @@
 {
  "id": "RL-02 (rulings design §3.1: the index's row rules)",
- "note": "four documents read oldest first (a resumed handoff of another session, a handoff, two copies): a row's text is its first filing byte for byte; a later filing with other words is drift, counted and never taken (U-1's 60 GB stays, its 15 GB restatement counts as drift: a new value needs a new id); range, id-list and pointer lines give no text and change no state (U-3 to U-5, D-7 and D-8 never defined); a line carried into a copy makes a row only when none exists (U-8) and never replaces a text (U-6 keeps 30 min); a status line changes the state and keeps the text (U-2 done); state comes from an ask's status word (partly (the state word only), superseded by U-15), `Superseded: D-1 by D-2`, an approval's used mark and `scope ended`; an id that names another item is stored as U-3′ and reported, also for questions (Q-3′); the resumed handoff's rows and tagged lines live in the other session's namespace (`9f8e7d6c:U-10`; a tagged line by the id it had there, `9f8e7d6c:U-1`) and its approvals (U-11) and tagged approvals (U-12) are left out; a line outside the ledger sections defines nothing (D-20); open_q lists the user's unanswered questions, never the resumed handoff's",
+ "note": "four documents read oldest first (a resumed handoff of another session, a handoff, two copies): a row's text is its first filing byte for byte; a later filing with other words is drift, counted and never taken (U-1's 60 GB stays, its 15 GB restatement counts as drift: a new value needs a new id); range, id-list and pointer lines give no text and change no state (U-3 to U-5, D-7 and D-8 never defined); a line carried into a copy makes a row only when none exists (U-8) and never replaces a text (U-6 keeps 30 min); a status line changes the state and keeps the text (U-2 done); state comes from an ask's status word (partly (the state word only), superseded by U-15), `Superseded: D-1 by D-2`, an approval's used mark and `scope ended`; an id that names another item is stored as U-3′ and reported, also for questions (Q-3′); the resumed handoff's rows and tagged lines live in the other session's namespace (`9f8e7d6c:U-10`; a tagged line by the id it had there, `9f8e7d6c:U-1`) and its approvals (U-11) and tagged approvals (U-12) are left out; a line outside the ledger sections defines nothing (D-20); open_q lists the user's unanswered questions, never the resumed handoff's Round 25 (P2; VERDICT-24 must-fix 1 and its status-word sibling): no check has read these documents' rows (no pin), so a status word (`done`, `used`, `scope ended`) or a pair ends none of them with quoted words: each keeps its state and carries the summary writer's word as `msaid` (`model says: …; unverified`).",
  "steps": [
   {
    "name": "rulings::build over fixed documents",
@@ -62,7 +62,8 @@
       "kind": "ask",
       "text": "- U-2: ask \"speed up the import\" — status open",
       "from_doc": "2026-10-21_09-00-00_1b2c3d4e_import.md",
-      "state": "done"
+      "state": "open",
+      "msaid": "done"
      },
      {
       "id": "U-3",
@@ -82,13 +83,15 @@
       "id": "U-4",
       "kind": "approval",
       "text": "- U-4: approval \"yes, push it\" — action git push origin feat/x · targets branch feat/x @ 1a2b3c4 · once · used 2026-10-21 09:45 +0300 · given 1b2c3d4e 2026-10-21 08:50 +0300",
-      "state": "used",
-      "stamp": "2026-10-21T08:50:00+03:00"
+      "state": "active",
+      "stamp": "2026-10-21T08:50:00+03:00",
+      "msaid": "used"
      },
      {
       "id": "U-5",
       "text": "- U-5: \"report counts only\" — scope ended 2026-10-21 10:30 +0300; user, 1b2c3d4e",
-      "state": "ended"
+      "state": "active",
+      "msaid": "ended"
      },
      {
       "id": "U-6",
@@ -125,8 +128,8 @@
      },
      {
       "id": "U-14",
-      "state": "superseded",
-      "by": "U-15"
+      "state": "active",
+      "msaid": "superseded by U-15"
      },
      {
       "id": "D-1",

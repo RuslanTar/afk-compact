@@ -1,6 +1,6 @@
 {
  "id": "RP-82q",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer tailTp-psid: P's saved copy files its cap; another session's typed row is the last copied row; F's summary files nothing",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer tailTp-psid: P's saved copy files its cap; another session's typed row is the last copied row; F's summary files nothing Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -216,6 +216,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd/rulings",
+    "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+    "$TMP/p.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for 4d4d4d4d",
    "argv": [
     "rulings",
@@ -225,7 +241,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/p.jsonl"
+    "$TMP/p.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
@@ -579,7 +596,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

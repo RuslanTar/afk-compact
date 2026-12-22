@@ -1,6 +1,6 @@
 {
  "id": "RP-82l",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer ownwrap-psid.asst_succ: P's successor between two assistant rows of another session",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer ownwrap-psid.asst_succ: P's successor between two assistant rows of another session Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: unfiled 2; U-2 another session's line; U-1 another session's line; pair absent; count unfiled 2.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -315,7 +315,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 2
       }
      }
     ]
@@ -374,11 +374,13 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-2: \"cap the puffin shards at 12 GB\" · said 2026-10-21 09:03 · may be pasted or taken back; unverified · model says: user, 4d4d4d4d 2026-10-21 09:03 +0300; unverified\n",
-     "- U-1: \"cap the puffin shards at 8 GB\" · said 2026-10-21 09:00 · model says: user, 4d4d4d4d 2026-10-21 09:00 +0300 / superseded by U-2; unverified\n",
-     "Not linked by the owner (check the scope before acting on either value):",
-     "- U-2 (12 GB) · U-1 (8 GB): puffin, shards\n",
+     "- U-2: \"cap the puffin shards at 12 GB\" — user, 4d4d4d4d 2026-10-21 09:03 +0300 · not checked (another session's line)\n",
+     "- U-1: \"cap the puffin shards at 8 GB\" — user, 4d4d4d4d 2026-10-21 09:00 +0300 · not checked (another session's line) · model says: superseded by U-2; unverified\n",
      "Not in these pages: the rulings of a session further back in this fork's chain. The plugin does not know that session, so its rulings are only in the summary."
+    ],
+    "context_absent": [
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-2 (12 GB) · U-1 (8 GB): puffin, shards\n"
     ]
    }
   },
@@ -392,12 +394,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 1$"
+     "^unfiled 2$"
     ]
    }
   },

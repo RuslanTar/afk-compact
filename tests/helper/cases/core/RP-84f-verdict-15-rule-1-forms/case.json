@@ -1,6 +1,6 @@
 {
  "id": "RP-84f",
- "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 1, P2, P4, P5; R15L-03): another session's reply that shows anything removes only itself from the turn: the turn an input answers still runs back to the owner's previous input, with this session's earlier replies, acts, dialogs and cut marks, and an input whose interval since that input holds such a reply is an answer no row covers, whatever replies of this session follow it there: it stays counted and its question shows not checked, decided by position. VERDICT-15's E08 case, count 3. Gate (fails at a6e1ea4b): psid: the parent acts, another session Done., the parent asks by pointer, yes filed",
+ "note": "Invented wording, values, ids and stamps. Round 16 (VERDICT-15 must-fix 1, P2, P4, P5; R15L-03): another session's reply that shows anything removes only itself from the turn: the turn an input answers still runs back to the owner's previous input, with this session's earlier replies, acts, dialogs and cut marks, and an input whose interval since that input holds such a reply is an answer no row covers, whatever replies of this session follow it there: it stays counted and its question shows not checked, decided by position. VERDICT-15's E08 case, count 3. Gate (fails at a6e1ea4b): psid: the parent acts, another session Done., the parent asks by pointer, yes filed Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -275,6 +275,117 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "tool_use",
+          "id": "toolu_e8",
+          "name": "Bash",
+          "input": {
+           "command": "make curlew-sweep"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:10+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_e8",
+          "content": "ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "9c9c9c9c-1d1d-4e2e-8f3f-a0a0b1b1c2c2",
+       "timestamp": "2026-10-21T08:01:20+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Done."
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:40+03:00",
+       "uuid": "a-13",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I keep doing that nightly from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "u-14",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-15",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -357,7 +468,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

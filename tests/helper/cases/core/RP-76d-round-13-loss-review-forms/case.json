@@ -1,6 +1,6 @@
 {
  "id": "RP-76d",
- "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). the round-13 loses-a-ruling reviewer's H431 case, count 0. Control (passes before the rule too), the limit R13L-01 (a leading take-back of another session reads as copied history; on the loss list): another session's take-back of U-4 first in the file, timed 11:10, filed as successor",
+ "note": "Invented wording, values, ids and stamps. Round 14 (VERDICT-13 must-fix 3): the verdict's and the round-13 reviewers' record cases as tracked cases. Each asserts the page lines and the count that P1-P5 give; rule 1: copied history is the owner's typing only along its lineage, so another session's row that a copied session's rows stand both before and after reads as that session's row of another session (marked, no successor power, no said move, counted as any input). the round-13 loses-a-ruling reviewer's H431 case, count 0. Control (passes before the rule too), the limit R13L-01 (a leading take-back of another session reads as copied history; on the loss list): another session's take-back of U-4 first in the file, timed 11:10, filed as successor Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -154,6 +154,24 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/77777777-7777-4777-8777-777777777777.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "77777777-7777-4777-8777-777777777777",
+       "timestamp": "2026-10-21T11:10:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "go ahead and purge the marten logs"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
     }
    ]
   },
@@ -227,6 +245,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader",
    "argv": [
     "rulings",
@@ -236,7 +270,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

@@ -1,6 +1,6 @@
 {
  "id": "RL-71n",
- "note": "Invented wording. Verdict 11 rule 2 (P3): a typing read as pasted or quoted never moves said. A said time moves only on a later message that is the old ruling's words whole at the owner's own tier; a fenced line, a > line, a message wholly in quotes and a slash command's arguments are not that tier. This family: a base ruling typed again whole inside a paste form. This case: R2 control: a rejection reason that is U-4 whole moves said.",
+ "note": "Invented wording. Verdict 11 rule 2 (P3): a typing read as pasted or quoted never moves said. A said time moves only on a later message that is the old ruling's words whole at the owner's own tier; a fenced line, a > line, a message wholly in quotes and a slash command's arguments are not that tier. This family: a base ruling typed again whole inside a paste form. This case: R2 control: a rejection reason that is U-4 whole moves said. Round 22 (VERDICT-21 rule 3, R22A-02): a later typing of the words whole with a question before it, or as a reason for rejecting a tool call, no longer moves `said`; the line keeps the earlier time and shows that typing as `typed again <time> after a question` (or `as a reason for rejecting a tool call`), so the row still reads as the newer ruling it is.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -212,7 +212,7 @@
     "exit": 0,
     "stdout_has": [
      "^- U\\-4: \"never\\ purge\\ the\\ marl\\ logs\" · said [^\\n]*",
-     "^- U\\-4: [^\\n]*· said 2026-10-21 11:10(?:[^0-9]|$)"
+     "^- U\\-4: [^\\n]*· said 2026-10-21 09:55 · typed again 2026-10-21 11:10 as a reason for rejecting a tool call(?:[^0-9]|$)"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-4\\b"

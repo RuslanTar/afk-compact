@@ -1,6 +1,6 @@
 {
  "id": "RL-50ag",
- "note": "Invented wording. Round 9 lane A self-attack set 1 against verdict 8 rules 1, 2, 4 and 5, both directions (owner and pasted, counted and covered, kept and ended): each case failed at f19c1f7e unless its name says control. This case: F3 an owner question filed as a row covers nothing.",
+ "note": "Invented wording. Round 9 lane A self-attack set 1 against verdict 8 rules 1, 2, 4 and 5, both directions (owner and pasted, counted and covered, kept and ended): each case failed at f19c1f7e unless its name says control. This case: F3 an owner question filed as a row covers nothing. Round 23 (VERDICT-22 rule 1, P1, P2, P5; R22RV-01): no reading of a question in an owner-checked row's words ends it: such a row is a ruling in force, shown in full (with the code note `typed as a question` when the owner's typed unit holds a question mark, read at the check), so it covers its own typing; it still replaces nothing.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -170,7 +170,7 @@
    ]
   },
   {
-   "name": "PostCompact counts 1 unfiled owner input",
+   "name": "PostCompact counts no unfiled owner input",
    "argv": [
     "hook",
     "PostCompact"
@@ -191,7 +191,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 0
       }
      }
     ]

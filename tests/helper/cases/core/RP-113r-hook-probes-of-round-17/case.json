@@ -1,6 +1,6 @@
 {
  "id": "RP-113r",
- "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): VERDICT-17's hook probes vf17 cmd, lcmd and dots and the round-17 delivery reviewer's closing-run forms, through the hooks. In a successor's window every row of the owner's that records an input or an action is an input: a slash command record with or without arguments (a built-in one with its output row too); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. So after the successor and `Ok.` the owner's bare command or `ok!!` keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows; `ok` alone still lets the successor end it. Control (passes before the rule too): vf17 dotc.psid: `ok` alone, Ok. (the control: the successor ends A)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 18 (VERDICT-17 must-fix 1, P1, P2, P5; R17L-01, RDC17-01): VERDICT-17's hook probes vf17 cmd, lcmd and dots and the round-17 delivery reviewer's closing-run forms, through the hooks. In a successor's window every row of the owner's that records an input or an action is an input: a slash command record with or without arguments (a built-in one with its output row too); after a turn that neither asks, states nor acts only a typed courtesy or assent alone with at most one closing . or !, or the successor's own words whole again, may pass. So after the successor and `Ok.` the owner's bare command or `ok!!` keeps the ruling the successor replaced in force, with the conflict line, in this session and in every copy model of a fork of a parent that holds the rows; `ok` alone still lets the successor end it. Control (passes before the rule too): vf17 dotc.psid: `ok` alone, Ok. (the control: the successor ends A) Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -126,6 +126,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r18a-5",
+       "message": {
+        "role": "user",
+        "content": "ok"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r18a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -137,6 +226,95 @@
     },
     {
      "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r18a-1",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r18a-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-r18a-3",
+       "message": {
+        "role": "user",
+        "content": "cap the plover cache at 2 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r18a-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "u-r18a-5",
+       "message": {
+        "role": "user",
+        "content": "ok"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r18a-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/6d6d6d6d-2b2b-4c3c-8d4d-5e5e6f6f7a7a.jsonl",
      "rows": [
       {
        "type": "user",
@@ -386,7 +564,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

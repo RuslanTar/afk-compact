@@ -1,6 +1,6 @@
 {
  "id": "RL-77b",
- "note": "Invented wording. Round 13 root ruling on R12L-04 (P1, P4): a row whose sessionId is not this session's and that is not part of a fork-copied prefix (the rows before this session's first own row) is not the owner's typing in this session: it shows whole with the paste mark, pins nothing plain and has no successor power, decided by form (sessionId and position), never by its words. This case: V31 another session's row filed alone.",
+ "note": "Invented wording. Round 13 root ruling on R12L-04 (P1, P4): a row whose sessionId is not this session's and that is not part of a fork-copied prefix (the rows before this session's first own row) is not the owner's typing in this session: it shows whole with the paste mark, pins nothing plain and has no successor power, decided by form (sessionId and position), never by its words. This case: V31 another session's row filed alone. Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-7 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -205,7 +205,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-7: \"rotate\\ the\\ teal\\ tokens\" [^\\n]*may\\ be\\ pasted\\ or\\ taken\\ back;\\ unverified"
+     "^\\- U\\-7: \"rotate the teal tokens\" — user, 11111111 2026\\-10\\-21 11:00 \\+0300 · not checked \\(another session's line\\)$"
     ],
     "stdout_lacks": [
      "^Not\\ in\\ force\\ here:\\ [^\\n]*\\bU\\-7\\b"

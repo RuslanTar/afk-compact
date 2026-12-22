@@ -1,6 +1,6 @@
 {
  "id": "RL-102d",
- "note": "Invented wording, values, ids and stamps. Round 16 lane B self-attack set 3 against the readings round 16 changed (VERDICT-15 rule 1: another session's reply or input row removes only itself from the turn and marks the interval, an input there stays counted, its question not checked; rule 2: in a successor's next-input window an input in answer position qualifies the window whatever its words, and another session's input row takes no part in that window), both directions. Judged by P1-P5. lane B's set 3's D304 case, count 2. Gate (fails at a6e1ea4b): Round-16 lane A. successor, a typed row whose session id is num holds a filed ruling's words, another session asks back, yes",
+ "note": "Invented wording, values, ids and stamps. Round 16 lane B self-attack set 3 against the readings round 16 changed (VERDICT-15 rule 1: another session's reply or input row removes only itself from the turn and marks the interval, an input there stays counted, its question not checked; rule 2: in a successor's next-input window an input in answer position qualifies the window whatever its words, and another session's input row takes no part in that window), both directions. Judged by P1-P5. lane B's set 3's D304 case, count 2. Gate (fails at a6e1ea4b): Round-16 lane A. successor, a typed row whose session id is num holds a filed ruling's words, another session asks back, yes Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -265,7 +265,7 @@
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50 · model says: superseded by U\\-5; unverified$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-6: \"rotate the eider dumps every Monday\" · said 2026\\-10\\-21 10:00 · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"rotate the eider dumps every Monday\" — user, 11111111 2026\\-10\\-21 10:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-5 \\(3 GB\\) · U\\-3 \\(6 GB\\): osprey, mirror$"
@@ -310,7 +310,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

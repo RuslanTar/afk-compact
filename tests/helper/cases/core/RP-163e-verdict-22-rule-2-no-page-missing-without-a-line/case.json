@@ -1,0 +1,517 @@
+{
+ "id": "RP-163e",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 23, lane B (VERDICT-22 rule 2, P5; R22DC-01, R22DC-02): no page is missing without a line. A start page 2 or 3 whose render misses its deadline prints the bounded fixed line naming its page (page 3's names the pages after it too) and is owed to the next prompt, as page 1 is; a render that owes pages to a prompt ends its last start page with a bounded fixed line naming the owed pages, their row count and `rulings pages --page n`. Gate (fails at 0c9b8028a): d2-pc-mid (an automatic compaction inside a turn; page 3 ends with the line naming page 4, its rows and the command).",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "options": {
+  "rulings_pages": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/4194411-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194411, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"$SID\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T09:00:00.000+03:00\"}"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    }
+   ]
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "u23b-1",
+       "message": {
+        "role": "user",
+        "content": "keep the osprey ledger on the warm tier"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "a23b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a turn that runs tools",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u23b-3",
+       "message": {
+        "role": "user",
+        "content": "run the osprey sync"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "a23b-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Starting the sync."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_23b0004",
+          "name": "Bash",
+          "input": {
+           "command": "make osprey"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "r23b-5",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_23b0004",
+          "content": "step 1 ok"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1 PreCompact",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "now": "2026-10-21T09:06:00+03:00",
+   "capture": {
+    "NONCE1": "re:n=([0-9a-f]{8})"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C1 PostCompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "⟪$BRAND v1 n=$NONCE1 s=main⟫\n# OSPREY — ledger work\n## Resume here (≤5 lines)\nStep 1: `make osprey` — for \"run the osprey sync\"\n## User constraints\n- U-1: \"keep the osprey ledger on the warm tier\" — scope osprey; user, 11111111\n- U-2: \"never move osprey ledger shard 02 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 02 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 02 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-3: \"never move osprey ledger shard 03 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 03 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 03 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-4: \"never move osprey ledger shard 04 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 04 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 04 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-5: \"never move osprey ledger shard 05 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 05 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 05 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-6: \"never move osprey ledger shard 06 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 06 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 06 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-7: \"never move osprey ledger shard 07 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 07 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 07 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-8: \"never move osprey ledger shard 08 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 08 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 08 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-9: \"never move osprey ledger shard 09 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 09 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 09 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-10: \"never move osprey ledger shard 10 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 10 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 10 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-11: \"never move osprey ledger shard 11 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 11 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 11 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-12: \"never move osprey ledger shard 12 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 12 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 12 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-13: \"never move osprey ledger shard 13 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 13 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 13 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-14: \"never move osprey ledger shard 14 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 14 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 14 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-15: \"never move osprey ledger shard 15 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 15 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 15 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-16: \"never move osprey ledger shard 16 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 16 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 16 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-17: \"never move osprey ledger shard 17 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 17 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 17 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-18: \"never move osprey ledger shard 18 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 18 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 18 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-19: \"never move osprey ledger shard 19 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 19 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 19 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-20: \"never move osprey ledger shard 20 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 20 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 20 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-21: \"never move osprey ledger shard 21 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 21 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 21 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-22: \"never move osprey ledger shard 22 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 22 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 22 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-23: \"never move osprey ledger shard 23 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 23 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 23 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-24: \"never move osprey ledger shard 24 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 24 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 24 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-25: \"never move osprey ledger shard 25 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 25 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 25 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-26: \"never move osprey ledger shard 26 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 26 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 26 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-27: \"never move osprey ledger shard 27 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 27 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 27 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-28: \"never move osprey ledger shard 28 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 28 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 28 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-29: \"never move osprey ledger shard 29 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 29 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 29 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-30: \"never move osprey ledger shard 30 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 30 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 30 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-31: \"never move osprey ledger shard 31 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 31 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 31 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-32: \"never move osprey ledger shard 32 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 32 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 32 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-33: \"never move osprey ledger shard 33 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 33 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 33 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-34: \"never move osprey ledger shard 34 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 34 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 34 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-35: \"never move osprey ledger shard 35 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 35 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 35 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-36: \"never move osprey ledger shard 36 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 36 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 36 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-37: \"never move osprey ledger shard 37 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 37 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 37 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-38: \"never move osprey ledger shard 38 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 38 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 38 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-39: \"never move osprey ledger shard 39 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 39 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 39 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-40: \"never move osprey ledger shard 40 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 40 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 40 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-41: \"never move osprey ledger shard 41 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 41 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 41 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-42: \"never move osprey ledger shard 42 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 42 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 42 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-43: \"never move osprey ledger shard 43 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 43 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 43 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-44: \"never move osprey ledger shard 44 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 44 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 44 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-45: \"never move osprey ledger shard 45 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 45 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 45 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-46: \"never move osprey ledger shard 46 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 46 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 46 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-47: \"never move osprey ledger shard 47 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 47 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 47 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-48: \"never move osprey ledger shard 48 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 48 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 48 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-49: \"never move osprey ledger shard 49 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 49 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 49 off the warm tier before the q\" — scope osprey; user, 11111111\n- U-50: \"never move osprey ledger shard 50 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 50 off the warm tier before the quarterly audit closes, and leave the tern queue map, the gannet rebuild notes and the puffin checksum list in the folders they use today so the next person on call can open each one without asking around never move osprey ledger shard 50 off the warm tier before the q\" — scope osprey; user, 11111111\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next part\n⟪/$BRAND n=$NONCE1⟫\n"
+   },
+   "now": "2026-10-21T09:07:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "C1 boundary and summary rows",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "boundary": {
+        "ts": "2026-10-21T09:08:00+03:00",
+        "uuid": "b-c1"
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:09:00+03:00",
+       "uuid": "c1-sum",
+       "isCompactSummary": true,
+       "message": {
+        "role": "user",
+        "content": "This session is being continued."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C1 page 1",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "1"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:10:00+03:00",
+   "capture": {
+    "G1_1": "re:page 1 of [0-9]+ \\S+ ([0-9a-f]{8})\\]",
+    "CX_G1_1": "json:hookSpecificOutput.additionalContext"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 1 of 4 "
+    ]
+   }
+  },
+  {
+   "name": "C1 page 2",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "2"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:11:00+03:00",
+   "capture": {
+    "G1_2": "re:page 2 of [0-9]+ \\S+ ([0-9a-f]{8})\\]",
+    "CX_G1_2": "json:hookSpecificOutput.additionalContext"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 2 of 4 "
+    ]
+   }
+  },
+  {
+   "name": "C1 page 3",
+   "argv": [
+    "hook",
+    "SessionStart",
+    "--page",
+    "3"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "compact",
+    "model": "claude-opus-4-5"
+   },
+   "now": "2026-10-21T09:12:00+03:00",
+   "capture": {
+    "G1_3": "re:page 3 of [0-9]+ \\S+ ([0-9a-f]{8})\\]",
+    "CX_G1_3": "json:hookSpecificOutput.additionalContext"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 3 of 4 ",
+     "[$BRAND rulings · page 4 owed] Not on this page or the ones before it: page 4 of 4, with ",
+     " which goes with the next prompt; ",
+     "rulings pages --sid $SID --page 4` prints it now."
+    ]
+   }
+  },
+  {
+   "name": "C1 start pages in the transcript",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:13:00+03:00",
+       "uuid": "h23b-6",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_G1_1"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:14:00+03:00",
+       "uuid": "h23b-7",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_G1_2"
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:15:00+03:00",
+       "uuid": "h23b-8",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "SessionStart",
+        "hookName": "SessionStart:compact",
+        "content": [
+         "$CX_G1_3"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the turn goes on",
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:16:00+03:00",
+       "uuid": "a23b-9",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Next step."
+         },
+         {
+          "type": "tool_use",
+          "id": "toolu_23b0009",
+          "name": "Bash",
+          "input": {
+           "command": "make osprey-2"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:17:00+03:00",
+       "uuid": "r23b-10",
+       "message": {
+        "role": "user",
+        "content": [
+         {
+          "type": "tool_result",
+          "tool_use_id": "toolu_23b0009",
+          "content": "step 2 ok"
+         }
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:18:00+03:00",
+       "uuid": "a23b-11",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Sync done."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the turn ends",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:19:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:20:00+03:00",
+       "uuid": "u23b-12",
+       "message": {
+        "role": "user",
+        "content": "next osprey step 1"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "prompt 1 carries page 4",
+   "argv": [
+    "hook",
+    "UserPromptSubmit"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "next osprey step 1"
+   },
+   "now": "2026-10-21T09:21:00+03:00",
+   "capture": {
+    "GP1": "re:page 4 of [0-9]+ \\S+ ([0-9a-f]{8})\\]",
+    "CX_GP1": "json:hookSpecificOutput.additionalContext"
+   },
+   "expect": {
+    "exit": 0,
+    "context_contains": [
+     " page 4 of 4 "
+    ]
+   }
+  },
+  {
+   "setup": [
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "attachment",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:22:00+03:00",
+       "uuid": "h23b-13",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "$CX_GP1"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:23:00+03:00",
+       "uuid": "a23b-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the turn ends",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/t.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false
+   },
+   "now": "2026-10-21T09:24:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "id": "RP-81e",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T225 case, count 3. Gate (fails at 6d45cf62): HS rules 5 GB; GS run; PS successor 50 GB between two HS hook rows; filed Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added).",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): a copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included; it stays counted, so the compaction keeps the 0.1.18 words while it is unchecked, and it still shows whole with the paste mark and replaces nothing. VERDICT-14's T225 case, count 3. Gate (fails at 6d45cf62): HS rules 5 GB; GS run; PS successor 50 GB between two HS hook rows; filed Round 16 (VERDICT-15 rule 1, R15L-03): another session's reply that shows anything removes only itself from the turn, so the turn runs back to the owner's previous input and an input whose interval holds such a reply stays counted, its question not checked; a window after the owner's ruling reads this session's earlier replies too (the expectations follow the head, judged fail safe: counts rose, labels added). Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line; pair moved to lacks.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -282,6 +282,227 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T07:40:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T07:41:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 50 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "t-15",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T07:40:00+03:00",
+       "uuid": "u-9",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 5 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T07:41:00+03:00",
+       "uuid": "a-10",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:50:00+03:00",
+       "uuid": "u-11",
+       "message": {
+        "role": "user",
+        "content": "go on"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "1a1a1a1a-5b5b-4c6c-8d7d-8e8e9f9fa0a0",
+       "timestamp": "2026-10-21T07:51:00+03:00",
+       "uuid": "a-12",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:00:00+03:00",
+       "uuid": "u-13",
+       "message": {
+        "role": "user",
+        "content": "keep the knot archive at 50 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:01:00+03:00",
+       "uuid": "a-14",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "2b2b2b2b-6c6c-4d7d-8e8e-9f9fa0a0b1b1",
+       "timestamp": "2026-10-21T08:02:00+03:00",
+       "uuid": "t-15",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "lint ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "7f7f7f7f-4a4a-4b5b-8c6c-7d7d8e8e9f9f",
+       "timestamp": "2026-10-21T08:03:00+03:00",
+       "uuid": "a-16",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -320,10 +541,12 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-6: \"keep the knot archive at 50 GB\" · said 2026\\-10\\-21 08:00 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the knot archive at 50 GB\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the knot archive at 5 GB\" · said 2026\\-10\\-21 07:40 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$",
+     "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
+    ],
+    "stdout_lacks": [
      "^Not linked by the owner \\(check the scope before acting on either value\\):$",
      "^\\- U\\-6 \\(50 GB\\) · U\\-5 \\(5 GB\\): knot, archive$"
     ]
@@ -367,7 +590,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

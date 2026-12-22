@@ -1,6 +1,6 @@
 {
  "id": "RP-77i",
- "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkforeign-none: no fork, another session's 11 GB after the owner's 6 GB Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 1 (filed before the rule).",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 14 (VERDICT-13 must-fix 3): VERDICT-13's hook probe vf13 and the round-13 delivery reviewer's fork and foreign forms, through the hooks. Rule 1 (P1-P4): copied history is the owner's typing only along its lineage; another session's row that a copied session's rows stand both before and after is that session's row of another session (shown with the paste mark, never plain, no successor power, counted as any input), and stays so in every fork copied from it. Control (passes before the rule too): reviewer forkforeign-none: no fork, another session's 11 GB after the owner's 6 GB Round 15 (VERDICT-14 must-fix 2, P2, P5): a row the session test reads as another session's, after this session's own rows too (round 15 lane B set 2's fix), covers no input, its own typing included, so it stays counted: count unfiled 1 (filed before the rule). Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; pair absent.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -231,12 +231,14 @@
    "expect": {
     "exit": 0,
     "context_contains": [
-     "- U-5: \"cap the osprey mirror at 11 GB\" · said 2026-10-21 09:04 · may be pasted or taken back; unverified\n",
+     "- U-5: \"cap the osprey mirror at 11 GB\" — user, 11111111 2026-10-21 09:04 +0300 · not checked (another session's line)\n",
      "- U-3: \"cap the osprey mirror at 6 GB\" · said 2026-10-21 09:02 · model says: superseded by U-5; unverified\n",
      "- U-1: \"keep 30 GB free on the juniper volume\" · said 2026-10-21 09:00\n",
-     "Not linked by the owner (check the scope before acting on either value):",
-     "- U-5 (11 GB) · U-3 (6 GB): osprey, mirror\n",
      "Not in these pages: the rulings in this session's rows from before its first start the plugin saw (copied from a session it does not know, or typed before it ran). They are only in the summary."
+    ],
+    "context_absent": [
+     "Not linked by the owner (check the scope before acting on either value):",
+     "- U-5 (11 GB) · U-3 (6 GB): osprey, mirror\n"
     ]
    }
   },
@@ -250,7 +252,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

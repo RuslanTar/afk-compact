@@ -1,6 +1,6 @@
 {
  "id": "RP-96i",
- "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery lrask-own.sys: the parent's own standing ask between two sys rows of the grandparent, the owner's yes, a own fork files it (RDC15-02: question not checked, counted: the control)",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 16 (VERDICT-15 must-fix 4, P1, P4, P5; RDC15-02, INFO-15a): the round-15 delivery reviewer's hook probes lrask, lr-psid.dlg and fa dlg_yes, through the hooks, as label and fail-safe controls. An answer whose question another session's row asked, or this session's own ask or dialog copied between two rows of another session (read as another session's), shows question not checked, stays counted (the 0.1.18 compaction words) and replaces nothing, in every copy model of a fork. Control (passes before the rule too): delivery lrask-own.sys: the parent's own standing ask between two sys rows of the grandparent, the owner's yes, a own fork files it (RDC15-02: question not checked, counted: the control) Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -70,6 +70,39 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -81,6 +114,166 @@
     },
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "informational",
+       "content": "teal sync done",
+       "level": "info",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "s-r16b-51"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I prune the teal archive every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "informational",
+       "content": "teal sync done",
+       "level": "info",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "s-r16b-53"
+      },
+      {
+       "type": "user",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "u-r16b-54",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:06:00+03:00",
+       "uuid": "a-r16b-55",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "informational",
+       "content": "teal sync done",
+       "level": "info",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "s-r16b-51"
+      },
+      {
+       "type": "assistant",
+       "sessionId": "5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "a-r16b-52",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I prune the teal archive every week from now on?"
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "informational",
+       "content": "teal sync done",
+       "level": "info",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "s-r16b-53"
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/5e5e5e5e-7a7a-4b8b-8c9c-0d0d1e1e2f2f.jsonl",
      "rows": [
       {
        "type": "user",
@@ -292,6 +485,48 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r16b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the pochard queue at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r16b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "system",
+       "subtype": "informational",
+       "content": "teal sync done",
+       "level": "info",
+       "sessionId": "4c4c4c4c-6d6d-4e7e-8f8f-9a9ab0b0c1c1",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "s-r16b-51"
+      }
+     ]
     }
    ]
   },
@@ -446,6 +681,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID",
    "argv": [
     "rulings",
@@ -455,7 +706,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

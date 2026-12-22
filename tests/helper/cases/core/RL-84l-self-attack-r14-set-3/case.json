@@ -1,6 +1,6 @@
 {
  "id": "RL-84l",
- "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): L2 limit: the grandparent's id last in the copied rows (after P's last row) reads as the parent's run",
+ "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): L2 limit: the grandparent's id last in the copied rows (after P's last row) reads as the parent's run Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -235,6 +235,80 @@
           "text": "Ok."
          }
         ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/3a3a3a3a-5b5b-4c6c-8d7d-8e8e9f9f0a0a.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "3a3a3a3a-5b5b-4c6c-8d7d-8e8e9f9f0a0a",
+       "timestamp": "2026-10-21T08:40:00+03:00",
+       "uuid": "u-b12-1",
+       "message": {
+        "role": "user",
+        "content": "rotate the loon keys every month"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "3a3a3a3a-5b5b-4c6c-8d7d-8e8e9f9f0a0a",
+       "timestamp": "2026-10-21T08:41:00+03:00",
+       "uuid": "a-b12-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-b12-3",
+       "message": {
+        "role": "user",
+        "content": "keep the skua archive at 3 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-6e6e-4f7f-8a8a-9b9b0c0c1d1d",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-b12-4",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "3a3a3a3a-5b5b-4c6c-8d7d-8e8e9f9f0a0a",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "u-b12-5",
+       "message": {
+        "role": "user",
+        "content": "keep the skua archive at 7 GB"
+       },
+       "origin": {
+        "kind": "human"
        }
       }
      ]

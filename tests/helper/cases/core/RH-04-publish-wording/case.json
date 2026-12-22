@@ -2,7 +2,7 @@
  "id": "RH-04 (rulings design §2.4 step 3, §6.1, §7.2: health at publish, and the first-stage summary wording with the setting on)",
  "tmp_base": "repo",
  "owner": "core",
- "note": "LG-05's publish (invented rulings) also runs the quote check and logs one content-free health_publish row: the handoff's bytes, no read-cut risk, its U- rows by provenance (no transcript here: unchecked). The classic fallback instructions carry the first-stage U- wording while rulings_pages is on (RP-05 pins the 0.1.18 words with it off).",
+ "note": "LG-05's publish (invented rulings) also runs the quote check and logs one content-free health_publish row: the handoff's bytes, no read-cut risk, its U- rows by provenance (no transcript here: unchecked). The classic fallback instructions carry the first-stage U- wording while rulings_pages is on (RP-05 pins the 0.1.18 words with it off). Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -158,6 +158,22 @@
      "others may be left out",
      "@u_rows@",
      "@u_rule@"
+    ]
+   }
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/none.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
     ]
    }
   },

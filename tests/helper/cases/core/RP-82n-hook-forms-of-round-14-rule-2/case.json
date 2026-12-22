@@ -1,6 +1,6 @@
 {
  "id": "RP-82n",
- "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer ownwrap-ffobj.att_succ: the successor form, F an ffobj fork",
+ "note": "Invented wording, values, ids, nonces and stamps. Round 15 (VERDICT-14 must-fix 2, P2, P5): VERDICT-14's hook probe vf14 gpret and the round-14 delivery reviewer's gpret, ownwrap and tailTp forms, through the hooks. A copied row the lineage test reads as another session's row (the owner's own row between two rows of another session too) covers no input, its own typing included: it stays counted, so the compaction keeps the 0.1.18 words, and it still shows whole with the paste mark and replaces nothing. Control (passes before the rule too): reviewer ownwrap-ffobj.att_succ: the successor form, F an ffobj fork Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words. Round 25 (othfirst): the copied sessions' own transcripts are written beside this one, holding the copied rows, so the copy keeps the reading this case pins (without them every copied row reads as another session's line; RP-180a-b gate that).",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -40,6 +40,95 @@
    "setup": [
     {
      "transcript": "$TMP/p.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "7c7c7c7c-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "h-r15b-3",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r15b-4",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "7c7c7c7c-aaaa-4bbb-8ccc-dddddddddddd",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "h-r15b-5",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r15b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
      "rows": [
       {
        "type": "user",
@@ -247,6 +336,95 @@
        }
       }
      ]
+    },
+    {
+     "transcript": "$TMP/4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "u-r15b-1",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 8 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "a-r15b-2",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "h-r15b-3",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "user",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:03:00+03:00",
+       "uuid": "u-r15b-4",
+       "message": {
+        "role": "user",
+        "content": "cap the puffin shards at 12 GB"
+       },
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "attachment",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "h-r15b-5",
+       "attachment": {
+        "type": "hook_additional_context",
+        "hookEvent": "UserPromptSubmit",
+        "hookName": "UserPromptSubmit",
+        "content": [
+         "plover status: ok"
+        ]
+       }
+      },
+      {
+       "type": "assistant",
+       "sessionId": "4d4d4d4d-5e5e-4f6f-8a7a-9b9bacacbdbd",
+       "timestamp": "2026-10-21T09:05:00+03:00",
+       "uuid": "a-r15b-6",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       }
+      }
+     ]
     }
    ]
   },
@@ -401,6 +579,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader for $SID",
    "argv": [
     "rulings",
@@ -410,7 +604,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

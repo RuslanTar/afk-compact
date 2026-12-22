@@ -1,6 +1,6 @@
 {
  "id": "RL-84k",
- "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): L1 limit: the parent's reply after another session's row writes the parent's id in capitals (another id)",
+ "note": "Invented wording. Round 14 self-attack set 3 against VERDICT-13 rule 1 (copied history is the owner's typing only along its lineage), both directions: another session's words never read as the owner's; the owner's lineage rows stay his. Judged by P1-P5. Control (passes before the rule too): L1 limit: the parent's reply after another session's row writes the parent's id in capitals (another id) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -60,7 +60,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^- U\\-6: \"keep the skua archive at 7 GB\" · said 2026-10-21 09:02(?![^\\n]*may be pasted or taken back; unverified)"
+     "^\\- U\\-6: \"keep the skua archive at 7 GB\" — user, 11111111 2026\\-10\\-21 09:02 \\+0300 · not checked \\(another session's line\\)$"
     ]
    }
   },

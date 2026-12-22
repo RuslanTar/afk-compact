@@ -1,0 +1,141 @@
+{
+ "id": "RP-178f",
+ "note": "Invented wording, values, ids, nonces and stamps (the plover dock). Round 25 (VERDICT-24 must-fix 1, P2; R24RV-01): a `Superseded:` pair ends a row of this session only when its successor is checked as the owner's typing. When no check read the summary's rows (the compaction's check ran out of time, so no pin was written), a successor reads `not checked yet`, and its pair ends nothing: both rows stay in force, the older with `model says: superseded by U-2; unverified`, as when the check runs in time. Decided by what the check found of the successor, never by words. Gate (fails at 73e279540): another session's live row as successor, never checked.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c17.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1781\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1781 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"lift the plover dock quota to 80 TB\" — user, 11111111 2026-10-21 09:02 +0300\n- Superseded: U-1 by U-2 (2026-10-21 09:02 +0300)\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1781⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dock quota at 40 TB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p178-23"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p178-24"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "status?"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p178-25"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "p178-26"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "lift the plover dock quota to 80 TB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "0f0f0f0f-7777-4888-9999-aaaabbbb1781",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p178-27"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:30+03:00",
+       "uuid": "p178-28"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-1: \"keep the plover dock quota at 40 TB\" .*model says: superseded by U-2; unverified",
+     "^- U-2: "
+    ],
+    "stdout_lacks": [
+     "Not in force here.*U-1"
+    ]
+   }
+  }
+ ]
+}

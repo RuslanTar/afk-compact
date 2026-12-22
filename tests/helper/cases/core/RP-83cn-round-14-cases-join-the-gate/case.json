@@ -1,6 +1,6 @@
 {
  "id": "RP-83cn",
- "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). VERDICT-14's T319 case, count 2. Gate (fails at 6d45cf62): own run, a copied-looking XS row, own run again (after own rows: R12L-04)",
+ "note": "Invented wording, values, ids and stamps. Round 15 (VERDICT-14 must-fix 5): the round-14 cases join the gate, VERDICT-14's batch v and sets t1-t3 and the loss reviewer's r1-r4 forms that RP-78, RP-79 and RP-81 do not hold; judged by P1-P5 with the round's rules (another session's row is never this session's turn; a row read as another session's covers no input; a row's session is its decoded top-level sessionId). VERDICT-14's T319 case, count 2. Gate (fails at 6d45cf62): own run, a copied-looking XS row, own run again (after own rows: R12L-04) Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-6 another session's line.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -246,7 +246,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^\\- U\\-6: \"keep the ruff tapes for 70 days\" · said 2026\\-10\\-21 10:02 · owner's next message may take this back; unverified · may be pasted or taken back; unverified$",
+     "^\\- U\\-6: \"keep the ruff tapes for 70 days\" — user, 11111111 2026\\-10\\-21 10:02 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-5: \"keep the ruff tapes for 7 days\" · said 2026\\-10\\-21 10:00 · model says: superseded by U\\-6; unverified$",
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
@@ -293,7 +293,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,

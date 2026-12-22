@@ -1,6 +1,6 @@
 {
  "id": "RP-43d",
- "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: the main session's C2 payloads carry agent_id \"\": PreCompact marks the count stale and PostCompact's check runs, so the ruling typed after C1 is counted and C3 gets the 0.1.18 words (RVD8-04, aid0).",
+ "note": "Invented wording. Verdict 8 rule 6 (P5: no finished check, no count): the alarm of a check's deadline sets a flag, and the deadline is a miss when the flag is set or the time is over, whatever the code returned, so an inner eval that swallows the alarm hides nothing; every check path (PostCompact, a handoff publish) writes the stale mark before its check and writes a count only after its deadline returned the check as finished; every hook reads a subagent payload by one test (an empty agent_id is the main session's). This case: the main session's C2 payloads carry agent_id \"\": PreCompact marks the count stale and PostCompact's check runs, so the ruling typed after C1 is counted and C3 gets the 0.1.18 words (RVD8-04, aid0). Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words also need this session's last render of the pages since its newest compaction delivered, so a step before each such PreCompact writes the delivery state a Stop writes once it found every page; without it that compaction keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -207,6 +207,22 @@
      ]
     }
    ]
+  },
+  {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
   },
   {
    "name": "C2 PreCompact, agent_id empty: C1's count 0 gives the pages' words",

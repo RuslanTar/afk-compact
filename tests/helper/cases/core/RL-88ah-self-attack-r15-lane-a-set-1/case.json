@@ -1,6 +1,6 @@
 {
  "id": "RL-88ah",
- "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 1 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 1's A135 case, count 1. Control (prints the same before the rules): psid: P ask and P yes copied; the fork's first own row is an assistant row under an escaped key",
+ "note": "Invented wording, values, ids and stamps. Round 15 lane A self-attack set 1 against the readings VERDICT-14 rules 1 and 3 changed (another session's row is never this session's turn, whatever its type; a row's session is its decoded top-level sessionId, read the same way for every test), both directions. Judged by P1-P5. lane A's set 1's A135 case, count 1. Control (prints the same before the rules): psid: P ask and P yes copied; the fork's first own row is an assistant row under an escaped key Round 25 (VERDICT-24 must-fix 1 and 2, othfirst; P1-P5): re-pinned to the new reading, judged with no other session's words in force, no owner ruling out of force, no owner input covered while unchecked: U-5 another session's line; U-6 another session's line; unfiled 3; count unfiled 3.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -66,9 +66,9 @@
     "stdout_has": [
      "^\\- U\\-3: \"cap the osprey mirror at 6 GB\" · said 2026\\-10\\-21 09:50$",
      "^\\- U\\-1: \"keep 30 GB free on the juniper volume\" · said 2026\\-10\\-21 09:40$",
-     "^\\- U\\-5: \"keep the puffin queue under 300 items\" · said 2026\\-10\\-21 08:00$",
+     "^\\- U\\-5: \"keep the puffin queue under 300 items\" — user, 11111111 2026\\-10\\-21 08:00 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-4: \"never purge the marten logs\" · said 2026\\-10\\-21 09:55$",
-     "^\\- U\\-6: \"yes\" \\(answer to \"Should I cap the eider cache at 2 GB from now on\\?\"\\) · said 2026\\-10\\-21 08:02$",
+     "^\\- U\\-6: \"yes\" \\(answer to \"Should I cap the eider cache at 2 GB from now on\\?\"\\) — user, 11111111 2026\\-10\\-21 08:02 \\+0300 · not checked \\(another session's line\\)$",
      "^\\- U\\-2: \"write the bramble notes in short lines\" · said 2026\\-10\\-21 09:45$"
     ]
    }
@@ -95,7 +95,7 @@
       "ev": "health_compaction",
       "count": 1,
       "fields": {
-       "unfiled": 1
+       "unfiled": 3
       }
      }
     ]
@@ -111,12 +111,13 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^unfiled 1$"
+     "^unfiled 3$"
     ]
    }
   },

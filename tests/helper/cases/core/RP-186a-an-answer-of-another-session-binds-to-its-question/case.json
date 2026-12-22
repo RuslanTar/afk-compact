@@ -1,0 +1,172 @@
+{
+ "id": "RP-186a",
+ "note": "Invented wording, values, ids, nonces and stamps (the plover dock). Round 25 (VERDICT-24 must-fix 2, P1, P2; lane A, a sibling the focused suite found in RP-67w): another session's answer to this session's question is that session's line, and it is matched to its question as every answer is (VERDICT-12 rule 1: a row binds to the typing whose own turn holds its question). So a filed `yes` that answers the question before another session's `yes` reads as that session's line, in force and not checked, never bound at the owner's earlier `yes` to another question (which made it the owner's typing with `question not checked` and put it out of force). Decided by the rows' sessionId form and the turn that holds the question, never by words. Gate (fails at 73e279540: `said 09:04 · may be pasted or taken back`; and at b7292d13f: bound at the owner's 09:01 `yes`, out of force): another session's `yes` right after this session's question.",
+ "now": "2026-10-21T13:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "CLAUDE_PLUGIN_OPTION_RULINGS_PAGES": "true"
+ },
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$TMP/t.jsonl",
+     "content": ""
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_11-30-00_11111111_c1-7c7c17.md",
+     "content": "---\nkind: compact-summary\nwriter: postcompact\nnonce: 7c7c1781\ndate: 2026-10-21T11:30:00+03:00\nsession_id: $SID\nactor: main\nverdict: ok\n---\n⟪$BRAND v1 n=7c7c1781 s=main⟫\n# EG-1 — plover work\n## Resume here (≤5 lines)\nStep 1: `make plover` — for \"run the plover sync\"\n## User constraints\n- U-1: \"keep the plover dock quota at 40 TB\" — user, 11111111 2026-10-21 09:00 +0300\n- U-2: \"yes\" (answer to \"Rebuilt. Should I rebuild it every night from now on?\") — user, 11111111 2026-10-21 09:04 +0300\n## Decisions and do-not-re-raise\nnone\n## Live state\nnone beyond git (not checked)\n## Next steps\n- run the next plover sync\n⟪/$BRAND n=7c7c1781⟫\n",
+     "mode": "0400"
+    },
+    {
+     "transcript": "$TMP/t.jsonl",
+     "rows": [
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "keep the plover dock quota at 40 TB"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:00+03:00",
+       "uuid": "p178-1"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok, I will."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:00:30+03:00",
+       "uuid": "p178-2"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Should I rebuild the plover index?"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:00+03:00",
+       "uuid": "p178-3"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "origin": {
+        "kind": "human"
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:01:30+03:00",
+       "uuid": "p178-4"
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Rebuilt. Should I rebuild it every night from now on?"
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:02:00+03:00",
+       "uuid": "p178-5"
+      },
+      {
+       "type": "user",
+       "message": {
+        "role": "user",
+        "content": "yes"
+       },
+       "sessionId": "0d0d0d0d-5555-4666-8777-eeeeffff1860",
+       "timestamp": "2026-10-21T09:04:00+03:00",
+       "uuid": "p178-6",
+       "origin": {
+        "kind": "human"
+       }
+      },
+      {
+       "type": "assistant",
+       "message": {
+        "role": "assistant",
+        "content": [
+         {
+          "type": "text",
+          "text": "Ok."
+         }
+        ]
+       },
+       "sessionId": "$SID",
+       "timestamp": "2026-10-21T09:04:30+03:00",
+       "uuid": "p178-7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the check",
+   "argv": [
+    "rulings",
+    "check",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the page",
+   "argv": [
+    "rulings",
+    "pages",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/t.jsonl",
+    "--page",
+    "1"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^- U-2: \"yes\" \\(answer to \"Rebuilt\\. Should I rebuild it every night from now on\\?\"\\) — user, 11111111 2026-10-21 09:04 \\+0300 · not checked \\(another session's line\\)$"
+    ],
+    "stdout_lacks": [
+     "^Not in force here: .*U-2",
+     "said 2026-10-21 09:01"
+    ]
+   }
+  }
+ ]
+}

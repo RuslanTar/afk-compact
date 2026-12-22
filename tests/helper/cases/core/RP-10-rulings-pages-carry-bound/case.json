@@ -6,7 +6,10 @@
  "steps": [
   {
    "setup": [
-    {"write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json", "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"},
+    {
+     "write": "$ROOT/.sessions/by-pid/4194402-1072915200.live-11111111.json",
+     "content": "{\"pid\": 4194402, \"pid_lstart\": \"Thu Jan  1 00:00:00 2004\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"cwd\": \"$TMP/work\", \"worktree\": \"$TMP/work\", \"source\": \"startup\", \"ts\": \"2026-10-21T08:59:00.000+03:00\"}"
+    },
     {
      "mkdir": "$TMP/work"
     },
@@ -645,7 +648,8 @@
     ]
    },
    "capture": {
-    "MK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])"
+    "MK2": "re:(\\[[^\\]]*page 1 of [^\\]]*\\])",
+    "CX_MK2": "json:hookSpecificOutput.additionalContext"
    },
    "now": "2026-10-21T10:30:00+03:00"
   },
@@ -681,7 +685,7 @@
         "hookEvent": "SessionStart",
         "hookName": "SessionStart:compact",
         "content": [
-         "$MK2\nThe owner's rulings in force"
+         "$CX_MK2"
         ]
        }
       }

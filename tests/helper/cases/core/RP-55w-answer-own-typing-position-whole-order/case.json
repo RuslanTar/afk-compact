@@ -1,6 +1,6 @@
 {
  "id": "RP-55w",
- "note": "Invented wording. Verdict 10 rule 2 (P2, P3, P5): an answer covers only its own typing of record and never re-times on a later input; an owner input after an assistant turn that asks or states an order is an answer to that turn's whole order, whatever its words or script, so a row filed bare covers it nothing; a checked answer row covers only when its filed question holds the turn's whole stated text, which the page then prints beside it; a row whose question points outside itself covers nothing. Control (passes before the rule too): an ask alone in its turn, filed with that ask: covered",
+ "note": "Invented wording. Verdict 10 rule 2 (P2, P3, P5): an answer covers only its own typing of record and never re-times on a later input; an owner input after an assistant turn that asks or states an order is an answer to that turn's whole order, whatever its words or script, so a row filed bare covers it nothing; a checked answer row covers only when its filed question holds the turn's whole stated text, which the page then prints beside it; a row whose question points outside itself covers nothing. Control (passes before the rule too): an ask alone in its turn, filed with that ask: covered Round 22 (VERDICT-21 rule 1, P5: default deny on delivery): the pages' words, on both paths (the mod reads `rulings filed --delivered`), also need this session's last render of the pages since its newest compaction delivered, so a step before each reader that pins them writes the delivery state a Stop leaves once it found every page (_support/delivered.pl); without it that window keeps the 0.1.18 words.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -208,6 +208,22 @@
    }
   },
   {
+   "name": "the delivery state of this window's pages, every page found (round 22: the pages' words need it)",
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/../_support/delivered.pl",
+    "$WATCH/$SID/rulings",
+    "$SID",
+    "$TMP/t.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^delivered offset=[0-9]+$"
+    ]
+   }
+  },
+  {
    "name": "the mod's reader: filed",
    "argv": [
     "rulings",
@@ -217,7 +233,8 @@
     "--cwd",
     "$TMP/work",
     "--transcript",
-    "$TMP/t.jsonl"
+    "$TMP/t.jsonl",
+    "--delivered"
    ],
    "expect": {
     "exit": 0,
