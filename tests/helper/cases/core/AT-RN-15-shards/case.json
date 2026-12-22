@@ -1,0 +1,180 @@
+{
+ "id": "AT-RN-15 (--shard: every case in one shard, none left out unsaid)",
+ "note": "CI splits the helper cases with --shard K/N, so a shard must not pass on cases it never ran. Three cases in two shards run as two and one; a case file also named by its own path still counts once; a shard with no case, or with skipped cases only, exits 1 (with --filter it may be empty); a folder of cases that cannot be read ends the run with exit 2 before any case, with and without --shard; a K outside 1..N is refused",
+ "steps": [
+  {
+   "name": "shard 1 of 2 has the 1st and 3rd case",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "1/2"
+    ],
+    "exit": 0,
+    "stdout_has": [
+     "^# shard 1/2: 2 case files$",
+     "^ok 1 - AT-RN-15-inner-a$",
+     "^ok 2 - AT-RN-15-inner-c$",
+     "^# passed 2, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "shard 2 of 2 has the 2nd",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "2/2"
+    ],
+    "exit": 0,
+    "stdout_has": [
+     "^# shard 2/2: 1 case files$",
+     "^ok 1 - AT-RN-15-inner-b$",
+     "^# passed 1, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a case named by its own path and by its folder counts once",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "1/2",
+     "$CASE/_sh01/a/case.json"
+    ],
+    "exit": 0,
+    "stdout_has": [
+     "^# shard 1/2: 2 case files$",
+     "^# passed 2, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a shard with no case fails",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "4/4"
+    ],
+    "exit": 1,
+    "stdout_has": [
+     "^# shard 4/4: 0 case files$",
+     "^# shard 4/4 ran no case: failed$"
+    ]
+   }
+  },
+  {
+   "name": "a shard whose cases are all skipped fails",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh02",
+    "args": [
+     "--shard",
+     "1/1",
+     "--assume-missing",
+     "unix-pid1"
+    ],
+    "exit": 1,
+    "stdout_has": [
+     "^# passed 0, failed 0, skipped 1, not run 0$",
+     "^# shard 1/1 ran no case: failed$"
+    ]
+   }
+  },
+  {
+   "name": "a shard --filter leaves empty passes",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "2/2",
+     "--filter",
+     "inner-a"
+    ],
+    "exit": 0,
+    "stdout_has": [
+     "^# passed 0, failed 0, skipped 0, not run 0$"
+    ]
+   }
+  },
+  {
+   "name": "a K above N is refused",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "3/2"
+    ],
+    "stderr": true,
+    "exit": 2,
+    "stdout_has": [
+     "^run.pl: --shard wants K/N with 1 <= K <= N, not '3/2'$"
+    ]
+   }
+  },
+  {
+   "name": "an unreadable folder of cases ends a shard's run",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "--shard",
+     "1/2",
+     "$TMP/tree"
+    ],
+    "stderr": true,
+    "exit": 2,
+    "stdout_has": [
+     "^run.pl: cannot read \\S+/tree/locked while looking for cases: "
+    ]
+   },
+   "needs": [
+    "nonroot",
+    "exact-modes"
+   ],
+   "setup": [
+    {
+     "mkdir": "$TMP/tree/locked",
+     "mode": "0000"
+    }
+   ]
+  },
+  {
+   "name": "and a run without --shard",
+   "lib": "runner_child",
+   "args": {
+    "tmp": "$TMP",
+    "dir": "_sh01",
+    "args": [
+     "$TMP/tree"
+    ],
+    "stderr": true,
+    "exit": 2,
+    "stdout_has": [
+     "^run.pl: cannot read \\S+/tree/locked while looking for cases: "
+    ]
+   },
+   "needs": [
+    "nonroot",
+    "exact-modes"
+   ]
+  }
+ ]
+}

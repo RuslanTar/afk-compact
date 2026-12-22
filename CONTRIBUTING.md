@@ -172,7 +172,7 @@ After a Claude Code update, `tools/launcher-flags` compares the restart launcher
 - **generated files are current**: the four `--check` commands from [Running the checks](#running-the-checks). If it fails, run `tools/build` and commit what changed; edit `src/docs/<page>.md` or `src/landing.md`, never the page under `docs/`.
 - **text gates**: `tools/gates` over the built output and the community files, including the shape of `CHANGELOG.md`. A pull request from a fork has no access to the names list, so its run uses a placeholder.
 - **validate and unit tests**: `claude plugin validate` and `claude plugin test`, with Claude Code installed from npm and no login.
-- **helper cases (OS, shard K/10)**: the Perl helper cases, split into 10 shards per OS; shard 1 also runs the watcher and launcher cases.
+- **helper cases (OS, shard K/10)**: the Perl helper cases, split into 10 shards per OS; shard 1 also runs the watcher and launcher cases. A shard in which no case ran fails.
 
 CI does not run `tools/typecheck`, the Docker launcher cases or `tools/check integration`.
 

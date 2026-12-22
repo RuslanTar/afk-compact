@@ -8,6 +8,9 @@
 #                            [--assume-missing LIST] <case dir|case.json|cases root>...
 #   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
 #                so N runs with K = 1..N together run every case once (CI splits the suite so).
+#                A case file named twice counts once. A shard in which no case ran (none, or all
+#                skipped or not run) fails, except with --filter.
+#   A folder of cases that cannot be read ends the run with exit 2, before any case.
 #   --assume-missing LIST  test the runner as another machine sees it: the comma-separated need
 #                tokens (e.g. unix-pid1,ps-lstart) count as missing whatever this machine has,
 #                and the token exact-modes makes expected file modes compare the owner write
@@ -583,21 +586,38 @@ sub stage_variant {
 }
 
 # ---------------------------------------------------------------- case discovery
+# find_cases(path) -> its case files, sorted. A folder that cannot be read, or an entry that cannot
+# be looked at, ends the run (exit 2): cases left out unsaid would pass, and in one shard of several
+# they would shift its share, so a case could run in no shard.
 sub find_cases {
     my ($p) = @_;
     return ($p) if -f $p && $p =~ /case\.json$/;
     return ("$p/case.json") if -f "$p/case.json";
     my @out;
     return @out unless -d $p;
-    for my $e (util::list_dir($p)) {
+    opendir(my $dh, $p) or discovery_failed($p);
+    $! = 0;
+    my @names = readdir $dh;
+    discovery_failed($p) if $!;
+    closedir $dh;
+    for my $e (sort @names) {
         next if $e =~ /^[_.]/;
+        lstat("$p/$e") or discovery_failed("$p/$e");
         push @out, find_cases("$p/$e") if -d "$p/$e";
     }
     return @out;
 }
 
+sub discovery_failed {
+    my ($p) = @_;
+    print STDERR "run.pl: cannot read $p while looking for cases: $!\n";
+    exit 2;
+}
+
 my @CASES = map { find_cases(Cwd::abs_path($_) // $_) } @ARGS;
 if ($SHARD_N) {
+    my %seen;
+    @CASES = grep { !$seen{$_}++ } @CASES;
     @CASES = @CASES[grep { $_ % $SHARD_N == $SHARD_K - 1 } 0 .. $#CASES];
     print "# shard $SHARD_K/$SHARD_N: " . scalar(@CASES) . " case files\n";
 }
@@ -675,8 +695,10 @@ print "# failed: @FAIL_IDS\n" if @FAIL_IDS;
 print "# not run (" . join(', ', map { "needs $_: $NOTRUN_WHAT{$_}" } sort keys %NOTRUN_WHAT) . "): @NOTRUN_IDS\n" if @NOTRUN_IDS;
 print "# zones with no tz database file here, run in their exact POSIX form: "
     . join(', ', map { "$_ as $ZONE_MAPPED{$_}" } sort keys %ZONE_MAPPED) . "\n" if %ZONE_MAPPED;
+my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && $N - $SKIPPED - $NOTRUN == 0;
+print "# shard $SHARD_K/$SHARD_N ran no case: failed\n" if $EMPTY_SHARD;
 cleanup();
-exit($FAILED ? 1 : 0);
+exit($FAILED || $EMPTY_SHARD ? 1 : 0);
 
 # cleanup(): R2-R4, once per run (the normal end, or END after a die or a signal). --keep
 # keeps everything; a failed case keeps its c<N> dirs and stage/ (the staged plugin it ran
