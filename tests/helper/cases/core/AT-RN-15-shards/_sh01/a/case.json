@@ -1,0 +1,12 @@
+{
+ "id": "AT-RN-15-inner-a",
+ "note": "run by AT-RN-15 only (discovery skips _ folders)",
+ "exec": [
+  "/bin/sh",
+  "-c",
+  "exit 0"
+ ],
+ "expect": {
+  "exit": 0
+ }
+}

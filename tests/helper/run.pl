@@ -5,7 +5,15 @@
 # with STORE_TEST_MODE=1, and asserts exit codes, stdout, files, log rows and traces.
 #
 # Usage: tests/helper/run.pl [--filter RE] [--keep] [-v] [--fixtures DIR] [--helper H] [--native-subs LIST]
-#                            [--record DIR] [--assume-missing LIST] <case dir|case.json|cases root>...
+#                            [--shard K/N] [--record DIR] [--assume-missing LIST]
+#                            <case dir|case.json|cases root>...
+#   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
+#                so N runs with K = 1..N together run every case once (CI splits the suite so).
+#                A case file reached by two paths counts once. Every case file git tracks under
+#                the given paths must be found, or the run ends with exit 2: a case one shard
+#                misses would shift its share. A shard that runs no step of any case (no case, or
+#                all skipped or not run) fails, except with --filter.
+#   A folder of cases that cannot be read ends the run with exit 2, before any case.
 #   --helper H   which helper the staged launcher runs:
 #                  perl    STORE_HELPER=perl: Perl for every call, whatever the routing table says
 #                  native  STORE_HELPER=native: the native helper for every call, never Perl
@@ -510,6 +518,8 @@ our ($RECORD, @CALLS);
 # a reason the helper calls invoke() makes are not recorded (not-recorded:<reason>): set (local) by
 # a runner self-test whose calls test the runner, not the helper's contract
 our $CALLS_NOT_RECORDED;
+my ($SHARD_K, $SHARD_N);
+# --assume-missing tokens; owner-write-bit mode compares made (noacl_modes), for the summary line
 my %ASSUME_MISSING;
 my %NEEDS_DIE;
 my $KNOWN_RED_OS;
@@ -534,6 +544,12 @@ END {
 while (@ARGV) {
     my $a = shift @ARGV;
     if ($a eq '--filter') { $FILTER = shift @ARGV; next }
+    if ($a eq '--shard') {
+        my $s = shift @ARGV // '';
+        ($SHARD_K, $SHARD_N) = $s =~ m{\A([1-9][0-9]*)/([1-9][0-9]*)\z};
+        if (!defined $SHARD_N || $SHARD_K > $SHARD_N) { print STDERR "run.pl: --shard wants K/N with 1 <= K <= N, not '$s'\n"; exit 2 }
+        next;
+    }
     if ($a eq '--keep') { $KEEP = 1; next }
     if ($a eq '-v') { $VERBOSE = 1; next }
     if ($a eq '--no-sandbox-note') { $SANDBOX_NOTED = 1; next }
@@ -1202,21 +1218,80 @@ sub stage_variant {
 }
 
 # ---------------------------------------------------------------- case discovery
+# find_cases(path) -> its case files, sorted. A folder that cannot be read, or an entry that cannot
+# be looked at, ends the run (exit 2): cases left out unsaid would pass, and in one shard of several
+# they would shift its share, so a case could run in no shard.
 sub find_cases {
     my ($p) = @_;
     return ($p) if -f $p && $p =~ /case\.json$/;
     return ("$p/case.json") if -f "$p/case.json";
     my @out;
     return @out unless -d $p;
-    for my $e (util::list_dir($p)) {
+    opendir(my $dh, $p) or discovery_failed($p);
+    $! = 0;
+    my @names = readdir $dh;
+    discovery_failed($p) if $!;
+    closedir $dh;
+    for my $e (sort @names) {
         next if $e =~ /^[_.]/;
+        lstat("$p/$e") or discovery_failed("$p/$e");
         push @out, find_cases("$p/$e") if -d "$p/$e";
     }
     return @out;
 }
+
+sub discovery_failed {
+    my ($p) = @_;
+    print STDERR "run.pl: cannot read $p while looking for cases: $!\n";
+    exit 2;
+}
+
+# tracked_cases(root) -> the case files git tracks under root that find_cases should find (no part
+# below root starts with _ or ., and no folder above it below root is a case itself), or undef where
+# root is in no git work tree.
+sub tracked_cases {
+    my ($root) = @_;
+    my ($dir, $spec) = -d $root ? ($root, '.') : (File::Basename::dirname($root), File::Basename::basename($root));
+    open(my $fh, '-|', '/bin/sh', '-c', 'exec git --literal-pathspecs -C "$0" ls-files -z -- "$1" 2>/dev/null', $dir, $spec)
+        or return undef;
+    my $out = do { local $/; <$fh> } // '';
+    close($fh) or return undef;
+    my @rel = grep { m{(?:\A|/)case\.json\z} && !m{(?:\A|/)[_.]} } split /\0/, $out;
+    my %case_dir = map { (File::Basename::dirname($_) => 1) } @rel;
+    my @top;
+    for my $f (@rel) {
+        my ($d, $nested) = (File::Basename::dirname($f), 0);
+        while ($d ne '.' && !$nested) { $d = File::Basename::dirname($d); $nested = 1 if $case_dir{$d} }
+        push @top, "$dir/$f" unless $nested;
+    }
+    return \@top;
+}
+
+my @ROOTS = map { Cwd::abs_path($_) // $_ } @ARGS;
 # a path that names no case is refused (exit 2): a misspelt one would run nothing and read as passed
-my @CASES = map { my @c = find_cases(Cwd::abs_path($_) // $_); @c ? @c : do { print STDERR "run.pl: $_ names no case (no case.json there or below)\n"; exit 2 } } @ARGS;
-my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN, $KNOWN) = (0, 0, 0, 0, 0, 0);
+my @CASES = map { my @c = find_cases($_); @c ? @c : do { print STDERR "run.pl: $_ names no case (no case.json there or below)\n"; exit 2 } } @ROOTS;
+if ($SHARD_N) {
+    my %seen;
+    @CASES = grep { !$seen{$_}++ } map { Cwd::abs_path($_) // $_ } @CASES;
+    for my $root (@ROOTS) {
+        my $want = tracked_cases($root);
+        if (!$want) {
+            if (-e "$REPO/.git" && index("$root/", "$REPO/") == 0) {
+                print STDERR "run.pl: --shard cannot list the case files git tracks under $root\n";
+                exit 2;
+            }
+            print "# not checked against git, no work tree: $root\n";
+            next;
+        }
+        my @lost = grep { !$seen{ Cwd::abs_path($_) // $_ } } @$want;
+        next unless @lost;
+        print STDERR "run.pl: --shard did not find " . scalar(@lost) . " case file(s) git tracks, the first: $lost[0]\n";
+        exit 2;
+    }
+    @CASES = @CASES[grep { $_ % $SHARD_N == $SHARD_K - 1 } 0 .. $#CASES];
+    print "# shard $SHARD_K/$SHARD_N: " . scalar(@CASES) . " case files\n";
+}
+my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN, $STEPS_RUN, $KNOWN) = (0, 0, 0, 0, 0, 0, 0);
 my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN, @KNOWN_IDS);
 # case_note(line...): a note of the case in flight (a plant or form not made on this host, a TODO,
 # an image not here), each a `#   ` line, held while the case runs ($NOTES_HELD) and printed under
@@ -1376,8 +1451,10 @@ print "# failed: @FAIL_IDS\n" if @FAIL_IDS;
 print "# not run (" . join(', ', map { "needs $_: $NOTRUN_WHAT{$_}" } sort keys %NOTRUN_WHAT) . "): @NOTRUN_IDS\n" if @NOTRUN_IDS;
 print "# zones with no tz database file here, run in their exact POSIX form: "
     . join(', ', map { "$_ as $ZONE_MAPPED{$_}" } sort keys %ZONE_MAPPED) . "\n" if %ZONE_MAPPED;
+my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && !$STEPS_RUN;
+print "# shard $SHARD_K/$SHARD_N ran no step of any case: failed\n" if $EMPTY_SHARD;
 cleanup();
-exit($FAILED ? 1 : 0);
+exit($FAILED || $EMPTY_SHARD ? 1 : 0);
 
 # cleanup(): R2-R4, once per run (the normal end, or END after a die or a signal). --keep
 # keeps everything; a failed case keeps its c<N> dirs and stage/ (the staged plugin it ran
@@ -1794,6 +1871,7 @@ sub run_case {
             if (!$e) { push @errs, "$label options: $@"; last STEP }
         }
         if (@miss) { push @STEP_NOT_RUN, "step $i" . (defined $st->{name} ? " ($st->{name})" : '') . " (needs @miss)"; next }
+        $STEPS_RUN++;
         for my $s (@{ $st->{setup} || [] }) {
             my $e = eval { setup($s, \%V, $case, $st, $cdir); 1 };
             if (!$e) { push @errs, "$label setup: $@"; last STEP }
