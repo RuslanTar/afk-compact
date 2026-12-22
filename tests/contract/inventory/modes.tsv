@@ -10,17 +10,18 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 mode calls and octal modes: 185
+#   S1 mode calls and octal modes: 190
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 185
+# Rows: 190
 site	sub	in	kind	modes	decision	code
-plugin/helper/cmd/hook.pl:314	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
-plugin/helper/cmd/hook.pl:327	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
-plugin/helper/cmd/hook.pl:388	session_compact	code	-	0600		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
-plugin/helper/cmd/hook.pl:442	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:448	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:452	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
-plugin/helper/cmd/hook.pl:1029	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
+plugin/helper/cmd/hook.pl:336	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
+plugin/helper/cmd/hook.pl:349	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
+plugin/helper/cmd/hook.pl:410	session_compact	code	-	0600		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
+plugin/helper/cmd/hook.pl:477	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:481	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
+plugin/helper/cmd/hook.pl:487	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:491	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+plugin/helper/cmd/hook.pl:1207	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
 plugin/helper/cmd/migrate.pl:103	_walk	code	-	0700,0600		my $mode = ($st[2] & 0700) || 0600;
 plugin/helper/cmd/queue.pl:18	-	string	-	-		our $SID = '00000000-0000-4000-8000-00000000c0de';
 plugin/helper/cmd/queue.pl:155	run	string	-	-		if (!-x _) { $say->('FAIL', 'program', "$show is not executable", 'chmod +x ' . _shq(util::text($cmd))); return $skip->('the program cannot run') }
@@ -80,22 +81,26 @@ plugin/helper/lib/restart.pm:1010	_grandchild	code	-	0600		eval { util::write_at
 plugin/helper/lib/restart.pm:1013	_grandchild	code	-	0600		at => now_ms())) . "\n", 0600);
 plugin/helper/lib/resumeblock.pm:140	claim	code	-	0600		if (util::write_excl($f, "$channel\n", 0600)) {
 plugin/helper/lib/resumeblock.pm:201	settle_armed	code	-	0600		resume => $resume, ts => util::iso(util::now()))) . "\n", 0600);
-plugin/helper/lib/rulings.pm:2117	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at)) . "\n", 0600) } if $w;
-plugin/helper/lib/rulings.pm:2133	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes($rec) . "\n", 0600) } if defined $rec && $w;
-plugin/helper/lib/rulings.pm:2452	note_stash	code	-	0600		util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, list => [ map { jsonc::obj(id6 => $_->{id6}, sha => $_->{sha}, at => $_->{at}) } @l ])) . "\n", 0600);
-plugin/helper/lib/rulings.pm:2546	mark_compacting	code	-	0600		: $keep ? (ss => jsonc::obj(map { ($_ => $keep->{$_}) } sort keys %$keep)) : ()))) . "\n", 0600);
-plugin/helper/lib/rulings.pm:2564	note_checked	code	-	0600		. "\n", 0600);
-plugin/helper/lib/rulings.pm:2664	_write_pins	code	-	0600		util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, sid => $sid, (defined $tsize ? (tsize => 0 + $tsize) : ()), pins => \@l)) . "\n", 0600);
-plugin/helper/lib/rulings.pm:2771	index_for	code	-	0600		util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig)) . "\n", 0600) if $a{write} && defined $path;
-plugin/helper/lib/rulings.pm:3138	-	string	-	-		my $SS_UP = '[A-Z\x{00C0}-\x{00D6}\x{00D8}-\x{00DE}\x{0391}-\x{03A9}\x{0400}-\x{042F}]';
-plugin/helper/lib/rulings.pm:3139	-	string	-	-		my $SS_LO = '[a-z\x{00DF}-\x{00F6}\x{00F8}-\x{00FF}\x{03B1}-\x{03C9}\x{0430}-\x{045F}]';
-plugin/helper/lib/rulings.pm:3140	-	string	-	-		my $SS_L = '[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{024F}\x{0391}-\x{03C9}\x{0400}-\x{045F}]';
+plugin/helper/lib/rulings.pm:2170	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at)) . "\n", 0600) } if $w;
+plugin/helper/lib/rulings.pm:2186	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes($rec) . "\n", 0600) } if defined $rec && $w;
+plugin/helper/lib/rulings.pm:2756	copied_uncovered	code	-	0600		end => jsonc::bool($end ? 1 : 0), open => $k, at => util::iso(util::now()))) . "\n", 0600) };
+plugin/helper/lib/rulings.pm:2829	note_stash	code	-	0600		util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, list => [ map { jsonc::obj(id6 => $_->{id6}, sha => $_->{sha}, at => $_->{at}) } @l ])) . "\n", 0600);
+plugin/helper/lib/rulings.pm:2928	mark_compacting	code	-	0600		: $keep ? (ss => jsonc::obj(map { ($_ => $keep->{$_}) } sort keys %$keep)) : ()))) . "\n", 0600);
+plugin/helper/lib/rulings.pm:2946	note_checked	code	-	0600		. "\n", 0600);
+plugin/helper/lib/rulings.pm:3059	_write_pins	code	-	0600		util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, sid => $sid, (defined $tsize ? (tsize => 0 + $tsize) : ()), pins => \@l)) . "\n", 0600);
+plugin/helper/lib/rulings.pm:3172	index_for	code	-	0600		util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig)) . "\n", 0600) if $a{write} && defined $path;
+plugin/helper/lib/rulings.pm:3540	-	string	-	-		my $SS_UP = '[A-Z\x{00C0}-\x{00D6}\x{00D8}-\x{00DE}\x{0391}-\x{03A9}\x{0400}-\x{042F}]';
+plugin/helper/lib/rulings.pm:3541	-	string	-	-		my $SS_LO = '[a-z\x{00DF}-\x{00F6}\x{00F8}-\x{00FF}\x{03B1}-\x{03C9}\x{0430}-\x{045F}]';
+plugin/helper/lib/rulings.pm:3542	-	string	-	-		my $SS_L = '[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{024F}\x{0391}-\x{03C9}\x{0400}-\x{045F}]';
 plugin/helper/lib/rulingshealth.pm:69	_write_json	code	-	0600		util::write_atomic("$d/$name", jsonc::encode_bytes(jsonc::obj(v => $V, @kv)) . "\n", 0600);
-plugin/helper/lib/rulingshealth.pm:813	compaction	code	-	0600		if ($say && defined $d) { util::write_atomic("$d/check-owed", "$gen\n", 0600) } elsif (defined $d) { unlink "$d/check-owed" }
-plugin/helper/lib/rulingshealth.pm:1102	again	code	-	0600		util::write_atomic("$dd/$id", "again\t$rule\n", 0600);
-plugin/helper/lib/rulingspages.pm:854	linked	code	-	0600		unknown => jsonc::bool($unk))) . "\n", 0600) }
-plugin/helper/lib/rulingspages.pm:975	state_write	code	-	0600		rows => $s->{rows} || [], pages => \@p, (@pv ? (prev => \@pv, win => $s->{win}) : ()))) . "\n", 0600);
-plugin/helper/lib/rulingspages.pm:1005	pending	code	-	0600		(defined $a{was} && $a{was} ne '' ? (was => $a{was}) : ()))) . "\n", 0600) };
+plugin/helper/lib/rulingshealth.pm:815	compaction	code	-	0600		if ($say && defined $d) { util::write_atomic("$d/check-owed", "$gen\n", 0600) } elsif (defined $d) { unlink "$d/check-owed" }
+plugin/helper/lib/rulingshealth.pm:1104	again	code	-	0600		util::write_atomic("$dd/$id", "again\t$rule\n", 0600);
+plugin/helper/lib/rulingspages.pm:984	linked	code	-	0600		unknown => jsonc::bool($unk))) . "\n", 0600) }
+plugin/helper/lib/rulingspages.pm:1198	state_write	code	-	0600		rows => $s->{rows} || [], pages => \@p, (@pv ? (prev => \@pv, win => $s->{win}) : ()), ($bw ? (bw => $bw) : ()))) . "\n", 0600);
+plugin/helper/lib/rulingspages.pm:1283	pending	code	-	0600		($a{lined} ? (lined => jsonc::bool(1)) : ()))) . "\n", 0600) };
+plugin/helper/lib/rulingspages.pm:1433	late_mark	code	-	0600		eval { util::write_atomic("$d/late-$n.json", jsonc::encode_bytes(jsonc::obj(page => 0 + $n, source => $src, offset => $off, at => util::iso(util::now()))) . "\n", 0600) };
+plugin/helper/lib/rulingspages.pm:1469	pending_lined	code	-	0600		eval { util::write_atomic("$d/pending.json", jsonc::encode_bytes(jsonc::obj((map { ($_ => $j->{$_}) } grep { defined $j->{$_} } qw(source reason at offset was)), lined => jsonc::bool(1))) . "\n", 0600) };
+plugin/helper/lib/rulingspages.pm:1490	note_lined	code	-	0600		lined => jsonc::bool(1), ld => $h, lo => $off)) . "\n", 0600) };
 plugin/helper/lib/scope.pm:49	set_count	code	-	0600		util::write_atomic("$sid_dir/boundaries.count", "$count\n", 0600);
 plugin/helper/lib/sessions.pm:48	write_live	code	-	0600		return util::write_excl($f, jsonc::encode_bytes($rec) . "\n", 0600);
 plugin/helper/lib/sessions.pm:56	write_ended	code	-	0600		return util::write_excl($f, jsonc::encode_bytes($rec) . "\n", 0600);

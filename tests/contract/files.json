@@ -4,7 +4,7 @@
   "coverage": {
     "recorded": "acceptance 1 checks the post-state of the golden records (tests/helper/run.pl --record over the case.json cases)",
     "source_only": ["handoff", "ledger", "rulings"],
-    "why": "the d8 reference pair (tmp/golden-d8-r1 and -r2) was recorded on the 0.1.17 helper; the d7 pair before it, on the 0.1.11 helper. Every cli.json subcommand of the 0.1.17 helper is called by a record of it (report by RF-10 and watch by PF-6-since-real-dates, case.json cases); handoff, ledger and rulings came with 0.1.20 and no record calls them, so what files.json says they write is from the source only (handoff reads one file and writes nothing; ledger and rulings write the rulings index cache and pins, the once-per-session rows and markers of their index and check verbs, and the test trace). The 92 watch cases are case.pl files that tests/helper/cases/watch/_driver/run-watch.pl runs in-process (tools/check WATCH_DRIVERS) and run.pl's find_cases records case.json cases only, so what those case.pl runs write is checked only where a recorded call writes it too. A recording made before a case that calls a subcommand lacks it: COVERAGE is judged over the marked recordings checked together. tools/contract-files prints a WARN line naming every cli.json subcommand no record calls; in a recording tools/golden-record made, --check fails (COVERAGE) when source_only is not that set, and a NOTE SOURCE ONLY line lists each file entry's writers and removers no record shows",
+    "why": "the d8 reference pair (tmp/golden-d8-r1 and -r2) was recorded on the 0.1.17 helper; the d7 pair before it, on the 0.1.11 helper. Every cli.json subcommand of the 0.1.17 helper is called by a record of it (report by RF-10 and watch by PF-6-since-real-dates, case.json cases); handoff, ledger and rulings came with 0.1.20 and no record calls them, so what files.json says they write is from the source only (handoff reads one file and writes nothing; ledger and rulings write the rulings index cache and pins, the once-per-session rows and markers of their index and check verbs, and the test trace; `rulings pages` writes a fork's copied.json). The 92 watch cases are case.pl files that tests/helper/cases/watch/_driver/run-watch.pl runs in-process (tools/check WATCH_DRIVERS) and run.pl's find_cases records case.json cases only, so what those case.pl runs write is checked only where a recorded call writes it too. A recording made before a case that calls a subcommand lacks it: COVERAGE is judged over the marked recordings checked together. tools/contract-files prints a WARN line naming every cli.json subcommand no record calls; in a recording tools/golden-record made, --check fails (COVERAGE) when source_only is not that set, and a NOTE SOURCE ONLY line lists each file entry's writers and removers no record shows",
     "dormant": "watch/alerts.pm writes <watch>/<sid>/delivered/<alert_id> markers (excl) for every alert it delivers only when $DELIVERY is `system-message`. It is `our $DELIVERY = 'status-only'` (alerts.pm:26, after P-W2), and no production code sets it, but three watch cases do (tests/helper/cases/watch/X-deliver, X-deliver-brand and X-deadline-deliver set $watch::alerts::DELIVERY = 'system-message'), so those test runs write empty markers. Since 0.1.20 the A-30 and A-31 notices (%ALWAYS, critical) are delivered in status-only mode too, each with an `away` or `shown` marker that the next UserPromptSubmit may rewrite `again`: entries watch.sid.delivered.dir and watch.sid.delivered (writers hook Stop and hook UserPromptSubmit, remover watch) describe both",
     "windows": "this is the unix contract; its Windows rules (share modes, W-LOCK on Windows) are platform.json's, and a Windows run waits on the Windows PC",
     "cites": [{"at": "plugin/helper/lib/watch/alerts.pm:26", "has": ["our $DELIVERY = 'status-only';    # or 'system-message' after"]}]
@@ -127,7 +127,7 @@
     "datamkt": {
       "re": "[A-Za-z0-9_-]+",
       "meaning": "the marketplace part of the plugin's data folder name, each character outside A-Z, a-z, 0-9, _ and - read as - (own_data_name)",
-      "src": "plugin/helper/cmd/hook.pl:353",
+      "src": "plugin/helper/cmd/hook.pl:375",
       "anchor": "(my $id = \"$b\\@$m\") =~ s/[^A-Za-z0-9_-]/-/g;"
     },
     "hex16": {
@@ -177,7 +177,7 @@
     },
     "plugin_data": {
       "meaning": "the plugins/data folder that holds CLAUDE_PLUGIN_DATA, when that is an absolute .../plugins/data/<folder> path with no `.` or `..` part (cmd/hook.pl own_data_dir); the helper writes only its own data folder there, <plugin>-<marketplace> (own_data_name): CLAUDE_PLUGIN_DATA itself when it is that folder, else the folder of that name beside it (another plugin's folder is never written). Any other CLAUDE_PLUGIN_DATA: none",
-      "src": "plugin/helper/cmd/hook.pl:369",
+      "src": "plugin/helper/cmd/hook.pl:391",
       "anchor": "return undef unless @seg >= 4 && !grep({ $_ eq '.' || $_ eq '..' } @seg) && $seg[-3] eq 'plugins' && $seg[-2] eq 'data';"
     },
     "test_trace": {
@@ -198,7 +198,7 @@
     },
     "case_tmp": {
       "meaning": "a test case's temp folder ($TMP): only the fixtures' stubs write here directly",
-      "src": "tests/helper/run.pl:3010",
+      "src": "tests/helper/run.pl:3017",
       "anchor": "$e{STORE_TEST_TRACE} = \"$V->{TMP}/trace-$i.log\";"
     },
     "state_base": {
@@ -387,11 +387,11 @@
           "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1208), hook PostCompact (postcompact.pm:24)",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1386), hook PostCompact (postcompact.pm:24)",
           "src": "plugin/helper/lib/rollup.pm:132",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:1208", "has": ["my $classic = rollup::stream_rows(rc::stream_path('classic'),"]},
+            {"at": "plugin/helper/cmd/hook.pl:1386", "has": ["my $classic = rollup::stream_rows(rc::stream_path('classic'),"]},
             {"at": "plugin/helper/lib/postcompact.pm:24", "has": ["for my $row (@{ rollup::stream_rows($classic, evs => [qw(copy"]}
           ]
         },
@@ -403,7 +403,7 @@
         },
         {
           "who": "reconcile::cutoff reads the first lines (sessions::first_row, up to 64)",
-          "src": "plugin/helper/lib/sessions.pm:409",
+          "src": "plugin/helper/lib/sessions.pm:418",
           "anchor": "open(my $fh, '<:raw', $p) or next;"
         },
         {
@@ -464,11 +464,11 @@
           "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:774), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1219)",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:774), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1397)",
           "src": "plugin/helper/lib/rollup.pm:132",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:1219", "has": ["my $mod = rollup::stream_rows(rc::stream_path('mod'), evs =>"]},
+            {"at": "plugin/helper/cmd/hook.pl:1397", "has": ["my $mod = rollup::stream_rows(rc::stream_path('mod'), evs =>"]},
             {"at": "plugin/helper/lib/postcompact.pm:40", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]},
             {"at": "plugin/helper/lib/reconcile.pm:774", "has": ["for my $row (@{ rollup::stream_rows(rc::stream_path('mod'), evs"]}
           ]
@@ -614,10 +614,10 @@
           "anchor": "open(my $fh, '<:raw', \"$sid_dir/compactions.jsonl\") or return \\@out;"
         },
         {
-          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1211)",
+          "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1389)",
           "src": "plugin/helper/lib/rollup.pm:132",
           "anchor": "open(my $fh, '<:raw', $path) or return \\@out;",
-          "cites": [{"at": "plugin/helper/cmd/hook.pl:1211", "has": ["my $rolls = rollup::stream_rows(\"$d/compactions.jsonl\", tail =>"]}]
+          "cites": [{"at": "plugin/helper/cmd/hook.pl:1389", "has": ["my $rolls = rollup::stream_rows(\"$d/compactions.jsonl\", tail =>"]}]
         },
         {
           "who": "reconcile::_new_lines, from the offset reconcile.json keeps (under reconcile.lock, not the stream's flock): _ingest_rolls (reconcile.pm:379)",
@@ -895,7 +895,7 @@
         },
         {
           "who": "reconcile::cutoff reads its ts (sessions::first_row, when the streams hold no row)",
-          "src": "plugin/helper/lib/sessions.pm:427",
+          "src": "plugin/helper/lib/sessions.pm:436",
           "anchor": "for my $f (\"$sid_dir/classic-alive.json\", \"$sid_dir/mod-alive.json\") {"
         },
         {
@@ -1060,7 +1060,7 @@
         {
           "writer": "hook UserPromptSubmit",
           "write": "atomic",
-          "src": "plugin/helper/lib/rulingshealth.pm:1102",
+          "src": "plugin/helper/lib/rulingshealth.pm:1104",
           "anchor": "util::write_atomic(\"$dd/$id\", \"again\\t$rule\\n\", 0600)",
           "mode": "0600",
           "why": "the notice shown once more with the next prompt: its `away` marker is rewritten `again` (temp + rename), so it is never shown a third time"
@@ -1781,7 +1781,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:313",
+      "src": "plugin/helper/cmd/hook.pl:335",
       "anchor": "util::write_atomic(\"$d/classic-alive.json\"",
       "keys": {
         "list": [
@@ -1790,7 +1790,7 @@
           {"key": "source", "types": ["string"]},
           {"key": "ts", "types": ["string"]}
         ],
-        "src": "plugin/helper/cmd/hook.pl:314",
+        "src": "plugin/helper/cmd/hook.pl:336",
         "anchor": "jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
         "note": "in this order (jsonc::obj; it happens to be sorted too); ts util::iso (whole seconds)"
@@ -1803,7 +1803,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/cmd/hook.pl:1029",
+        "src": "plugin/helper/cmd/hook.pl:1207",
         "anchor": "eval { util::write_atomic(\"$d/last-stop\", util::iso_ms(util::now()) . \"\\n\", 0600) };"
       },
       "write": "atomic",
@@ -1814,7 +1814,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:1029",
+      "src": "plugin/helper/cmd/hook.pl:1207",
       "anchor": "util::write_atomic(\"$d/last-stop\""
     },
     {
@@ -1832,7 +1832,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:388",
+      "src": "plugin/helper/cmd/hook.pl:410",
       "anchor": "util::write_excl(\"$d/ss-seen/$c->{nonce}\""
     },
     {
@@ -1841,7 +1841,7 @@
       "path": "<sid>/ss-seen/<nonce>",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:388", "anchor": "next unless util::write_excl(\"$d/ss-seen/$c->{nonce}\", '', 0600);"},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:410", "anchor": "next unless util::write_excl(\"$d/ss-seen/$c->{nonce}\", '', 0600);"},
       "write": "excl",
       "form": "empty marker: SessionStart saw this dispatch",
       "writers": ["hook SessionStart"],
@@ -1850,7 +1850,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:388",
+      "src": "plugin/helper/cmd/hook.pl:410",
       "anchor": "util::write_excl(\"$d/ss-seen/$c->{nonce}\""
     },
     {
@@ -2155,7 +2155,7 @@
       "mode": "0700",
       "mode_src": {"src": "plugin/helper/lib/util.pm:335", "anchor": "if (!mkdir($dir, 0700)) {"},
       "write": "mkdir",
-      "form": "the rulings folder (0.1.20 on; lib/rulings.pm, lib/rulingspages.pm, lib/rulingshealth.pm): the session's rulings index cache, pins and the state of the rulings pages and health checks, all content-free. Written while the rulings_pages setting is on (rulingspages::enabled; off by default) by the hooks and publish, and whatever the setting by `rulings|ledger index|check` and by a Stop that delivers an A-30 or A-31 notice while the user is away (notice-again: watch::io::excl_create, its own 0700 mkdir_p, watch/io.pm:140)",
+      "form": "the rulings folder (0.1.20 on; lib/rulings.pm, lib/rulingspages.pm, lib/rulingshealth.pm): the session's rulings index cache, pins and the state of the rulings pages and health checks, all content-free. Written while the rulings_pages setting is on (rulingspages::enabled; off by default) by the hooks and publish, and whatever the setting by `rulings|ledger index|check`, by `rulings pages` of a fork whose parent is known (copied.json) and by a Stop that delivers an A-30 or A-31 notice while the user is away (notice-again: watch::io::excl_create, its own 0700 mkdir_p, watch/io.pm:140)",
       "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook Stop", "hook UserPromptSubmit", "ledger", "publish", "rulings"],
       "removers": ["watch"],
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:81", "anchor": "rmdir $d;"}},
@@ -2166,8 +2166,8 @@
       "anchor": "\"$d/rulings\"",
       "write_src": {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
       "also": [
-        {"src": "plugin/helper/lib/rulingspages.pm:952", "anchor": "\"$d/rulings\""},
-        {"src": "plugin/helper/lib/rulings.pm:2634", "anchor": "\"$d/rulings/index.json\""}
+        {"src": "plugin/helper/lib/rulingspages.pm:1164", "anchor": "\"$d/rulings\""},
+        {"src": "plugin/helper/lib/rulings.pm:3025", "anchor": "\"$d/rulings/index.json\""}
       ],
       "cites": [{"at": "plugin/helper/lib/watch/io.pm:140", "has": ["my $ok = mkdir($dir, 0700) || -d $dir;"]}]
     },
@@ -2178,7 +2178,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/lib/rulings.pm:2771",
+        "src": "plugin/helper/lib/rulings.pm:3172",
         "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig)) . \"\\n\", 0600)"
       },
       "write": "atomic",
@@ -2190,9 +2190,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2634",
+      "src": "plugin/helper/lib/rulings.pm:3025",
       "anchor": "\"$d/rulings/index.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2771", "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig))"},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:3172", "anchor": "util::write_atomic($path, jsonc::encode_bytes(_cache_obj($ix, $dig))"},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2210,7 +2210,7 @@
           {"key": "stray", "types": ["array"]},
           {"key": "ambiguous", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:2806",
+        "src": "plugin/helper/lib/rulings.pm:3208",
         "anchor": "return jsonc::obj(",
         "extract": true
       }
@@ -2221,9 +2221,9 @@
       "path": "<sid>/rulings/pins.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2664", "anchor": "pins => \\@l)) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:3059", "anchor": "pins => \\@l)) . \"\\n\", 0600);"},
       "write": "atomic",
-      "form": "JSON object {v, sid, tsize, pins} (rulings::_write_pins): the quote check's pins, content-free: per pin its id, q (the first 16 hex of the sha256 of the folded quote), provenance and times (at, checked, last, kl) and marks; tsize the transcript's size at the check. Written by rulings::check(write => 1): PreCompact's window check (cmd/hook.pl _rulings_mark), PostCompact's (_rulings_index), a page command's start or prompt check (_start_check: SessionStart --page N, UserPromptSubmit), publish (rulingshealth::publish) and `rulings|ledger check`",
+      "form": "JSON object {v, sid, tsize, pins} (rulings::_write_pins): the quote check's pins, content-free: per pin its id, q (the first 16 hex of the sha256 of the folded quote), provenance, times (at, checked, last; kl the keep time and lo, since 0.1.23, the order time, each with its typing's form, klf and lof), the unit of record as a hash and the row's offset (us or ue, uo) and marks; tsize the transcript's size at the check. Written by rulings::check(write => 1): PreCompact's window check (cmd/hook.pl _rulings_mark), PostCompact's (_rulings_index), a page command's start or prompt check (_start_check: SessionStart --page N, UserPromptSubmit), publish (rulingshealth::publish) and `rulings|ledger check`",
       "order": "listed",
       "writers": ["hook PostCompact", "hook PreCompact", "hook SessionStart", "hook UserPromptSubmit", "ledger", "publish", "rulings"],
       "removers": ["watch"],
@@ -2231,9 +2231,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2635",
+      "src": "plugin/helper/lib/rulings.pm:3026",
       "anchor": "\"$d/rulings/pins.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2664", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:3059", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2241,7 +2241,7 @@
           {"key": "tsize", "types": ["int"], "optional": true},
           {"key": "pins", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:2664",
+        "src": "plugin/helper/lib/rulings.pm:3059",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2252,7 +2252,7 @@
       "path": "<sid>/rulings/parent.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2117", "anchor": ". \"\\n\", 0600) } if $w;"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2170", "anchor": ". \"\\n\", 0600) } if $w;"},
       "write": "atomic",
       "form": "JSON object {v, parent, own, unknown, cause, at} (rulings::fork_parent with write, its handoff root accepted): the session's fork parent once found (parent), a session whose rows are its own (own), or a fork whose parent is not known (unknown, cause rows or chain); content-free. Written by a page command: SessionStart --page N (_start_check, rulingspages::index_of with write) and UserPromptSubmit (_start_check, index_of with note)",
       "order": "listed",
@@ -2262,12 +2262,12 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2066",
+      "src": "plugin/helper/lib/rulings.pm:2119",
       "anchor": "\"$w/$sid/rulings/parent.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2133", "anchor": "util::write_atomic($p, jsonc::encode_bytes($rec) . \"\\n\", 0600)"},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2186", "anchor": "util::write_atomic($p, jsonc::encode_bytes($rec) . \"\\n\", 0600)"},
       "also": [
         {
-          "src": "plugin/helper/lib/rulings.pm:2117",
+          "src": "plugin/helper/lib/rulings.pm:2170",
           "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at))"
         }
       ],
@@ -2280,15 +2280,47 @@
           {"key": "cause", "types": ["string"], "optional": true},
           {"key": "at", "types": ["string"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:2117",
+        "src": "plugin/helper/lib/rulings.pm:2170",
         "anchor": "jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at)",
         "also": [
           {
-            "src": "plugin/helper/lib/rulings.pm:2131",
+            "src": "plugin/helper/lib/rulings.pm:2184",
             "anchor": "jsonc::obj(v => 1, parent => $ps, ($chain ? (unknown => jsonc::bool(1), cause => 'chain') : ()), at => $at)"
           }
         ],
         "note": "three forms: {v, parent: null, own: true, at}; {v, parent, unknown, cause: chain, at} (unknown and cause only for a parent whose lineage is not known); {v, parent: null, unknown: true, cause: rows, at} (cause only for copied rows)"
+      }
+    },
+    {
+      "id": "watch.sid.rulings.copied",
+      "root": "watch",
+      "path": "<sid>/rulings/copied.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2756", "anchor": ". \"\\n\", 0600) };"},
+      "write": "atomic",
+      "form": "JSON object {v, sums, end, open, at} (rulings::copied_uncovered, 0.1.23): the compaction summaries in a fork's copied history, content-free: sums [{n, h}] (each summary's marker nonce, null without one, and its normalized body's sha256; at most 64), end true once the scan reached a row the session wrote after its start (the transcript is then never scanned again), open how many of them no document the pages read holds. Written, when it changes, for a fork whose parent is known (rulingspages::unknown_of, the handoff root accepted): SessionStart --page N and UserPromptSubmit (rulingspages::index_of), a PostCompact that compares a page 1 rendered before it (cmd/hook.pl _rulings_index), and `rulings pages`, whose index_of runs with write => 0 but whose note does not follow it. While open is not 0, sessions::fork_unknown reads the fork as one whose parent is not known",
+      "order": "listed",
+      "writers": ["hook PostCompact", "hook SessionStart", "hook UserPromptSubmit", "rulings"],
+      "removers": ["watch"],
+      "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulings.pm:2714",
+      "anchor": "\"$wd/$sid/rulings/copied.json\"",
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2755", "anchor": "util::write_atomic($np, jsonc::encode_bytes(jsonc::obj("},
+      "keys": {
+        "list": [
+          {"key": "v", "types": ["int"]},
+          {"key": "sums", "types": ["array"]},
+          {"key": "end", "types": ["bool"]},
+          {"key": "open", "types": ["int"]},
+          {"key": "at", "types": ["string"]}
+        ],
+        "src": "plugin/helper/lib/rulings.pm:2755",
+        "anchor": "util::write_atomic($np, jsonc::encode_bytes(jsonc::obj(",
+        "extract": true
       }
     },
     {
@@ -2297,7 +2329,7 @@
       "path": "<sid>/rulings/stash.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2452", "anchor": "@l ])) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2829", "anchor": "@l ])) . \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {v, list} (rulings::note_stash): the main PostCompact summaries noted, the newest $STASH_KEEP (8): each {id6, sha (the summary's sha256), at}; content-free",
       "order": "listed",
@@ -2307,12 +2339,12 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2425",
+      "src": "plugin/helper/lib/rulings.pm:2802",
       "anchor": "\"$w/$sid/rulings/stash.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2452", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2829", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [{"key": "v", "types": ["int"]}, {"key": "list", "types": ["array"]}],
-        "src": "plugin/helper/lib/rulings.pm:2452",
+        "src": "plugin/helper/lib/rulings.pm:2829",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2323,24 +2355,24 @@
       "path": "<sid>/rulings/compacting.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:442", "anchor": "util::write_atomic(\"$d/rulings/compacting.json\""},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:477", "anchor": "util::write_atomic(\"$d/rulings/compacting.json\""},
       "write": "atomic",
       "form": "JSON object {v, at, wr, ss}: the mark of a main compaction under way: PreCompact writes {v, at} (cmd/hook.pl _rulings_mark) and, once its window check finished, wr (rulings::mark_compacting); a SessionStart --page 1 of a compaction that renders before PostCompact adds ss {n, rows_gen, at} (what it rendered); PostCompact removes it (rulings::clear_compacting). A mark older than $COMPACTING_MAX_S (1,800 s) is not read",
       "order": "listed",
       "writers": ["hook PreCompact", "hook SessionStart"],
       "removers": ["hook PostCompact", "watch"],
       "removers_src": {
-        "hook PostCompact": {"src": "plugin/helper/lib/rulings.pm:2549", "anchor": "my $p = _compacting_path($sid) // return; unlink $p"},
+        "hook PostCompact": {"src": "plugin/helper/lib/rulings.pm:2931", "anchor": "my $p = _compacting_path($sid) // return; unlink $p"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:442",
+      "src": "plugin/helper/cmd/hook.pl:477",
       "anchor": "util::write_atomic(\"$d/rulings/compacting.json\", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . \"\\n\", 0600)",
       "also": [
-        {"src": "plugin/helper/lib/rulings.pm:2517", "anchor": "\"$w/$sid/rulings/compacting.json\""},
-        {"src": "plugin/helper/lib/rulings.pm:2543", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, at =>"}
+        {"src": "plugin/helper/lib/rulings.pm:2899", "anchor": "\"$w/$sid/rulings/compacting.json\""},
+        {"src": "plugin/helper/lib/rulings.pm:2925", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, at =>"}
       ],
       "keys": {
         "list": [
@@ -2349,11 +2381,11 @@
           {"key": "wr", "types": ["bool"], "optional": true},
           {"key": "ss", "types": ["object"], "optional": true}
         ],
-        "src": "plugin/helper/cmd/hook.pl:442",
+        "src": "plugin/helper/cmd/hook.pl:477",
         "anchor": "jsonc::obj(v => 1, at => $at)",
         "also": [
-          {"src": "plugin/helper/lib/rulings.pm:2544", "anchor": "($wr ? (wr => jsonc::true()) : ())"},
-          {"src": "plugin/helper/lib/rulings.pm:2545", "anchor": "(%ss ? (ss => jsonc::obj("}
+          {"src": "plugin/helper/lib/rulings.pm:2926", "anchor": "($wr ? (wr => jsonc::true()) : ())"},
+          {"src": "plugin/helper/lib/rulings.pm:2927", "anchor": "(%ss ? (ss => jsonc::obj("}
         ]
       }
     },
@@ -2363,7 +2395,7 @@
       "path": "<sid>/rulings/checked.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2564", "anchor": ". \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulings.pm:2946", "anchor": ". \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {v, at, size, tp} (rulings::note_checked): the last window check that finished under a hook's deadline: the transcript it read (tp, a path) and that file's size when the check began; content-free",
       "order": "listed",
@@ -2373,9 +2405,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulings.pm:2556",
+      "src": "plugin/helper/lib/rulings.pm:2938",
       "anchor": "\"$w/$sid/rulings/checked.json\"",
-      "write_src": {"src": "plugin/helper/lib/rulings.pm:2563", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
+      "write_src": {"src": "plugin/helper/lib/rulings.pm:2945", "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj("},
       "keys": {
         "list": [
           {"key": "v", "types": ["int"]},
@@ -2383,7 +2415,7 @@
           {"key": "size", "types": ["int"]},
           {"key": "tp", "types": ["string"]}
         ],
-        "src": "plugin/helper/lib/rulings.pm:2563",
+        "src": "plugin/helper/lib/rulings.pm:2945",
         "anchor": "util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2407,7 +2439,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:447",
+      "src": "plugin/helper/cmd/hook.pl:486",
       "anchor": "util::write_atomic(\"$d/rulings/unfiled.json\", jsonc::encode_bytes(jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
       "also": [
         {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
@@ -2433,10 +2465,10 @@
           {"key": "ds", "types": ["string"], "optional": true},
           {"key": "pending", "types": ["array"], "optional": true}
         ],
-        "src": "plugin/helper/cmd/hook.pl:447",
+        "src": "plugin/helper/cmd/hook.pl:486",
         "anchor": "jsonc::obj(v => 1, sid => rc::sid(), stale => jsonc::true(), read => jsonc::false(),",
         "also": [
-          {"src": "plugin/helper/cmd/hook.pl:448", "anchor": "at => $at"},
+          {"src": "plugin/helper/cmd/hook.pl:487", "anchor": "at => $at"},
           {
             "src": "plugin/helper/lib/rulingshealth.pm:80",
             "anchor": "sid => $sid, since => $u->{since}, count => $u->{count}, read => jsonc::bool($u->{read}),"
@@ -2475,7 +2507,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingshealth.pm:796",
+      "src": "plugin/helper/lib/rulingshealth.pm:798",
       "anchor": "_write_json('sumcheck.json', sid => $sid, gen => $gen, at => util::iso(util::now()), shown => jsonc::bool(!$say),",
       "also": [{"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""}],
       "keys": {
@@ -2494,15 +2526,15 @@
           {"key": "risk_full", "types": ["array"]},
           {"key": "stale", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulingshealth.pm:796",
+        "src": "plugin/helper/lib/rulingshealth.pm:798",
         "anchor": "sid => $sid, gen => $gen, at => util::iso(util::now()), shown => jsonc::bool(!$say),",
         "also": [
           {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "jsonc::obj(v => $V, @kv)"},
-          {"src": "plugin/helper/lib/rulingshealth.pm:797", "anchor": "in_force => $s->{in_force}, full => $s->{full}, reworded => ["},
-          {"src": "plugin/helper/lib/rulingshealth.pm:798", "anchor": "ranged => ["},
-          {"src": "plugin/helper/lib/rulingshealth.pm:799", "anchor": "other => ["},
-          {"src": "plugin/helper/lib/rulingshealth.pm:800", "anchor": "risk => $s->{risk}, risk_full => $s->{risk_full},"},
-          {"src": "plugin/helper/lib/rulingshealth.pm:801", "anchor": "stale => ["}
+          {"src": "plugin/helper/lib/rulingshealth.pm:799", "anchor": "in_force => $s->{in_force}, full => $s->{full}, reworded => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:800", "anchor": "ranged => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:801", "anchor": "other => ["},
+          {"src": "plugin/helper/lib/rulingshealth.pm:802", "anchor": "risk => $s->{risk}, risk_full => $s->{risk_full},"},
+          {"src": "plugin/helper/lib/rulingshealth.pm:803", "anchor": "stale => ["}
         ]
       }
     },
@@ -2525,12 +2557,12 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingshealth.pm:808",
+      "src": "plugin/helper/lib/rulingshealth.pm:810",
       "anchor": "_write_json('health.json', sid => $sid, gen => $gen, at => util::iso(util::now()), retired => $s->{retired},",
       "also": [
         {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "util::write_atomic(\"$d/$name\""},
         {
-          "src": "plugin/helper/lib/rulingshealth.pm:1081",
+          "src": "plugin/helper/lib/rulingshealth.pm:1083",
           "anchor": "_write_json('health.json', map { ($_ => $h->{$_}) } grep { $_ ne 'v' } sort keys %$h);"
         }
       ],
@@ -2550,19 +2582,19 @@
           {"key": "last_person_at", "types": ["string", "null"]},
           {"key": "restated", "types": ["array"]}
         ],
-        "src": "plugin/helper/lib/rulingshealth.pm:808",
+        "src": "plugin/helper/lib/rulingshealth.pm:810",
         "anchor": "sid => $sid, gen => $gen, at => util::iso(util::now()), retired => $s->{retired},",
         "also": [
           {"src": "plugin/helper/lib/rulingshealth.pm:69", "anchor": "jsonc::obj(v => $V, @kv)"},
           {
-            "src": "plugin/helper/lib/rulingshealth.pm:809",
+            "src": "plugin/helper/lib/rulingshealth.pm:811",
             "anchor": "risk => $s->{risk}, risk_full => $s->{risk_full}, a30_done => jsonc::false(), a30_stops => 0,"
           },
           {
-            "src": "plugin/helper/lib/rulingshealth.pm:810",
+            "src": "plugin/helper/lib/rulingshealth.pm:812",
             "anchor": "offset => $h->{offset}, scanned_ino => $h->{scanned_ino}, last_person_at => $h->{last_person_at},"
           },
-          {"src": "plugin/helper/lib/rulingshealth.pm:811", "anchor": "restated => $h->{restated} || []"}
+          {"src": "plugin/helper/lib/rulingshealth.pm:813", "anchor": "restated => $h->{restated} || []"}
         ],
         "note": "a Stop's rewrite (rulingshealth::health_write) keeps the keys it read back and writes v first, then the other keys sorted, not in this list's order (writes_by hook Stop: v-first-sorted); once its A-30 decision is made a30_done is the number 1 (rulingshealth::a30), not a JSON true"
       },
@@ -2572,7 +2604,7 @@
           "write": "atomic",
           "order": "v-first-sorted",
           "order_src": {
-            "src": "plugin/helper/lib/rulingshealth.pm:1081",
+            "src": "plugin/helper/lib/rulingshealth.pm:1083",
             "anchor": "_write_json('health.json', map { ($_ => $h->{$_}) } grep { $_ ne 'v' } sort keys %$h);"
           },
           "src": "plugin/helper/lib/rulingshealth.pm:69",
@@ -2587,25 +2619,57 @@
       "path": "<sid>/rulings/check-owed",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulingshealth.pm:813", "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)"},
+      "mode_src": {"src": "plugin/helper/lib/rulingshealth.pm:815", "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)"},
       "write": "atomic",
       "form": "one line `<gen>\\n` (the summary's 8-hex gen): PostCompact owes the summary check to the next prompt (rulingshealth::compaction, when a ruling in force is not in full in the summary or a stale line states a retired value); removed by the next compaction that owes none, and by the UserPromptSubmit that shows the check or finds it shown or its sumcheck.json missing or unreadable (cmd/hook.pl _prompt_check)",
       "writers": ["hook PostCompact"],
       "removers": ["hook PostCompact", "hook UserPromptSubmit", "watch"],
       "removers_src": {
-        "hook PostCompact": {"src": "plugin/helper/lib/rulingshealth.pm:813", "anchor": "unlink \"$d/check-owed\""},
+        "hook PostCompact": {"src": "plugin/helper/lib/rulingshealth.pm:815", "anchor": "unlink \"$d/check-owed\""},
         "hook UserPromptSubmit": [
-          {"src": "plugin/helper/cmd/hook.pl:747", "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }"},
-          {"src": "plugin/helper/cmd/hook.pl:751", "anchor": "unlink $flag;"}
+          {"src": "plugin/helper/cmd/hook.pl:848", "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }"},
+          {"src": "plugin/helper/cmd/hook.pl:852", "anchor": "unlink $flag;"}
         ],
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingshealth.pm:813",
+      "src": "plugin/helper/lib/rulingshealth.pm:815",
       "anchor": "util::write_atomic(\"$d/check-owed\", \"$gen\\n\", 0600)",
-      "also": [{"src": "plugin/helper/cmd/hook.pl:744", "anchor": "'/rulings/check-owed'"}]
+      "also": [{"src": "plugin/helper/cmd/hook.pl:845", "anchor": "'/rulings/check-owed'"}]
+    },
+    {
+      "id": "watch.sid.rulings.start_owed",
+      "root": "watch",
+      "path": "<sid>/rulings/start-owed",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:481", "anchor": "util::write_atomic(\"$d/rulings/start-owed\", \"$at\\n\", 0600)"},
+      "write": "atomic",
+      "form": "one line `<at>\\n` (PreCompact's ISO time in milliseconds): a main PreCompact with the setting on owes this compaction's start pages (cmd/hook.pl _rulings_mark, 0.1.23); once that compaction finished, PostCompact appends a second line `done\\n` (_owed_done), whatever the setting reads then. Removed by a SessionStart --page 1 that runs with the setting on, once its outcome is written: its render missed (the pages are then owed in pending.json), or it rendered, for a compaction's start always and for another start only when the render is not behind a compaction's summary (session_page); else by the UserPromptSubmit that finds the `done` line and turns the mark into pending.json (prompt_page). While it exists rulingspages::delivered reads the pages as owed",
+      "writers": ["hook PostCompact", "hook PreCompact"],
+      "removers": ["hook SessionStart", "hook UserPromptSubmit", "watch"],
+      "removers_src": {
+        "hook SessionStart": [
+          {"src": "plugin/helper/cmd/hook.pl:750", "anchor": "unlink $owed if defined $owed;"},
+          {"src": "plugin/helper/cmd/hook.pl:765", "anchor": "unless ($r->{n}) { unlink $owed if defined $owed; return '' }"},
+          {"src": "plugin/helper/cmd/hook.pl:767", "anchor": "unlink $owed if defined $owed;"}
+        ],
+        "hook UserPromptSubmit": {"src": "plugin/helper/cmd/hook.pl:823", "anchor": "unlink \"$d/rulings/start-owed\" if $has_p;"},
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/cmd/hook.pl:481",
+      "anchor": "util::write_atomic(\"$d/rulings/start-owed\", \"$at\\n\", 0600)",
+      "also": [
+        {"src": "plugin/helper/cmd/hook.pl:297", "anchor": "open(my $fh, '+<', \"$d/rulings/start-owed\") or return;"},
+        {"src": "plugin/helper/cmd/hook.pl:299", "anchor": "print {$fh} \"done\\n\";"},
+        {"src": "plugin/helper/cmd/hook.pl:744", "anchor": "\"$sd/rulings/start-owed\""}
+      ],
+      "note": "hook PostCompact does not write it atomically: it opens the file that is there (`+<`: never made, no lock), seeks to its end and prints `done\\n`, so the inode stays and a mark a page 1 unlinked meanwhile does not come back. No writes_by item can say so (none of the write methods' calls is a plain `+<` open), so a recording of that call would be judged as an atomic write"
     },
     {
       "id": "watch.sid.rulings.notice_again",
@@ -2619,7 +2683,7 @@
       "writers": ["hook Stop"],
       "removers": ["hook UserPromptSubmit", "watch"],
       "removers_src": {
-        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingshealth.pm:1093", "anchor": "unlink \"$d/notice-again\" if defined $d;"},
+        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingshealth.pm:1095", "anchor": "unlink \"$d/notice-again\" if defined $d;"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
@@ -2634,7 +2698,7 @@
       "path": "<sid>/rulings/window",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/hook.pl:452", "anchor": "util::write_atomic(\"$d/rulings/window\""},
+      "mode_src": {"src": "plugin/helper/cmd/hook.pl:491", "anchor": "util::write_atomic(\"$d/rulings/window\""},
       "write": "atomic",
       "form": "one line `<n>\\n`: the session's compaction window count, one more at each main PreCompact with the setting on (cmd/hook.pl _rulings_mark; a value of more than 9 digits or none reads as 0); rulingspages::window reads it",
       "writers": ["hook PreCompact"],
@@ -2643,9 +2707,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:452",
+      "src": "plugin/helper/cmd/hook.pl:491",
       "anchor": "util::write_atomic(\"$d/rulings/window\", (($w =~ /\\A([0-9]{1,9})\\s*\\z/ ? $1 : 0) + 1) . \"\\n\", 0600)",
-      "also": [{"src": "plugin/helper/lib/rulingspages.pm:1110", "anchor": "\"$d/window\""}]
+      "also": [{"src": "plugin/helper/lib/rulingspages.pm:2244", "anchor": "\"$d/window\""}]
     },
     {
       "id": "watch.sid.rulings.pages",
@@ -2653,9 +2717,9 @@
       "path": "<sid>/rulings/pages.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:975", "anchor": ". \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:1198", "anchor": ". \"\\n\", 0600);"},
       "write": "atomic",
-      "form": "JSON object {v, sid, gen, source, at, offset, scanned, n, ss, logged, done, over, rows, pages, prev, win} (rulingspages::state_write): the delivery state of the rulings pages, no text: the render's gen, its pages {i, chars, how, gens, found, missed, carried, tries, undelivered, rh, same} and the transcript offsets the delivery check read from; prev and win only for a refresh that keeps the pages found delivered. Written by SessionStart --page N (rulingspages::note_render), the UserPromptSubmit that carries a page, and the main Stop's delivery check (cmd/hook.pl _rulings_stop)",
+      "form": "JSON object {v, sid, gen, source, at, offset, scanned, n, ss, logged, done, over, rows, pages, prev, win, bw} (rulingspages::state_write): the delivery state of the rulings pages, no text: the render's gen, its pages and the transcript offsets the delivery check read from; prev and win only for a refresh that keeps the pages found delivered. A page is {i, chars, how, gens, found, missed, carried, tries, undelivered, rh, lined, ld, lo, lu, lf, ron, same, co, hd, fu, fo, on}; since 0.1.23: hd the digests (16 hex of the sha256) of the texts a hook printed for it, fu and fo the uuid and offset of the hook row that proves it delivered, on that row lies on the live branch, ron it did by an earlier read and the last read did not finish, co the transcript's size when a prompt carried it, lined a missed render's fixed line named it, ld and lo that prompt's added context's digest and the transcript's size then, lu and lf the uuid and offset of the line's own hook row. bw (0.1.23) is the place of the walk back along the live branch: {m: fo} (file order), {m: all, te} (every found page before te, or every one with no te, is off) or {m: ch, ...} (row uuids and offsets). Written by SessionStart --page N (rulingspages::note_render), by a UserPromptSubmit that carries a page or a line naming the pages owed, or that takes the marks of late pages (late_take, note_printed, note_lined, line_check), and by the main Stop's delivery check (cmd/hook.pl _rulings_stop), which since 0.1.23 also checks a state whose pages had all arrived (a rewind can leave one)",
       "order": "listed",
       "writers": ["hook SessionStart", "hook Stop", "hook UserPromptSubmit"],
       "removers": ["watch"],
@@ -2663,7 +2727,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingspages.pm:972",
+      "src": "plugin/helper/lib/rulingspages.pm:1195",
       "anchor": "util::write_atomic(\"$d/pages.json\", jsonc::encode_bytes(jsonc::obj(",
       "keys": {
         "list": [
@@ -2682,9 +2746,10 @@
           {"key": "rows", "types": ["array"]},
           {"key": "pages", "types": ["array"]},
           {"key": "prev", "types": ["array"], "optional": true},
-          {"key": "win", "types": ["int"], "optional": true}
+          {"key": "win", "types": ["int"], "optional": true},
+          {"key": "bw", "types": ["object"], "optional": true}
         ],
-        "src": "plugin/helper/lib/rulingspages.pm:972",
+        "src": "plugin/helper/lib/rulingspages.pm:1195",
         "anchor": "util::write_atomic(\"$d/pages.json\", jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2695,22 +2760,22 @@
       "path": "<sid>/rulings/pending.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:1005", "anchor": ". \"\\n\", 0600) };"},
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:1283", "anchor": ". \"\\n\", 0600) };"},
       "write": "atomic",
-      "form": "JSON object {source, reason, at, offset, was} (rulingspages::pending; no v): the rulings pages owed to the next prompt, no text: a SessionStart --page 1 that rendered nothing in time, a page 1 under the caveat header (reason refresh, was its gen), or a PostCompact whose summary changed the rows SessionStart showed; removed once a page is carried or no longer owed (rulingspages::pending_clear)",
+      "form": "JSON object {source, reason, at, offset, was, lined, ld, lo} (rulingspages::pending; no v): the rulings pages owed to the next prompt, no text: a SessionStart --page 1 that rendered nothing in time (reason deadline or error; lined, as that page prints the fixed line that names them), a page 1 under the caveat header or a PostCompact whose summary changed the rows SessionStart showed (reason refresh, was the gen shown), or a UserPromptSubmit that finds the start-owed mark of a finished compaction (reason start). A prompt whose own render misses its time and prints the fixed line rewrites it with lined, ld (the digest of that prompt's added context) and lo (the transcript's size then) (rulingspages::note_lined). Removed once a page is carried or no longer owed (rulingspages::pending_clear)",
       "order": "listed",
-      "writers": ["hook PostCompact", "hook SessionStart"],
+      "writers": ["hook PostCompact", "hook SessionStart", "hook UserPromptSubmit"],
       "removers": ["hook PostCompact", "hook SessionStart", "hook UserPromptSubmit", "watch"],
       "removers_src": {
-        "hook PostCompact": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
-        "hook SessionStart": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
-        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingspages.pm:1015", "anchor": "unlink \"$d/pending.json\""},
+        "hook PostCompact": {"src": "plugin/helper/lib/rulingspages.pm:1293", "anchor": "unlink \"$d/pending.json\""},
+        "hook SessionStart": {"src": "plugin/helper/lib/rulingspages.pm:1293", "anchor": "unlink \"$d/pending.json\""},
+        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingspages.pm:1293", "anchor": "unlink \"$d/pending.json\""},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingspages.pm:1004",
+      "src": "plugin/helper/lib/rulingspages.pm:1281",
       "anchor": "eval { util::write_atomic(\"$d/pending.json\", jsonc::encode_bytes(jsonc::obj(",
       "keys": {
         "list": [
@@ -2718,10 +2783,60 @@
           {"key": "reason", "types": ["string"]},
           {"key": "at", "types": ["string"]},
           {"key": "offset", "types": ["int"]},
-          {"key": "was", "types": ["string"], "optional": true}
+          {"key": "was", "types": ["string"], "optional": true},
+          {"key": "lined", "types": ["bool"], "optional": true},
+          {"key": "ld", "types": ["string"], "optional": true},
+          {"key": "lo", "types": ["int"], "optional": true}
         ],
-        "src": "plugin/helper/lib/rulingspages.pm:1004",
-        "anchor": "eval { util::write_atomic(\"$d/pending.json\", jsonc::encode_bytes(jsonc::obj(",
+        "src": "plugin/helper/lib/rulingspages.pm:1281",
+        "anchor": "jsonc::obj(source => $src, reason => $why, at => util::iso(util::now()), offset => $off,",
+        "also": [
+          {"src": "plugin/helper/lib/rulingspages.pm:1282", "anchor": "(defined $a{was} && $a{was} ne '' ? (was => $a{was}) : ())"},
+          {"src": "plugin/helper/lib/rulingspages.pm:1283", "anchor": "($a{lined} ? (lined => jsonc::bool(1)) : ())"},
+          {"src": "plugin/helper/lib/rulingspages.pm:1489", "anchor": "qw(source reason at offset was)"},
+          {"src": "plugin/helper/lib/rulingspages.pm:1490", "anchor": "lined => jsonc::bool(1), ld => $h, lo => $off"}
+        ],
+        "note": "two builders: rulingspages::pending (was and lined only when given) and note_lined, which keeps source, reason, at, offset and was as read back and adds lined, ld and lo; a third, pending_lined (rulingspages.pm:1465), has no caller",
+        "cites": [{"at": "plugin/helper/lib/rulingspages.pm:1465", "has": ["sub pending_lined {"]}]
+      },
+      "also": [
+        {
+          "src": "plugin/helper/lib/rulingspages.pm:1489",
+          "anchor": "eval { util::write_atomic(\"$d/pending.json\", jsonc::encode_bytes(jsonc::obj((map { ($_ => $j->{$_}) } grep { defined $j->{$_} } qw(source reason at offset was)),"
+        }
+      ]
+    },
+    {
+      "id": "watch.sid.rulings.late",
+      "root": "watch",
+      "path": "<sid>/rulings/late-<n>.json",
+      "kind": "file",
+      "mode": "0600",
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:1433", "anchor": "util::write_atomic(\"$d/late-$n.json\""},
+      "write": "atomic",
+      "form": "JSON object {page, source, offset, at} (rulingspages::late_mark, 0.1.23; no v): a SessionStart --page 2 or 3 whose render missed its deadline owes itself to the next prompt, no text: <n> the page's number, the start's source and the transcript's size then. The next UserPromptSubmit with a rulings page to look at removes every such mark (rulingspages::late_take) and, with no whole render owed, marks a start page the state holds as not found yet missed and named (lined) in pages.json, when the source is the state's and the offset not before the state's",
+      "order": "listed",
+      "writers": ["hook SessionStart"],
+      "removers": ["hook UserPromptSubmit", "watch"],
+      "removers_src": {
+        "hook UserPromptSubmit": {"src": "plugin/helper/lib/rulingspages.pm:1443", "anchor": "unlink $f;"},
+        "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
+      },
+      "lock": null,
+      "read_unlocked": false,
+      "process": "helper",
+      "src": "plugin/helper/lib/rulingspages.pm:1433",
+      "anchor": "util::write_atomic(\"$d/late-$n.json\", jsonc::encode_bytes(jsonc::obj(",
+      "also": [{"src": "plugin/helper/lib/rulingspages.pm:1440", "anchor": "\"$d/late-$n.json\""}],
+      "keys": {
+        "list": [
+          {"key": "page", "types": ["int"]},
+          {"key": "source", "types": ["string"]},
+          {"key": "offset", "types": ["int"]},
+          {"key": "at", "types": ["string"]}
+        ],
+        "src": "plugin/helper/lib/rulingspages.pm:1433",
+        "anchor": "util::write_atomic(\"$d/late-$n.json\", jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
     },
@@ -2731,9 +2846,9 @@
       "path": "<sid>/rulings/linked.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:854", "anchor": ". \"\\n\", 0600) }"},
+      "mode_src": {"src": "plugin/helper/lib/rulingspages.pm:984", "anchor": ". \"\\n\", 0600) }"},
       "write": "atomic",
-      "form": "JSON object {v: 2, links: [{sid, ids, near}], unknown} (rulingspages::linked with write, the handoff root accepted): the rulings in force of the sessions a /clear lineage links to, ids only, counted once for this session's later renders. Written by SessionStart --page N and PostCompact (cmd/hook.pl _linked with write)",
+      "form": "JSON object {v: 4, links: [{sid, ids, near, unread, all, by, tp, size}], unknown} (rulingspages::linked with write, the handoff root accepted): the sessions a /clear lineage links to that filed an owner ruling of their own, ids only: ids those in force, all each of them in force or not, by the session whose check read its rows and whose command prints them, unread true when no window check backs the count, tp and size (only when one does) the transcript that check read, a path, and its size then. This session's later renders keep the counts while no row that can be an input follows size in tp, and a start page or an owed prompt counts again otherwise; a file of an older v is counted again. Written by SessionStart --page N (cmd/hook.pl _linked_checked) and PostCompact (_linked); a UserPromptSubmit counts without writing",
       "order": "listed",
       "writers": ["hook PostCompact", "hook SessionStart"],
       "removers": ["watch"],
@@ -2741,11 +2856,11 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/rulingspages.pm:853",
+      "src": "plugin/helper/lib/rulingspages.pm:981",
       "anchor": "eval { util::write_atomic(\"$d/linked.json\", jsonc::encode_bytes(jsonc::obj(",
       "keys": {
         "list": [{"key": "v", "types": ["int"]}, {"key": "links", "types": ["array"]}, {"key": "unknown", "types": ["bool"]}],
-        "src": "plugin/helper/lib/rulingspages.pm:853",
+        "src": "plugin/helper/lib/rulingspages.pm:981",
         "anchor": "eval { util::write_atomic(\"$d/linked.json\", jsonc::encode_bytes(jsonc::obj(",
         "extract": true
       }
@@ -2790,7 +2905,7 @@
           "process": "mod",
           "write": "foreign",
           "form": "the same empty marker, written with $.fs.write before the mod's stash (an existing one is fine)",
-          "src": "plugin/hooks/lib/compact.ts:513",
+          "src": "plugin/hooks/lib/compact.ts:514",
           "anchor": "await d.write(`${stash}/.orphans/${a.sid}`, '')"
         }
       ],
@@ -3267,10 +3382,10 @@
         {"src": "plugin/helper/lib/copies.pm:138", "anchor": "my $tmp = sprintf('%s/.%s.%s.mismatch.tmp-%d-%04x'"},
         {"src": "plugin/helper/lib/watch/export.pm:1365", "anchor": "my $tmp = sprintf('%s.tmp-%d', $path, $$);"},
         {"src": "plugin/helper/lib/watch/io.pm:187", "anchor": "my $tmp = sprintf('%s.tmp-%d-%04x', $path, $$, int(rand(0x10000)));"},
-        {"src": "plugin/helper/lib/rulingspages.pm:934", "anchor": "@r = $code->();"}
+        {"src": "plugin/helper/lib/rulingspages.pm:1134", "anchor": "@r = $code->();"}
       ],
       "write_src": {"src": "plugin/helper/lib/util.pm:438", "anchor": "sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode)"},
-      "note": "writers: those of the atomic entries under this root (a temp file is renamed or removed in the same call), save-copy's mismatch temp `.<stem>.<kind>.mismatch.tmp-<pid>-<hex>` under <sid>/pending (linked to its name, then removed), and the report temp `<name>.tmp-<pid>` of report and watch report under reports/, and the temp files under <sid>/rulings/ a write cut by the rulings deadline's alarm leaves, which rulingspages::deadline removes (this process's own, .tmp-<pid>-<4 hex>) after the code it ran (rulingspages.pm:934)"
+      "note": "writers: those of the atomic entries under this root (a temp file is renamed or removed in the same call), save-copy's mismatch temp `.<stem>.<kind>.mismatch.tmp-<pid>-<hex>` under <sid>/pending (linked to its name, then removed), and the report temp `<name>.tmp-<pid>` of report and watch report under reports/, and the temp files under <sid>/rulings/ a write cut by the rulings deadline's alarm leaves, which rulingspages::deadline removes (this process's own, .tmp-<pid>-<4 hex>) after the code it ran (rulingspages.pm:1134)"
     },
     {
       "id": "root",
@@ -3595,7 +3710,7 @@
         "note": "in this order (jsonc::obj); cwd the payload's, worktree git::where's toplevel (null outside a work tree), ts util::iso (whole seconds)"
       },
       "removers": ["hook SessionStart"],
-      "removers_src": {"hook SessionStart": {"src": "plugin/helper/lib/sessions.pm:520", "anchor": "$n += unlink map { \"$d/$_\" } @go;"}}
+      "removers_src": {"hook SessionStart": {"src": "plugin/helper/lib/sessions.pm:529", "anchor": "$n += unlink map { \"$d/$_\" } @go;"}}
     },
     {
       "id": "root.sessions.ended",
@@ -3621,7 +3736,7 @@
         "extract": true
       },
       "removers": ["hook SessionStart"],
-      "removers_src": {"hook SessionStart": {"src": "plugin/helper/lib/sessions.pm:520", "anchor": "$n += unlink map { \"$d/$_\" } @go;"}}
+      "removers_src": {"hook SessionStart": {"src": "plugin/helper/lib/sessions.pm:529", "anchor": "$n += unlink map { \"$d/$_\" } @go;"}}
     },
     {
       "id": "root.bucket",
@@ -4152,11 +4267,11 @@
           "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
         },
         {
-          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:233), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
+          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
           "src": "plugin/helper/lib/copies.pm:472",
           "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:233", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
+            {"at": "plugin/helper/cmd/hook.pl:238", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
             {"at": "plugin/helper/cmd/prev-copy.pl:15", "has": ["my $p = copies::prev_copy($sid, $bk->{path});"]},
             {"at": "plugin/helper/lib/copies.pm:636", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
           ]
@@ -4210,11 +4325,11 @@
           "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
         },
         {
-          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:233), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
+          "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
           "src": "plugin/helper/lib/copies.pm:472",
           "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;",
           "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:233", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
+            {"at": "plugin/helper/cmd/hook.pl:238", "has": ["my $prev = rc::root_ok('handoff_root') ?"]},
             {"at": "plugin/helper/cmd/prev-copy.pl:15", "has": ["my $p = copies::prev_copy($sid, $bk->{path});"]},
             {"at": "plugin/helper/lib/copies.pm:636", "has": ["my $prev = prev_copy($sid, $bk->{path});"]}
           ]
@@ -4242,9 +4357,9 @@
           "anchor": "my $r = copies::attribute(path => $path, agent => $bd->{a}, proof => $proof);"
         }
       ],
-      "note": "copies::attribute (reconcile's fill, reconcile.pm:233) re-creates a sub-unknown copy as <stamp>_<sid8>-a<agent8>_c<seq>-<id6>.md (excl, 0400) and unlinks the old name: reconcile::_run runs for reconcile, hook Stop, hook SessionEnd (hook.pl:1017) and the orphans pass (orphans.pm:91, from hook SessionStart, Stop and SessionEnd)",
+      "note": "copies::attribute (reconcile's fill, reconcile.pm:233) re-creates a sub-unknown copy as <stamp>_<sid8>-a<agent8>_c<seq>-<id6>.md (excl, 0400) and unlinks the old name: reconcile::_run runs for reconcile, hook Stop, hook SessionEnd (hook.pl:1195) and the orphans pass (orphans.pm:91, from hook SessionStart, Stop and SessionEnd)",
       "cites": [
-        {"at": "plugin/helper/cmd/hook.pl:1017", "has": ["my $n = eval { reconcile::run(transcript =>"]},
+        {"at": "plugin/helper/cmd/hook.pl:1195", "has": ["my $n = eval { reconcile::run(transcript =>"]},
         {"at": "plugin/helper/lib/orphans.pm:91", "has": ["my $n = reconcile::run_locked(transcript =>"]}
       ]
     },
@@ -4769,7 +4884,7 @@
       "kind": "file",
       "mode": "0600",
       "mode_src": {
-        "src": "plugin/helper/cmd/hook.pl:327",
+        "src": "plugin/helper/cmd/hook.pl:349",
         "anchor": "eval { util::write_atomic(\"$pd/last-version\", \"$ev\\n\", 0600) } if !defined $last || $last ne $ev;"
       },
       "write": "atomic",
@@ -4778,7 +4893,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:327",
+      "src": "plugin/helper/cmd/hook.pl:349",
       "anchor": "util::write_atomic(\"$pd/last-version\""
     },
     {
@@ -4811,9 +4926,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/cmd/hook.pl:371",
+      "src": "plugin/helper/cmd/hook.pl:393",
       "anchor": "return $p if $seg[-1] eq $own;",
-      "write_src": {"src": "plugin/helper/cmd/hook.pl:327", "anchor": "util::write_atomic(\"$pd/last-version\""}
+      "write_src": {"src": "plugin/helper/cmd/hook.pl:349", "anchor": "util::write_atomic(\"$pd/last-version\""}
     },
     {
       "id": "plugin_data.root",
@@ -4830,7 +4945,7 @@
       "process": "helper",
       "src": "plugin/helper/lib/util.pm:330",
       "anchor": "sub mkdir_p {",
-      "write_src": {"src": "plugin/helper/cmd/hook.pl:327", "anchor": "util::write_atomic(\"$pd/last-version\""}
+      "write_src": {"src": "plugin/helper/cmd/hook.pl:349", "anchor": "util::write_atomic(\"$pd/last-version\""}
     },
     {
       "id": "trace",
@@ -5433,15 +5548,15 @@
       "lock": null,
       "read_unlocked": false,
       "process": "mod",
-      "src": "plugin/hooks/lib/resume.ts:1022",
+      "src": "plugin/hooks/lib/resume.ts:1026",
       "anchor": "export const PENDING_FILE = 'resume-pending.json'",
       "removers": ["hook SessionStart", "watch"],
       "removers_src": {
         "hook SessionStart": {"src": "plugin/helper/lib/resumeblock.pm:179", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
         "watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}
       },
-      "note": "hook SessionStart (source resume) moves it to resume-armed.json by one rename (resumeblock.pm:179, hook.pl:319), which counts as its removal",
-      "cites": [{"at": "plugin/helper/cmd/hook.pl:319", "has": ["eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"]}]
+      "note": "hook SessionStart (source resume) moves it to resume-armed.json by one rename (resumeblock.pm:179, hook.pl:341), which counts as its removal",
+      "cites": [{"at": "plugin/helper/cmd/hook.pl:341", "has": ["eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"]}]
     },
     {
       "id": "watch.sid.resume_armed",
@@ -5464,15 +5579,15 @@
       "removers_src": {"watch": {"src": "plugin/helper/lib/watch/prune.pm:77", "anchor": "if (unlink $f) { $removed++; $res{files}++ }"}},
       "also": [
         {"src": "plugin/helper/lib/resumeblock.pm:179", "anchor": "rename($f, \"$d/resume-armed.json\") or return undef;"},
-        {"src": "plugin/helper/cmd/hook.pl:319", "anchor": "eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"},
-        {"src": "plugin/helper/cmd/hook.pl:1033", "anchor": "eval { resumeblock::settle_armed($d, rc::sid()) };"}
+        {"src": "plugin/helper/cmd/hook.pl:341", "anchor": "eval { resumeblock::arm($d, $sid) } if $src eq 'resume';"},
+        {"src": "plugin/helper/cmd/hook.pl:1211", "anchor": "eval { resumeblock::settle_armed($d, rc::sid()) };"}
       ],
       "co_writers": [
         {
           "process": "mod",
           "write": "foreign",
           "form": "the same settled object, when the mod settles a record it armed or delivered",
-          "src": "plugin/hooks/lib/resume.ts:1023",
+          "src": "plugin/hooks/lib/resume.ts:1027",
           "anchor": "export const ARMED_FILE = 'resume-armed.json'"
         }
       ],
@@ -5488,7 +5603,7 @@
         "src": "plugin/helper/lib/resumeblock.pm:200",
         "anchor": "util::write_atomic($f, jsonc::encode_bytes(jsonc::obj(",
         "extract": true,
-        "mod": {"src": "plugin/hooks/lib/resume.ts:1075", "anchor": "await d.write(path, JSON.stringify({"},
+        "mod": {"src": "plugin/hooks/lib/resume.ts:1079", "anchor": "await d.write(path, JSON.stringify({"},
         "note": "the rename at SessionStart moves the mod's pending record here as it is (its own keys); only Stop's settle writes this list"
       }
     },
@@ -6600,21 +6715,25 @@
     },
     {
       "id": "read.transcript",
-      "what": "the hook payload's transcript_path, and its subagent transcripts <transcript minus .jsonl>/subagents/agent-*.jsonl",
+      "what": "the hook payload's transcript_path, and its subagent transcripts <transcript minus .jsonl>/subagents/agent-*.jsonl; since 0.1.23 also <other sid>.jsonl beside it (never a link), when the rulings code reads a fork's copied rows or a session before a /clear",
       "form": "JSON lines: Claude Code's session transcript (read from an offset; partial last lines left)",
-      "who": "hooks (rc::note_transcript, transcript.pm), the watcher's sweep (watch::sweep), sweep",
+      "who": "hooks (rc::note_transcript, transcript.pm), the watcher's sweep (watch::sweep), sweep; the files beside it: rulings::_own_copy_parent (whether a session a fork's copied rows name holds the first and last of them) and _copy_held (whether that session holds a copied row), at most 64 MiB of each, rulings::_own_lineage (a fork's parents, through _transcript_parent, rulings.pm:2448), and rulingspages::_link_tp (a linked session's window check), in the hooks' rulings pages and checks, publish, rulings and ledger",
       "src": "plugin/helper/lib/watch/sweep.pm:102",
       "anchor": "open(my $fh, '<:raw', $path) or do { $res{unreadable} = 1; return \\%res };",
       "also": [
         {"src": "plugin/helper/lib/transcript.pm:105", "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"},
-        {"src": "plugin/helper/lib/watch/sweep.pm:55", "anchor": "grep { /\\Aagent-[A-Za-z0-9_-]+\\.jsonl\\z/ } watch::io::list_dir($dir)"}
-      ]
+        {"src": "plugin/helper/lib/watch/sweep.pm:55", "anchor": "grep { /\\Aagent-[A-Za-z0-9_-]+\\.jsonl\\z/ } watch::io::list_dir($dir)"},
+        {"src": "plugin/helper/lib/rulings.pm:2356", "anchor": "my $p = \"$dir/$s.jsonl\";"},
+        {"src": "plugin/helper/lib/rulings.pm:2480", "anchor": "my $p = \"$dir/$s.jsonl\";"},
+        {"src": "plugin/helper/lib/rulingspages.pm:1028", "anchor": "my $f = \"$dir/$ps.jsonl\";"}
+      ],
+      "cites": [{"at": "plugin/helper/lib/rulings.pm:2448", "has": ["my (undef, undef, $c) = _transcript_parent($s, $p);"]}]
     },
     {
       "id": "read.cc_project_transcript",
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl",
       "form": "JSON lines: a session's transcript (found by name, tested with -f): an origin session's for the jobs; since 0.1.16 each session's on the own line for the carried approvals",
-      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:115, and the hook's approvals line when the hook gave no transcript, measure.pl:63) and pin (session_cmds.pm:114), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found",
+      "who": "heal-check and the skills' jobs (skills::jobs::transcript_of, jobs.pm:454), and since 0.1.16 publish (publish.pm:129), measure (a handoff, measure_handoff.pm:115, and the hook's approvals line when the hook gave no transcript, measure.pl:63) and pin (session_cmds.pm:114), through skills::approvals::transcript_path (approvals.pm:1611) for every session on the own line from the reader to the writer (handoff_lines, approvals.pm:1796), read by transcript::denied_calls and skills::core::quotes_found; since 0.1.23 `rulings show` and `ledger show` (rulings::show_transcript, rulings.pm:5196: with no --transcript, when the transcript the session's last check read is not there) and the rulings pages, for a session before a /clear (rulingspages::_link_tp, rulingspages.pm:1034: when neither its file beside this session's transcript nor the one its last check read is there), and sessions::rulings_transcript (sessions.pm:234, the unfiled count's transcript) and status (status.pl:384), both when the transcript the last check read is not there, all through gsd::transcript_path (gsd.pm:234), which falls back to the one project folder that holds the file (gsd.pm:238)",
       "src": "plugin/helper/lib/skills/jobs.pm:454",
       "anchor": "my $p = \"$cfg/projects/$slug/$origin.jsonl\";",
       "also": [
@@ -6632,7 +6751,27 @@
           "src": "plugin/helper/lib/skills/measure_handoff.pm:115",
           "anchor": "my ($al, $arow) = skills::approvals::handoff_lines($d, $ctx, $id->{sid});"
         },
-        {"src": "plugin/helper/lib/skills/session_cmds.pm:114", "anchor": "skills::approvals::handoff_lines($d, $ctx, $id->{sid})"}
+        {"src": "plugin/helper/lib/skills/session_cmds.pm:114", "anchor": "skills::approvals::handoff_lines($d, $ctx, $id->{sid})"},
+        {"src": "plugin/helper/lib/gsd.pm:234", "anchor": "my $p = \"$cfg/projects/$slug/$sid.jsonl\";"},
+        {
+          "src": "plugin/helper/lib/gsd.pm:238",
+          "anchor": "my @hit = grep { -f \"$cfg/projects/$_/$sid.jsonl\" } util::list_dir(\"$cfg/projects\");"
+        },
+        {
+          "src": "plugin/helper/lib/rulings.pm:5196",
+          "anchor": "gsd::transcript_path($sid, undef, $cwd // eval { require Cwd; Cwd::getcwd() })"
+        },
+        {"src": "plugin/helper/lib/rulingspages.pm:1034", "anchor": "gsd::transcript_path($ps, undef, eval { require Cwd; Cwd::getcwd() })"}
+      ],
+      "cites": [
+        {
+          "at": "plugin/helper/cmd/status.pl:384",
+          "has": ["// eval { require \"gsd.pm\"; gsd::transcript_path($sid, undef, $CWD // do { require Cwd; Cwd::getcwd() }) };"]
+        },
+        {
+          "at": "plugin/helper/lib/sessions.pm:234",
+          "has": ["return eval { require \"gsd.pm\"; gsd::transcript_path($sid, undef, eval { require Cwd; Cwd::getcwd() }) };"]
+        }
       ]
     },
     {
@@ -6956,7 +7095,7 @@
       "why": "arming renames the mod's resume-pending.json to resume-armed.json",
       "reach": [{"ids": ["watch.sid.resume_pending"]}]
     },
-    "plugin/helper/lib/sessions.pm:520": {
+    "plugin/helper/lib/sessions.pm:529": {
       "anchor": "$n += unlink map { \"$d/$_\" } @go;",
       "why": "the by-pid records of sessions no longer live are unlinked",
       "reach": [{"ids": ["root.sessions.live", "root.sessions.ended"]}]
@@ -7081,40 +7220,65 @@
       "why": "watch prune rmdirs the folders of an old session set, <sid>/ itself last",
       "reach": [{"under": "watch.sid", "kind": "dir", "self": true}]
     },
-    "plugin/helper/cmd/hook.pl:747": {
+    "plugin/helper/cmd/hook.pl:848": {
       "anchor": "if (!$s || $s->{shown}) { unlink $flag; return '' }",
       "why": "the summary check owed to this prompt is gone or was shown: the prompt removes the owed mark (cmd/hook.pl _prompt_check)",
       "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
     },
-    "plugin/helper/cmd/hook.pl:751": {
+    "plugin/helper/cmd/hook.pl:852": {
       "anchor": "unlink $flag;",
       "why": "the prompt that shows the summary check removes the owed mark (cmd/hook.pl _prompt_check)",
       "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
     },
-    "plugin/helper/lib/rulings.pm:2549": {
+    "plugin/helper/lib/rulings.pm:2931": {
       "anchor": "my $p = _compacting_path($sid) // return; unlink $p",
       "why": "PostCompact removes the mark of the compaction under way that its PreCompact wrote (rulings::clear_compacting)",
       "reach": [{"ids": ["watch.sid.rulings.compacting"]}]
     },
-    "plugin/helper/lib/rulingshealth.pm:813": {
+    "plugin/helper/lib/rulingshealth.pm:815": {
       "anchor": "unlink \"$d/check-owed\"",
       "why": "a compaction whose summary owes no check removes the mark an earlier compaction left (rulingshealth::compaction)",
       "reach": [{"ids": ["watch.sid.rulings.check_owed"]}]
     },
-    "plugin/helper/lib/rulingshealth.pm:1093": {
+    "plugin/helper/lib/rulingshealth.pm:1095": {
       "anchor": "unlink \"$d/notice-again\" if defined $d;",
       "why": "the prompt that shows the away notices once more removes the marker a Stop made (rulingshealth::again)",
       "reach": [{"ids": ["watch.sid.rulings.notice_again"]}]
     },
-    "plugin/helper/lib/rulingspages.pm:944": {
+    "plugin/helper/lib/rulingspages.pm:1146": {
       "anchor": "unlink map { \"$d/$_\" } grep { /\\.tmp-\\Q$$\\E-[0-9a-f]{4}\\z/ } readdir $dh;",
       "why": "a write the rulings deadline's alarm cut leaves this process's own util::write_atomic temp file (its pid in the name) in <sid>/rulings/; rulingspages::deadline removes it",
       "own": ["watch.tmp"]
     },
-    "plugin/helper/lib/rulingspages.pm:1015": {
+    "plugin/helper/lib/rulingspages.pm:1293": {
       "anchor": "unlink \"$d/pending.json\"",
       "why": "the pages owed to the next prompt are carried, superseded by a page 1 that is not behind, or spent by a PostCompact whose summary changed no row (rulingspages::pending_clear)",
       "reach": [{"ids": ["watch.sid.rulings.pending"]}]
+    },
+    "plugin/helper/cmd/hook.pl:750": {
+      "anchor": "unlink $owed if defined $owed;",
+      "why": "a start page 1 whose render missed its deadline has written the pages owed to the next prompt (pending.json), so it spends the compaction's start-owed mark (cmd/hook.pl session_page)",
+      "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
+    },
+    "plugin/helper/cmd/hook.pl:765": {
+      "anchor": "unless ($r->{n}) { unlink $owed if defined $owed; return '' }",
+      "why": "a start page 1 that rendered and found no page to show spends the start-owed mark: a compaction's start always, another start only when its render is not behind a compaction's summary (cmd/hook.pl session_page)",
+      "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
+    },
+    "plugin/helper/cmd/hook.pl:767": {
+      "anchor": "unlink $owed if defined $owed;",
+      "why": "a start page 1 that rendered spends the start-owed mark once the delivery state is written (note_render), under the same condition (cmd/hook.pl session_page)",
+      "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
+    },
+    "plugin/helper/cmd/hook.pl:823": {
+      "anchor": "unlink \"$d/rulings/start-owed\" if $has_p;",
+      "why": "the first prompt that runs with the setting on after a finished compaction whose start pages never ran turns the start-owed mark into the pages owed (pending.json) and removes it once that file is there (cmd/hook.pl prompt_page)",
+      "reach": [{"ids": ["watch.sid.rulings.start_owed"]}]
+    },
+    "plugin/helper/lib/rulingspages.pm:1443": {
+      "anchor": "unlink $f;",
+      "why": "the prompt takes the marks of the start pages 2 and 3 that missed their deadline and removes each, applied or not (rulingspages::late_take)",
+      "reach": [{"ids": ["watch.sid.rulings.late"]}]
     }
   },
   "row_envelope": {
@@ -7234,9 +7398,9 @@
         "ev": "session",
         "key": "pid",
         "values": "rc::claude's pid twice (the envelope and the field read the same process): the same value",
-        "src": "plugin/helper/cmd/hook.pl:334",
+        "src": "plugin/helper/cmd/hook.pl:356",
         "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart},",
-        "also": [{"src": "plugin/helper/cmd/hook.pl:1006", "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}]);"}]
+        "also": [{"src": "plugin/helper/cmd/hook.pl:1184", "anchor": "pid => $c->{pid}, pid_lstart => $c->{lstart}]);"}]
       }
     ],
     "notes": [
@@ -7309,7 +7473,7 @@
         {
           "id": "strftime-locale",
           "what": "the Linux /proc branch formats with POSIX::strftime and sets no locale (no setlocale or LC_* anywhere in plugin/helper or src/launcher.tmpl except this ps branch's env), so under a non-English LC_TIME/LC_ALL the day and month names are localized: probed with /usr/bin/perl 5.34 on macOS (the same strftime call): de_DE.UTF-8 `Di. Okt. 21 16:05:12 2025`, fr_FR.UTF-8 `mar. oct. 21 16:05:12 2025`, C `Tue Oct 21 16:05:12 2025`. Such a text fails `re` and lstart_epoch. Not run on Linux",
-          "port": "do not copy: the native helper writes the C-locale form. While unix routing goes slice by slice on a machine with a non-English LC_TIME, pid_lstart texts are compared as text, and a by-pid record's file name holds lstart_epoch of it. Where Perl and the native helper read the same process differently, each reads the other's records as another process: a by-pid `live-` record of a live session reads as ended (sessions::record_live -> identity::alive, sessions.pm:442-447), so sessions::ended (sessions.pm:528-533) lets another session run the cross-session finish of that live session's stashes (orphans.pm:80-90); jobrec::caller_ok refuses a live parent (jobrec.pm:84); the skills' pid_state (skills/ctx.pm:172, through skills::ctx::record_live) reads the same by-pid records' live process as gone; and mod-alive.json's pid_lstart, the `ident` answer the mod stored (log.ts:201-202), stops matching the helper's own reading (postcompact.pm:55-57), so the mod reads as gone. The lock record is exposed only on a file system without flock: with flock a contender reads the record only after it holds the lock (lock.pm:43-50), and a live holder has truncated it before it unlocks (lock.pm:73-74). Perl formatting in the C locale before any unix per-slice routing is a Perl change (a call to be made, with a port-debt row in its commit)",
+          "port": "do not copy: the native helper writes the C-locale form. While unix routing goes slice by slice on a machine with a non-English LC_TIME, pid_lstart texts are compared as text, and a by-pid record's file name holds lstart_epoch of it. Where Perl and the native helper read the same process differently, each reads the other's records as another process: a by-pid `live-` record of a live session reads as ended (sessions::record_live -> identity::alive, sessions.pm:451-456), so sessions::ended (sessions.pm:537-542) lets another session run the cross-session finish of that live session's stashes (orphans.pm:80-90); jobrec::caller_ok refuses a live parent (jobrec.pm:84); the skills' pid_state (skills/ctx.pm:172, through skills::ctx::record_live) reads the same by-pid records' live process as gone; and mod-alive.json's pid_lstart, the `ident` answer the mod stored (log.ts:201-202), stops matching the helper's own reading (postcompact.pm:55-57), so the mod reads as gone. The lock record is exposed only on a file system without flock: with flock a contender reads the record only after it holds the lock (lock.pm:43-50), and a live holder has truncated it before it unlocks (lock.pm:73-74). Perl formatting in the C locale before any unix per-slice routing is a Perl change (a call to be made, with a port-debt row in its commit)",
           "src": "plugin/helper/lib/identity.pm:202",
           "anchor": "$s = POSIX::strftime('%a %b %e %H:%M:%S %Y', localtime $epoch);",
           "cites": [
@@ -7325,11 +7489,11 @@
               "has": ["my $sid_dir = rc::sid_dir();", "my $alive = defined $raw ? eval { jsonc::decode($raw) } : undef;"]
             },
             {
-              "at": "plugin/helper/lib/sessions.pm:442-447",
+              "at": "plugin/helper/lib/sessions.pm:451-456",
               "has": ["sub record_live {", "return identity::alive($rec->{pid}, $rec->{pid_lstart}) ? 1 : 0;\n}"]
             },
             {
-              "at": "plugin/helper/lib/sessions.pm:528-533",
+              "at": "plugin/helper/lib/sessions.pm:537-542",
               "has": ["sub ended {", "return (grep { record_live($_) } @{ $r->{live} }) ? 0 : 1;\n}"]
             },
             {"at": "plugin/helper/lib/skills/ctx.pm:172", "has": ["sub pid_state {"]},
@@ -7353,10 +7517,10 @@
     ]
   },
   "summary": {
-    "entries": 220,
-    "by_process": {"helper": 201, "git": 2, "fixture": 10, "mod": 6, "launcher": 1},
+    "entries": 223,
+    "by_process": {"helper": 204, "git": 2, "fixture": 10, "mod": 6, "launcher": 1},
     "by_root": {
-      "watch": 107,
+      "watch": 110,
       "handoff_root": 42,
       "disposable_root": 9,
       "repo": 4,
@@ -7411,7 +7575,7 @@
             "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1208), hook PostCompact (postcompact.pm:24)",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1386), hook PostCompact (postcompact.pm:24)",
             "src": "plugin/helper/lib/rollup.pm:132",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
@@ -7422,7 +7586,7 @@
           },
           {
             "who": "reconcile::cutoff reads the first lines (sessions::first_row, up to 64)",
-            "src": "plugin/helper/lib/sessions.pm:409",
+            "src": "plugin/helper/lib/sessions.pm:418",
             "anchor": "open(my $fh, '<:raw', $p) or next;"
           },
           {
@@ -7457,7 +7621,7 @@
             "anchor": "push @rows, @{ watch::io::read_jsonl($in->{$k}, \\$bad) };"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:774), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1219)",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: reconcile (reconcile.pm:774), hook PostCompact (postcompact.pm:40), hook PermissionDenied (_turn_kind, hook.pl:1397)",
             "src": "plugin/helper/lib/rollup.pm:132",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
@@ -7509,7 +7673,7 @@
             "anchor": "open(my $fh, '<:raw', \"$sid_dir/compactions.jsonl\") or return \\@out;"
           },
           {
-            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1211)",
+            "who": "rollup::stream_rows, a plain open of the whole file or its last 256 KB: hook PermissionDenied (_turn_kind, hook.pl:1389)",
             "src": "plugin/helper/lib/rollup.pm:132",
             "anchor": "open(my $fh, '<:raw', $path) or return \\@out;"
           },
@@ -7775,7 +7939,7 @@
             "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
           },
           {
-            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:233), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
+            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
             "src": "plugin/helper/lib/copies.pm:472",
             "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;"
           }
@@ -7791,7 +7955,7 @@
             "anchor": "for my $sub ('compact', 'compact/subagents', 'compact/unattributed') {"
           },
           {
-            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:233), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
+            "who": "copies::session_copies reads each copy's frontmatter: prev_copy for hook SessionStart (hook.pl:238), save (copies.pm:636) and prev-copy (cmd/prev-copy.pl:15), all before seq.lock",
             "src": "plugin/helper/lib/copies.pm:472",
             "anchor": "my $raw = util::read_file(\"$dir/$f\", 8192) // next;"
           },

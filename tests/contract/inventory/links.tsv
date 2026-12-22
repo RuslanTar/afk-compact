@@ -18,7 +18,7 @@
 site	sub	in	kind	fallback	decision	code
 plugin/helper/cmd/settings.pl:166	-	string	string			'hard-link' => 'your settings.json has a second name (a hard link) and a write puts a new file under one name only; edit it by hand or in /config',
 plugin/helper/lib/copies.pm:142	settle_mismatch	code	call	none: a link error other than EEXIST ends the try loop; the temp file is removed, the raw stash stays and settle_mismatch returns undef (no mismatch copy, no stash_kept row)		if (link($tmp, $cand)) { $target = $cand; last }
-plugin/helper/lib/rulingspages.pm:889	-	string	string			. ' that link, so they are not counted here.';
+plugin/helper/lib/rulingspages.pm:1070	-	string	string			. ' that link, so they are not counted here.';
 plugin/helper/lib/settings_write.pm:564	plan	string	string			return { %p, state => 'refused', refusals => [{ why => 'hard-link' }] } if _links($file) > 1;
 plugin/helper/lib/settings_write.pm:633	apply	string	string			return { state => 'refused', why => 'hard-link' } if $st[3] > 1;
 plugin/helper/lib/skills/approvals.pm:1657	own_relation	string	string			my $word = defined $r && !ref $r && $r =~ /\A[a-z][a-z-]{0,23}\z/ ? $r : 'unknown link';

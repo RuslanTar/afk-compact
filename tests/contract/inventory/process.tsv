@@ -17,16 +17,16 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 224
+#   S1 signals and process calls: 223
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 224
+# Rows: 223
 site	sub	in	kind	windows	decision	code
-plugin/helper/cmd/hook.pl:285	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
-plugin/helper/cmd/hook.pl:308	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
-plugin/helper/cmd/hook.pl:576	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
-plugin/helper/cmd/hook.pl:649	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:1144	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1168	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:307	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
+plugin/helper/cmd/hook.pl:330	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
+plugin/helper/cmd/hook.pl:629	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
+plugin/helper/cmd/hook.pl:703	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+plugin/helper/cmd/hook.pl:1322	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1346	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
 plugin/helper/cmd/queue.pl:19	-	comment	-	-		our $WAIT_MS = 5000;    # the plugin's longest list wait (a checkpoint, begin)
 plugin/helper/cmd/queue.pl:177	run	string	-	-		'answer list within 1.5 s, the plugin\'s shortest wait (3 s after a compaction, 5 s at a checkpoint)');
 plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
@@ -86,26 +86,25 @@ plugin/helper/lib/restart.pm:1040	_capture	code	kill	W-PROC-4		if ($left <= 0) {
 plugin/helper/lib/restart.pm:1049	_capture	code	waitpid	W-PROC-4		waitpid($pid, 0);
 plugin/helper/lib/restart.pm:1082	respawn_cancel	code	kill	W-PROC-4		my $n = kill('TERM', -$pid);
 plugin/helper/lib/restart.pm:1083	respawn_cancel	code	kill	W-PROC-4		$n += kill('TERM', $pid);
-plugin/helper/lib/rulings.pm:1999	-	string	-	-		our %LINK_REASON = map { $_ => 1 } qw(handoff-resume clear fork);
-plugin/helper/lib/rulings.pm:2107	fork_parent	string	-	-		my $lfork = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
-plugin/helper/lib/rulings.pm:2112	fork_parent	code	-	-		unless ($a{fork} || $lfork) {
-plugin/helper/lib/rulings.pm:2188	_chain_known	string	-	-		return 0 if ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork';
-plugin/helper/lib/rulings.pm:2879	-	regex	-	-		my $TAKE_BACK = qr/\A\s*(?:(?:hmm|um|uh|well|oh|ah|actually|wait|lol)\s*[,.]?\s+(?=no\b|nope\b|nah\b|scratch\b|never ?mind\b))?(?:(?:no,?\s+wait|no|nope|nah|undo|cancel|scrap|scratch that|strike that|belay that|never ?mind|actually|correct…
-plugin/helper/lib/rulingshealth.pm:754	-	regex	-	-		qr/STOP what you are doing and wait for the user to tell you how to proceed\./i,
-plugin/helper/lib/rulingspages.pm:178	others	regex	-	-		my $prev = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume|fork)\z/ ? ($lin->{previous_session_id} // '') : '';
-plugin/helper/lib/rulingspages.pm:492	-	string	-	-		our $FORK_CHAIN_LINE = 'Not in these pages: the rulings of a session further back in this fork\'s chain. The plugin does not'
-plugin/helper/lib/rulingspages.pm:794	index_of	code,string	-	-		my $ps = rulings::fork_parent($sid, fork => (($src // '') eq 'fork' ? 1 : 0), transcript => $tpath, write => ($a{write} || $a{note} ? 1 : 0));
-plugin/helper/lib/rulingspages.pm:811	unknown_of	string	-	-		: (($src // '') eq 'fork' || eval { sessions::fork_unknown($sid) }) ? 1 : 0;
-plugin/helper/lib/rulingspages.pm:869	_link_of	string	-	-		return ($j->{parent}, 'fork') if rulings::real_sid($j->{parent}, $s);
-plugin/helper/lib/rulingspages.pm:870	_link_of	string	-	-		return ('unknown', 'fork') if $j->{unknown};
-plugin/helper/lib/rulingspages.pm:873	_link_of	string	-	-		return ($prev, 'fork') if $why eq 'fork';
-plugin/helper/lib/rulingspages.pm:932	deadline	code	$SIG{ALRM}	W-PROC-4		local $SIG{ALRM} = sub { $LATE = 1; die "rulings-deadline\n" };
-plugin/helper/lib/rulingspages.pm:933	deadline	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm(int($ms * 1000)) } else { alarm(int(($ms + 999) / 1000)) }
-plugin/helper/lib/rulingspages.pm:935	deadline	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm(0) } else { alarm(0) }
-plugin/helper/lib/rulingspages.pm:939	deadline	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm(0) } else { alarm(0) }
-plugin/helper/lib/rulingspages.pm:1160	cli	string,regex	-	-		die "usage: --source compact|resume|fork|startup|clear\n" unless $src =~ /\A(?:compact|resume|fork|startup|clear)\z/;
+plugin/helper/lib/rulings.pm:2052	-	string	-	-		our %LINK_REASON = map { $_ => 1 } qw(handoff-resume clear fork);
+plugin/helper/lib/rulings.pm:2160	fork_parent	string	-	-		my $lfork = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
+plugin/helper/lib/rulings.pm:2165	fork_parent	code	-	-		unless ($a{fork} || $lfork) {
+plugin/helper/lib/rulings.pm:2256	_chain_known	string	-	-		return 0 if ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork';
+plugin/helper/lib/rulings.pm:3281	-	regex	-	-		my $TAKE_BACK = qr/\A\s*(?:(?:hmm|um|uh|well|oh|ah|actually|wait|lol)\s*[,.]?\s+(?=no\b|nope\b|nah\b|scratch\b|never ?mind\b))?(?:(?:no,?\s+wait|no|nope|nah|undo|cancel|scrap|scratch that|strike that|belay that|never ?mind|actually|correct…
+plugin/helper/lib/rulingshealth.pm:756	-	regex	-	-		qr/STOP what you are doing and wait for the user to tell you how to proceed\./i,
+plugin/helper/lib/rulingspages.pm:179	others	regex	-	-		my $prev = ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') =~ /\A(?:clear|handoff-resume|fork)\z/ ? ($lin->{previous_session_id} // '') : '';
+plugin/helper/lib/rulingspages.pm:533	-	string	-	-		our $FORK_CHAIN_LINE = 'Not in these pages: the rulings of a session further back in this fork\'s chain. The plugin does not'
+plugin/helper/lib/rulingspages.pm:876	index_of	code,string	-	-		my $ps = rulings::fork_parent($sid, fork => (($src // '') eq 'fork' ? 1 : 0), transcript => $tpath, write => ($a{write} || $a{note} ? 1 : 0));
+plugin/helper/lib/rulingspages.pm:893	unknown_of	string	-	-		: (($src // '') eq 'fork' || eval { sessions::fork_unknown($sid) }) ? 1 : 0;
+plugin/helper/lib/rulingspages.pm:967	linked	string	-	-		if ($why eq 'fork' && $rd) { ($pins, $unread, $by, $btp, $bsz) = ({ %{ rulings::pins_of($ps) }, %{ $rd->{pins} } }, @$rd{qw(unread by tp size)}) }
+plugin/helper/lib/rulingspages.pm:1048	_link_of	string	-	-		return ($j->{parent}, 'fork') if rulings::real_sid($j->{parent}, $s);
+plugin/helper/lib/rulingspages.pm:1049	_link_of	string	-	-		return ('unknown', 'fork') if $j->{unknown};
+plugin/helper/lib/rulingspages.pm:1052	_link_of	string	-	-		return ($prev, 'fork') if $why eq 'fork';
+plugin/helper/lib/rulingspages.pm:1118	_arm	code	Time::HiRes::ualarm,alarm	W-PROC-4		if ($hires) { Time::HiRes::ualarm($ms > 0 ? (int($ms * 1000) || 1) : 0) } else { alarm($ms > 0 ? (int(($ms + 999) / 1000) || 1) : 0) }
+plugin/helper/lib/rulingspages.pm:1132	deadline	code	$SIG{ALRM}	W-PROC-4		local $SIG{ALRM} = sub { $LATE = 1; die "rulings-deadline\n" };
+plugin/helper/lib/rulingspages.pm:2294	cli	string,regex	-	-		die "usage: --source compact|resume|fork|startup|clear\n" unless $src =~ /\A(?:compact|resume|fork|startup|clear)\z/;
 plugin/helper/lib/sessions.pm:146	write_lineage	string	-	-		return undef unless $source eq 'fork';
-plugin/helper/lib/sessions.pm:184	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
+plugin/helper/lib/sessions.pm:191	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
 plugin/helper/lib/settings.pm:1013	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
 plugin/helper/lib/skills/approvals.pm:181	-	regex	-	-		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
 plugin/helper/lib/skills/approvals.pm:743	_push_named	regex	-	-		if ($x =~ /\A-/) { $take = 1 if $x =~ /\A(?:-o|--push-option|--repo|--receive-pack|--exec)\z/; next }
@@ -126,7 +125,7 @@ plugin/helper/lib/skills/risk.pm:80	-	regex	-	-		our $PROD_WRITE_RE = qr/\b(?:in
 plugin/helper/lib/skills/util.pm:532	run	code	pipe	W-PROC-4		pipe(my $r, my $w) or return { rc => -1, out => '', timed_out => 0 };
 plugin/helper/lib/skills/util.pm:534	run	code	pipe	W-PROC-4		if (defined $o{stdin}) { pipe($ir, $iw) or return { rc => -1, out => '', timed_out => 0 } }
 plugin/helper/lib/skills/util.pm:535	run	code	$SIG{PIPE}	W-PROC-4		local $SIG{PIPE} = 'IGNORE' if defined $o{stdin};
-plugin/helper/lib/skills/util.pm:538	run	code	fork	W-PROC-4	timeout in whole seconds: the deadline is `time + timeout_ms / 1000` with CORE time() (skills/util.pm imports no Time::HiRes; :552, :558), so timeout_ms 2000 fires after 1-2 s (measured 1.40-1.91 s) and 500 after 0.5-1.5 s (1.13 s); lib/util.pm's run uses Time::HiRes when it loads. The port copies the whole-second deadline or the Perl side moves to Time::HiRes (a PORT-DEBT row with that commit)	my $pid = fork;
+plugin/helper/lib/skills/util.pm:538	run	code	fork	W-PROC-4	timeout in whole seconds: the deadline is `time + timeout_ms / 1000` with CORE time() (skills/util.pm imports no Time::HiRes; :560, :566), so timeout_ms 2000 fires after 1-2 s (measured 1.40-1.91 s) and 500 after 0.5-1.5 s (1.13 s); lib/util.pm's run uses Time::HiRes when it loads. The port copies the whole-second deadline or the Perl side moves to Time::HiRes (a PORT-DEBT row with that commit)	my $pid = fork;
 plugin/helper/lib/skills/util.pm:542	run	code	POSIX::_exit	W-PROC-4		open(STDOUT, '>&', $w) or POSIX::_exit(127);
 plugin/helper/lib/skills/util.pm:544	run	code	$SIG{PIPE}	W-PROC-4		$SIG{PIPE} = q(DEFAULT);
 plugin/helper/lib/skills/util.pm:545	run	code	POSIX::_exit	W-PROC-4		if ($ir) { close $iw; open(STDIN, '<&', $ir) or POSIX::_exit(127) }

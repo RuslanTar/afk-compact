@@ -29,9 +29,9 @@ plugin/helper/lib/copies.pm:138	settle_mismatch	code	$stem	sprintf		my $tmp = sp
 plugin/helper/lib/copies.pm:141	settle_mismatch	string	$stem	interp		my $cand = "$dir/$stem.$kind" . ($try > 1 ? "-$try" : '') . '.mismatch.md';
 plugin/helper/lib/copies.pm:466	session_copies	string	$extra_bucket	interp		$b{$extra_bucket} = 1 if defined $extra_bucket && -d "$extra_bucket/compact";
 plugin/helper/lib/gsd.pm:234	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
-plugin/helper/lib/rulingspages.pm:183	others	string	$bucket	interp		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
-plugin/helper/lib/rulingspages.pm:184	others	string	$bucket	interp		my $raw = util::read_file("$bucket/$f", 8192) // next;
-plugin/helper/lib/rulingspages.pm:191	others	string	$bucket	interp		$newest{$os} = { sid => $os, path => "$bucket/$f", date => $fm->{date}, epoch => $e } if !$newest{$os} || $e > $newest{$os}{epoch};
+plugin/helper/lib/rulingspages.pm:184	others	string	$bucket	interp		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
+plugin/helper/lib/rulingspages.pm:185	others	string	$bucket	interp		my $raw = util::read_file("$bucket/$f", 8192) // next;
+plugin/helper/lib/rulingspages.pm:192	others	string	$bucket	interp		$newest{$os} = { sid => $os, path => "$bucket/$f", date => $fm->{date}, epoch => $e } if !$newest{$os} || $e > $newest{$os}{epoch};
 plugin/helper/lib/skills/approvals.pm:1611	transcript_path	string	$slug	interp		my $p = "$cfg/projects/$slug/$sid.jsonl";
 plugin/helper/lib/skills/begin.pm:92	run	string	$topic	interp		my $want = "$ctx->{root}/$g->{repo}/$topic";
 plugin/helper/lib/skills/begin.pm:122	run	string	$bucket	interp		$stage = "$bucket/.staging/$id->{sid8}-$nonce";

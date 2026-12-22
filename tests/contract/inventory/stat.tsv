@@ -37,34 +37,38 @@
 # realpath that STAT_WRAPPERS does not name (`STAT WRAPPER UNLISTED`).
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 stat, lstat, file tests, path resolution: 683
+#   S1 stat, lstat, file tests, path resolution: 712
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 calls of the file-local path resolvers (project_cmd.pm _cwd, export.pm out_dir, the _real of plugver.pm, settings_write.pm and trial.pm): 18
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_cwd|out_dir|_real|project_dir)\s*\(' plugin/helper/lib/skills/project_cmd.pm plugin/helper/lib/watch/export.pm plugin/helper/lib/plugver.pm plugin/helper/lib/settings_write.pm plugin/helper/lib/trial.pm plugin/helper/lib/statusline.pm | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '\b(?:lstat|stat|abs_path|fast_abs_path|realpath|fast_realpath|real_path|readlink|symlink|getcwd)\b|\bcwd\s*\(|(?:^|[\s(!,;{=&|?:])-[rwxoRWXOezsfdlpSbcugktTBAMC](?:\s*(?:\$|_\b|\(|\x22|\x27)|\s+(?:[A-Za-z_][\w:]*\s*\(|STD(?:IN|OUT|ERR)\b)|\s*\})' | wc -l
-# Rows: 701
+# Rows: 730
 site	scan	sub	in	kind	follows	operand	windows	decision	code
 plugin/helper/cmd/checkpoint.pl:19	S1	run	code	getcwd	resolves	-	W-FS-4		cwd => $opt->{cwd} // do { require Cwd; Cwd::getcwd() }, transcript => $opt->{transcript});
-plugin/helper/cmd/hook.pl:331	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
-plugin/helper/cmd/hook.pl:383	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
-plugin/helper/cmd/hook.pl:458	S1	_rulings_mark	code	-f	yes	expr	-		return unless defined $tp && -f $tp;
-plugin/helper/cmd/hook.pl:461	S1	_rulings_mark	code	-s	yes	expr	-		my $size = -s $tp;
-plugin/helper/cmd/hook.pl:483	S1	_unread	code	-f	yes	expr	-		return 1 unless defined $ftp && -f $ftp;
-plugin/helper/cmd/hook.pl:569	S1	_start_check	code	-f	yes	expr	-		return undef unless -f $ftp;
-plugin/helper/cmd/hook.pl:573	S1	_start_check	code	-s	yes	expr	-		my $size = -s $ftp;
-plugin/helper/cmd/hook.pl:612	S1	_prompt_seen	code	-s	yes	expr	-		my $size = -s $ftp or return 0;
-plugin/helper/cmd/hook.pl:661	S1	session_page	code	-f,-l,-s	yes,no,no	expr,expr,_ (from -l)	W-FS-4		&& args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
-plugin/helper/cmd/hook.pl:723	S1	prompt_page	code	-e	yes	expr	-		my $has_s = -e "$d/rulings/pages.json";
-plugin/helper/cmd/hook.pl:724	S1	prompt_page	code	-e	yes	expr	-		my $has_p = -e "$d/rulings/pending.json";
-plugin/helper/cmd/hook.pl:725	S1	prompt_page	code	-e	yes	expr	-		my $has_c = -e "$d/rulings/check-owed";
-plugin/helper/cmd/hook.pl:726	S1	prompt_page	code	-e	yes	expr	-		my $has_a = -e "$d/rulings/notice-again";
-plugin/helper/cmd/hook.pl:930	S1	_rulings_index	code	-s	yes	expr	-		my $size = -s $tp;
-plugin/helper/cmd/hook.pl:957	S1	_rulings_index	code	-f	yes	expr	-		eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
-plugin/helper/cmd/hook.pl:1052	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1056	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1080	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
-plugin/helper/cmd/hook.pl:1081	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
-plugin/helper/cmd/hook.pl:1084	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
-plugin/helper/cmd/hook.pl:1265	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
+plugin/helper/cmd/hook.pl:353	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
+plugin/helper/cmd/hook.pl:405	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
+plugin/helper/cmd/hook.pl:462	S1	_rulings_delivered	code	-f	yes	expr	-		$tp = $ctp unless defined $tp && $tp ne '' && -f $tp;
+plugin/helper/cmd/hook.pl:497	S1	_rulings_mark	code	-f	yes	expr	-		return unless defined $tp && -f $tp;
+plugin/helper/cmd/hook.pl:500	S1	_rulings_mark	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:522	S1	_unread	code	-f	yes	expr	-		return 1 unless defined $ftp && -f $ftp;
+plugin/helper/cmd/hook.pl:622	S1	_start_check	code	-f	yes	expr	-		return undef unless -f $ftp;
+plugin/helper/cmd/hook.pl:626	S1	_start_check	code	-s	yes	expr	-		my $size = -s $ftp;
+plugin/helper/cmd/hook.pl:665	S1	_prompt_seen	code	-s	yes	expr	-		my $size = -s $ftp or return 0;
+plugin/helper/cmd/hook.pl:715	S1	session_page	code	-f,-l,-s	yes,no,no	expr,expr,_ (from -l)	W-FS-4		&& args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
+plugin/helper/cmd/hook.pl:807	S1	prompt_page	code	-e	yes	expr	-		my $has_s = -e "$d/rulings/pages.json";
+plugin/helper/cmd/hook.pl:808	S1	prompt_page	code	-e	yes	expr	-		my $has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:809	S1	prompt_page	code	-e	yes	expr	-		my $has_c = -e "$d/rulings/check-owed";
+plugin/helper/cmd/hook.pl:810	S1	prompt_page	code	-e	yes	expr	-		my $has_a = -e "$d/rulings/notice-again";
+plugin/helper/cmd/hook.pl:812	S1	prompt_page	code	-e	yes	expr	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+plugin/helper/cmd/hook.pl:822	S1	prompt_page	code	-e	yes	expr	-		$has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:976	S1	_prompt_page_text	code	-s	yes	expr	-		my $tsz = defined $tp && !ref $tp && $tp ne '' ? -s $tp : undef;
+plugin/helper/cmd/hook.pl:1108	S1	_rulings_index	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:1135	S1	_rulings_index	code	-f	yes	expr	-		eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
+plugin/helper/cmd/hook.pl:1230	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1234	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1258	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
+plugin/helper/cmd/hook.pl:1259	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
+plugin/helper/cmd/hook.pl:1262	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
+plugin/helper/cmd/hook.pl:1443	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
 plugin/helper/cmd/measure.pl:30	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
 plugin/helper/cmd/measure.pl:60	S1	_approvals	code	-f,-r	yes,yes	expr,_ (from -f)	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
 plugin/helper/cmd/migrate.pl:82	S1	_walk	code	lstat	no	-	W-FS-4		my @st = lstat $src;
@@ -285,54 +289,79 @@ plugin/helper/lib/roots.pm:142	S1	repo_check	code	-e,-l	yes,no	expr,expr	W-FS-4	
 plugin/helper/lib/roots.pm:143	S1	repo_check	string,code	string:symlink,-l	-,no	-,expr	W-FS-4		return { ok => 0, reason => 'repo-root-symlink' } if -l $p;
 plugin/helper/lib/roots.pm:144	S1	repo_check	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
 plugin/helper/lib/roots.pm:147	S1	repo_check	code	-d,-e,-l	yes,yes,no	expr,expr,expr	W-FS-4		return { ok => 0, reason => 'repo-root-nested' } if -d $p && (-e "$p/.git" || -l "$p/.git");
-plugin/helper/lib/rulings.pm:1309	S1	fold_docs	code	var:stat	-	-	-		my (%items, %qitems, @events, %unpinned, %by_text, %kmemo, %lmemo, @stat, %took);
-plugin/helper/lib/rulings.pm:1402	S1	fold_docs	code	var:stat	-	-	-		push @stat, { key => $ikey, id => $id, ns => $ns, doc => $doc->{name}, seq => $seq,
-plugin/helper/lib/rulings.pm:1486	S1	fold_docs	code	var:stat	-	-	-		for my $s (@stat) {
-plugin/helper/lib/rulings.pm:2011	S1	_resumed	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
-plugin/helper/lib/rulings.pm:2012	S1	_resumed	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // return undef;
-plugin/helper/lib/rulings.pm:2013	S1	_resumed	code	real_path	resolves	-	W-FS-4		return undef unless grep { my $rr = util::real_path($_); defined $rr && index($real, "$rr/") == 0 } rc::read_roots();
-plugin/helper/lib/rulings.pm:2040	S1	docs_for	code	real_path	resolves	-	W-FS-4		my $out = [ grep { !$seen{ util::real_path($_->{path}) // $_->{path} }++ } @d ];
-plugin/helper/lib/rulings.pm:2145	S1	_copied	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && -f $tp;
-plugin/helper/lib/rulings.pm:2191	S1	_chain_known	code	-l	no	expr	W-FS-4		return 0 if -l $st;
-plugin/helper/lib/rulings.pm:2206	S1	_transcript_parent	code	-f	yes	expr	-		return (undef, 0) unless defined $tp && !ref $tp && -f $tp;
-plugin/helper/lib/rulings.pm:2208	S1	_transcript_parent	code	-s	n/a (fstat)	fh	-		my $size = -s $fh // 0;
-plugin/helper/lib/rulings.pm:2268	S1	_lineage	code	stat	yes	-	-		my @st = stat($path);
-plugin/helper/lib/rulings.pm:2474	S1	_stash_docs	code	-f,-l	yes,no	expr,expr	W-FS-4		if (-f $p && !-l $p) {
-plugin/helper/lib/rulings.pm:2499	S1	_unattributed	code	-d	yes	expr	-		next unless -d $dir;
-plugin/helper/lib/rulings.pm:2588	S1	unread_since	code	-s	yes	expr	-		my $size = -s $tp;
-plugin/helper/lib/rulings.pm:2682	S1	_digests	code	stat	yes	-	-		my @s = stat $d->{path};
-plugin/helper/lib/rulings.pm:2752	S1	index_for	code	-f	yes	expr	-		if (defined $path && -f $path) {
-plugin/helper/lib/rulings.pm:3389	S1	words_of_record	code	-f,-r	yes,yes	expr,_ (from -f)	-		return 0 unless @need && defined $tpath && -f $tpath && -r _;
-plugin/helper/lib/rulings.pm:3721	S1	check_quotes	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _ && defined $sid && $sid ne '';
-plugin/helper/lib/rulings.pm:4257	S1	check	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $tsize = defined $tpath && -f $tpath ? -s _ : undef;
-plugin/helper/lib/rulings.pm:4611	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
-plugin/helper/lib/rulingshealth.pm:419	S1	unfiled	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
-plugin/helper/lib/rulingshealth.pm:804	S1	compaction	code	-f	yes	expr	-		if (!defined $h->{offset} && defined $tpath && -f $tpath) {
-plugin/helper/lib/rulingshealth.pm:805	S1	compaction	code	stat	yes	_ (from -f)	-		my @st = stat _;
-plugin/helper/lib/rulingshealth.pm:841	S1	publish	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $bytes = defined $path && -f $path ? -s _ : 0;
-plugin/helper/lib/rulingshealth.pm:957	S1	scan	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
-plugin/helper/lib/rulingshealth.pm:958	S1	scan	code	stat	yes	_ (from -f)	-		my @st = stat _;
-plugin/helper/lib/rulingshealth.pm:1023	S1	scan	code	-s	yes	expr	-		&& !ref $in->{file_path} && $in->{file_path} =~ m{\A/} && (-s util::fsb($in->{file_path}) // 0) > $READ_CUT;
-plugin/helper/lib/rulingspages.pm:176	S1	others	code	-d	yes	expr	-		return $none unless defined $bucket && -d $bucket && util::basename($bucket) ne 'general';
-plugin/helper/lib/rulingspages.pm:183	S1	others	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
-plugin/helper/lib/rulingspages.pm:985	S1	note_render	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
-plugin/helper/lib/rulingspages.pm:1003	S1	pending	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
-plugin/helper/lib/rulingspages.pm:1024	S1	scan	code	-f	yes	expr	-		return 0 unless defined $tpath && -f $tpath;
-plugin/helper/lib/rulingspages.pm:1031	S1	scan	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
-plugin/helper/lib/rulingspages.pm:1170	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
+plugin/helper/lib/rulings.pm:1310	S1	fold_docs	code	var:stat	-	-	-		my (%items, %qitems, @events, %unpinned, %by_text, %kmemo, %lmemo, @stat, %took);
+plugin/helper/lib/rulings.pm:1403	S1	fold_docs	code	var:stat	-	-	-		push @stat, { key => $ikey, id => $id, ns => $ns, doc => $doc->{name}, seq => $seq,
+plugin/helper/lib/rulings.pm:1487	S1	fold_docs	code	var:stat	-	-	-		for my $s (@stat) {
+plugin/helper/lib/rulings.pm:2064	S1	_resumed	code	-f,-l	yes,no	expr,expr	W-FS-4		return undef unless -f $p && !-l $p;
+plugin/helper/lib/rulings.pm:2065	S1	_resumed	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // return undef;
+plugin/helper/lib/rulings.pm:2066	S1	_resumed	code	real_path	resolves	-	W-FS-4		return undef unless grep { my $rr = util::real_path($_); defined $rr && index($real, "$rr/") == 0 } rc::read_roots();
+plugin/helper/lib/rulings.pm:2093	S1	docs_for	code	real_path	resolves	-	W-FS-4		my $out = [ grep { !$seen{ util::real_path($_->{path}) // $_->{path} }++ } @d ];
+plugin/helper/lib/rulings.pm:2205	S1	_copied	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulings.pm:2259	S1	_chain_known	code	-l	no	expr	W-FS-4		return 0 if -l $st;
+plugin/helper/lib/rulings.pm:2274	S1	_transcript_parent	code	-f	yes	expr	-		return (undef, 0) unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulings.pm:2276	S1	_transcript_parent	code	-s	n/a (fstat)	fh	-		my $size = -s $fh // 0;
+plugin/helper/lib/rulings.pm:2357	S1	_own_copy_parent	code	-l,-f	no,yes	expr,expr	W-FS-4		next if -l $p || !-f $p;
+plugin/helper/lib/rulings.pm:2400	S1	_lineage	code	stat	yes	-	-		my @st = stat($path);
+plugin/helper/lib/rulings.pm:2440	S1	_own_lineage	code	stat	yes	-	-		my @st = stat($path);
+plugin/helper/lib/rulings.pm:2452	S1	_own_lineage	code	-l,-f	no,yes	expr,expr	W-FS-4		last if -l $p || !-f $p;
+plugin/helper/lib/rulings.pm:2483	S1	_copy_held	code	-l,-f,stat	no,yes,yes	expr,expr,-	W-FS-4		my @st = -l $p || !-f $p ? () : stat($p);
+plugin/helper/lib/rulings.pm:2719	S1	_copied_facts	code	-f	yes	expr	-		my $j = defined $np && -f $np ? eval { jsonc::decode(util::read_file($np, 65536) // '') } : undef;
+plugin/helper/lib/rulings.pm:2722	S1	_copied_facts	code	-f	yes	expr	-		return (undef, $j, 0) unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulings.pm:2856	S1	_stash_docs	code	-f,-l	yes,no	expr,expr	W-FS-4		if (-f $p && !-l $p) {
+plugin/helper/lib/rulings.pm:2881	S1	_unattributed	code	-d	yes	expr	-		next unless -d $dir;
+plugin/helper/lib/rulings.pm:2979	S1	inputs_after	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/lib/rulings.pm:3080	S1	_digests	code	stat	yes	-	-		my @s = stat $d->{path};
+plugin/helper/lib/rulings.pm:3153	S1	index_for	code	-f	yes	expr	-		if (defined $path && -f $path) {
+plugin/helper/lib/rulings.pm:3799	S1	words_of_record	code	-f,-r	yes,yes	expr,_ (from -f)	-		return 0 unless @need && defined $tpath && -f $tpath && -r _;
+plugin/helper/lib/rulings.pm:4203	S1	check_quotes	code	-f,-r	yes,yes	expr,_ (from -f)	-		return undef unless defined $path && -f $path && -r _ && defined $sid && $sid ne '';
+plugin/helper/lib/rulings.pm:4826	S1	check	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $tsize = defined $tpath && -f $tpath ? -s _ : undef;
+plugin/helper/lib/rulings.pm:5195	S1	show_transcript	code	-f	yes	expr	-		return $t if defined $t && $t ne '' && -f $t;
+plugin/helper/lib/rulings.pm:5196	S1	show_transcript	code	getcwd	resolves	-	W-FS-4		return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, $cwd // eval { require Cwd; Cwd::getcwd() }) };
+plugin/helper/lib/rulings.pm:5240	S1	cli	code	-f	yes	expr	-		my ($ok, $why) = eval { require "rulingspages.pm"; rulingspages::delivered(defined $tp && -f $tp ? $tp : $ctp) };
+plugin/helper/lib/rulings.pm:5260	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
+plugin/helper/lib/rulings.pm:5294	S1	cli	code	-f	yes	expr	-		if (defined $stp && -f $stp) {
+plugin/helper/lib/rulings.pm:5307	S1	cli	code	-f	yes	expr	-		words_of_record($ix, $stp) if defined $stp && -f $stp;
+plugin/helper/lib/rulingshealth.pm:421	S1	unfiled	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingshealth.pm:806	S1	compaction	code	-f	yes	expr	-		if (!defined $h->{offset} && defined $tpath && -f $tpath) {
+plugin/helper/lib/rulingshealth.pm:807	S1	compaction	code	stat	yes	_ (from -f)	-		my @st = stat _;
+plugin/helper/lib/rulingshealth.pm:843	S1	publish	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $bytes = defined $path && -f $path ? -s _ : 0;
+plugin/helper/lib/rulingshealth.pm:959	S1	scan	code	-f	yes	expr	-		return $out unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingshealth.pm:960	S1	scan	code	stat	yes	_ (from -f)	-		my @st = stat _;
+plugin/helper/lib/rulingshealth.pm:1025	S1	scan	code	-s	yes	expr	-		&& !ref $in->{file_path} && $in->{file_path} =~ m{\A/} && (-s util::fsb($in->{file_path}) // 0) > $READ_CUT;
+plugin/helper/lib/rulingspages.pm:177	S1	others	code	-d	yes	expr	-		return $none unless defined $bucket && -d $bucket && util::basename($bucket) ne 'general';
+plugin/helper/lib/rulingspages.pm:184	S1	others	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless $f =~ /\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{8}_[^\/]+\.md\z/ && -f "$bucket/$f" && !-l "$bucket/$f";
+plugin/helper/lib/rulingspages.pm:998	S1	_link_pins	code	-s	yes	expr	-		my $sz = -s $ptp;
+plugin/helper/lib/rulingspages.pm:1016	S1	_link_held	code	-f,-l	yes,no	expr,expr	W-FS-4		return 0 unless -f $f && !-l $f;
+plugin/helper/lib/rulingspages.pm:1029	S1	_link_tp	code	-f,-l	yes,no	expr,expr	W-FS-4		return $f if $dir ne $ft && -f $f && !-l $f;
+plugin/helper/lib/rulingspages.pm:1033	S1	_link_tp	code	-f	yes	expr	-		return $t if defined $t && $t ne '' && -f $t;
+plugin/helper/lib/rulingspages.pm:1034	S1	_link_tp	code	getcwd	resolves	-	W-FS-4		my $g = eval { require "gsd.pm"; gsd::transcript_path($ps, undef, eval { require Cwd; Cwd::getcwd() }) };
+plugin/helper/lib/rulingspages.pm:1035	S1	_link_tp	code	-f	yes	expr	-		return defined $g && -f $g ? $g : undef;
+plugin/helper/lib/rulingspages.pm:1260	S1	note_render	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1280	S1	pending	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1313	S1	delivered	code	-e,-e	yes,yes	expr,expr	-		return (0, 'owed') if -e "$d/pending.json" || -e "$d/start-owed";
+plugin/helper/lib/rulingspages.pm:1319	S1	delivered	code	-f	yes	expr	-		my $tp = defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath ? $tpath : undef;
+plugin/helper/lib/rulingspages.pm:1341	S1	_render_fresh	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/lib/rulingspages.pm:1432	S1	late_mark	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1441	S1	late_take	code	-e	yes	expr	-		next unless -e $f;
+plugin/helper/lib/rulingspages.pm:1485	S1	note_lined	code	-f,-s	yes,yes	expr,_ (from -f)	-		my $off = defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath ? (-s _) : 0;
+plugin/helper/lib/rulingspages.pm:1560	S1	scan	code	-f	yes	expr	-		return 0 unless defined $tpath && -f $tpath;
+plugin/helper/lib/rulingspages.pm:1572	S1	scan	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/rulingspages.pm:2031	S1	branch	code	-f	yes	expr	-		return undef unless defined $tp && !ref $tp && -f $tp;
+plugin/helper/lib/rulingspages.pm:2039	S1	branch	code	-s	n/a (fstat)	fh	-		my $cx = { fh => $fh, size => -s $fh };
+plugin/helper/lib/rulingspages.pm:2304	S1	cli	code	getcwd	resolves	-	W-FS-4		my $bk = bucket::resolve($sid, $opt->{cwd} // do { require Cwd; Cwd::getcwd() });
 plugin/helper/lib/secrets.pm:250	S1	_forms	code	real_path	resolves	-	W-FS-4		my $real = eval { util::real_path($path) };
 plugin/helper/lib/secrets.pm:276	S1	_config_dirs	code	real_path	resolves	-	W-FS-4		my $real = eval { util::real_path($cd) };
 plugin/helper/lib/sessions.pm:141	S1	write_lineage	code	-e	yes	expr	-		return { exists => 1 } if grep { -e "$_/$sid.lineage.json" } read_dirs();
-plugin/helper/lib/sessions.pm:214	S1	rulings_unfiled	code	-f	yes	expr	-		$tpath = rulings_transcript($sid, $j) unless defined $tpath && $tpath ne '' && -f $tpath;
-plugin/helper/lib/sessions.pm:224	S1	rulings_transcript	code	-f	yes	expr	-		return $t if defined $t && $t ne '' && -f $t;
-plugin/helper/lib/sessions.pm:225	S1	rulings_transcript	code	getcwd	resolves	-	W-FS-4		return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, eval { require Cwd; Cwd::getcwd() }) };
-plugin/helper/lib/sessions.pm:272	S1	doc_set	code	-f,-l	yes,no	expr,expr	W-FS-4		push @e, int($k->{epoch}) if -f $p && !-l $p;
-plugin/helper/lib/sessions.pm:285	S1	count_fresh	code	-f	yes	expr	-		return 0 unless defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath;
-plugin/helper/lib/sessions.pm:286	S1	count_fresh	code	-s	yes	_ (from -f)	-		my $size = -s _;
-plugin/helper/lib/sessions.pm:292	S1	count_fresh	code	stat	yes	-	-		my @a = stat $tp;
-plugin/helper/lib/sessions.pm:293	S1	count_fresh	code	stat	yes	-	-		my @b = stat $tpath;
-plugin/helper/lib/sessions.pm:408	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless defined $p && !ref $p && -f $p && !-l $p;
-plugin/helper/lib/sessions.pm:428	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless -f $f && !-l $f;
+plugin/helper/lib/sessions.pm:222	S1	rulings_unfiled	code	-f	yes	expr	-		$tpath = rulings_transcript($sid, $j) unless defined $tpath && $tpath ne '' && -f $tpath;
+plugin/helper/lib/sessions.pm:233	S1	rulings_transcript	code	-f	yes	expr	-		return $t if defined $t && $t ne '' && -f $t;
+plugin/helper/lib/sessions.pm:234	S1	rulings_transcript	code	getcwd	resolves	-	W-FS-4		return eval { require "gsd.pm"; gsd::transcript_path($sid, undef, eval { require Cwd; Cwd::getcwd() }) };
+plugin/helper/lib/sessions.pm:281	S1	doc_set	code	-f,-l	yes,no	expr,expr	W-FS-4		push @e, int($k->{epoch}) if -f $p && !-l $p;
+plugin/helper/lib/sessions.pm:294	S1	count_fresh	code	-f	yes	expr	-		return 0 unless defined $tpath && !ref $tpath && $tpath ne '' && -f $tpath;
+plugin/helper/lib/sessions.pm:295	S1	count_fresh	code	-s	yes	_ (from -f)	-		my $size = -s _;
+plugin/helper/lib/sessions.pm:301	S1	count_fresh	code	stat	yes	-	-		my @a = stat $tp;
+plugin/helper/lib/sessions.pm:302	S1	count_fresh	code	stat	yes	-	-		my @b = stat $tpath;
+plugin/helper/lib/sessions.pm:417	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless defined $p && !ref $p && -f $p && !-l $p;
+plugin/helper/lib/sessions.pm:437	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless -f $f && !-l $f;
 plugin/helper/lib/settings.pm:307	S1	consent_dir	code	-f	yes	expr	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
 plugin/helper/lib/settings.pm:318	S1	config_dir_other	code	real_path,real_path	resolves,resolves	-,-	W-FS-4		my ($rc, $rh) = (util::real_path($cd), util::real_path($home));
 plugin/helper/lib/settings.pm:320	S1	config_dir_other	code	stat	yes	-	-		my @a = stat $cd;
