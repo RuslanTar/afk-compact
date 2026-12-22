@@ -1429,8 +1429,8 @@ pub const SUBS: &[SubSpec] = &[
     entry("ident", args(&["sid", "root", "log-dir"], &[]), SID_ARGS),
     entry("inventory", SubParser::Getopt(&[one(&[])]), &[]),
     entry("lane", SubParser::Getopt(&[one(&["lane=s", "if-free"])]), &[]),
-    entry("ledger", args(&["sid", "cwd", "root", "log-dir", "transcript"], &["bucket"]), SID_ARGS)
-        .verbs(LEDGER_VERBS),
+    entry("ledger", args(&["sid", "cwd", "root", "log-dir", "transcript"],
+        &["bucket", "delivered"]), SID_ARGS).verbs(LEDGER_VERBS),
     entry("locate", SubParser::Getopt(&[one(&["sid=s", "cwd=s", "arg=s"])]), SID_CTX_IGNORED),
     entry("log", args(&["sid", "stream", "json", "root", "log-dir", "disposable-root"], &["stdin"]),
         SID_ARGS),
@@ -1463,8 +1463,8 @@ pub const SUBS: &[SubSpec] = &[
         "effort", "load-id", "state", "exiting-at", "short", "wait-ms"], &["bg"]), SID_ARGS),
     entry("restore-evidence", SubParser::Getopt(&[one(&["to=s"])]), &[]),
     entry("risk", SubParser::Getopt(&[one(&["cmd-file=s", "source=s", "cwd=s"])]), &[]),
-    entry("rulings", args(&["sid", "cwd", "root", "log-dir", "transcript"], &["bucket"]), SID_ARGS)
-        .verbs(RULINGS_VERBS),
+    entry("rulings", args(&["sid", "cwd", "root", "log-dir", "transcript"],
+        &["bucket", "delivered"]), SID_ARGS).verbs(RULINGS_VERBS),
     entry("save-copy", args(&["sid", "nonce", "from", "writer", "scope", "agent", "tokens", "cwd",
         "transcript", "root", "log-dir"], &[]), SID_ARGS),
     entry("settings", args(&["plan", "root", "log-dir", "tier"], &["apply", "all", "json"]),
