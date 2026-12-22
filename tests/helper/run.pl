@@ -8,8 +8,10 @@
 #                            [--assume-missing LIST] <case dir|case.json|cases root>...
 #   --shard K/N  run every Nth case file of the sorted list, starting with the Kth (1 <= K <= N),
 #                so N runs with K = 1..N together run every case once (CI splits the suite so).
-#                A case file named twice counts once. A shard in which no case ran (none, or all
-#                skipped or not run) fails, except with --filter.
+#                A case file reached by two paths counts once. Every case file git tracks under
+#                the given paths must be found, or the run ends with exit 2: a case one shard
+#                misses would shift its share. A shard that runs no step of any case (no case, or
+#                all skipped or not run) fails, except with --filter.
 #   A folder of cases that cannot be read ends the run with exit 2, before any case.
 #   --assume-missing LIST  test the runner as another machine sees it: the comma-separated need
 #                tokens (e.g. unix-pid1,ps-lstart) count as missing whatever this machine has,
@@ -614,14 +616,51 @@ sub discovery_failed {
     exit 2;
 }
 
-my @CASES = map { find_cases(Cwd::abs_path($_) // $_) } @ARGS;
+# tracked_cases(root) -> the case files git tracks under root that find_cases should find (no part
+# below root starts with _ or ., and no folder above it below root is a case itself), or undef where
+# root is in no git work tree.
+sub tracked_cases {
+    my ($root) = @_;
+    my ($dir, $spec) = -d $root ? ($root, '.') : (File::Basename::dirname($root), File::Basename::basename($root));
+    open(my $fh, '-|', '/bin/sh', '-c', 'exec git --literal-pathspecs -C "$0" ls-files -z -- "$1" 2>/dev/null', $dir, $spec)
+        or return undef;
+    my $out = do { local $/; <$fh> } // '';
+    close($fh) or return undef;
+    my @rel = grep { m{(?:\A|/)case\.json\z} && !m{(?:\A|/)[_.]} } split /\0/, $out;
+    my %case_dir = map { (File::Basename::dirname($_) => 1) } @rel;
+    my @top;
+    for my $f (@rel) {
+        my ($d, $nested) = (File::Basename::dirname($f), 0);
+        while ($d ne '.' && !$nested) { $d = File::Basename::dirname($d); $nested = 1 if $case_dir{$d} }
+        push @top, "$dir/$f" unless $nested;
+    }
+    return \@top;
+}
+
+my @ROOTS = map { Cwd::abs_path($_) // $_ } @ARGS;
+my @CASES = map { find_cases($_) } @ROOTS;
 if ($SHARD_N) {
     my %seen;
-    @CASES = grep { !$seen{$_}++ } @CASES;
+    @CASES = grep { !$seen{$_}++ } map { Cwd::abs_path($_) // $_ } @CASES;
+    for my $root (@ROOTS) {
+        my $want = tracked_cases($root);
+        if (!$want) {
+            if (-e "$REPO/.git" && index("$root/", "$REPO/") == 0) {
+                print STDERR "run.pl: --shard cannot list the case files git tracks under $root\n";
+                exit 2;
+            }
+            print "# not checked against git, no work tree: $root\n";
+            next;
+        }
+        my @lost = grep { !$seen{ Cwd::abs_path($_) // $_ } } @$want;
+        next unless @lost;
+        print STDERR "run.pl: --shard did not find " . scalar(@lost) . " case file(s) git tracks, the first: $lost[0]\n";
+        exit 2;
+    }
     @CASES = @CASES[grep { $_ % $SHARD_N == $SHARD_K - 1 } 0 .. $#CASES];
     print "# shard $SHARD_K/$SHARD_N: " . scalar(@CASES) . " case files\n";
 }
-my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN) = (0, 0, 0, 0, 0);
+my ($N, $FAILED, $SKIPPED, $NOTRUN, $STEPS_NOT_RUN, $STEPS_RUN) = (0, 0, 0, 0, 0, 0);
 my (@FAIL_IDS, @NOTRUN_IDS, %NOTRUN_WHAT, @STEP_NOT_RUN);
 print "# stage: spec $STAGE_INFO{spec}; baseline $STAGE_INFO{baseline}\n";
 
@@ -695,8 +734,8 @@ print "# failed: @FAIL_IDS\n" if @FAIL_IDS;
 print "# not run (" . join(', ', map { "needs $_: $NOTRUN_WHAT{$_}" } sort keys %NOTRUN_WHAT) . "): @NOTRUN_IDS\n" if @NOTRUN_IDS;
 print "# zones with no tz database file here, run in their exact POSIX form: "
     . join(', ', map { "$_ as $ZONE_MAPPED{$_}" } sort keys %ZONE_MAPPED) . "\n" if %ZONE_MAPPED;
-my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && $N - $SKIPPED - $NOTRUN == 0;
-print "# shard $SHARD_K/$SHARD_N ran no case: failed\n" if $EMPTY_SHARD;
+my $EMPTY_SHARD = $SHARD_N && !defined $FILTER && !$STEPS_RUN;
+print "# shard $SHARD_K/$SHARD_N ran no step of any case: failed\n" if $EMPTY_SHARD;
 cleanup();
 exit($FAILED || $EMPTY_SHARD ? 1 : 0);
 
@@ -1038,6 +1077,7 @@ sub run_case {
             if (!$e) { push @errs, "$label options: $@"; last STEP }
         }
         if (@miss) { push @STEP_NOT_RUN, "step $i" . (defined $st->{name} ? " ($st->{name})" : '') . " (needs @miss)"; next }
+        $STEPS_RUN++;
         for my $s (@{ $st->{setup} || [] }) {
             my $e = eval { setup($s, \%V, $case, $st, $cdir); 1 };
             if (!$e) { push @errs, "$label setup: $@"; last STEP }
