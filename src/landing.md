@@ -1,16 +1,35 @@
 # {{plugin}} <!-- Source of README.md, the GitHub landing page. Keep it short: main concepts, the figures, one line per feature; any fact that needs more than one line goes to docs/. Links: docs/page.md#anchor. Compare only with Claude Code's own behaviour, never name another plugin or tool; every claim about native behaviour links the Claude Code docs. No recall, retention, speed or cost-saving number until the benchmark publishes one under bench/; real-use facts only as labelled plain text. -->
 
-**Compaction that writes a handoff.** A Claude Code plugin for long and unattended sessions.
+**A Claude Code plugin that asks for a handoff instead of a plain summary when a long session is compacted: your rules, the decisions made, and the next step.**
 
 [![GitHub stars](https://img.shields.io/github/stars/{{repo}}?style=flat&logo=github)](https://github.com/{{repo}}/stargazers) [![Latest release](https://img.shields.io/github/v/release/{{repo}}?display_name=tag&label=release&color=blue)](https://github.com/{{repo}}/releases) [![License: Apache-2.0](https://img.shields.io/github/license/{{repo}}?color=blue)](LICENSE)
 [![CI](https://github.com/{{repo}}/actions/workflows/ci.yml/badge.svg)](https://github.com/{{repo}}/actions/workflows/ci.yml) [![Platform: macOS, Linux beta](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%28beta%29-blue)](docs/compatibility.md) [![Claude Code {{cc_min}}+](https://img.shields.io/badge/Claude_Code-{{cc_min}}%2B-blue)](docs/installation.md)
 
-Each Claude Code compaction replaces the conversation with a summary, and the next one works from that summary; details from early on can drop out ([docs](https://code.claude.com/docs/en/how-claude-code-works#when-context-fills-up)). {{plugin}} asks Claude Code's own summarizer for a handoff instead of a plain summary: your constraints in your words, decisions and rejected options, work in flight, open questions and the exact next step. It saves a read-only copy of every summary and checks it; the next turn gets a short resume block, and its reply opens with `Resumed · step 1: …`. On large context windows it compacts at a clean turn end, before Claude Code's own auto-compaction would.
+When a session gets long, Claude Code replaces the conversation with a summary to free up space. Things you said early on, such as a rule or a decision, can drop out of it ([docs](https://code.claude.com/docs/en/how-claude-code-works#when-context-fills-up)). {{plugin}} steps in at each of these compactions:
 
-[Install](#install) · [How it works](#how-it-works-with-claude-code) · [Features](#features) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- **A structured summary.** It asks Claude Code's own summarizer to write down your rules in your words, what was decided and what was rejected, what still runs, and the exact next step.
+- **A saved copy.** Every summary is kept as a read-only file on your machine, so you can look back at it.
+- **A clear restart.** The next reply opens with the step it continues from.
+
+```
+long session ──▶ Claude Code compacts ──▶ summary in handoff form ──▶ next reply:
+                                          (a copy is saved)           Resumed · step 1: rerun the failing test
+```
+
+To install, run this in a Claude Code session, answer `y`, and keep the default settings:
+
+```
+/plugin install {{plugin}} --marketplace {{repo}}
+```
+
+Then run `/reload-plugins` or open a new session, and work as usual. New here? Start with [Getting started](docs/getting-started.md).
+
+**What you get depends on the model's context window.** The three points above apply on every window. On about 329K tokens or more (1M-context models) the plugin also compacts earlier, at the end of a turn, compacts idle sessions and keeps the prompt cache warm while background jobs run. That makes extra requests, which count toward your usage limits; each can be [turned off](#limits-and-costs).
 
 > [!NOTE]
-> Early version (0.x). Some paths have not run live yet; see [Limits and costs](#limits-and-costs). Nothing on this page is a measurement unless it says so.
+> Early version (0.x) for macOS; Linux is beta, native Windows is not supported. A model still writes the summary, so it can leave something out. There are no benchmark results yet, and nothing on this page is a measurement unless it says so. See [Limits and costs](#limits-and-costs).
+
+[Install](#install) · [How it works](#how-it-works-with-claude-code) · [Features](#features) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## How it works with Claude Code
 
