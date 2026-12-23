@@ -10,8 +10,10 @@
 # of times from 1 to c8.rare_max is rare (_rare, the rule tools/canary-baseline and
 # tools/check apply too; plugin-specific: the compaction experiment's flag and env
 # variable, CLAUDE_CODE_EXECPATH, the PreCompact stdout notice, the two idle notices),
-# and any change of its count fails. Any other string is a common word whose count moves
-# with every release: a change prints an `info c8` line and does not fail (AT-M3-14c).
+# and only its absence fails. How often a binary holds a string follows how Claude Code was
+# built, not what it does (5 -> 6 for one string in 2.1.333; every string once from 2.1.340 on,
+# a native-compiled build), so a changed count that is not 0 prints an `info c8` line. Any other
+# string is a common word: a change prints an `info c8` line too, 0 included (AT-M3-14c).
 # A baseline without a whole-number rare_max takes every count of 1 or more as rare. A
 # count of 0 is never rare: the baseline tool never writes one (it would let C8 pass on the
 # string's absence), so a baseline that holds one was edited or is broken; so was one with a
@@ -19,17 +21,16 @@
 # no c8 counts, a count for the empty string, a count of 0, or no rare string (rare_max 0, or
 # below every count) fails C8 even with --skip-cli (c8_unusable): C8 is never left out, or
 # passed with nothing compared, without a FAIL line.
-# C8 compares the Claude Code smoke runs against with the one the baseline was recorded
-# on (its cc_version), so a version whose counts differ fails C8: 2.1.314 holds the flag
-# and env variable less often than 2.1.321 to 2.1.323 and 2.1.325 (the versions measured
-# since). The baseline ships in this plugin beside this file (assets/), so smoke only ever
+# The baseline ships in this plugin beside this file (assets/), so smoke only ever
 # reads the baseline its own release recorded, the one tools/canary-baseline writes: no
 # arm list (the baseline recorded on 2.1.314 had one, read by that release's own smoke).
 # C9 reads --types FILE, else the file the running Claude Code wrote when its built-in
 # plugin-authoring skill loaded (bundled_types): no version writes declarations into an
 # installed plugin, so <plugin>/.claude-plugin/types is not read. That folder is swept a
 # few days later, so the missing-declarations message says to load the skill once and
-# run smoke again while that session is open.
+# run smoke again while that session is open. A declaration passes when it hashes as the
+# baseline's, or when a later form listed for it in c9.also, checked by hand to take the
+# plugin's calls, matches in every part (c9_same).
 # --skip-cli (tests) skips the checks that run or read the claude binary: validate,
 # test and C8.
 use strict;
@@ -162,8 +163,8 @@ sub c8_unusable {
 }
 
 # C8 against the baseline's c8 part (see the header): {ok => 1|0, note, info => [lines]}.
-# Rare: every string whose baseline count is rare (_rare); their changes fail, a common
-# word's change is one info line.
+# Rare: every string whose baseline count is rare (_rare); one the binary no longer holds
+# fails, any other changed count is one info line.
 sub c8_compare {
     my ($c8, $bin) = @_;
     my $want = $c8->{counts};
@@ -178,13 +179,13 @@ sub c8_compare {
         $hard ? $rare++ : $common++;
         next if $n->{$k} == $want->{$k};
         my $d = "\"$k\" $want->{$k} -> $n->{$k}";
-        if ($hard) { push @fail, $d }
-        else { push @info, "info c8 $d (a common word: information only)" }
+        if ($hard && $n->{$k} == 0) { push @fail, $d }
+        else { push @info, "info c8 $d (" . ($hard ? 'still there' : 'a common word') . ': information only)' }
     }
     my $what = "$rare rare string" . ($rare == 1 ? '' : 's');
-    return { ok => 0, note => 'changed: ' . join(', ', @fail), info => \@info } if @fail;
+    return { ok => 0, note => 'gone: ' . join(', ', @fail), info => \@info } if @fail;
     return { ok => 1, info => \@info,
-             note => "$what as recorded; $common common word" . ($common == 1 ? '' : 's') . ' not compared' };
+             note => "$what found; $common common word" . ($common == 1 ? '' : 's') . ' not compared' };
 }
 
 # The C9 extraction, same algorithm as tools/canary-baseline: from the first line
@@ -214,6 +215,23 @@ sub decl_hash {
         last if $depth <= 0 && $l =~ /;$/;
     }
     return substr(sha::hex256(join("\n", @kept)), 0, 16);
+}
+
+# Whether the declaration <name> is one the plugin knows: its hash is the baseline's, or every
+# part of one later form in c9.also (specs with their hashes, at least one) hashes as listed.
+sub c9_same {
+    my ($c9, $lines, $spec) = @_;
+    my $same = sub {
+        my ($s, $hashes) = @_;
+        my $h = decl_hash($lines, $s->{start_re});
+        return defined $h && $h eq ($hashes->{ $s->{name} } // '') ? 1 : 0;
+    };
+    return 1 if $same->($spec, $c9->{hashes});
+    for my $form (@{ ($c9->{also} || {})->{ $spec->{name} } || [] }) {
+        my @parts = @{ $form->{specs} || [] };
+        return 1 if @parts && !grep { !$same->($_, $form->{hashes}) } @parts;
+    }
+    return 0;
 }
 
 sub run {
@@ -265,8 +283,7 @@ sub run {
             my ($tv) = ($tl[0] // '') =~ m{^// Written by Claude Code (\S+?)\.?\r?$};
             my @diff;
             for my $spec (@{ $base->{c9}{specs} || [] }) {
-                my $h = decl_hash(\@tl, $spec->{start_re});
-                push @diff, $spec->{name} unless defined $h && $h eq ($base->{c9}{hashes}{ $spec->{name} } // '');
+                push @diff, $spec->{name} unless c9_same($base->{c9}, \@tl, $spec);
             }
             $check->('c9', @diff ? 0 : 1, @diff ? 'changed: ' . join(', ', @diff)
                 : scalar(@{ $base->{c9}{specs} || [] }) . ' declarations' . (defined $tv ? "; Claude Code $tv types" : ''));

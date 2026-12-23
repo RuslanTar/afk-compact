@@ -16,6 +16,36 @@
     "rare_max": 16
   },
   "c9": {
+    "also": {
+      "$.store": [
+        {
+          "hashes": {
+            "$.store": "f8acc0eed4fb2237",
+            "StoreDeleteCall": "d8baf946498c63e8",
+            "StoreGetCall": "1e6d21296aabdc1f",
+            "StoreSetCall": "8c30b535ba03ca86"
+          },
+          "specs": [
+            {
+              "name": "$.store",
+              "start_re": "^\\s*store: \\{\\s*$"
+            },
+            {
+              "name": "StoreGetCall",
+              "start_re": "^\\s*export type StoreGetCall\\b"
+            },
+            {
+              "name": "StoreSetCall",
+              "start_re": "^\\s*export type StoreSetCall\\b"
+            },
+            {
+              "name": "StoreDeleteCall",
+              "start_re": "^\\s*export type StoreDeleteCall\\b"
+            }
+          ]
+        }
+      ]
+    },
     "hashes": {
       "$.session.version": "1a579a79ccf404e1",
       "$.store": "0aeda176a9d1b866",
