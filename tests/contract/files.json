@@ -3221,7 +3221,7 @@
       "path": "version.json",
       "kind": "file",
       "mode": "0600",
-      "mode_src": {"src": "plugin/helper/cmd/smoke.pl:289", "anchor": "util::write_atomic($vf, jsonc::encode_bytes($vj) . \"\\n\", 0600);"},
+      "mode_src": {"src": "plugin/helper/cmd/smoke.pl:306", "anchor": "util::write_atomic($vf, jsonc::encode_bytes($vj) . \"\\n\", 0600);"},
       "write": "atomic",
       "form": "JSON object {lastVersion, smokeDue} as the mod writes it (canary.ts:82 and :85: the Claude Code version it last saw, and the version a smoke run is due for); smoke rewrites it with smokeDue dropped and lastSmokePass added. Both writers read, then write the whole file, with no lock, so one can lose the other's change",
       "order": "sorted",
@@ -3234,7 +3234,7 @@
           "src": "plugin/helper/lib/rc.pm:126",
           "anchor": "my $raw = util::read_file(\"$R{watch}/version.json\");"
         },
-        {"who": "smoke reads it before its rewrite", "src": "plugin/helper/cmd/smoke.pl:284", "anchor": "my $vr = util::read_file($vf);"},
+        {"who": "smoke reads it before its rewrite", "src": "plugin/helper/cmd/smoke.pl:301", "anchor": "my $vr = util::read_file($vf);"},
         {
           "who": "publish",
           "src": "plugin/helper/lib/skills/publish.pm:643",
@@ -3261,9 +3261,9 @@
         }
       ],
       "process": "helper",
-      "src": "plugin/helper/cmd/smoke.pl:283",
+      "src": "plugin/helper/cmd/smoke.pl:300",
       "anchor": "my $vf = \"$w/version.json\";",
-      "write_src": {"src": "plugin/helper/cmd/smoke.pl:289", "anchor": "util::write_atomic($vf, "},
+      "write_src": {"src": "plugin/helper/cmd/smoke.pl:306", "anchor": "util::write_atomic($vf, "},
       "cites": [
         {"at": "plugin/hooks/lib/canary.ts:82", "has": ["JSON.stringify({ lastVersion: to, smokeDue: to })"]},
         {"at": "plugin/hooks/lib/canary.ts:85", "has": ["JSON.stringify({ lastVersion: to, smokeDue: due })"]}
@@ -5867,7 +5867,7 @@
       "lock": null,
       "read_unlocked": false,
       "process": "launcher",
-      "src": "plugin/scripts/{{brand}}-claude:577",
+      "src": "plugin/scripts/{{brand}}-claude:578",
       "anchor": "mv -f \"$_rt/last-refusal-$_tok.tmp\" \"$_rt/last-refusal-$_tok\"",
       "removers": ["restart"],
       "removers_src": {
@@ -6820,11 +6820,11 @@
       "what": "smoke --types, else the declarations Claude Code <ver> wrote when its plugin-authoring skill loaded (smoke.pl bundled_types): realpath(${CLAUDE_CODE_TMPDIR:-/tmp}/claude-<uid>)/bundled-skills/<ver>/<folder>/plugin-authoring/types/claude-code.d.ts, a plain file (not a link) whose line 1 is `// Written by Claude Code <ver>.`, the newest by mtime, under a claude-<uid> folder this user owns",
       "form": "text: Claude Code's type declarations (smoke check c9)",
       "who": "smoke",
-      "src": "plugin/helper/cmd/smoke.pl:258",
+      "src": "plugin/helper/cmd/smoke.pl:276",
       "anchor": "my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;",
       "also": [
-        {"src": "plugin/helper/cmd/smoke.pl:82", "anchor": "open(my $fh, '<:raw', $f) or next;"},
-        {"src": "plugin/helper/cmd/smoke.pl:75", "anchor": "my $dir = \"$base/bundled-skills/$ver\";"}
+        {"src": "plugin/helper/cmd/smoke.pl:83", "anchor": "open(my $fh, '<:raw', $f) or next;"},
+        {"src": "plugin/helper/cmd/smoke.pl:76", "anchor": "my $dir = \"$base/bundled-skills/$ver\";"}
       ]
     },
     {
@@ -6832,9 +6832,9 @@
       "what": "the installed Claude Code: smoke --claude, else CLAUDE_CODE_EXECPATH, else `claude` on PATH, by its real path (smoke.pl _claude_bin)",
       "form": "bytes: the program file (a single-file build or cli.js), read in 8 MB chunks to count the baseline's c8 strings (count_strings; smoke check c8, 0.1.18's rare-count rules); its --version run for the version",
       "who": "smoke",
-      "src": "plugin/helper/cmd/smoke.pl:103",
+      "src": "plugin/helper/cmd/smoke.pl:104",
       "anchor": "open(my $fh, '<:raw', $path) or return undef;",
-      "also": [{"src": "plugin/helper/cmd/smoke.pl:43", "anchor": "my $b = $opt->{claude} // $ENV{CLAUDE_CODE_EXECPATH};"}]
+      "also": [{"src": "plugin/helper/cmd/smoke.pl:44", "anchor": "my $b = $opt->{claude} // $ENV{CLAUDE_CODE_EXECPATH};"}]
     },
     {
       "id": "read.proc",

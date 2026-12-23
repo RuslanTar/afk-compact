@@ -25,7 +25,7 @@ plugin/helper/cmd/hook.pl:1207	on_Stop	code	-	0600		eval { util::write_atomic("$
 plugin/helper/cmd/migrate.pl:103	_walk	code	-	0700,0600		my $mode = ($st[2] & 0700) || 0600;
 plugin/helper/cmd/queue.pl:18	-	string	-	-		our $SID = '00000000-0000-4000-8000-00000000c0de';
 plugin/helper/cmd/queue.pl:155	run	string	-	-		if (!-x _) { $say->('FAIL', 'program', "$show is not executable", 'chmod +x ' . _shq(util::text($cmd))); return $skip->('the program cannot run') }
-plugin/helper/cmd/smoke.pl:289	run	code	-	0600		util::write_atomic($vf, jsonc::encode_bytes($vj) . "\n", 0600);
+plugin/helper/cmd/smoke.pl:306	run	code	-	0600		util::write_atomic($vf, jsonc::encode_bytes($vj) . "\n", 0600);
 plugin/helper/cmd/trial-save.pl:64	run	code	-	0600		return $none->('exists') unless util::write_excl($p, jsonc::encode_pretty($rec) . "\n", 0600);
 plugin/helper/cmd/trial-save.pl:114	run	code	-	0600		my $made = util::write_excl($rp, jsonc::encode_pretty($rec) . "\n", 0600);
 plugin/helper/lib/cachestate.pm:113	_put	code	sysopen	-		sysopen(my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or return 0;

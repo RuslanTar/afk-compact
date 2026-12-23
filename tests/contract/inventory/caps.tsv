@@ -137,24 +137,24 @@ plugin/helper/cmd/queue.pl:209	S3	run	code	reader	-	-	read_file:(none)	-	-		my $
 plugin/helper/cmd/reconcile.pl:28	S1	run	code	named,size	-	max_sids	1_000_000	1_000_000	-		my $o = $opt->{full} ? orphans::pass(budget_ms => $FULL_MS, max_sids => 1_000_000, full => 1, after => \&watchcall::finished)
 plugin/helper/cmd/save-copy.pl:26	S1	run	code	measure	length	-	-	-	-		$tokens = [length $1 ? 0 + $1 : undef, length $2 ? 0 + $2 : undef];
 plugin/helper/cmd/save-copy.pl:28	S3	run	code	reader	-	-	read_file:(none)	-	-		my $text = util::read_file($opt->{from});
-plugin/helper/cmd/smoke.pl:102	S1	count_strings	code	measure	length	-	-	-	-		for (@$strings) { $over = length($_) - 1 if length($_) - 1 > $over }
-plugin/helper/cmd/smoke.pl:106	S1	count_strings	code	measure,size	read	-	8 * 1024 * 1024	1024	bytes		my $got = read($fh, my $buf, 8 * 1024 * 1024);
-plugin/helper/cmd/smoke.pl:109	S1	count_strings	code	measure	length	-	-	-	-		my $cl = length $carry;
-plugin/helper/cmd/smoke.pl:111	S1	count_strings	code	measure	length	-	-	-	-		next unless length $s;
-plugin/helper/cmd/smoke.pl:113	S1	count_strings	code	measure	index	-	-	-	-		while (($pos = index($data, $s, $pos)) >= 0) {
-plugin/helper/cmd/smoke.pl:114	S1	count_strings	code	measure	length	-	-	-	-		$n{$s}++ if $pos + length($s) > $cl;
-plugin/helper/cmd/smoke.pl:115	S1	count_strings	code	measure	length	-	-	-	-		$pos += length $s;
-plugin/helper/cmd/smoke.pl:118	S1	count_strings	code	measure	substr,length	-	-	-	-		$carry = $over > 0 ? substr($data, length($data) > $over ? -$over : 0) : '';
-plugin/helper/cmd/smoke.pl:126	S1	-	code	named	-	_rare_max	-	-	-		sub _rare_max {
-plugin/helper/cmd/smoke.pl:128	S1	_rare_max	code	named	-	rare_max	-	-	-		my $max = $c8->{rare_max};
-plugin/helper/cmd/smoke.pl:157	S1	c8_unusable	code	named	-	_rare_max	-	-	-		my $max = _rare_max($c8);
-plugin/helper/cmd/smoke.pl:158	S1	c8_unusable	string	named	-	rare_max	-	-	-		return 'no rare string: c8.rare_max is 0' if defined $max && $max == 0;
-plugin/helper/cmd/smoke.pl:159	S1	c8_unusable	string	named	-	rare_max	-	-	-		return "no rare string: every c8 count is above c8.rare_max $max"
-plugin/helper/cmd/smoke.pl:171	S1	c8_compare	code	named	-	_rare_max	-	-	-		my $max = _rare_max($c8);
-plugin/helper/cmd/smoke.pl:216	S1	decl_hash	code	measure	substr	-	-	-	-		return substr(sha::hex256(join("\n", @kept)), 0, 16);
-plugin/helper/cmd/smoke.pl:225	S3	run	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
-plugin/helper/cmd/smoke.pl:258	S3	run	code	reader	-	-	read_file:(none)	-	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
-plugin/helper/cmd/smoke.pl:284	S3	run	code	reader	-	-	read_file:(none)	-	-		my $vr = util::read_file($vf);
+plugin/helper/cmd/smoke.pl:103	S1	count_strings	code	measure	length	-	-	-	-		for (@$strings) { $over = length($_) - 1 if length($_) - 1 > $over }
+plugin/helper/cmd/smoke.pl:107	S1	count_strings	code	measure,size	read	-	8 * 1024 * 1024	1024	bytes		my $got = read($fh, my $buf, 8 * 1024 * 1024);
+plugin/helper/cmd/smoke.pl:110	S1	count_strings	code	measure	length	-	-	-	-		my $cl = length $carry;
+plugin/helper/cmd/smoke.pl:112	S1	count_strings	code	measure	length	-	-	-	-		next unless length $s;
+plugin/helper/cmd/smoke.pl:114	S1	count_strings	code	measure	index	-	-	-	-		while (($pos = index($data, $s, $pos)) >= 0) {
+plugin/helper/cmd/smoke.pl:115	S1	count_strings	code	measure	length	-	-	-	-		$n{$s}++ if $pos + length($s) > $cl;
+plugin/helper/cmd/smoke.pl:116	S1	count_strings	code	measure	length	-	-	-	-		$pos += length $s;
+plugin/helper/cmd/smoke.pl:119	S1	count_strings	code	measure	substr,length	-	-	-	-		$carry = $over > 0 ? substr($data, length($data) > $over ? -$over : 0) : '';
+plugin/helper/cmd/smoke.pl:127	S1	-	code	named	-	_rare_max	-	-	-		sub _rare_max {
+plugin/helper/cmd/smoke.pl:129	S1	_rare_max	code	named	-	rare_max	-	-	-		my $max = $c8->{rare_max};
+plugin/helper/cmd/smoke.pl:158	S1	c8_unusable	code	named	-	_rare_max	-	-	-		my $max = _rare_max($c8);
+plugin/helper/cmd/smoke.pl:159	S1	c8_unusable	string	named	-	rare_max	-	-	-		return 'no rare string: c8.rare_max is 0' if defined $max && $max == 0;
+plugin/helper/cmd/smoke.pl:160	S1	c8_unusable	string	named	-	rare_max	-	-	-		return "no rare string: every c8 count is above c8.rare_max $max"
+plugin/helper/cmd/smoke.pl:172	S1	c8_compare	code	named	-	_rare_max	-	-	-		my $max = _rare_max($c8);
+plugin/helper/cmd/smoke.pl:217	S1	decl_hash	code	measure	substr	-	-	-	-		return substr(sha::hex256(join("\n", @kept)), 0, 16);
+plugin/helper/cmd/smoke.pl:243	S3	run	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(ctx::asset_path('canary-baseline.json'));
+plugin/helper/cmd/smoke.pl:276	S3	run	code	reader	-	-	read_file:(none)	-	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
+plugin/helper/cmd/smoke.pl:301	S3	run	code	reader	-	-	read_file:(none)	-	-		my $vr = util::read_file($vf);
 plugin/helper/cmd/status.pl:87	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());
 plugin/helper/cmd/status.pl:104	S1	run	string	named	-	soft_max	-	-	-		for my $k (qw(target soft_max window native_trigger)) {
 plugin/helper/cmd/status.pl:120	S1	run	string	named	-	compact_soft_max_tokens	-	-	-		rc::val('compact_target_tokens'), rc::val('compact_soft_max_tokens'), min_window());

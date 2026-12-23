@@ -18,8 +18,8 @@
 # Rows: 42
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/cache.pl:52	bar_opts	code	$^O	platform branch		my $ascii = $opt->{ascii} || (defined $loc && $loc !~ /utf-?8/i) || ($^O eq 'msys' && !defined $ENV{WT_SESSION}) ? 1 : 0;
-plugin/helper/cmd/smoke.pl:72	bundled_types	string	$< (uid)	W-FS-7		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
-plugin/helper/cmd/smoke.pl:74	bundled_types	code	$< (uid)	W-FS-7		return undef unless @bs && -d _ && $bs[4] == $<;
+plugin/helper/cmd/smoke.pl:73	bundled_types	string	$< (uid)	W-FS-7		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
+plugin/helper/cmd/smoke.pl:75	bundled_types	code	$< (uid)	W-FS-7		return undef unless @bs && -d _ && $bs[4] == $<;
 plugin/helper/lib/git.pm:17	available	code	$^O	platform branch		if ($^O eq 'darwin') {
 plugin/helper/lib/identity.pm:166	_ps_w	code	$^O	platform branch		} elsif (($^O eq 'msys' || $^O eq 'cygwin') && !_stand_in()) {
 plugin/helper/lib/identity.pm:380	_parent_and_comm	code	$^O	platform branch		if ($^O eq 'linux' && -r (_proc() . "/$pid/stat")) {

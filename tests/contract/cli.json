@@ -2670,51 +2670,51 @@
           "form": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "pattern_src": "plugin/helper/lib/args.pm:81",
-            "src": "plugin/helper/cmd/smoke.pl:222",
+            "src": "plugin/helper/cmd/smoke.pl:240",
             "anchor": "!args::valid_sid($sid)",
             "invalid": "usage error `usage: --sid is not a session id`, exit 64",
             "invalid_exit": 64,
             "end": "dollar-before-final-newline",
             "port_fix": "PF-2"
           },
-          "src": "plugin/helper/cmd/smoke.pl:220"
+          "src": "plugin/helper/cmd/smoke.pl:238"
         },
-        {"name": "claude", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:220"},
-        {"name": "types", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:220"},
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:220"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:220"},
-        {"name": "skip-cli", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:220"}
+        {"name": "claude", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:238"},
+        {"name": "types", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:238"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:238"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:238"},
+        {"name": "skip-cli", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/smoke.pl:238"}
       ],
       "stdin": {"read": false},
       "replies": [
         {
           "exit": [0, 1],
           "form": "lines",
-          "pattern": "^(?:(ok|FAIL|skip) \\S+( \\(.*\\))?|info c8 \".*\" [0-9]+ -> [0-9]+ \\(a common word: information only\\))$",
-          "note": "one line per check; after c8's line, an `info c8 \"<word>\" <baseline count> -> <count now> (a common word: information only)` line for each common word whose count changed, which fails nothing (smoke.pl:182, pushed at :252)",
-          "src": "plugin/helper/cmd/smoke.pl:229",
+          "pattern": "^(?:(ok|FAIL|skip) \\S+( \\(.*\\))?|info c8 \".*\" [0-9]+ -> [0-9]+ \\((?:a common word|still there): information only\\))$",
+          "note": "one line per check; after c8's line, an `info c8 \"<string>\" <baseline count> -> <count now> (<why>: information only)` line for each string whose count changed and that does not fail c8: `still there` for a rare string still in the binary, `a common word` for any other (its count 0 included); the line fails nothing (smoke.pl:183, pushed at :270)",
+          "src": "plugin/helper/cmd/smoke.pl:247",
           "anchor": "($ok ? 'ok' : defined $ok ? 'FAIL' : 'skip') . \" $name\"",
-          "sites": ["plugin/helper/cmd/smoke.pl:182", "plugin/helper/cmd/smoke.pl:275"],
-          "cites": [{"at": "plugin/helper/cmd/smoke.pl:252", "has": ["push @lines, @{ $c->{info} };"]}]
+          "sites": ["plugin/helper/cmd/smoke.pl:183", "plugin/helper/cmd/smoke.pl:292"],
+          "cites": [{"at": "plugin/helper/cmd/smoke.pl:270", "has": ["push @lines, @{ $c->{info} };"]}]
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^SMOKE PASS \\S+$",
-          "src": "plugin/helper/cmd/smoke.pl:293",
+          "src": "plugin/helper/cmd/smoke.pl:310",
           "anchor": "args::out(\"SMOKE PASS $ver\");"
         },
         {
           "exit": 1,
           "form": "line",
           "pattern": "^SMOKE FAIL \\S+$",
-          "src": "plugin/helper/cmd/smoke.pl:279",
+          "src": "plugin/helper/cmd/smoke.pl:296",
           "anchor": "args::out(\"SMOKE FAIL $fail\");"
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/smoke.pl:294"},
-        "1": {"meaning": "a check failed (or could not compare)", "src": "plugin/helper/cmd/smoke.pl:280"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/smoke.pl:311"},
+        "1": {"meaning": "a check failed (or could not compare)", "src": "plugin/helper/cmd/smoke.pl:297"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr, nothing done",
           "src": "plugin/helper/lib/args.pm:49",

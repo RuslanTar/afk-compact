@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-23
+
+afk-compact 0.1.24 fixes the smoke check, which always failed on newer Claude Code versions, and corrects several pages about what has been tested. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.
+
+### Fixed
+
+- On Claude Code 2.1.333 and later smoke always failed, so `/afk-compact:status` kept asking you to run it after an update. Its string and type checks now pass there; a string that only appears more or less often no longer fails, one that is gone does.
+- The `afk-compact-claude` launcher knows Claude Code's new `--allow-account-switch` flag and names it when it starts Claude Code without restart on update. The restart page now lists every flag that has this effect.
+- The comparison page no longer says that plugin idle compaction and the handoff turn before a planned compaction have not run live.
+- The benchmark page now says that a first collection was set aside and its results are not used, that there are no results yet, and that the plugin version under test is 0.1.23.
+- The installation, compatibility and limits pages now say what was checked in Cowork, that the tests have passed on Ubuntu, and which versions have had no daily use.
+- The 0.1.22 notes now say that restart on update does not restart any session in that version.
+
 ## [0.1.23] - 2026-12-15
 
 afk-compact 0.1.23 brings the experimental `rulings_pages` setting, still off by default, the fixes of its later review rounds: with it on, a page counts as delivered only when its own row reaches the model, a `/clear` count and `rulings show` read every input of yours again or say they could not, and a fork reads its parent from its own copy. With it off, the hook output, the compaction instructions and the resume block are those of 0.1.22. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
@@ -36,11 +49,11 @@ afk-compact 0.1.23 brings the experimental `rulings_pages` setting, still off by
 
 ## [0.1.22] - 2026-12-10
 
-afk-compact 0.1.22 restarts more background sessions on update: one carrying `--launch-model-request` is restarted onto a Claude Code version the plugin has not checked yet, and restart on update knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
+afk-compact 0.1.22 prepares restart on update, which does not restart any session in this version yet: `--launch-model-request` no longer makes it skip a background session, and it knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
 
 ### Changed
 
-- A background session started with `--launch-model-request` is now restarted onto a Claude Code version the plugin has not checked yet, instead of being skipped: losing that flag only changes which model the session picks, never what it may do.
+- A background session started with `--launch-model-request` no longer counts as one to skip on a Claude Code version the plugin has not checked yet: losing that flag only changes which model the session picks, never what it may do. No session is restarted in this version yet.
 - Claude Code 2.1.333 and later add `--launch-model-request` to a background session's flags by themselves when its model is set, so that flag alone no longer keeps most background sessions from a restart.
 - Restart on update has checked that Claude Code 2.1.336 and 2.1.337 apply again the same launch flags as 2.1.333 to 2.1.335, so a restart onto them no longer skips a background session started with a tool, permission or settings flag.
 - Claude Code 2.1.339 and later native-compiled versions cannot be checked: a background session started with a flag outside the list the restart page gives for unchecked versions (model, effort, name, session id, bypass and others) is not restarted onto them.
@@ -702,7 +715,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...HEAD
+[0.1.24]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/RuslanTar/afk-compact/compare/v0.1.20...v0.1.21

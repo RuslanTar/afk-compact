@@ -31,7 +31,7 @@ plugin/helper/cmd/queue-add.pl:134	S1	ledger_hit	1	split	-	-	-	-	-	-	-	linear	-	
 plugin/helper/cmd/queue.pl:72	S1	check_value	1	match	-	-	-	-	-	-	-	linear	\Q$t	/\Ais \Q$t\E, not (.+)\z/		my @t = map { /\Ais \Q$t\E, not (.+)\z/ ? $1 : () } @why;
 plugin/helper/cmd/queue.pl:139	S1	run	1	match	s	-	-	-	-	-	-	linear	-	/\Aqueue_cmd: (.+)\z/s		$say->('note', 'queue_cmd', util::text($_)) for map { /\Aqueue_cmd: (.+)\z/s ? $1 : () } @{ rc::settings()->{notes} || [] };
 plugin/helper/cmd/settings.pl:262	S1	write_cmd	1	subst	r	-	-	-	-	-	/r	linear	-	s/\A  /  would change /r		args::out("settings $sub: dry run, nothing written · $ft · $where", map({ s/\A  /  would change /r } @ch), @ns, @kept, @notes, @extra, $line);
-plugin/helper/cmd/smoke.pl:264	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @tl = split /\n/, $traw;
+plugin/helper/cmd/smoke.pl:282	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @tl = split /\n/, $traw;
 plugin/helper/cmd/status.pl:302	S1	legacy_lines	1	match	-	-	-	-	-	-	-	linear	-	/^\./		for my $repo (grep { !/^\./ && -d "$l/$_" } util::list_dir($l)) {
 plugin/helper/cmd/status.pl:303	S1	legacy_lines	1	match	-	-	-	-	-	-	-	linear	-	/^\./		$n += scalar grep { !/^\./ && -d "$l/$repo/$_" } util::list_dir("$l/$repo");
 plugin/helper/cmd/status.pl:311	S1	legacy_lines	1	match	-	-	-	-	-	-	-	linear	-	/^\./		my $n = scalar grep { !/^\./ && -d "$d/$_" } util::list_dir($d);

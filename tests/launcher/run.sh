@@ -824,7 +824,7 @@ case_31d() {
 
 case_31e() {
   new_case AT-RS-31e "pass-through: every refuse flag" needs-pty
-  for w_args in "-p" "--print" "--bg" "--background" "-w" "--worktree=feat" "--remote-control" \
+  for w_args in "-p" "--print" "--allow-account-switch" "--bg" "--background" "-w" "--worktree=feat" "--remote-control" \
     "--no-session-persistence" "--tmux=classic" "-h" "--version" "--output-format json" \
     "--from-pr 12" "--teleport" "--cloud" "--desktop" "--file f:x" "--input-format text" \
     "--include-hook-events" "--include-partial-messages" "--replay-user-messages" \

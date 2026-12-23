@@ -88,16 +88,16 @@ plugin/helper/cmd/queue.pl:155	S1	run	code	-x	yes	_ (from -e)	-		if (!-x _) { $s
 plugin/helper/cmd/reconcile.pl:24	S1	run	code	getcwd	resolves	-	W-FS-4		my $n = reconcile::run(transcript => $opt->{transcript}, cwd => $opt->{cwd} // do { require Cwd; Cwd::getcwd() },
 plugin/helper/cmd/save-copy.pl:33	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
 plugin/helper/cmd/save-copy.pl:36	S1	run	code	-e	yes	expr	-		$vc{marker_has_record} = (defined $s->{nonce} && defined $w && -e dispatch::path($w, $sid, $s->{nonce})) ? 1 : 0 if defined $s->{nonce};
-plugin/helper/cmd/smoke.pl:45	S1	_claude_bin	code	-x	yes	expr	-		return undef unless defined $b && -x $b;
-plugin/helper/cmd/smoke.pl:46	S1	_claude_bin	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($b);
-plugin/helper/cmd/smoke.pl:47	S1	_claude_bin	code	-l,abs_path	no,resolves	expr,-	W-FS-4		if (-l $b) { require Cwd; $real = Cwd::abs_path($b) // $real }
-plugin/helper/cmd/smoke.pl:72	S1	bundled_types	code	real_path	resolves	-	W-FS-4		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
-plugin/helper/cmd/smoke.pl:73	S1	bundled_types	code	stat	yes	-	-		my @bs = stat $base;
-plugin/helper/cmd/smoke.pl:74	S1	bundled_types	code	-d	yes	_ (from stat)	-		return undef unless @bs && -d _ && $bs[4] == $<;
-plugin/helper/cmd/smoke.pl:80	S1	bundled_types	code	-l	no	expr	W-FS-4		next if -l $f;
-plugin/helper/cmd/smoke.pl:81	S1	bundled_types	code	-f	yes	expr	-		next unless -f $f;
-plugin/helper/cmd/smoke.pl:88	S1	bundled_types	code	stat	yes	-	-		my $m = (stat $f)[9] // 0;
-plugin/helper/cmd/smoke.pl:258	S1	run	code	-f	yes	expr	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
+plugin/helper/cmd/smoke.pl:46	S1	_claude_bin	code	-x	yes	expr	-		return undef unless defined $b && -x $b;
+plugin/helper/cmd/smoke.pl:47	S1	_claude_bin	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($b);
+plugin/helper/cmd/smoke.pl:48	S1	_claude_bin	code	-l,abs_path	no,resolves	expr,-	W-FS-4		if (-l $b) { require Cwd; $real = Cwd::abs_path($b) // $real }
+plugin/helper/cmd/smoke.pl:73	S1	bundled_types	code	real_path	resolves	-	W-FS-4		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
+plugin/helper/cmd/smoke.pl:74	S1	bundled_types	code	stat	yes	-	-		my @bs = stat $base;
+plugin/helper/cmd/smoke.pl:75	S1	bundled_types	code	-d	yes	_ (from stat)	-		return undef unless @bs && -d _ && $bs[4] == $<;
+plugin/helper/cmd/smoke.pl:81	S1	bundled_types	code	-l	no	expr	W-FS-4		next if -l $f;
+plugin/helper/cmd/smoke.pl:82	S1	bundled_types	code	-f	yes	expr	-		next unless -f $f;
+plugin/helper/cmd/smoke.pl:89	S1	bundled_types	code	stat	yes	-	-		my $m = (stat $f)[9] // 0;
+plugin/helper/cmd/smoke.pl:276	S1	run	code	-f	yes	expr	-		my $traw = defined $tf && -f $tf ? util::read_file($tf) : undef;
 plugin/helper/cmd/status.pl:223	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $dir = (defined $state && index("$at/", "$state/") == 0 && $inside->(util::real_path($state) // $state, $wt))
 plugin/helper/cmd/status.pl:233	S1	root_lines	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($f->{dir}) // $f->{dir};
 plugin/helper/cmd/status.pl:252	S1	_home_form	code	real_path	resolves	-	W-FS-4		my $h = util::real_path(util::home());

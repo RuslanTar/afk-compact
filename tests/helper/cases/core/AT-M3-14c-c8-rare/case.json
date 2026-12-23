@@ -3,7 +3,7 @@
  "needs": [
   "types"
  ],
- "note": "AT-M3-14 (F), C8: smoke fails C8 only when the count of a rare string (a baseline count that is a whole number from 1 to c8.rare_max) changes, up or down; a common word's changed count is an `info c8` line and smoke stays green. The baseline as recorded (on Claude Code 2.1.325, where the compaction experiment's flag and env variable carry a whole prompt, not an arm name) has no arm list and no common word: (a) checks that shape (0 common words) and that the pass line names no arm list, and (c) to (e) run on it as recorded. fake-claude.pl writes a stand-in binary (2.1.999: smoke takes a version-named binary's name; it exits 0 for validate and test) holding every baseline string as often as the baseline counts it, then shifts the most frequent string, drops or adds one of the least frequent, or appends the old arm list and arm names; no string is named here, each is picked from the staged baseline. The case runs on its own staged copy (stage_overlay with the baseline as staged) so steps (b) and (f) to (n) can edit the baseline (baseline-edit.pl), (b) only after (e): one below the highest count makes the most frequent string common, a string whose count equals it is rare, and without the key every count of 1 or more is rare, as with a malformed one (i: -1, j: not a number); (f) rare_max 0 and (f2) a rare_max below every count leave no rare string, so C8 fails with a line that says so (it would compare nothing); (o) to (q2) a count of 0, which is never rare and which the tool never writes (one among rare counts, one beside counts above rare_max, every count, and every count under --skip-cli), fails C8 and names it, though the stand-in matches every count; (l) to (n) a baseline with a count that is not a whole number, no counts (under --skip-cli too) or no c8 part fails C8 with a line that says so. (r) and (r2) start again from the baseline as recorded (copied at (a)) and add a count for an empty string, which only a hand edit can hold: C8 fails with a line that says so before any count is read (with --skip-cli too), where it once searched the binary for the empty string without end. A pass line names the rare and common counts baseline-edit.pl count reads from the staged baseline",
+ "note": "AT-M3-14 (F), C8: smoke fails C8 only when a rare string (a baseline count that is a whole number from 1 to c8.rare_max) is gone from the binary; any other changed count, up or down, is an `info c8` line and smoke stays green, since how often a build holds a string follows how it was built. The baseline as recorded (on Claude Code 2.1.325, where the compaction experiment's flag and env variable carry a whole prompt, not an arm name) has no arm list and no common word: (a) checks that shape (0 common words) and that the pass line names no arm list, and (c) to (e) run on it as recorded. fake-claude.pl writes a stand-in binary (2.1.999: smoke takes a version-named binary's name; it exits 0 for validate and test) holding every baseline string as often as the baseline counts it, then shifts or drops the most frequent string, drops or adds one of the least frequent, writes each string once, or appends the old arm list and arm names; no string is named here, each is picked from the staged baseline. The case runs on its own staged copy (stage_overlay with the baseline as staged) so steps (b) and (f) to (n) can edit the baseline (baseline-edit.pl), (b) only after (e): one below the highest count makes the most frequent string common, a string whose count equals it is rare, and without the key every count of 1 or more is rare, as with a malformed one (i: -1, j: not a number); (f) rare_max 0 and (f2) a rare_max below every count leave no rare string, so C8 fails with a line that says so (it would compare nothing); (o) to (q2) a count of 0, which is never rare and which the tool never writes (one among rare counts, one beside counts above rare_max, every count, and every count under --skip-cli), fails C8 and names it, though the stand-in matches every count; (l) to (n) a baseline with a count that is not a whole number, no counts (under --skip-cli too) or no c8 part fails C8 with a line that says so. (r) and (r2) start again from the baseline as recorded (copied at (a)) and add a count for an empty string, which only a hand edit can hold: C8 fails with a line that says so before any count is read (with --skip-cli too), where it once searched the binary for the empty string without end. A pass line names the rare and common counts baseline-edit.pl count reads from the staged baseline",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "env": {
@@ -85,7 +85,7 @@
     "stdout_has": [
      "^ok validate \\(exit 0\\)$",
      "^ok test \\(exit 0\\)$",
-     "^ok c8 \\($C8_RARE rare strings? as recorded; $C8_COMMON common words? not compared\\)$",
+     "^ok c8 \\($C8_RARE rare strings? found; $C8_COMMON common words? not compared\\)$",
      "^ok c9 \\(6 declarations",
      "^SMOKE PASS 2\\.1\\.999\\n\\z"
     ],
@@ -149,7 +149,7 @@
    "expect": {
     "exit": 1,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
+     "^FAIL c8 \\(gone: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
      "^ok c9 ",
      "^SMOKE FAIL c8\\n\\z"
     ],
@@ -174,7 +174,7 @@
    }
   },
   {
-   "name": "(d) a rare string's count rises (as the experiment's flag did, from 2 in Claude Code 2.1.314 to 4 in 2.1.321): C8 fails and names it, smokeDue kept",
+   "name": "(d) a rare string's count rises (as CLAUDE_CODE_EXECPATH's did, from 5 in Claude Code 2.1.325 to 6 in 2.1.333): one info line, C8 passes, smokeDue cleared",
    "setup": [
     {
      "write": "$WATCH/version.json",
@@ -206,30 +206,93 @@
     "$TYPES"
    ],
    "expect": {
-    "exit": 1,
+    "exit": 0,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)\\d+\\)$",
-     "^SMOKE FAIL c8\\n\\z"
+     "^ok c8 \\($C8_RARE rare strings? found; $C8_COMMON common words? not compared\\)$",
+     "^info c8 \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)[1-9]\\d* \\(still there: information only\\)$",
+     "^SMOKE PASS 2\\.1\\.999\\n\\z"
     ],
     "stdout_lacks": [
-     "^info c8"
+     "^FAIL"
     ],
     "files": [
      {
       "path": "$WATCH/version.json",
+      "keys_absent": [
+       "smokeDue"
+      ],
       "json": {
-       "smokeDue": "2.1.999"
+       "lastSmokePass": "2.1.999"
       }
      }
     ],
     "rows": [
      {
       "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "smoke_fail",
-      "count": 2,
-      "fields": {
-       "check": "c8"
+      "ev": "smoke_pass",
+      "count": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "(d2) the binary holds each string once (as every native-compiled Claude Code from 2.1.340 on does): info lines only, C8 passes, smokeDue cleared",
+   "setup": [
+    {
+     "write": "$WATCH/version.json",
+     "json": {
+      "lastVersion": "2.1.999",
+      "smokeDue": "2.1.999"
+     }
+    }
+   ],
+   "exec": [
+    "/usr/bin/perl",
+    "$CASE/fake-claude.pl",
+    "$PLUGIN/assets/canary-baseline.json",
+    "$TMP/v/2.1.999",
+    "once"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "argv": [
+    "smoke",
+    "--sid",
+    "$SID",
+    "--claude",
+    "$TMP/v/2.1.999",
+    "--types",
+    "$TYPES"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^ok c8 \\($C8_RARE rare strings? found; $C8_COMMON common words? not compared\\)$",
+     "^info c8 \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)[1-9]\\d* \\(still there: information only\\)$",
+     "^SMOKE PASS 2\\.1\\.999\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^FAIL"
+    ],
+    "files": [
+     {
+      "path": "$WATCH/version.json",
+      "keys_absent": [
+       "smokeDue"
+      ],
+      "json": {
+       "lastSmokePass": "2.1.999"
       }
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "smoke_pass",
+      "count": 3
      }
     ]
    }
@@ -269,7 +332,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ok c8 \\($C8_RARE rare strings? as recorded; $C8_COMMON common words? not compared\\)$",
+     "^ok c8 \\($C8_RARE rare strings? found; $C8_COMMON common words? not compared\\)$",
      "^SMOKE PASS 2\\.1\\.999\\n\\z"
     ],
     "stdout_lacks": [
@@ -292,7 +355,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_pass",
-      "count": 2
+      "count": 4
      }
     ]
    }
@@ -361,7 +424,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^ok c8 \\($C8_RARE rare strings? as recorded; $C8_COMMON common words? not compared\\)$",
+     "^ok c8 \\($C8_RARE rare strings? found; $C8_COMMON common words? not compared\\)$",
      "^info c8 \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)\\d+ \\(a common word: information only\\)$",
      "^SMOKE PASS 2\\.1\\.999\\n\\z"
     ],
@@ -383,7 +446,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_pass",
-      "count": 3
+      "count": 5
      }
     ]
    }
@@ -470,7 +533,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 3,
+      "count": 2,
       "fields": {
        "check": "c8"
       }
@@ -559,7 +622,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 4,
+      "count": 3,
       "fields": {
        "check": "c8"
       }
@@ -613,7 +676,7 @@
    "expect": {
     "exit": 1,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
+     "^FAIL c8 \\(gone: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
      "^SMOKE FAIL c8\\n\\z"
     ],
     "files": [
@@ -628,7 +691,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 5,
+      "count": 4,
       "fields": {
        "check": "c8"
       }
@@ -637,7 +700,7 @@
    }
   },
   {
-   "name": "(h) a baseline without rare_max (an older shape): every string is rare, so a shifted most frequent string fails",
+   "name": "(h) a baseline without rare_max (an older shape): every string is rare, so a missing most frequent string fails",
    "setup": [
     {
      "write": "$WATCH/version.json",
@@ -663,7 +726,7 @@
     "$CASE/fake-claude.pl",
     "$PLUGIN/assets/canary-baseline.json",
     "$TMP/v/2.1.999",
-    "common"
+    "drop-top"
    ],
    "expect": {
     "exit": 0
@@ -682,7 +745,7 @@
    "expect": {
     "exit": 1,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)\\d+\\)$",
+     "^FAIL c8 \\(gone: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
      "^SMOKE FAIL c8\\n\\z"
     ],
     "stdout_lacks": [
@@ -700,7 +763,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 6,
+      "count": 5,
       "fields": {
        "check": "c8"
       }
@@ -709,7 +772,7 @@
    }
   },
   {
-   "name": "(i) rare_max -1 (malformed): every string is rare, so a shifted most frequent string fails with no info line",
+   "name": "(i) rare_max -1 (malformed): every string is rare, so a missing most frequent string fails with no info line",
    "setup": [
     {
      "write": "$WATCH/version.json",
@@ -735,7 +798,7 @@
     "$CASE/fake-claude.pl",
     "$PLUGIN/assets/canary-baseline.json",
     "$TMP/v/2.1.999",
-    "common"
+    "drop-top"
    ],
    "expect": {
     "exit": 0
@@ -754,7 +817,7 @@
    "expect": {
     "exit": 1,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)\\d+\\)$",
+     "^FAIL c8 \\(gone: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
      "^SMOKE FAIL c8\\n\\z"
     ],
     "stdout_lacks": [
@@ -773,7 +836,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 7,
+      "count": 6,
       "fields": {
        "check": "c8"
       }
@@ -782,7 +845,7 @@
    }
   },
   {
-   "name": "(j) rare_max not a number (malformed): every string is rare, so a shifted most frequent string fails with no info line",
+   "name": "(j) rare_max not a number (malformed): every string is rare, so a missing most frequent string fails with no info line",
    "setup": [
     {
      "write": "$WATCH/version.json",
@@ -808,7 +871,7 @@
     "$CASE/fake-claude.pl",
     "$PLUGIN/assets/canary-baseline.json",
     "$TMP/v/2.1.999",
-    "common"
+    "drop-top"
    ],
    "expect": {
     "exit": 0
@@ -827,7 +890,7 @@
    "expect": {
     "exit": 1,
     "stdout_has": [
-     "^FAIL c8 \\(changed: \\\"[^\\\"]+\\\" (\\d+) -> (?!\\1\\b)\\d+\\)$",
+     "^FAIL c8 \\(gone: \\\"[^\\\"]+\\\" [1-9]\\d* -> 0\\)$",
      "^SMOKE FAIL c8\\n\\z"
     ],
     "stdout_lacks": [
@@ -846,7 +909,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 8,
+      "count": 7,
       "fields": {
        "check": "c8"
       }
@@ -946,7 +1009,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 9,
+      "count": 8,
       "fields": {
        "check": "c8"
       }
@@ -1035,7 +1098,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 10,
+      "count": 9,
       "fields": {
        "check": "c8"
       }
@@ -1124,7 +1187,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 11,
+      "count": 10,
       "fields": {
        "check": "c8"
       }
@@ -1176,7 +1239,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 12,
+      "count": 11,
       "fields": {
        "check": "c8"
       }
@@ -1238,7 +1301,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 13,
+      "count": 12,
       "fields": {
        "check": "c8"
       }
@@ -1299,7 +1362,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 14,
+      "count": 13,
       "fields": {
        "check": "c8"
       }
@@ -1361,7 +1424,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 15,
+      "count": 14,
       "fields": {
        "check": "c8"
       }
@@ -1441,7 +1504,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 16,
+      "count": 15,
       "fields": {
        "check": "c8"
       }
@@ -1494,7 +1557,7 @@
      {
       "file": "$WATCH/$SID.classic.jsonl",
       "ev": "smoke_fail",
-      "count": 17,
+      "count": 16,
       "fields": {
        "check": "c8"
       }

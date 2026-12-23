@@ -36,7 +36,7 @@ IFS=" $_tab$_nl"
 _self0=$0
 _me=afk-compact
 _proto=1
-_launcher_version='0.1.23'
+_launcher_version='0.1.24'
 _via=
 _ld=
 
@@ -134,6 +134,7 @@ flag_info() {
   --fork-session) _c=drop _a=none ;;
   -r|--resume) _c=drop _a=opt ;;
   --session-id) _c=drop _a=val ;;
+  --allow-account-switch) _c=refuse _a=none ;;
   --bg|--background) _c=refuse _a=none ;;
   --cloud) _c=refuse _a=opt ;;
   --desktop) _c=refuse _a=none ;;

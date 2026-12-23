@@ -157,25 +157,25 @@ plugin/helper/cmd/save-copy.pl:25	run	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d*),(\
 plugin/helper/cmd/settings.pl:55	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:common|advanced|all)\z/		die "usage: --tier common|advanced|all\n" if defined $opt->{tier} && $opt->{tier} !~ /\A(?:common|advanced|all)\z/;
 plugin/helper/cmd/settings.pl:64	run	1	match	s	-	-	-	-	-	-	linear	-	/\A([A-Za-z0-9_]+)=(.*)\z/s		my ($k, $v) = $a =~ /\A([A-Za-z0-9_]+)=(.*)\z/s or die "usage: settings set: $a is not <key>=<value>\n";
 plugin/helper/cmd/settings.pl:176	_refused_text	1	match	s	-	-	-	-	-	-	linear	-	/\Atwice:(.*)\z/s		return 'your settings.json names "' . util::text($1) . '" twice in one object; edit it by hand or in /config' if $why =~ /\Atwice:(.*)\z/s;
-plugin/helper/cmd/smoke.pl:54	_version	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\.[0-9]+\.[0-9]+/		return $base if $base =~ /^[0-9]+\.[0-9]+\.[0-9]+/;
-plugin/helper/cmd/smoke.pl:57	_version	1	match	-	-	\S	-	-	-	-	linear	-	/([0-9]+\.[0-9]+\.[0-9]+\S*)/		return ($r->{out} =~ /([0-9]+\.[0-9]+\.[0-9]+\S*)/)[0];
-plugin/helper/cmd/smoke.pl:69	bundled_types	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^[0-9]+\.[0-9]+\.[0-9]+/ ; m{/}		return undef unless defined $ver && $ver =~ /^[0-9]+\.[0-9]+\.[0-9]+/ && $ver !~ m{/};
-plugin/helper/cmd/smoke.pl:86	bundled_types	1	subst	-	-	-	-	-	-	-	linear	-	s/\r?\n\z//		$l1 =~ s/\r?\n\z//;
-plugin/helper/cmd/smoke.pl:129	_rare_max	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		return defined $max && !ref $max && $max =~ /^[0-9]+\z/ ? 0 + $max : undef;
-plugin/helper/cmd/smoke.pl:137	_rare	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		return 0 unless defined $n && !ref $n && $n =~ /^[0-9]+\z/ && $n >= 1;
-plugin/helper/cmd/smoke.pl:152	c8_unusable	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		my @bad = grep { my $n = $want->{$_}; !defined $n || ref $n || $n !~ /^[0-9]+\z/ } sort keys %$want;
-plugin/helper/cmd/smoke.pl:195	decl_hash	1	qr	-	-	-	-	-	-	-	dynamic	$start_re	qr/$start_re/		my $re = qr/$start_re/;
-plugin/helper/cmd/smoke.pl:196	decl_hash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		my ($i) = grep { $lines->[$_] =~ $re } 0 .. $#$lines;
-plugin/helper/cmd/smoke.pl:202	decl_hash	1	subst	-	-	-	-	-	-	-	linear	-	s{^.*?\*/}}		next unless $l =~ s{^.*?\*/}{};
-plugin/helper/cmd/smoke.pl:205	decl_hash	1	subst	g	-	-	-	-	-	-	linear	-	s{/\*.*?\*/}}g		$l =~ s{/\*.*?\*/}{}g;
-plugin/helper/cmd/smoke.pl:206	decl_hash	1	subst	-	$	-	-	-	-	-	linear	-	s{/\*.*$}}		if ($l =~ s{/\*.*$}{}) { $in_block = 1 }
-plugin/helper/cmd/smoke.pl:207	decl_hash	1	subst	-	$	-	-	-	-	-	linear	-	s{//.*$}}		$l =~ s{//.*$}{};
-plugin/helper/cmd/smoke.pl:208	decl_hash	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$l =~ s/^\s+|\s+$//g;
-plugin/helper/cmd/smoke.pl:210	decl_hash	1	match	g	-	-	-	-	-	-	linear	-	/[\{\(\[]/g		my $open = () = $l =~ /[\{\(\[]/g;
-plugin/helper/cmd/smoke.pl:211	decl_hash	1	match	g	-	-	-	-	-	-	linear	-	/[\}\)\]]/g		my $close = () = $l =~ /[\}\)\]]/g;
-plugin/helper/cmd/smoke.pl:214	decl_hash	1	match	-	$	-	-	-	-	-	linear	-	/;$/		last if $depth <= 0 && $l =~ /;$/;
-plugin/helper/cmd/smoke.pl:256	run	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\.[0-9]+\.[0-9]+/		my $known = $ver =~ /^[0-9]+\.[0-9]+\.[0-9]+/;
-plugin/helper/cmd/smoke.pl:265	run	1	match	-	$	\S	-	-	-	-	linear	-	m{^// Written by Claude Code (\S+?)\.?\r?$}		my ($tv) = ($tl[0] // '') =~ m{^// Written by Claude Code (\S+?)\.?\r?$};
+plugin/helper/cmd/smoke.pl:55	_version	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\.[0-9]+\.[0-9]+/		return $base if $base =~ /^[0-9]+\.[0-9]+\.[0-9]+/;
+plugin/helper/cmd/smoke.pl:58	_version	1	match	-	-	\S	-	-	-	-	linear	-	/([0-9]+\.[0-9]+\.[0-9]+\S*)/		return ($r->{out} =~ /([0-9]+\.[0-9]+\.[0-9]+\S*)/)[0];
+plugin/helper/cmd/smoke.pl:70	bundled_types	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^[0-9]+\.[0-9]+\.[0-9]+/ ; m{/}		return undef unless defined $ver && $ver =~ /^[0-9]+\.[0-9]+\.[0-9]+/ && $ver !~ m{/};
+plugin/helper/cmd/smoke.pl:87	bundled_types	1	subst	-	-	-	-	-	-	-	linear	-	s/\r?\n\z//		$l1 =~ s/\r?\n\z//;
+plugin/helper/cmd/smoke.pl:130	_rare_max	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		return defined $max && !ref $max && $max =~ /^[0-9]+\z/ ? 0 + $max : undef;
+plugin/helper/cmd/smoke.pl:138	_rare	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		return 0 unless defined $n && !ref $n && $n =~ /^[0-9]+\z/ && $n >= 1;
+plugin/helper/cmd/smoke.pl:153	c8_unusable	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\z/		my @bad = grep { my $n = $want->{$_}; !defined $n || ref $n || $n !~ /^[0-9]+\z/ } sort keys %$want;
+plugin/helper/cmd/smoke.pl:196	decl_hash	1	qr	-	-	-	-	-	-	-	dynamic	$start_re	qr/$start_re/		my $re = qr/$start_re/;
+plugin/helper/cmd/smoke.pl:197	decl_hash	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		my ($i) = grep { $lines->[$_] =~ $re } 0 .. $#$lines;
+plugin/helper/cmd/smoke.pl:203	decl_hash	1	subst	-	-	-	-	-	-	-	linear	-	s{^.*?\*/}}		next unless $l =~ s{^.*?\*/}{};
+plugin/helper/cmd/smoke.pl:206	decl_hash	1	subst	g	-	-	-	-	-	-	linear	-	s{/\*.*?\*/}}g		$l =~ s{/\*.*?\*/}{}g;
+plugin/helper/cmd/smoke.pl:207	decl_hash	1	subst	-	$	-	-	-	-	-	linear	-	s{/\*.*$}}		if ($l =~ s{/\*.*$}{}) { $in_block = 1 }
+plugin/helper/cmd/smoke.pl:208	decl_hash	1	subst	-	$	-	-	-	-	-	linear	-	s{//.*$}}		$l =~ s{//.*$}{};
+plugin/helper/cmd/smoke.pl:209	decl_hash	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$l =~ s/^\s+|\s+$//g;
+plugin/helper/cmd/smoke.pl:211	decl_hash	1	match	g	-	-	-	-	-	-	linear	-	/[\{\(\[]/g		my $open = () = $l =~ /[\{\(\[]/g;
+plugin/helper/cmd/smoke.pl:212	decl_hash	1	match	g	-	-	-	-	-	-	linear	-	/[\}\)\]]/g		my $close = () = $l =~ /[\}\)\]]/g;
+plugin/helper/cmd/smoke.pl:215	decl_hash	1	match	-	$	-	-	-	-	-	linear	-	/;$/		last if $depth <= 0 && $l =~ /;$/;
+plugin/helper/cmd/smoke.pl:274	run	1	match	-	-	-	-	-	-	-	linear	-	/^[0-9]+\.[0-9]+\.[0-9]+/		my $known = $ver =~ /^[0-9]+\.[0-9]+\.[0-9]+/;
+plugin/helper/cmd/smoke.pl:283	run	1	match	-	$	\S	-	-	-	-	linear	-	m{^// Written by Claude Code (\S+?)\.?\r?$}		my ($tv) = ($tl[0] // '') =~ m{^// Written by Claude Code (\S+?)\.?\r?$};
 plugin/helper/cmd/status.pl:107	run	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if !ref $v && $v =~ /\A-/;    # a raw negative value is never shown
 plugin/helper/cmd/status.pl:111	run	1	match	-	-	-	-	\d	-	-	linear	-	/\A(?:\d+|never)\z/		my $mw = (defined $eff->{min_window} && !ref $eff->{min_window} && $eff->{min_window} =~ /\A(?:\d+|never)\z/)
 plugin/helper/cmd/status.pl:129	run	1	match	-	$	-	-	-	-	-	linear	-	/^ok(?:-trailer|-unclosed)?$/		my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^ok(?:-trailer|-unclosed)?$/ } @last;

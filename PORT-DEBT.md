@@ -1099,6 +1099,7 @@ A commit after the port commit that touches `plugin/helper/` or `tests/helper/` 
 | Merge main (0.1.23) into the Windows port | tests/helper/run.pl | n/a: a merge into the port; its own resolution keeps both sides of one spot of the runner (no helper code), and each commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the rows of the merged commits |
 | Merge main (PR #4, rulings cases with a 0 ms share) into the Windows port | (a merge) | n/a: a merge into the port; the commit it brings in has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the row of the merged commit |
 | Merge ci-helper-timeout (PR #3, sharded helper cases) into the Windows port | tests/helper/run.pl, tests/helper/cases/core/AT-RN-15-shards/case.json | n/a: a merge into the port; its own resolutions change the runner and its self-test only (both sides' options kept; AT-RN-15 names its cases from the work folder), and each commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | `perl tests/helper/run.pl` (case AT-RN-15-shards) |
+| Merge main (0.1.24) into the Windows port | (a merge) | n/a: a merge into the port; the commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the row of the merged commit |
 
 ## Rows from the merge of afk-compact 0.1.19 to 0.1.22
 
@@ -1165,3 +1166,9 @@ commit).
 | Merge main into ci-helper-timeout | (a merge) | n/a: a merge of the release line; each commit it brings in that touches plugin/helper or tests/helper has a row of its own | the rows of the merged commits |
 | tests: a shard of the helper cases cannot pass on cases it never ran | tests/helper/cases/core/AT-RN-15-shards/_sh01/a/case.json, tests/helper/cases/core/AT-RN-15-shards/_sh01/b/case.json, tests/helper/cases/core/AT-RN-15-shards/_sh01/c/case.json, tests/helper/cases/core/AT-RN-15-shards/_sh02/skipped/case.json, tests/helper/cases/core/AT-RN-15-shards/case.json, tests/helper/run.pl | n/a: test cases or the runner only (no helper behaviour changed) | `perl tests/helper/run.pl` (case AT-RN-15-shards) |
 | tests: a shard checks its case list against git and needs a step that ran | tests/helper/cases/core/AT-RN-15-shards/_sh03/steps/case.json, tests/helper/cases/core/AT-RN-15-shards/case.json, tests/helper/run.pl | n/a: test cases or the runner only (no helper behaviour changed) | `perl tests/helper/run.pl` (case AT-RN-15-shards) |
+
+### afk-compact 0.1.24
+
+| Commit | Files | Native twin | Test |
+|---|---|---|---|
+| smoke: pass on Claude Code 2.1.333 and later | plugin/helper/cmd/smoke.pl, tests/helper/cases/core/AT-M3-14/case.json, tests/helper/cases/core/AT-M3-14/store-form.pl, tests/helper/cases/core/AT-M3-14c-c8-rare/case.json, tests/helper/cases/core/AT-M3-14c-c8-rare/fake-claude.pl | pending: core (smoke.pl: C8 fails only when a rare string is gone, C9 accepts the later forms in c9.also): the native helper does not have this release change yet; the cases AT-M3-14 and AT-M3-14c-c8-rare bind it | `perl tests/helper/run.pl` (cases AT-M3-14, AT-M3-14c-c8-rare) |
