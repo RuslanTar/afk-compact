@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - On Claude Code 2.1.333 and later smoke always failed, so `/afk-compact:status` kept asking you to run it after an update. Its string and type checks now pass there; a string that only appears more or less often no longer fails, one that is gone does.
 - The `afk-compact-claude` launcher knows Claude Code's new `--allow-account-switch` flag and names it when it starts Claude Code without restart on update. The restart page now lists every flag that has this effect.
-- The comparison page no longer says that plugin idle compaction and the handoff turn before a planned compaction have not run live, and the benchmark page no longer says that no runs have started. There are still no benchmark results.
+- The comparison page no longer says that plugin idle compaction and the handoff turn before a planned compaction have not run live.
+- The benchmark page now says that a first collection was set aside and its results are not used, that there are no results yet, and that the plugin version under test is 0.1.23.
 - The installation, compatibility and limits pages now say what was checked in Cowork, that the tests have passed on Ubuntu, and which versions have had no daily use.
 - The 0.1.22 notes now say that restart on update does not restart any session in that version.
 

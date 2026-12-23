@@ -2,9 +2,9 @@
 
 How afk-compact will be compared with Claude Code's native compaction, and what is published.
 
-**Status (2026-12-23): no results yet; they will land in `bench/results/<date>/`.** The method is fixed in advance. A first collection ran on 2026-11-13 and 2026-11-14 and was set aside because of faults in the test harness; its arms were never compared. The collection that replaces it has not produced a run yet. Nothing in this repository claims a recall, retention, speed or cost result for the plugin.
+**Status (2026-12-23): no results yet; they will land in `bench/results/<date>/`.** The method is fixed in advance. A first collection ran on 2026-11-13 and 2026-11-14 and was set aside because of faults in the test harness; results from it are not used and none are published. A new collection replaces it. Nothing in this repository claims a recall, retention, speed or cost result for the plugin.
 
-**Changed since the method was fixed:** the plugin arm is now afk-compact 0.1.11 with two later bug fixes added, both released in 0.1.19, instead of 0.1.9. This and every other departure from [METHOD.md](METHOD.md) will be published with the results, which will say which versions they measured.
+**Changed since the method was fixed:** the plugin arm is the released afk-compact 0.1.23 (decided on 2026-12-23), not 0.1.9. This and every other departure from [METHOD.md](METHOD.md) will be published with the results, which will say which versions they measured.
 
 ## Files
 
