@@ -81,7 +81,7 @@ flowchart LR
 
 *Illustrative, not measured; turn numbers illustrative. Without the plugin each summary is written from the one before it; with it, `U-`/`D-`/`X-` ledger lines are told to carry unchanged (with the experimental `rulings_pages` setting off; with it on, see [Limits](docs/limitations.md#rulings-pages-experimental)) and every summary is saved read-only, with dropped lines carried back into the saved copy. The live conversation still holds only what the summarizer wrote. More in [Compared with Claude Code alone](docs/comparison.md#why-context-fades-over-repeated-compactions).*
 
-**Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); results will be published there.
+**Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); there are no results yet; they will be published in [bench/](bench/README.md).
 
 **From the author's own use (plugin on in every session; not a comparison)**, plugin 0.1.5 to 0.1.9, up to 2026-11-12, n = 51: Claude Code's summary, given {{plugin}}'s instructions, left out at least one ledger line in 47 of 51 repeat compactions; the saved copy kept them on disk, and 7 of 277 restored lines reached the next live summary.
 
@@ -126,7 +126,7 @@ Answer `y` to add the marketplace and pick a scope; every setting has a working 
 ## Limits and costs
 
 - **Window size.** Turn-end compaction, the nudge, the handoff turns, plugin idle compaction, the idle handoff turn and keep-warm need a window of about 329K tokens or more with the defaults (1M-context models): on 1M windows it compacts at 400K, on smaller ones the target is lowered to fit, and under about 329K they are off ([details](docs/configuration.md#how-the-thresholds-are-clamped)). Every compaction Claude Code runs is still shaped, checked, saved and resumed.
-- **Platforms.** macOS 13 or newer. Linux is beta: the helper's checks pass, but there is no full test run or live session yet. Windows: WSL 2 only, not yet tested. Without perl 5.28 or newer, no copies are saved.
+- **Platforms.** macOS 13 or newer. Linux is beta: the tests have passed on Ubuntu, but there is no live session yet. Windows: WSL 2 only, not yet tested. Without perl 5.28 or newer, no copies are saved.
 - **Run live** in the author's daily use since 2026-10-31 (0.1.2 to 0.1.14): compactions with their resume, the handoff turn before a planned compaction, and plugin idle compaction, also while agents ran. Not yet: a machine with managed settings, the idle handoff turn, the away digest and the report skill ([counts and full list](docs/limitations.md#limits)).
 - **Costs.** Extra requests count toward your usage limits: the handoff turn before each planned compaction (`precompact_turn`), more compactions on 1M windows (it compacts at 400K), keep-warm requests (`keep_warm_hours`), plugin idle compaction (`idle_compact`) and the idle handoff turn (`idle_handoff_turn`), which by default also runs near a usage limit (`idle_handoff_near_limit`). Each can be turned off: [Configuration](docs/configuration.md).
 

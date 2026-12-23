@@ -7,7 +7,7 @@ Where the plugin runs: operating systems, Claude Code surfaces, and managed setu
 | Platform | This version |
 |---|---|
 | macOS 13 or newer | Supported. The full test suite runs on macOS (Apple silicon). |
-| Linux with glibc | Supported, with perl 5.28 or newer. In containers, the helper compiles and its smoke checks pass on Debian 10 and 12, Ubuntu 20.04 and a current Ubuntu, and Fedora, with perl 5.28 to 5.42, on arm64 and emulated amd64. Perl 5.28 itself is checked on two images; with perl 5.26 or no perl, the plugin falls back as described in [Limits](limitations.md#limits). Not yet done on Linux: a clean run of the full test suite and a real Claude Code session. |
+| Linux with glibc | Supported, with perl 5.28 or newer. In containers, the helper compiles and its smoke checks pass on Debian 10 and 12, Ubuntu 20.04 and a current Ubuntu, and Fedora, with perl 5.28 to 5.42, on arm64 and emulated amd64. Perl 5.28 itself is checked on two images; with perl 5.26 or no perl, the plugin falls back as described in [Limits](limitations.md#limits). On Ubuntu, every CI job (unit tests, helper, watcher and launcher cases) has passed once, on 2026-12-17 with the plugin code of 0.1.23. Not yet done on Linux: a real Claude Code session. |
 | Alpine and other musl systems | Expected to work, not yet tested in a session. With `apk add perl`, the helper's smoke checks pass in an Alpine container; without perl, the fallback works there. |
 | WSL 2 | Expected to work like Linux, not yet tested. |
 | Windows, native | Not supported yet; planned for a later release. |
@@ -25,7 +25,7 @@ On Windows, running Claude Code inside WSL 2 is the expected route until native 
 |---|---|
 | Terminal (`claude`) | Everything these pages describe. |
 | Headless: `claude -p`, the Agent SDK, and apps that run Claude Code through it, such as the desktop app | Shaping, saved copies, verdicts and the resume block. Its own compactions run as a plain `/compact` at a turn end; no nudge, handoff turn, idle handoff turn, continue or plugin idle compaction. Not yet checked in a live session. See [Limits](limitations.md#limits). |
-| claude.ai and Cowork | Not tested yet. Cowork and remote sessions read their own settings and do not load the plugin from your machine (not tested). |
+| claude.ai and Cowork | claude.ai: not tested. In one check in Cowork (2026-10-30, plugin 0.1.0) an uploaded copy was accepted, its hooks ran and `/{{plugin}}:status` worked, but no compaction was tried. Cowork and remote sessions read their own settings, not the ones on your machine (that status showed the defaults). |
 | Subagents, on any surface | Shaped summaries and saved copies; no resume block, nudge or handoff turn. |
 
 ## Team, Enterprise and managed machines

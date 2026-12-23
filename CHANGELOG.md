@@ -36,11 +36,11 @@ afk-compact 0.1.23 brings the experimental `rulings_pages` setting, still off by
 
 ## [0.1.22] - 2026-12-10
 
-afk-compact 0.1.22 restarts more background sessions on update: one carrying `--launch-model-request` is restarted onto a Claude Code version the plugin has not checked yet, and restart on update knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
+afk-compact 0.1.22 prepares restart on update, which does not restart any session in this version yet: `--launch-model-request` no longer makes it skip a background session, and it knows Claude Code 2.1.336 and 2.1.337. With `rulings_pages` on, the rulings check after a compaction gets a time budget that grows with the rulings in force. Requires Claude Code 2.1.287 or newer; tested against 2.1.340.
 
 ### Changed
 
-- A background session started with `--launch-model-request` is now restarted onto a Claude Code version the plugin has not checked yet, instead of being skipped: losing that flag only changes which model the session picks, never what it may do.
+- A background session started with `--launch-model-request` no longer counts as one to skip on a Claude Code version the plugin has not checked yet: losing that flag only changes which model the session picks, never what it may do. No session is restarted in this version yet.
 - Claude Code 2.1.333 and later add `--launch-model-request` to a background session's flags by themselves when its model is set, so that flag alone no longer keeps most background sessions from a restart.
 - Restart on update has checked that Claude Code 2.1.336 and 2.1.337 apply again the same launch flags as 2.1.333 to 2.1.335, so a restart onto them no longer skips a background session started with a tool, permission or settings flag.
 - Claude Code 2.1.339 and later native-compiled versions cannot be checked: a background session started with a flag outside the list the restart page gives for unchecked versions (model, effort, name, session id, bypass and others) is not restarted onto them.
