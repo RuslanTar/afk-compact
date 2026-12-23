@@ -134,6 +134,7 @@ flag_info() {
   --fork-session) _c=drop _a=none ;;
   -r|--resume) _c=drop _a=opt ;;
   --session-id) _c=drop _a=val ;;
+  --allow-account-switch) _c=refuse _a=none ;;
   --bg|--background) _c=refuse _a=none ;;
   --cloud) _c=refuse _a=opt ;;
   --desktop) _c=refuse _a=none ;;
