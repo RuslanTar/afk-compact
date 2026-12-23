@@ -1,0 +1,114 @@
+{
+ "id": "WIN-LK-01 (a native Windows helper's lock record is never broken)",
+ "note": "lock::with: a record with impl native-win holds a Windows pid, which this perl cannot check (under Git Bash kill 0 reads it as dead), so it is never taken over: the call waits and gives up (pin: REFUSED: pin-locked), the record stays and no lock_stale row is written; control: the same record without impl, its pid ended, is taken over (lock_stale dead). Pid 999999 is above macOS's pid range, as in AT-M5-04; begin's ownership.pin_lock says held for the native-win record, as the pin that refuses does",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "a native-win record whose pid reads as dead: kept, the pin refuses",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "write": "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md",
+     "text": "---\nkind: handoff\nwriter: handoff\nnonce: 0a0b0c0d\ndate: 2026-10-21T12:00:00+03:00\nsession_id: 22222222-2222-4222-8222-222222222222\nactor: main\n---\n⟪$BRAND v1 n=0a0b0c0d s=manual⟫\n# LAB-7 — work\n⟪/$BRAND n=0a0b0c0d⟫\n"
+    },
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "json": {
+      "sid": "other",
+      "actor": "main",
+      "pid": 999999,
+      "pid_lstart": "Wed Oct 21 08:00:00 2026",
+      "host": "$HOST",
+      "ts": "2026-10-21T14:00:00+03:00",
+      "impl": "native-win"
+     }
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "pin",
+    "--sid",
+    "$SID",
+    "--resumed-from",
+    "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: pin-locked\n",
+    "files": [
+     {
+      "path": "$ROOT/.sessions/$SID.json.lock",
+      "has": [
+       "native-win",
+       "999999"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "lock_stale",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "begin names the same record held",
+   "cwd": "$TMP/work",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "ownership.pin_lock": "held"
+    }
+   }
+  },
+  {
+   "name": "control: the same record without impl is taken over",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "json": {
+      "sid": "other",
+      "actor": "main",
+      "pid": 999999,
+      "pid_lstart": "Wed Oct 21 08:00:00 2026",
+      "host": "$HOST",
+      "ts": "2026-10-21T14:00:00+03:00"
+     }
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "pin",
+    "--sid",
+    "$SID",
+    "--resumed-from",
+    "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md"
+   ],
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "lock_stale",
+      "count": 1,
+      "fields": {
+       "reason": "dead"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

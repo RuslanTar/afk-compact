@@ -8,6 +8,8 @@ package lock;
 #   start time this call cannot read is no difference (identity::alive_own): that
 #   holder counts as live. A holder's pid is its own $$, an MSYS pid under MSYS and Cygwin perl,
 #   so its record is judged by MSYS rules only, never as a Windows pid.
+#   A record with impl `native-win` is the native Windows helper's: its pid is a Windows pid,
+#   which this perl cannot check, so it is never broken, whatever its pid and start time say.
 # owner = {sid, actor}; pid and start time are this helper process's, host from uname.
 use strict;
 use warnings;
@@ -54,10 +56,12 @@ sub with {
         my $rec = _read_record($fh);
         last unless $rec;
         my $stale;
+        my $native = !$rec->{corrupt} && ($rec->{impl} // '') eq 'native-win';
         if ($rec->{corrupt}) { $stale = 1 }
+        elsif ($native) { $stale = 0 }    # a Windows pid: cannot check
         elsif (defined $rec->{host} && $rec->{host} ne $me->{host}) { $stale = 0 }    # cannot check another host
         else { $stale = identity::alive_own($rec->{pid}, $rec->{pid_lstart}) ? 0 : 1 }    # a holder's own $$ (MSYS rules)
-        if (!$stale && defined $rec->{pid} && $rec->{pid} == $$) { last }
+        if (!$stale && !$native && defined $rec->{pid} && $rec->{pid} == $$) { last }
         if ($stale) {
             my $why = $rec->{corrupt} ? 'corrupt' : (defined $rec->{pid} && (kill(0, $rec->{pid}) || $!{EPERM})) ? 'start-time' : 'dead';
             rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $o{log} // 1;
