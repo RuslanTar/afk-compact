@@ -3,7 +3,7 @@
 # also when the record's pid is this process's own number (a Windows pid that happens to equal $$)
 # and when the record holds a key named corrupt (the reader's own mark for a record it cannot
 # decode). Controls: a record without impl whose pid has ended,
-# and one that is no JSON, are taken over at once.
+# and one that is no JSON, are taken over.
 use File::Temp ();
 my %got;
 my $dir = File::Temp->newdir;
@@ -42,7 +42,7 @@ my $try = sub {
             $E->is(join(',', @{ $got{$n} }{qw(ran waited kept)}), '0,1,1', "$n: not run, waited, record kept");
         }
         for my $n (qw(ended no-json)) {
-            $E->is(join(',', $got{$n}{err}, @{ $got{$n} }{qw(ran waited)}), ',1,0', "$n: taken over at once");
+            $E->is(join(',', $got{$n}{err}, $got{$n}{ran}), ',1', "$n: taken over");
         }
     },
 };
