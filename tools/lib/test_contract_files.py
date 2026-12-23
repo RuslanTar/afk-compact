@@ -1479,7 +1479,7 @@ class Planted(unittest.TestCase):
         self.put(doc)
         self.fails(r"(?m)^STALE SRC read read\.test_stage: plugin/helper/lib/testgate\.pm:42 does not hold ",
                    r"(?m)^STALE SRC read read\.statusline_settings also 2: plugin/helper/lib/statusline\.pm:36 does not hold ",
-                   r"(?m)^STALE SRC read read\.claude_bin: plugin/helper/cmd/smoke\.pl:103 does not hold ")
+                   r"(?m)^STALE SRC read read\.claude_bin: plugin/helper/cmd/smoke\.pl:104 does not hold ")
 
     def test_reader_line_moved(self):
         edit(self.d, "plugin/helper/lib/scope.pm", "package scope;\n", "package scope;\n# planted\n")

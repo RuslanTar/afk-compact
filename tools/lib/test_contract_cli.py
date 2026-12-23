@@ -107,17 +107,18 @@ class Branch(unittest.TestCase):
                 self.assertTrue(code in hit or x.get("untested") or x.get("tested_in"), (name, code))
 
     def test_smoke_lines_admit_the_c8_info_line(self):
-        """smoke's check lines admit the `info c8` line smoke.pl:182 prints for a common word whose count
-        changed (AT-M3-14c), and nothing else of that shape."""
+        """smoke's check lines admit the `info c8` line smoke.pl:183 prints for a changed count that fails
+        nothing (a common word's, or a rare string's still there: AT-M3-14c), and nothing else of that shape."""
         with open(os.path.join(REPO, CC.CONTRACT), encoding="utf-8") as f:
             doc = json.load(f)
         pat = re.compile(doc["subcommands"]["smoke"]["replies"][0]["pattern"])
         for line in ("ok c8 (12 rare strings)", "FAIL c9 (changed: Hooks)", "skip c8 (skipped by flag)",
-                     "info c8 \"session\" 14 -> 15 (a common word: information only)"):
+                     "info c8 \"session\" 14 -> 15 (a common word: information only)",
+                     "info c8 \"CLAUDE_CODE_EXECPATH\" 5 -> 1 (still there: information only)"):
             self.assertRegex(line, pat)
         for line in ("info c8 session 14 -> 15 (a common word: information only)",
                      "info c9 \"session\" 14 -> 15 (a common word: information only)",
-                     "info c8 \"session\" 14 -> 15", "note c8 (12 rare strings)"):
+                     "info c8 \"session\" 14 -> 15", "info c8 \"session\" 14 -> 15 (gone: information only)", "note c8 (12 rare strings)"):
             self.assertNotRegex(line, pat)
 
 
@@ -1925,16 +1926,16 @@ class AfterLinesOwnReply(unittest.TestCase):
             r = d["subcommands"]["smoke"]["replies"][0]
             r["pattern"] = "^(?:(ok|FAIL|skip) \\S+( \\(.*\\))?)$"
         self.contract(drop_alt)
-        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:182 prints 'info c8 ")
+        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:183 prints 'info c8 ")
         self.fresh()
         self.contract(lambda d: d["subcommands"]["smoke"]["replies"][0].update(
             pattern=d["subcommands"]["smoke"]["replies"][0]["pattern"].replace("a common word", "a rare word")))
-        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:182 prints ")
+        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:183 prints ")
         self.fresh()
         # the info line's push site is required: a reply that does not cite it is told to
-        self.contract(lambda d: d["subcommands"]["smoke"]["replies"][0]["sites"].remove(self.SMOKE + ":182"))
-        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:275 prints the array @lines \(pushed at "
-                   r"plugin/helper/cmd/smoke\.pl:182, not cited\)")
+        self.contract(lambda d: d["subcommands"]["smoke"]["replies"][0]["sites"].remove(self.SMOKE + ":183"))
+        self.fails(r"^REPLY smoke reply #1: plugin/helper/cmd/smoke\.pl:292 prints the array @lines \(pushed at "
+                   r"plugin/helper/cmd/smoke\.pl:183, not cited\)")
 
     def test_empty_values_are_taken(self):
         """prune shows an empty --protect entry and an empty --plan as they are: the patterns take
