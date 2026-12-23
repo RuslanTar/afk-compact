@@ -119,24 +119,30 @@ jobs:
       - name: Unit tests (the hooks module under Claude Code's own module rules)
         run: claude plugin test plugin
 
+  # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
+  # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
+  # Shard 1 also runs the watcher and launcher cases.
   helper:
-    name: helper, watcher and launcher cases (${{ matrix.os }})
+    name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The cases write under TMPDIR. A job-level env cannot read the runner context, so set it here.
       - name: Point TMPDIR at the runner's temp folder
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
-        run: perl tests/helper/run.pl tests/helper/cases
+        run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
       - name: Watcher cases
+        if: matrix.shard == 1
         run: /usr/bin/perl tests/helper/cases/watch/_driver/run-watch.pl
       - name: Restart launcher cases (every POSIX shell found on the runner)
+        if: matrix.shard == 1
         run: sh tests/launcher/run.sh --quick
 
   # Linux launcher cases in Docker (debian with dash and bash, alpine with busybox ash and zsh).
