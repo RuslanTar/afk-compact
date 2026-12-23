@@ -80,6 +80,7 @@ claude plugin test plugin
 ```
 perl tests/helper/run.pl tests/helper/cases                      # every case, slow
 perl tests/helper/run.pl --filter 'AT-PK|AD-0' tests/helper/cases # cases whose id matches
+perl tests/helper/run.pl --shard 3/10 tests/helper/cases          # every 10th case, from the 3rd
 perl tests/helper/cases/watch/_driver/run-watch.pl                # the watcher cases, about a minute
 ```
 
@@ -171,7 +172,7 @@ After a Claude Code update, `tools/launcher-flags` compares the restart launcher
 - **generated files are current**: the four `--check` commands from [Running the checks](#running-the-checks). If it fails, run `tools/build` and commit what changed; edit `src/docs/<page>.md` or `src/landing.md`, never the page under `docs/`.
 - **text gates**: `tools/gates` over the built output and the community files, including the shape of `CHANGELOG.md`. A pull request from a fork has no access to the names list, so its run uses a placeholder.
 - **validate and unit tests**: `claude plugin validate` and `claude plugin test`, with Claude Code installed from npm and no login.
-- **helper, watcher and launcher cases**: the Perl and shell cases.
+- **helper cases (OS, shard K/10)**: the Perl helper cases, split into 10 shards per OS; shard 1 also runs the watcher and launcher cases. A shard that misses a tracked case, or runs none, fails.
 
 CI does not run `tools/typecheck`, the Docker launcher cases or `tools/check integration`.
 
