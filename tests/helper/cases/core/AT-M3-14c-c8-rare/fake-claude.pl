@@ -7,15 +7,16 @@
 #   common     one more line holding the most frequent string (a common word once rare_max is
 #              below its count)
 #   drop-rare  every occurrence of the least frequent string replaced by x's of the same length
-#   add-rare   one more line holding the least frequent string (a count that rises, as the
-#              experiment's flag did, from 2 in Claude Code 2.1.314 to 4 in 2.1.321)
+#   drop-top   the same for the most frequent string
+#   add-rare   one more line holding the least frequent string (a count that rises)
+#   once       each string on one line, as Claude Code's native-compiled builds hold it
 #   old-arms   the compaction experiment's arm list and arm names as Claude Code 2.1.314 held
 #              them, appended (the baseline recorded on 2.1.325 counts none of them)
 use strict;
 use warnings;
 
 my ($base_file, $out, $mut) = @ARGV;
-die "usage: BASELINE OUT [common|drop-rare|add-rare|old-arms]\n" unless defined $out;
+die "usage: BASELINE OUT [common|drop-rare|drop-top|add-rare|once|old-arms]\n" unless defined $out;
 open(my $bf, '<:raw', $base_file) or die "read $base_file: $!\n";
 my $braw = do { local $/; <$bf> };
 close $bf;
@@ -48,6 +49,14 @@ if ($mut eq 'common') {
 elsif ($mut eq 'drop-rare') {
     my $x = 'x' x length $low;
     $body =~ s/\Q$low\E/$x/g;
+}
+elsif ($mut eq 'drop-top') {
+    my ($top) = sort { $want{$b} <=> $want{$a} || $a cmp $b } keys %want;
+    my $x = 'x' x length $top;
+    $body =~ s/\Q$top\E/$x/g;
+}
+elsif ($mut eq 'once') {
+    $body = join '', map { "# $_\n" } sort keys %want;
 }
 elsif ($mut eq 'add-rare') {
     $body .= "# $low\n";
