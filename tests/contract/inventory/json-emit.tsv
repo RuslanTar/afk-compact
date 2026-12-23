@@ -61,10 +61,10 @@
 #             line `Not compared:` names the other joined replies
 #   code      the source line
 #   decision  empty: the typed-value decision for the site
-# Not joined: hook plugin/helper/cmd/hook.pl:211: unresolved
 # Not compared: hook plugin/helper/cmd/hook.pl:784: a listed key its line lacks is not compared (its other sites plugin/helper/cmd/hook.pl:164 print keys that are not static)
 # Not compared: hook plugin/helper/cmd/hook.pl:757: a listed key its line lacks is not compared (its other sites plugin/helper/cmd/hook.pl:164 print keys that are not static)
 # Not compared: hook plugin/helper/cmd/hook.pl:836: the printed value's keys are not static
+# Not compared: hook plugin/helper/lib/watch/alerts.pm:177: a listed key its line lacks is not compared (its other sites plugin/helper/cmd/hook.pl:211 print keys that are not static)
 # Not compared: begin plugin/helper/lib/skills/begin.pm:328: joined in _fit(), not at the line that prints it
 # Not compared: trial-measure plugin/helper/cmd/trial-measure.pl:30: a listed key its line lacks is not compared (its other sites plugin/helper/cmd/trial-measure.pl:34 print keys that are not static)
 # Not compared: trial-save plugin/helper/cmd/trial-save.pl:117: the printed value's keys are not static
@@ -391,7 +391,7 @@ plugin/helper/lib/watch/alerts.pm:80	S1	raise	code	watch::ctx::row	watch-json (w
 plugin/helper/lib/watch/alerts.pm:87	S1	raise	code	watch::ctx::write_row	watch-json (watch::io::append_row)	-	-	(from $row)	-	-		return undef unless watch::ctx::write_row($ctx, watch::ctx::alerts_log($ctx), $row);
 plugin/helper/lib/watch/alerts.pm:103	S1	close_alert	code	watch::ctx::row	watch-json (watch::io::append_row)	dyn:$CLOSED	dyn	alert_id:flow, rule:flow, reason:flow	-	-		my $row = watch::ctx::row($ctx, $CLOSED, { alert_id => $id, rule => $r->{rule}, reason => $reason }, actor => 'main');
 plugin/helper/lib/watch/alerts.pm:104	S1	close_alert	code	watch::ctx::write_row	watch-json (watch::io::append_row)	-	-	(from $row)	-	-		return 0 unless watch::ctx::write_row($ctx, watch::ctx::alerts_log($ctx), $row);
-plugin/helper/lib/watch/alerts.pm:177	S1	deliver	code	watch::json::encode	watch-json	-	-	systemMessage:flow	-	-		return watch::json::encode({ systemMessage => $msg });
+plugin/helper/lib/watch/alerts.pm:177	S1	deliver	code	watch::json::encode	watch-json	-	-	systemMessage:flow	-	hook (alerts.pm:177, at its line): systemMessage:string		return watch::json::encode({ systemMessage => $msg });
 plugin/helper/lib/watch/cache.pm:153	S5	_read_stream	string	hand	hand	-	-	hand(s, r)	-	-		$C->{new} .= '{"s":"' . $name . '","r":' . $raw . "}\n";
 plugin/helper/lib/watch/cache.pm:185	S1	_read_dir	string,code	hand ; watch::json::encode	hand ; watch-json	- ; -	- ; -	hand(f, r, s) ; (from $f)	-	-		$C->{new} .= '{"f":' . watch::json::encode($f) . ',"r":' . $one . ',"s":"' . $name . "\"}\n";
 plugin/helper/lib/watch/cache.pm:213	S1	save	code	watch::json::encode	watch-json	-	-	(from $st)	-	-		return watch::io::write_atomic("$dir/state.json", watch::json::encode($st) . "\n");

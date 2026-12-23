@@ -807,12 +807,10 @@
           "verbs": ["Stop"],
           "json": {"systemMessage": "string"},
           "note": "`hook Stop`: the watcher's critical notices A-30 and A-31 (watch::alerts::deliver, 0.1.20: alerts.pm:177, taken at hook.pl:199), at most three in one message, each shown once (its delivered/<alert id> marker); never for a scripted session (`claude -p`, the Agent SDK)",
-          "src": "plugin/helper/cmd/hook.pl:211",
-          "anchor": "print STDOUT $out;",
-          "cites": [
-            {"at": "plugin/helper/cmd/hook.pl:199", "has": ["$out = $note if defined $note"]},
-            {"at": "plugin/helper/lib/watch/alerts.pm:177", "has": ["return watch::json::encode({ systemMessage => $msg });"]}
-          ],
+          "src": "plugin/helper/lib/watch/alerts.pm:177",
+          "anchor": "return watch::json::encode({ systemMessage => $msg });",
+          "sites": ["plugin/helper/cmd/hook.pl:211"],
+          "cites": [{"at": "plugin/helper/cmd/hook.pl:199", "has": ["$out = $note if defined $note"]}],
           "vectors": [
             {
               "argv": ["hook", "Stop"],
