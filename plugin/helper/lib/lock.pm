@@ -56,9 +56,9 @@ sub with {
         my $rec = _read_record($fh);
         last unless $rec;
         my $stale;
-        my $native = !$rec->{corrupt} && ($rec->{impl} // '') eq 'native-win';
-        if ($rec->{corrupt}) { $stale = 1 }
-        elsif ($native) { $stale = 0 }    # a Windows pid: cannot check
+        my $native = ($rec->{impl} // '') eq 'native-win';
+        if ($native) { $stale = 0 }    # a Windows pid: cannot check
+        elsif ($rec->{corrupt}) { $stale = 1 }
         elsif (defined $rec->{host} && $rec->{host} ne $me->{host}) { $stale = 0 }    # cannot check another host
         else { $stale = identity::alive_own($rec->{pid}, $rec->{pid_lstart}) ? 0 : 1 }    # a holder's own $$ (MSYS rules)
         if (!$stale && !$native && defined $rec->{pid} && $rec->{pid} == $$) { last }

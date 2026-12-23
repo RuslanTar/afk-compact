@@ -1,6 +1,6 @@
 {
  "id": "WIN-LK-01 (a native Windows helper's lock record is never broken)",
- "note": "lock::with: a record with impl native-win holds a Windows pid, which this perl cannot check (under Git Bash kill 0 reads it as dead), so it is never taken over: the call waits and gives up (pin: REFUSED: pin-locked), the record stays and no lock_stale row is written; control: the same record without impl, its pid ended, is taken over (lock_stale dead). Pid 999999 is above macOS's pid range, as in AT-M5-04; begin's ownership.pin_lock says held for the native-win record, as the pin that refuses does",
+ "note": "lock::with: a record with impl native-win holds a Windows pid, which this perl cannot check (under Git Bash kill 0 reads it as dead), so it is never taken over: the call waits and gives up (pin: REFUSED: pin-locked), the record stays and no lock_stale row is written; control: the same record without impl, its pid ended, is taken over (lock_stale dead). Pid 999999999 is above every pid range (Linux: 4194304), as in PF-9; begin's ownership.pin_lock says held for the native-win record, as the pin that refuses does",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -19,7 +19,7 @@
      "json": {
       "sid": "other",
       "actor": "main",
-      "pid": 999999,
+      "pid": 999999999,
       "pid_lstart": "Wed Oct 21 08:00:00 2026",
       "host": "$HOST",
       "ts": "2026-10-21T14:00:00+03:00",
@@ -43,7 +43,7 @@
       "path": "$ROOT/.sessions/$SID.json.lock",
       "has": [
        "native-win",
-       "999999"
+       "999999999"
       ]
      }
     ],
@@ -74,6 +74,32 @@
    }
   },
   {
+   "name": "a native-win record with no pid: begin still names it held",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "json": {
+      "impl": "native-win",
+      "host": "$HOST"
+     }
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "ownership.pin_lock": "held"
+    }
+   }
+  },
+  {
    "name": "control: the same record without impl is taken over",
    "setup": [
     {
@@ -81,7 +107,7 @@
      "json": {
       "sid": "other",
       "actor": "main",
-      "pid": 999999,
+      "pid": 999999999,
       "pid_lstart": "Wed Oct 21 08:00:00 2026",
       "host": "$HOST",
       "ts": "2026-10-21T14:00:00+03:00"
