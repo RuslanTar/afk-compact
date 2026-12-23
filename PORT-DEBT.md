@@ -1172,3 +1172,4 @@ commit).
 | Commit | Files | Native twin | Test |
 |---|---|---|---|
 | smoke: pass on Claude Code 2.1.333 and later | plugin/helper/cmd/smoke.pl, tests/helper/cases/core/AT-M3-14/case.json, tests/helper/cases/core/AT-M3-14/store-form.pl, tests/helper/cases/core/AT-M3-14c-c8-rare/case.json, tests/helper/cases/core/AT-M3-14c-c8-rare/fake-claude.pl | pending: core (smoke.pl: C8 fails only when a rare string is gone, C9 accepts the later forms in c9.also): the native helper does not have this release change yet; the cases AT-M3-14 and AT-M3-14c-c8-rare bind it | `perl tests/helper/run.pl` (cases AT-M3-14, AT-M3-14c-c8-rare) |
+| Merge main (CI helper shards) into launch-polish | (a merge) | n/a: a merge of the release line; each commit it brings in that touches plugin/helper or tests/helper has a row of its own | the rows of the merged commits |
