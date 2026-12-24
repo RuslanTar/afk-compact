@@ -1,6 +1,6 @@
 //! `usage [--sid <id>] [--stdin]` (plugin/helper/cmd/usage.pl): the shared usage record for the
 //! mod. With --stdin and --sid it first adds the session's own reading, one JSON object; then it
-//! prints every entry that still counts. It always exits 0.
+//! prints every entry that still counts. It exits 0, or 1 when stdout takes nothing (exit.rs).
 //!
 //! It needs no run context, so it writes no preamble row and never hands over to Perl. A usage error
 //! is one stderr line and nothing on stdout; an argument that ends with a newline (PF-2) is one.
@@ -12,7 +12,7 @@ use crate::exit;
 use crate::jsonc::{self, Val};
 use crate::timefmt;
 use std::ffi::OsString;
-use std::io::{Read, Write};
+use std::io::Read;
 
 pub const RUN: Option<crate::Run> = Some(run);
 
@@ -74,6 +74,6 @@ fn run(argv: &[OsString]) -> i32 {
     }
     let all = all.unwrap_or_else(|| usagerec::current(&ctx, now));
     let line = usagerec::report(&ctx, &all, now);
-    let _ = std::io::stdout().lock().write_all(&line);
+    exit::out(&line);
     0
 }

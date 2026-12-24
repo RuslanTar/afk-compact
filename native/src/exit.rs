@@ -46,7 +46,9 @@
 //! writes last, not at its first line. It is written when `OUT_SIZE` bytes are full, at every line on
 //! a terminal, before a child starts or another program takes this process's place (Perl's fork and
 //! exec flush too), and in `exit`, before the clean-ups. A process that a signal (or the hook
-//! watchdog) ends loses what waits, as Perl's.
+//! watchdog) ends loses what waits, as Perl's. What a write could not take is gone; only when that
+//! is the write in `exit` does the call say so, as perl_destruct: `Unable to flush stdout: ...` on
+//! stderr, and 1 in place of 0.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -130,20 +132,24 @@ pub fn out(b: &[u8]) {
     use std::io::IsTerminal;
     let lines = std::io::stdout().is_terminal();
     let mut held = OUT.lock().unwrap_or_else(|e| e.into_inner());
-    hold(&mut held, b, lines, write_out);
+    hold(&mut held, b, lines, |b| write_out(b).is_ok());
 }
 
 /// PerlIOBuf_write: `held` filled to the brim, written, and so on; with `lines` (a terminal) all of
-/// it is written once `b` holds a newline.
-fn hold(held: &mut Vec<u8>, b: &[u8], lines: bool, mut write: impl FnMut(&[u8])) {
+/// it is written once `b` holds a newline. A failed write ends it: that part is gone and so is the
+/// rest of `b`.
+fn hold(held: &mut Vec<u8>, b: &[u8], lines: bool, mut write: impl FnMut(&[u8]) -> bool) {
     let mut rest = b;
     while !rest.is_empty() {
         let (now, more) = rest.split_at(rest.len().min(OUT_SIZE - held.len()));
         held.extend_from_slice(now);
         rest = more;
         if held.len() == OUT_SIZE {
-            write(held);
+            let wrote = write(held);
             held.clear();
+            if !wrote {
+                return;
+            }
         }
     }
     if lines && b.contains(&b'\n') {
@@ -152,27 +158,39 @@ fn hold(held: &mut Vec<u8>, b: &[u8], lines: bool, mut write: impl FnMut(&[u8]))
     }
 }
 
+/// Writes what waits, before a child or another program starts. A failure is not told, as in Perl.
+pub fn flush_out() {
+    let _ = flush();
+}
+
 /// Writes what waits. Nothing once an exit has begun: that exit decides (a caught signal writes
 /// nothing). Not waited for when another thread writes just now.
-pub fn flush_out() {
+fn flush() -> std::io::Result<()> {
     if EXITING.load(Ordering::SeqCst) {
-        return;
+        return Ok(());
     }
     let held = match OUT.try_lock() {
         Ok(mut held) => std::mem::take(&mut *held),
         Err(std::sync::TryLockError::Poisoned(e)) => std::mem::take(&mut *e.into_inner()),
-        Err(std::sync::TryLockError::WouldBlock) => return,
+        Err(std::sync::TryLockError::WouldBlock) => return Ok(()),
     };
-    write_out(&held);
+    write_out(&held)
 }
 
-fn write_out(b: &[u8]) {
+fn write_out(b: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    if !b.is_empty() {
-        let mut o = std::io::stdout().lock();
-        let _ = o.write_all(b);
-        let _ = o.flush();
+    if b.is_empty() {
+        return Ok(());
     }
+    let mut o = std::io::stdout().lock();
+    // std takes a write to a descriptor not open for writing (EBADF) as done; a File tells it
+    #[cfg(unix)]
+    if let Ok(fd) = std::os::fd::AsFd::as_fd(&o).try_clone_to_owned() {
+        let _ = o.flush();
+        return std::fs::File::from(fd).write_all(b);
+    }
+    o.write_all(b)?;
+    o.flush()
 }
 
 // ----------------------------------------------------------------------- the spawn guard
@@ -479,7 +497,14 @@ enum End {
 /// `CLEANUP_GRACE`), then exit with `code` (0 in hook mode). See the module text for a second caller.
 pub fn exit(code: i32) -> ! {
     // before the clean-ups' budget starts: a slow reader gets all of it
-    flush_out();
+    let code = match flush() {
+        Ok(()) => code,
+        Err(e) => {
+            let why = crate::plat::fs::os_reason(&e);
+            err_line(&format!("Unable to flush stdout: {why}"));
+            if code == 0 { 1 } else { code }
+        }
+    };
     leave(code, End::Exit, CLEANUP_GRACE, Caller::Other)
 }
 
@@ -617,7 +642,10 @@ mod tests {
         let held = |prints: &[&[u8]], lines: bool| {
             let (mut held, mut wrote) = (Vec::new(), Vec::new());
             for p in prints {
-                hold(&mut held, p, lines, |b| wrote.push(b.len()));
+                hold(&mut held, p, lines, |b| {
+                    wrote.push(b.len());
+                    true
+                });
             }
             (wrote, held.len())
         };
@@ -627,6 +655,10 @@ mod tests {
         assert_eq!(held(&[&x, &x], false), (vec![8192], 1808));
         assert_eq!(held(&[&x, &y], false), (vec![8192, 8192, 8192], 424));
         assert_eq!(held(&[&y[..8192]], false), (vec![8192], 0));
+        // a write that fails takes the rest of its text along
+        let mut left = x.clone();
+        hold(&mut left, &y, false, |_| false);
+        assert!(left.is_empty());
     }
 
     #[test]

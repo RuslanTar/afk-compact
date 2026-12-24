@@ -22,6 +22,14 @@ fn bin() -> String {
     over.unwrap_or_else(|| env!("CARGO_BIN_EXE_store").to_string())
 }
 
+/// The repo folder above native/, read at run time, as in the other test files.
+fn repo() -> std::path::PathBuf {
+    #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
+    let dir = std::env::var_os("CARGO_MANIFEST_DIR");
+    let dir = dir.unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into());
+    std::path::PathBuf::from(dir).join("..")
+}
+
 struct Out {
     status: ExitStatus,
     stdout: String,
@@ -478,6 +486,83 @@ fn a_commands_stdout_waits_as_perls_does() {
         ("a\nlauncher\n", Some(0))
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A stdout that takes no byte (open for reading alone; a full device where there is one): the write
+/// at the exit is told, with 1 in place of 0; one before a child starts is not.
+#[test]
+fn a_stdout_that_takes_nothing_ends_as_in_perl() {
+    let end = |mut c: Command, full: bool| {
+        let to = if full {
+            std::fs::File::options().write(true).open("/dev/full")
+        } else {
+            std::fs::File::open("/dev/null")
+        };
+        let o = c.stdin(Stdio::null()).stdout(to.unwrap()).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        (o.status.code(), err)
+    };
+    let big = "x".repeat(5000);
+    let twice = format!("say={big},say={big},exit=0");
+    let kinds = [false, true];
+    let kinds = &kinds[..1 + usize::from(std::path::Path::new("/dev/full").exists())];
+    for &full in kinds {
+        let told = if full {
+            "Unable to flush stdout: No space left on device\n"
+        } else {
+            "Unable to flush stdout: Bad file descriptor\n"
+        };
+        for (does, perl, code, err) in [
+            ("exit=0", "exit 0", 0, ""),
+            ("say=a,exit=0", "print qq(a\n); exit 0", 1, told),
+            ("say=a,exit=3", "print qq(a\n); exit 3", 3, told),
+            (
+                "say=a,child=0,exit=0",
+                "print qq(a\n); system 'true'; exit 0",
+                0,
+                "",
+            ),
+            (
+                "say=a,child=0,say=b,exit=0",
+                "print qq(a\n); system 'true'; print qq(b\n); exit 0",
+                1,
+                told,
+            ),
+            (
+                twice.as_str(),
+                "print 'x' x 5000, qq(\n) for 1, 2; exit 0",
+                0,
+                "",
+            ),
+        ] {
+            let mut p = Command::new("perl");
+            p.args(["-e", perl]).env("LC_ALL", "C");
+            let want = (Some(code), err.to_string());
+            assert_eq!(end(p, full), want, "perl: {does:.60}");
+            let c = cmd(&["status"], true, Some(does));
+            assert_eq!(end(c, full), want, "native: {does:.60}");
+        }
+
+        // a whole command, whose file is written first
+        let plugin = repo().join("plugin");
+        let side = |native: bool| {
+            let home = common::fresh_dir("guard-usage");
+            let mut c = if native {
+                cmd(&["usage"], false, None)
+            } else {
+                let mut c = Command::new("perl");
+                c.arg(plugin.join("helper/main.pl")).arg("usage");
+                c.env_clear().env("PATH", "/usr/bin:/bin");
+                c
+            };
+            c.env("STORE_PLUGIN_ROOT", &plugin).env("HOME", &home);
+            let r = end(c, full);
+            let _ = std::fs::remove_dir_all(&home);
+            r
+        };
+        assert_eq!(side(false), (Some(1), told.to_string()), "perl: usage");
+        assert_eq!(side(true), side(false), "native: usage");
+    }
 }
 
 #[test]

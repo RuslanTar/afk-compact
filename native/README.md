@@ -502,11 +502,16 @@ output path is never confirmed and such a job asks before a relaunch.
   a line at a time on a terminal, written before a child starts, before a hand-over and at the exit,
   ahead of the clean-ups. So a pipe nobody reads any more ends the call after its last file is
   written, not at its first line (tests/cmd_smoke.rs, `a_closed_stdout_leaves_the_same_files`).
+  Where the write at the exit fails (a full disk), `Unable to flush stdout: <reason>` stands on
+  stderr and exit 0 becomes 1; an earlier write that fails is not told (tests/guard.rs,
+  `a_stdout_that_takes_nothing_ends_as_in_perl`). Accepted: a call started with no stdout at all
+  (`>&-`) has /dev/null there, by Rust's own start, and one whose parent ignores SIGPIPE has it at
+  its default (above), so neither gives that line; Perl gives it in both.
   Accepted: where Perl runs `ps` or `lsof` between a line and a file (macOS, the first row of a
   `smoke` whose Claude Code process has no classic-alive record), its fork writes the line first and
   a closed pipe ends it before that row; here nothing is started and the row is written. A command
-  that comes later and prints before it matches a user's pattern (Perl forks there) or without
-  `args::out` must keep this order itself.
+  that comes later and prints before it matches a user's pattern (Perl forks there) must keep this
+  order itself, and prints with `args::out` or `exit::out` only.
 - **Windows** (built, not run): hook mode's stderr goes to NUL (SetStdHandle), the console
   events give W-PROC-4's codes (SetConsoleCtrlHandler; "Windows parts that need a pin first"
   above), and proc::run starts each child in a console process group of its own
