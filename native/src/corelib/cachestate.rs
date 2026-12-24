@@ -453,10 +453,13 @@ fn stop(kw: &mut Option<Val>, r: &Val, t: f64, gs: f64, same: bool) {
     *kw = Some(k);
 }
 
-/// Perl's `int`.
+/// Perl's `int`: an integer wherever one holds the value.
 pub(super) fn whole(n: Num) -> Num {
+    const IV_END: f64 = 9_223_372_036_854_775_808.0;
     match n {
-        Num::Nv(f) => jsonc::nv_add_zero(f.trunc()),
+        Num::Nv(f) if f > -IV_END && f < IV_END => Num::Iv(f as i64),
+        Num::Nv(f) if (IV_END..2.0 * IV_END).contains(&f) => Num::Uv(f as u64),
+        Num::Nv(f) => Num::Nv(f.trunc()),
         n => n,
     }
 }
@@ -490,6 +493,25 @@ mod tests {
         ] {
             assert_eq!(d(json, false).as_deref(), plain, "{json}");
             assert_eq!(d(json, true).as_deref(), exp, "{json} exp");
+        }
+    }
+
+    #[test]
+    fn a_whole_number_is_an_integer_as_far_as_one_goes() {
+        let w = |f: f64| jsonc::fmt_num(whole(Num::Nv(f)));
+        for (f, want) in [
+            (0.9, "0"),
+            (-0.9, "0"),
+            (-1.5, "-1"),
+            (1e16, "10000000000000000"),
+            (-1e16, "-10000000000000000"),
+            (9.3e18, "9300000000000000000"),
+            (1.5e19, "15000000000000000000"),
+            (1.9e19, "1.9e+19"),
+            (-9.3e18, "-9.3e+18"),
+            (f64::INFINITY, "Inf"),
+        ] {
+            assert_eq!(w(f), want);
         }
     }
 
