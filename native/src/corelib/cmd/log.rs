@@ -104,7 +104,8 @@ fn restamp(row: &[u8], j: &Val) -> Vec<u8> {
     let new = ts.as_deref().and_then(|ts| {
         let (base, ms, off) = stamp(ts)?;
         let iso = timefmt::iso(timefmt::parse_iso(&format!("{base}{off}"))?, false);
-        let (base, off) = iso.split_at_checked(19)?;
+        // cut at the 19th character as Perl cuts it, with a shorter year too
+        let (base, off) = iso.split_at_checked(19.min(iso.len()))?;
         Some(format!("{base}{ms}{off}"))
     });
     let (Some(ts), Some(new)) = (ts, new) else {

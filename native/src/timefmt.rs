@@ -24,8 +24,9 @@
 //!   offset there; copying Perl cannot be exact (glibc's pick depends on earlier calls, and
 //!   musl's mktime picks differently). tests/timefmt.rs checks these instants against `date`.
 //!
-//! Year formatting is `{:04}` (macOS's `%Y`; glibc does not pad years below 1000). Nothing in
-//! the helper writes such years.
+//! The year is `%Y` of the C library Perl uses (`year`): macOS's has 4 digits, glibc's no zeros
+//! before a year below 1000 (the shipped musl binary writes glibc's). `log` writes such a year
+//! when a row's own time has one.
 //!
 //! Linux: the shipped binary links musl statically, while Perl uses the system's glibc. They
 //! agree on every format above for the zones tests/timefmt.rs runs, except for the %z case
@@ -255,10 +256,24 @@ fn int_epoch(epoch: f64) -> i64 {
     epoch.trunc() as i64
 }
 
+/// strftime's `%Y` (the module text).
+fn year(t: &Tm) -> String {
+    if cfg!(target_os = "linux") {
+        t.year.to_string()
+    } else {
+        format!("{:04}", t.year)
+    }
+}
+
 fn ymd_hms(t: &Tm, date_sep: char, mid: char, time_sep: char) -> String {
     format!(
-        "{:04}{date_sep}{:02}{date_sep}{:02}{mid}{:02}{time_sep}{:02}{time_sep}{:02}",
-        t.year, t.mon, t.mday, t.hour, t.min, t.sec
+        "{}{date_sep}{:02}{date_sep}{:02}{mid}{:02}{time_sep}{:02}{time_sep}{:02}",
+        year(t),
+        t.mon,
+        t.mday,
+        t.hour,
+        t.min,
+        t.sec
     )
 }
 
@@ -287,15 +302,20 @@ pub fn file_stamp(epoch: f64) -> String {
 pub fn stamp(epoch: f64) -> String {
     let t = local_or_utc(int_epoch(epoch));
     format!(
-        "{:04}-{:02}-{:02} {:02}:{:02} {}",
-        t.year, t.mon, t.mday, t.hour, t.min, t.z
+        "{}-{:02}-{:02} {:02}:{:02} {}",
+        year(&t),
+        t.mon,
+        t.mday,
+        t.hour,
+        t.min,
+        t.z
     )
 }
 
 /// util::day: `2026-10-21`.
 pub fn day(epoch: f64) -> String {
     let t = local_or_utc(int_epoch(epoch));
-    format!("{:04}-{:02}-{:02}", t.year, t.mon, t.mday)
+    format!("{}-{:02}-{:02}", year(&t), t.mon, t.mday)
 }
 
 /// util::hhmm: `14:05`.
@@ -1099,6 +1119,38 @@ mod tests {
         ] {
             assert_eq!(parse_iso(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn another_scripts_digits_end_a_fields_number() {
+        let any = |s: &str| parse_iso_by(s, &|c| c.is_numeric());
+        let t = 1_767_225_600.0; // 2026-01-01T00:00:00Z
+        for (s, want) in [
+            ("2026-01-01T00:00:0\u{661}Z", Some(t)),
+            ("2026-01-01T00:00:1\u{661}Z", Some(t + 1.0)),
+            ("2026-01-01T00:00:\u{661}5Z", Some(t)),
+            ("2026-01-01T00:00:00.5\u{661}Z", Some(t + 0.5)),
+            ("2026-01-01T00:00:00.\u{661}Z", Some(t)),
+            ("2026-01-01T00:00:00+0\u{663}:30", Some(t - 1800.0)),
+            ("2026-01-01T00:00:0xZ", None),
+        ] {
+            assert_eq!(any(s), want, "{s}");
+            assert_eq!(parse_iso(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn a_year_below_1000_is_the_c_librarys() {
+        let t = utc(-30_627_460_800); // 999-06-15T12:00:00Z
+        assert_eq!((t.year, t.mon, t.mday), (999, 6, 15));
+        let y = if cfg!(target_os = "linux") {
+            "999"
+        } else {
+            "0999"
+        };
+        assert_eq!(ymd_hms(&t, '-', 'T', ':'), format!("{y}-06-15T12:00:00"));
+        assert_eq!(day(-30_627_460_800.0), format!("{y}-06-15"));
+        assert!(stamp(-30_627_460_800.0).starts_with(&format!("{y}-06-15 ")));
     }
 
     #[test]
