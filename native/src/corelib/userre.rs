@@ -84,7 +84,22 @@ pub type Values = Vec<Option<usize>>;
 
 /// What runs for each pattern, on the worker thread: Perl's `job` closure over the text. It hands
 /// the deadline to every match (`captures_by`, `all_by`).
-pub type Job = fn(&Rx, &Hay, Instant) -> Result<Values, RxErr>;
+pub type Job = fn(&Rx, &Hay, Instant) -> Result<Values, Fail>;
+
+/// Why a job has no numbers.
+pub enum Fail {
+    /// The engine gave up, or the deadline passed.
+    Engine(RxErr),
+    /// Perl's loop never ends here: the pattern is stopped at its limit, as Perl stops it, without
+    /// the wait.
+    Endless,
+}
+
+impl From<RxErr> for Fail {
+    fn from(e: RxErr) -> Fail {
+        Fail::Engine(e)
+    }
+}
 
 /// A pattern of the user's that Perl takes.
 #[derive(Clone)]
@@ -532,7 +547,7 @@ impl UserRe {
 }
 
 /// `capture`'s job: the ends of the match and of group 1; nothing when there is no match.
-fn capture_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, RxErr> {
+fn capture_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, Fail> {
     let Some(g) = rx.captures_by(hay, 0, Some(by))? else {
         return Ok(Vec::new());
     };
@@ -640,6 +655,8 @@ enum Msg {
     Failed {
         deadline: bool,
     },
+    /// The pattern would run until its limit.
+    Endless,
 }
 
 /// The worker: tells when it starts, then each pattern's numbers. It ends when nobody listens.
@@ -652,11 +669,12 @@ fn work(res: &[Arc<Rx>], job: Job, text: &PStr, limit: f64, tx: &Sender<Msg>) {
         let by = Instant::now() + Duration::from_secs_f64(limit + GRACE_S);
         let m = match job(rx, &hay, by) {
             Ok(v) => Msg::Got(v),
-            Err(_) => Msg::Failed {
+            Err(Fail::Endless) => Msg::Endless,
+            Err(Fail::Engine(_)) => Msg::Failed {
                 deadline: Instant::now() >= by,
             },
         };
-        let failed = matches!(m, Msg::Failed { .. });
+        let failed = matches!(m, Msg::Failed { .. } | Msg::Endless);
         if tx.send(m).is_err() || failed {
             return;
         }
@@ -706,6 +724,8 @@ impl Children for Threads {
         let mut ready: Option<(sys::Clock, f64)> = None;
         let mut since = 0.0;
         let mut cpu_at = 0.0;
+        // when a pattern that has no end meets its stop
+        let mut endless = None;
         let why = loop {
             let (mut end, mut what) = match ready {
                 None => (self.start, Why::Load),
@@ -740,6 +760,10 @@ impl Children for Threads {
                         true => Why::Timeout,
                     });
                 }
+                Ok(Msg::Endless) => {
+                    endless = Some(end);
+                    break Some(what);
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break Some(Why::Error),
             }
@@ -753,8 +777,13 @@ impl Children for Threads {
                 stop: None,
             };
         };
-        let t = el();
-        let cpu = ready.map_or(0.0, |r| sys::cpu(&thread, r.0) - cpu_at);
+        // one with no end counts as run up to its stop, busy all the time
+        let t = endless.unwrap_or_else(&el);
+        let cpu = match (endless, ready) {
+            (Some(end), _) => end - since,
+            (None, Some(r)) => sys::cpu(&thread, r.0) - cpu_at,
+            (None, None) => 0.0,
+        };
         Child {
             got,
             cost: t - ready.map_or(t, |r| r.1).min(FREE_S),

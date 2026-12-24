@@ -611,19 +611,19 @@ fn a_pattern_only_perl_takes_is_unsupported() {
 }
 
 /// A job that waits for its deadline without using the CPU.
-fn idle(_: &Rx, _: &Hay, by: Instant) -> Result<Values, RxErr> {
+fn idle(_: &Rx, _: &Hay, by: Instant) -> Result<Values, Fail> {
     while Instant::now() < by {
         std::thread::sleep(Duration::from_millis(5));
     }
-    Err(RxErr::Limit("idle".into()))
+    Err(RxErr::Limit("idle".into()).into())
 }
 
-fn answers(_: &Rx, _: &Hay, _: Instant) -> Result<Values, RxErr> {
+fn answers(_: &Rx, _: &Hay, _: Instant) -> Result<Values, Fail> {
     Ok(vec![Some(7)])
 }
 
-fn gives_up(_: &Rx, _: &Hay, _: Instant) -> Result<Values, RxErr> {
-    Err(RxErr::Limit("the stack is full".into()))
+fn gives_up(_: &Rx, _: &Hay, _: Instant) -> Result<Values, Fail> {
+    Err(RxErr::Limit("the stack is full".into()).into())
 }
 
 fn run_job(u: &mut UserRe, ses: &mut dyn Session, job: Job, tag: &str) -> Arc<Answer> {

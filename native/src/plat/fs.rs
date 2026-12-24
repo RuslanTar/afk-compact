@@ -349,7 +349,8 @@ fn win_owner_is_token_user(p: &std::path::Path) -> Option<bool> {
 /// util::mkdir_p: the folder and its missing parents, each made with mode 0700 (unix), walked
 /// as Perl walks them (parent first, by `dirname`). Err `mkdir <dir>: <reason>` for the first
 /// component that could not be made, as Perl dies: `<reason>` is the OS's error text alone
-/// (Perl's `$!`), without Rust's ` (os error N)`.
+/// (Perl's `$!`), without Rust's ` (os error N)`; it is what the look for a folder after the
+/// failed mkdir met (no such file, when the parent takes no new entry), else mkdir's own.
 pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
     if path(dir).is_dir() {
         return Ok(());
@@ -369,12 +370,19 @@ pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
     let b = std::fs::DirBuilder::new();
     match b.create(path(dir)) {
         Ok(()) => Ok(()),
-        Err(_) if path(dir).is_dir() => Ok(()),
-        Err(e) => Err(format!(
-            "mkdir {}: {}",
-            String::from_utf8_lossy(dir),
-            os_reason(&e)
-        )),
+        Err(e) => {
+            // Perl's `-d` after the failed mkdir sets `$!` anew when there is nothing to look at
+            let e = match std::fs::metadata(path(dir)) {
+                Ok(m) if m.is_dir() => return Ok(()),
+                Ok(_) => e,
+                Err(gone) => gone,
+            };
+            Err(format!(
+                "mkdir {}: {}",
+                String::from_utf8_lossy(dir),
+                os_reason(&e)
+            ))
+        }
     }
 }
 

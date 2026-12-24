@@ -10,20 +10,24 @@
 
 use super::rc::RunCtx;
 use super::settings_rules::{Extra, ExtraClass, ExtraRule};
-use super::userre::{Call, Entry, Pattern, Session, UserRe, Values};
+use super::userre::{Call, Entry, Fail, Pattern, Session, UserRe, Values};
 use crate::jsonc::PStr;
-use crate::rx::{Hay, Rx, RxErr};
+use crate::rx::{Hay, Rx};
 use crate::secrets::{self, Hit, UserHits, UserSpans};
 use std::sync::Arc;
 use std::time::Instant;
 
 /// secrets.pm's job: how many matches, then the ends of their spans, those that touch as one.
-/// An empty match is none.
-fn spans_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, RxErr> {
+/// An empty match is none; one at the text's end (`a*`, `$`) keeps Perl's loop there for good
+/// (`pos` cannot go past the end), so such a rule is stopped at its limit on that text: withheld.
+fn spans_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, Fail> {
     let mut n = 0;
     let mut spans: Vec<(usize, usize)> = Vec::new();
     for g in rx.all_by(hay, Some(by))? {
         let Some((s, e)) = g[0].filter(|(s, e)| s < e) else {
+            if g[0].is_some_and(|(s, _)| s >= hay.size()) {
+                return Err(Fail::Endless);
+            }
             continue;
         };
         n += 1;

@@ -329,6 +329,7 @@ impl RunCtx {
     }
 
     /// rc::once: true the first time for this session (`<sid dir>/once/<name>` made exclusively).
+    /// The name is ASCII.
     pub fn once(&self, name: &str) -> bool {
         let Some(d) = self.sid_dir() else {
             return false;

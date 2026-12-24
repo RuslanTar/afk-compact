@@ -543,6 +543,11 @@ impl<'a> Hay<'a> {
         }
     }
 
+    /// The bytes of the string's buffer.
+    pub fn size(&self) -> usize {
+        self.s.b.len()
+    }
+
     fn prep(&self) -> &Prep {
         self.prep.get_or_init(|| prepare(self.s))
     }
