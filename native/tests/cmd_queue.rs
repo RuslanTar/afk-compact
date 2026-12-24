@@ -1534,7 +1534,8 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
     let perls = |b: &Bench| b.with_q(&[("secret_extra_rules", r#""HARD:a\\Kb""#)]);
     let filed = |b: &Bench| put(&b.dir.join("w/draft.json"), open("From a file?"));
     let from = add("").says(QUEUED, 0).more(&[b"--file", b"draft.json"]);
-    let cases: [(&str, Call, &dyn Fn(&Bench)); 6] = [
+    type Case<'a> = (&'a str, Call, &'a dyn Fn(&Bench));
+    let cases: [Case; 6] = [
         ("NOT QUEUED (invalid): usage", call(&["queue-add"]), &none),
         ("NOT QUEUED (off)", add(""), &off),
         ("QUEUED p/01", from, &filed),

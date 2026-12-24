@@ -649,7 +649,9 @@ fn an_argument_that_ends_with_a_newline_is_refused() {
 
 #[test]
 fn batches_match_perl() {
-    let w = World::new("batch");
+    // a row nested past 100 levels is valid, and Perl says this of its own reader
+    let w = World::new("batch")
+        .warns(&["Deep recursion on subroutine \"jsonc::_value\" at lib/jsonc.pm"]);
     let std = |name: &str, stdin: Vec<u8>| scenario(name, vec![w.log(&["--stdin"], stdin)]);
     let pad = |n: usize| [b"{\"a\":\"", &vec![b'x'; n - 8][..], b"\"}"].concat();
     let mut all = vec![
