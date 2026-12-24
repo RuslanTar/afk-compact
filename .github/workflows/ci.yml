@@ -133,6 +133,10 @@ jobs:
   # gates over native/, cargo fmt, clippy for the host and the five other shipped targets (both
   # Windows ones among them), cargo test --locked, the no-network gate, the release build's
   # test-stage gate and the vectors. The toolchain is the one native/rust-toolchain.toml pins.
+  # cargo test compares the crate with the `perl` on PATH, and the crate copies Perl 5.34. Perl 5.38
+  # and later answer a few patterns otherwise (repeat counts past 65,534; a group left from an
+  # earlier round of a repeat). So: Ubuntu 22.04, whose perl is 5.34, not latest; and /usr/bin
+  # first on PATH, for macOS's own 5.34 instead of the runner's Homebrew one.
   native:
     name: native helper (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -140,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-22.04, macos-latest]
     defaults:
       run:
         # the text gates need a folder name and an account name found nowhere in the text (job gates)
@@ -161,6 +165,8 @@ jobs:
           names="$RUNNER_TEMP/names.txt"
           [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
           printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
+          export PATH="/usr/bin:$PATH"
+          perl -e 'print "perl $^V\n"; exit($] < 5.036 ? 0 : 1)' || { echo "::error::the native tests need a Perl 5.34"; exit 1; }
           tools/check native --names "$names"
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
