@@ -15,10 +15,14 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS; native-release and native-release-ubuntu: the same plus tools/release's builds"
+        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS; native-release and native-release-ubuntu: the same plus tools/release's builds; native-suite-ubuntu: native-ubuntu's plus the whole case suite in Perl, mixed and native mode"
         type: choice
-        options: [all, native, native-ubuntu, native-release, native-release-ubuntu]
+        options: [all, native, native-ubuntu, native-release, native-release-ubuntu, native-suite-ubuntu]
         default: all
+      cases:
+        description: "native-suite-ubuntu only: a regular expression; only the cases whose id it matches run, in one shard per mode"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -253,6 +257,96 @@ jobs:
             echo "::group::$f"; cat "$RUNNER_TEMP/release/$f"; echo "::endgroup::"
           done
           exit $rc
+
+  # The whole case suite in run.pl's three modes, over a release build of the native helper: the exit
+  # check of a slice of the port. By hand only (only=native-suite-ubuntu). Ubuntu 22.04, as job native
+  # says. Job suite-compare prints each case that mixed or native answers otherwise than perl.
+  suite-build:
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-suite') }}
+    name: suite's native helper
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain (outside the checkout)
+        run: sh tools/install-rust-toolchain
+      - name: tools/native-build
+        run: tools/native-build --host --out "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-native-helper
+          path: ${{ runner.temp }}/dist/store-linux-amd64
+          if-no-files-found: error
+          retention-days: 7
+      - name: The mod's recorded replies, answered by the native helper
+        run: tools/helper-replies-gen --check --native-bin "$RUNNER_TEMP/dist/store-linux-amd64"
+
+  suite:
+    needs: suite-build
+    if: ${{ !cancelled() && needs.suite-build.result != 'skipped' }}
+    name: case suite (${{ matrix.mode }}, shard ${{ matrix.shard }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [perl, mixed]
+        shard: ${{ fromJSON(inputs.cases != '' && '["1/1"]' || '["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]') }}
+        include:
+          - mode: native
+            shard: 1/1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: suite-native-helper
+          path: ${{ runner.temp }}/native
+      # No TMPDIR: as in job port. A failed case then runs again alone, for the reader only: a failure
+      # that load caused passes there, and still fails the job.
+      - name: tests/helper/run.pl --mode ${{ matrix.mode }}
+        env:
+          MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.shard }}
+          CASES: ${{ inputs.cases }}
+        run: |
+          export PATH="/usr/bin:$PATH"
+          mkdir "$RUNNER_TEMP/suite"
+          log="$RUNNER_TEMP/suite/$MODE-${SHARD%/*}of${SHARD#*/}"
+          set -- --mode "$MODE"
+          if [ "$MODE" != perl ]; then
+            chmod +x "$RUNNER_TEMP/native/store-linux-amd64"
+            set -- "$@" --native-bin "$RUNNER_TEMP/native/store-linux-amd64"
+          fi
+          rc=0
+          perl tests/helper/run.pl "$@" --shard "$SHARD" ${CASES:+--filter "$CASES"} tests/helper/cases > "$log.log" 2>&1 || rc=$?
+          grep -v '^ok ' "$log.log" || true
+          for id in $(sed -n 's/^# failed: //p' "$log.log" | tr ' ' '\n' | head -n 40); do
+            echo "::group::alone: $id"
+            re=$(printf '%s' "$id" | sed 's/[^A-Za-z0-9_-]/\\&/g')
+            perl tests/helper/run.pl "$@" --filter "^$re\$" tests/helper/cases 2>&1 | tee -a "$log.alone.log" || true
+            echo "::endgroup::"
+          done
+          exit $rc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: suite-log-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/suite
+          retention-days: 14
+
+  suite-compare:
+    needs: suite
+    if: ${{ !cancelled() && needs.suite.result != 'skipped' }}
+    name: case suite, the modes compared
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: suite-log-*
+          path: ${{ runner.temp }}/logs
+      - run: python3 -B tools/lib/suite_modes.py "$RUNNER_TEMP/logs"
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
