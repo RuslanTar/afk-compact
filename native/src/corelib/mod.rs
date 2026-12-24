@@ -8,8 +8,13 @@ pub mod settings;
 // GEN by tools/build, which does not run rustfmt
 #[rustfmt::skip]
 pub mod settings_table;
+pub mod testcall;
+pub mod util;
 
-/// This module's `__test` builtins (testcmd.rs); none yet.
+/// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[]
+    &[crate::testkit::Builtin {
+        name: "corelib",
+        run: testcall::call,
+    }]
 }

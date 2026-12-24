@@ -109,6 +109,7 @@ pub const PORTED: &[&str] = &[
     "w_path_3",
     "w_proc_4",
     "w_proc_2",
+    "corelib",
 ];
 
 const USAGE: &str = "usage: __test ping | __test <builtin> --root DIR";

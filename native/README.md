@@ -60,7 +60,7 @@ subset).
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
 | `clippy.toml` | refuses `std::process::exit`, `std::process::abort` and `std::env::var`/`var_os`/`vars`/`vars_os` outside exit.rs and seams.rs; tools/native-netgate refuses a `clippy::disallowed_methods` (or `style`, `all`) lint attribute anywhere else but tests/ |
-| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows |
+| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows; `util.rs` holds util.pm's functions that are in no leaf module, and Perl's string operators over `PStr` |
 | `src/skills/` `src/watch/` `src/watchexport/` | the later slices' modules; empty now. `watchexport/` is the report path the no-network gate follows |
 | `netgate.tsv` | the no-network gate's allow lists: crates, windows-sys features, and per file the libc names, extern symbols, macros and includes |
 
@@ -248,6 +248,51 @@ tools/lib/test_native_check.py fail until both say so). Its own check besides:
 `lock_with`, `proc_run` and `regex_spans` are in testcmd.rs's `STEP_BUILTINS`, so they answer
 `not yet ported` until their step registers them; their line formats are the step's to settle
 and write into its module's header.
+
+## Slice A's shared base (R1)
+
+The Perl functions of the core layer that slice A's commands reach (`function:line` in
+plugin/helper), and where each is here. Made from a static call graph of the 11 commands, then
+checked against the subs a traced run of each command called: the trace found nothing the graph
+lacks but lib/idrange.pm's two pattern makers, which run as that file loads. A row says `to do`
+until its function is in, with its comparison against Perl.
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `lib/util.pm` | _hires:14 | not needed (std has sub-second time) |
+| `lib/util.pm` | test_mode:20 | `seams` |
+| `lib/util.pm` | os:25, _drive_posix:214, _win_to_posix:237 | not needed (MSYS and Cygwin perl only) |
+| `lib/util.pm` | now:40, clock_ms:49, sleep_ms:51, _offset:56, iso:64, iso_ms:73, _days_from_civil:103, timegm:114, parse_iso:120 | `timefmt` |
+| `lib/util.pm` | home:140, expand_tilde:142, dirname:162, basename:169, clean_path:296, real_path:314, mkdir_p:330, read_file:346 | `plat::fs` |
+| `lib/util.pm` | abbrev:151, root_form:185, posix_form:202, write_atomic:432, list_dir:543, trace:672 | `corelib::util` |
+| `lib/util.pm` | read_tail:364 | not needed yet (transcript::version alone calls it, below) |
+| `lib/util.pm` | _bytes:378, to_bytes:387, text:394, fsb:402 | `corelib::util` (`text`; the others are `PStr::b`) |
+| `lib/util.pm` | _write_all:404, write_excl:416, append:447 | `lock` |
+| `lib/util.pm` | which:569, run:583 | `proc::run` |
+| `lib/testgate.pm` | root:29, marked:40, on:49, ignored:57, note_ignored:65 | `seams` |
+| `lib/args.pm` | parse:8, need:36, valid_sid:79, no_sid:88, unsubstituted:96, reserved_sid:105 | `args` |
+| `lib/args.pm` | main:43, out:77 | to do |
+| `lib/args.pm` | init_sid:63 | partly in `args` (`sid_arg`, its checks): to do are rc::init and the preamble |
+| `lib/ctx.pm` | init:12, root:28, brand:29, version:30, launcher:35, store_word:40, store_cmd:51, asset_path:60, user_config:63 | to do |
+| `lib/spec.pm` | load:13, get:24, has:31, re:34, list:45 | to do |
+| `lib/spec.pm` | secret_rules:53 | `secrets::rules_from_spec` |
+| `lib/git.pm` | available:13, cmd:30, check_ignore:42, check_ignore_forms:60, where:83 | to do |
+| `lib/roots.pm` | _worktree_of:25, _time_left:36, _ignored:76, check_path:96, check:163 | to do |
+| `lib/paths.pm` | for:29, default_root:68, state_default:80, from_default:95, named:107, legacy:120, _moved:134 | to do |
+| `lib/settings.pm` | switch_read:221, switch_form:238, _unset:258, _coerce:267, config_dir:284, account_home:304, consent_dir:305, config_dir_other:313, config_dir_foreign:328, same_settings_file:340, inline_key:378, load_source:407, _marketplace_of:438, _install_of_data:476, _settings_file_options:492, options_key:501, options_source:514, resolve:571, _decimal:752, _current:774, ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, trim:908, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099, flags_from:1411 | to do |
+| `lib/identity.pm` | _is_claude:20, _proc_stat:35, _btime:43, _read_start:189, start_time:218, lstart_epoch:356 | `proc::ident` |
+| `lib/identity.pm` | _proc:52, cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
+| `lib/identity.pm` | liveness:73 | `proc::ident` (inside `alive`) |
+| `lib/identity.pm` | _fake_proc:368, _exe:394, _never_claude:407, _by_exe:422, alive_verified:589 | to do |
+| `lib/identity.pm` | _parent_and_comm:377, _walk:450, claude_pid:493 | partly in `proc::ident`: to do are the CLAUDE_PID anchor, the executable check, classic-alive.json and the STORE_TEST_PPID, STORE_TEST_PROC and STORE_TEST_CLAUDE_FOUND seams |
+| `lib/log.pm` | row:13, append:35 | to do |
+| `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | to do |
+| `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | to do |
+| `lib/userre.pm` | _hires:91, _now:96, _watch:107, limits:128, _budget:136, _limit:139, _pool:160, _note:162, _write_all:170, _arm:181, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _detach:235, _child:262, run:372, capture:457 | to do |
+
+In the graph, but never in a slice A call: `transcript::version` and `util::read_tail` (rc::_cc
+asks for them only after rc::note_transcript, which hooks call), and the `mod` source of
+rc::cc_version (rc::note_dispatch, hooks too).
 
 ## Decisions taken in the skeleton (R0b step 1)
 
