@@ -1117,6 +1117,8 @@ fn sigchld_ignored_at_start_changes_nothing() {
     // before it spawns, so each child's status is still there to wait for.
     let t = Tmp::new("chld");
     t.file("ns", "echo \"ns $1\"\n", 0o755);
+    // a file the search of the PATH passes over: its interpreter is not there
+    t.file("bad/ns", "#!/nonexistent/interpreter\n", 0o755);
     let dir = t.0.to_str().unwrap().to_string();
     let cases: Vec<(&str, String)> = vec![
         ("echo", r#"{"argv":["echo","hello"]}"#.into()),
@@ -1135,6 +1137,13 @@ fn sigchld_ignored_at_start_changes_nothing() {
             format!(
                 r#"{{"argv":["ns","b"],"env":{{"PATH":{}}}}}"#,
                 q(&format!("{dir}:{PATH}"))
+            ),
+        ),
+        (
+            "no-shebang-behind-a-bad-one",
+            format!(
+                r#"{{"argv":["ns","c"],"env":{{"PATH":{}}}}}"#,
+                q(&format!("{dir}/bad:{dir}:{PATH}"))
             ),
         ),
         (
@@ -1158,6 +1167,7 @@ fn sigchld_ignored_at_start_changes_nothing() {
         r#""exit":143,"#,
         r#""exit":0,"out":"ns a\n""#,
         r#""exit":0,"out":"ns b\n""#,
+        r#""exit":0,"out":"ns c\n""#,
         r#""exit":127,"#,
         r#""exit":0,"out":"after\n""#,
     ];
