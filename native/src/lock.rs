@@ -2063,7 +2063,8 @@ mod tests {
         let e = r.unwrap_err();
         assert!(
             e.starts_with(&format!("create {}: ", c.display()))
-                && e.to_string().ends_with("is no longer the file this call made"),
+                && e.to_string()
+                    .ends_with("is no longer the file this call made"),
             "{e}"
         );
         assert!(
