@@ -283,8 +283,13 @@ fn read_rows(f: &[u8]) -> Vec<Val> {
         .collect()
 }
 
-/// A task id and a command's sha256, as the characters of `"$task\t$sha"`.
-pub type Claim = (Vec<u8>, Vec<u8>);
+/// `"$task\t$sha"`, a task id and a command's sha256: one text, so a tab in either part of a
+/// damaged row moves the border between them, as in Perl.
+pub type Claim = Vec<u8>;
+
+fn claim(task: &[u8], sha: &[u8]) -> Claim {
+    util::join(&[task, b"\t", sha])
+}
 
 /// `$row->{key} // ''`; None for a list or an object, which equals nothing.
 fn word(row: &Val, key: &str) -> Option<Vec<u8>> {
@@ -304,12 +309,12 @@ fn match_pending(sid_dir: &[u8], sha: &str, claimed: &HashSet<Claim>) -> Option<
     let done: HashSet<Claim> = read_rows(&jobs_path(sid_dir))
         .iter()
         .filter(|r| says(r, "ev", b"job"))
-        .filter_map(|r| Some((word(r, "relaunch_of")?, word(r, "command_sha256")?)))
+        .filter_map(|r| Some(claim(&word(r, "relaunch_of")?, &word(r, "command_sha256")?)))
         .collect();
     pending.into_iter().rev().find(|p| {
         says(p, "sha256", sha.as_bytes())
             && word(p, "task_id").is_none_or(|t| {
-                let c = (t, sha.as_bytes().to_vec());
+                let c = claim(&t, sha.as_bytes());
                 !done.contains(&c) && !claimed.contains(&c)
             })
     })
@@ -399,7 +404,7 @@ pub fn complete(
     let out = output_path(j, &sid, &task, cwd.as_ref(), owner.cwd.as_ref());
     let pending = rc.sid_dir().and_then(|d| match_pending(&d, &sha, claimed));
     if let Some(t) = pending.as_ref().and_then(|p| word(p, "task_id")) {
-        claimed.insert((t, sha.as_bytes().to_vec()));
+        claimed.insert(claim(&t, sha.as_bytes()));
     }
     let epoch = pending.as_ref().map_or(Num::Iv(1), next_epoch);
     let relaunch_of = pending
