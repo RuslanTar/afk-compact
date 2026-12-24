@@ -429,7 +429,7 @@ fn rules_call(a: &Args) -> Result<Tv, String> {
             let x = rules::secret_extra(&a.text(0));
             let s = util::text(a.at(1)?);
             let rule =
-                |r: &rules::ExtraRule| Tv::Arr(vec![ascii(&r.id()), num(r.at), hit(&r.rx, &s)]);
+                |r: &rules::ExtraRule| Tv::Arr(vec![string(&r.id()), num(r.at), hit(&r.rx, &s)]);
             let name = |(n, rx): &(usize, Rx)| {
                 Tv::Arr(vec![ascii(&format!("user-name-{n}")), hit(rx, &s)])
             };

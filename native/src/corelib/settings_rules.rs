@@ -306,15 +306,21 @@ pub struct ExtraRule {
     pub rx: Rx,
     /// Its place in the setting, from 1.
     pub at: usize,
+    /// The setting is a character string, and so is the id Perl makes from it: joined to bytes, it
+    /// turns them into characters.
+    pub chars: bool,
 }
 
 impl ExtraRule {
-    pub fn id(&self) -> String {
+    pub fn id(&self) -> PStr {
         let class = match self.class {
             ExtraClass::Hard => "hard",
             ExtraClass::Warn => "warn",
         };
-        format!("user-{class}-{}", self.at)
+        PStr {
+            b: format!("user-{class}-{}", self.at).into_bytes(),
+            utf8: self.chars,
+        }
     }
 }
 
@@ -366,7 +372,12 @@ pub fn secret_extra(v: &Val) -> Extra {
             }
         };
         match pattern_ok(&part(&e.b[5..]), PATTERN_MAX) {
-            Pat::Ok(rx) => x.rules.push(ExtraRule { class, rx: *rx, at }),
+            Pat::Ok(rx) => x.rules.push(ExtraRule {
+                class,
+                rx: *rx,
+                at,
+                chars: e.utf8,
+            }),
             Pat::Invalid => x.invalid.push(at),
             Pat::Unsupported => x.unsupported.push((at, class)),
         }
