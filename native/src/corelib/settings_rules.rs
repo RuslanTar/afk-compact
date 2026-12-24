@@ -43,7 +43,7 @@ pub fn list(v: &Val) -> Vec<PStr> {
 
 /// settings::pattern_ok's answer (module text).
 pub enum Pat {
-    Ok(Rx),
+    Ok(Box<Rx>),
     /// Perl refuses it.
     Invalid,
     /// This helper cannot tell what Perl does with it.
@@ -66,7 +66,7 @@ pub fn pattern_ok(p: &PStr, max: usize) -> Pat {
 
 fn compiled(r: Result<Rx, RxErr>) -> Pat {
     match r {
-        Ok(rx) => Pat::Ok(rx),
+        Ok(rx) => Pat::Ok(Box::new(rx)),
         Err(RxErr::Compile(_)) => Pat::Invalid,
         Err(RxErr::Unsupported(_) | RxErr::Limit(_)) => Pat::Unsupported,
     }
@@ -222,7 +222,7 @@ pub enum TicketRe {
     /// The shipped one.
     Default,
     /// The user's own.
-    Custom(Rx),
+    Custom(Box<Rx>),
     /// The user's is refused: the shipped one is used (Perl's `invalid`).
     Invalid,
     Unsupported,
@@ -366,7 +366,7 @@ pub fn secret_extra(v: &Val) -> Extra {
             }
         };
         match pattern_ok(&part(&e.b[5..]), PATTERN_MAX) {
-            Pat::Ok(rx) => x.rules.push(ExtraRule { class, rx, at }),
+            Pat::Ok(rx) => x.rules.push(ExtraRule { class, rx: *rx, at }),
             Pat::Invalid => x.invalid.push(at),
             Pat::Unsupported => x.unsupported.push((at, class)),
         }
@@ -476,7 +476,7 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         match pat {
             Pat::Ok(rx) => p.classes.push(ProdClass {
                 id: PStr::ascii(&format!("user-prod-{at}")),
-                rx,
+                rx: *rx,
                 user: Some(at),
             }),
             Pat::Invalid => p.invalid.push(at),

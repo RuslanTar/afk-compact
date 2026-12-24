@@ -169,9 +169,10 @@ pub fn check_ignore_forms(git: &dyn Git, wt: &[u8], paths: &[Vec<u8>], timeout_m
         return Forms::Unknown;
     }
     Forms::Answers(
-        f.chunks_exact(4)
-            .map(|c| {
-                let (src, line, pat) = (c[0], c[1], c[2]);
+        f.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|[src, line, pat, _]| {
                 (!line.is_empty() && !pat.is_empty() && pat[0] != b'!')
                     .then(|| util::join(&[src, b"\0", line, b"\0", pat]))
             })
