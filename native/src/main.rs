@@ -22,6 +22,7 @@
 #![allow(dead_code)]
 
 mod args;
+mod corelib;
 mod exit;
 mod jsonc;
 mod lock;
@@ -45,7 +46,7 @@ use std::io::Read;
 pub type Run = fn(&[OsString]) -> i32;
 
 /// One row per subcommand of tests/contract/cli.json (a test checks the list). `run` is None
-/// until the slice that ports it sets it.
+/// until the slice that ports it sets it (slice A's: `RUN` in its file under corelib/cmd/).
 pub struct Sub {
     pub name: &'static str,
     pub run: Option<Run>,
@@ -66,11 +67,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "claim",
-        run: None,
+        run: corelib::cmd::claim::RUN,
     },
     Sub {
         name: "dispatch",
-        run: None,
+        run: corelib::cmd::dispatch::RUN,
     },
     Sub {
         name: "evidence",
@@ -82,11 +83,11 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "handoff-state",
-        run: None,
+        run: corelib::cmd::handoff_state::RUN,
     },
     Sub {
         name: "handoff-turn",
-        run: None,
+        run: corelib::cmd::handoff_turn::RUN,
     },
     Sub {
         name: "heal-check",
@@ -98,7 +99,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "ident",
-        run: None,
+        run: corelib::cmd::ident::RUN,
     },
     Sub {
         name: "inventory",
@@ -118,7 +119,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "log",
-        run: None,
+        run: corelib::cmd::log::RUN,
     },
     Sub {
         name: "measure",
@@ -130,7 +131,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "notice",
-        run: None,
+        run: corelib::cmd::notice::RUN,
     },
     Sub {
         name: "pin",
@@ -138,7 +139,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "prev-copy",
-        run: None,
+        run: corelib::cmd::prev_copy::RUN,
     },
     Sub {
         name: "project",
@@ -158,7 +159,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "queue-add",
-        run: None,
+        run: corelib::cmd::queue_add::RUN,
     },
     Sub {
         name: "receipt",
@@ -198,7 +199,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "smoke",
-        run: None,
+        run: corelib::cmd::smoke::RUN,
     },
     Sub {
         name: "stamp",
@@ -226,7 +227,7 @@ pub const SUBCOMMANDS: &[Sub] = &[
     },
     Sub {
         name: "usage",
-        run: None,
+        run: corelib::cmd::usage::RUN,
     },
     Sub {
         name: "verify",

@@ -36,6 +36,7 @@ const REGISTRIES: &[fn() -> &'static [Builtin]] = &[
     crate::rx::test_builtins,
     crate::secrets::test_builtins,
     crate::plat::test_builtins,
+    crate::corelib::test_builtins,
     crate::skills::test_builtins,
     crate::watch::test_builtins,
     crate::watchexport::test_builtins,

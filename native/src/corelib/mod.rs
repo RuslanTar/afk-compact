@@ -1,0 +1,11 @@
+//! corelib: the port of plugin/helper/lib's core layer (R1, slice A) and of the commands built on
+//! it (`cmd`). Not named `core`: that would shadow the `core` crate (native/README.md, Layout).
+//!
+//! Functions are ported, not whole Perl modules, so a file here may hold part of its Perl twin.
+
+pub mod cmd;
+
+/// This module's `__test` builtins (testcmd.rs); none yet.
+pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
+    &[]
+}

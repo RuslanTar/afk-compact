@@ -1,0 +1,49 @@
+//! Slice A's commands, one file each. `RUN` is what main.rs's SUBCOMMANDS row holds: None until
+//! the command's logic is ported, then `Some(run)` with argv after the subcommand name in and the
+//! exit code out. A part of a command is never routed: `RUN` is set once all of it is in.
+
+pub mod claim;
+pub mod dispatch;
+pub mod handoff_state;
+pub mod handoff_turn;
+pub mod ident;
+pub mod log;
+pub mod notice;
+pub mod prev_copy;
+pub mod queue_add;
+pub mod smoke;
+pub mod usage;
+
+/// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
+/// tools/lib/scenarios.py SLICES and to tests/helper/run.pl's @NATIVE_SLICE.
+pub const SLICE_A: &[&str] = &[
+    "claim",
+    "dispatch",
+    "handoff-state",
+    "handoff-turn",
+    "ident",
+    "log",
+    "notice",
+    "prev-copy",
+    "queue-add",
+    "smoke",
+    "usage",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slice_a_is_sorted_and_dispatched() {
+        for w in SLICE_A.windows(2) {
+            assert!(w[0] < w[1], "{} before {}", w[0], w[1]);
+        }
+        for name in SLICE_A {
+            assert!(
+                crate::SUBCOMMANDS.iter().any(|s| s.name == *name),
+                "{name} is no subcommand"
+            );
+        }
+    }
+}

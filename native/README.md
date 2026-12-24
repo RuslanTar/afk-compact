@@ -59,12 +59,13 @@ subset).
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
 | `clippy.toml` | refuses `std::process::exit`, `std::process::abort` and `std::env::var`/`var_os`/`vars`/`vars_os` outside exit.rs and seams.rs; tools/native-netgate refuses a `clippy::disallowed_methods` (or `style`, `all`) lint attribute anywhere else but tests/ |
-| `src/skills/` `src/watch/` `src/watchexport/` | the slices' modules from R1 on; empty now. `watchexport/` is the report path the no-network gate follows |
+| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported |
+| `src/skills/` `src/watch/` `src/watchexport/` | the later slices' modules; empty now. `watchexport/` is the report path the no-network gate follows |
 | `netgate.tsv` | the no-network gate's allow lists: crates, windows-sys features, and per file the libc names, extern symbols, macros and includes |
 
-`core/` is not made: a module named `core` at the crate root shadows the `core`
-crate, so `use core::mem;` names the local module and fails (E0432, checked with rustc 1.99.1);
-the crate is then reachable only as `::core`. The slice that needs it picks another name.
+The core layer's folder is `corelib/`, not `core/`: a module named `core` at the crate root shadows
+the `core` crate, so `use core::mem;` names the local module and fails (E0432, checked with rustc
+1.99.1); the crate is then reachable only as `::core`.
 
 ## How a step adds its part
 
