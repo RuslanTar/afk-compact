@@ -37,7 +37,9 @@ pub fn base(ctx: &Ctx) -> Option<Vec<u8>> {
             util::is_abs(&h).then(|| util::join(&[&h, b"/.local/state"]))?
         }
     };
-    fs::clean_path(&util::join(&[&root, b"/", &ctx.brand.b]), None)
+    // Perl's join: a name outside ASCII makes the folder's bytes characters
+    let dir = util::cat(&[&PStr::bytes(&root), &PStr::ascii("/"), &ctx.brand]);
+    fs::clean_path(&dir.b, None)
 }
 
 /// cachestate::sid_ok: a session id that is no placeholder.
