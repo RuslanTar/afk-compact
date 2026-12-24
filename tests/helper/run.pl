@@ -259,6 +259,12 @@
 # Step "needs": the skip tokens above for one step: a step whose needs this machine lacks is not
 #   run (no options, setup or call; `#   not run here: <step> (needs ...)` under the case line,
 #   and a `# steps not run here` count), and the steps after it run as they are
+# One helper's checks (expect files and rows): an entry with "helper": "perl" and "why": <reason>
+#   holds for the Perl helper alone, one with "helper": "native" for the native one. Under --mode
+#   mixed and native an entry for the other helper is left out when the launcher's note says which
+#   one ran the step's calls; every other check of the step counts, and a `not checked` line names
+#   each one left out of a native call. Without such a note (every other run) the calls count as
+#   Perl's.
 # Expected file modes (expect files mode): under a Windows Perl whose chmod does not set the
 #   mode stat reads back (Git for Windows' noacl mounts), only the owner write bit is compared,
 #   and the run ends with a `# modes compared by the owner write bit only` count
@@ -3390,16 +3396,17 @@ sub not_the_slices {
 
 # native_note(file, argv): --mode mixed and native: which helper the launcher picked for a call,
 # from its note (STORE_RECORD_NOTE, a new file in the case folder). A slice call not run natively is
-# an error of the case in flight.
+# an error of the case in flight. -> 1 when the call ran natively
 sub native_note {
     my ($f, $argv) = @_;
     my $note = -f $f && !-l $f ? util::read_file($f, 4096) // '' : '';
     unlink $f;
     my $native = $note =~ /\Ahelper=native /;
     if ($native) { $RAN_NATIVE++ } elsif ($note ne '') { $RAN_PERL++ }
-    return if $native || !in_slice(@$argv);
+    return $native ? 1 : 0 if $native || !in_slice(@$argv);
     $note =~ s/\s+\z//;
     push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` did not run natively (" . ($note ne '' ? $note : 'the launcher left no note') . ')';
+    return 0;
 }
 
 sub invoke {
@@ -3530,7 +3537,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
-    native_note($_->{note}, $_->{call}) for grep { defined $_->{note} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{call}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 
@@ -9068,10 +9075,28 @@ sub tmp_norm_len {
     return ($len, $n);
 }
 
+# one_helpers(entries, native, errors) -> the files or rows entries that hold for the helper that ran
+# the step ("helper": "perl" or "native", with a "why"); each one left out of a native call is a
+# note of the case.
+sub one_helpers {
+    my ($list, $native, $errs) = @_;
+    my @keep;
+    for my $f (@{ $list || [] }) {
+        my $h = $f->{helper};
+        if (!defined $h) { push @keep, $f; next }
+        if ($h !~ /\A(?:perl|native)\z/ || ($f->{why} // '') !~ /\S/) { push @$errs, 'an entry for one helper wants "helper": "perl" or "native" and a "why"'; next }
+        if (($h eq 'native') == !!$native) { push @keep, $f; next }
+        case_note '#   not checked, the native helper ran the call: ' . ($f->{path} // "rows $f->{ev}") . ": $f->{why}\n" if $native;
+    }
+    return \@keep;
+}
+
 sub check {
     my ($x, $res, $V, $st) = @_;
     $x = subst_deep($x, $V);
     my @e;
+    my $native = @$res && !grep { !$_->{native} } @$res;
+    $x->{$_} = one_helpers($x->{$_}, $native, \@e) for grep { $x->{$_} } qw(files rows);
     for my $r (@$res) {
         my $out = $r->{out};
         my $outc = $out;

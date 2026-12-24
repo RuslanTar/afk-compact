@@ -76,6 +76,34 @@ class Modes(unittest.TestCase):
                      "# mode native: 1 helper calls ran natively, 0 in Perl"):
             self.assertRegex(out, "(?m)^" + re.escape(line) + "$")
 
+    def test_one_helpers_checks(self):
+        """A files or rows entry for one helper: checked when that helper ran the call, left out (and
+        named) when the native one ran a call and the entry is Perl's; the other checks still count."""
+        def step(call, **entry):
+            f = dict({"path": "$TMP/none", "why": "Perl alone writes it"}, **entry)
+            return dict(call, expect=dict(call["expect"], files=[f]))
+        left_out = r"(?m)^#   not checked, the native helper ran the call: \S+/none: Perl alone writes it$"
+        missing = r"(?m)^#   .*/none: missing$"
+        for name, helper, mode, want, line in (("a", "perl", "mixed", 0, left_out), ("b", "perl", "perl", 1, missing),
+                                               ("c", "native", "mixed", 1, missing), ("d", "native", "perl", 0, r"(?m)^ok 1 - d$")):
+            with self.subTest(name):
+                shutil.rmtree(self.cases)
+                self.case(name, step(STUB_IDENT if mode == "mixed" else PERL_IDENT, helper=helper))
+                code, out = self.run_pl("--mode", mode, *(["--native-bin", STUB] if mode == "mixed" else []))
+                self.assertEqual(code, want, out)
+                self.assertRegex(out, line)
+        shutil.rmtree(self.cases)
+        other = step(STUB_IDENT, helper="perl")
+        other["expect"]["exit"] = 9
+        self.case("e-other-check", other)
+        self.case("f-no-why", step(STUB_IDENT, helper="perl", why=""))
+        self.case("g-no-such-helper", step(STUB_IDENT, helper="rust"))
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^# passed 0, failed 3, ")
+        self.assertRegex(out, r"(?m)^#   .*exit 0, want 9")
+        self.assertEqual(len(re.findall(r'(?m)^#   .*wants "helper": "perl" or "native" and a "why"$', out)), 2, out)
+
     def test_a_fallback_to_perl_fails(self):
         """Perl answers as expected, yet the case fails: the launcher found no native helper here."""
         self.case("a", dict(PERL_IDENT, env={"STORE_TEST_UNAME": "SunOS 5.11 sparc"}))
