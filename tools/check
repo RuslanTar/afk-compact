@@ -355,12 +355,11 @@ NATIVE_TZDB_VECTORS = ("stamp_spec", "w_proc_1")
 NATIVE_TZDB_SENTINEL = (({"fn": "stamp", "tz": "Asia/Almaty", "epoch": 1685577600}, "2023-06-01 06:00 +0600"),
                         ({"fn": "stamp", "tz": "asia/tokyo", "epoch": 1685577600}, "2023-06-01 09:00 +0900"))
 # w_path_3 (plat, W-PATH-2/3/5), w_proc_4 (proc::run, W-PROC-4) and w_proc_2 (proc::ident,
-# W-PROC-2 and E-5) are ported (native/README.md, steps 7 and 9), and w_root_check (corelib's
-# roots, slice A). The others wait for the slice that ports their module
-# (tests/vectors/README.md "Which round answers each file"): handoff_turn_api slice A;
-# detect_tsv, repo_check, assemble_goldens, w_fs_2 and roots_guard slice C; settings_prod and
-# w_enc_paths slice D (cargo test runs roots_guard's forms and check lines and settings_prod's
-# prod lines now).
+# W-PROC-2 and E-5) are ported (native/README.md, steps 7 and 9), and w_root_check (corelib's roots,
+# slice A). The others wait for the slice that ports their module (tests/vectors/README.md "Which
+# round answers each file"): handoff_turn_api slice A; detect_tsv, repo_check, assemble_goldens, w_fs_2
+# and roots_guard slice C; settings_prod and w_enc_paths slice D (cargo test runs roots_guard's forms and
+# check lines and settings_prod's prod lines now).
 NATIVE_PENDING_VECTORS = ("detect_tsv", "settings_prod", "repo_check", "assemble_goldens", "handoff_turn_api",
                           "roots_guard", "w_fs_2", "w_enc_paths")
 
