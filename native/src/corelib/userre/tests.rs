@@ -174,7 +174,10 @@ struct Seq(u64);
 
 impl Seq {
     fn below(&mut self, n: usize) -> usize {
-        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005) + 1_442_695_040_888_963_407;
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
         ((self.0 >> 33) % n as u64) as usize
     }
     fn pick<T: Copy>(&mut self, of: &[T]) -> T {
@@ -537,8 +540,8 @@ fn a_pattern_without_an_end_is_stopped_as_in_perl() {
     let p = PStr::ascii(r"^(?:(a)|a)+\1?$");
     let s = PStr::ascii(&format!("{}\nb", "a".repeat(60)));
     // hours in Perl, linear time here (accepted)
-    let q = PStr::ascii("(a+)+$");
-    let t = PStr::ascii(&format!("{}!", "a".repeat(5000)));
+    let q = PStr::ascii(&format!(r"\A{}[bc]\z", "[^/]*a".repeat(10)));
+    let t = PStr::ascii(&"a".repeat(200));
     let script = r#"
 use strict; use warnings; no warnings 'once';
 unshift @INC, shift;
@@ -556,7 +559,7 @@ while (my $l = <STDIN>) {
         .collect();
     let script = format!("{UNHEX}{script}");
     if let Some(out) = crate::rx::perl_run(&script, &[lib().as_os_str()], feed.into_bytes()) {
-        assert_eq!(out, b"stopped\nstopped\nstopped\n");
+        assert_eq!(String::from_utf8(out).unwrap(), "stopped\n".repeat(3));
     }
     // fewer backtracks than BACKTRACKS, so the abandoned threads leave the other tests alone
     // soon, and more than any machine counts within the limit

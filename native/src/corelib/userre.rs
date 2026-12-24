@@ -30,9 +30,10 @@
 //!   without waiting for it.
 //!
 //! **Not as in Perl** (accepted):
-//! - a pattern Perl stops can be answered in time here: most patterns run in linear time
-//!   (`(a+)+$` on a long run of `a`). The other way round is possible too, where the backtracking
-//!   engine is the slower one; the answer is then `stopped`, as Perl's would be on a slower machine;
+//! - a pattern Perl stops can be answered in time here: most patterns run in linear time (ten
+//!   `[^/]*a` in a row on a 200-character name). The other way round is possible too, where the
+//!   backtracking engine is the slower one; the answer is then `stopped`, as Perl's would be on a
+//!   slower machine;
 //! - an attempt that fills the backtracking engine's stack is stopped as `error` (Perl's stack
 //!   grows until the memory ends);
 //! - the marker's name holds the text of the compiled pattern ([`Rx::qr`]), which differs from

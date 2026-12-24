@@ -3556,6 +3556,7 @@ print join(",", @$_), "\n" for @r;"#;
             "a{3,2}",
             "a{2,1}|b",
             r"\p{IsFoo}",
+            "(?=a)*",
         ];
         // Perl refuses these, and this layer cannot tell
         let untold = [
@@ -3660,7 +3661,6 @@ print join(",", @$_), "\n" for @r;"#;
             "(?<n>a)\\k{n}",
             "(?P<n>a)(?P=n)",
             r"(a)\g{-1}",
-            "(?=a)*",
             "^+",
             r"\z+",
             "x{0}",
@@ -3685,6 +3685,7 @@ print join(",", @$_), "\n" for @r;"#;
             "\u{e9}\\x{100}",
             "",
         ];
+        let lossy = |p: &PStr| String::from_utf8_lossy(&p.b).into_owned();
         let src = |re: &str| {
             // the Latin-1 bytes where a pattern has them (a byte string), else characters
             let b: Option<Vec<u8>> = re.chars().map(|c| u8::try_from(c as u32).ok()).collect();
@@ -3721,10 +3722,13 @@ while (my $l = <STDIN>) {
         let out = String::from_utf8(out).unwrap();
         let perl: Vec<&str> = out.lines().collect();
         assert_eq!(perl.len(), cases.len());
+        let mut bad = Vec::new();
         for ((p, kind), perl) in cases.iter().zip(perl) {
             let got = match Rx::new(p, Flags::default()) {
                 Ok(rx) => {
-                    assert_eq!(crate::sha::hex(&rx.qr().b), perl, "the text of {p:?}");
+                    if crate::sha::hex(&rx.qr().b) != perl {
+                        bad.push(format!("the text of {p:?}: {:?}", lossy(rx.qr())));
+                    }
                     "taken"
                 }
                 Err(RxErr::Compile(_)) => "invalid",
@@ -3733,13 +3737,16 @@ while (my $l = <STDIN>) {
                 Err(RxErr::Limit(m)) => panic!("{p:?}: {m}"),
             };
             // held as characters, Perl takes a group name beyond ASCII
-            if p.b == "(?<\u{e9}>c)".as_bytes() {
-                assert_eq!(got, "unsupported", "{p:?}");
+            let want = if p.b == "(?<\u{e9}>c)".as_bytes() {
+                "unsupported"
             } else {
-                assert_eq!(got, *kind, "{p:?}");
+                *kind
+            };
+            if got != want || (perl == "-") != matches!(got, "invalid" | "untold") {
+                bad.push(format!("{:?}: {got}, not {want}; perl {perl}", lossy(p)));
             }
-            assert_eq!(perl == "-", matches!(got, "invalid" | "untold"), "{p:?}");
         }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
         // the modifiers in the text, in Perl's order
         let all = Flags {
             i: true,
