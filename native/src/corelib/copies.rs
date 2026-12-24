@@ -5,6 +5,7 @@ use super::rc::RunCtx;
 use super::{frontmatter, util};
 use crate::jsonc::PStr;
 use crate::plat::fs;
+use crate::rx::{Flags, Hay, Rx};
 use crate::timefmt;
 
 /// A saved copy: its file, and its frontmatter's `date` in epoch seconds (0 when it has none that
@@ -43,6 +44,42 @@ fn copy_name(name: &[u8], sid8: &[u8]) -> Option<()> {
     let rest = rest[digits..].strip_prefix(b"-")?;
     let slug = run(rest, |c| matches!(c, b'0'..=b'9' | b'a'..=b'z' | b'-'));
     (digits > 0 && slug > 0 && &rest[slug..] == b".md").then_some(())
+}
+
+/// util::parse_iso of a copy's date. In a text of characters its `\d` takes every Unicode digit, and
+/// the number Perl makes of such digits ends at the first one outside ASCII (none: 0).
+fn epoch_of(date: &PStr) -> Option<f64> {
+    if !date.utf8 || date.b.is_ascii() {
+        return timefmt::parse_iso(std::str::from_utf8(&date.b).ok()?);
+    }
+    const ISO: &str =
+        r"^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(?:\.(\d+))?(?:(Z)|([+-])(\d\d):?(\d\d))?$";
+    let re = Rx::new(&PStr::ascii(ISO), Flags::default()).ok()?;
+    let groups = re.captures_at(&Hay::new(date), 0).ok()??;
+    let text = |i: usize| groups.get(i).copied().flatten().map(|(s, e)| &date.b[s..e]);
+    let digits = |i: usize| {
+        let t = text(i).unwrap_or_default();
+        String::from_utf8_lossy(&t[..run(t, u8::is_ascii_digit)]).into_owned()
+    };
+    let mut iso = format!(
+        "{:0>4}-{:0>2}-{:0>2}T{:0>2}:{:0>2}:{:0>2}",
+        digits(1),
+        digits(2),
+        digits(3),
+        digits(4),
+        digits(5),
+        digits(6)
+    );
+    if !digits(7).is_empty() {
+        iso += &format!(".{}", digits(7));
+    }
+    if text(8).is_some() {
+        iso.push('Z');
+    } else if let Some(sign) = text(9) {
+        let sign = String::from_utf8_lossy(sign);
+        iso += &format!("{sign}{:0>2}:{:0>2}", digits(10), digits(11));
+    }
+    timefmt::parse_iso(&iso)
 }
 
 /// The names in a folder that do not start with a dot.
@@ -106,8 +143,7 @@ pub fn session_copies(
             if !is("session_id", sid) || (main && !is("actor", b"main")) {
                 continue;
             }
-            let date = at("date").and_then(|d| String::from_utf8(d.b).ok());
-            let epoch = date.and_then(|d| timefmt::parse_iso(&d)).unwrap_or(0.0);
+            let epoch = at("date").and_then(|d| epoch_of(&d)).unwrap_or(0.0);
             out.push(SavedCopy { path, epoch });
         }
     }
