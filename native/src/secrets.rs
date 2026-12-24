@@ -1056,9 +1056,7 @@ print secrets::_denied_base($_) ? 1 : 0, "\n" for split /\n/, $names;"#;
             got.push_str(&format!("{}\n", u8::from(denied_base(&r, &PStr::ascii(n)))));
         }
         assert_eq!(got, String::from_utf8(out).unwrap());
-        assert!(
-            got.starts_with("re:HARD:1,re-f:WARN:1,true:WARN:1,class:TRUE:1,class-f:FALSE:1")
-        );
+        assert!(got.starts_with("re:HARD:1,re-f:WARN:1,true:WARN:1,class:TRUE:1,class-f:FALSE:1"));
     }
 
     #[test]
