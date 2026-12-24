@@ -66,6 +66,17 @@ See [When sessions run different versions](installation.md#when-sessions-run-dif
 
 See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
 
+## pin-locked
+
+**You see:** `REFUSED: pin-locked` when a session resumes a handoff, or `ADVISORY pin-locked <file>` when it writes one (the handoff itself is written).
+
+- **Cause:** the plugin could not take the lock on this session's record of its handoff folder. Usually another helper call held it for a moment. When the message goes on with `the lock <path> is held by a native Windows helper`, the lock was left by a helper that runs as a Windows program: this helper cannot tell whether that program still runs, so it never takes the lock over. When it says that the lock file cannot be read, it counts as held too.
+- **Fix, no more text than `pin-locked`:** run the command again.
+- **Fix, held by a native Windows helper:** look up the Windows pid from the message in Task Manager (the Details tab). If no helper of this plugin runs under it, delete the file the message names, only that one, and run the command again.
+- **Fix, a lock file that cannot be read:** make the file the message names readable for your account and run the command again.
+
+See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
+
 ## queue: degraded
 
 **You see:** `queue: degraded (<reason>)` in `/afk-compact:status`, for example `queue: degraded (untagged)`, and no `Queued:` line in the handoff.

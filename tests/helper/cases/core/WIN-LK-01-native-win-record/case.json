@@ -1,6 +1,6 @@
 {
  "id": "WIN-LK-01 (a native Windows helper's lock record is never broken)",
- "note": "lock::with: a record with impl native-win holds a Windows pid, which this perl cannot check (under Git Bash kill 0 reads it as dead), so it is never taken over: the call waits and gives up (pin: REFUSED: pin-locked), the record stays and no lock_stale row is written; control: the same record without impl, its pid ended, is taken over (lock_stale dead). Pid 999999999 is above every pid range (Linux: 4194304), as in PF-9; begin's ownership.pin_lock says held for the native-win record, as the pin that refuses does",
+ "note": "lock::with: a record with impl native-win holds a Windows pid, which this perl cannot check (under Git Bash kill 0 reads it as dead), so it is never taken over: the call waits and gives up (pin: REFUSED: pin-locked), the record stays and no lock_stale row is written; control: the same record without impl, its pid ended, is taken over (lock_stale dead). Pid 999999999 is above every pid range (Linux: 4194304), as in PF-9; begin's ownership.pin_lock says held for the native-win record, as the pin that refuses does. The refusal names the lock's path, the pid and what to do. A native-win record of any length, one cut short and a lock file that cannot be read are held in begin too, as lock::with refuses them",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -37,7 +37,7 @@
    ],
    "expect": {
     "exit": 3,
-    "stdout": "REFUSED: pin-locked\n",
+    "stdout": "REFUSED: pin-locked\nthe lock $ROOT/.sessions/$SID.json.lock is held by a native Windows helper, Windows pid 999999999; if no helper of this plugin runs under that pid (see Task Manager), delete that file and try again\n",
     "files": [
      {
       "path": "$ROOT/.sessions/$SID.json.lock",
@@ -100,6 +100,97 @@
    }
   },
   {
+   "name": "a native-win record over 4,096 bytes: begin names it held",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "content_parts": [
+      "{\"pad\":\"",
+      {
+       "text": "x",
+       "count": 5000
+      },
+      "\",\"sid\":\"other\",\"actor\":\"main\",\"pid\":999999999,\"pid_lstart\":\"Wed Oct 21 08:00:00 2026\",\"host\":\"$HOST\",\"impl\":\"native-win\"}\n"
+     ]
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "ownership.pin_lock": "held"
+    }
+   }
+  },
+  {
+   "name": "the pin refuses the same long record",
+   "cwd": "$TMP/work",
+   "argv": [
+    "pin",
+    "--sid",
+    "$SID",
+    "--resumed-from",
+    "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: pin-locked\nthe lock $ROOT/.sessions/$SID.json.lock is held by a native Windows helper, Windows pid 999999999; if no helper of this plugin runs under that pid (see Task Manager), delete that file and try again\n"
+   }
+  },
+  {
+   "name": "a native-win record cut short: begin names it held; the pin refuses and says that the pid is not known",
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "content": "{\"impl\":\"native-win\",\"pid\":99"
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "ownership.pin_lock": "held"
+    }
+   }
+  },
+  {
+   "name": "the pin on the record cut short",
+   "cwd": "$TMP/work",
+   "argv": [
+    "pin",
+    "--sid",
+    "$SID",
+    "--resumed-from",
+    "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: pin-locked\nthe lock $ROOT/.sessions/$SID.json.lock is held by a native Windows helper whose pid the record does not give; delete that file when no session uses this plugin\n",
+    "files": [
+     {
+      "path": "$ROOT/.sessions/$SID.json.lock",
+      "has": [
+       "native-win"
+      ]
+     }
+    ]
+   }
+  },
+  {
    "name": "control: the same record without impl is taken over",
    "setup": [
     {
@@ -134,6 +225,53 @@
       }
      }
     ]
+   }
+  },
+  {
+   "name": "a lock file that cannot be read: begin names it held",
+   "needs": [
+    "exact-modes",
+    "nonroot"
+   ],
+   "setup": [
+    {
+     "write": "$ROOT/.sessions/$SID.json.lock",
+     "content": "{}\n",
+     "mode": "0000"
+    }
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "ownership.pin_lock": "held"
+    }
+   }
+  },
+  {
+   "name": "the pin on the lock file that cannot be read",
+   "needs": [
+    "exact-modes",
+    "nonroot"
+   ],
+   "cwd": "$TMP/work",
+   "argv": [
+    "pin",
+    "--sid",
+    "$SID",
+    "--resumed-from",
+    "$ROOT/general/LAB-7/2026-10-21_12-00-00_22222222_h.md"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: pin-locked\nthe lock file $ROOT/.sessions/$SID.json.lock cannot be read; make it readable for your account, or delete it when no other session uses this plugin\n"
    }
   }
  ]

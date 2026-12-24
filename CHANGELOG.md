@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Changed
 
 - The plugin never takes over a lock that a native Windows helper holds. No released version has such a helper yet; this prepares for one, so that both can run side by side during an update.
+- When such a lock keeps a session from resuming or recording a handoff, the `pin-locked` message now names the lock file, the Windows pid and what to do.
+
+### Fixed
+
+- A lock file that cannot be read now counts as held; it counted as free.
 
 ## [0.1.24] - 2026-12-23
 

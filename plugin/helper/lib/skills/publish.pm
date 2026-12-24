@@ -432,7 +432,9 @@ sub run {
         return \%n;
     });
     if (!$ok) {
-        skills::cli::say('ADVISORY pin-locked ' . skills::ctx::pin_path($ctx, $s->{session_id}));
+        my $pin = skills::ctx::pin_path($ctx, $s->{session_id});
+        my $b = lock::blocker("$pin.lock");
+        skills::cli::say("ADVISORY pin-locked $pin" . (defined $b ? " ($b)" : ''));
         $row->{lint_rules} = [ sort(@{ $row->{lint_rules} }, 'pin-locked') ];
     }
     $row->{result} = 'wrote';

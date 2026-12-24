@@ -100,7 +100,11 @@ sub pin {
         $n{lane} = $lane if defined $lane;
         return \%n;
     });
-    die skills::cli::refuse('pin-locked') unless $ok;
+    if (!$ok) {
+        # a lock no later call can take over by itself: its path, the holder's pid and the way out
+        my $b = lock::blocker(skills::ctx::pin_path($ctx, $id->{sid}) . '.lock');
+        die skills::cli::refuse('pin-locked', defined $b ? $b : ());
+    }
     skills::cli::say("pinned $rel");
     # The handoff-resume link: resuming an ended predecessor's newest handoff
     # makes this session its successor, so its file is own from here on (resume Rule 2) and its
