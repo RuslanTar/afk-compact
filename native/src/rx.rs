@@ -50,7 +50,8 @@
 //! a bare `(?i)` covers the rest of its group, later branches too, emitted as `(?i:...)`
 //! scopes (fancy-regex would carry a bare one past the group into a backreference); under
 //! `/i` a POSIX class is not folded (Perl's `[:upper:]` and `[:lower:]` are then `Cased`,
-//! `[:ascii:]` does not take the long s). Refused (a compile error): `\G`, `\K`, `\X`, `\C`,
+//! `[:ascii:]` does not take the long s). Refused ([`RxErr::Unsupported`],
+//! `\C` as Perl's compile error): `\G`, `\K`, `\X`, `\C`,
 //! `\b{..}`, `\N{name}`, code blocks, verbs, recursion, conditionals, branch reset, the `n`,
 //! `a`, `u`, `l`, `d`, `p` modifiers, and groups nested more than [`MAX_NEST`] deep (the
 //! translation and the engines' parsers recurse per level; Perl's own limit is 999).
@@ -140,7 +141,9 @@ impl Flags {
                 'm' => f.m = true,
                 's' => f.s = true,
                 'x' => f.x = true,
-                _ => return Err(RxErr::Compile(format!("modifier {c} is not supported"))),
+                _ => {
+                    return Err(RxErr::Unsupported(format!("modifier {c} is not supported")));
+                }
             }
         }
         Ok(f)
@@ -190,6 +193,10 @@ impl Reading {
 pub enum RxErr {
     /// The pattern does not compile (Perl: `qr//` dies).
     Compile(String),
+    /// Not known to be an error in Perl: a construct this layer does not translate (most of
+    /// "Refused" in the module text), or one the engines refuse. A caller that holds a user's
+    /// pattern must not read it as Perl's "does not compile" (corelib::settings_rules::Pat).
+    Unsupported(String),
     /// The backtracking engine gave up (its backtrack limit, or its stack), or the deadline
     /// ([`Rx::until`]) passed: exit 70.
     Limit(String),
@@ -201,7 +208,7 @@ impl RxErr {
 
     pub fn message(&self) -> &str {
         match self {
-            RxErr::Compile(m) | RxErr::Limit(m) => m,
+            RxErr::Compile(m) | RxErr::Unsupported(m) | RxErr::Limit(m) => m,
         }
     }
 }
@@ -426,7 +433,7 @@ impl Engine {
 
 /// `uni`: the engines read the prepared copy (UTF-8), else the string's own bytes.
 fn build(t: &Tr, uni: bool, limit: usize) -> Result<Engine, RxErr> {
-    let cerr = |e: String| RxErr::Compile(format!("regex: {e}"));
+    let cerr = |e: String| RxErr::Unsupported(format!("regex: {e}"));
     let lin = |src: &str| {
         regex::bytes::RegexBuilder::new(src)
             .unicode(uni)
@@ -703,6 +710,10 @@ struct Tr {
 
 fn cerr<T>(m: impl Into<String>) -> Result<T, RxErr> {
     Err(RxErr::Compile(m.into()))
+}
+
+fn uerr<T>(m: impl Into<String>) -> Result<T, RxErr> {
+    Err(RxErr::Unsupported(m.into()))
 }
 
 struct P<'a> {
@@ -1050,7 +1061,8 @@ impl P<'_> {
                 let lo = if l.is_empty() { 0 } else { parse(l)? };
                 let hi = parse(h)?;
                 if lo > hi {
-                    return cerr("Can't do {n,m} with n > m");
+                    // Perl takes it: it matches nothing
+                    return uerr("Can't do {n,m} with n > m");
                 }
                 format!("{{{lo},{hi}}}")
             }
@@ -1100,7 +1112,7 @@ impl P<'_> {
                 // a limit of our own: the translation and the engines' parsers recurse per level
                 self.depth += 1;
                 if self.depth > MAX_NEST {
-                    return cerr(format!(
+                    return uerr(format!(
                         "Too many nested groups in regex (more than {MAX_NEST})"
                     ));
                 }
@@ -1139,6 +1151,9 @@ impl P<'_> {
     }
 
     fn group(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
+        if self.peek() == Some('*') {
+            return uerr("Verb (*...) is not supported");
+        }
         if !self.eat('?') {
             return self.capture(fl);
         }
@@ -1236,11 +1251,11 @@ impl P<'_> {
                             let ci = if nf.i { "i" } else { "-i" };
                             return Ok(Some((format!("(?{ci}:{e})"), format!("(?{ci}:{p})"))));
                         }
-                        _ => return cerr(format!("modifier {x} is not supported in (?...)")),
+                        _ => return uerr(format!("modifier {x} is not supported in (?...)")),
                     }
                 }
             }
-            _ => cerr(format!("Sequence (?{c}...) not supported")),
+            _ => uerr(format!("Sequence (?{c}...) not supported")),
         }
     }
 
@@ -1370,8 +1385,9 @@ impl P<'_> {
                     if h.is_empty() {
                         0
                     } else {
+                        // Perl reads the digits before it, with a warning
                         u64::from_str_radix(&h, 16)
-                            .map_err(|_| RxErr::Compile("Non-hex character in \\x{}".into()))?
+                            .map_err(|_| RxErr::Unsupported("Non-hex character in \\x{}".into()))?
                     }
                 } else {
                     self.hex_digits(2)
@@ -1379,8 +1395,14 @@ impl P<'_> {
             }
             'o' => {
                 let o = self.braced()?;
-                u64::from_str_radix(&o, 8)
-                    .map_err(|_| RxErr::Compile("Non-octal character in \\o{}".into()))?
+                u64::from_str_radix(&o, 8).map_err(|_| {
+                    if o.is_empty() {
+                        RxErr::Compile("Empty \\o{} in regex".into())
+                    } else {
+                        // Perl reads the digits before it, with a warning
+                        RxErr::Unsupported("Non-octal character in \\o{}".into())
+                    }
+                })?
             }
             'c' => {
                 let Some(x) = self.peek() else {
@@ -1392,7 +1414,7 @@ impl P<'_> {
             'N' if self.peek() == Some('{') => {
                 let n = self.braced()?;
                 let Some(h) = n.strip_prefix("U+") else {
-                    return cerr("\\N{NAME} is not supported");
+                    return uerr("\\N{NAME} is not supported");
                 };
                 self.force_uni = true;
                 u64::from_str_radix(h, 16).map_err(|_| {
@@ -1435,7 +1457,7 @@ impl P<'_> {
                 self.hard = true;
                 Ok((r"(?=\n?\z)".into(), "(?m:$)".into()))
             }
-            'b' | 'B' if self.peek() == Some('{') => cerr("\\b{...} is not supported"),
+            'b' | 'B' if self.peek() == Some('{') => uerr("\\b{...} is not supported"),
             'b' | 'B' => {
                 // on the Latin-1 copy the prefilter's `\b` is the bytes' (ASCII) one
                 let pre = if self.look_b {
@@ -1468,7 +1490,8 @@ impl P<'_> {
                 let x = self.property(c)?;
                 s(&x)
             }
-            'G' | 'K' | 'X' | 'C' => cerr(format!("\\{c} is not supported")),
+            'C' => cerr("\\C no longer supported in regex"),
+            'G' | 'K' | 'X' => uerr(format!("\\{c} is not supported")),
             '0' => {
                 let v = self.octal_from('0', 3);
                 Ok(self.lit(v))
@@ -3361,7 +3384,12 @@ print join(",", @$_), "\n" for @r;"#;
 
     #[test]
     fn refused_constructs_do_not_compile() {
+        // Perl takes most of these: never answered as its compile error
         for re in [
+            "a{3,2}",
+            r"\x{4g}",
+            r"\o{19}",
+            r"\p{NoSuchProperty}",
             r"\G",
             r"a\K",
             r"\X",
@@ -3376,6 +3404,16 @@ print join(",", @$_), "\n" for @r;"#;
             r"(?n)x",
             r"\b{wb}",
             r"\N{LATIN SMALL LETTER A}",
+        ] {
+            let src = PStr::chars(re);
+            assert!(
+                matches!(Rx::new(&src, Flags::default()), Err(RxErr::Unsupported(_))),
+                "{re} answered otherwise"
+            );
+        }
+        for re in [
+            r"\C",
+            r"\o{}",
             r"[[:alphabet:]]x",
             r"[[.a.]]",
             "a{65535}",
@@ -3411,7 +3449,9 @@ print join(",", @$_), "\n" for @r;"#;
             for n in [MAX_NEST + 1, 100_000] {
                 let src = PStr::ascii(&nest(open, n));
                 match Rx::new(&src, Flags::default()) {
-                    Err(RxErr::Compile(m)) => assert!(m.contains("nested"), "{open} x {n}: {m}"),
+                    Err(RxErr::Unsupported(m)) => {
+                        assert!(m.contains("nested"), "{open} x {n}: {m}")
+                    }
                     other => panic!("{open} x {n}: {:?}", other.map(|r| r.kind)),
                 }
             }

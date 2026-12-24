@@ -628,6 +628,49 @@ pub fn home() -> Vec<u8> {
     }
 }
 
+/// settings::account_home (`(getpwuid($<))[7]`): the account's home folder in the user
+/// database, whatever HOME says, or None (no entry, or an empty folder). The consent keys rest on
+/// it, so it never falls back to HOME; std's home_dir reads HOME first, hence the libc call.
+/// The Linux builds are musl, whose getpwuid_r reads /etc/passwd (and asks nscd), not the name
+/// services of a glibc perl: an account known only to those has no home here, and the consent
+/// keys take their safe values. Windows: none until RW pins a source (native/README.md).
+pub fn account_home() -> Option<Vec<u8>> {
+    #[cfg(unix)]
+    {
+        let mut size = 1024;
+        loop {
+            // SAFETY: plain data, filled by the call.
+            let mut pw: libc::passwd = unsafe { std::mem::zeroed() };
+            let mut buf: Vec<libc::c_char> = vec![0; size];
+            let mut found: *mut libc::passwd = std::ptr::null_mut();
+            // SAFETY: pw, buf (of the length given) and found live across the call.
+            let rc = unsafe {
+                libc::getpwuid_r(
+                    libc::getuid(),
+                    &mut pw,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    &mut found,
+                )
+            };
+            if rc == libc::ERANGE && size < 1 << 20 {
+                size *= 4;
+                continue;
+            }
+            if rc != 0 || found.is_null() || pw.pw_dir.is_null() {
+                return None;
+            }
+            // SAFETY: the call set pw_dir to a NUL-terminated string inside buf, still alive.
+            let dir = unsafe { std::ffi::CStr::from_ptr(pw.pw_dir) }.to_bytes();
+            return (!dir.is_empty()).then(|| dir.to_vec());
+        }
+    }
+    #[cfg(windows)]
+    {
+        None
+    }
+}
+
 /// W-PATH-4's Windows home from the values of HOME and USERPROFILE (None: unset): HOME when
 /// set and not empty, else USERPROFILE, in W-PATH-1's output form; empty when neither gives
 /// one. An empty HOME falls through, as the mod's windowsHome (plugin/hooks/lib/platform.ts)
@@ -735,7 +778,7 @@ pub fn real_path(p: &[u8]) -> Option<Vec<u8>> {
 /// the Windows rules: up to the nearest existing ancestor, never above the root (`/`, `X:/`,
 /// `//server/share/`), its real path, then the parts that do not exist appended (a root's own
 /// final `/` is not doubled). Under unix rules this is util::real_path's walk exactly.
-fn real_with(
+pub(crate) fn real_with(
     p: Vec<u8>,
     os: super::OsKind,
     exists: impl Fn(&[u8]) -> bool,
