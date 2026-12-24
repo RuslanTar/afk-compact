@@ -35,6 +35,12 @@ Gates (each hit is printed as `GATE <gate> <file>:<line>: <text>`):
                pre-rename name on the `our @FORMER_NAMES = (…);` line of a folder target's
                helper/lib/settings.pm is not a hit (/status warns about options saved under
                it); anywhere else it is
+  A binary file under a folder target's scripts/ (the native helper, scripts/native/) is read for
+  the five gates above and for launcher's text rules as its runs of printable text, at least 6
+  characters long, UTF-8 or UTF-16LE (helper port); a hit names the byte where the run starts. A
+  compiler packs string constants with nothing between them, so there a name, login or folder of 6
+  characters or more and the attribution phrases count anywhere in a run, and markers are `<!--`
+  and a whole `{{word}}` (BYTE_MARKERS_KNOWN: the one the helper's own code holds)
   test-stage   no helper test-stage marker (`.store-test-stage`, the helper's test-mode gate in
                helper/lib/testgate.pm, or `.test-consent-home`) anywhere inside a folder target, on disk
                or in git's index (what a tag ships): only
@@ -190,6 +196,16 @@ B = r"(?<![A-Za-z0-9_-])"
 E = r"(?![A-Za-z0-9_-])"
 ATTRIBUTION = re.compile(r"(?:(?<=\\[nrt])|(?<=\\x[0-9a-f]{2})|(?<=\\u[0-9a-f]{4})|(?<=%[0-9a-f]{2})|(?<![^\W_]))(?:Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code)(?![^\W_])", re.I)
 MARKERS = re.compile(r"<!--|\{\{")
+# The byte scan of the binaries under scripts/ (byte_lines). Their string constants lie side by side,
+# so a boundary rule would miss a word that the next constant joins.
+BYTE_RUN = 6
+BYTE_TEXT = re.compile(rb"(?:[\t\x20-\x7e]|[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf4][\x80-\xbf]{3}){6,}")
+BYTE_WIDE = re.compile(rb"(?:[\t\x20-\x7e]\x00){6,}")
+BYTE_ATTRIBUTION = re.compile(r"Co-Authored-By|Generated with|noreply@anthropic\.com|claude\.ai/code", re.I)
+BYTE_MARKERS = re.compile(r"<!--|\{\{[A-Za-z_]+\}\}")
+# marker -> how often one binary may hold it: native/src/testkit.rs fills `{{plugin}}` in the fixtures
+# `__test` reads, so every build holds that constant once; text embedded unrendered would add to it.
+BYTE_MARKERS_KNOWN = {"{{plugin}}": 1}
 OTHER_NAMES = ["compactseam", "wheelover", "hold-thread", "compact-handoff", "compactinue"]
 # /status warns about options saved under the name
 # before the rename, so the helper declares that name once. Only the pre-rename name, only on the
@@ -647,7 +663,7 @@ def config_defaults_hits(target, brand):
 
 NATIVE_TARGETS = {"{}-{}".format(o, a) for o in ("darwin", "linux", "windows") for a in ("amd64", "arm64")}
 NATIVE_EXE = re.compile(r"^store-(darwin|linux|windows)-(amd64|arm64)(\.exe)?$")
-NATIVE_KEEP = {"MANIFEST", "SHA256SUMS"}
+NATIVE_KEEP = {"MANIFEST", "SHA256SUMS", "THIRD_PARTY_NOTICES"}
 
 
 def native_hits(target, brand):
@@ -655,7 +671,7 @@ def native_hits(target, brand):
     ships, its MANIFEST has only `<target|*> exe <file>` and `<target|*> interp <command>
     <min-version> <script>` lines, each naming a file there (relative, no `..`); an exe is
     store-<os>-<arch>[.exe] for its own target (`.exe` for windows only), mode 0755; no other
-    file but MANIFEST and SHA256SUMS; no file holds the brand (the rename touches the launcher
+    file but MANIFEST, SHA256SUMS and THIRD_PARTY_NOTICES; no file holds the brand (the rename touches the launcher
     and the Windows entry only); any shipped .exe needs `*.exe binary` in the repo's
     .gitattributes."""
     out = []
@@ -781,7 +797,8 @@ def launcher_hits(target, brand):
 
 def launcher_text_hits(target, brand):
     """AT-PK-01's three text rules (launcher-dir, bash-path, bare-call) over every text file of
-    the target: the plugin folder, and the native/ crate (gates.md R0b item 6)."""
+    the target: the plugin folder (its binaries under scripts/ as byte_lines reads them), and the
+    native/ crate (gates.md R0b item 6)."""
     out = []
     other_dir = re.compile(r"/([^/\s\"'`()<>]+)/" + re.escape(brand) + r"-store" + E)
     shim_dir = re.compile(r"(?:/\.local/state\}?|\bXDG_STATE_HOME\}?)/" + re.escape(brand) + r"\Z")
@@ -791,9 +808,7 @@ def launcher_text_hits(target, brand):
     bare_call = re.compile(r'(?<![/\w."-])' + re.escape(brand) + r"-store\s+[a-z]")
     for path in files_of(target):
         text = text_of(path)
-        if text is None:
-            continue
-        for no, line in enumerate(text.splitlines(), 1):
+        for no, line in enumerate(text.splitlines(), 1) if text is not None else byte_lines(path, target):
             for m in other_dir.finditer(line):
                 # 0.1.7: the status line's stable shim, <state>/<brand>/bin/<brand>-store
                 # (<state> = ~/.local/state, ${XDG_STATE_HOME:-~/.local/state} or $XDG_STATE_HOME),
@@ -2928,6 +2943,26 @@ def text_of(path):
     return data.decode("utf-8", errors="replace")
 
 
+def byte_lines(path, target):
+    """The byte scan: (where the run starts, `byte 0x...`; its text) for each run of printable text
+    in a binary under the target's scripts/ folder, UTF-8 or UTF-16LE. Any other binary (an image)
+    gives nothing."""
+    top = os.path.join(os.path.abspath(target), LAUNCHER_DIR) + os.sep
+    if not os.path.isdir(target) or not os.path.abspath(path).startswith(top):
+        return []
+    with open(path, "rb") as f:
+        data = f.read()
+    out = [(m.start(), m.group().decode("utf-8", errors="replace")) for m in BYTE_TEXT.finditer(data)]
+    out += [(m.start(), m.group()[::2].decode("ascii")) for m in BYTE_WIDE.finditer(data)]
+    return [("byte 0x{:x}".format(at), text) for at, text in sorted(out)]
+
+
+def byte_res(words, flags=0):
+    """(label, regex) for the byte scan: a word of BYTE_RUN characters or more counts anywhere in a
+    run, a shorter one as a whole token (as in text), since chance bytes spell short words."""
+    return [(w, re.compile(re.escape(w) if len(w) >= BYTE_RUN else B + re.escape(w) + E, flags)) for w in words]
+
+
 def load_names(path):
     names = []
     with open(path, encoding="utf-8") as f:
@@ -3002,6 +3037,11 @@ def main(argv):
     parent = os.path.basename(os.path.dirname(main_repo))
     if parent:
         user_res.append(("projects folder", re.compile(B + re.escape(parent) + E)))
+    # (label, regex) for the byte scan of the binaries
+    name_bytes = byte_res(names, re.I)
+    user_bytes = [(la, rx) for la, rx in user_res if la not in ("login", "projects folder")]
+    user_bytes += [("login", rx) for _, rx in byte_res([login] if login else [])]
+    user_bytes += [("projects folder", rx) for _, rx in byte_res([parent] if parent else [])]
     # Other candidate names are substrings: a trailing letter, digit or `-` must not hide them.
     other_res = [(n, re.compile(re.escape(n), re.I)) for n in OTHER_NAMES]
 
@@ -3018,22 +3058,28 @@ def main(argv):
                 hit("skill-desc", where, text)
         for path in files_of(target):
             text = text_of(path)
-            if text is None:
+            binary = text is None
+            lines = byte_lines(path, target) if binary else [(no, ln) for no, ln in enumerate(text.splitlines(), 1)]
+            if binary and not lines:
                 continue
             count += 1
+            known = dict(BYTE_MARKERS_KNOWN)
             rel = os.path.relpath(path)
             former_decl = os.path.isdir(target) and os.path.abspath(path) == os.path.abspath(target) + FORMER_NAME_FILE
-            for no, line in enumerate(text.splitlines(), 1):
+            for no, line in lines:
                 where = "{}:{}".format(rel, no)
-                for n, rx in name_res:
+                for n, rx in name_bytes if binary else name_res:
                     if rx.search(line):
                         hit("names", where, n)
-                for label, rx in user_res:
+                for label, rx in user_bytes if binary else user_res:
                     if rx.search(line):
                         hit("user-path", where, label)
-                if MARKERS.search(line):
-                    hit("markers", where, MARKERS.search(line).group(0))
-                m = ATTRIBUTION.search(line)
+                for m in BYTE_MARKERS.finditer(line) if binary else [m for m in [MARKERS.search(line)] if m]:
+                    if binary and known.get(m.group(0), 0) > 0:
+                        known[m.group(0)] -= 1
+                        continue
+                    hit("markers", where, m.group(0))
+                m = (BYTE_ATTRIBUTION if binary else ATTRIBUTION).search(line)
                 if m:
                     hit("attribution", where, m.group(0))
                 for rx in NAME_SHAPES:
@@ -3044,7 +3090,7 @@ def main(argv):
                     if rx.search(line) and not (former_decl and n in FORMER_NAMES_ALLOWED and FORMER_NAME_DECL.match(line)):
                         hit("stale-name", where, n)
             base = os.path.basename(path)
-            if base in ("plugin.json", "marketplace.json") and os.path.basename(os.path.dirname(path)) == ".claude-plugin":
+            if not binary and base in ("plugin.json", "marketplace.json") and os.path.basename(os.path.dirname(path)) == ".claude-plugin":
                 try:
                     doc = json.loads(text)
                 except ValueError:
