@@ -1289,6 +1289,42 @@ fn handoff_state_reads_its_plugin_as_perl_does() {
     same(&stage, &cases);
 }
 
+/// A sentinel pattern that only Perl takes: Perl gets the call before anything is written, and with
+/// no Perl to take it the answer is the refusal, never `published`.
+#[test]
+fn a_sentinel_pattern_only_perl_takes_is_perls() {
+    let stage = Stage::new("sentinel");
+    let spec = stage.dir.join("p/assets/handoff-spec.json");
+    let text = std::fs::read_to_string(&spec).unwrap();
+    let from = "\"sentinel_re\": \"^";
+    assert_eq!(text.matches(from).count(), 1);
+    std::fs::write(&spec, text.replace(from, &format!("{from}\\\\K"))).unwrap();
+    let done = |want: &str, last: &str| {
+        state(want)
+            .file(ht("published"), "@D/h.md\n")
+            .file("h.md", format!("text\n{last}\n"))
+    };
+    let mark = format!("\u{27ea}/{} n={NONCE}\u{27eb}", stage.brand);
+    let bad = done("0 publish-failed @D/h.md\n", "ordinary body");
+    let cases = [
+        bad.clone().handed(),
+        done("0 published @D/h.md\n", &mark).handed(),
+        state("0 none\n").handed(),
+        state("64 usage: --ht is 8 lowercase hex\n")
+            .args(&["--ht", "x"])
+            .handed(),
+    ];
+    same(&stage, &cases);
+    let dir = stage.dir.join("c");
+    let seen = run(&stage, &dir, &bad, Side::Native);
+    assert_eq!(
+        (seen.code, &seen.out[..]),
+        (Some(3), &b"REFUSED: helper-runtime\n"[..])
+    );
+    lay(&stage, &dir, &bad);
+    assert_eq!(seen.left, left(&dir, false), "nothing was written");
+}
+
 // ------------------------------------------------------------------ prev-copy
 
 fn prev(want: &str) -> Case {
@@ -1590,6 +1626,91 @@ fn prev_copy_matches_perl() {
                 .arg(b"@D/no\xffutf")
                 .file(odd, front("a: b")),
         );
+    }
+    same(&stage, &cases);
+}
+
+/// A date's digits may be any Unicode digits, as `\d` takes them in a text of characters; the number
+/// Perl makes of them ends at the first one outside ASCII, with a warning.
+#[test]
+fn a_copys_date_in_other_digits_counts_as_in_perl() {
+    let stage = Stage::new("digits");
+    let c = "w/repo/topic/compact";
+    let name = |n: u32| format!("2026-10-21_13-00-0{n}_5e55a001_c{n}-topic.md");
+    let mut cases = Vec::new();
+    // the date, one just before what it reads as, and one just after
+    for (date, before, after) in [
+        // \u{660} to \u{669}: 0 to 9
+        (
+            "2026-12-23T12:34:\u{660}\u{660}Z",
+            "2026-12-23T12:33:59Z",
+            "2026-12-23T12:34:01Z",
+        ),
+        (
+            "2026-12-23T12:34:3\u{664}Z",
+            "2026-12-23T12:34:02Z",
+            "2026-12-23T12:34:04Z",
+        ),
+        (
+            "2026-12-23T12:34:\u{664}5Z",
+            "2026-12-23T12:33:59Z",
+            "2026-12-23T12:34:01Z",
+        ),
+        (
+            "2026-12-23T12:34:00.5\u{669}Z",
+            "2026-12-23T12:34:00.4Z",
+            "2026-12-23T12:34:00.6Z",
+        ),
+        (
+            "2026-12-23T12:34:00.\u{669}Z",
+            "2026-12-23T12:33:59Z",
+            "2026-12-23T12:34:00.1Z",
+        ),
+        (
+            "2026-12-23T12:34:00+0\u{663}:3\u{660}",
+            "2026-12-23T12:30:59Z",
+            "2026-12-23T12:31:01Z",
+        ),
+        (
+            "2026-12-23T12:34:00-\u{ff10}1\u{ff13}0",
+            "2026-12-23T12:33:59Z",
+            "2026-12-23T12:34:01Z",
+        ),
+        (
+            "202\u{666}-12-23T12:34:00Z",
+            "0202-12-23T12:33:59Z",
+            "0202-12-23T12:34:01Z",
+        ),
+        (
+            "2026-12-23T12:3\u{664}:00",
+            "2026-12-23T12:02:59",
+            "2026-12-23T12:03:01",
+        ),
+        (
+            "\"2026-12-23T12:34:\\u0660\u{660}Z\"",
+            "2026-12-23T12:33:59Z",
+            "2026-12-23T12:34:01Z",
+        ),
+        // no digits: no date, which is the epoch
+        (
+            "2026-12-23T12:34:0\u{b2}Z",
+            "1969-12-31T23:59:59Z",
+            "1970-01-01T00:00:01Z",
+        ),
+        (
+            "2026-12-23T12:34:0\u{663}Z x",
+            "1969-12-31T23:59:59Z",
+            "1970-01-01T00:00:01Z",
+        ),
+    ] {
+        for (other, newest) in [(before, 1), (after, 2)] {
+            cases.push(
+                prev(&format!("0 @D/{c}/{}\n", name(newest)))
+                    .file(format!("{c}/{}", name(1)), front(&format!("date: {date}")))
+                    .file(format!("{c}/{}", name(2)), front(&format!("date: {other}")))
+                    .warns(),
+            );
+        }
     }
     same(&stage, &cases);
 }

@@ -10,6 +10,7 @@
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
@@ -74,6 +75,7 @@ fn doc(c8: &str, c9: &str) -> String {
 
 #[derive(PartialEq)]
 struct Answer {
+    signal: Option<i32>,
     code: Option<i32>,
     out: Vec<u8>,
     err: String,
@@ -82,7 +84,10 @@ struct Answer {
 
 impl Answer {
     fn text(&self) -> String {
-        let mut t = format!("exit {:?}\n", self.code);
+        let mut t = match self.signal {
+            Some(n) => format!("signal {n}\n"),
+            None => format!("exit {:?}\n", self.code),
+        };
         t += &String::from_utf8_lossy(&self.out);
         t += &format!("--stderr\n{}--files\n", self.err);
         for (p, mode, b) in &self.files {
@@ -163,6 +168,18 @@ impl World {
 
     /// One side's answer; `before` makes the files the call finds.
     fn run(&self, native: bool, args: Args, env: Env, before: &dyn Fn()) -> Answer {
+        self.run_to(native, args, env, before, true)
+    }
+
+    /// `run`; without a `reader` stdout is a pipe nobody reads any more.
+    fn run_to(
+        &self,
+        native: bool,
+        args: Args,
+        env: Env,
+        before: &dyn Fn(),
+        reader: bool,
+    ) -> Answer {
         self.open();
         for d in ["w", "logs"] {
             let _ = std::fs::remove_dir_all(self.0.join(d));
@@ -192,12 +209,21 @@ impl World {
             .envs(env.iter().copied())
             .current_dir(self.0.join("home"))
             .stdin(Stdio::null());
-        let o = c.output().unwrap();
+        if reader {
+            c.stdout(Stdio::piped());
+        } else {
+            let (r, w) = std::io::pipe().unwrap();
+            drop(r);
+            c.stdout(w);
+        }
+        let child = c.stderr(Stdio::piped()).spawn().unwrap();
+        let o = child.wait_with_output().unwrap();
         let mut files = Vec::new();
         for d in ["w", "logs", "log", "home", "wt"] {
             tree(&self.0.join(d), &mut files);
         }
         Answer {
+            signal: o.status.signal(),
             code: o.status.code(),
             out: o.stdout,
             err: mask(&String::from_utf8_lossy(&o.stderr)),
@@ -339,6 +365,39 @@ fn a_pass_clears_smoke_due_as_perl_does() {
             "SMOKE FAIL c9\n",
         ],
     );
+}
+
+/// Nobody reads stdout any more. Perl's report waits in its buffer until the end, so the files are
+/// as after any other run, and then the process dies of the write.
+#[test]
+fn a_closed_stdout_leaves_the_same_files() {
+    let w = World::new("closed");
+    let base = w.whole("bin/2.1.999");
+    let due = || w.put("w/.watch/version.json", b"{\"smokeDue\":\"2.1.9\"}\n");
+    let both = |needs: &[&str]| {
+        let side = |native| w.run_to(native, &words(&base), &[], &due, false).text();
+        let (perl, native) = (side(false), side(true));
+        assert_eq!(native, perl);
+        for need in needs {
+            assert!(perl.contains(need), "no {need:?} in\n{perl}");
+        }
+        perl
+    };
+    let t = both(&[
+        "signal 13\n--stderr\n--files\n",
+        "{\"lastSmokePass\":\"2.1.999\"}",
+        "\"ev\":\"smoke_pass\"",
+    ]);
+    assert!(!t.contains("smokeDue"), "{t}");
+    w.exec(
+        "bin/2.1.999",
+        stub("[ \"$2\" != test ] || exit 1").as_bytes(),
+    );
+    both(&[
+        "signal 13\n",
+        "{\"smokeDue\":\"2.1.9\"}",
+        "\"ev\":\"smoke_fail\",",
+    ]);
 }
 
 #[test]
