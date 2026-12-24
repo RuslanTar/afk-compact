@@ -252,19 +252,12 @@ pub fn owned_by_me(p: &std::path::Path) -> bool {
         let Ok(m) = std::fs::symlink_metadata(p) else {
             return false;
         };
-        m.uid() == real_uid()
+        Some(m.uid()) == real_uid()
     }
     #[cfg(windows)]
     {
         win_owner_is_token_user(p).unwrap_or(false)
     }
-}
-
-/// Perl's `$<`.
-#[cfg(unix)]
-pub fn real_uid() -> u32 {
-    // SAFETY: getuid has no preconditions and cannot fail.
-    unsafe { libc::getuid() }
 }
 
 /// owned_by_me's Windows comparison: None when a call fails.
@@ -671,6 +664,19 @@ pub fn home() -> Vec<u8> {
     #[cfg(windows)]
     {
         windows_home(crate::seams::env("HOME"), crate::seams::env("USERPROFILE"))
+    }
+}
+
+/// Perl's `$<`: the real uid. None on Windows.
+pub fn real_uid() -> Option<u32> {
+    #[cfg(unix)]
+    {
+        // SAFETY: getuid has no preconditions and cannot fail.
+        Some(unsafe { libc::getuid() })
+    }
+    #[cfg(windows)]
+    {
+        None
     }
 }
 

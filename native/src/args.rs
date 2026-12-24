@@ -227,7 +227,7 @@ fn flag_word(x: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
 }
 
 /// args::parse (args.pm:8-34).
-fn parse(argv: &[Vec<u8>], spec: &ArgsSpec) -> Result<Parsed, Usage> {
+pub(crate) fn parse(argv: &[Vec<u8>], spec: &ArgsSpec) -> Result<Parsed, Usage> {
     let mut out = Parsed::default();
     let mut i = 0;
     while i < argv.len() {

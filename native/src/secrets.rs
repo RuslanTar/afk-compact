@@ -221,7 +221,7 @@ fn compile(src: &PStr) -> Result<Option<Rx>, String> {
 }
 
 /// Perl's numeric value of a scalar (a leading decimal number, else 0).
-fn numeric(v: &Val) -> Option<f64> {
+pub(crate) fn numeric(v: &Val) -> Option<f64> {
     match v {
         Val::Null => None,
         Val::Num(Num::Iv(i)) => Some(*i as f64),

@@ -352,6 +352,12 @@ fn same_start(now: &Now, lstart: &str) -> bool {
     }
 }
 
+/// Perl's `getppid`, with no test seam (jobrec::caller_ok). Windows: 0 when the parent is not kept
+/// (W-PROC-2).
+pub fn parent() -> i64 {
+    i64::from(os::my_ppid())
+}
+
 /// identity::host: uname's node name, `unknown` when there is none.
 pub fn host() -> String {
     os::host().unwrap_or_else(|| "unknown".to_string())

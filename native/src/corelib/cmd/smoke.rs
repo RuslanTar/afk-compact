@@ -731,7 +731,7 @@ fn bundled_types(ver: &[u8]) -> Option<Vec<u8>> {
     if ver.contains(&b'/') {
         return None;
     }
-    let me = fs::real_uid();
+    let me = fs::real_uid()?;
     let tmp = util::env("CLAUDE_CODE_TMPDIR")
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| b"/tmp".to_vec());
