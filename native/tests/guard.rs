@@ -477,7 +477,9 @@ fn a_commands_stdout_waits_as_perls_does() {
     // another program in this process's place: what waits is written before it starts
     let root = dir.join("p");
     std::fs::create_dir_all(root.join("scripts")).unwrap();
-    std::fs::write(root.join("scripts/plugin-store"), "echo launcher\n").unwrap();
+    // no manifest: the brand is `plugin` (corelib::ctx)
+    let launcher = root.join("scripts").join(["plugin", "-store"].concat());
+    std::fs::write(launcher, "echo launcher\n").unwrap();
     let mut c = cmd(&["status"], true, Some("say=a,perl"));
     c.env("STORE_PLUGIN_ROOT", &root);
     let o = run_cmd(c, b"");
