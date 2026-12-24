@@ -211,19 +211,21 @@ fn deciding(all: &[Entry], now: f64) -> HashSet<(Vec<u8>, Vec<u8>)> {
         .filter_map(|e| Some((text(&e.kind), e.resets()?, e)))
         .collect();
     es.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    // a window: one kind, the resets close to its earliest
-    let window = |a: &(Vec<u8>, f64, &Entry), b: &(Vec<u8>, f64, &Entry)| {
-        a.0 == b.0 && b.1 - a.1 <= SAME_RESET_S
-    };
-    let mut out = HashSet::new();
-    let mut i = 0;
-    while i < es.len() {
-        let n = es[i..].iter().take_while(|e| window(&es[i], e)).count();
-        let win: Vec<&Entry> = es[i..i + n].iter().map(|e| e.2).collect();
-        out.extend(latest(now, &win).map(Entry::window));
-        i += n;
+    // a window: one kind, no reset further from its earliest. Two that never come (Inf - Inf is no
+    // number) are of one window, as Perl's `>` is false there.
+    let far = |reset: f64, first: f64| reset - first > SAME_RESET_S;
+    let mut windows: Vec<Vec<&(Vec<u8>, f64, &Entry)>> = Vec::new();
+    for e in &es {
+        match windows.last_mut() {
+            Some(w) if w[0].0 == e.0 && !far(e.1, w[0].1) => w.push(e),
+            _ => windows.push(vec![e]),
+        }
     }
-    out
+    let of = |w: &Vec<&(Vec<u8>, f64, &Entry)>| {
+        let own: Vec<&Entry> = w.iter().map(|e| e.2).collect();
+        latest(now, &own).map(Entry::window)
+    };
+    windows.iter().filter_map(of).collect()
 }
 
 /// usagerec::note: the entries kept after the merge, written when anything changed.
