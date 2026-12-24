@@ -820,7 +820,8 @@ fn stamps_match_perl() {
 /// another session's.
 #[test]
 fn the_cache_state_matches_perl() {
-    let w = World::new("cache");
+    let w = World::new("cache")
+        .warns(&["Argument \"x1\" isn't numeric in subtraction (-) at lib/cachestate.pm"]);
     let b = w.brand();
     let state = |body: &str| {
         format!("{{\"schema\":\"{b}-cache-state/v1\",\"sid\":\"{SID}\"{body}}}\n").into_bytes()
@@ -1011,7 +1012,7 @@ fn the_cache_state_matches_perl() {
 /// Texts that Perl reads as numbers: ASCII blanks and digits count, other ones end the number.
 #[test]
 fn odd_numbers_in_the_cache_state_match_perl() {
-    let w = World::new("numbers");
+    let w = World::new("numbers").warns(&["Argument \"\\x{2003}1792577712\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{2003}1792577712\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"\\x{a0}1792577712\\x{2003}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{a0}1792577712\\x{2003}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"1792577712\\x{661}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"1792577712\\x{661}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"+1792577712.9x\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"+1792577712.9x\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"\\x{661}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{661}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"nanx\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"nanx\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"0\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"1\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"2\\x{660}\\x{662}\\x{666}\" isn't numeric in subtraction (-) at lib/util.pm", "Argument \".\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \".5\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"0\\x{663}\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"\\x{660}3\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"\\x{663}0\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"0\\x{ff11}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"0\\x{661}\" isn't numeric in subroutine entry at lib/util.pm"]);
     let (b, g) = (w.brand(), NOW_S - 3000);
     let path = format!("home/.local/state/{b}/cache/{SID}.v1.json");
     let row = |ev: &str, more: &str| {
@@ -1088,6 +1089,7 @@ fn where_the_cache_state_goes_matches_perl() {
     let at = |s: u8| {
         format!("{{\"ts\":\"2026-10-21T11:05:{s:02}Z\",\"ev\":\"compacted\",\"actor\":\"main\"}}")
     };
+    let refused = w.at("x/.planning/w");
     let one = |name: &str, env: Env, files: &[(&str, &str)], links: &[(&str, &str)]| {
         let mut s = scenario(
             name,
@@ -1096,12 +1098,13 @@ fn where_the_cache_state_goes_matches_perl() {
                 // the other stream does not reach it
                 w.log(&["--stream", "paths", "--stdin"], at(13)),
                 // a refused log folder does not stop it
-                w.log(&["--log-dir", "rel", "--root", "rel", "--stdin"], at(14)),
+                w.log(&["--log-dir", &refused, "--stdin"], at(14)),
             ],
         );
         s.env = env;
         s.files = files
             .iter()
+            .chain(&[("x/.planning/a", "")])
             .map(|(p, d)| (p.to_string(), d.as_bytes().to_vec()))
             .collect();
         s.links = links
@@ -1153,7 +1156,11 @@ fn where_the_cache_state_goes_matches_perl() {
         let want = format!("\"compacted_at\":{},", NOW_S + s);
         assert!(state.contains(&want), "step {step}: {state}");
     }
-    assert_eq!(p[0].0[2].0, 3);
+    let said = &p[0].0[2];
+    assert!(
+        said.0 == 3 && said.1.starts_with("REFUSED: root-"),
+        "{said:?}"
+    );
     assert!(file(last(&p[5]), "v1.json").is_empty());
 }
 
@@ -1204,13 +1211,16 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
     let w = World::new("unread");
     let job = "{\"task_id\":\"b1\",\"command\":\"ls\"}\n";
     let jobs = w.log(&["--stream", "jobs", "--stdin"], job);
-    let words = ["--log-dir", "rel", "--stream", "jobs", "--stdin"];
+    let refused = w.at("x/.planning/w");
+    let words = ["--log-dir", &refused, "--stream", "jobs", "--stdin"];
+    let mut in_planning = scenario("jobs, a refused log folder", vec![w.log(&words, job)]);
+    in_planning.files = vec![("x/.planning/a".into(), Vec::new())];
     let mut perls = scenario("Perl's, and no Perl", vec![w.log(&["--stdin"], "{}\n")]);
     perls.files = vec![options(&w, "\"secret_extra_rules\":\"HARD:a\\\\Kb\"")];
     let one = |name: &str, step: Step| scenario(name, vec![step]);
     let all = [
         one("jobs, no live record", jobs.clone()),
-        one("jobs, a refused log folder", w.log(&words, job)),
+        in_planning,
         one("two sources", w.log(&["--json", "{}", "--stdin"], "")),
         one(
             "an unknown stream",
@@ -1262,7 +1272,12 @@ fn live(sid: &str, more: &str) -> (String, Vec<u8>) {
 
 #[test]
 fn the_jobs_caller_check_matches_perl() {
-    let w = World::new("caller");
+    let w = World::new("caller").warns(&[
+        "Argument \" PIDx\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{2003}PID\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{a0}PID\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Use of uninitialized value in addition (+) at lib/jobrec.pm",
+    ]);
     let job = "{\"task_id\":\"b1\",\"command\":\"ls\"}\n";
     let pid = std::process::id();
     let (name, good) = live(SID, ",\"cwd\":\"/w\"");
@@ -1408,7 +1423,8 @@ fn the_jobs_caller_check_matches_perl() {
 
 #[test]
 fn job_rows_match_perl() {
-    let w = World::new("jobs");
+    let w = World::new("jobs")
+        .warns(&["Argument \"0\\x{661}\" isn't numeric in addition (+) at lib/util.pm"]);
     let uid = std::fs::metadata(&w.dir).unwrap().uid();
     let base = if cfg!(target_os = "macos") {
         "/private/tmp"
@@ -1577,7 +1593,11 @@ fn job_rows_match_perl() {
 /// Relaunches that wait, and those that a job row fulfilled already.
 #[test]
 fn pending_relaunches_match_perl() {
-    let w = World::new("pending");
+    let w = World::new("pending").warns(&[
+        "Use of uninitialized value in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{663}\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"12\\x{663}\\x{a}\" isn't numeric in addition (+) at lib/jobrec.pm",
+    ]);
     // printf 'make lint' | shasum -a 256, read from a first run's row
     let job = |t: &str| format!("{{\"task_id\":\"{t}\",\"command\":\"make lint\"}}\n");
     let step = |s: String| w.log(&["--stream", "jobs", "--stdin"], s);
@@ -1724,7 +1744,8 @@ fn spec_with(w: &World, rules: &str) {
 /// A rule of a damaged spec holds whatever its id is.
 #[test]
 fn a_rule_holds_whatever_its_id_is() {
-    let w = World::new("ids");
+    let w = World::new("ids")
+        .warns(&["Argument \"\\x{2003}9\" isn't numeric in numeric lt (<) at lib/secrets.pm"]);
     let ids = [
         "[]",
         "[]",
