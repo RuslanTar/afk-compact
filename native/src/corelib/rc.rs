@@ -1,0 +1,469 @@
+//! rc: the run context of one helper call (plugin/helper/lib/rc.pm): session id, settings, paths,
+//! root checks, the row envelope and the once-per-session markers.
+//!
+//! A value the callers pass by reference, where Perl keeps package globals. [`RunCtx::init`] reads
+//! only: it writes nothing and leaves stdin alone, so a call that must run in Perl
+//! ([`NeedsPerl`]) can still be handed over whole (handover.rs). Every command goes through
+//! [`RunCtx::start`] (or args::init_sid, which adds the session-id checks and the preamble).
+//!
+//! Not here, as no slice A command reaches them: `finished_by` and `as_session` (the cross-session
+//! finish), `mode`, `note_dispatch` and `note_transcript` (hooks; so cc_version has neither the
+//! `mod` nor the `transcript` source), the old disposable root, `set_sid`.
+
+use super::ctx::Ctx;
+use super::log::{self, Envelope};
+use super::paths::{self, Paths};
+use super::roots::{Check, Checks, Roots};
+use super::settings::{self, Resolved};
+use super::settings_read::Flags;
+use super::settings_rules::{Extra, Prod, Protected, prod, protected, secret_extra};
+use super::spec::Spec;
+use super::userre::{Session, Stopped, UserRe};
+use super::util;
+use crate::args::Stop;
+use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::fs;
+use crate::proc::ident::{self, Claude};
+use std::sync::Arc;
+
+/// rc::init's arguments. `sub`: the subcommand, whose time limits the user's patterns get
+/// (main.pl's `userre::limits`).
+#[derive(Clone, Debug, Default)]
+pub struct Init {
+    pub sub: &'static str,
+    pub sid: Option<Vec<u8>>,
+    /// `helper` when not given.
+    pub writer: Option<&'static str>,
+    /// `unknown` when not given.
+    pub actor: Option<PStr>,
+    pub flags: Flags,
+}
+
+/// The settings hold patterns that Perl may take and this helper does not support: their keys
+/// (`ticket_pattern`, `secret_extra_rules:<n>`, `prod_patterns:<n>`, `protected_branches:<n>`).
+/// The whole call belongs to Perl.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NeedsPerl(pub Vec<String>);
+
+/// The run context (module text).
+pub struct RunCtx {
+    pub ctx: Ctx,
+    /// rc::settings; `value(name)` is rc::val.
+    pub settings: Resolved,
+    pub paths: Paths,
+    pub checks: Checks,
+    /// The root checks' kept answers, for a check of another path in the same run.
+    pub roots: Roots<'static>,
+    /// The spec, or spec::load's die text.
+    pub spec: Result<Spec, String>,
+    pub prod: Prod,
+    pub protected: Protected,
+    pub extra: Arc<Extra>,
+    sid: Option<Vec<u8>>,
+    writer: PStr,
+    actor: PStr,
+    watch: Option<Vec<u8>>,
+    legacy: Option<Vec<u8>>,
+    legacy_refused: Option<&'static str>,
+    claude: Option<Claude>,
+    cc: Option<Option<(PStr, &'static str)>>,
+    user: UserRe,
+    pub(super) rules: Option<Arc<crate::secrets::Rules>>,
+}
+
+/// rc::emit's options.
+#[derive(Clone, Debug)]
+pub struct Emit<'a> {
+    /// A stream's name (`stream_path`) or a path.
+    pub stream: &'a [u8],
+    pub actor: Option<PStr>,
+    pub writer: Option<PStr>,
+    /// A row written later for an earlier event; null: now.
+    pub ts: Val,
+    /// None: `cc_version`; a null is written as null.
+    pub cc_version: Option<Val>,
+}
+
+impl Default for Emit<'_> {
+    fn default() -> Self {
+        Emit {
+            stream: b"classic",
+            actor: None,
+            writer: None,
+            ts: Val::Null,
+            cc_version: None,
+        }
+    }
+}
+
+/// rc::_ver_ok, exec_version's pattern: `^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.+-]*)?\z`.
+fn version_ok(v: &[u8]) -> bool {
+    let mut b = v;
+    for part in 0..3 {
+        if part > 0 {
+            let Some(rest) = b.strip_prefix(b".") else {
+                return false;
+            };
+            b = rest;
+        }
+        let n = b.iter().take_while(|c| c.is_ascii_digit()).count();
+        if n == 0 {
+            return false;
+        }
+        b = &b[n..];
+    }
+    b.first().is_none_or(|c| matches!(c, b'.' | b'+' | b'-'))
+        && b.iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'+' | b'-'))
+}
+
+/// rc::exec_version: the file name of CLAUDE_CODE_EXECPATH when it looks like a version.
+pub fn exec_version() -> Option<PStr> {
+    let e = util::env("CLAUDE_CODE_EXECPATH").filter(|e| !e.is_empty())?;
+    let b = fs::basename(&e);
+    version_ok(&b).then(|| PStr::bytes(&b))
+}
+
+impl RunCtx {
+    /// rc::init for this process's plugin; a call that needs Perl is [`Stop::Perl`], which
+    /// args::main hands over.
+    pub fn start(a: Init) -> Result<RunCtx, Stop> {
+        let ctx = Ctx::of_process().ok_or_else(|| "no plugin root".to_string())?;
+        RunCtx::init(ctx, a).map_err(|NeedsPerl(_)| Stop::Perl)
+    }
+
+    /// rc::init.
+    pub fn init(ctx: Ctx, a: Init) -> Result<RunCtx, NeedsPerl> {
+        let settings = settings::resolve(&ctx, &a.flags);
+        let spec = Spec::load(&ctx);
+        let prod = prod(
+            settings.value("unattended_prod_reads"),
+            settings.value("prod_patterns"),
+            spec.as_ref().ok(),
+        );
+        let protected = protected(settings.value("protected_branches"));
+        let places = |key: &str, l: &[usize]| -> Vec<String> {
+            l.iter().map(|n| format!("{key}:{n}")).collect()
+        };
+        let mut unsupported = settings.unsupported.clone();
+        unsupported.extend(places("prod_patterns", &prod.unsupported));
+        unsupported.extend(places("protected_branches", &protected.unsupported));
+        if !unsupported.is_empty() {
+            return Err(NeedsPerl(unsupported));
+        }
+        let extra = Arc::new(secret_extra(settings.value("secret_extra_rules")));
+        let paths = paths::for_settings(&ctx, &settings);
+        let roots = Roots::host();
+        let checks = roots.check(&paths);
+        // the watch folder in force: log_dir, else the default root's when log_dir is refused
+        let mut watch = paths.watch.clone();
+        if !checks.log_dir.ok {
+            let def = &paths.watch_default;
+            let ok = roots.check_path(Some(def)).ok && watch.as_deref().unwrap_or(b"") != def;
+            watch = ok.then(|| def.clone());
+        }
+        // the old default root: read, never written, and only when the checks take it
+        let (mut legacy, mut legacy_refused) = (None, None);
+        if let Some(l) = &paths.legacy {
+            let c = roots.check_path(Some(l));
+            if c.ok {
+                legacy = Some(l.clone());
+            } else {
+                legacy_refused = c.reason;
+            }
+        }
+        Ok(RunCtx {
+            ctx,
+            settings,
+            paths,
+            checks,
+            roots,
+            spec,
+            prod,
+            protected,
+            extra,
+            sid: a.sid,
+            writer: PStr::ascii(a.writer.unwrap_or("helper")),
+            actor: a.actor.unwrap_or_else(|| PStr::ascii("unknown")),
+            watch,
+            legacy,
+            legacy_refused,
+            claude: None,
+            cc: None,
+            user: UserRe::for_sub(a.sub),
+            rules: None,
+        })
+    }
+
+    pub fn sid(&self) -> Option<&[u8]> {
+        self.sid.as_deref()
+    }
+
+    /// rc::root: the effective handoff root, which writers use.
+    pub fn root(&self) -> Option<&[u8]> {
+        self.paths.root.as_deref()
+    }
+
+    /// rc::watch: None when neither log_dir nor its default may hold logs.
+    pub fn watch(&self) -> Option<&[u8]> {
+        self.watch.as_deref()
+    }
+
+    /// rc::sid_dir: `<watch>/<sid>`.
+    pub fn sid_dir(&self) -> Option<Vec<u8>> {
+        Some(util::join(&[self.watch()?, b"/", self.sid()?]))
+    }
+
+    /// The check of a root key: `handoff_root`, `log_dir` or `disposable_root`.
+    pub fn check(&self, key: &str) -> &Check {
+        match key {
+            "handoff_root" => &self.checks.handoff_root,
+            "log_dir" => &self.checks.log_dir,
+            "disposable_root" => &self.checks.disposable_root,
+            _ => panic!("no root key {key}"),
+        }
+    }
+
+    pub fn root_ok(&self, key: &str) -> bool {
+        self.check(key).ok
+    }
+
+    pub fn root_reason(&self, key: &str) -> Option<&'static str> {
+        self.check(key).reason
+    }
+
+    /// rc::legacy: the old default root, to read.
+    pub fn legacy(&self) -> Option<&[u8]> {
+        self.legacy.as_deref()
+    }
+
+    /// rc::legacy_refused: why an old default root was skipped.
+    pub fn legacy_refused(&self) -> Option<&'static str> {
+        self.legacy_refused
+    }
+
+    /// rc::read_roots: the effective root, then the old one: for the same name the first wins.
+    pub fn read_roots(&self) -> Vec<&[u8]> {
+        [self.root(), self.legacy()].into_iter().flatten().collect()
+    }
+
+    /// rc::claude.
+    pub fn claude(&mut self) -> &Claude {
+        if self.claude.is_none() {
+            self.claude = Some(ident::claude_pid(self.sid_dir().as_deref()));
+        }
+        self.claude.as_ref().expect("set above")
+    }
+
+    /// rc::cc_version and cc_version_src: Claude Code's version and where it is from: `exec`
+    /// (CLAUDE_CODE_EXECPATH), else `mirror` (<watch>/version.json).
+    pub fn cc_version(&mut self) -> Option<(PStr, &'static str)> {
+        if self.cc.is_none() {
+            self.cc = Some(self.read_cc_version());
+        }
+        self.cc.clone().flatten()
+    }
+
+    fn read_cc_version(&self) -> Option<(PStr, &'static str)> {
+        if let Some(v) = exec_version() {
+            return Some((v, "exec"));
+        }
+        let raw = fs::read_file(&util::join(&[self.watch()?, b"/version.json"]), None)?;
+        let j = jsonc::decode(&raw).ok().filter(util::is_hash)?;
+        let v = util::plain_at(&j, "lastVersion").filter(|v| version_ok(&v.b))?;
+        Some((v, "mirror"))
+    }
+
+    /// rc::stream_path: `classic`, `mod`, `compactions`, `paths`, `alerts`, or a path as given;
+    /// None for another name and with no watch folder.
+    pub fn stream_path(&self, stream: &[u8]) -> Option<Vec<u8>> {
+        let watch = self.watch()?;
+        if stream.contains(&b'/') {
+            return Some(stream.to_vec());
+        }
+        let end: &[u8] = match stream {
+            b"classic" => b".classic.jsonl",
+            b"mod" => b".jsonl",
+            b"compactions" => b"/compactions.jsonl",
+            b"paths" => b"/paths.jsonl",
+            b"alerts" => b".alerts.jsonl",
+            _ => return None,
+        };
+        let sid = self.sid().unwrap_or(b"unknown");
+        Some(util::join(&[watch, b"/", sid, end]))
+    }
+
+    /// rc::envelope.
+    pub fn envelope(&mut self, o: &Emit) -> Envelope {
+        let pid = self.claude().pid;
+        let cc_version = match &o.cc_version {
+            Some(v) => v.clone(),
+            None => self.cc_version().map_or(Val::Null, |(v, _)| Val::Str(v)),
+        };
+        let or = |v: &Option<PStr>, d: &PStr| Val::Str(v.clone().unwrap_or_else(|| d.clone()));
+        Envelope {
+            ts: o.ts.clone(),
+            sid: self.sid().map_or(Val::Null, |s| Val::Str(PStr::bytes(s))),
+            actor: or(&o.actor, &self.actor),
+            writer: or(&o.writer, &self.writer),
+            pid: Val::Num(Num::Iv(pid)),
+            cc_version,
+            turn_seq: Val::Null,
+        }
+    }
+
+    /// rc::emit to the classic stream: one row, its fields in order. False when it was not
+    /// written (no watch folder, a row over 4 KB, a folder that cannot be written).
+    pub fn emit(&mut self, ev: &str, fields: Vec<(&str, Val)>) -> bool {
+        self.emit_with(ev, fields, &Emit::default())
+    }
+
+    /// rc::emit with its options.
+    pub fn emit_with(&mut self, ev: &str, fields: Vec<(&str, Val)>, o: &Emit) -> bool {
+        let Some(path) = self.stream_path(o.stream) else {
+            return false;
+        };
+        let c = self.envelope(o);
+        let row = log::row(&self.ctx, ev, jsonc::obj(fields), c);
+        log::append(&path, &row).is_ok()
+    }
+
+    /// rc::once: true the first time for this session (`<sid dir>/once/<name>` made exclusively).
+    pub fn once(&self, name: &str) -> bool {
+        let Some(d) = self.sid_dir() else {
+            return false;
+        };
+        let name: String = name
+            .chars()
+            .map(|c| match c {
+                '.' | '_' | '-' => c,
+                c if c.is_ascii_alphanumeric() => c,
+                _ => '_',
+            })
+            .collect();
+        let path = util::join(&[&d, b"/once/", name.as_bytes()]);
+        crate::lock::write_excl(&path, b"", 0o600).unwrap_or(false)
+    }
+
+    /// rc::preamble: the rows every command writes once a session: test mode, a root in git, two
+    /// settings entries, the settings' notes, values that count for nothing.
+    pub fn preamble(&mut self) {
+        if self.sid_dir().is_none() {
+            return;
+        }
+        if crate::seams::test_mode() && self.once("test_mode") {
+            self.emit("test_mode", Vec::new());
+        }
+        for key in ["handoff_root", "log_dir", "disposable_root"] {
+            let c = self.check(key);
+            let (ok, reason) = (c.ok, c.reason);
+            let tell = if ok {
+                c.ignored
+            } else {
+                matches!(reason, Some("root-in-git" | "root-in-planning"))
+            };
+            if tell && self.once(&format!("root_in_git.{key}")) {
+                let mut f = vec![("key", jsonc::s(key)), ("ignored", Val::Bool(ok))];
+                if !ok {
+                    f.push(("reason", jsonc::opt_str(reason)));
+                }
+                self.emit("root_in_git", f);
+            }
+        }
+        if self.settings.ambiguous && self.once("config_ambiguous") {
+            self.emit(
+                "config_ambiguous",
+                vec![("candidates", jsonc::s("several"))],
+            );
+        }
+        let mut legacy = self.settings.legacy.clone();
+        legacy.sort_unstable();
+        for (key, note) in legacy {
+            self.note(key, note, "legacy");
+        }
+        for n in self.settings.notes.clone() {
+            let Some((key, what)) = n.split_once(": ") else {
+                continue;
+            };
+            if key.is_empty() || !key.bytes().all(|c| c == b'_' || c.is_ascii_lowercase()) {
+                continue;
+            }
+            match what {
+                "settings file only" => self.note(key, "settings-file-only", ""),
+                "CLAUDE_CONFIG_DIR is not ~/.claude, safe value used" => {
+                    self.note(key, "config-dir-not-home", "config-dir");
+                }
+                "HOME is not the account home, safe value used" => {
+                    self.note(key, "home-not-account", "home");
+                }
+                "not off, shadow or on, off used" if key == "restart_on_update" => {
+                    self.invalid(key, None);
+                }
+                _ => {}
+            }
+        }
+        if self.prod.reads_invalid {
+            self.invalid("unattended_prod_reads", None);
+        }
+        for at in self.prod.invalid.clone() {
+            self.invalid("prod_patterns", Some(at));
+        }
+        for at in self.protected.invalid.clone() {
+            self.invalid("protected_branches", Some(at));
+        }
+    }
+
+    /// A `config_note` row, once a session for the key and `mark`.
+    fn note(&mut self, key: &str, note: &str, mark: &str) {
+        let dot = if mark.is_empty() { "" } else { "." };
+        if self.once(&format!("config_note.{key}{dot}{mark}")) {
+            let f = vec![("key", jsonc::s(key)), ("note", jsonc::s(note))];
+            self.emit("config_note", f);
+        }
+    }
+
+    /// A `config_invalid` row: the key and the entry's place, never the value.
+    fn invalid(&mut self, key: &str, at: Option<usize>) {
+        let mut f = vec![("key", jsonc::s(key))];
+        let mut tag = format!("config_invalid.{key}");
+        if let Some(at) = at {
+            f.push(("index", number(at)));
+            tag.push_str(&format!(".{at}"));
+        }
+        if self.once(&tag) {
+            self.emit("config_invalid", f);
+        }
+    }
+
+    /// Runs `f` with the state of the user's patterns (userre) and this run as its session.
+    pub fn with_re<T>(&mut self, f: impl FnOnce(&mut UserRe, &mut RunCtx) -> T) -> T {
+        let mut user = std::mem::take(&mut self.user);
+        let r = f(&mut user, self);
+        self.user = user;
+        r
+    }
+}
+
+/// A count or a place as a JSON number.
+pub fn number(n: usize) -> Val {
+    Val::Num(Num::Iv(i64::try_from(n).unwrap_or(i64::MAX)))
+}
+
+/// userre's rows and markers go to this run's session.
+impl Session for RunCtx {
+    fn dir(&self) -> Option<Vec<u8>> {
+        self.sid_dir()
+    }
+
+    fn stopped(&mut self, s: &Stopped) {
+        let why = s.why.text();
+        if self.once(&format!("regex_timeout.{}.{}.{why}", s.key, s.at)) {
+            let f = vec![
+                ("key", jsonc::s(&s.key)),
+                ("index", number(s.at)),
+                ("why", jsonc::s(why)),
+            ];
+            self.emit("regex_timeout", f);
+        }
+    }
+}

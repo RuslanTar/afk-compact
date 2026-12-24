@@ -23,43 +23,44 @@ use crate::args::{AVal, Parsed};
 use crate::jsonc::{PStr, Val};
 use crate::rx::{Hay, Rx};
 use crate::testkit::{Ctx, Tv};
+use std::sync::Arc;
 
 fn hex(tag: &str, b: &[u8]) -> Tv {
     Tv::Str(format!("{tag}:{}", crate::sha::hex(b)))
 }
 
 /// A Perl string, with its flag.
-fn string(p: &PStr) -> Tv {
+pub(super) fn string(p: &PStr) -> Tv {
     hex(if p.utf8 { "c" } else { "b" }, &p.b)
 }
 
-fn bytes(b: &[u8]) -> Tv {
+pub(super) fn bytes(b: &[u8]) -> Tv {
     hex("b", b)
 }
 
-fn ascii(s: &str) -> Tv {
+pub(super) fn ascii(s: &str) -> Tv {
     bytes(s.as_bytes())
 }
 
-fn opt(b: Option<&[u8]>) -> Tv {
+pub(super) fn opt(b: Option<&[u8]>) -> Tv {
     b.map_or(Tv::Null, bytes)
 }
 
 /// A number, a Perl truth value (1 or 0) too.
-fn num(n: impl std::fmt::Display) -> Tv {
+pub(super) fn num(n: impl std::fmt::Display) -> Tv {
     Tv::Str(format!("n:{n}"))
 }
 
-fn flag(b: bool) -> Tv {
+pub(super) fn flag(b: bool) -> Tv {
     num(u8::from(b))
 }
 
-fn obj(mut kv: Vec<(&str, Tv)>) -> Tv {
+pub(super) fn obj(mut kv: Vec<(&str, Tv)>) -> Tv {
     kv.sort_by(|a, b| a.0.cmp(b.0));
     Tv::Obj(kv.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-fn list<T>(l: &[T], one: impl Fn(&T) -> Tv) -> Tv {
+pub(super) fn list<T>(l: &[T], one: impl Fn(&T) -> Tv) -> Tv {
     Tv::Arr(l.iter().map(one).collect())
 }
 
@@ -150,22 +151,22 @@ fn hit(rx: &Rx, s: &PStr) -> Tv {
     rx.is_match(&Hay::new(s)).map_or(ascii("limit"), flag)
 }
 
-struct Args<'a> {
-    name: &'a str,
-    list: Vec<Option<Vec<u8>>>,
+pub(super) struct Args<'a> {
+    pub(super) name: &'a str,
+    pub(super) list: Vec<Option<Vec<u8>>>,
 }
 
 impl Args<'_> {
-    fn opt(&self, i: usize) -> Option<&[u8]> {
+    pub(super) fn opt(&self, i: usize) -> Option<&[u8]> {
         self.list.get(i).and_then(|a| a.as_deref())
     }
 
-    fn at(&self, i: usize) -> Result<&[u8], String> {
+    pub(super) fn at(&self, i: usize) -> Result<&[u8], String> {
         self.opt(i)
             .ok_or_else(|| format!("{}: argument {i} missing", self.name))
     }
 
-    fn str(&self, i: usize) -> Result<&str, String> {
+    pub(super) fn str(&self, i: usize) -> Result<&str, String> {
         std::str::from_utf8(self.at(i)?).map_err(|e| format!("{}: {e}", self.name))
     }
 
@@ -180,22 +181,27 @@ impl Args<'_> {
         self.opt(i).map_or(Val::Null, |b| Val::Str(util::text(b)))
     }
 
-    fn plugin(&self) -> Result<Plugin, String> {
+    pub(super) fn plugin(&self) -> Result<Plugin, String> {
         Ok(Plugin::load(self.at(0)?))
     }
 
     /// settings::resolve with the flags from argument 1 on: name, value, name, value.
     fn resolve(&self, ctx: &Plugin) -> Result<Resolved, String> {
+        let parsed = self.flags(1)?;
+        Ok(settings::resolve(ctx, &settings::flags_from(&parsed)))
+    }
+
+    /// The flags from argument `from` on, as args::parse gives them.
+    pub(super) fn flags(&self, from: usize) -> Result<Parsed, String> {
         let mut opt = Vec::new();
-        for i in (1..self.list.len()).step_by(2) {
+        for i in (from..self.list.len()).step_by(2) {
             let v = AVal::Str(self.at(i + 1)?.to_vec());
             opt.push((self.str(i)?.to_string(), v));
         }
-        let parsed = Parsed {
+        Ok(Parsed {
             opt,
             rest: Vec::new(),
-        };
-        Ok(settings::resolve(ctx, &settings::flags_from(&parsed)))
+        })
     }
 }
 
@@ -226,7 +232,10 @@ pub fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
         | "account_home" => Ok(settings_call(&a)?),
         "list" | "decimal" | "pattern" | "glob" | "ticket" | "secret_extra" | "prod"
         | "protected" => Ok(rules_call(&a)?),
-        _ => util_call(&a)?,
+        _ => match super::testrc::call(&a)? {
+            Some(answer) => answer,
+            None => util_call(&a)?,
+        },
     };
     Ok(Tv::Obj(vec![match answer {
         Ok(v) => ("v".to_string(), v),
@@ -413,9 +422,10 @@ fn rules_call(a: &Args) -> Result<Tv, String> {
         }
         "ticket" => {
             // no time bound here: the comparison's patterns are quick
-            let run = |rx: &Rx, s: &PStr| rx.captures_at(&Hay::new(s), 0).ok().flatten();
+            let mut run =
+                |rx: &Arc<Rx>, s: &PStr| Ok(rx.captures_at(&Hay::new(s), 0).ok().flatten());
             let re = rules::ticket_re(&a.text(0));
-            let id = match rules::ticket(&util::text(a.at(1)?), &re, &run) {
+            let id = match rules::ticket(&util::text(a.at(1)?), &re, &mut run) {
                 Ok(id) => id.map_or(Tv::Null, |id| string(&id)),
                 Err(rules::Unsupported) => ascii("unsupported"),
             };

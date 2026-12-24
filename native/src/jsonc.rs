@@ -1293,22 +1293,9 @@ fn val_tv(v: &Val) -> Result<Tv, String> {
     })
 }
 
-/// log.pm's `$MAX`: a row with its newline.
-const LOG_MAX: usize = 4096;
-
 /// log::append's line for an object: (the line, or its die message).
 fn log_line(row: &Val) -> Result<Vec<u8>, String> {
-    let mut line = encode_bytes(row);
-    while line.last() == Some(&b'\n') {
-        line.pop();
-    }
-    if line.len() + 1 > LOG_MAX {
-        return Err("row-too-large".into());
-    }
-    if line.contains(&b'\n') {
-        return Err("row-not-one-line".into());
-    }
-    Ok(line)
+    crate::corelib::log::line(encode_bytes(row))
 }
 
 /// Appends `line` and a newline to rows.jsonl in a new temp folder and reads the file back;

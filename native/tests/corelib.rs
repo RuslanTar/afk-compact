@@ -48,6 +48,31 @@ sub hit { my ($re, $s) = @_; return $s =~ $re ? 1 : 0 }
 sub die_or { my ($f) = @_; my $v = eval { [$f->()] }; return $v->[0] if $v; (my $e = $@) =~ s/\n\z//; return { die => $e } }
 sub resolved { my ($root, %f) = @_; at($root); return settings::resolve(settings::flags_from(\%f)) }
 sub one_check { my ($c) = @_; return { %$c } }
+# the modules of the run context, loaded by the calls that need them alone
+sub full { require $_ for qw(log.pm identity.pm lock.pm userre.pm secrets.pm rc.pm bucket.pm args.pm) }
+sub row_of {
+    my ($root, $ev, $f, $c) = @_;
+    at($root);
+    return log::row($ev, jsonc::decode($f), jsonc::decode($c));
+}
+# rc::init of (root, sid, the call's own arguments, '--', flags); its own arguments
+sub run_ctx {
+    my ($root, $sid, @own) = @{ $_[0] };
+    full();
+    my ($i) = grep { ($own[$_] // '') eq '--' } 0 .. $#own;
+    my %f = splice(@own, $i + 1);
+    pop @own;
+    at($root); fresh(qw(roots.pm spec.pm userre.pm secrets.pm));
+    rc::init(sid => $sid, flags => settings::flags_from(\%f));
+    return @own;
+}
+sub hits { return [map { ['' . $_->{rule}, '' . $_->{class}, 0 + $_->{count}] } @{ $_[0] }] }
+# a character offset as an offset in the string's buffer
+sub octets { my ($t, $n) = @_; my $x = substr($t, 0, $n); utf8::encode($x) if utf8::is_utf8($x); return length $x }
+sub tree {
+    my ($d) = @_;
+    return map { my $p = "$d/$_"; -d $p ? tree($p) : [$p, util::read_file($p)] } util::list_dir($d);
+}
 my %F = (
     store_word => sub { ctx::store_word(util::text($_[0])) },
     trim_end => sub { my $s = util::text($_[0]); $s =~ s/\s+$//; $s },
@@ -122,6 +147,61 @@ my %F = (
         my $s = util::text($_[1]);
         return { globs => [map { [0 + $_->{at}, $_->{linear}, hit($_->{re}, $s)] } @{ $p->{globs} }], invalid => [map { 0 + $_->{index} } @{ $p->{invalid} }] };
     },
+    # the run context (testrc.rs)
+    log_row => sub { full(); jsonc::encode(row_of(@_)) },
+    log_append => sub { full(); my $p = shift; log::append($p, row_of(@_)) },
+    log_line => sub { full(); log::append($_[0], $_[1]) },
+    read => sub { util::read_file($_[0]) },
+    exec_version => sub { full(); rc::exec_version() },
+    slug => sub { full(); bucket::slug(util::text($_[0])) },
+    args_main => sub {
+        my ($kind, $v) = @_;
+        full();
+        my $err = '';
+        my $code = do {
+            open(my $fh, '>', \$err) or die;
+            local *STDERR = $fh;
+            args::main(sub { die $v if $kind eq 'die'; return $v });
+        };
+        return [$err, 0 + $code];
+    },
+    init_sid => sub { my ($sid, %f) = @_; full(); at($ENV{STORE_PLUGIN_ROOT}); fresh('roots.pm'); return args::init_sid({ %f, sid => $sid }) },
+    user_spans => sub {
+        my ($set, $text, $only) = @_;
+        full(); fresh('userre.pm');
+        my %only = map { $_ => 1 } split /,/, $only // '';
+        $text = util::text($text);
+        my $x = settings::secret_extra({ values => { secret_extra_rules => util::text($set) } });
+        my ($o, $stopped) = secrets::_user_spans($text, [grep { !%only || $only{ $_->{class} } } @{ $x->{rules} }]);
+        my %r = map { my $v = $o->{$_}; $_ => [0 + $v->[0], [map { [map { octets($text, $_) } @$_] } @{ $v->[1] }]] } keys %$o;
+        return { rules => \%r, stopped => $stopped };
+    },
+    rc => sub {
+        run_ctx(\@_);
+        my $c = rc::claude();
+        my @k = qw(handoff_root log_dir disposable_root);
+        return { sid => rc::sid(), root => rc::root(), watch => rc::watch(), sid_dir => rc::sid_dir(), legacy => rc::legacy(),
+                 legacy_refused => rc::legacy_refused(), read_roots => [rc::read_roots()], ok => { map { $_ => rc::root_ok($_) } @k },
+                 reason => { map { $_ => scalar rc::root_reason($_) } @k },
+                 streams => { map { $_ => scalar rc::stream_path($_) } qw(classic mod compactions paths alerts x a/b) },
+                 cc_version => rc::cc_version(), cc_version_src => rc::cc_version_src(), claude => [$c->{pid}, $c->{lstart}, $c->{found}] };
+    },
+    preamble => sub { run_ctx(\@_); rc::preamble(); rc::preamble(); return [tree(rc::watch() // '')] },
+    emit => sub {
+        my ($ev, $stream, $actor, $ts, $cc, $f) = run_ctx(\@_);
+        my $ok = rc::emit($ev, jsonc::decode($f), (defined $stream ? (stream => $stream) : ()), (defined $actor ? (actor => $actor) : ()),
+                          (defined $ts ? (ts => $ts) : ()), (defined $cc ? (cc_version => $cc) : ()));
+        return [$ok, [tree(rc::watch() // '')]];
+    },
+    once => sub { my ($n) = run_ctx(\@_); $n = util::text($n); return [rc::once($n), rc::once($n)] },
+    pin_of => sub { my ($s) = run_ctx(\@_); return bucket::_pin_of($s) },
+    bucket => sub {
+        my ($cwd, $topic) = run_ctx(\@_);
+        my $b = bucket::resolve(rc::sid(), $cwd, defined $topic ? util::text($topic) : undef);
+        return { map { $_ => $b->{$_} } qw(path rel source repo) };
+    },
+    scan => sub { my ($t) = run_ctx(\@_); return [hits(secrets::scan(util::text($t))), [tree(rc::watch() // '')]] },
+    redact => sub { my ($t, $only) = run_ctx(\@_); my ($r, $h) = secrets::redact(util::text($t), [split /,/, $only // '']); return [$r, hits($h)] },
     text => sub { util::text($_[0]) }, abbrev => sub { util::abbrev($_[0]) },
     root_form => sub { util::root_form($_[0]) }, posix_form => sub { util::posix_form($_[0]) },
     list_dir => sub { [util::list_dir($_[0])] }, write_atomic => sub { util::write_atomic($_[0], $_[1]) },
@@ -1834,4 +1914,1232 @@ fn git_where_matches_perl() {
         let env = [("HOME", home.as_os_str()), ("PATH", path.as_os_str())];
         same_env(&calls, &env, w, &none);
     }
+}
+
+// ------------------------------------------------------------------ the run context
+
+const NOW: &str = "2026-10-21T14:05:12.345+03:00";
+const CLAUDE: &str = "4242:Tue Oct 20 14:05:12 2026";
+const SID: &[u8] = b"0b5e7a10-1111-4222-8333-444455556666";
+
+/// HOME, a fixed clock and a fixed Claude Code process, then `more`.
+fn fixed<'a>(home: &'a OsStr, more: &[(&'a str, &'a OsStr)]) -> Vec<(&'a str, &'a OsStr)> {
+    let mut env = vec![
+        ("HOME", home),
+        ("STORE_TEST_NOW", OsStr::new(NOW)),
+        ("STORE_TEST_CLAUDE_PID", OsStr::new(CLAUDE)),
+        ("TZ", OsStr::new("Europe/Berlin")),
+    ];
+    env.extend(more);
+    env
+}
+
+/// A call that takes a run context: the plugin's root, the session, its own arguments, flags.
+fn ctx_call(
+    f: &'static str,
+    root: &[u8],
+    sid: Option<&[u8]>,
+    own: &[Option<&[u8]>],
+    flags: &[&[u8]],
+) -> Call {
+    let mut a = vec![Some(root.to_vec()), sid.map(<[u8]>::to_vec)];
+    a.extend(own.iter().map(|x| x.map(<[u8]>::to_vec)));
+    a.push(Some(b"--".to_vec()));
+    a.extend(flags.iter().map(|x| Some(x.to_vec())));
+    (f, a)
+}
+
+/// `$HOME/.claude/settings.json` with these options of the plugin (JSON values).
+fn set_options(home: &Path, options: &[(&str, &str)]) {
+    let kv: Vec<String> = options
+        .iter()
+        .map(|(k, v)| format!("\"{k}\":{v}"))
+        .collect();
+    let json = format!(
+        "{{\"pluginConfigs\":{{\"{}@m\":{{\"options\":{{{}}}}}}}}}",
+        brand(),
+        kv.join(",")
+    );
+    put(&join(home, b".claude/settings.json"), json.as_bytes());
+}
+
+/// Removes what is at these places under a folder.
+fn clear(dir: &Path, names: &[&str]) {
+    for n in names {
+        let p = dir.join(n);
+        if p.is_dir() && !p.is_symlink() {
+            std::fs::remove_dir_all(&p).unwrap();
+        } else {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+}
+
+#[test]
+fn log_rows_and_appends_match_perl() {
+    let t = Tmp::new("log");
+    let root = plugin(&t.0.join("p"), false);
+    let odd = join(&t.0, b"odd");
+    let mut calls = vec![call(
+        "write_atomic",
+        &[
+            &[&odd[..], b"/.claude-plugin/plugin.json"].concat()[..],
+            br#"{"name":"x","version":[1,"\u00e9"]}"#,
+        ],
+    )];
+    let fields: &[&str] = &[
+        "[]",
+        "{}",
+        r#"["a",1,"b","x","c",null,"d",true,"e",false,"f",1.50,"g","1.50"]"#,
+        // the envelope's keys again, and one key twice
+        r#"["nonce","n","writer","postcompact-fallback","a",1,"a",2,"sid","other","ts",null]"#,
+        r#"["list",[1,"x",{"z":1,"a":[]}],"deep",{"b":1,"a":"caf\u00e9"}]"#,
+        r#"{"b":1,"a":2,"writer":"w","é":3,"Z":4,"_":5}"#,
+        r#"["text","caf\u00e9 \u4e2d \ud83d\ude00 \u0001 \" \\ / \n tab\t"]"#,
+        "[\"raw\",\"\\u00ff\",\"k\u{e9}y\",\"v\u{e9}\"]",
+        r#"["big",123456789012345678901234567890,"neg",-0,"exp",1e3]"#,
+    ];
+    let envelopes = [
+        "{}",
+        r#"{"sid":"s","actor":"main","writer":"classic","pid":7,"cc_version":"2.1.3","turn_seq":4,"ts":"2026-01-01T00:00:00.000Z"}"#,
+        r#"{"sid":"caf\u00e9","actor":"","writer":"","pid":"7","cc_version":null}"#,
+    ];
+    let file = join(&t.0, b"w/deep/rows.jsonl");
+    for f in fields {
+        for c in envelopes {
+            for r in [&root, &odd] {
+                calls.push(call(
+                    "log_row",
+                    &[&r[..], b"ev_x", f.as_bytes(), c.as_bytes()],
+                ));
+                calls.push(call(
+                    "log_append",
+                    &[&file[..], &r[..], b"ev_x", f.as_bytes(), c.as_bytes()],
+                ));
+            }
+        }
+    }
+    calls.push(call("read", &[&file]));
+    // the limit: the row's bytes, its newline included, are at most 4096
+    let lines = join(&t.0, b"w/lines.jsonl");
+    for n in [0, 1, 4094, 4095, 4096, 5000] {
+        calls.push(call("log_line", &[&lines[..], &vec![b'x'; n]]));
+        calls.push(call(
+            "log_line",
+            &[&lines[..], &[&vec![b'y'; n][..], b"\n\n"].concat()],
+        ));
+        calls.push(call(
+            "log_append",
+            &[
+                &lines[..],
+                &root,
+                b"e",
+                format!("[\"x\",\"{}\"]", "z".repeat(n)).as_bytes(),
+                b"{}",
+            ],
+        ));
+    }
+    // a row of characters is counted in bytes
+    for n in [1950, 1990, 2010, 2100] {
+        let f = format!("[\"x\",\"{}\"]", "\u{e9}".repeat(n));
+        calls.push(call(
+            "log_append",
+            &[&lines[..], &root, b"e", f.as_bytes(), b"{}"],
+        ));
+    }
+    for l in [
+        &b"a\nb"[..],
+        b"\na",
+        b"\n",
+        b"a\r\n",
+        b"\xff\xfe\n",
+        b"a\0b",
+        b"{\"ev\":1}",
+    ] {
+        calls.push(call("log_line", &[&lines[..], l]));
+    }
+    calls.push(call("read", &[&lines]));
+    // folders that cannot be written, a folder in the file's place, a file in a folder's place, links
+    for p in [
+        "closed/x.jsonl",
+        "closed/new/x.jsonl",
+        "folder",
+        "file/x.jsonl",
+        "ln-file",
+        "ln-dir/x.jsonl",
+        "dangling",
+        "dangling/x",
+        "loop",
+    ] {
+        calls.push(call("log_line", &[&join(&t.0, p.as_bytes())[..], b"row"]));
+    }
+    for p in ["real.jsonl", "real-dir/x.jsonl", "nowhere"] {
+        calls.push(call("read", &[&join(&t.0, p.as_bytes())]));
+    }
+    calls.push(call(
+        "log_line",
+        &[&join(&t.0, b"no\xffutf/x\xfe.jsonl")[..], b"row"],
+    ));
+    calls.push(call("read", &[&join(&t.0, b"no\xffutf/x\xfe.jsonl")]));
+    let names = [
+        "odd",
+        "w",
+        "closed",
+        "folder",
+        "file",
+        "ln-file",
+        "ln-dir",
+        "dangling",
+        "loop",
+        "real.jsonl",
+        "real-dir",
+        "nowhere",
+    ];
+    let tree = || {
+        let closed = t.0.join("closed");
+        let mode = |m: u32| std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(m));
+        let _ = mode(0o755);
+        clear(&t.0, &names);
+        for d in ["odd", "closed", "folder", "real-dir"] {
+            std::fs::create_dir_all(t.0.join(d)).unwrap();
+        }
+        mode(0o555).unwrap();
+        put(&join(&t.0, b"file"), b"");
+        put(&join(&t.0, b"real.jsonl"), b"first\n");
+        let sym = |to: &str, at: &str| std::os::unix::fs::symlink(to, t.0.join(at)).unwrap();
+        sym("real.jsonl", "ln-file");
+        sym("real-dir", "ln-dir");
+        sym("nowhere", "dangling");
+        sym("loop", "loop");
+    };
+    let home = t.0.as_os_str().to_owned();
+    same_env(&calls, &fixed(&home, &[]), &t.0, &tree);
+    std::fs::set_permissions(t.0.join("closed"), std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Rows of up to 4 KB from two helpers, a Perl and a native process each twice, at the same time in
+/// one file: every line is one whole row and none is lost.
+#[test]
+fn rows_of_two_helpers_at_once_stay_whole() {
+    const ROWS: usize = 150;
+    let t = Tmp::new("both");
+    let file = join(&t.0, b"w/rows.jsonl");
+    let home = t.0.as_os_str().to_owned();
+    std::thread::scope(|s| {
+        for who in ["n0", "p1", "n2", "p3"] {
+            let (file, home, cwd) = (&file, &home, &t.0);
+            s.spawn(move || {
+                let lines: String = (0..ROWS)
+                    .map(|i| {
+                        let size = [10, 700, 4000][i % 3];
+                        let row = format!("{who} {i} {}.", who[..1].repeat(size));
+                        line(i, "log_line", &[Some(file.clone()), Some(row.into_bytes())])
+                    })
+                    .collect();
+                let env = [("HOME", home.as_os_str())];
+                let run = if who.starts_with('n') { native } else { perl };
+                let out = run(&lines, &env, cwd);
+                assert_eq!(out.len(), ROWS);
+                assert!(out.iter().all(|o| o.contains("\"v\"")), "{who}: {}", out[0]);
+            });
+        }
+    });
+    let text = std::fs::read_to_string(OsString::from_vec(file)).unwrap();
+    let mut seen = std::collections::HashMap::new();
+    for l in text.lines() {
+        let mut f = l.split(' ');
+        let (who, i, body) = (f.next().unwrap(), f.next().unwrap(), f.next().unwrap());
+        assert!(f.next().is_none(), "{l}");
+        let i: usize = i.parse().unwrap();
+        assert_eq!(
+            body,
+            format!("{}.", who[..1].repeat([10, 700, 4000][i % 3]))
+        );
+        // each writer's rows are in its order
+        let next = seen.entry(who.to_string()).or_insert(0);
+        assert_eq!(*next, i, "{who}");
+        *next += 1;
+    }
+    assert_eq!(seen.len(), 4);
+    assert!(seen.values().all(|&n| n == ROWS), "{seen:?}");
+}
+
+#[test]
+fn the_run_context_matches_perl() {
+    let t = Tmp::new("rc");
+    let root = plugin(&t.0.join("p"), true);
+    let at = |p: &str| join(&t.0, p.as_bytes());
+    let git = |d: &str| {
+        let d = t.0.join(d);
+        std::fs::create_dir_all(&d).unwrap();
+        let st = Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&d)
+            .status()
+            .unwrap();
+        assert!(st.success());
+    };
+    git("wt");
+    git("wt2");
+    put(&at("wt2/.gitignore"), b"/ig/\n");
+    std::fs::create_dir_all(t.0.join("wt2/ig")).unwrap();
+    std::fs::create_dir_all(t.0.join("w1/.watch")).unwrap();
+    put(
+        &at("w1/.watch/version.json"),
+        br#"{"lastVersion":"2.1.300-beta.1"}"#,
+    );
+    put(&at("w2/.watch/version.json"), br#"{"lastVersion":"2.1"}"#);
+    put(
+        &at("w3/.watch/version.json"),
+        br#"{"lastVersion":["2.1.3"]}"#,
+    );
+    put(&at("w4/.watch/version.json"), br#"{"lastVersion":2.1}"#);
+    put(&at("w5/.watch/version.json"), b"{");
+    put(
+        &at("w6/.watch/version.json"),
+        b"{\"lastVersion\":\"2.1.3\\n\"}",
+    );
+    put(
+        &at("caf\u{e9}/.watch/version.json"),
+        br#"{"lastVersion":"10.20.30+x"}"#,
+    );
+    // the old default root, and the two forms of it that are refused
+    for h in ["home-old", "home-git", "home-new"] {
+        std::fs::create_dir_all(t.0.join(h).join(".claude")).unwrap();
+    }
+    put(&at("home-old/.claude/handoffs/x"), b"");
+    put(&at("home-git/.claude/handoffs/x"), b"");
+    git("home-git/.claude/handoffs");
+    let flags: Vec<Vec<Vec<u8>>> = vec![
+        vec![],
+        vec![b"root".to_vec(), at("w1")],
+        vec![b"root".to_vec(), at("w2")],
+        vec![b"root".to_vec(), at("w3")],
+        vec![b"root".to_vec(), at("w4")],
+        vec![b"root".to_vec(), at("w5")],
+        vec![b"root".to_vec(), at("w6")],
+        vec![b"root".to_vec(), at("caf\u{e9}")],
+        vec![b"root".to_vec(), join(&t.0, b"no\xffutf")],
+        vec![b"root".to_vec(), at("wt/h")],
+        vec![b"root".to_vec(), at("wt2/ig")],
+        vec![b"root".to_vec(), at("x/.planning/h")],
+        vec![b"root".to_vec(), b"relative".to_vec()],
+        vec![b"log-dir".to_vec(), at("wt/l")],
+        vec![b"log-dir".to_vec(), b"~/l".to_vec()],
+        vec![
+            b"root".to_vec(),
+            at("w1"),
+            b"log-dir".to_vec(),
+            b"~".to_vec(),
+        ],
+        vec![b"disposable-root".to_vec(), at("wt/d")],
+        vec![b"root".to_vec(), b"${user_config.handoff_root}".to_vec()],
+    ];
+    let mut calls = Vec::new();
+    for sid in [
+        Some(SID),
+        None,
+        Some(&b""[..]),
+        Some("s\u{e9}".as_bytes()),
+        Some(&b"\xff"[..]),
+    ] {
+        for f in &flags {
+            let f: Vec<&[u8]> = f.iter().map(Vec::as_slice).collect();
+            calls.push(ctx_call("rc", &root, sid, &[], &f));
+        }
+    }
+    calls.push(call("exec_version", &[""; 0]));
+    for (home, exec) in [
+        ("home-new", None),
+        ("home-old", Some("/x/versions/2.1.333")),
+        ("home-git", Some("")),
+        ("", Some("/x/2.1.3-rc.1/")),
+    ] {
+        let home = if home.is_empty() {
+            OsString::new()
+        } else {
+            t.0.join(home).into_os_string()
+        };
+        let exec = exec.map(OsString::from);
+        let more: Vec<(&str, &OsStr)> = exec
+            .iter()
+            .map(|e| ("CLAUDE_CODE_EXECPATH", e.as_os_str()))
+            .collect();
+        // the old root's git call takes the machine's time
+        same_env(&calls, &fixed(&home, &more), &t.0, &none);
+    }
+    let home = t.0.join("home-new").into_os_string();
+    let one = [call("exec_version", &[""; 0])];
+    for e in [
+        "2.1.3",
+        "/a/2.1.3",
+        "2.1",
+        "2.1.3.4",
+        "2.1.3x",
+        "2.1.3-",
+        "2.1.3-a_b",
+        "2.1.3\n",
+        "02.1.3",
+        ".1.3",
+        "2..3",
+        "2.1.3+a-b.c",
+        "claude",
+        "/",
+        "\u{661}.1.3",
+    ] {
+        same_env(
+            &one,
+            &fixed(&home, &[("CLAUDE_CODE_EXECPATH", OsStr::new(e))]),
+            &t.0,
+            &none,
+        );
+    }
+}
+
+#[test]
+fn the_preambles_rows_match_perl() {
+    let t = Tmp::new("preamble");
+    let root = plugin(&t.0.join("p"), true);
+    let at = |p: &str| join(&t.0, p.as_bytes());
+    for d in ["wt", "wt2/ig", "home"] {
+        std::fs::create_dir_all(t.0.join(d)).unwrap();
+    }
+    for d in ["wt", "wt2"] {
+        let st = Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(t.0.join(d))
+            .status()
+            .unwrap();
+        assert!(st.success());
+    }
+    put(&at("wt2/.gitignore"), b"/ig/\n");
+    let home = t.0.join("home").into_os_string();
+    let two = format!(
+        r#"{{"pluginConfigs":{{"{0}@a":{{"options":{{}}}},"{0}@b":{{"options":{{}}}}}}}}"#,
+        brand()
+    );
+    let options: &[&[(&str, &str)]] = &[
+        &[],
+        &[
+            ("prod_patterns", r#""prod;(;x{2,1}y;a**;[z-a]""#),
+            ("protected_branches", r#""main;a..b;-x;rel/*;@{u}""#),
+        ],
+        &[("unattended_prod_reads", r#""perhaps""#)],
+        &[
+            ("unattended_prod_reads", "true"),
+            ("restart_on_update", r#""perhaps""#),
+        ],
+        &[
+            ("triggers", r#""on""#),
+            ("watcher", r#""on""#),
+            ("queue_cmd", r#""/x""#),
+        ],
+        &[
+            ("secret_extra_rules", r#""HARD:(;WARN:x;NAME:a/b""#),
+            ("ticket_pattern", r#""(""#),
+        ],
+        &[("log_dir", r#""relative""#)],
+    ];
+    let w = at("w");
+    let (ig, wt, plan) = (at("wt2/ig"), at("wt/h"), at("x/.planning"));
+    let flags: &[&[&[u8]]] = &[
+        &[b"root", &w],
+        &[b"root", &ig],
+        &[b"root", &w, b"disposable-root", &wt],
+        &[b"root", &wt, b"log-dir", &w],
+        &[b"root", &plan, b"log-dir", &w],
+        &[
+            b"root",
+            &w,
+            b"queue-cmd",
+            b"/bin/x",
+            b"relaunch-auto",
+            b"true",
+        ],
+        &[b"root", &w, b"restart-on-update", b"on", b"triggers", b"on"],
+    ];
+    let clean = || clear(&t.0, &["w", "wt2/ig", "home/.local", "home/xdg"]);
+    let tree = || {
+        clean();
+        std::fs::create_dir_all(t.0.join("wt2/ig")).unwrap();
+    };
+    for o in options {
+        set_options(&t.0.join("home"), o);
+        let mut calls = Vec::new();
+        for (i, f) in flags.iter().enumerate() {
+            calls.push(ctx_call("preamble", &root, None, &[], f));
+            let sid = format!("s-{i}");
+            calls.push(ctx_call("preamble", &root, Some(sid.as_bytes()), &[], f));
+        }
+        let out = same_env(&calls, &fixed(&home, &[]), &t.0, &tree);
+        // hex of test_mode: each session has that row at least
+        assert!(out[1].contains("746573745f6d6f6465"), "{}", out[1]);
+    }
+    // two entries for the plugin; a settings folder that is not the account's own
+    put(&at("home/.claude/settings.json"), two.as_bytes());
+    put(&at("other/settings.json"), b"{}");
+    let calls = [ctx_call("preamble", &root, Some(SID), &[], &[b"root", &w])];
+    same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+    let other = t.0.join("other").into_os_string();
+    let env = fixed(
+        &home,
+        &[
+            ("CLAUDE_CONFIG_DIR", &other),
+            ("CLAUDE_PLUGIN_OPTION_RELAUNCH_AUTO", OsStr::new("true")),
+        ],
+    );
+    same_env(&calls, &env, &t.0, &clean);
+    // a shipped plugin reads the account's home by the user database
+    let shipped = plugin(&t.0.join("q"), false);
+    let calls = [ctx_call(
+        "preamble",
+        &shipped,
+        Some(SID),
+        &[],
+        &[b"root", &w],
+    )];
+    same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+}
+
+#[test]
+fn emitted_rows_and_once_markers_match_perl() {
+    let t = Tmp::new("emit");
+    let root = plugin(&t.0.join("p"), true);
+    let at = |p: &str| join(&t.0, p.as_bytes());
+    let (w, wt, cafe) = (at("w"), at("wt/h"), at("caf\u{e9}"));
+    std::fs::create_dir_all(t.0.join("wt/.git")).unwrap();
+    let to = at("w/.watch/smoke.classic.jsonl");
+    let some = |s: &'static str| Some(s.as_bytes());
+    let fields = some(r#"["nonce","n","writer","x","n",3,"t",true,"z",null,"s","caf\u00e9"]"#);
+    let own: Vec<Vec<Option<&[u8]>>> = vec![
+        vec![some("ev"), None, None, None, None, fields],
+        vec![some("ev"), some("mod"), some("main"), None, None, fields],
+        vec![
+            some("ev"),
+            some("compactions"),
+            some("a.b"),
+            some("2026-01-02T03:04:05Z"),
+            some("9.9.9"),
+            some("[]"),
+        ],
+        vec![
+            some("ev"),
+            some("paths"),
+            some(""),
+            None,
+            some(""),
+            some("[]"),
+        ],
+        vec![some("ev"), some("alerts"), None, None, None, some("[]")],
+        vec![some("ev"), some("other"), None, None, None, some("[]")],
+        vec![some("ev"), Some(&to), None, None, None, some("[]")],
+        vec![
+            some("ev"),
+            None,
+            Some("caf\u{e9}".as_bytes()),
+            None,
+            None,
+            some("[]"),
+        ],
+        vec![some("ev"), None, Some(b"\xff"), None, None, some("[]")],
+    ];
+    let big = format!("[\"x\",\"{}\"]", "z".repeat(4096));
+    let mut calls = Vec::new();
+    for sid in [Some(SID), None, Some("s\u{e9}".as_bytes())] {
+        for f in [
+            &[&b"root"[..], &w][..],
+            &[b"root", &wt],
+            &[b"root", &cafe],
+            &[b"log-dir", &wt],
+        ] {
+            for o in &own {
+                calls.push(ctx_call("emit", &root, sid, o, f));
+            }
+            let o = [some("ev"), None, None, None, None, Some(big.as_bytes())];
+            calls.push(ctx_call("emit", &root, sid, &o, f));
+            for name in ["a", "a.b-c_9", "a/../b", "", "x\u{e9}y", "a b\n"] {
+                calls.push(ctx_call("once", &root, sid, &[Some(name.as_bytes())], f));
+            }
+        }
+    }
+    let home = t.0.join("home").into_os_string();
+    let clean = || clear(&t.0, &["w", "caf\u{e9}", "home"]);
+    same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+    let exec = OsStr::new("/v/2.1.300");
+    same_env(
+        &calls,
+        &fixed(&home, &[("CLAUDE_CODE_EXECPATH", exec)]),
+        &t.0,
+        &clean,
+    );
+    // a watch folder that cannot be written: no row, no marker, no error
+    let shut = || {
+        let d = t.0.join("w/.watch");
+        let _ = std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755));
+        clean();
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o555)).unwrap();
+    };
+    let calls: Vec<Call> = calls
+        .into_iter()
+        .filter(|c| c.1.contains(&Some(w.clone())))
+        .collect();
+    same_env(&calls, &fixed(&home, &[]), &t.0, &shut);
+    let d = t.0.join("w/.watch");
+    std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn buckets_match_perl() {
+    let t = Tmp::new("bucket");
+    let root = plugin(&t.0.join("p"), true);
+    let at = |p: &str| join(&t.0, p.as_bytes());
+    // repositories: a ticket branch, one with other characters, no commit, none
+    let repo = |name: &str, branch: &str| {
+        let d = t.0.join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        for a in [
+            &["init", "-q"][..],
+            &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
+        ] {
+            let st = Command::new("git")
+                .args(a)
+                .current_dir(&d)
+                .status()
+                .unwrap();
+            assert!(st.success());
+        }
+        at(name)
+    };
+    let dirs = [
+        repo("one", "fix/ABC-12-x"),
+        repo("caf\u{e9}", "feat/ABC-7-\u{e9}t\u{e9}"),
+        repo("caf\u{e9}2", "main"),
+        repo("low", "abc-12_x.y"),
+        at("plain"),
+        at("gone"),
+        b"/".to_vec(),
+        b"rel/dir".to_vec(),
+        b"".to_vec(),
+    ];
+    std::fs::create_dir_all(t.0.join("plain")).unwrap();
+    let topics = [
+        None,
+        Some("My Topic! \u{e9}t\u{e9}"),
+        Some("--"),
+        Some("\u{212a}x"),
+        Some(""),
+    ];
+    let (w, c) = (at("h"), at("h\u{e9}"));
+    let mut calls = Vec::new();
+    for r in [&w, &c] {
+        for d in dirs.iter().map(|d| Some(d.as_slice())).chain([None]) {
+            // every topic once, where the branch gives no ticket
+            let all = d.is_some_and(|d| d.ends_with(b"plain"));
+            for topic in &topics[..if all { topics.len() } else { 1 }] {
+                let own = [d, topic.map(str::as_bytes)];
+                calls.push(ctx_call("bucket", &root, Some(SID), &own, &[b"root", r]));
+            }
+        }
+    }
+    let home = t.0.join("home").into_os_string();
+    std::fs::create_dir_all(&home).unwrap();
+    for pattern in [
+        None,
+        Some(r#""[a-z]+-[0-9]+""#),
+        Some(r#""/([A-Z]+-[0-9]+-.*)$""#),
+        Some(r#""(ABC)-(?:9)|abc""#),
+        Some(r#""(""#),
+        Some(r#""(\u00e9t)|x""#),
+        Some(r#""(?<=/)ABC-\\d""#),
+        Some(r#""..""#),
+    ] {
+        let o: Vec<(&str, &str)> = pattern.iter().map(|p| ("ticket_pattern", *p)).collect();
+        set_options(Path::new(&home), &o);
+        same_env(&calls, &fixed(&home, &[]), &t.0, &none);
+    }
+
+    // pins and lineage files, in the effective root and in the old one
+    set_options(Path::new(&home), &[]);
+    let new = join(&t.0, b"home/.local/state");
+    let new = [&new[..], format!("/{}/handoffs", brand()).as_bytes()].concat();
+    let old = join(&t.0, b"home/.claude/handoffs");
+    let own = [Some(&dirs[0][..]), None];
+    let inside = String::from_utf8(new.clone()).unwrap();
+    let pins: Vec<Vec<u8>> = [
+        r#"{"bucket":"one/x"}"#.to_string(),
+        r#"{"bucket":{"path":"one/y"}}"#.into(),
+        r#"{"bucket":{"path":["one"]}}"#.into(),
+        r#"{"bucket":{}}"#.into(),
+        r#"{"bucket":["a"]}"#.into(),
+        r#"{"bucket":true}"#.into(),
+        r#"{"bucket":12.50}"#.into(),
+        r#"{"bucket":""}"#.into(),
+        r#"{"bucket":null}"#.into(),
+        r#"{"bucket":"/"}"#.into(),
+        r#"{"bucket":"//a//b//"}"#.into(),
+        r#"{"bucket":"a/../b"}"#.into(),
+        r#"{"bucket":".."}"#.into(),
+        r#"{"bucket":"a/..\n"}"#.into(),
+        r#"{"bucket":"a/\n"}"#.into(),
+        r#"{"bucket":"a..b/..c"}"#.into(),
+        r#"{"bucket":"~/x"}"#.into(),
+        r#"{"bucket":"caf\u00e9/\u4e2d"}"#.into(),
+        "{\"bucket\":\"caf\u{e9}\"}".into(),
+        format!("{{\"bucket\":\"{inside}/deep/in\"}}"),
+        format!("{{\"bucket\":\"{inside}/./deep/../in/\"}}"),
+        format!("{{\"bucket\":\"{inside}\"}}"),
+        format!("{{\"bucket\":\"{inside}x/y\"}}"),
+        "[1]".into(),
+        "{".into(),
+        "".into(),
+    ]
+    .into_iter()
+    .map(String::into_bytes)
+    .chain([b"{\"bucket\":\"no\xffutf\"}".to_vec()])
+    .collect();
+    let sid = std::str::from_utf8(SID).unwrap();
+    let mut calls = Vec::new();
+    let pin = |r: &[u8], name: &str| [r, b"/.sessions/", name.as_bytes(), b".json"].concat();
+    let ask = |calls: &mut Vec<Call>| {
+        calls.push(ctx_call("bucket", &root, Some(SID), &own, &[]));
+        calls.push(ctx_call("pin_of", &root, Some(SID), &[Some(SID)], &[]));
+    };
+    for p in &pins {
+        for r in [&old, &new] {
+            calls.push(call("write_atomic", &[&pin(r, sid)[..], p]));
+            ask(&mut calls);
+        }
+    }
+    let clean = || {
+        clear(&t.0, &["home/.local", "home/.claude/handoffs"]);
+        std::fs::create_dir_all(t.0.join("home/.claude/handoffs/.sessions")).unwrap();
+    };
+    same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+    calls.clear();
+    for l in [
+        r#"{"previous_session_id":"prev"}"#,
+        r#"{"previous_session_id":"unknown"}"#,
+        r#"{"previous_session_id":""}"#,
+        r#"{"previous_session_id":null}"#,
+        r#"{"previous_session_id":7}"#,
+        r#"{"previous_session_id":true}"#,
+        r#"{"previous_session_id":["prev"]}"#,
+        r#"{"previous_session_id":"pr\u00e9v"}"#,
+        r#"{"previous_session_id":"none"}"#,
+        "[]",
+        "{",
+    ] {
+        for r in [&old, &new] {
+            calls.push(call(
+                "write_atomic",
+                &[&pin(r, &format!("{sid}.lineage"))[..], l.as_bytes()],
+            ));
+            ask(&mut calls);
+        }
+        for (r, name) in [
+            (&old, "prev"),
+            (&old, "7"),
+            (&old, "true"),
+            (&old, "pr\u{e9}v"),
+            (&new, "prev"),
+        ] {
+            calls.push(call(
+                "write_atomic",
+                &[
+                    &pin(r, name)[..],
+                    format!("{{\"bucket\":\"of/{name}\"}}").as_bytes(),
+                ],
+            ));
+        }
+    }
+    same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+    let slugs = [
+        "",
+        "a",
+        "A B",
+        "--a--",
+        "\u{e9}",
+        "\u{c9}a",
+        "a\u{212a}b",
+        "1_2.3",
+        "a\n",
+        "\u{130}x",
+    ];
+    let mut calls: Vec<Call> = slugs.iter().map(|s| call("slug", &[s])).collect();
+    calls.push(call("slug", &["ab-".repeat(20)]));
+    calls.push(call("slug", &["x".repeat(60)]));
+    calls.push(call("slug", &[&b"a\xff\xc9b"[..]]));
+    same_env(&calls, &fixed(&home, &[]), &t.0, &none);
+}
+
+/// `sha256` of a text by this machine's perl, 16 digits: the name of userre's marker.
+fn sha16(text: &str) -> String {
+    let o = Command::new("perl")
+        .args([
+            "-MDigest::SHA=sha256_hex",
+            "-e",
+            "print substr(sha256_hex($ARGV[0]), 0, 16)",
+            text,
+        ])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    String::from_utf8(o.stdout).unwrap()
+}
+
+#[test]
+fn the_users_secret_rules_match_perl() {
+    let t = Tmp::new("user-secrets");
+    let settings: &[&str] = &[
+        "",
+        "HARD:tok-[a-z]+",
+        "WARN:tok-[a-z]+;HARD:zz",
+        "HARD:[a-z];WARN:a|b;HARD:;x;NAME:*.key;HARD:(",
+        "HARD:a*;WARN:\\b;HARD:$",
+        "HARD:(?<=x)y;WARN:(a)\\1",
+        "HARD:\u{e9}+;WARN:\\w+",
+        "WARN:(^|,)k=\\w+;HARD:(?i)SECRET",
+        "HARD:.;WARN:\\n",
+    ];
+    let texts: &[&[u8]] = &[
+        b"",
+        b"tok-abc and tok-d,tok-e zz",
+        b"aabbaa xy xxyy aa",
+        "caf\u{e9}\u{e9} tok-\u{e9} \u{4e2d}\u{4e2d}".as_bytes(),
+        b"\xe9\xff tok-a \xc3\xa9",
+        b"k=1,k=2,k=3 Secret SECRET\nsecret\n",
+        b"\n\n\n",
+    ];
+    let mut calls = Vec::new();
+    for s in settings {
+        for x in texts {
+            for only in ["", "HARD", "WARN", "HARD,WARN", "x"] {
+                calls.push(call("user_spans", &[s.as_bytes(), x, only.as_bytes()]));
+            }
+        }
+    }
+    let home = t.0.join("home").into_os_string();
+    std::fs::create_dir_all(&home).unwrap();
+    same_env(&calls, &fixed(&home, &[]), &t.0, &none);
+
+    // scan and redact: the shipped rules and the user's from the settings file
+    let root = plugin(&t.0.join("p"), true);
+    let w = join(&t.0, b"w");
+    let flags: &[&[u8]] = &[b"root", &w];
+    let key = format!("password = \"{}\"", "hunter2hunter2");
+    let mut texts: Vec<Vec<u8>> = texts.iter().map(|x| x.to_vec()).collect();
+    texts.push(key.clone().into_bytes());
+    texts.push(format!("{key} tok-abc caf\u{e9}").into_bytes());
+    texts.push([key.as_bytes(), b" \xe9 tok-abc"].concat());
+    let ask = |sid: Option<&[u8]>| {
+        let mut calls = Vec::new();
+        for x in &texts {
+            calls.push(ctx_call("scan", &root, sid, &[Some(x)], flags));
+            for only in ["", "HARD", "WARN"] {
+                let own = [Some(&x[..]), Some(only.as_bytes())];
+                calls.push(ctx_call("redact", &root, sid, &own, flags));
+            }
+        }
+        calls
+    };
+    let clean = || clear(&t.0, &["w"]);
+    for s in settings {
+        let json = format!("\"{}\"", s.replace('\\', "\\\\"));
+        set_options(Path::new(&home), &[("secret_extra_rules", &json)]);
+        same_env(&ask(Some(SID)), &fixed(&home, &[]), &t.0, &clean);
+    }
+
+    // Rules this session's markers call slow are stopped without a run: the class, the rows, the
+    // redaction of the whole text. A HARD one ends the run, a WARN one does not.
+    let slow = |re: &str| {
+        let name = format!(
+            "w/.watch/{}/once/regex_slow.secret_extra_rules.{}",
+            std::str::from_utf8(SID).unwrap(),
+            sha16(&format!("(?^:{re})"))
+        );
+        put(&join(&t.0, name.as_bytes()), b"0 999999\n");
+    };
+    for (s, marked) in [
+        ("HARD:tok-[a-z]+;WARN:a", "tok-[a-z]+"),
+        ("WARN:tok-[a-z]+;HARD:zz;WARN:a", "tok-[a-z]+"),
+        ("WARN:a;WARN:tok-[a-z]+", "tok-[a-z]+"),
+        ("WARN:a;HARD:zz;HARD:b", "zz"),
+    ] {
+        set_options(
+            Path::new(&home),
+            &[("secret_extra_rules", &format!("\"{s}\""))],
+        );
+        let tree = || {
+            clean();
+            slow(marked);
+        };
+        let out = same_env(&ask(Some(SID)), &fixed(&home, &[]), &t.0, &tree);
+        // hex of regex-timeout: every scan of a text names it
+        let hit = "72656765782d74696d656f7574";
+        for (c, o) in ask(Some(SID)).iter().zip(&out) {
+            if c.0 == "scan" && c.1[2].as_ref().is_some_and(|x| !x.is_empty()) {
+                assert!(o.contains(hit), "{c:?} {o}");
+            }
+        }
+    }
+}
+
+/// A HARD rule that runs into its limit on both sides (a backreference over a run of `a`s).
+#[test]
+fn a_stopped_hard_rule_is_never_clean() {
+    let t = Tmp::new("stopped");
+    let home = t.0.as_os_str().to_owned();
+    let text = format!("{}\nb", "a".repeat(40));
+    let set = r"HARD:^(?:(a)|a)+\1?$;WARN:b";
+    let calls = [
+        call("user_spans", &[set, &text, ""]),
+        call("user_spans", &[set, &text, "HARD"]),
+    ];
+    let out = same_env(&calls, &fixed(&home, &[]), &t.0, &none);
+    for o in out {
+        assert!(o.contains("\"stopped\":\"b:48415244\""), "{o}");
+        assert!(o.contains("\"rules\":{}"), "{o}");
+    }
+}
+
+/// A pattern Perl takes and this helper does not: the call is Perl's, found before any file is
+/// written.
+#[test]
+fn a_pattern_only_perl_takes_sends_the_call_to_perl() {
+    let t = Tmp::new("needs-perl");
+    let root = plugin(&t.0.join("p"), true);
+    let w = join(&t.0, b"w");
+    let home = t.0.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    for (key, value, name) in [
+        ("ticket_pattern", r"\\GABC-\\d+", "ticket_pattern"),
+        (
+            "secret_extra_rules",
+            r"WARN:x;HARD:a\\Kb",
+            "secret_extra_rules:2",
+        ),
+        (
+            "secret_extra_rules",
+            r"WARN:(?|a|b)",
+            "secret_extra_rules:1",
+        ),
+        ("prod_patterns", r"x;(a)(?1)", "prod_patterns:2"),
+    ] {
+        set_options(&home, &[(key, &format!("\"{value}\""))]);
+        let lines: String = ["rc", "preamble", "scan", "bucket"]
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let c = ctx_call(f, &root, Some(SID), &[Some(b"x"), None], &[b"root", &w]);
+                line(i, c.0, &c.1)
+            })
+            .collect();
+        let hex: String = name.bytes().map(|b| format!("{b:02x}")).collect();
+        for o in native(&lines, &fixed(home.as_os_str(), &[]), &t.0) {
+            assert!(
+                o.contains(&format!("{{\"v\":{{\"needs_perl\":[\"b:{hex}\"]}}}}")),
+                "{key} {value}: {o}"
+            );
+        }
+        assert!(!t.0.join("w").exists());
+    }
+}
+
+#[test]
+fn mains_errors_and_init_sid_match_perl() {
+    let t = Tmp::new("args-main");
+    let mut calls = Vec::new();
+    for e in [
+        "usage: --x is required\n",
+        "usage: two\nlines\n",
+        "usage:",
+        "Usage: x\n",
+        " usage: x\n",
+        "row-too-large\n",
+        "open /x: No such file\nmore",
+        "\n",
+        "caf\u{e9}\n",
+        "a\rb\n",
+    ] {
+        calls.push(call("args_main", &["die", e]));
+    }
+    for c in ["0", "1", "2", "3", "64", "70"] {
+        calls.push(call("args_main", &["code", c]));
+    }
+    let w = join(&t.0, b"w");
+    let flag: [&[u8]; 2] = [b"root", &w];
+    for sid in [
+        "",
+        " ",
+        "s1",
+        "a b",
+        "$X",
+        "${CLAUDE_SESSION_ID}",
+        "CLAUDE_SESSION_ID",
+        "unknown",
+        "smoke",
+        "anon-1",
+        "-x",
+        "a/b",
+        "a..b",
+        "\u{e9}",
+    ] {
+        calls.push(call("init_sid", &[sid.as_bytes(), flag[0], flag[1]]));
+    }
+    calls.push((
+        "init_sid",
+        vec![None, Some(flag[0].to_vec()), Some(flag[1].to_vec())],
+    ));
+    calls.push(call("read", &[&join(&w, b".watch/s1.classic.jsonl")]));
+    let root = plugin(&t.0.join("p"), true);
+    let root = OsString::from_vec(root);
+    let home = t.0.join("home").into_os_string();
+    let clean = || clear(&t.0, &["w"]);
+    let out = same_env(
+        &calls,
+        &fixed(&home, &[("STORE_PLUGIN_ROOT", &root)]),
+        &t.0,
+        &clean,
+    );
+    // hex of test_mode: init_sid wrote the preamble
+    assert!(out.last().unwrap().contains("746573745f6d6f6465"));
+}
+
+// ------------------------------------------------------------------ the hand-over to Perl
+
+/// Runs a program with these arguments, stdin and environment (and no other variable).
+fn whole(
+    prog: &Path,
+    args: &[&[u8]],
+    stdin: &[u8],
+    env: &[(&str, &OsStr)],
+    cwd: &Path,
+) -> (i32, Vec<u8>, Vec<u8>) {
+    let mut c = Command::new(prog);
+    c.args(args.iter().map(|a| OsStr::from_bytes(a)))
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .envs(env.iter().copied())
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    let mut pipe = child.stdin.take().unwrap();
+    let stdin = stdin.to_vec();
+    // a child that ends without reading it closes the pipe
+    let w = std::thread::spawn(move || drop(pipe.write_all(&stdin)));
+    let o = child.wait_with_output().unwrap();
+    w.join().unwrap();
+    (o.status.code().unwrap_or(-1), o.stdout, o.stderr)
+}
+
+const STORE: &str = env!("CARGO_BIN_EXE_store");
+
+/// A plugin's launcher under its root.
+fn launcher_of(root: &Path, name: &str) -> PathBuf {
+    root.join("scripts").join([name, "-store"].concat())
+}
+
+/// The hand-over with a launcher that shows what it got: every argument and stdin byte for byte,
+/// the environment and one variable more, and its exit code.
+#[test]
+fn a_call_handed_to_perl_arrives_unchanged() {
+    let t = Tmp::new("handover");
+    let root = t.0.join("pl ug'in");
+    put(
+        &join(&root, b".claude-plugin/plugin.json"),
+        br#"{"name":"x y","version":"1"}"#,
+    );
+    put(
+        launcher_of(&root, "x y").as_os_str().as_bytes(),
+        b"#!/bin/sh\nprintf '%s\\n' \"$0\" \"$#\"\nfor a in \"$@\"; do printf '<%s>\\n' \"$a\"; done\nenv | LC_ALL=C sort\necho --\ncat\necho err >&2\nexit 7\n",
+    );
+    let args: [&[u8]; 11] = [
+        b"log",
+        b"--sid",
+        b"",
+        b"a b",
+        b"*",
+        b"$HOME `x` \\",
+        b"it's \"q\"",
+        b"two\nlines\n",
+        b"no\xffutf",
+        "caf\u{e9}".as_bytes(),
+        b"--",
+    ];
+    let odd = OsStr::from_bytes(b"\xff\n x");
+    let env: Vec<(&str, &OsStr)> = vec![
+        ("STORE_PLUGIN_ROOT", root.as_os_str()),
+        ("STORE_TEST_MODE", OsStr::new("1")),
+        ("STORE_TEST_NATIVE_DO", OsStr::new("perl")),
+        ("ODD", odd),
+        ("EMPTY", OsStr::new("")),
+    ];
+    let mut stdin: Vec<u8> = (0..=255u8).collect();
+    stdin.extend(vec![b'z'; 300_000]);
+    let (code, out, err) = whole(Path::new(STORE), &args, &stdin, &env, &t.0);
+    let launcher = launcher_of(&root, "x y");
+    let mut env = env;
+    env.push(("STORE_HELPER", OsStr::new("perl")));
+    std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (code2, out2, err2) = whole(&launcher, &args, &stdin, &env, &t.0);
+    assert_eq!((code, code2), (7, 7));
+    assert_eq!(err, err2);
+    // `_` and PWD are the shell's own
+    let own = |o: &[u8]| -> Vec<Vec<u8>> {
+        o.split(|&b| b == b'\n')
+            .filter(|l| !l.starts_with(b"_="))
+            .map(<[u8]>::to_vec)
+            .collect()
+    };
+    let (a, b) = (own(&out), own(&out2));
+    let first = a.iter().zip(&b).find(|(x, y)| x != y);
+    let first = first.map(|(x, y)| (String::from_utf8_lossy(x), String::from_utf8_lossy(y)));
+    assert!(a == b, "{} and {} lines, {first:?}", a.len(), b.len());
+    assert!(out.ends_with(&stdin));
+
+    // STORE_HELPER=perl already there: no second try, whatever started this helper
+    let refused = (3, b"REFUSED: helper-runtime\n".to_vec(), Vec::new());
+    assert_eq!(whole(Path::new(STORE), &args, b"", &env, &t.0), refused);
+    // no launcher to run
+    std::fs::remove_file(&launcher).unwrap();
+    env.pop();
+    assert_eq!(whole(Path::new(STORE), &args, b"", &env, &t.0), refused);
+}
+
+/// The same with this plugin's launcher and Perl helper: the answer, the files and the exit code
+/// are the Perl call's; with no Perl helper to run, the launcher's refusal.
+#[test]
+fn a_call_handed_to_perl_is_the_perl_call() {
+    let t = Tmp::new("handover-perl");
+    let home = t.0.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let plugin = std::fs::canonicalize(repo().join("plugin")).unwrap();
+    let launcher = launcher_of(&plugin, &brand());
+    let w = join(&t.0, b"w");
+    let row = "{\"v\":1,\"ts\":\"2026-10-21T14:05:12.345+03:00\",\"ev\":\"x\",\"t\":\"caf\u{e9}\"}\n\n{\"v\":1}\n";
+    let claim: [&[u8]; 9] = [
+        b"claim",
+        b"--sid",
+        SID,
+        b"--root",
+        &w,
+        b"--nonce",
+        b"0123abcd",
+        b"--channel",
+        b"prompt.submit",
+    ];
+    let runs: Vec<(Vec<&[u8]>, &[u8])> = vec![
+        (claim.to_vec(), b""),
+        (
+            vec![b"log", b"--sid", SID, b"--root", &w, b"--stdin"],
+            row.as_bytes(),
+        ),
+        (
+            vec![b"log", b"--sid", SID, b"--root", &w, b"--stdin"],
+            b"no json\n",
+        ),
+        (
+            vec![
+                b"log",
+                b"--sid",
+                SID,
+                b"--root",
+                &w,
+                b"--json",
+                b"{\"a\":\"\xff \"}",
+            ],
+            b"",
+        ),
+        (vec![b"ident", b"--sid", SID, b"--root", &w], b""),
+        (vec![b"ident", b"--sid", b"${CLAUDE_SESSION_ID}"], b""),
+        (vec![b"dispatch", b"--sid", SID], b""),
+    ];
+    let mut env = fixed(
+        home.as_os_str(),
+        &[
+            ("STORE_PLUGIN_ROOT", plugin.as_os_str()),
+            ("STORE_TEST_NATIVE_DO", OsStr::new("perl")),
+            ("STORE_TEST_MODE", OsStr::new("1")),
+            ("CLAUDE_PID", OsStr::new("1")),
+        ],
+    );
+    // the files both runs leave: every file's name and bytes under the root
+    fn files(d: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
+        let Ok(l) = std::fs::read_dir(d) else { return };
+        for p in l.flatten().map(|e| e.path()) {
+            if p.is_dir() {
+                files(&p, out);
+            } else {
+                out.push((p.clone(), std::fs::read(&p).unwrap()));
+            }
+        }
+        out.sort();
+    }
+    let run = |prog: &Path, a: &[&[u8]], stdin: &[u8], env: &[(&str, &OsStr)]| {
+        clear(&t.0, &["w"]);
+        let r = whole(prog, a, stdin, env, &t.0);
+        let mut left = Vec::new();
+        files(&t.0.join("w"), &mut left);
+        // a row's time and process are its own run's (outside a test stage no seam sets them)
+        let same = |b: &[u8]| -> String {
+            let text = String::from_utf8_lossy(b).into_owned();
+            text.lines()
+                .map(|l| {
+                    l.split(',')
+                        .filter(|f| !f.starts_with("\"ts\":") && !f.starts_with("\"pid\":"))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                        + "\n"
+                })
+                .collect()
+        };
+        let left: Vec<(PathBuf, String)> = left.iter().map(|(p, b)| (p.clone(), same(b))).collect();
+        (
+            r.0,
+            String::from_utf8_lossy(&r.1).into_owned(),
+            String::from_utf8_lossy(&r.2).into_owned(),
+            left,
+        )
+    };
+    let mut codes = Vec::new();
+    for (a, stdin) in &runs {
+        let ours = run(Path::new(STORE), a, stdin, &env);
+        env.push(("STORE_HELPER", OsStr::new("perl")));
+        let perls = run(&launcher, a, stdin, &env);
+        env.pop();
+        if a[0] == b"ident" && ours.0 == 0 {
+            // its answer names its own parent processes
+            assert_eq!((ours.0, &ours.2, &ours.3), (perls.0, &perls.2, &perls.3));
+        } else {
+            assert_eq!(ours, perls, "{}", String::from_utf8_lossy(a[0]));
+        }
+        codes.push(ours.0);
+    }
+    assert_eq!(codes[1..6], [0, 64, 0, 0, 64]);
+
+    // the launcher without its Perl helper
+    let bare = t.0.join("bare");
+    put(
+        &join(&bare, b".claude-plugin/plugin.json"),
+        manifest().as_bytes(),
+    );
+    let text = std::fs::read(&launcher).unwrap();
+    put(launcher_of(&bare, &brand()).as_os_str().as_bytes(), &text);
+    let env = fixed(
+        home.as_os_str(),
+        &[
+            ("STORE_PLUGIN_ROOT", bare.as_os_str()),
+            ("STORE_TEST_NATIVE_DO", OsStr::new("perl")),
+            ("STORE_TEST_MODE", OsStr::new("1")),
+        ],
+    );
+    let r = run(Path::new(STORE), &runs[1].0, row.as_bytes(), &env);
+    assert_eq!(
+        (r.0, r.1.as_str(), r.2.as_str()),
+        (3, "REFUSED: helper-runtime\n", "")
+    );
+    assert!(r.3.is_empty(), "{:?}", r.3);
 }

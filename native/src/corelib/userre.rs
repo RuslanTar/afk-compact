@@ -74,7 +74,7 @@ const MEMO_VALUES_MAX: usize = 4096;
 const GRACE_S: f64 = 0.5;
 /// The most backtracks of one match attempt: more than a machine counts within the largest limit
 /// (20 s), so it ends only an abandoned attempt.
-const BACKTRACKS: usize = 1 << 32;
+pub const BACKTRACKS: usize = 1 << 32;
 /// The most pattern threads alive at once, abandoned ones included.
 const MAX_THREADS: usize = 8;
 const STACK: usize = 2 << 20;

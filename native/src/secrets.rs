@@ -677,12 +677,56 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
     spans
 }
 
-/// secrets::scan.
+/// secrets.pm's $TIMEOUT_RULE: the hit of a user's rule that gave no answer.
+pub const TIMEOUT_RULE: &str = "regex-timeout";
+
+/// The user's own rules over one text (secrets.pm `_user_spans`; corelib::user_secrets runs
+/// them): what each rule that answered found, in the setting's order, and the class of those that
+/// did not (HARD when one of them is).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UserSpans {
+    pub rules: Vec<UserHits>,
+    pub stopped: Option<&'static str>,
+}
+
+/// One of the user's rules: its matches' count and spans, those that touch as one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UserHits {
+    pub id: PStr,
+    pub class: &'static str,
+    pub count: usize,
+    pub spans: Vec<(usize, usize)>,
+}
+
+fn stopped_hit(class: &str) -> Hit {
+    Hit {
+        rule: TIMEOUT_RULE.into(),
+        class: class.into(),
+        count: 1,
+    }
+}
+
+fn user_hit(u: &UserHits) -> Option<Hit> {
+    (u.count > 0).then(|| Hit {
+        rule: lossy(&u.id),
+        class: u.class.into(),
+        count: u.count,
+    })
+}
+
+/// secrets::scan with the shipped rules alone.
 pub fn scan(rules: &Rules, text: &PStr) -> Vec<Hit> {
+    scan_with(rules, text, &UserSpans::default())
+}
+
+/// secrets::scan: the shipped rules' hits, the user's, then the stopped ones' (HARD: the text is
+/// not clean).
+pub fn scan_with(rules: &Rules, text: &PStr, user: &UserSpans) -> Vec<Hit> {
     if text.b.is_empty() {
         return Vec::new();
     }
     let hay = Hay::new(text);
+    let own = user.rules.iter().filter_map(user_hit);
     rules
         .rules
         .iter()
@@ -694,23 +738,36 @@ pub fn scan(rules: &Rules, text: &PStr) -> Vec<Hit> {
                 count: n,
             })
         })
+        .chain(own)
+        .chain(user.stopped.map(stopped_hit))
         .collect()
+}
+
+/// secrets::redact with the shipped rules alone.
+pub fn redact(rules: &Rules, text: &PStr, classes: Option<&[&str]>) -> (PStr, Vec<Hit>) {
+    redact_with(rules, text, classes, &UserSpans::default())
 }
 
 /// secrets::redact: the text with each hit replaced by `[redacted:<rule>]`, and the hits.
 /// `classes`: None for every rule, else the classes kept (an empty list keeps every rule, as
 /// Perl's `%only` is then empty). Overlapping or touching spans merge; a merged span is
-/// labelled by the rule first in the spec's list.
-pub fn redact(
+/// labelled by the rule first in the spec's list, the user's after those. `user`: the user's rules
+/// of the same classes; when one gave no answer the whole text is replaced.
+pub fn redact_with(
     rules: &Rules,
     text: &PStr,
     classes: Option<&[&str]>,
-) -> (crate::jsonc::PStr, Vec<Hit>) {
+    user: &UserSpans,
+) -> (PStr, Vec<Hit>) {
     let only = classes.filter(|c| !c.is_empty());
     let hay = Hay::new(text);
     let mut hits = Vec::new();
+    // (start, end, rank): 0 is the stopped rules' label, then the rules in order
+    let mut labels = vec![PStr::ascii(TIMEOUT_RULE)];
     let mut spans: Vec<(usize, usize, usize)> = Vec::new();
-    for (rank, r) in rules.rules.iter().enumerate() {
+    for r in &rules.rules {
+        labels.push(PStr::bytes(r.id.as_bytes()));
+        let rank = labels.len() - 1;
         if let Some(only) = only
             && !only.contains(&r.class.as_str())
         {
@@ -726,6 +783,16 @@ pub fn redact(
             count: s.len(),
         });
         spans.extend(s.into_iter().map(|(a, b)| (a, b, rank)));
+    }
+    for u in &user.rules {
+        labels.push(u.id.clone());
+        let rank = labels.len() - 1;
+        hits.extend(user_hit(u));
+        spans.extend(u.spans.iter().map(|&(a, b)| (a, b, rank)));
+    }
+    if let Some(class) = user.stopped {
+        hits.push(stopped_hit(class));
+        spans.push((0, text.b.len(), 0));
     }
     spans.sort_by(|x, y| x.0.cmp(&y.0).then(y.1.cmp(&x.1)));
     let mut merged: Vec<(usize, usize, usize)> = Vec::new();
@@ -746,23 +813,19 @@ pub fn redact(
     if merged.is_empty() {
         return (text.clone(), hits);
     }
-    let mut out = Vec::with_capacity(text.b.len());
+    // joined as Perl joins them: a label that is a character string turns bytes into characters
+    let mut parts = Vec::with_capacity(merged.len() * 4 + 1);
     let mut at = 0;
     for (s, e, rank) in merged {
-        out.extend_from_slice(&text.b[at..s]);
-        out.extend_from_slice(b"[redacted:");
-        out.extend_from_slice(rules.rules[rank].id.as_bytes());
-        out.push(b']');
+        parts.push(piece(text, at, s));
+        parts.push(PStr::ascii("[redacted:"));
+        parts.push(labels[rank].clone());
+        parts.push(PStr::ascii("]"));
         at = e;
     }
-    out.extend_from_slice(&text.b[at..]);
-    (
-        PStr {
-            b: out,
-            utf8: text.utf8,
-        },
-        hits,
-    )
+    parts.push(piece(text, at, text.b.len()));
+    let parts: Vec<&PStr> = parts.iter().collect();
+    (crate::corelib::util::cat(&parts), hits)
 }
 
 // ---- __test secret_corpus, bd2_pins

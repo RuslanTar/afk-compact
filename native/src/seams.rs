@@ -53,6 +53,7 @@
 //!   panic          panic (exit 70 in command mode, 0 in hook mode)
 //!   abort          std::process::abort (SIGABRT, no clean-ups: a fatal error's stand-in)
 //!   exit=N         exit N through the exit routine
+//!   perl           hand the call over to Perl now (corelib::handover)
 //! An unknown action is an internal error (exit 70; hook mode: exit 0).
 
 use std::ffi::OsString;
@@ -200,6 +201,7 @@ fn run_action(name: &str, arg: &str) {
             }
             let _ = o.flush();
         }
+        "perl" => crate::exit::exit(crate::corelib::handover::to_perl()),
         "sleep" => std::thread::sleep(secs(arg)),
         "child" => child(arg),
         "pid" => {

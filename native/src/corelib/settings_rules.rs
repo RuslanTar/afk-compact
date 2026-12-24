@@ -20,6 +20,7 @@ use super::spec::Spec;
 use super::util;
 use crate::jsonc::{PStr, Val};
 use crate::rx::{Flags, Groups, Hay, Rx, RxErr};
+use std::sync::Arc;
 
 /// The most characters a user's pattern may have, and the most entries of each list.
 pub const PATTERN_MAX: usize = 200;
@@ -43,7 +44,7 @@ pub fn list(v: &Val) -> Vec<PStr> {
 
 /// settings::pattern_ok's answer (module text).
 pub enum Pat {
-    Ok(Box<Rx>),
+    Ok(Arc<Rx>),
     /// Perl refuses it.
     Invalid,
     /// This helper cannot tell what Perl does with it.
@@ -61,12 +62,11 @@ pub fn pattern_ok(p: &PStr, max: usize) -> Pat {
     {
         return Pat::Invalid;
     }
-    compiled(Rx::new(p, Flags::default()))
-}
-
-fn compiled(r: Result<Rx, RxErr>) -> Pat {
-    match r {
-        Ok(rx) => Pat::Ok(Box::new(rx)),
+    // userre's limit: an attempt it has abandoned ends some day
+    match Rx::with_limit(p, Flags::default(), super::userre::BACKTRACKS) {
+        // it must match a byte string and a character string: which one comes is not known here
+        Ok(rx) if rx.runs_on_all() => Pat::Ok(Arc::new(rx)),
+        Ok(_) => Pat::Unsupported,
         Err(RxErr::Compile(_)) => Pat::Invalid,
         Err(RxErr::Unsupported(_) | RxErr::Limit(_)) => Pat::Unsupported,
     }
@@ -222,7 +222,7 @@ pub enum TicketRe {
     /// The shipped one.
     Default,
     /// The user's own.
-    Custom(Box<Rx>),
+    Custom(Arc<Rx>),
     /// The user's is refused: the shipped one is used (Perl's `invalid`).
     Invalid,
     Unsupported,
@@ -246,9 +246,9 @@ pub fn unset_text(p: &PStr) -> bool {
 }
 
 /// Matches the user's own pattern with the time bound of lib/userre.pm (`userre::capture` with the
-/// key `ticket_pattern` and entry 1): the match's groups, or None for no match and for a pattern
-/// that was stopped.
-pub type Capture<'a> = dyn Fn(&Rx, &PStr) -> Option<Groups> + 'a;
+/// key `ticket_pattern` and entry 1; bucket.rs): the match's groups, or None for no match and for
+/// a pattern that was stopped.
+pub type Capture<'a> = dyn FnMut(&Arc<Rx>, &PStr) -> Result<Option<Groups>, Unsupported> + 'a;
 
 /// The user's ticket_pattern is one this helper does not support, so whether there is a ticket is
 /// not known.
@@ -258,14 +258,14 @@ pub struct Unsupported;
 /// settings::ticket: the ticket id in a text (a branch name; its first 256 characters): group 1 of
 /// the match when the pattern has one, else the match, when it is a plain id. For Perl's
 /// `default_only` pass `TicketRe::Default`.
-pub fn ticket(s: &PStr, re: &TicketRe, capture: &Capture) -> Result<Option<PStr>, Unsupported> {
+pub fn ticket(s: &PStr, re: &TicketRe, capture: &mut Capture) -> Result<Option<PStr>, Unsupported> {
     if s.b.is_empty() {
         return Ok(None);
     }
     let s = util::head(s, 256);
     let groups = match re {
         TicketRe::Unsupported => return Err(Unsupported),
-        TicketRe::Custom(rx) => capture(rx, &s),
+        TicketRe::Custom(rx) => capture(rx, &s)?,
         TicketRe::Default | TicketRe::Invalid => {
             Rx::new(&PStr::ascii(TICKET_DEFAULT), Flags::default())
                 .and_then(|rx| rx.captures_at(&Hay::new(&s), 0))
@@ -300,10 +300,20 @@ pub enum ExtraClass {
     Warn,
 }
 
+impl ExtraClass {
+    /// The class as a hit names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            ExtraClass::Hard => "HARD",
+            ExtraClass::Warn => "WARN",
+        }
+    }
+}
+
 /// A user's HARD or WARN rule, id `user-hard-<at>` or `user-warn-<at>`.
 pub struct ExtraRule {
     pub class: ExtraClass,
-    pub rx: Rx,
+    pub rx: Arc<Rx>,
     /// Its place in the setting, from 1.
     pub at: usize,
     /// The setting is a character string, and so is the id Perl makes from it: joined to bytes, it
@@ -374,7 +384,7 @@ pub fn secret_extra(v: &Val) -> Extra {
         match pattern_ok(&part(&e.b[5..]), PATTERN_MAX) {
             Pat::Ok(rx) => x.rules.push(ExtraRule {
                 class,
-                rx: *rx,
+                rx,
                 at,
                 chars: e.utf8,
             }),
@@ -417,7 +427,7 @@ const PROD_FALLBACK: (&str, &str) = (
 /// (id `user-prod-<at>`).
 pub struct ProdClass {
     pub id: PStr,
-    pub rx: Rx,
+    pub rx: Arc<Rx>,
     pub user: Option<usize>,
 }
 
@@ -463,6 +473,7 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
     };
     let mut ship = |id: PStr, re: &PStr| {
         if let Ok(rx) = Rx::new(re, Flags::default()) {
+            let rx = Arc::new(rx);
             p.classes.push(ProdClass { id, rx, user: None });
         }
     };
@@ -487,7 +498,7 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         match pat {
             Pat::Ok(rx) => p.classes.push(ProdClass {
                 id: PStr::ascii(&format!("user-prod-{at}")),
-                rx: *rx,
+                rx,
                 user: Some(at),
             }),
             Pat::Invalid => p.invalid.push(at),

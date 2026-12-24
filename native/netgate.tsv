@@ -293,6 +293,18 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 
 ## src/corelib/settings_rules.rs
 
+## src/corelib/log.rs
+
+## src/corelib/rc.rs
+
+## src/corelib/bucket.rs
+
+## src/corelib/user_secrets.rs
+
+## src/corelib/handover.rs
+
+## src/corelib/testrc.rs
+
 ## src/skills/mod.rs
 
 ## src/watch/mod.rs
