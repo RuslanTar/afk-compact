@@ -15,8 +15,9 @@ writes only into --out and --work (and cargo's own registry cache, tools/rust-en
 checkout is not touched: src/native/routing.json decides what routes natively, and no binary goes
 into plugin/.
 
-What is built is the commit HEAD, never the working tree: `git archive HEAD` gives two source copies
-in two folders (a WARN line names uncommitted changes to the files that count).
+What is built is the commit HEAD, never the working tree: `git archive` gives two source copies in
+two folders (a WARN line names uncommitted changes to the files that count). HEAD is read once, at the
+start, and that commit's id names every archive and check after it.
   1. tools/native-build of the first copy builds the targets: its flags, its size gate (10 MB each,
      60 MB together) and, for the target this host runs, the test-stage gate.
   2. The rebuild: the second copy's tools/native-build, in another folder with another target folder.
@@ -111,18 +112,27 @@ def own_tree():
     return r.returncode == 0 and os.path.realpath(r.stdout.strip()) == REPO
 
 
-def source_copy(dst, paths):
-    """The commit HEAD's `paths` under dst, with the modes a checkout gives (755, 644)."""
-    data = run_out(["git", "-C", REPO, "-c", "tar.umask=0022", "archive", "--format=tar", "HEAD", "--"] + paths, "git archive")
+def head_commit():
+    """The full id of the commit HEAD. Asked once a run: every archive and check takes this id, so a
+    HEAD that moves meanwhile changes nothing."""
+    return run_out(["git", "-C", REPO, "rev-parse", "--verify", "HEAD^{commit}"], "git rev-parse").decode().strip()
+
+
+def source_copy(dst, paths, commit):
+    """The commit's `paths` under dst, with the modes a checkout gives (755, 644)."""
+    data = run_out(["git", "-C", REPO, "-c", "tar.umask=0022", "archive", "--format=tar", commit, "--"] + paths, "git archive")
     os.makedirs(dst)
     with tarfile.open(fileobj=io.BytesIO(data)) as t:
         t.extractall(dst)
     return dst
 
 
-def uncommitted():
-    out = run_out(["git", "-C", REPO, "status", "--porcelain", "--"] + sorted(set(BUILD_PATHS + CHECK_PATHS)), "git status")
-    return [ln[3:] for ln in out.decode("utf-8", "replace").splitlines()]
+def uncommitted(commit):
+    """The files that count and are not in the checkout as they are in the commit, new ones too."""
+    paths = ["--"] + sorted(set(BUILD_PATHS + CHECK_PATHS))
+    out = run_out(["git", "-C", REPO, "diff", "--name-only", commit] + paths, "git diff")
+    out += run_out(["git", "-C", REPO, "ls-files", "--others", "--exclude-standard"] + paths, "git ls-files")
+    return out.decode("utf-8", "replace").splitlines()
 
 
 # ---------------------------------------------------------------- the two builds
@@ -433,17 +443,17 @@ def gates_code(check, native, names, work):
 
 
 def release(out, work, names, plans):
-    head = run_out(["git", "-C", REPO, "rev-parse", "HEAD"], "git rev-parse").decode().strip()
-    print("release: commit {}, targets {}".format(head, ", ".join(plans)), flush=True)
-    changed = uncommitted()
+    commit = head_commit()
+    print("release: commit {}, targets {}".format(commit, ", ".join(plans)), flush=True)
+    changed = uncommitted(commit)
     if changed:
         print("WARN uncommitted changes are not in this build: {}".format(", ".join(changed[:10]) + (", ..." if len(changed) > 10 else "")))
     logs, native = os.path.join(out, "logs"), os.path.join(out, "native")
     os.makedirs(logs)
     os.makedirs(native)
     # two source folders and two target folders with nothing in common, not even their names' length
-    one = source_copy(os.path.join(work, "a"), BUILD_PATHS)
-    two = source_copy(os.path.join(work, "rebuild", "source-copy"), BUILD_PATHS)
+    one = source_copy(os.path.join(work, "a"), BUILD_PATHS, commit)
+    two = source_copy(os.path.join(work, "rebuild", "source-copy"), BUILD_PATHS, commit)
     first = build(one, os.path.join(logs, "build"), os.path.join(work, "t"), plans)
     shutil.move(os.path.join(logs, "build", "BUILD.tsv"), os.path.join(out, "BUILD.tsv"))
     for p in plans:
@@ -469,7 +479,7 @@ def release(out, work, names, plans):
     bad += step("SHA256SUMS", sums_problems(native) + ["{}: not the file tools/native-build listed".format(p) for p in plans
                                                        if NB.sha256(os.path.join(native, file_name(p))) != first[p]["sha256"]])
     bad += step("size gate", size_problems({file_name(p): os.path.getsize(os.path.join(native, file_name(p))) for p in plans}))
-    check = source_copy(os.path.join(work, "check"), CHECK_PATHS)
+    check = source_copy(os.path.join(work, "check"), CHECK_PATHS, commit)
     with open(os.path.join(check, "brand.json"), encoding="utf-8") as f:
         brand = json.load(f)["name"]
     bad += step("the launcher picks each target's file", launcher_problems(os.path.join(check, "plugin"), brand, native, plans, work))

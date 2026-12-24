@@ -1,7 +1,7 @@
 """Tests of tools/release: the files it writes and what fails it, with stand-in binaries (the real
 builds are CI job native-release's). The end-to-end runs read the plugin and tools/gates of the
 commit HEAD, as the tool does."""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, shutil, stat, tarfile, tempfile, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, shutil, stat, subprocess, tarfile, tempfile, unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -106,6 +106,30 @@ class EndToEnd(Case):
         self.assertEqual(len({one, two, t1, t2}), 4)
         self.assertFalse(any(os.path.exists(x) for x in (one, two, t1, t2)))
 
+    def test_head_moves_during_the_build(self):
+        """The commit the run began with is what the plugin checks read, whatever HEAD is by then."""
+        clone = os.path.join(self.d, "clone")
+        git = lambda *a: subprocess.run(["git", *a], check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+        git("clone", "-q", "--no-checkout", R.REPO, clone)
+        self.put("REPO", os.path.realpath(clone))
+        first = R.head_commit()
+        good = lambda p: b"text"
+        self.builds(good, good)
+        build = R.build
+
+        def moving(*a):
+            # the index of this clone is empty: the new commit holds no file, no plugin/ either
+            git("-C", clone, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                "commit", "-q", "--allow-empty", "--no-verify", "-m", "later")
+            return build(*a)
+        self.put("build", moving)
+        code, text = self.main("--out", os.path.join(self.d, "out"))
+        self.assertNotEqual(R.head_commit(), first)
+        self.assertEqual(git("-C", clone, "ls-tree", "HEAD"), "")
+        self.assertIn("release: commit {}, ".format(first), text)
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"(?m)^RELEASE: PASS \(6 of 6 targets\) -> ")
+
     def test_faults_fail_the_run(self):
         """One rebuild that differs, one binary with a home path in it, one over the size gate."""
         home = ("/Us" + "ers/someone/src").encode()
@@ -177,7 +201,7 @@ class Folder(Case):
     @unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
     def test_the_launcher_reads_the_manifest(self):
         """A row that names another target's file, and one the launcher does not find, are problems."""
-        check = R.source_copy(os.path.join(self.d, "check"), R.CHECK_PATHS)
+        check = R.source_copy(os.path.join(self.d, "check"), R.CHECK_PATHS, R.head_commit())
         native = os.path.join(self.d, "native")
         os.makedirs(native)
         text = R.manifest_text(ALL).replace("linux-arm64 exe store-linux-arm64", "linux-arm64 exe store-linux-amd64")
