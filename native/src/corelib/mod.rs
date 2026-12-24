@@ -5,13 +5,19 @@
 
 pub mod bucket;
 pub mod cmd;
+pub mod copies;
 pub mod ctx;
+pub mod dispatch;
+pub mod frontmatter;
 pub mod git;
+pub mod handoff_turn;
 pub mod handover;
 pub mod log;
+pub mod nonce;
 pub mod paths;
 pub mod rc;
 pub mod restart;
+pub mod resumeblock;
 pub mod roots;
 pub mod settings;
 pub mod settings_read;

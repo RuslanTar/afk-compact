@@ -152,13 +152,8 @@ fn command_mode_codes() {
 #[test]
 fn unported_slice_a_commands_say_so() {
     for sub in [
-        "claim",
-        "dispatch",
-        "handoff-state",
-        "handoff-turn",
         "log",
         "notice",
-        "prev-copy",
         "queue-add",
         "smoke",
         "usage",

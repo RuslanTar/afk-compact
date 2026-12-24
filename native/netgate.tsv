@@ -285,7 +285,19 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 
 ## src/corelib/git.rs
 
+## src/corelib/copies.rs
+
+## src/corelib/dispatch.rs
+
+## src/corelib/frontmatter.rs
+
+## src/corelib/handoff_turn.rs
+
+## src/corelib/nonce.rs
+
 ## src/corelib/restart.rs
+
+## src/corelib/resumeblock.rs
 
 ## src/corelib/roots.rs
 

@@ -67,17 +67,19 @@ pub fn dirname(p: &[u8]) -> Vec<u8> {
     }
 }
 
-/// util::basename: trailing slashes dropped, then the part after the last `/`.
+/// util::basename: trailing slashes dropped, then the part after the last `/`. As Perl's patterns
+/// read a newline: slashes before one at the end count as trailing (it stays), and only a `/` on
+/// the first line is looked for (`s{/+$}{}; s{^.*/}{}`).
 pub fn basename(p: &[u8]) -> Vec<u8> {
-    let mut end = p.len();
-    while end > 0 && p[end - 1] == b'/' {
-        end -= 1;
-    }
-    let t = &p[..end];
-    match t.iter().rposition(|b| *b == b'/') {
-        Some(i) => t[i + 1..].to_vec(),
-        None => t.to_vec(),
-    }
+    let (body, end) = match p.strip_suffix(b"\n") {
+        Some(body) if body.ends_with(b"/") => (body, &b"\n"[..]),
+        _ => (p, &b""[..]),
+    };
+    let keep = body.iter().rposition(|b| *b != b'/').map_or(0, |i| i + 1);
+    let t = [&body[..keep], end].concat();
+    let line = t.split(|b| *b == b'\n').next().unwrap_or(b"");
+    let from = line.iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1);
+    t[from..].to_vec()
 }
 
 /// A byte path as an OS path.

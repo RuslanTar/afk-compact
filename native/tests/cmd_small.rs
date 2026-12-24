@@ -1,4 +1,5 @@
-//! Slice A's small commands (src/corelib/cmd: ident) against the Perl helper: each case runs the
+//! Slice A's small commands (src/corelib/cmd: claim, dispatch, handoff-state, handoff-turn,
+//! ident, prev-copy) against the Perl helper: each case runs the
 //! binary and plugin/helper/main.pl with the same arguments and environment over the same files,
 //! made anew before each, and everything must be the same: the exit code, stdout, stderr and every
 //! file left (its kind, mode and bytes).
@@ -104,6 +105,11 @@ fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
 impl Case {
     fn arg(mut self, a: impl AsRef<[u8]>) -> Case {
         self.args.push(a.as_ref().to_vec());
+        self
+    }
+
+    fn args(mut self, l: &[&str]) -> Case {
+        self.args.extend(l.iter().map(|a| a.as_bytes().to_vec()));
         self
     }
 
@@ -213,8 +219,17 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
 }
 
 /// Everything under a folder: path, kind and mode, and a file's bytes or a link's target.
-fn left(dir: &Path) -> Vec<String> {
-    fn walk(top: &Path, dir: &Path, out: &mut Vec<String>) {
+/// `timeless`: without the time and the process of a row, which outside test mode are the run's own.
+fn left(dir: &Path, timeless: bool) -> Vec<String> {
+    let own = |f: &&[u8]| !f.starts_with(b"\"ts\":") && !f.starts_with(b"\"pid\":");
+    let kept = |data: Vec<u8>| -> Vec<u8> {
+        if !timeless {
+            return data;
+        }
+        let l: Vec<&[u8]> = data.split(|&c| c == b',').filter(own).collect();
+        l.join(&b',')
+    };
+    fn walk(top: &Path, dir: &Path, kept: &dyn Fn(Vec<u8>) -> Vec<u8>, out: &mut Vec<String>) {
         let mut l: Vec<PathBuf> = match std::fs::read_dir(dir) {
             Ok(l) => l.flatten().map(|e| e.path()).collect(),
             Err(_) => return,
@@ -226,7 +241,7 @@ fn left(dir: &Path) -> Vec<String> {
             let name = p.strip_prefix(top).unwrap();
             if m.is_dir() {
                 out.push(format!("{name:?} dir {mode:o}"));
-                walk(top, &p, out);
+                walk(top, &p, kept, out);
             } else if m.is_symlink() {
                 out.push(format!(
                     "{name:?} link {:?}",
@@ -234,13 +249,14 @@ fn left(dir: &Path) -> Vec<String> {
                 ));
             } else {
                 let data = std::fs::read(&p).unwrap_or_else(|_| b"(closed)".to_vec());
+                let data = kept(data);
                 let data = OsStr::from_bytes(&data);
                 out.push(format!("{name:?} file {mode:o} {data:?}"));
             }
         }
     }
     let mut out = Vec::new();
-    walk(dir, dir, &mut out);
+    walk(dir, dir, &kept, &mut out);
     out
 }
 
@@ -303,7 +319,7 @@ fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
         code: o.status.code(),
         out: o.stdout,
         err: if c.warns { Vec::new() } else { o.stderr },
-        left: left(dir),
+        left: left(dir, c.env.iter().any(|(k, _)| *k == "STORE_TEST_MODE")),
     }
 }
 
@@ -382,7 +398,7 @@ fn same(stage: &Stage, cases: &[Case]) {
         "{} of {} cases differ\n{}",
         bad.len(),
         cases.len(),
-        bad[..bad.len().min(12)].join("\n")
+        bad[..bad.len().min(60)].join("\n")
     );
 }
 
@@ -464,6 +480,7 @@ fn ident_matches_perl() {
         // the watch folder: given, refused, not ASCII
         ident().arg("--log-dir").arg("@D/l"),
         ident().arg("--log-dir").arg("@D/x/.planning/l"),
+        refused(ident()),
         ident().arg("--root").arg("@D/x/.planning/w"),
         ident().arg("--root").arg("relative"),
         ident().arg("--root").arg("@D/caf\u{e9}"),
@@ -617,4 +634,1140 @@ fn ident_matches_perl() {
             .mode(&format!("{WATCH}/{}", sid(1)), 0o500),
     );
     same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ claim
+
+const NONCE: &str = "0a1b2c3d";
+
+/// A call with no log folder: `--root` and the default root are both under a `.planning` folder.
+fn refused(c: Case) -> Case {
+    c.args(&["--root", "@D/x/.planning/w"])
+        .env("HOME", "@D/x/.planning/home")
+}
+
+fn claimed(want: &str) -> Case {
+    call(want, "claim").args(&["--nonce", NONCE, "--channel", "prompt.context"])
+}
+
+#[test]
+fn claim_matches_perl() {
+    let stage = Stage::new("claim");
+    let file = format!("{WATCH}/{SID}/resume-claimed/{NONCE}");
+    let of = |want: &str, args: &[&str]| call(want, "claim").args(args);
+    let hex = "64 usage: --nonce is 8 lowercase hex";
+    let channel = "64 usage: --channel sessionstart|prompt.context|prompt.submit";
+    let mut cases = usage_cases("claim");
+    cases.extend([
+        of("64 usage: --nonce is required", &[]),
+        of("64 usage: --nonce is required", &["--nonce", ""]),
+        of("64 usage: --channel is required", &["--nonce", "x"]),
+        of(hex, &["--nonce", "0A1B2C3D", "--channel", "x"]),
+        of(hex, &["--nonce", "0a1b2c3", "--channel", "x"]),
+        of(hex, &["--nonce", "0a1b2c3d4", "--channel", "x"]),
+        of(hex, &["--nonce", "\u{661}a1b2c3", "--channel", "x"]),
+        of(channel, &["--nonce", NONCE, "--channel", "prompt"]),
+        of(channel, &["--nonce", NONCE, "--channel", "caf\u{e9}"]),
+        claimed("0 CLAIMED\n"),
+        of(
+            "0 CLAIMED\n",
+            &["--nonce", NONCE, "--channel", "sessionstart"],
+        ),
+        of(
+            "0 CLAIMED\n",
+            &["--nonce", NONCE, "--channel=prompt.submit"],
+        ),
+        claimed("0 CLAIMED\n").env("CLAUDE_CODE_EXECPATH", "/x/2.1.333"),
+        claimed("0 CLAIMED\n").args(&["--root", "@D/caf\u{e9}"]),
+        // the session's folder is there, with other modes
+        claimed("0 CLAIMED\n")
+            .file(format!("{WATCH}/{SID}/resume-claimed/"), "")
+            .mode(&format!("{WATCH}/{SID}"), 0o755)
+            .mode(&format!("{WATCH}/{SID}/resume-claimed"), 0o755),
+        // taken: by a call that wrote its channel, and by files no helper writes
+        claimed("0 TAKEN sessionstart\n").file(&file, "sessionstart\n"),
+        claimed("0 TAKEN a\n").file(&file, "a b\nc"),
+        claimed("0 TAKEN unknown\n").file(&file, ""),
+        claimed("0 TAKEN unknown\n").file(&file, " a\n"),
+        claimed("0 TAKEN caf\u{e9}\n").file(&file, "caf\u{e9} x"),
+        claimed("0 TAKEN ").file(&file, b"\xff\xfe\x85\xa0 x"),
+        claimed("0 TAKEN unknown\n").file(format!("{file}/"), ""),
+        claimed("0 TAKEN unknown\n").link(&file, "@D/none"),
+        // no log folder: the root's own reason is not told
+        refused(claimed("3 REFUSED: no-watch\n")),
+        claimed("0 CLAIMED\n").args(&["--root", "@D/x/.planning/w"]),
+        // files in the way of a folder, and of the row
+        claimed("70 error: mkdir ").file(format!("{WATCH}/{SID}/resume-claimed"), ""),
+        claimed("70 error: ").file("w", ""),
+        claimed("0 CLAIMED\n").file(format!("{WATCH}/{SID}.classic.jsonl/"), ""),
+    ]);
+    if cfg!(target_os = "linux") {
+        cases.push(claimed("0 CLAIMED\n").arg("--root").arg(b"@D/no\xffutf"));
+    }
+    same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ dispatch
+
+fn dispatched(want: &str, args: &[&str]) -> Case {
+    call(want, "dispatch")
+        .args(&["--nonce", NONCE, "--actor", "main", "--trigger", "auto"])
+        .args(&["--channel", "mod-hook"])
+        .args(args)
+}
+
+#[test]
+fn dispatch_matches_perl() {
+    let stage = Stage::new("dispatch");
+    let record = format!("{WATCH}/{SID}/dispatch/{NONCE}.json");
+    let long = "a".repeat(64);
+    let longer = "a".repeat(65);
+    let mut cases = usage_cases("dispatch");
+    for (want, args) in [
+        ("--nonce is required", &["--nonce", ""][..]),
+        ("--actor is required", &["--actor", ""]),
+        ("--trigger is required", &["--trigger", ""]),
+        ("--channel is required", &["--channel", ""]),
+        ("--nonce is 8 lowercase hex", &["--nonce", "0A1b2c3d"]),
+        // which check comes first
+        (
+            "--nonce is 8 lowercase hex",
+            &["--nonce", "x", "--channel", "x", "--actor", "a b"],
+        ),
+        (
+            "--channel mod-hook|mod-self|classic",
+            &["--channel", "x", "--actor", "a b"],
+        ),
+        (
+            "--actor main|unknown|<agentId>",
+            &["--actor", "a b", "--resume-pref", "x"],
+        ),
+        ("--actor main|unknown|<agentId>", &["--actor", &longer]),
+        ("--actor main|unknown|<agentId>", &["--actor", "caf\u{e9}"]),
+        (
+            "--resume-pref prompt.context|sessionstart|prompt.submit|none",
+            &["--resume-pref", "x", "--tags", "x"],
+        ),
+        (
+            "--resume-pref prompt.context|sessionstart|prompt.submit|none",
+            &["--resume-pref", ""],
+        ),
+        (
+            "--tags from midturn,auto,chain,measured,handoff,queue",
+            &["--tags", "auto,x", "--handoff-ht", "x"],
+        ),
+        (
+            "--tags from midturn,auto,chain,measured,handoff,queue",
+            &["--tags", "auto, queue"],
+        ),
+        (
+            "--handoff-ht is 8 lowercase hex",
+            &["--handoff-ht", "", "--midturn", "x"],
+        ),
+        (
+            "--midturn true|false",
+            &["--midturn", "1", "--instr-sha8", "x"],
+        ),
+        ("--midturn true|false", &["--midturn", ""]),
+        (
+            "--instr-sha8 is 8 hex",
+            &["--instr-sha8", "0123456G", "--instr-bytes", "x"],
+        ),
+        (
+            "--instr-bytes is a number",
+            &["--instr-bytes", "-1", "--idle=x"],
+        ),
+        ("--instr-bytes is a number", &["--instr-bytes", "\u{661}"]),
+        ("--instr-bytes is a number", &["--instr-bytes", ""]),
+        ("--idle true|false", &["--idle=yes", "--idle-gap-s", "x"]),
+        ("--idle-gap-s is a number", &["--idle-gap-s", "1.5"]),
+    ] {
+        cases.push(dispatched(&format!("64 usage: {want}\n"), args));
+    }
+    for args in [
+        &[][..],
+        &[
+            "--resume-pref",
+            "sessionstart",
+            "--tags",
+            "midturn,auto,chain,measured,handoff,queue",
+            "--midturn",
+            "true",
+            "--instr-sha8",
+            "01234567",
+            "--instr-bytes",
+            "1234",
+            "--cc-version",
+            "2.1.333",
+            "--load-id",
+            "l1",
+            "--handoff-ht",
+            "89abcdef",
+            "--idle",
+            "--idle-gap-s",
+            "77",
+            "--model",
+            "claude-opus-4-1[1m]",
+        ],
+        &["--idle=true"],
+        &["--idle=false"],
+        &["--idle=1"],
+        &["--idle=0"],
+        &["--channel", "mod-self", "--resume-pref", "none"],
+        &["--channel", "classic"],
+        &["--channel", "classic", "--idle"],
+        &[
+            "--channel",
+            "classic",
+            "--idle=false",
+            "--trigger",
+            "manual",
+        ],
+        &["--actor", "unknown"],
+        &["--actor", "a1.b_c-d", "--trigger", "plugin"],
+        &["--actor", &long],
+        &["--actor", "Main"],
+        &["--trigger", "unknown"],
+        &["--trigger", "nosuch"],
+        &["--trigger", "caf\u{e9}"],
+        &["--tags", ""],
+        &["--tags", ",queue,,auto,auto,"],
+        &["--cc-version", "", "--load-id", "", "--model", ""],
+        &[
+            "--cc-version",
+            "caf\u{e9}",
+            "--load-id",
+            "a\"b\\c\td\u{1}\u{7f}\u{2028}e\nf",
+        ],
+        // what looks like a key goes into the record as it is
+        &["--load-id", "AKIAIOSFODNN7EXAMPLE"],
+        &["--root", "@D/caf\u{e9}"],
+        &["--log-dir", "@D/l"],
+        &["--log-dir", "@D/x/.planning/l"],
+    ] {
+        cases.push(dispatched("0 ok\n", args));
+    }
+    for n in [
+        "0",
+        "007",
+        "9007199254740993",
+        "9223372036854775807",
+        "9223372036854775808",
+        "18446744073709551615",
+        "18446744073709551616",
+        "100000000000000000000000",
+    ] {
+        cases.push(dispatched(
+            "0 ok\n",
+            &["--instr-bytes", n, "--idle-gap-s", n],
+        ));
+    }
+    let id80 = "m".repeat(80);
+    let id81 = "m".repeat(81);
+    for m in [
+        "x",
+        "claude-sonnet-4-5",
+        "a.b_c:d/e@f-g",
+        &id80,
+        &id81,
+        "-x",
+        ".x",
+        "x y",
+        "x[1m]",
+        "x[12345678]",
+        "x[123456789]",
+        "x[]",
+        "x[1m",
+        "x1m]",
+        "x[1m]x",
+        "x[1m][1m]",
+        "[1m]",
+        "x[1-m]",
+        "caf\u{e9}",
+    ] {
+        cases.push(dispatched("0 ok\n", &["--model", m]));
+    }
+    cases.extend([
+        dispatched("0 ok\n", &[]).arg("--cc-version").arg(b"\xff"),
+        dispatched("0 ok\n", &[])
+            .arg("--load-id")
+            .arg(b"\xe9\xff\"")
+            .arg("--trigger")
+            .arg(b"\xe9"),
+        dispatched("0 ok\n", &[]).env("CLAUDE_CODE_EXECPATH", "/x/2.1.333"),
+        dispatched("0 ok\n", &["--cc-version", "2.1.1"]).file(
+            format!("{WATCH}/version.json"),
+            "{\"lastVersion\":\"2.1.2\"}",
+        ),
+        dispatched("3 REFUSED: nonce-exists\n", &[]).file(&record, "{}\n"),
+        dispatched("3 REFUSED: nonce-exists\n", &[]).file(format!("{record}/"), ""),
+        dispatched("3 REFUSED: nonce-exists\n", &[]).link(&record, "@D/none"),
+        refused(dispatched("3 REFUSED: root-in-planning\n", &[])),
+        dispatched("0 ok\n", &["--root", "@D/x/.planning/w"]),
+        dispatched("0 ok\n", &["--root", "relative"]),
+        dispatched("3 REFUSED: ", &["--root", "relative"]).env("HOME", "@D/x/.planning/home"),
+        dispatched("3 REFUSED: root-in-git\n", &["--root", "@D/g/w"])
+            .env("HOME", "@D/g/home")
+            .file("g/.git/HEAD", "ref: refs/heads/main\n")
+            .file("g/.git/objects/", "")
+            .file("g/.git/refs/", ""),
+        // folders that are there keep their files and get the mode 0700
+        dispatched("0 ok\n", &[])
+            .file(format!("{WATCH}/{SID}/dispatch/00000000.json"), "x")
+            .mode(&format!("{WATCH}/{SID}/dispatch"), 0o755)
+            .mode(&format!("{WATCH}/{SID}"), 0o755),
+        dispatched("70 error: ", &[]).file(format!("{WATCH}/{SID}/dispatch"), ""),
+        dispatched("0 ok\n", &[]).file(format!("{WATCH}/{SID}.classic.jsonl/"), ""),
+    ]);
+    same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ handoff-turn
+
+const HT: &str = "89abcdef";
+
+fn turn(want: &str, args: &[&str]) -> Case {
+    let mut c = case(
+        want,
+        &["handoff-turn", args[0], "--sid", SID, "--root", "@D/w"],
+    );
+    c.args
+        .extend(args[1..].iter().map(|a| a.as_bytes().to_vec()));
+    c
+}
+
+/// A file of the handoff turn HT.
+fn ht(ext: &str) -> String {
+    format!("{WATCH}/{SID}/handoff-turn/{HT}.{ext}")
+}
+
+#[test]
+fn handoff_turn_matches_perl() {
+    let stage = Stage::new("turn");
+    let open = |want: &str, more: &[&str]| {
+        turn(want, &["open", "--ht", HT, "--reason", "cap"])
+            .args(&["--max-calls", "34", "--max-tokens", "64000"])
+            .args(more)
+    };
+    let sub = |want: &str, more: &[&str]| {
+        turn(want, &["supersede", "--ht", HT, "--nonce", NONCE]).args(more)
+    };
+    let close =
+        |want: &str, more: &[&str]| turn(want, &["close", "--ht", HT, "--why", "ended"]).args(more);
+    let verb = "64 usage: handoff-turn open|supersede|close --sid S --ht H ...\n";
+    let hex = "64 usage: --ht is 8 lowercase hex\n";
+    let mut cases = vec![
+        case::<&str>(verb, &["handoff-turn"]),
+        case(verb, &["handoff-turn", "Open", "--sid", SID]),
+        case(verb, &["handoff-turn", "--sid", SID, "open"]),
+        case("64 usage: --sid is required (no", &["handoff-turn", "open"]),
+        case(
+            "64 usage: unknown flag --x\n",
+            &["handoff-turn", "close", "--x", "1"],
+        ),
+        turn("64 usage: --ht is required\n", &["open"]),
+        turn(hex, &["open", "--ht", "89ABCDEF"]),
+        turn(hex, &["close", "--ht", "89abcde"]),
+        // the log folder is asked for before the verb's own flags
+        refused(turn("3 REFUSED: root-in-planning\n", &["open", "--ht", HT])),
+        turn("64 usage: --reason is required\n", &["open", "--ht", HT]),
+        open("64 usage: --max-calls is required\n", &["--max-calls", ""]),
+        open(
+            "64 usage: --max-tokens is required\n",
+            &["--max-tokens", ""],
+        ),
+        open(
+            "64 usage: --reason 2-nonok|cap|continue-off|idle|precompact|thrash\n",
+            &["--reason", "full", "--max-calls", "x"],
+        ),
+        open("0 ok\n", &[]),
+        open("0 ok\n", &["--max-calls", "1", "--max-tokens", "999999999"]),
+        open("0 ok\n", &["--root", "@D/caf\u{e9}"]),
+        open("0 ok\n", &["--ht", "00000000"]).file(ht("json"), "{}"),
+        open("0 EXISTS\n", &[]).file(ht("json"), ""),
+        open("0 EXISTS\n", &[]).link(&ht("json"), "@D/none"),
+        open("0 ok\n", &[])
+            .file(ht("closed"), "ended\n")
+            .mode(&format!("{WATCH}/{SID}/handoff-turn"), 0o755),
+        open("70 error: ", &[]).file(format!("{WATCH}/{SID}/handoff-turn"), ""),
+        turn(
+            "64 usage: --nonce is required\n",
+            &["supersede", "--ht", HT],
+        ),
+        sub("64 usage: --nonce is 8 lowercase hex\n", &["--nonce", "x"]),
+        sub("3 REFUSED: no-ht\n", &[]),
+        sub("0 ok\n", &[]).file(ht("json"), "{}"),
+        sub("0 EXISTS\n", &[])
+            .file(ht("json"), "{}")
+            .file(ht("superseded"), "11111111\n"),
+        turn("64 usage: --why is required\n", &["close", "--ht", HT]),
+        close("64 usage: --why cancelled|ended\n", &["--why", "done"]),
+        close("3 REFUSED: no-ht\n", &[]),
+        close("0 ok\n", &[]).file(ht("json"), "{\"v\":1}\n"),
+        close("0 ok\n", &["--why", "cancelled"]).file(ht("json"), "{\"v\":1}\n"),
+        close("0 EXISTS\n", &[])
+            .file(ht("json"), "{}")
+            .file(ht("closed"), "cancelled\n"),
+    ];
+    for r in ["2-nonok", "thrash", "continue-off", "precompact", "idle"] {
+        cases.push(open("0 ok\n", &["--reason", r]));
+    }
+    for n in ["0", "01", "1234567890", "-1", "1.5", "+1", "\u{661}"] {
+        cases.push(open(
+            "64 usage: --max-calls is a positive number\n",
+            &["--max-calls", n, "--max-tokens", n],
+        ));
+        cases.push(open(
+            "64 usage: --max-tokens is a positive number\n",
+            &["--max-tokens", n],
+        ));
+    }
+    for damaged in ["", "{", "[]", "null", "\"x\"", "{} x"] {
+        cases.push(sub("3 REFUSED: no-ht\n", &[]).file(ht("json"), damaged));
+        cases.push(close("3 REFUSED: no-ht\n", &[]).file(ht("json"), damaged));
+    }
+    same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ handoff-state
+
+fn state(want: &str) -> Case {
+    call(want, "handoff-state").args(&["--ht", HT])
+}
+
+/// A turn whose stage is `w/repo/topic/.staging/s`, with these settings.
+fn staged(want: &str, settings: &str) -> Case {
+    state(want)
+        .file(ht("json"), "{}")
+        .file(ht("stage"), "@D/w/repo/topic/.staging/s\n")
+        .file("w/repo/topic/.staging/s/body.md", "text\n")
+        .file("w/repo/topic/.staging/s/settings.json", settings)
+}
+
+#[test]
+fn handoff_state_matches_perl() {
+    let stage = Stage::new("state");
+    let at = "0 staged @D/w/repo/topic/.staging/s draft=1 finish=<store> publish --stage '@D/w/repo/topic/.staging/s' --slug";
+    let mut cases = usage_cases("handoff-state");
+    cases.extend([
+        call("64 usage: --ht is required\n", "handoff-state"),
+        call("64 usage: --ht is 8 lowercase hex\n", "handoff-state").args(&["--ht", "89ABCDEF"]),
+        refused(state("3 REFUSED: root-in-planning\n")),
+        state("0 none\n"),
+        state("0 none\n").env("STORE_TEST_MODE", ""),
+        state("0 none\n").file(ht("json"), "{}"),
+        state("0 none\n").file(ht("stage"), "@D/w\n"),
+        state("0 none\n").file(ht("json"), "{").file(ht("stage"), "@D/w\n"),
+        // superseded: with a record, and nothing staged
+        state("0 superseded 0a1b2c3d\n")
+            .file(ht("json"), "{}")
+            .file(ht("superseded"), "0a1b2c3d\n"),
+        state("0 none\n").file(ht("superseded"), "0a1b2c3d\n"),
+        state("0 none\n").file(ht("json"), "{}").file(ht("superseded"), " \n"),
+        state("0 superseded caf\u{e9} x\n")
+            .file(ht("json"), "{\"superseded_by\":\"z\"}")
+            .file(ht("superseded"), "caf\u{e9} x \t\r\n\x0b\n"),
+        state("0 superseded ")
+            .file(ht("json"), "{}")
+            .file(ht("superseded"), b"\xff\x85\xa0\n"),
+        state("0 superseded 0a1b2c3d\n")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/none\n")
+            .file(ht("superseded"), "0a1b2c3d\n"),
+        // staged
+        staged(&format!("{at} topic --status in-progress\n"), "{}").file(ht("superseded"), "0a1b2c3d"),
+        staged(&format!("{at} topic --status in-progress\n"), "{").env("STORE_TEST_MODE", ""),
+        staged(&format!("{at} topic "), "[]"),
+        staged("0 staged @D/w/repo/topic/.staging/s draft=0 ", "{}")
+            .file("w/repo/topic/.staging/s/body.md", " \n\t\n"),
+        staged("0 staged @D/w/repo/topic/.staging/s draft=1 ", "{}")
+            .file("w/repo/topic/.staging/s/body.md", b"\xa0"),
+        staged("0 staged @D/w/repo/topic/.staging/s draft=0 ", "{}")
+            .file("w/repo/topic/.staging/s/body.md", vec![b'\n'; (1 << 20) + 9])
+            .file("w/x", ""),
+        state("0 staged @D/s draft=0 finish=<store> publish --stage '@D/s' --slug ")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/s")
+            .file("s/", ""),
+        state("0 staged ../w draft=0 finish=<store> publish --stage '../w' --slug handoff --status")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "../w \n \n"),
+        state("0 staged @D/it's draft=0 finish=none\n")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/it's\n")
+            .file("it's/", ""),
+        state("0 staged @D/a\nb draft=0 finish=none\n")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/a\nb\n")
+            .file("a\nb/", ""),
+        state("0 staged @D/a\"$b draft=0 finish=<store> publish --stage '@D/a\"$b' --slug ")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/a\"$b\n")
+            .file("a\"$b/", ""),
+        // a stage that is a file, and a line longer than what is read of it
+        state("0 none\n")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/s")
+            .file("s", ""),
+        state("0 none\n")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "a".repeat(9000)),
+        // a path that is not ASCII, and a bucket that is one of characters
+        state("0 staged @D/caf\u{e9}/t/.s/x draft=0 finish=<store> publish --stage '@D/caf\u{e9}/t/.s/x' --slug t --")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/caf\u{e9}/t/.s/x\n")
+            .file("caf\u{e9}/t/.s/x/", ""),
+        state("0 staged @D/caf\u{e9}/t/.s/x draft=0 finish=<store> publish --stage '@D/caf\u{e9}/t/.s/x' --slug t --")
+            .file(ht("json"), "{}")
+            .file(ht("stage"), "@D/caf\u{e9}/t/.s/x\n")
+            .file("caf\u{e9}/t/.s/x/settings.json", "{\"bucket\":\"caf\u{e9}/t\"}"),
+    ]);
+    // the slug, the bucket and the status of a stage's settings
+    for (settings, want) in [
+        (
+            r#"{"slug":"a-b1","status":"blocked"}"#,
+            " a-b1 --status blocked\n",
+        ),
+        (
+            r#"{"slug":"A","bucket":"r/My Topic!"}"#,
+            " my-topic --status in-progress\n",
+        ),
+        (r#"{"slug":"a--b","bucket":"/r/x/"}"#, " x --"),
+        (r#"{"slug":"a-"}"#, " topic --"),
+        (r#"{"slug":"a\n","bucket":""}"#, " handoff --"),
+        (
+            r#"{"slug":7,"status":"completed"}"#,
+            " 7 --status completed\n",
+        ),
+        (
+            r#"{"slug":1.5,"status":"done"}"#,
+            " topic --status in-progress\n",
+        ),
+        (
+            r#"{"slug":["a"],"bucket":["b"],"status":["blocked"]}"#,
+            " topic --status in",
+        ),
+        (r#"{"slug":true,"bucket":true}"#, " topic --"),
+        (r#"{"slug":null,"bucket":12.5}"#, " 12-5 --"),
+        (r#"{"bucket":"---"}"#, " handoff --"),
+        (r#"{"bucket":"\u212a\u00c9x"}"#, " k-x --"),
+        (r#"{"bucket":"a\nb/c"}"#, " a-b-c --"),
+        (r#"{"bucket":"a/b/\n"}"#, " b --"),
+        (r#"{"bucket":"a/\nb/c"}"#, " b-c --"),
+        (r#"{"bucket":"//"}"#, " handoff --"),
+        (
+            r#"{"bucket":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbb"}"#,
+            " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa- --",
+        ),
+        (r#"{"slug":"a","slug":"b"}"#, " b --"),
+        ("{\"slug\":\"x\"} \u{e9}", " topic --"),
+    ] {
+        cases.push(staged(&format!("{at}{want}"), settings));
+    }
+    cases.push(staged(
+        &format!("{at} topic "),
+        &format!("{{\"slug\":\"a\"}}{}", " ".repeat(262_144)),
+    ));
+    cases.push(
+        staged(
+            &format!("{at} a "),
+            &format!("{{\"slug\":\"a\"}}{}", " ".repeat(262_132)),
+        )
+        .file("w/x", "y"),
+    );
+    if cfg!(target_os = "linux") {
+        cases.push(
+            state("0 staged ")
+                .file(ht("json"), "{}")
+                .file(ht("stage"), b"@D/no\xffutf\n")
+                .file(b"no\xffutf/", ""),
+        );
+        cases.push(state("0 publish-failed ").file(ht("published"), b"@D/no\xffutf\n"));
+    }
+    // published: the last line that is not blank is the sentinel
+    let mark = |n: &str| format!("\u{27ea}/{} n={n}\u{27eb}", stage.brand);
+    let done = |want: &str, text: &[u8]| {
+        state(&format!("0 {want} @D/h.md\n"))
+            .file(ht("published"), "@D/h.md\n")
+            .file("h.md", text)
+    };
+    let (ok, no) = ("published", "publish-failed");
+    let m = mark(NONCE);
+    cases.extend([
+        done(ok, format!("text\n{m}\n").as_bytes()),
+        done(ok, format!("text\n{m}\n").as_bytes()).env("STORE_TEST_MODE", ""),
+        done(ok, m.as_bytes()),
+        done(ok, format!("text\r\n{m}\r\n \n\t\n").as_bytes()),
+        done(no, format!("text\n{m}\r\r\n").as_bytes()),
+        done(no, format!("text\n {m}\n").as_bytes()),
+        done(no, format!("{m}\ntext\n").as_bytes()),
+        done(no, format!("{m} \n").as_bytes()),
+        done(no, mark("0A1b2c3d").as_bytes()),
+        done(no, b"text\n"),
+        done(no, b""),
+        done(no, b"\n \n"),
+        done(no, [m.as_bytes(), b"\n\xff\n"].concat().as_slice()),
+        done(no, [b"\xff", m.as_bytes()].concat().as_slice()),
+        done(ok, format!("{}\n{m}\n", "x".repeat(9000)).as_bytes()),
+        // the 4 KB at the end start inside the sentinel, and after it
+        done(no, format!("\n{m}\n{}", " ".repeat(4090)).as_bytes()),
+        done(no, format!("{m}\n{}", " ".repeat(5000)).as_bytes()),
+        state("0 publish-failed @D/h.md\n").file(ht("published"), "@D/h.md\n"),
+        state("0 publish-failed @D/h.md\n")
+            .file(ht("published"), "@D/h.md\n")
+            .file("h.md/", ""),
+        state("0 publish-failed @D/h.md\n")
+            .file(ht("published"), "@D/h.md\n")
+            .file("g.md", &m)
+            .link("h.md", "@D/g.md"),
+        state("0 published ../caf\u{e9}.md\n")
+            .file(ht("published"), "../caf\u{e9}.md")
+            .file("caf\u{e9}.md", &m),
+        // an empty claim counts as none
+        state("0 none\n").file(ht("published"), "\n"),
+        staged(&format!("{at} topic "), "{}").file(ht("published"), ""),
+    ]);
+    // the nonce the stage's settings have
+    for (settings, want) in [
+        (r#"{"nonce":"0a1b2c3d"}"#, ok),
+        (r#"{"nonce":"11111111"}"#, no),
+        (r#"{"nonce":""}"#, no),
+        (r#"{"nonce":null}"#, ok),
+        (r#"{"nonce":["x"]}"#, ok),
+        (r#"{"nonce":true}"#, ok),
+        ("[]", ok),
+        ("{", ok),
+    ] {
+        cases.push(
+            staged(&format!("0 {want} @D/h.md\n"), settings)
+                .file(ht("published"), "@D/h.md\n")
+                .file("h.md", &m),
+        );
+    }
+    for settings in [r#"{"nonce":12345678}"#, r#"{"nonce":"12345678"}"#] {
+        cases.push(
+            staged("0 published @D/h.md\n", settings)
+                .file(ht("published"), "@D/h.md\n")
+                .file("h.md", mark("12345678")),
+        );
+    }
+    same(&stage, &cases);
+}
+
+/// A plugin whose launcher needs other quotes, one no quotes can hold, and one whose spec is
+/// damaged.
+#[test]
+fn handoff_state_reads_its_plugin_as_perl_does() {
+    for (n, (plugin, want)) in [
+        ("p $x", "finish=<store> publish"),
+        ("p'\"", "finish=none\n"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let stage = Stage::named(&format!("plugin{n}"), plugin);
+        let want = format!("0 staged @D/w/repo/topic/.staging/s draft=1 {want}");
+        same(&stage, &[staged(&want, "{}")]);
+    }
+    let stage = Stage::new("spec");
+    let spec = stage.dir.join("p/assets/handoff-spec.json");
+    let text = std::fs::read_to_string(&spec).unwrap();
+    let cases = [state("0 published @D/h.md\n")
+        .file(ht("published"), "@D/h.md\n")
+        .file("h.md", "no sentinel")];
+    std::fs::write(&spec, "{").unwrap();
+    same(&stage, &cases);
+    std::fs::write(&spec, text.replace("\"sentinel_re\"", "\"other_re\"")).unwrap();
+    same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ prev-copy
+
+fn prev(want: &str) -> Case {
+    call(want, "prev-copy").args(&["--actor", "main"])
+}
+
+/// The block of a main copy of SID with this date line.
+fn front(date: &str) -> String {
+    format!("---\nkind: compact-summary\nsession_id: {SID}\nactor: main\n{date}\n---\nbody\n")
+}
+
+#[test]
+fn prev_copy_matches_perl() {
+    let stage = Stage::new("prev");
+    let c = "w/repo/topic/compact";
+    let name = |t: &str, n: u32| format!("2026-10-21_{t}_5e55a001_c{n}-topic.md");
+    let one = name("13-00-00", 1);
+    let found = format!("0 @D/{c}/{one}\n");
+    let mut cases = usage_cases("prev-copy");
+    cases.extend([
+        call("64 usage: --actor main\n", "prev-copy").args(&["--actor", "a1"]),
+        call("64 usage: --actor main\n", "prev-copy").args(&["--actor", ""]),
+        prev("0 none\n"),
+        refused(prev("0 none\n")),
+        prev("0 none\n").file(format!("{c}/"), ""),
+        call(&found, "prev-copy").file(
+            format!("{c}/{one}"),
+            front("date: 2026-10-21T13:00:00+03:00"),
+        ),
+        prev(&found)
+            .file(
+                format!("{c}/{one}"),
+                front("date: 2026-10-21T13:00:00+03:00"),
+            )
+            .env("STORE_TEST_MODE", ""),
+        // the date decides, not the name, over every bucket
+        prev(&found)
+            .file(
+                format!("{c}/{one}"),
+                front("date: 2026-10-21T13:30:00+03:00"),
+            )
+            .file(
+                format!("{c}/{}", name("13-59-00", 2)),
+                front("date: 2026-10-21T11:29:59+01:00"),
+            )
+            .file(
+                format!("w/zz/other/compact/{}", name("14-00-00", 3)),
+                front("date: 2026-10-21T10:29:59.999Z"),
+            ),
+        // one date: the path decides
+        prev(&format!("0 @D/w/zz/a/compact/{one}\n"))
+            .file(
+                format!("{c}/{one}"),
+                front("date: 2026-10-21T13:00:00+03:00"),
+            )
+            .file(
+                format!("w/zz/a/compact/{one}"),
+                front("date: 2026-10-21T10:00:00Z"),
+            ),
+        // no date that reads, and a local one
+        prev(&format!("0 @D/{c}/{}\n", name("13-01-00", 1)))
+            .file(format!("{c}/{one}"), front("date: 2026-10-21 12:00"))
+            .file(
+                format!("{c}/{}", name("13-01-00", 1)),
+                front("date: 1970-01-01T00:00:01Z"),
+            )
+            .file(format!("{c}/{}", name("13-02-00", 1)), front("x: 1"))
+            .file(
+                format!("{c}/{}", name("13-03-00", 1)),
+                front("date: [\"2026-10-21T13:00:00Z\"]"),
+            ),
+        prev(&found)
+            .file(format!("{c}/{one}"), front("date: \"2026-10-21T13:00:00\""))
+            .file(
+                format!("{c}/{}", name("13-01-00", 1)),
+                front("date: 2026-10-21T10:59:59Z"),
+            ),
+        // the folders: hidden ones, files, a pin deeper than the two levels, a pin elsewhere
+        prev("0 none\n")
+            .file(format!("w/.repo/topic/compact/{one}"), front("a: b"))
+            .file(format!("w/repo/.topic/compact/{one}"), front("a: b"))
+            .file(format!("w/repo/a/b/compact/{one}"), front("a: b"))
+            .file("w/file", "")
+            .file("w/repo/file", ""),
+        prev(&format!("0 @D/w/repo/a/b/compact/{one}\n"))
+            .file(format!("w/repo/a/b/compact/{one}"), front("a: b"))
+            .file(
+                format!("w/.sessions/{SID}.json"),
+                "{\"bucket\":\"repo/a/b\"}",
+            ),
+        prev(&format!("0 @D/w/.r/t/compact/{one}\n"))
+            .file(format!("w/.r/t/compact/{one}"), front("a: b"))
+            .file(
+                format!("w/.sessions/{SID}.json"),
+                "{\"bucket\":{\"path\":\"@D/w/.r/t/\"}}",
+            ),
+        prev(&found).file(format!("{c}/{one}"), front("a: b")).file(
+            format!("w/.sessions/{SID}.json"),
+            "{\"bucket\":\"repo/topic\"}",
+        ),
+        prev(&found)
+            .file(format!("o/{one}"), front("a: b"))
+            .link("w/repo/topic/compact", "@D/o"),
+        // the general bucket of the call's folder
+        prev(&format!("0 @D/w/cwd/general/compact/{one}\n"))
+            .file(format!("w/cwd/general/compact/{one}"), front("a: b")),
+        prev(&found)
+            .args(&["--cwd", "@D/none"])
+            .file(format!("{c}/{one}"), front("a: b")),
+        prev(&found)
+            .args(&["--cwd", ""])
+            .file(format!("{c}/{one}"), front("a: b")),
+        // the home folder as ~, and a root that is not ASCII
+        prev(&format!("0 ~/h/r/t/compact/{one}\n"))
+            .args(&["--root", "@D/home/h"])
+            .file(format!("home/h/r/t/compact/{one}"), front("a: b")),
+        prev(&format!("0 @D/caf\u{e9}/r\u{e9}/t/compact/{one}\n"))
+            .args(&["--root", "@D/caf\u{e9}"])
+            .file(format!("caf\u{e9}/r\u{e9}/t/compact/{one}"), front("a: b")),
+        // the old default root
+        case(
+            &format!("0 ~/.claude/handoffs/r/t/compact/{one}\n"),
+            &["prev-copy", "--sid", SID],
+        )
+        .file(
+            format!("home/.claude/handoffs/r/t/compact/{one}"),
+            front("a: b"),
+        ),
+        // links and files that cannot be read
+        prev(&found)
+            .file("o.md", front("a: b"))
+            .link(&format!("{c}/{one}"), "@D/o.md"),
+        prev("0 none\n").link(&format!("{c}/{one}"), "@D/none"),
+        prev("0 none\n").file(format!("{c}/{one}/"), ""),
+        prev("0 ")
+            .file(format!("{c}/{one}"), front("a: b"))
+            .mode(&format!("{c}/{one}"), 0),
+    ]);
+    // a session id shorter than eight characters, and one with characters a pattern would read
+    for (sid, file, want) in [
+        ("s1", "s1_c1-t.md", true),
+        ("s1", "s1x_c1-t.md", false),
+        ("a.b-c_dxyz", "a.b-c_dx_c1-t.md", true),
+        ("a.b-c_dxyz", "aXb-c_dx_c1-t.md", false),
+        ("x-a12345", "x-a12345_c1-t.md", true),
+        ("x-a12345", "x-a12345-a9_c1-t.md", true),
+    ] {
+        let path = format!("{c}/2026-10-21_13-00-00_{file}");
+        let want = if want {
+            format!("0 @D/{path}\n")
+        } else {
+            "0 none\n".into()
+        };
+        cases.push(
+            case(&want, &["prev-copy", "--sid", sid, "--root", "@D/w"])
+                .file(path, front("a: b").replace(SID, sid)),
+        );
+    }
+    // the names
+    for (name, want) in [
+        ("2026-10-21_13-00-00_5e55a001-a1Z_c12-a-b-1.md", true),
+        ("2026-10-21_13-00-00_5e55a001-a_c1-x.md", false),
+        ("2026-10-21_13-00-00_5e55a001-b1_c1-x.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c-x.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c1-.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c1--.md", true),
+        ("2026-10-21_13-00-00_5e55a001_c1x.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c1-X.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c1-x.md.tmp", false),
+        ("2026-10-21_13-00-00_5e55a001_c1-x.md\n", true),
+        ("2026-10-21_13-00-00_5e55a001_c1-x.md\n\n", false),
+        ("2026-10-21_13-00-0_5e55a001_c1-x.md", false),
+        ("2026-10-21T13-00-00_5e55a001_c1-x.md", false),
+        ("x2026-10-21_13-00-00_5e55a001_c1-x.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c\u{661}-x.md", false),
+        ("2026-10-21_13-00-00_5e55a001_c1-\u{e9}.md", false),
+        ("2026-10-21_13", false),
+    ] {
+        let want = if want {
+            format!("0 @D/{c}/{name}\n")
+        } else {
+            "0 none\n".into()
+        };
+        cases.push(prev(&want).file(format!("{c}/{name}"), front("a: b")));
+    }
+    // the blocks
+    let own = format!("session_id: {SID}\nactor: main");
+    let cut = format!("---\n{own}\nlong: {}\n---\n", "x".repeat(9000));
+    let latin = [b"---\n", own.as_bytes(), b"\nt: \xe9\n---\n"].concat();
+    let split = {
+        // the 8192 bytes that are read end inside a character: the text is bytes then
+        let mut t = format!("---\n{own}\nt: \u{a0}\n\u{a0}\n---\n").into_bytes();
+        t.resize(8191, b'x');
+        t.extend_from_slice("\u{e9}".as_bytes());
+        t
+    };
+    for (text, want) in [
+        (format!("---\n{own}\n---\n").into_bytes(), true),
+        (format!("---\n{own}\n---").into_bytes(), true),
+        (format!("---\n{own}").into_bytes(), true),
+        (format!("---\n{own}\nopen").into_bytes(), false),
+        (cut.into_bytes(), true),
+        (format!("--- \n{own}\n---\n").into_bytes(), false),
+        (format!("\n---\n{own}\n---\n").into_bytes(), false),
+        (format!("---\r\n{own}\r\n---\r\n").into_bytes(), false),
+        (format!("---\n\n \t\n{own}\n\n---\n").into_bytes(), true),
+        (format!("---\n---\n{own}\n---\n").into_bytes(), false),
+        (format!("---\n{own}\nno value\n---\n").into_bytes(), false),
+        (format!("---\n{own}\nk:v\n---\n").into_bytes(), false),
+        (format!("---\n{own}\nk: \n---\n").into_bytes(), true),
+        (format!("---\n{own}\nk-x: 1\n---\n").into_bytes(), false),
+        (format!("---\n{own}\n: 1\n---\n").into_bytes(), false),
+        (
+            format!("---\n{own}\nj: {{\"a\":[1,\"caf\u{e9}\"]}}\n---\n").into_bytes(),
+            true,
+        ),
+        (format!("---\n{own}\nj: {{\"a\"\n---\n").into_bytes(), false),
+        (format!("---\n{own}\nj: \"a\" b\n---\n").into_bytes(), false),
+        (
+            format!("---\n{own}\nt: caf\u{e9}\n\u{a0}\u{3000}\n---\n").into_bytes(),
+            true,
+        ),
+        (latin, true),
+        (
+            [format!("---\n{own}\n").as_bytes(), b"\xa0\n---\n"].concat(),
+            false,
+        ),
+        (split, false),
+        (
+            format!("---\nsession_id: \"{SID}\"\nactor: \"\\u006dain\"\n---\n").into_bytes(),
+            true,
+        ),
+        (
+            format!("---\nsession_id: [\"{SID}\"]\nactor: main\n---\n").into_bytes(),
+            false,
+        ),
+        (
+            format!("---\nsession_id: {SID} \nactor: main\n---\n").into_bytes(),
+            false,
+        ),
+        (
+            format!("---\nsession_id: {SID}0\nactor: main\n---\n").into_bytes(),
+            false,
+        ),
+        (
+            format!("---\n{own}\nsession_id: x\n---\n").into_bytes(),
+            false,
+        ),
+        (format!("---\n{own}\nactor: a1\n---\n").into_bytes(), false),
+        (format!("---\nsession_id: {SID}\n---\n").into_bytes(), false),
+        (Vec::new(), false),
+    ] {
+        let want = if want {
+            found.clone()
+        } else {
+            "0 none\n".into()
+        };
+        cases.push(prev(&want).file(format!("{c}/{one}"), text));
+    }
+    // the branch's ticket: a bucket (a character string beside a character outside ASCII, which
+    // encodes a root outside ASCII twice), and a pattern only Perl takes
+    let git = |c: Case, branch: &str| {
+        c.file("cwd/.git/HEAD", format!("ref: refs/heads/{branch}\n"))
+            .file("cwd/.git/objects/", "")
+            .file("cwd/.git/refs/", "")
+    };
+    for branch in ["AB-12-x", "AB-12-\u{e9}"] {
+        cases.push(git(
+            prev(&format!("0 @D/w/cwd/AB-12/compact/{one}\n"))
+                .file(format!("w/cwd/AB-12/compact/{one}"), front("a: b")),
+            branch,
+        ));
+        let twice = format!("caf\u{c3}\u{a9}/cwd/AB-12/compact/{one}");
+        let want = if branch.is_ascii() {
+            "0 none\n".into()
+        } else {
+            format!("0 @D/{twice}\n")
+        };
+        cases.push(git(
+            prev(&want)
+                .args(&["--root", "@D/caf\u{e9}"])
+                .file(twice, front("a: b")),
+            branch,
+        ));
+    }
+    cases.push(git(
+        prev(&format!("0 @D/w/.r/t/compact/{one}\n"))
+            .option("ticket_pattern", "\"x\\\\K[A-Z]+-\\\\d+\"")
+            .file(format!("w/.r/t/compact/{one}"), front("a: b"))
+            .file(format!("w/.sessions/{SID}.json"), "{\"bucket\":\".r/t\"}"),
+        "xAB-12",
+    ));
+    if cfg!(target_os = "linux") {
+        let odd = [b"no\xffutf/r\xe9/t/compact/", one.as_bytes()].concat();
+        cases.push(
+            prev("0 ")
+                .arg("--root")
+                .arg(b"@D/no\xffutf")
+                .file(odd, front("a: b")),
+        );
+    }
+    same(&stage, &cases);
+}
+
+// ------------------------------------------------------------------ the rest
+
+/// The comparison sees a difference: the two helpers answer a word no flag takes differently
+/// (tests/contract/cli.json, PF-3).
+#[test]
+fn a_difference_is_seen() {
+    let stage = Stage::new("differs");
+    let dir = stage.dir.join("c");
+    let why = differs(&stage, &dir, &claimed("0 CLAIMED\n").arg("extra")).unwrap();
+    for part in ["exit", "stdout", "stderr", "files"] {
+        assert!(why.contains(&format!("{part}\n")), "{part}: {why}");
+    }
+    let why = differs(&stage, &dir, &claimed("0 TAKEN")).unwrap();
+    assert!(why.contains("the case wants"), "{why}");
+    assert_eq!(differs(&stage, &dir, &claimed("0 CLAIMED\n")), None);
+}
+
+/// The argument forms the native helper refuses and Perl takes (PF-2, PF-3): each command says so
+/// before it writes anything.
+#[test]
+fn refused_argument_forms_write_nothing() {
+    let stage = Stage::new("strict");
+    let dir = stage.dir.join("c");
+    let turn = turn("", &["open", "--ht", HT]);
+    for c in [
+        call("", "ident"),
+        claimed(""),
+        dispatched("", &[]),
+        turn,
+        state(""),
+        prev(""),
+    ] {
+        for (more, want) in [
+            ("--log-dir=", "usage: --log-dir needs a value\n"),
+            ("--log-dir=x\n", "usage: an argument ends with a newline\n"),
+            ("extra", "usage: unexpected argument extra\n"),
+        ] {
+            let c = c.clone().arg(more);
+            let seen = run(&stage, &dir, &c, Side::Native);
+            assert_eq!(seen.code, Some(64), "{c:?}");
+            assert_eq!(String::from_utf8_lossy(&seen.err), want, "{c:?}");
+            assert!(seen.out.is_empty());
+            assert_eq!(seen.left.len(), 2, "{:?}", seen.left);
+        }
+    }
+}
+
+/// Runs the calls at once over one folder; each one's side, exit code and stdout.
+fn race(stage: &Stage, dir: &Path, calls: &[(Case, Side)]) -> Vec<(i32, String)> {
+    lay(stage, dir, &calls[0].0);
+    let started: Vec<_> = calls
+        .iter()
+        .map(|(c, side)| {
+            command(stage, dir, c, *side)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    started
+        .into_iter()
+        .map(|child| {
+            let o = child.wait_with_output().unwrap();
+            assert!(
+                o.stderr.is_empty(),
+                "{}",
+                String::from_utf8_lossy(&o.stderr)
+            );
+            let out = String::from_utf8(o.stdout).unwrap();
+            (o.status.code().unwrap(), out)
+        })
+        .collect()
+}
+
+/// Native and Perl calls for one file at once: one makes it, every other one says so, and there is
+/// one row, the winner's.
+#[test]
+fn one_call_wins_among_both_helpers() {
+    let stage = Stage::new("race");
+    let dir = stage.dir.join("c");
+    let channels = ["sessionstart", "prompt.context", "prompt.submit"];
+    // the slow start of a Perl process would leave it no chance: it starts first
+    let sides = [
+        Side::Perl,
+        Side::Perl,
+        Side::Perl,
+        Side::Native,
+        Side::Native,
+        Side::Native,
+    ];
+    let rows = |ev: &str| -> Vec<String> {
+        let text = std::fs::read_to_string(dir.join(format!("{WATCH}/{SID}.classic.jsonl")));
+        let ev = format!("\"ev\":\"{ev}\"");
+        let text = text.unwrap();
+        text.lines()
+            .filter(|l| l.contains(&ev))
+            .map(String::from)
+            .collect()
+    };
+    let only = |seen: &[(i32, String)], won: &str, lost: (i32, &str)| -> usize {
+        let at: Vec<usize> = (0..seen.len())
+            .filter(|&i| seen[i] == (0, won.into()))
+            .collect();
+        assert_eq!(at.len(), 1, "{seen:?}");
+        for (i, s) in seen.iter().enumerate() {
+            assert!(i == at[0] || *s == (lost.0, lost.1.into()), "{seen:?}");
+        }
+        at[0]
+    };
+    for round in 0..6 {
+        // the native calls last or first, so that each side wins some
+        let sides: Vec<Side> = if round % 2 == 0 {
+            sides.to_vec()
+        } else {
+            sides.iter().rev().copied().collect()
+        };
+        let calls: Vec<(Case, Side)> = (0..6)
+            .map(|i| {
+                let c = call("", "claim").args(&["--nonce", NONCE, "--channel", channels[i % 3]]);
+                (c, sides[i])
+            })
+            .collect();
+        let seen = race(&stage, &dir, &calls);
+        let file = dir.join(format!("{WATCH}/{SID}/resume-claimed/{NONCE}"));
+        let who = std::fs::read_to_string(file).unwrap();
+        let who = who.trim_end();
+        let won = only(&seen, "CLAIMED\n", (0, &format!("TAKEN {who}\n")));
+        assert_eq!(channels[won % 3], who);
+        let l = rows("resume_inject");
+        assert!(
+            l.len() == 1 && l[0].contains(&format!("\"channel\":\"{who}\"")),
+            "{l:?}"
+        );
+
+        let calls: Vec<(Case, Side)> = (0..6)
+            .map(|i| {
+                (
+                    dispatched(
+                        "",
+                        &[
+                            "--load-id",
+                            &format!("l{i}"),
+                            "--idle-gap-s",
+                            &format!("{i}"),
+                        ],
+                    ),
+                    sides[i],
+                )
+            })
+            .collect();
+        let seen = race(&stage, &dir, &calls);
+        let won = only(&seen, "ok\n", (3, "REFUSED: nonce-exists\n"));
+        let file = dir.join(format!("{WATCH}/{SID}/dispatch/{NONCE}.json"));
+        let record = std::fs::read_to_string(file).unwrap();
+        assert!(
+            record.contains(&format!("\"load_id\":\"l{won}\"")),
+            "{record}"
+        );
+        let l = rows("dispatch");
+        assert!(
+            l.len() == 1 && l[0].contains(&format!("\"idle_gap_s\":{won},")),
+            "{l:?}"
+        );
+
+        let calls: Vec<(Case, Side)> = (0..6)
+            .map(|i| {
+                let c = turn("", &["open", "--ht", HT, "--reason", "cap"]);
+                let n = format!("{}", i + 1);
+                (c.args(&["--max-calls", &n, "--max-tokens", "9"]), sides[i])
+            })
+            .collect();
+        let seen = race(&stage, &dir, &calls);
+        let won = only(&seen, "ok\n", (0, "EXISTS\n")) + 1;
+        let record = std::fs::read_to_string(dir.join(ht("json"))).unwrap();
+        assert!(
+            record.contains(&format!("\"max_calls\":{won},")),
+            "{record}"
+        );
+        let l = rows("handoff_turn_open");
+        assert!(
+            l.len() == 1 && l[0].contains(&format!("\"max_calls\":{won},")),
+            "{l:?}"
+        );
+    }
 }

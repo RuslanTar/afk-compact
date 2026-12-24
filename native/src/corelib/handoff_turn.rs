@@ -1,0 +1,235 @@
+//! handoff_turn: the records of a handoff turn (plugin/helper/lib/handoff_turn.pm), files under
+//! `<watch>/<sid>/handoff-turn/`, each made exclusively and never written again:
+//!
+//! - `<ht>.json`: the turn as `handoff-turn open` recorded it;
+//! - `<ht>.stage`: the stage `begin` bound to it;
+//! - `<ht>.published`: the handoff's path, which `publish` writes before the file is in place;
+//! - `<ht>.superseded`: the nonce of a native compaction that ran during the turn;
+//! - `<ht>.closed`: why the mod closed it.
+//!
+//! What begin and publish call (open_for_begin, bind_stage, mark_published, closed_of) comes with
+//! them. A path read from these files is bytes: it is printed as it is.
+
+use super::bucket;
+use super::ctx::Ctx;
+use super::rc::RunCtx;
+use super::util;
+use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::fs::{self, Died};
+use crate::rx::Hay;
+use crate::timefmt;
+
+/// %REASONS, sorted. `precompact`: the turn before a compaction; `idle`: the one before idling.
+pub const REASONS: [&str; 6] = [
+    "2-nonok",
+    "cap",
+    "continue-off",
+    "idle",
+    "precompact",
+    "thrash",
+];
+pub const CLOSE_WHY: [&str; 2] = ["cancelled", "ended"];
+
+/// handoff_turn::valid_ht: 8 lowercase hex digits.
+pub fn valid_ht(ht: &[u8]) -> bool {
+    ht.len() == 8 && ht.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn file(sid_dir: &[u8], ht: &[u8], ext: &str) -> Vec<u8> {
+    util::join(&[sid_dir, b"/handoff-turn/", ht, b".", ext.as_bytes()])
+}
+
+/// handoff_turn::_read_line: a file's text without the white space at its end; None when nothing
+/// is left.
+fn read_line(path: &[u8]) -> Option<Vec<u8>> {
+    let raw = fs::read_file(path, Some(8192))?;
+    let line = util::trim_end(&PStr::bytes(&raw)).b;
+    (!line.is_empty()).then_some(line)
+}
+
+/// A file made exclusively with one line; false when it is there already.
+fn put(path: &[u8], line: &[u8]) -> Result<bool, Died> {
+    crate::lock::write_excl(path, &util::join(&[line, b"\n"]), 0o600)
+}
+
+/// handoff_turn::open_ht: false when the ht is taken.
+pub fn open_ht(
+    sid_dir: &[u8],
+    sid: &[u8],
+    ht: &[u8],
+    reason: &[u8],
+    max_calls: Num,
+    max_tokens: Num,
+) -> Result<bool, Died> {
+    let text = |b: &[u8]| Val::Str(PStr::bytes(b));
+    let record = jsonc::obj(vec![
+        ("v", Val::Num(Num::Iv(1))),
+        ("ht", text(ht)),
+        ("session_id", text(sid)),
+        ("reason", text(reason)),
+        ("max_calls", Val::Num(max_calls)),
+        ("max_tokens", Val::Num(max_tokens)),
+        ("opened_at", jsonc::s(&timefmt::iso(timefmt::now(), false))),
+    ]);
+    let dir = util::join(&[sid_dir, b"/handoff-turn"]);
+    fs::mkdir_p(&dir)?;
+    util::set_mode(&fs::path(&dir), 0o700);
+    put(&file(sid_dir, ht, "json"), &jsonc::encode_bytes(&record))
+}
+
+/// Whether the ht has a record (handoff_turn::record: a JSON object).
+pub fn has_record(sid_dir: &[u8], ht: &[u8]) -> bool {
+    let raw = fs::read_file(&file(sid_dir, ht, "json"), None);
+    raw.and_then(|r| jsonc::decode(&r).ok())
+        .is_some_and(|j| util::is_hash(&j))
+}
+
+/// handoff_turn::close_ht, `why` one of CLOSE_WHY: false when it is closed already.
+pub fn close_ht(sid_dir: &[u8], ht: &[u8], why: &[u8]) -> Result<bool, Died> {
+    put(&file(sid_dir, ht, "closed"), why)
+}
+
+/// handoff_turn::supersede: false when a nonce is recorded already.
+pub fn supersede(sid_dir: &[u8], ht: &[u8], nonce: &[u8]) -> Result<bool, Died> {
+    put(&file(sid_dir, ht, "superseded"), nonce)
+}
+
+/// handoff_turn::stage_of.
+fn stage_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
+    read_line(&file(sid_dir, ht, "stage"))
+}
+
+/// A stage's settings.json when it is a JSON object.
+fn stage_meta(stage: &[u8]) -> Option<Val> {
+    let raw = fs::read_file(&util::join(&[stage, b"/settings.json"]), Some(262_144))?;
+    jsonc::decode(&raw).ok().filter(util::is_hash)
+}
+
+/// `[a-z0-9]+(?:-[a-z0-9]+)*`.
+fn kebab(b: &[u8]) -> bool {
+    b.split(|&c| c == b'-').all(|p| {
+        !p.is_empty()
+            && p.iter()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    })
+}
+
+/// handoff_turn::finish_command: the command that publishes a staged draft. The stage in single
+/// quotes; the slug and the status as the stage's settings have them, else the bucket's name as a
+/// slug and `in-progress`. None when the stage or the launcher's path cannot be quoted.
+fn finish_command(ctx: &Ctx, stage: &[u8], meta: &Val) -> Option<Vec<u8>> {
+    if stage.iter().any(|c| matches!(c, b'\'' | b'\n' | b'\r')) {
+        return None;
+    }
+    let slug = util::plain_at(meta, "slug").filter(|s| kebab(&s.b));
+    let slug = slug.map(|s| s.b).unwrap_or_else(|| {
+        let name = match util::plain_at(meta, "bucket") {
+            Some(b) => PStr {
+                b: fs::basename(&b.b),
+                utf8: b.utf8,
+            },
+            None => PStr::bytes(&fs::basename(&fs::dirname(&fs::dirname(stage)))),
+        };
+        match bucket::slug(&name) {
+            s if s.is_empty() => b"handoff".to_vec(),
+            s => s.into_bytes(),
+        }
+    });
+    let known = |s: &PStr| matches!(s.b.as_slice(), b"in-progress" | b"blocked" | b"completed");
+    let status = util::plain_at(meta, "status").filter(known);
+    let status = status.map_or(b"in-progress".to_vec(), |s| s.b);
+    ctx.store_cmd()?;
+    Some(util::join(&[
+        b"<store> publish --stage '",
+        stage,
+        b"' --slug ",
+        &slug,
+        b" --status ",
+        &status,
+    ]))
+}
+
+/// The last 4 KB of a regular file that is not a link.
+fn tail_of(path: &[u8]) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let p = fs::path(path);
+    let m = std::fs::symlink_metadata(&p).ok()?;
+    if !m.is_file() {
+        return None;
+    }
+    let mut f = std::fs::File::open(&p).ok()?;
+    f.seek(SeekFrom::Start(m.len().saturating_sub(4096))).ok()?;
+    let mut out = Vec::new();
+    f.take(4096).read_to_end(&mut out).ok()?;
+    Some(out)
+}
+
+/// handoff_turn::published_ok: the handoff publish claimed is in place: a regular file whose last
+/// line that is not blank is a sentinel, with the nonce of the stage bound to this ht when that
+/// stage has one. Without a readable spec the file alone counts.
+fn published_ok(rc: &RunCtx, sid_dir: &[u8], ht: &[u8], path: &[u8]) -> bool {
+    let Some(tail) = tail_of(path) else {
+        return false;
+    };
+    let mut lines = tail.split(|&c| c == b'\n').rev().map(PStr::bytes);
+    let Some(last) = lines.find(util::has_nonspace) else {
+        return false;
+    };
+    let last = util::text(last.b.strip_suffix(b"\r").unwrap_or(&last.b));
+    let spec = rc.spec.as_ref().ok();
+    let Some(re) = spec.and_then(|s| s.re("sentinel_re").ok()) else {
+        return true;
+    };
+    let Ok(Some(groups)) = re.captures_at(&Hay::new(&last), 0) else {
+        return false;
+    };
+    let got = groups.get(1).copied().flatten().map(|(s, e)| PStr {
+        b: last.b[s..e].to_vec(),
+        utf8: last.utf8,
+    });
+    let meta = stage_of(sid_dir, ht).and_then(|s| stage_meta(&s));
+    let want = meta.and_then(|m| util::plain_at(&m, "nonce"));
+    want.is_none_or(|w| got.is_some_and(|g| util::eq(&g, &w)))
+}
+
+/// What an ht stands at, and what `handoff-state` tells of it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum State {
+    None,
+    Published(Vec<u8>),
+    /// publish claimed the ht, but its file is not in place.
+    PublishFailed(Vec<u8>),
+    Staged {
+        stage: Vec<u8>,
+        /// The stage's body has text.
+        draft: bool,
+        finish: Option<Vec<u8>>,
+    },
+    Superseded(Vec<u8>),
+}
+
+/// handoff_turn::state. A staged draft comes before `superseded`: the next window still needs its
+/// finish command.
+pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
+    if let Some(p) = read_line(&file(sid_dir, ht, "published")) {
+        return if published_ok(rc, sid_dir, ht, &p) {
+            State::Published(p)
+        } else {
+            State::PublishFailed(p)
+        };
+    }
+    if !has_record(sid_dir, ht) {
+        return State::None;
+    }
+    let bound = stage_of(sid_dir, ht).filter(|s| fs::path(s).is_dir());
+    if let Some(stage) = bound {
+        let body = fs::read_file(&util::join(&[&stage, b"/body.md"]), Some(1 << 20));
+        let meta = stage_meta(&stage).unwrap_or(Val::Map(Vec::new()));
+        return State::Staged {
+            draft: body.is_some_and(|b| util::has_nonspace(&PStr::bytes(&b))),
+            finish: finish_command(&rc.ctx, &stage, &meta),
+            stage,
+        };
+    }
+    read_line(&file(sid_dir, ht, "superseded")).map_or(State::None, State::Superseded)
+}

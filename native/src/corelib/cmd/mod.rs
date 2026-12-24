@@ -14,6 +14,7 @@ pub mod queue_add;
 pub mod smoke;
 pub mod usage;
 
+use super::rc::RunCtx;
 use crate::args::{self, Parsed, Stop};
 
 /// The strict parse of an args subcommand's words (`verb`: argv's first, for one that has verbs).
@@ -21,6 +22,14 @@ fn parse(sub: &str, verb: Option<&[u8]>, words: &[Vec<u8>]) -> Result<Parsed, St
     let spec = args::sub_spec(sub).expect("a subcommand");
     let opt = spec.parse_args_strict(verb, words);
     Ok(opt.expect("an args subcommand")?)
+}
+
+/// The answer of a command that needs the log folder and has none: `REFUSED: ` and why the
+/// configured one is refused.
+fn no_watch(rc: &RunCtx) -> i32 {
+    let why = rc.root_reason("log_dir").unwrap_or("no-watch");
+    args::say(&format!("REFUSED: {why}"));
+    3
 }
 
 /// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
