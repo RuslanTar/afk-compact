@@ -1,0 +1,263 @@
+{
+ "id": "NF-02-untrusted-value",
+ "note": "STORE_NATIVE_FALLBACK comes from the environment. The launcher unsets a value it did not set (SEL-3 of tests/launcher/SPEC.md), so one in the caller's environment writes no helper_native_fallback row; and Perl takes only the launcher's own reasons, whole: any other value writes nothing",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "STORE_TEST_NO_GIT": "1"
+ },
+ "plugin_at": "$TMP/own/plugin",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "nothing routed: the caller's value does not reach Perl",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "platform"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "session",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "main.pl itself: empty",
+   "env": {
+    "STORE_NATIVE_FALLBACK": ""
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "another case",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "Platform"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "a line end after the reason",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "platform\n"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "two reasons",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "platform no-binary"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "a path",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "../../once"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "JSON text",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "\",\"x\":\"y"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   },
+   "name": "the reason itself: one row",
+   "env": {
+    "STORE_NATIVE_FALLBACK": "platform"
+   },
+   "exec": [
+    "perl",
+    "$PLUGIN/helper/main.pl",
+    "hook",
+    "SessionStart"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "helper_native_fallback",
+      "count": 1
+     }
+    ]
+   }
+  }
+ ]
+}
