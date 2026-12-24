@@ -1324,6 +1324,28 @@ fn secrets_in_a_command_are_withheld_as_in_perl() {
     assert_eq!(rows.matches("\"command\":null").count(), 5, "{rows}");
 }
 
+/// A HARD rule that gives no answer: the command is withheld, with the rule's row.
+#[test]
+fn a_stopped_rule_withholds_the_command() {
+    let w = World::new("stopped");
+    let job = "{\"task_id\":\"b1\",\"command\":\"echo plain\"}\n";
+    let mut s = scenario(
+        "stopped",
+        vec![w.log(&["--stream", "jobs", "--stdin"], job)],
+    );
+    s.files = vec![
+        live(SID, ""),
+        options(&w, "\"secret_extra_rules\":\"HARD:a*\""),
+    ];
+    w.same(std::slice::from_ref(&s));
+    let (_, l) = w.run(Who::Native, &s);
+    let text = |end: &str| String::from_utf8_lossy(file(&l, end)).into_owned();
+    let want = "\"command_withheld\":[\"regex-timeout\"]";
+    let rows = text("jobs.jsonl");
+    assert!(rows.contains(want) && !rows.contains("plain"), "{rows}");
+    assert!(text("classic.jsonl").contains("\"ev\":\"regex_timeout\""));
+}
+
 /// Settings with a pattern only Perl takes: the call is Perl's, its stdin whole, before a row is
 /// written.
 #[test]
@@ -1737,10 +1759,12 @@ fn the_records_merge_matches_perl() {
 
 /// The helper suite's cases that call `log` or `usage`, with those two run natively and every other
 /// call in Perl. Not USAGE-01-record: it holds the set of Perl libraries `usage` loads, and a native
-/// call loads none.
+/// call loads none. Not U-06: its jobs step wants Perl's stop of `(a+)+$` at the time limit, a pattern
+/// this helper answers in time (native/README.md, the user's patterns);
+/// `a_stopped_rule_withholds_the_command` has a rule that both helpers stop.
 #[test]
 fn the_suites_cases_pass_with_these_commands_native() {
-    let cases = "AT-C-05|CT-01 |Dev-1-jobs|F2-6-log|U-06$|V012-log-tz|USAGE-0[3-8]\
+    let cases = "AT-C-05|CT-01 |Dev-1-jobs|F2-6-log|V012-log-tz|USAGE-0[3-8]\
                  |CACHE-(02|03|07-reset|10|11)";
     let o = Command::new("perl")
         .arg(repo().join("tests/helper/run.pl"))
@@ -1760,5 +1784,5 @@ fn the_suites_cases_pass_with_these_commands_native() {
     let ran = text
         .lines()
         .filter(|l| l.starts_with("ok ") && !l.contains("# SKIP"));
-    assert!(ran.count() >= 17, "{text}");
+    assert!(ran.count() >= 16, "{text}");
 }
