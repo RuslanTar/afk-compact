@@ -301,7 +301,8 @@ jobs:
         with:
           name: suite-native-helper
           path: ${{ runner.temp }}/native
-      # No TMPDIR: as in job port. A failed case then runs again alone, for the reader only: a failure
+      # TMPDIR is not RUNNER_TEMP, as job port says, but as long as a Mac's own temp folder: the page
+      # and byte limits of a few cases (RP-148k) are sized there. A failed case then runs again alone, for the reader only: a failure
       # that load caused passes there, and still fails the job.
       - name: tests/helper/run.pl --mode ${{ matrix.mode }}
         env:
@@ -310,7 +311,8 @@ jobs:
           CASES: ${{ inputs.cases }}
         run: |
           export PATH="/usr/bin:$PATH"
-          mkdir "$RUNNER_TEMP/suite"
+          export TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
+          mkdir "$RUNNER_TEMP/suite" "$TMPDIR"
           log="$RUNNER_TEMP/suite/$MODE-${SHARD%/*}of${SHARD#*/}"
           set -- --mode "$MODE"
           if [ "$MODE" != perl ]; then
@@ -320,12 +322,13 @@ jobs:
           rc=0
           perl tests/helper/run.pl "$@" --shard "$SHARD" ${CASES:+--filter "$CASES"} tests/helper/cases > "$log.log" 2>&1 || rc=$?
           grep -v '^ok ' "$log.log" || true
-          for id in $(sed -n 's/^# failed: //p' "$log.log" | tr ' ' '\n' | head -n 40); do
+          sed -n '/ # TODO /!s/^not ok [0-9]* - //p' "$log.log" | head -n 40 > "$RUNNER_TEMP/failed.txt"
+          while IFS= read -r id; do
             echo "::group::alone: $id"
             re=$(printf '%s' "$id" | sed 's/[^A-Za-z0-9_-]/\\&/g')
-            perl tests/helper/run.pl "$@" --filter "^$re\$" tests/helper/cases 2>&1 | tee -a "$log.alone.log" || true
+            perl tests/helper/run.pl "$@" --filter "^$re\$" tests/helper/cases < /dev/null 2>&1 | tee -a "$log.alone.log" || true
             echo "::endgroup::"
-          done
+          done < "$RUNNER_TEMP/failed.txt"
           exit $rc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
