@@ -555,6 +555,8 @@ store_flag() {
   return 1
 }
 
+# A value already in the caller's environment is no fallback of this call: Perl would count it.
+unset STORE_NATIVE_FALLBACK
 store_sel=perl
 store_why=
 store_check=

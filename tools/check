@@ -1345,6 +1345,7 @@ def probes(name):
                               ("store-windows-amd64.exe", 0o755, "MZ\n"), ("stray.bin", 0o644, "x\n")):
             write_text(os.path.join(nd, f), body)
             os.chmod(os.path.join(nd, f), mode)
+        edit(d, ".gitattributes", "\n*.exe binary\n", "\n")
         # The call recorder in the shipped launcher (it belongs in test builds only).
         append(d, launcher_rel(name), ": <<'STORE_RECORDER'\n#!perl\nSTORE_RECORDER\n")
         append(d, "plugin/assets/cache-contract.md", "Or call `/opt/{0}/bin/{0}-store cache`.\n".format(name))

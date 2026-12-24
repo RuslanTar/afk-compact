@@ -44,31 +44,31 @@
 # Rows: 730
 site	scan	sub	in	kind	follows	operand	windows	decision	code
 plugin/helper/cmd/checkpoint.pl:19	S1	run	code	getcwd	resolves	-	W-FS-4		cwd => $opt->{cwd} // do { require Cwd; Cwd::getcwd() }, transcript => $opt->{transcript});
-plugin/helper/cmd/hook.pl:353	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
-plugin/helper/cmd/hook.pl:405	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
-plugin/helper/cmd/hook.pl:462	S1	_rulings_delivered	code	-f	yes	expr	-		$tp = $ctp unless defined $tp && $tp ne '' && -f $tp;
-plugin/helper/cmd/hook.pl:497	S1	_rulings_mark	code	-f	yes	expr	-		return unless defined $tp && -f $tp;
-plugin/helper/cmd/hook.pl:500	S1	_rulings_mark	code	-s	yes	expr	-		my $size = -s $tp;
-plugin/helper/cmd/hook.pl:522	S1	_unread	code	-f	yes	expr	-		return 1 unless defined $ftp && -f $ftp;
-plugin/helper/cmd/hook.pl:622	S1	_start_check	code	-f	yes	expr	-		return undef unless -f $ftp;
-plugin/helper/cmd/hook.pl:626	S1	_start_check	code	-s	yes	expr	-		my $size = -s $ftp;
-plugin/helper/cmd/hook.pl:665	S1	_prompt_seen	code	-s	yes	expr	-		my $size = -s $ftp or return 0;
-plugin/helper/cmd/hook.pl:715	S1	session_page	code	-f,-l,-s	yes,no,no	expr,expr,_ (from -l)	W-FS-4		&& args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
-plugin/helper/cmd/hook.pl:807	S1	prompt_page	code	-e	yes	expr	-		my $has_s = -e "$d/rulings/pages.json";
-plugin/helper/cmd/hook.pl:808	S1	prompt_page	code	-e	yes	expr	-		my $has_p = -e "$d/rulings/pending.json";
-plugin/helper/cmd/hook.pl:809	S1	prompt_page	code	-e	yes	expr	-		my $has_c = -e "$d/rulings/check-owed";
-plugin/helper/cmd/hook.pl:810	S1	prompt_page	code	-e	yes	expr	-		my $has_a = -e "$d/rulings/notice-again";
-plugin/helper/cmd/hook.pl:812	S1	prompt_page	code	-e	yes	expr	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
-plugin/helper/cmd/hook.pl:822	S1	prompt_page	code	-e	yes	expr	-		$has_p = -e "$d/rulings/pending.json";
-plugin/helper/cmd/hook.pl:976	S1	_prompt_page_text	code	-s	yes	expr	-		my $tsz = defined $tp && !ref $tp && $tp ne '' ? -s $tp : undef;
-plugin/helper/cmd/hook.pl:1108	S1	_rulings_index	code	-s	yes	expr	-		my $size = -s $tp;
-plugin/helper/cmd/hook.pl:1135	S1	_rulings_index	code	-f	yes	expr	-		eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
-plugin/helper/cmd/hook.pl:1230	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1234	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
-plugin/helper/cmd/hook.pl:1258	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
-plugin/helper/cmd/hook.pl:1259	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
-plugin/helper/cmd/hook.pl:1262	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
-plugin/helper/cmd/hook.pl:1443	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
+plugin/helper/cmd/hook.pl:367	S1	on_SessionStart	code	-e	yes	expr	-		mod_loaded => jsonc::bool(defined $d && -e "$d/mod-alive.json"),
+plugin/helper/cmd/hook.pl:419	S1	session_compact	code	-e	yes	expr	-		my @cand = reverse grep { !-e "$d/ss-seen/$_->{nonce}" } @recent;
+plugin/helper/cmd/hook.pl:476	S1	_rulings_delivered	code	-f	yes	expr	-		$tp = $ctp unless defined $tp && $tp ne '' && -f $tp;
+plugin/helper/cmd/hook.pl:511	S1	_rulings_mark	code	-f	yes	expr	-		return unless defined $tp && -f $tp;
+plugin/helper/cmd/hook.pl:514	S1	_rulings_mark	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:536	S1	_unread	code	-f	yes	expr	-		return 1 unless defined $ftp && -f $ftp;
+plugin/helper/cmd/hook.pl:636	S1	_start_check	code	-f	yes	expr	-		return undef unless -f $ftp;
+plugin/helper/cmd/hook.pl:640	S1	_start_check	code	-s	yes	expr	-		my $size = -s $ftp;
+plugin/helper/cmd/hook.pl:679	S1	_prompt_seen	code	-s	yes	expr	-		my $size = -s $ftp or return 0;
+plugin/helper/cmd/hook.pl:729	S1	session_page	code	-f,-l,-s	yes,no,no	expr,expr,_ (from -l)	W-FS-4		&& args::valid_sid($lin->{previous_session_id} // '')) || (defined $ft && -f $ft && !-l $ft && -s _);
+plugin/helper/cmd/hook.pl:821	S1	prompt_page	code	-e	yes	expr	-		my $has_s = -e "$d/rulings/pages.json";
+plugin/helper/cmd/hook.pl:822	S1	prompt_page	code	-e	yes	expr	-		my $has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:823	S1	prompt_page	code	-e	yes	expr	-		my $has_c = -e "$d/rulings/check-owed";
+plugin/helper/cmd/hook.pl:824	S1	prompt_page	code	-e	yes	expr	-		my $has_a = -e "$d/rulings/notice-again";
+plugin/helper/cmd/hook.pl:826	S1	prompt_page	code	-e	yes	expr	-		my $has_o = -e "$d/rulings/start-owed" && (util::read_file("$d/rulings/start-owed", 256) // '') =~ /^done$/m;
+plugin/helper/cmd/hook.pl:836	S1	prompt_page	code	-e	yes	expr	-		$has_p = -e "$d/rulings/pending.json";
+plugin/helper/cmd/hook.pl:990	S1	_prompt_page_text	code	-s	yes	expr	-		my $tsz = defined $tp && !ref $tp && $tp ne '' ? -s $tp : undef;
+plugin/helper/cmd/hook.pl:1122	S1	_rulings_index	code	-s	yes	expr	-		my $size = -s $tp;
+plugin/helper/cmd/hook.pl:1149	S1	_rulings_index	code	-f	yes	expr	-		eval { rulings::note_checked($sid, $tp, $size) } if !defined $err && -f $tp;
+plugin/helper/cmd/hook.pl:1244	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/pages.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1248	S1	on_Stop	code	-e	yes	expr	-		if (!_sub_payload($p) && -e "$d/rulings/health.json" && _stop_left(undef, $WATCH_MIN_MS) >= $RULINGS_STOP_MIN_MS) {
+plugin/helper/cmd/hook.pl:1272	S1	_warm_gsd	code	stat	yes	-	-		my @s = stat $tp;
+plugin/helper/cmd/hook.pl:1273	S1	_warm_gsd	code	-f	yes	_ (from stat)	-		return undef unless @s && -f _;
+plugin/helper/cmd/hook.pl:1276	S1	_warm_gsd	code	-f	yes	expr	-		my $raw = -f $cache ? util::read_file($cache, 256 * 1024) // '' : '';
+plugin/helper/cmd/hook.pl:1457	S1	_tail512	code	-f	yes	expr	-		return undef unless defined $path && !ref $path && $path ne '' && -f $path;
 plugin/helper/cmd/measure.pl:30	S1	run	code	getcwd	resolves	-	W-FS-4		my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
 plugin/helper/cmd/measure.pl:60	S1	_approvals	code	-f,-r	yes,yes	expr,_ (from -f)	-		my $raw = (-f $copy && -r _) ? util::read_file($copy, 1024 * 1024) : undef;
 plugin/helper/cmd/migrate.pl:82	S1	_walk	code	lstat	no	-	W-FS-4		my @st = lstat $src;

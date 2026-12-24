@@ -19,11 +19,11 @@
 # Rows: 387
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
-plugin/helper/cmd/hook.pl:390	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
-plugin/helper/cmd/hook.pl:1335	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
-plugin/helper/cmd/hook.pl:1343	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
-plugin/helper/cmd/hook.pl:1428	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
-plugin/helper/cmd/hook.pl:1453	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:404	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
+plugin/helper/cmd/hook.pl:1349	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
+plugin/helper/cmd/hook.pl:1357	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
+plugin/helper/cmd/hook.pl:1442	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:1467	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
 plugin/helper/cmd/log.pl:78	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {
 plugin/helper/cmd/log.pl:100	S1	run	1	match	-	-	\s	-	\w	-	-	linear	-	/"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/		eval { cachestate::note_rows($sid, [ map { scalar eval { jsonc::decode($_) } } grep { /"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/ } @rows ]) }
 plugin/helper/cmd/log.pl:133	S1	_jobs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {

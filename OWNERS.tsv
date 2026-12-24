@@ -122,7 +122,7 @@ PORT-DEBT.md	core
 # and its toolchain, build, no-network gate, Linux container check and vectors runner tools.
 native/src/corelib/settings_table.rs	build
 native/**	core
-tools/{rust-env,install-rust-toolchain,native-build,native-netgate,native-linux,native-console-check,vectors-check}	core
+tools/{rust-env,install-rust-toolchain,native-build,release,native-netgate,native-linux,native-console-check,vectors-check}	core
 # Hand-written community files (not rendered).
 {CONTRIBUTING,CODE_OF_CONDUCT,SECURITY,CHANGELOG}.md	docs
 .github/**	docs

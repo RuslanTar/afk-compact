@@ -216,6 +216,7 @@ custom
 custom-in-home
 cut
 cutoff
+darwin-old
 date
 dates
 days
@@ -264,6 +265,7 @@ events
 evidence
 evidence_quota_mb
 evidence_total_max_mb
+exec-failed
 exists
 exit
 exit-not-run
@@ -356,6 +358,8 @@ health_stop
 held-elsewhere
 helper-failed
 helper_missing
+helper_native_fallback
+helper_runtime_missing
 hit
 hold
 holds
@@ -534,6 +538,7 @@ next_request
 next_s
 no
 no-asset
+no-binary
 no-command
 no-delta
 no-drift
@@ -544,6 +549,7 @@ no-job
 no-jobs
 no-launcher
 no-next
+no-runtime
 no-watch
 nonce
 nonce_found
@@ -554,6 +560,7 @@ nonok
 nonok_note
 not-confirmed
 not-enough
+not-executable
 not-json
 not-reported
 not-respawned
@@ -628,6 +635,7 @@ pct_before
 pending
 perl
 permission_denied
+permissiondenied
 phase
 pid
 pid_lstart
@@ -635,6 +643,7 @@ ping_results
 ping_s
 pings
 plan
+platform
 plugin
 plugin_compact
 plugin_origin_rows
@@ -680,6 +689,7 @@ proof_lag_ms
 protected_branches
 prune_protected_roots
 published
+quarantine
 questions
 queue_add
 queue_cmd
@@ -823,6 +833,7 @@ session-end
 session-rules
 session-start
 session_id
+sessionend
 sessions
 sessionstart
 sessionstart_ambiguous
@@ -895,9 +906,11 @@ step1
 stop
 stop_failure
 stop_timing
+stopfailure
 stops_by
 sub
 subagents
+subagentstop
 submit
 submit-failed
 submit_dropped
@@ -1004,6 +1017,7 @@ usage_n
 usage_present
 usage_src
 user-turn
+userpromptsubmit
 uuid
 v
 value
@@ -1044,6 +1058,7 @@ why
 window
 window_from
 windows
+windows-not-routed
 with
 with_handoffs
 with_summaries

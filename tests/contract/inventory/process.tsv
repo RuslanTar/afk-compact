@@ -17,16 +17,17 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 signals and process calls: 223
+#   S1 signals and process calls: 225
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:-\||\|-)[\x27\x22]|\bopen\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*[\x27\x22](?:\s*\|[^\x27\x22]*|[^\x27\x22]*\|\s*)[\x27\x22]\s*\)|\$SIG\{|%SIG\b|\buse\s+sigtrap\b|\bPOSIX::(?:_exit|setsid|WNOHANG)\b|(?:^|[^$@%&:>\w])(?:kill|fork|exec|setpgrp|setsid|getpgrp|alarm|waitpid|wait|system|pipe|open3|open2|WNOHANG|getppid|setpgid|sigaction|sigprocmask|ualarm|qx|readpipe)\b|\b(?:POSIX|CORE|CORE::GLOBAL|Time::HiRes)::(?:kill|fork|exec|system|alarm|ualarm|waitpid|wait|getppid|setpgid|sigaction|sigprocmask|pause)\b|(?:^|[^$@%&:>\w])syscall\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 223
+# Rows: 225
 site	sub	in	kind	windows	decision	code
-plugin/helper/cmd/hook.pl:307	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
-plugin/helper/cmd/hook.pl:330	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
-plugin/helper/cmd/hook.pl:629	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
-plugin/helper/cmd/hook.pl:703	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
-plugin/helper/cmd/hook.pl:1322	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
-plugin/helper/cmd/hook.pl:1346	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
+plugin/helper/cmd/hook.pl:311	-	string	-	-		our %NATIVE_FALLBACK = map { $_ => 1 } qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed);
+plugin/helper/cmd/hook.pl:321	on_SessionStart	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /^(startup|resume|clear|compact|fork)$/) ? $p->{source} : 'other';
+plugin/helper/cmd/hook.pl:344	on_SessionStart	string	-	-		$lin = eval { sessions::write_lineage($sid, $src) } if $src eq 'clear' || $src eq 'fork';
+plugin/helper/cmd/hook.pl:643	_start_check	code,string	-	-		$fork = rulings::fork_parent($sid, fork => ($src eq 'fork' ? 1 : 0), transcript => $tp, write => 1) if $src ne 'compact';
+plugin/helper/cmd/hook.pl:717	session_page	regex	-	-		my $src = (defined $p->{source} && $p->{source} =~ /\A(?:startup|resume|clear|compact|fork)\z/) ? $p->{source} : return '';
+plugin/helper/cmd/hook.pl:1336	-	regex	-	-		['sleep-poll'  => qr/\bsleep\b|\bpoll(ing)?\b|wait loop/i],
+plugin/helper/cmd/hook.pl:1360	_guard_rules	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$src/i } or next;
 plugin/helper/cmd/queue.pl:19	-	comment	-	-		our $WAIT_MS = 5000;    # the plugin's longest list wait (a checkpoint, begin)
 plugin/helper/cmd/queue.pl:177	run	string	-	-		'answer list within 1.5 s, the plugin\'s shortest wait (3 s after a compaction, 5 s at a checkpoint)');
 plugin/helper/cmd/report.pl:20	-	code	$SIG{__WARN__}	perl hook		$SIG{__WARN__} = sub { };
@@ -232,6 +233,7 @@ plugin/helper/lib/watch/export_schema.pm:267	-	string	-	-		keep_warm_stop => { w
 plugin/helper/lib/watch/export_schema.pm:268	-	string	-	-		near-limit cutoff off error held-elsewhere reload nothing-to-fork deadline
 plugin/helper/lib/watch/export_schema.pm:367	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:370	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
+plugin/helper/lib/watch/export_schema.pm:425	-	string	-	-		helper_native_fallback => { reason => [enum => qw(platform darwin-old windows-not-routed no-binary not-executable no-runtime quarantine exec-failed)] },
 plugin/helper/lib/watch/hooks.pm:240	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
 plugin/helper/lib/watch/hooks.pm:273	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
 plugin/helper/lib/watch/report.pm:233	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');

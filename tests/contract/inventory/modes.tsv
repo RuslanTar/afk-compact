@@ -14,14 +14,14 @@
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 # Rows: 190
 site	sub	in	kind	modes	decision	code
-plugin/helper/cmd/hook.pl:336	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
-plugin/helper/cmd/hook.pl:349	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
-plugin/helper/cmd/hook.pl:410	session_compact	code	-	0600		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
-plugin/helper/cmd/hook.pl:477	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:481	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
-plugin/helper/cmd/hook.pl:487	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
-plugin/helper/cmd/hook.pl:491	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
-plugin/helper/cmd/hook.pl:1207	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
+plugin/helper/cmd/hook.pl:350	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
+plugin/helper/cmd/hook.pl:363	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
+plugin/helper/cmd/hook.pl:424	session_compact	code	-	0600		next unless util::write_excl("$d/ss-seen/$c->{nonce}", '', 0600);
+plugin/helper/cmd/hook.pl:491	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/compacting.json", jsonc::encode_bytes(jsonc::obj(v => 1, at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:495	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/start-owed", "$at\n", 0600);
+plugin/helper/cmd/hook.pl:501	_rulings_mark	code	-	0600		at => $at)) . "\n", 0600);
+plugin/helper/cmd/hook.pl:505	_rulings_mark	code	-	0600		util::write_atomic("$d/rulings/window", (($w =~ /\A([0-9]{1,9})\s*\z/ ? $1 : 0) + 1) . "\n", 0600);
+plugin/helper/cmd/hook.pl:1221	on_Stop	code	-	0600		eval { util::write_atomic("$d/last-stop", util::iso_ms(util::now()) . "\n", 0600) };
 plugin/helper/cmd/migrate.pl:103	_walk	code	-	0700,0600		my $mode = ($st[2] & 0700) || 0600;
 plugin/helper/cmd/queue.pl:18	-	string	-	-		our $SID = '00000000-0000-4000-8000-00000000c0de';
 plugin/helper/cmd/queue.pl:155	run	string	-	-		if (!-x _) { $say->('FAIL', 'program', "$show is not executable", 'chmod +x ' . _shq(util::text($cmd))); return $skip->('the program cannot run') }

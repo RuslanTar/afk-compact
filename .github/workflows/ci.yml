@@ -11,13 +11,13 @@ on:
   push:
     branches: [main]
   pull_request:
-  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native | -f only=native-ubuntu]
+  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native | -f only=native-ubuntu | -f only=native-release...]
   workflow_dispatch:
     inputs:
       only:
-        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS"
+        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS; native-release and native-release-ubuntu: the same plus tools/release's builds"
         type: choice
-        options: [all, native, native-ubuntu]
+        options: [all, native, native-ubuntu, native-release, native-release-ubuntu]
         default: all
 
 permissions:
@@ -144,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.only == 'native-ubuntu' && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
+        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
     defaults:
       run:
         # the text gates need a folder name and an account name found nowhere in the text (job gates)
@@ -200,6 +200,59 @@ jobs:
       - name: The case runner's own cases
         if: always() && startsWith(inputs.only, 'native')
         run: perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
+      # the launcher's routing and its fallback to Perl, which only the integration run holds otherwise
+      - name: The launcher's cases and the fallback row's
+        if: always() && startsWith(inputs.only, 'native')
+        run: |
+          rc=0
+          perl tests/helper/run.pl --filter '^(NF-|AT-P-13)' tests/helper/cases || rc=1
+          perl tests/helper/cases/watch/_driver/run-watch.pl tests/helper/cases/watch/AT-WB-01-schema || rc=1
+          sh tests/launcher/shim-suite.sh || rc=1
+          (cd tools/lib && python3 -B -m unittest test_launcher_cases test_contract_platform test_scenarios.ExportWords) || rc=1
+          exit $rc
+
+  # tools/release: the native helper's distribution files, built twice and checked; all six targets on
+  # macOS, the four a Linux host links on Ubuntu. By hand only (only=native-release). Nothing is
+  # published or kept: the files stay on the runner, their sizes and sha256s are in the log.
+  release:
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-release') }}
+    name: distribution files (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
+    defaults:
+      run:
+        # the text gates need a folder name and an account name found nowhere in the text (job gates)
+        working-directory: ci-parent-${{ github.run_id }}/afk-compact
+    env:
+      LOGNAME: ci-account-${{ github.run_id }}
+      USER: ci-account-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-parent-${{ github.run_id }}/afk-compact
+      - name: The tests of tools/release and tools/gates
+        run: cd tools/lib && python3 -B -m unittest test_release test_gates
+      - name: Install the pinned toolchain (outside the checkout)
+        run: sh tools/install-rust-toolchain
+      - name: tools/release
+        env:
+          # as in the job gates: without the secret the names gate is not run
+          GATE_NAMES: ${{ secrets.GATE_NAMES }}
+          TARGETS: ${{ runner.os == 'Linux' && '--target linux-amd64 --target linux-arm64 --target windows-amd64 --target windows-arm64' || '' }}
+        run: |
+          names="$RUNNER_TEMP/names.txt"
+          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
+          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
+          rc=0
+          tools/release --out "$RUNNER_TEMP/release" --names "$names" $TARGETS || rc=$?
+          for f in BUILD.tsv native/MANIFEST native/THIRD_PARTY_NOTICES; do
+            echo "::group::$f"; cat "$RUNNER_TEMP/release/$f"; echo "::endgroup::"
+          done
+          exit $rc
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
