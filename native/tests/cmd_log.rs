@@ -1046,7 +1046,8 @@ fn odd_numbers_in_the_cache_state_match_perl() {
         all.push(s);
     }
     for gap in [&nines, "-1", "1e2"] {
-        let r = row("keep_warm_start", ",\"ping_s\":\"10000000000000000.0\"").replace("3000", &format!("\"{gap}\""));
+        let r = row("keep_warm_start", ",\"ping_s\":\"10000000000000000.0\"")
+            .replace("3000", &format!("\"{gap}\""));
         all.push(scenario(
             &format!("gap_s {gap}"),
             vec![w.log(&["--stdin"], r)],
