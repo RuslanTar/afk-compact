@@ -257,8 +257,8 @@ and write into its module's header.
 The Perl functions of the core layer that slice A's commands reach (`function:line` in
 plugin/helper), and where each is here. Made from a static call graph of the 11 commands, then
 checked against the subs a traced run of each command called: the trace found nothing the graph
-lacks but lib/idrange.pm's two pattern makers, which run as that file loads. A row says `to do`
-until its function is in, with its comparison against Perl.
+lacks but lib/idrange.pm's two pattern makers, which run as that file loads. Every function is in,
+with its comparison against Perl, or its row says why it is not needed.
 
 | Perl file | Functions | Here |
 |---|---|---|
@@ -274,8 +274,7 @@ until its function is in, with its comparison against Perl.
 | `lib/util.pm` | which:569, run:583 | `proc::run` |
 | `lib/testgate.pm` | root:29, marked:40, on:49, ignored:57, note_ignored:65 | `seams` |
 | `lib/args.pm` | parse:8, need:36, valid_sid:79, no_sid:88, unsubstituted:96, reserved_sid:105 | `args` |
-| `lib/args.pm` | main:43, out:77 | to do |
-| `lib/args.pm` | init_sid:63 | partly in `args` (`sid_arg`, its checks): to do are rc::init and the preamble |
+| `lib/args.pm` | main:43, out:77, init_sid:63 | `args` (a body ends early with a `Stop`: a die text, or a call for Perl) |
 | `lib/ctx.pm` | init:12, root:28, brand:29, version:30, launcher:35, store_word:40, store_cmd:51, asset_path:60, user_config:63 | `corelib::ctx` (a `Ctx` the callers pass on) |
 | `lib/spec.pm` | load:13, get:24, has:31, re:34, list:45 | `corelib::spec` |
 | `lib/spec.pm` | secret_rules:53 | `secrets::rules_from_spec` |
@@ -285,7 +284,7 @@ until its function is in, with its comparison against Perl.
 | `lib/settings.pm` | config_dir:284, consent_dir:305, config_dir_other:313, config_dir_foreign:328, same_settings_file:340, inline_key:378, load_source:407, _marketplace_of:438, _install_of_data:476, _settings_file_options:492, options_key:501, options_source:514 | `corelib::settings_source` |
 | `lib/settings.pm` | account_home:304 | `plat::fs::account_home` |
 | `lib/settings.pm` | switch_read:221, switch_form:238, _unset:258, _coerce:267, resolve:571, _decimal:752, flags_from:1411 | `corelib::settings_read` |
-| `lib/settings.pm` | ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099 | `corelib::settings_rules`; to do: `ticket` takes userre::capture as a function, which bucket passes |
+| `lib/settings.pm` | ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099 | `corelib::settings_rules` (`ticket` takes userre::capture as a function, which `corelib::bucket` passes) |
 | `lib/settings.pm` | trim:908 | `corelib::util` |
 | `lib/settings.pm` | _current:774 | not needed (each function takes the value it reads) |
 | `lib/identity.pm` | _is_claude:20, _proc_stat:35, _btime:43, _read_start:189, start_time:218, lstart_epoch:356 | `proc::ident` |
@@ -293,9 +292,10 @@ until its function is in, with its comparison against Perl.
 | `lib/identity.pm` | cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
 | `lib/identity.pm` | liveness:73 | `proc::ident` (inside `alive`) |
 | `lib/identity.pm` | _fake_proc:368, _parent_and_comm:377, _exe:394, _never_claude:407, _by_exe:422, _walk:450, claude_pid:493, alive_verified:589 | `proc::ident` (`claude_pid` takes rc::sid_dir as an argument; a hook's launcher parent waits for the hook) |
-| `lib/log.pm` | row:13, append:35 | to do |
-| `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | to do |
-| `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | to do |
+| `lib/log.pm` | row:13, append:35 | `corelib::log` |
+| `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | `corelib::rc` (a `RunCtx` the callers pass on; `settings` and `val` are its field `settings`) |
+| `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | `corelib::bucket` |
+| `lib/secrets.pm` | _extra:98, rules:104, _user_spans:120, scan:149, redact:196 | `secrets` (the shipped rules) and `corelib::user_secrets` (the user's, and `RunCtx::scan` and `redact` over both); scan's `lines` waits for publish |
 | `lib/userre.pm` | limits:128, _budget:136, _limit:139, _pool:160, _note:162, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _child:262, run:372, capture:457 | `corelib::userre` (rc::sid_dir and the `regex_timeout` row come from its `Session` trait) |
 | `lib/userre.pm` | _hires:91, _now:96, _watch:107, _write_all:170, _arm:181, _detach:235 | not needed (the forked child's: a worker thread runs the patterns) |
 
@@ -307,9 +307,22 @@ What these functions settle, for the commands built on them:
   `\N{NAME}`, `a{3,2}`, nesting past 250, and any pattern an engine refuses). `Unsupported` is never
   written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
   the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
-  meets one must hand the call to Perl or refuse; while a HARD entry of secret_extra_rules is in the
+  meets one hands the call to Perl (below); while a HARD entry of secret_extra_rules is in the
   list, no text may be called free of secrets. A pattern Perl itself refuses but words differently
   can land there too (an unknown `\p{..}` name): then Perl answers it.
+- **A call that belongs to Perl** (`corelib::rc::NeedsPerl`, `corelib::handover`). `RunCtx::init`
+  answers it when a pattern of ticket_pattern, secret_extra_rules, prod_patterns or
+  protected_branches is unsupported, or runs on a byte string but not on a character string. It has
+  read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
+  `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
+  Perl helper gets the same arguments, environment and stdin and its exit code is the call's. No
+  loop: that value never routes here, and a call that has it already is refused. With no perl, or no
+  launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
+  launcher is a child (the `sh` on PATH, every argument quoted); that half compiles and has not run:
+  RW must run it before Windows is routed.
+- **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
+  that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
+  HARD, and `redact` replaces the whole text.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
@@ -330,6 +343,11 @@ later slices. No slice A command reaches what the rest of four files checks, so 
 (tests/vectors/README.md, "Which round answers each file"): `detect_tsv` (detect::summary),
 `repo_check` and `assemble_goldens` to slice C, settings_prod's `prod_class` to slice D.
 
+**bucket copies Perl's double encoding.** A ticket or a predecessor's session id that is a character
+string, joined to a root or repository name that is not ASCII, gives a path encoded twice
+(bucket.pm:78). Both helpers must find the same folder, and a fix would move existing handoffs: it is
+a change of the Perl helper with a migration, not of this port.
+
 In the graph, but never in a slice A call: `transcript::version` and `util::read_tail` (rc::_cc
 asks for them only after rc::note_transcript, which hooks call), and the `mod` source of
 rc::cc_version (rc::note_dispatch, hooks too).
@@ -343,8 +361,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `error`, Perl's answer when it cannot fork.
 - **Patterns only Perl takes** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
   `userre::Capture::Unsupported`): `\G`, `\K`, recursion, branch reset and the others rx.rs lists.
-  They are an answer of their own, never "invalid" and never "no match". A caller that holds a
-  HARD secret rule must not let the text pass on it: it hands the command to Perl or refuses.
+  They are an answer of their own, never "invalid" and never "no match": the call is handed to
+  Perl before it starts (`corelib::handover`), and with no perl it is refused.
   A few patterns Perl refuses get it too, where rx.rs cannot tell (an unknown `\p{..}` name).
 - **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
   otherwise.
