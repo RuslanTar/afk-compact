@@ -253,7 +253,7 @@ impl Bench {
             self.brand(),
             kv.join(",")
         );
-        put(&self.dir.join("w/home/.claude/settings.json"), json);
+        put(&self.dir.join("w").join("home/.claude/settings.json"), json);
     }
 
     /// `queue_cmd` is the program `q`, then `more`.
