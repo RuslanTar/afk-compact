@@ -497,7 +497,8 @@ fn capture_matches_perl() {
 use strict; use warnings; no warnings 'once';
 unshift @INC, shift;
 require "$_.pm" for qw(util sha userre);
-$userre::START_S = 3600; userre::limits(3600, 1e9);
+# macOS refuses a select of more than 1e8 seconds
+$userre::START_S = 3600; userre::limits(3600, 1e6);
 while (my $l = <STDIN>) {
     chomp $l;
     my ($p, $s) = map { unhex($_) } split / /, $l, -1;
