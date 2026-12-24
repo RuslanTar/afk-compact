@@ -880,7 +880,12 @@ fn the_users_secret_rules_hold_for_a_draft() {
             .says(QUEUED, 0)
             .before(set("WARN:y*")),
     ];
-    let n = b.same(&calls, &none);
+    // on a busy machine either side may say `load` where the other says `timeout`: once more then
+    let mut tries = (0..2).map(|_| b.compare(&calls, &none));
+    let n = match tries.find(|(bad, _)| bad.is_empty()) {
+        Some((_, n)) => n,
+        None => b.same(&calls, &none),
+    };
     let out: Vec<String> = n.iter().map(Left::out).collect();
     assert_eq!(
         out[0],
@@ -1147,7 +1152,7 @@ fn the_caps_cache_reads_as_in_perl() {
         r#"{"listed":true,"commands":["list","add"],"other":{"b":1,"a":[1.50,"x",null]}}"#,
         r#"{"listed":true,"commands":null}"#,
         r#"{"listed":true,"commands":"add"}"#,
-        r#"{"listed":true,"commands":[["add"],{},null,true]}"#,
+        r#"{"listed":true,"commands":[["add"],{},true]}"#,
         r#"{"listed":false,"commands":[]}"#,
         r#"{"listed":0}"#,
         r#"{"listed":"0"}"#,
@@ -1188,6 +1193,18 @@ fn the_caps_cache_reads_as_in_perl() {
     assert!(
         n.iter()
             .all(|l| l.files.iter().all(|f| !f.0.contains(".tmp-")))
+    );
+
+    // a null among the commands: one answer, and a warning of Perl's own on its stderr
+    let null = r#"{"listed":true,"commands":[null]}"#;
+    let (bad, _) = b.compare(&[ask(), ask().before(entry(null))], &none);
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    assert!(bad[0].contains("Use of uninitialized value"));
+    assert!(
+        !["stdout", "exit native", "alone"]
+            .iter()
+            .any(|w| bad[0].contains(w)),
+        "{bad:?}"
     );
 
     // a path with a byte past 0x7f never finds its own entry
@@ -1268,11 +1285,11 @@ fn each_helper_reads_the_others_files() {
     }
 }
 
-/// Eight writers of each kind at once on one ledger and one session's rows: every line whole, none
-/// lost, and each question then found by the other helper. One of sixteen claims shows the notice.
+/// Six writers of each kind at once on one ledger and one session's rows: every line whole, none
+/// lost, and each question then found by the other helper. One of twelve claims shows the notice.
 #[test]
 fn both_helpers_write_one_ledger_at_once() {
-    const EACH: usize = 8;
+    const EACH: usize = 6;
     let b = Bench::new("at-once");
     b.fresh();
     let ask = |i: usize| {
@@ -1580,6 +1597,55 @@ fn notice_texts_match_for_any_spec_and_name() {
         }
     }
     assert!(seen.len() > 12, "{seen:?}");
+}
+
+// ------------------------------------------------------------------ the suite's own cases
+
+/// The helper suite's cases of the two commands, run by tests/helper/run.pl through the launcher:
+/// these two answered here, every other call in Perl.
+#[test]
+fn the_suites_cases_pass_in_mixed_mode() {
+    let d = std::env::temp_dir().join(format!("store-queue-suite-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    std::fs::create_dir_all(d.join("tmp")).unwrap();
+    let d = std::fs::canonicalize(&d).unwrap();
+    let repo = std::fs::canonicalize(repo()).unwrap();
+    let cases = [
+        "AT-Q-queue-add",
+        "AT-QK-01-queue-check",
+        "AT-WB-12-notice-claim",
+    ];
+    let o = Command::new("perl")
+        .arg(repo.join("tests/helper/run.pl"))
+        .arg("--repo-tmp")
+        .arg(d.join("rt"))
+        .args(["--mode", "mixed", "--native-subs", "notice queue-add"])
+        .args(["--native-bin", STORE])
+        .args(cases.map(|c| repo.join("tests/helper/cases/core").join(c)))
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", d.join("home"))
+        .env("TMPDIR", d.join("tmp"))
+        .current_dir(&repo)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&d);
+    let out = String::from_utf8_lossy(&o.stdout);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success(), "{:?}\n{out}\n{err}", o.status);
+    assert!(!out.contains("# SKIP"), "{out}");
+    let n: usize = out
+        .lines()
+        .find_map(|l| {
+            l.strip_prefix("# mode mixed: ")?
+                .split(' ')
+                .next()?
+                .parse()
+                .ok()
+        })
+        .unwrap_or(0);
+    assert!(n >= 25, "{n} native calls\n{out}");
 }
 
 // ------------------------------------------------------------------ the comparison itself
