@@ -395,8 +395,8 @@ pub fn sid_arg(opt: &Parsed) -> Result<&[u8], Usage> {
 pub enum Stop {
     /// Perl's die: its text (`usage: ...`: exit 64, any other: exit 70).
     Die(PStr),
-    /// The call belongs to Perl (corelib::rc `NeedsPerl`). Only before stdin is read and anything
-    /// is written or printed.
+    /// The call belongs to Perl (corelib::rc `NeedsPerl`, or smoke's baseline). Only before stdin
+    /// is read and anything is written or printed.
     Perl,
 }
 

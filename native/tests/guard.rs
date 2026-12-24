@@ -158,9 +158,7 @@ fn unported_slice_a_commands_say_so() {
         "handoff-turn",
         "ident",
         "log",
-        "notice",
         "prev-copy",
-        "queue-add",
         "usage",
     ] {
         for args in [&[sub][..], &[sub, "--sid", "0a1b2c3d", "--stdin"][..]] {

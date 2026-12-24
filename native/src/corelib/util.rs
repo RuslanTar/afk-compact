@@ -96,7 +96,7 @@ pub fn lc(s: &PStr) -> PStr {
 }
 
 /// Perl's `\s` for one character of a character string (White_Space) or a byte string (ASCII).
-fn space(cp: u64, chars: bool) -> bool {
+pub(super) fn space(cp: u64, chars: bool) -> bool {
     if chars {
         u32::try_from(cp)
             .ok()

@@ -295,6 +295,9 @@ with its comparison against Perl, or its row says why it is not needed.
 | `lib/log.pm` | row:13, append:35 | `corelib::log` |
 | `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | `corelib::rc` (a `RunCtx` the callers pass on; `settings` and `val` are its field `settings`) |
 | `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | `corelib::bucket` |
+| `lib/nonce.pm` | valid:20 | `corelib::nonce` |
+| `lib/notice.pm` | _fallback_text:17, valid_id:22, spec:27, fill:35, marker:37, claim:42 | `corelib::notice` (`text` is the text of `spec`; the id, the version and `shown` wait for status) |
+| `lib/queue.pm` | caps_path:153, _caps_key:155, caps_get:163, caps_put:177, add_supported:190, add:205 | `corelib::queue` (caps_put for an `add` verdict alone: `commands` comes from `lane`, which the listing slices port) |
 | `lib/secrets.pm` | _extra:98, rules:104, _user_spans:120, scan:149, redact:196 | `secrets` (the shipped rules) and `corelib::user_secrets` (the user's, and `RunCtx::scan` and `redact` over both); scan's `lines` waits for publish |
 | `lib/userre.pm` | limits:128, _budget:136, _limit:139, _pool:160, _note:162, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _child:262, run:372, capture:457 | `corelib::userre` (rc::sid_dir and the `regex_timeout` row come from its `Session` trait) |
 | `lib/userre.pm` | _hires:91, _now:96, _watch:107, _write_all:170, _arm:181, _detach:235 | not needed (the forked child's: a worker thread runs the patterns) |
@@ -383,6 +386,22 @@ rc::cc_version (rc::note_dispatch, hooks too).
 - Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is
   read (util::real_path), so it can name another file than the one checked; `--version` runs with
   `--skip-cli` too; the version a binary prints is written to the row as it is.
+
+**queue-add and notice** (`corelib::cmd`, tests/cmd_queue.rs: the same calls through this binary and
+through helper/main.pl on a staged plugin copy, every file compared after each call). Kept as Perl has
+them:
+
+- The ledger (`queue-adds.jsonl`) is read, then the program asked, then a row appended: only the append
+  is under a lock. Two calls with one question at once both ask the program, which gets one client id.
+- `queue-caps.json` is replaced whole, with no lock; of two writers the last one's file stays.
+- A queue program whose path has a byte past 0x7f never finds its own caps entry (the key is written as
+  bytes and read back as characters), so an `unsupported` program is asked again each time.
+
+Accepted differences: a ledger row whose id is a list or an object prints `ARRAY(0x0)` or `HASH(0x0)`,
+where Perl prints an address; a letter that got a lower case after Unicode 13 gives another client id
+than Perl 5.34's `lc`; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
+copied. A panic of the native helper still exits 70, where Perl's eval would say `NOT QUEUED (error)`.
+On Windows queue_cmd follows W-PROC-4 (`proc::run::configured`), not `-f` and `-x`; not run there yet.
 
 ## Decisions taken in the skeleton (R0b step 1)
 
@@ -525,7 +544,7 @@ Rulings the R0b modules carry (each module's header has the detail):
   (`begin --topic=x` is `begin --topic x`; a unit test runs the getopt-forms vectors through
   the strict parse). The usage error exits 64, except
   in queue-add, which never exits 64 (cli.json): it maps any Err of its parse to `NOT QUEUED
-  (invalid): usage queue-add ...` with exit 0 (to pin with a test when queue-add's run lands).
+  (invalid): usage queue-add ...` with exit 0 (pinned in tests/cmd_queue.rs).
   `args::valid_sid` refuses a final newline; receipt's counts use `args::ascii_count` (PF-4).
   The unit test `strict_parse_meets_cli_json_vectors` runs cli.json's parser-level vectors
   (a tagged one against its `native` answer) and every argv vector the parse refuses.
