@@ -738,6 +738,8 @@ struct P<'a> {
     ctx: usize,
     /// Groups open at the cursor.
     depth: usize,
+    /// Lookbehinds open at the cursor.
+    behind: usize,
 }
 
 /// The deepest group nesting a pattern may have (Perl's own limit is 999; each level costs
@@ -746,6 +748,23 @@ pub const MAX_NEST: usize = 250;
 
 /// Perl's largest counted repeat (`{n,m}`).
 const MAX_REPEAT: u32 = 65534;
+
+/// Perl refuses a lookbehind that can take more characters. Here one quantifier inside it is
+/// held to that, so nested bounded ones that pass it together still compile (Perl refuses them).
+const MAX_BEHIND: u32 = 255;
+
+/// A quantifier's text can repeat more than `max` times.
+fn repeats_past(q: &str, max: u32) -> bool {
+    match q {
+        "?" => false,
+        "*" | "+" => true,
+        q => {
+            let hi = q.trim_matches(['{', '}']).rsplit(',').next();
+            hi.and_then(|h| h.parse::<u32>().ok())
+                .is_none_or(|h| h > max)
+        }
+    }
+}
 
 /// One translated piece: the exact form and the prefilter form.
 type Piece = (String, String);
@@ -786,6 +805,7 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         amb_i: flags.i,
         ctx: 0,
         depth: 0,
+        behind: 0,
     };
     let mut fl = flags;
     let (mut e, mut pr) = p.alt(&mut fl)?;
@@ -1014,6 +1034,12 @@ impl P<'_> {
         if matches!(self.peek(), Some('*' | '+' | '?')) && !lazy && !possessive {
             return cerr("Nested quantifiers in regex");
         }
+        if self.peek() == Some('{') && self.brace_quant()?.is_some() {
+            return cerr("Nested quantifiers in regex");
+        }
+        if self.behind > 0 && repeats_past(&q, MAX_BEHIND) {
+            return uerr("Lookbehind longer than 255 not implemented in regex");
+        }
         Ok(Some((q, lazy, possessive)))
     }
 
@@ -1191,7 +1217,10 @@ impl P<'_> {
             '<' if matches!(self.at(1), Some('=' | '!')) => {
                 let k = self.at(1).unwrap_or('=');
                 self.i += 2;
-                self.look(fl, &format!("(?<{k}"))
+                self.behind += 1;
+                let r = self.look(fl, &format!("(?<{k}"));
+                self.behind -= 1;
+                r
             }
             '<' | '\'' => {
                 self.i += 1;
@@ -1217,8 +1246,11 @@ impl P<'_> {
             '^' | '-' | 'i' | 'm' | 's' | 'x' | 'a' | 'u' | 'l' | 'd' | 'n' | 'p' => {
                 let mut nf = *fl;
                 let mut on = true;
+                // `-` may come once, and not after `^`
+                let mut minus = true;
                 if self.eat('^') {
                     nf = Flags::default();
+                    minus = false;
                 }
                 loop {
                     let Some(x) = self.peek() else {
@@ -1226,7 +1258,10 @@ impl P<'_> {
                     };
                     self.i += 1;
                     match x {
-                        '-' => on = false,
+                        '-' if !minus => {
+                            return cerr("Sequence (?...-...) not recognized in regex");
+                        }
+                        '-' => (on, minus) = (false, false),
                         'i' => nf.i = on,
                         'm' => nf.m = on,
                         's' => nf.s = on,
@@ -1295,7 +1330,10 @@ impl P<'_> {
 
     fn named(&mut self, fl: &Flags, end: char) -> Result<Option<Piece>, RxErr> {
         let name = self.name_until(end)?;
-        if name.is_empty() || !name.chars().all(is_word_ascii) {
+        if name.is_empty()
+            || name.starts_with(|c: char| c.is_ascii_digit())
+            || !name.chars().all(is_word_ascii)
+        {
             return cerr("Group name must start with a non-digit word character");
         }
         self.capture(fl)
@@ -1405,7 +1443,8 @@ impl P<'_> {
                 })?
             }
             'c' => {
-                let Some(x) = self.peek() else {
+                let x = self.peek().filter(|x| matches!(x, ' '..='~') && *x != '{');
+                let Some(x) = x else {
                     return cerr("Character following \"\\c\" must be printable ASCII");
                 };
                 self.i += 1;
@@ -3390,6 +3429,9 @@ print join(",", @$_), "\n" for @r;"#;
             r"\x{4g}",
             r"\o{19}",
             r"\p{NoSuchProperty}",
+            "(?<=a+)b",
+            "(?<!a{2,})b",
+            "(?<=a{256})b",
             r"\G",
             r"a\K",
             r"\X",
@@ -3414,6 +3456,12 @@ print join(",", @$_), "\n" for @r;"#;
         for re in [
             r"\C",
             r"\o{}",
+            r"\c{",
+            "(?^-i:a)",
+            "(?-i-m:a)",
+            "(?<1a>x)",
+            "a{1}{2}",
+            "a{1,2}?{2}",
             r"[[:alphabet:]]x",
             r"[[.a.]]",
             "a{65535}",

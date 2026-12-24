@@ -37,7 +37,8 @@ sub tv {
     return [map { tv($_) } @{ $_[0] }] if $r eq 'ARRAY';
     if ($r eq 'HASH') { my $h = $_[0]; return { map { $_ => tv($h->{$_}) } keys %$h } }
     my $f = B::svref_2object(\$_[0])->FLAGS;
-    return "n:$_[0]" if ($f & (B::SVf_IOK() | B::SVf_NOK())) && !($f & B::SVf_POK());
+    my $v = $_[0];    # printing a number makes it a string too
+    return "n:$v" if ($f & (B::SVf_IOK() | B::SVf_NOK())) && !($f & B::SVf_POK());
     return enc($_[0]);
 }
 # a module's file variables as at its start (caches)
@@ -539,7 +540,12 @@ fn ctx_and_spec_match_perl() {
         }
     }
     let home = t.0.as_os_str().to_owned();
-    same_env(&calls, &[("HOME", &home)], &t.0, &none);
+    let tree = || {
+        for e in std::fs::read_dir(&t.0).unwrap().flatten() {
+            std::fs::remove_dir_all(e.path()).unwrap();
+        }
+    };
+    same_env(&calls, &[("HOME", &home)], &t.0, &tree);
     // the shipped spec, every key
     let root = plugin(&t.0.join("shipped"), false);
     let calls: Vec<Call> = [
@@ -680,7 +686,7 @@ const LISTS: &[&[u8]] = &[
     b";",
     b"HARD:(",
     b"HARD:foo+;WARN:ba[rz];NAME:*.key",
-    b"NAME:a/b;NAME:x\\x3by;NAME:\\X3B?;nope;HARD:;WARN: x ;hard:x",
+    b"NAME:a/b;NAME:x\\x3by;NAME:\\x3B?;nope;HARD:;WARN: x ;hard:x",
     b"^[A-Z]+-\\d+$",
     b"([a-z]+)/x",
     b"(?{1})",
@@ -735,6 +741,9 @@ fn lists_and_patterns_match_perl() {
     let mut calls = Vec::new();
     for v in NUMBERS.iter().chain(WORDS) {
         calls.push(call("decimal", &[v]));
+    }
+    for s in SUBJECTS {
+        calls.push(call("secret_extra", &[&b"NAME:x\\X3By"[..], s]));
     }
     for v in &lists {
         calls.push(call("list", &[v]));
