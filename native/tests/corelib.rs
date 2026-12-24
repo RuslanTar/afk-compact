@@ -146,15 +146,19 @@ fn mask(answer: &str) -> String {
     format!("{}TMP{}", &answer[..at], &answer[end + 2 + 8..])
 }
 
-fn same(calls: &[(&str, Vec<&[u8]>)], home: &OsStr, cwd: &Path) -> Vec<String> {
+/// Runs the calls on both sides and compares each answer; `tree` makes the files the calls read and
+/// write, anew before each side, so neither sees what the other wrote.
+fn same(calls: &[(&str, Vec<&[u8]>)], home: &OsStr, cwd: &Path, tree: &dyn Fn()) -> Vec<String> {
     let lines: String = calls
         .iter()
         .enumerate()
         .map(|(i, (f, a))| line(i, f, a))
         .collect();
     let env = [("HOME", home)];
-    let n = native(&lines, &env, cwd);
+    tree();
     let p = perl(&lines, &env, cwd);
+    tree();
+    let n = native(&lines, &env, cwd);
     assert_eq!(n.len(), calls.len(), "native answers");
     assert_eq!(p.len(), calls.len(), "perl answers");
     for i in 0..calls.len() {
@@ -229,7 +233,7 @@ fn strings_and_path_forms_match_perl() {
                 calls.push((f, vec![p]));
             }
         }
-        same(&calls, OsStr::from_bytes(home), &t.0);
+        same(&calls, OsStr::from_bytes(home), &t.0, &|| {});
     }
 }
 
@@ -243,16 +247,26 @@ fn files_match_perl() {
         p
     };
     let os = |rel: &[u8]| PathBuf::from(OsString::from_vec(at(rel)));
-    std::fs::create_dir_all(os(b"d/sub")).unwrap();
-    for n in [&b"b"[..], b"a", b".x", "\u{e9}".as_bytes(), b"Z z"] {
-        std::fs::write(os(&[b"d/", n].concat()), b"1").unwrap();
-    }
-    std::os::unix::fs::symlink(os(b"d"), os(b"ln")).unwrap();
-    std::os::unix::fs::symlink(os(b"none"), os(b"dangling")).unwrap();
-    std::fs::create_dir(os(b"full")).unwrap();
-    std::fs::write(os(b"full/x"), b"1").unwrap();
-    std::fs::create_dir(os(b"locked")).unwrap();
-    std::fs::set_permissions(os(b"locked"), std::fs::Permissions::from_mode(0o500)).unwrap();
+    let tree = || {
+        for e in std::fs::read_dir(&t.0).unwrap().flatten() {
+            let p = e.path();
+            if e.file_type().unwrap().is_dir() {
+                std::fs::remove_dir_all(&p).unwrap();
+            } else {
+                std::fs::remove_file(&p).unwrap();
+            }
+        }
+        std::fs::create_dir_all(os(b"d/sub")).unwrap();
+        for n in [&b"b"[..], b"a", b".x", "\u{e9}".as_bytes(), b"Z z"] {
+            std::fs::write(os(&[b"d/", n].concat()), b"1").unwrap();
+        }
+        std::os::unix::fs::symlink(os(b"d"), os(b"ln")).unwrap();
+        std::os::unix::fs::symlink(os(b"none"), os(b"dangling")).unwrap();
+        std::fs::create_dir(os(b"full")).unwrap();
+        std::fs::write(os(b"full/x"), b"1").unwrap();
+        std::fs::create_dir(os(b"locked")).unwrap();
+        std::fs::set_permissions(os(b"locked"), std::fs::Permissions::from_mode(0o500)).unwrap();
+    };
     let names: Vec<Vec<u8>> = [
         &b"d"[..],
         b"ln",
@@ -279,7 +293,7 @@ fn files_match_perl() {
     }
     // a link at the path is replaced by the file, never followed
     calls.push(("write_atomic", vec![&names[2], b"x"]));
-    let out = same(&calls, t.0.as_os_str(), &t.0);
+    let out = same(&calls, t.0.as_os_str(), &t.0, &tree);
     assert!(
         out.iter().any(|l| l.contains("\"err\"")),
         "no error case ran"
