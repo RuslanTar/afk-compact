@@ -846,6 +846,40 @@ fn repeats_past(q: &str, max: u32) -> bool {
 /// One translated piece: the exact form and the prefilter form.
 type Piece = (String, String);
 
+/// What `group_head` read.
+enum Head {
+    /// No body to read: a comment, `(?i)`, `(?P=name)`.
+    Whole(Option<Piece>),
+    Open(Box<Group>),
+}
+
+/// An open group: the flags its body starts with, its translated start (both forms), the
+/// engines' `/i` around it, and what its end does.
+struct Group {
+    inner: Flags,
+    start: Piece,
+    outer: bool,
+    kind: Kind,
+}
+
+enum Kind {
+    Plain,
+    /// `(?i:...)` and the like; `scope`: its `/i` is not the engines' outside.
+    Flags {
+        scope: bool,
+    },
+    Capture {
+        idx: usize,
+        ctx: usize,
+    },
+    /// A lookaround: `pre_ok` and the groups counted before it.
+    Look {
+        behind: bool,
+        pre_ok: bool,
+        before: usize,
+    },
+}
+
 enum ClassItem {
     Cp(u64),
     Set(String),
@@ -1063,33 +1097,43 @@ impl P<'_> {
             }
             let outer = self.amb_i;
             self.amb_i = run_i;
-            let atom = self.atom(fl);
-            self.amb_i = outer;
-            let Some((ae, ap)) = atom? else {
-                continue;
+            let atom = if self.eat('(') {
+                self.paren(fl)
+            } else {
+                self.atom(fl)
             };
-            if fl.x {
-                self.skip_x();
-            }
-            match self.quant()? {
-                None => {
-                    run.0.push_str(&ae);
-                    run.1.push_str(&ap);
-                }
-                Some((q, lazy, possessive)) => {
-                    let lz = if lazy { "?" } else { "" };
-                    if possessive {
-                        self.hard = true;
-                        run.0.push_str(&format!("(?>(?:{ae}){q})"));
-                    } else {
-                        run.0.push_str(&format!("(?:{ae}){q}{lz}"));
-                    }
-                    run.1.push_str(&format!("(?:{ap}){q}{lz}"));
-                }
+            self.amb_i = outer;
+            if let Some(piece) = atom? {
+                self.repeated(piece, fl.x, &mut run)?;
             }
         }
         self.flush(&mut e, &mut p, &mut run, run_i);
         Ok((e, p))
+    }
+
+    /// Adds an atom to the run with the quantifier after it (`x`: white space may come first).
+    #[inline(never)] // not in seq's frame, which every open group holds
+    fn repeated(&mut self, (ae, ap): Piece, x: bool, run: &mut Piece) -> Result<(), RxErr> {
+        if x {
+            self.skip_x();
+        }
+        match self.quant()? {
+            None => {
+                run.0.push_str(&ae);
+                run.1.push_str(&ap);
+            }
+            Some((q, lazy, possessive)) => {
+                let lz = if lazy { "?" } else { "" };
+                if possessive {
+                    self.hard = true;
+                    run.0.push_str(&format!("(?>(?:{ae}){q})"));
+                } else {
+                    run.0.push_str(&format!("(?:{ae}){q}{lz}"));
+                }
+                run.1.push_str(&format!("(?:{ap}){q}{lz}"));
+            }
+        }
+        Ok(())
     }
 
     /// Appends a run of atoms read under `/i` = `run_i`, in a scope when the engines read
@@ -1226,24 +1270,14 @@ impl P<'_> {
         }
     }
 
+    /// An atom that opens no group.
+    #[inline(never)] // as repeated
     fn atom(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
         let Some(cp) = self.next_cp() else {
             return Ok(None);
         };
         let c = char::from_u32(cp as u32).unwrap_or('\u{FFFD}');
         let piece = match c {
-            '(' => {
-                // a limit of our own: the translation and the engines' parsers recurse per level
-                self.depth += 1;
-                if self.depth > MAX_NEST {
-                    return unsupported(format!(
-                        "Too many nested groups in regex (more than {MAX_NEST})"
-                    ));
-                }
-                let g = self.group(fl);
-                self.depth -= 1;
-                return g;
-            }
             '[' => self.class()?,
             '.' => {
                 let s = if fl.s { "(?s:.)" } else { "[^\\n]" };
@@ -1274,7 +1308,32 @@ impl P<'_> {
         Ok(Some(piece))
     }
 
-    fn group(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
+    /// A group, after its `(`. A level of nesting is one frame each of this, `alt` and `seq`, so
+    /// what they do besides is in functions of their own, never inlined: [`MAX_NEST`] levels must
+    /// fit a thread's 2 MiB stack in a debug build too.
+    fn paren(&mut self, fl: &mut Flags) -> Result<Option<Piece>, RxErr> {
+        self.depth += 1;
+        let mut g = match self.group_head(fl)? {
+            Head::Whole(piece) => {
+                self.depth -= 1;
+                return Ok(piece);
+            }
+            Head::Open(g) => g,
+        };
+        let body = self.alt(&mut g.inner);
+        self.depth -= 1;
+        self.group_tail(&g, body)
+    }
+
+    /// The group's start read and its state set up; what is no group with a body, whole.
+    #[inline(never)]
+    fn group_head(&mut self, fl: &mut Flags) -> Result<Head, RxErr> {
+        // a limit of our own: the translation and the engines' parsers recurse per level
+        if self.depth > MAX_NEST {
+            return unsupported(format!(
+                "Too many nested groups in regex (more than {MAX_NEST})"
+            ));
+        }
         if self.peek() == Some('*')
             && self
                 .at(1)
@@ -1283,46 +1342,34 @@ impl P<'_> {
             return unsupported("(*VERB) is not supported");
         }
         if !self.eat('?') {
-            return self.capture(fl);
+            return Ok(self.capture(fl));
         }
         let Some(c) = self.peek() else {
             return cerr("Sequence (? incomplete");
-        };
-        let close = |s: &mut Self| {
-            if s.eat(')') {
-                Ok(())
-            } else {
-                cerr("Unmatched ( in regex")
-            }
         };
         match c {
             '#' => {
                 while let Some(x) = self.peek() {
                     self.i += 1;
                     if x == ')' {
-                        return Ok(None);
+                        return Ok(Head::Whole(None));
                     }
                 }
                 cerr("Sequence (?#... not terminated")
             }
             ':' => {
                 self.i += 1;
-                let mut inner = *fl;
-                let (e, p) = self.alt(&mut inner)?;
-                close(self)?;
-                Ok(Some((format!("(?:{e})"), format!("(?:{p})"))))
+                Ok(self.open(*fl, "(?:", "(?:", Kind::Plain))
             }
             '=' | '!' => {
                 self.i += 1;
-                self.look(fl, &format!("(?{c}"))
+                Ok(self.look(fl, &format!("(?{c}"), false))
             }
             '<' if matches!(self.at(1), Some('=' | '!')) => {
                 let k = self.at(1).unwrap_or('=');
                 self.i += 2;
                 self.behind += 1;
-                let r = self.look(fl, &format!("(?<{k}"));
-                self.behind -= 1;
-                r
+                Ok(self.look(fl, &format!("(?<{k}"), true))
             }
             '<' | '\'' => {
                 self.i += 1;
@@ -1335,15 +1382,12 @@ impl P<'_> {
             'P' if self.at(1) == Some('=') => {
                 self.i += 2;
                 let name = self.name_until(')')?;
-                self.backref_name(&name)
+                self.backref_name(&name).map(Head::Whole)
             }
             '>' => {
                 self.i += 1;
                 self.hard = true;
-                let mut inner = *fl;
-                let (e, p) = self.alt(&mut inner)?;
-                close(self)?;
-                Ok(Some((format!("(?>{e})"), format!("(?:{p})"))))
+                Ok(self.open(*fl, "(?>", "(?:", Kind::Plain))
             }
             '^' | '-' | 'i' | 'm' | 's' | 'x' | 'a' | 'u' | 'l' | 'd' | 'n' | 'p' => {
                 let mut nf = *fl;
@@ -1376,21 +1420,16 @@ impl P<'_> {
                             if x == ')' {
                                 // the rest of the enclosing group (seq emits the scope)
                                 *fl = nf;
-                                return Ok(None);
+                                return Ok(Head::Whole(None));
                             }
-                            let outer = self.amb_i;
+                            let (start, scope) = match (nf.i == self.amb_i, nf.i) {
+                                (true, _) => ("(?:", false),
+                                (_, true) => ("(?i:", true),
+                                (_, false) => ("(?-i:", true),
+                            };
+                            let g = self.open(nf, start, start, Kind::Flags { scope });
                             self.amb_i = nf.i;
-                            let mut inner = nf;
-                            let body = self.alt(&mut inner);
-                            self.amb_i = outer;
-                            let (e, p) = body?;
-                            close(self)?;
-                            if nf.i == outer {
-                                return Ok(Some((format!("(?:{e})"), format!("(?:{p})"))));
-                            }
-                            self.ctx += 1;
-                            let ci = if nf.i { "i" } else { "-i" };
-                            return Ok(Some((format!("(?{ci}:{e})"), format!("(?{ci}:{p})"))));
+                            return Ok(g);
                         }
                         'a' | 'u' | 'l' | 'd' if !on => {
                             return cerr(format!("modifier {x} may not appear after the -"));
@@ -1411,21 +1450,63 @@ impl P<'_> {
         }
     }
 
-    fn look(&mut self, fl: &Flags, open: &str) -> Result<Option<Piece>, RxErr> {
+    fn open(&self, inner: Flags, exact: &str, pre: &str, kind: Kind) -> Head {
+        Head::Open(Box::new(Group {
+            inner,
+            start: (exact.to_string(), pre.to_string()),
+            outer: self.amb_i,
+            kind,
+        }))
+    }
+
+    fn look(&mut self, fl: &Flags, start: &str, behind: bool) -> Head {
         self.hard = true;
-        let mut inner = *fl;
-        let save_pre = self.pre_ok;
-        let before = self.groups;
-        let (e, _) = self.alt(&mut inner)?;
-        self.pre_ok = save_pre;
-        // a group inside a lookaround consumes nothing of the match: no prefilter text for it
-        for k in before + 1..=self.groups.min(self.gtext.len() - 1) {
-            self.gtext[k] = None;
+        let kind = Kind::Look {
+            behind,
+            pre_ok: self.pre_ok,
+            before: self.groups,
+        };
+        self.open(*fl, start, "", kind)
+    }
+
+    /// The group's `)` after its body, and the whole piece.
+    #[inline(never)]
+    fn group_tail(
+        &mut self,
+        g: &Group,
+        body: Result<Piece, RxErr>,
+    ) -> Result<Option<Piece>, RxErr> {
+        self.amb_i = g.outer;
+        if let Kind::Look { behind: true, .. } = g.kind {
+            self.behind -= 1;
+        }
+        let (e, p) = body?;
+        if let Kind::Look { pre_ok, before, .. } = g.kind {
+            self.pre_ok = pre_ok;
+            // a group inside a lookaround consumes nothing of the match: no prefilter text for it
+            for k in before + 1..=self.groups.min(self.gtext.len() - 1) {
+                self.gtext[k] = None;
+            }
         }
         if !self.eat(')') {
             return cerr("Unmatched ( in regex");
         }
-        Ok(Some((format!("{open}{e})"), "(?:)".into())))
+        let (exact, pre) = &g.start;
+        let pre = match g.kind {
+            Kind::Look { .. } => "(?:)".to_string(),
+            Kind::Capture { idx, ctx } => {
+                if idx < self.gtext.len() {
+                    self.gtext[idx] = Some((p.clone(), self.ctx == ctx));
+                }
+                format!("{pre}{p})")
+            }
+            Kind::Flags { scope } => {
+                self.ctx += usize::from(scope);
+                format!("{pre}{p})")
+            }
+            Kind::Plain => format!("{pre}{p})"),
+        };
+        Ok(Some((format!("{exact}{e})"), pre)))
     }
 
     fn name_until(&mut self, end: char) -> Result<String, RxErr> {
@@ -1445,7 +1526,7 @@ impl P<'_> {
         }
     }
 
-    fn named(&mut self, fl: &Flags, end: char) -> Result<Option<Piece>, RxErr> {
+    fn named(&mut self, fl: &Flags, end: char) -> Result<Head, RxErr> {
         let name = self.name_until(end)?;
         if name.is_empty()
             || name.starts_with(|c: char| c.is_ascii_digit())
@@ -1456,23 +1537,17 @@ impl P<'_> {
         if !name.is_ascii() {
             return unsupported("a group name beyond ASCII is not supported");
         }
-        self.capture(fl)
+        Ok(self.capture(fl))
     }
 
-    /// A capture group's body (after `(`, `(?<name>`, ...) and its `)`.
-    fn capture(&mut self, fl: &Flags) -> Result<Option<Piece>, RxErr> {
+    /// A capture group (after `(`, `(?<name>`, ...).
+    fn capture(&mut self, fl: &Flags) -> Head {
         self.groups += 1;
-        let idx = self.groups;
-        let ctx = self.ctx;
-        let mut inner = *fl;
-        let (e, p) = self.alt(&mut inner)?;
-        if !self.eat(')') {
-            return cerr("Unmatched ( in regex");
-        }
-        if idx < self.gtext.len() {
-            self.gtext[idx] = Some((p.clone(), self.ctx == ctx));
-        }
-        Ok(Some((format!("({e})"), format!("({p})"))))
+        let kind = Kind::Capture {
+            idx: self.groups,
+            ctx: self.ctx,
+        };
+        self.open(*fl, "(", "(", kind)
     }
 
     /// The prefilter piece must match every text the backreference can (the prefilter is a
