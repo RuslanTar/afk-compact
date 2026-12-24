@@ -1175,17 +1175,14 @@ fn handoff_state_matches_perl() {
     ] {
         cases.push(staged(&format!("{at}{want}"), settings));
     }
-    cases.push(staged(
-        &format!("{at} topic "),
-        &format!("{{\"slug\":\"a\"}}{}", " ".repeat(262_144)),
-    ));
-    cases.push(
-        staged(
-            &format!("{at} a "),
-            &format!("{{\"slug\":\"a\"}}{}", " ".repeat(262_132)),
-        )
-        .file("w/x", "y"),
-    );
+    // settings that end at the limit of what is read, and one byte past it
+    for (size, slug) in [(262_144, "a"), (262_145, "topic")] {
+        let blanks = " ".repeat(size - "{\"slug\":\"a\"}".len());
+        cases.push(staged(
+            &format!("{at} {slug} --"),
+            &format!("{{\"slug\":\"a\"{blanks}}}"),
+        ));
+    }
     if cfg!(target_os = "linux") {
         cases.push(
             state("0 staged ")
