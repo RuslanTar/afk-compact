@@ -156,7 +156,6 @@ fn unported_slice_a_commands_say_so() {
         "dispatch",
         "handoff-state",
         "handoff-turn",
-        "ident",
         "log",
         "notice",
         "prev-copy",

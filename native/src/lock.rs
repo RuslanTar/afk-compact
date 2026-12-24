@@ -425,7 +425,7 @@ fn perl_str(v: &Val) -> Option<PStr> {
 }
 
 /// Perl's truth of a decoded value.
-fn perl_true(v: &Val) -> bool {
+pub(crate) fn perl_true(v: &Val) -> bool {
     match v {
         Val::Null => false,
         Val::Bool(b) => *b,
@@ -502,7 +502,7 @@ fn special_at(b: &[u8], i: usize) -> Option<(usize, f64)> {
 
 /// A string's numeric value as Perl's `==` reads it: leading white space, a sign, then the
 /// longest number (Inf and NaN by name); 0 when there is none.
-fn perl_numify(b: &[u8]) -> f64 {
+pub(crate) fn perl_numify(b: &[u8]) -> f64 {
     let mut i = b.iter().take_while(|&&c| is_space(c)).count();
     let start = i;
     let neg = b.get(i) == Some(&b'-');

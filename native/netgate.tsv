@@ -267,6 +267,8 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 
 ## tests/corelib.rs (R1: src/corelib)
 
+## tests/cmd_small.rs (R1: slice A's small commands)
+
 ## tests/rx.rs (step 8: rx and secrets)
 
 ## tests/plat.rs (step 9)
@@ -282,6 +284,8 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 ## src/corelib/spec.rs
 
 ## src/corelib/git.rs
+
+## src/corelib/restart.rs
 
 ## src/corelib/roots.rs
 

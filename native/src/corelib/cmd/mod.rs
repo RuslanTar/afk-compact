@@ -14,6 +14,15 @@ pub mod queue_add;
 pub mod smoke;
 pub mod usage;
 
+use crate::args::{self, Parsed, Stop};
+
+/// The strict parse of an args subcommand's words (`verb`: argv's first, for one that has verbs).
+fn parse(sub: &str, verb: Option<&[u8]>, words: &[Vec<u8>]) -> Result<Parsed, Stop> {
+    let spec = args::sub_spec(sub).expect("a subcommand");
+    let opt = spec.parse_args_strict(verb, words);
+    Ok(opt.expect("an args subcommand")?)
+}
+
 /// The subcommands of slice A, sorted. tools/lib/test_native_check.py holds this list to
 /// tools/lib/scenarios.py SLICES and to tests/helper/run.pl's @NATIVE_SLICE.
 pub const SLICE_A: &[&str] = &[

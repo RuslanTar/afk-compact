@@ -11,6 +11,7 @@ pub mod handover;
 pub mod log;
 pub mod paths;
 pub mod rc;
+pub mod restart;
 pub mod roots;
 pub mod settings;
 pub mod settings_read;
