@@ -1870,6 +1870,28 @@ pub fn exec_rule(
     }
 }
 
+/// `exec_rule` on this host for a configured program (queue_cmd): the word that starts it, or None
+/// when it is not executable (Perl: `-f $cmd && -x _`). Unix: the path as configured, which is the
+/// program's `$0` too; a bare name keeps `Runs::PathSearch`'s split.
+pub fn configured(path: &[u8]) -> Option<OsString> {
+    let facts = |p: &[u8]| {
+        let p = crate::plat::fs::path(p);
+        Facts {
+            file: std::fs::metadata(&p).is_ok_and(|m| m.is_file()),
+            exec: sys::may_exec(&p),
+        }
+    };
+    let word = |p: &[u8]| crate::plat::fs::path(p).into_os_string();
+    if cfg!(windows) {
+        return match exec_rule(path, b"", crate::plat::OsKind::HOST, facts) {
+            (_, Some(Runs::File(p) | Runs::PathSearch(p))) => Some(word(&p)),
+            (_, None) => None,
+        };
+    }
+    let f = facts(path);
+    (f.file && f.exec).then(|| word(path))
+}
+
 /// Rust std's Command on Windows, as platform.json W-PROC-4 recalls it (resolve_exe): a
 /// program named with a folder (a `/` or `\`: std's is_file_name, as recalled, looks at no
 /// other character, so `C:x.com` is a file name std searches, not extends) whose name does not

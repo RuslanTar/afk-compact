@@ -265,6 +265,8 @@ libc	tests/proc_run.rs	signal	signal dispositions in the child (pre_exec)
 libc	tests/proc_run.rs	SIGKILL	a store process that outlives the signal: KILL to it and the child's group, so the test ends
 libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_exec)
 
+## tests/cmd_queue.rs (R1: queue-add, notice)
+
 ## tests/corelib.rs (R1: src/corelib)
 
 ## tests/rx.rs (step 8: rx and secrets)
@@ -298,6 +300,12 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 ## src/corelib/rc.rs
 
 ## src/corelib/bucket.rs
+
+## src/corelib/nonce.rs
+
+## src/corelib/notice.rs
+
+## src/corelib/queue.rs
 
 ## src/corelib/user_secrets.rs
 
