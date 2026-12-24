@@ -54,19 +54,22 @@ sub sleep_ms {
 }
 
 # poll(ms, step_ms, code) -> the first true value code returns, or undef once ms have passed by the
-# clock: a busy system stretches each sleep, and a count of sleeps made 300 ms 1.5 s. code runs
-# once more after the last sleep. Without Time::HiRes the clock counts whole seconds and may be up
-# to 1 s ahead, so it ends the wait only when ms have surely passed. The sleeps asked for are
-# counted too, so a clock set back does not make the wait longer.
+# clock: a busy system stretches each sleep, and a count of sleeps made 300 ms 1.5 s. When the time
+# is up it ends without another look: a caller that wants one takes it. The sleeps asked for are
+# counted too, so a clock set back does not make the wait longer. Without Time::HiRes the clock
+# counts whole seconds, and only a second tick past ms proves that ms have passed: with sleeps
+# that a busy system stretches, 300 ms can then take about 2 s (never less than 300 ms).
 sub poll {
     my ($ms, $step, $code) = @_;
-    my ($t0, $late) = (clock_ms(), $ms + (_hires() ? 0 : 1000));
-    for (my $slept = 0; ; $slept += $step) {
+    my ($t0, $slept) = (clock_ms(), 0);
+    my $end = $ms + (_hires() ? 0 : 1000);
+    while ($slept < $ms && clock_ms() - $t0 < $end) {
         my $v = $code->();
         return $v if $v;
-        return undef if $slept >= $ms || clock_ms() - $t0 >= $late;
         sleep_ms($step);
+        $slept += $step;
     }
+    return undef;
 }
 
 sub _offset {
@@ -668,6 +671,8 @@ sub run {
     if ($timed_out) {
         kill 'TERM', -$pid;
         kill 'TERM', $pid;
+        # at the end of the wait the whole group gets KILL, also when the command itself has just
+        # ended: a process it started may have ignored TERM
         my $gone = poll(300, 20, sub { waitpid($pid, POSIX::WNOHANG()) > 0 });
         if (!$gone) { kill 'KILL', -$pid; kill 'KILL', $pid; waitpid($pid, 0) }
         return { exit => -1, out => $out, timed_out => 1, ms => clock_ms() - $t0, started => 1 };

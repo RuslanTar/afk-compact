@@ -144,7 +144,8 @@ sub claim {
     }
     # The winner creates the file, then writes its channel: a loser that reads in
     # between sees it empty, so wait briefly for the content (up to ~0.5 s).
-    my $who = util::poll(500, 10, sub { (util::read_file($f) // '') =~ /^(\S+)/ ? [$1] : undef });
+    my $read = sub { (util::read_file($f) // '') =~ /^(\S+)/ ? [$1] : undef };
+    my $who = util::poll(500, 10, $read) || $read->();
     return ('TAKEN', $who ? $who->[0] : 'unknown');
 }
 
