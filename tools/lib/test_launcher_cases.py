@@ -19,9 +19,9 @@ PARTS = ["brand.json", LAUNCHER, LC.HOOKS, LC.SPEC, LC.STUB, LC.TARGETS, LC.PLAT
 # The sh shim's template change due with the windows_routed flip (tests/launcher/SPEC.md), as edits
 # of the generated shim: the flag, the helper-missing drain (MISS-1), the both-rows check of TGT-1
 # (windows-amd64 then windows-arm64, then the entry's own row again, so its helper runs) in routed
-# calls and in SessionStart's check (SEL-4), no Perl rerun of a forced hook (SEL-2), and
-# STORE_NATIVE_FALLBACK unset at start (SEL-3). ENT-2's `cygpath -m` is Git Bash's only.
-FLIP_CASES = "^(targets-windows-rows|helper-missing|sel-forced-cannot-run|sel-unrouted-to-perl)$"
+# calls and in SessionStart's check (SEL-4), and no Perl rerun of a forced hook (SEL-2). ENT-2's
+# `cygpath -m` is Git Bash's only.
+FLIP_CASES = "^(targets-windows-rows|helper-missing|sel-forced-cannot-run)$"
 PICK_FN = """store_pick() {
   case $store_tgt in
     windows-*)
@@ -49,7 +49,7 @@ PICK_WEAK = pick(check="if ! store_manifest; then if [ \"$store_tgt\" = \"$store
                        "then store_tgt=$store_own; return 1; fi; fi")    # the other row: its line and file only
 PICK_SEL4 = ("if ! { store_target && store_manifest; }; then", "if ! { store_target && store_pick; }; then")
 FLIP_FIX = [
-    ("\nstore_windows_routed=0\n", "\nstore_windows_routed=1\nunset STORE_NATIVE_FALLBACK\n"),
+    ("\nstore_windows_routed=0\n", "\nstore_windows_routed=1\n"),
     ("| head -c 65536 2>/dev/null |\n",
      "| { head -c 65536; cat >/dev/null; } 2>/dev/null |\n"),
     PICK,
@@ -843,17 +843,15 @@ class LauncherFaults(Copy):
     def test_flag_flip_trips_the_changes_due_with_it(self):
         # The sh shim's template changes due with the windows_routed flip (SPEC.md: both Windows
         # rows as one unit, TGT-1; read the helper-missing hook's stdin to the end, MISS-1; no Perl
-        # rerun of a forced hook, SEL-2; STORE_NATIVE_FALLBACK unset at start, SEL-3) have steps
-        # that follow the flag: they pass at 0 (above) and fail in a copy flipped to 1 until the
-        # template changes
+        # rerun of a forced hook, SEL-2) have steps that follow the flag: they pass at 0 (above) and
+        # fail in a copy flipped to 1 until the template changes
         self.edit(LAUNCHER, "\nstore_windows_routed=0\n", "\nstore_windows_routed=1\n")
         code, out = run(self.root, only=FLIP_CASES)
         self.assertEqual(code, 1, out)
         self.assertLines(out, r"^FAIL helper-missing step 21 \(hook Stop\): the entry did not read its stdin to the end",
                          r"^FAIL targets-windows-rows step 1 \(ident\): stdout \[stub ident ",
                          r"^FAIL sel-forced-cannot-run step 4 \(hook Stop\): stdout \[perl \S+ hook Stop fallback=exec-failed",
-                         r"^FAIL sel-unrouted-to-perl step 4 \(status\): stdout \[perl \S+ status fallback=platform",
-                         r"^CASES: FAIL \(0 pass, 4 fail, 0 not run;")
+                         r"^CASES: FAIL \(0 pass, 3 fail, 0 not run;")
         # each due step fails on its own (run one at a time in a copy of the case); steps 5-7
         # (both rows pass) hold with today's shim
         c = self.case("targets-windows-rows")
@@ -864,12 +862,6 @@ class LauncherFaults(Copy):
                 self.assertEqual(code, 0 if n in (5, 6, 7) else 1, out)
                 if n not in (5, 6, 7):
                     self.assertLines(out, r"^FAIL targets-windows-rows step 1 \((ident|hook SessionStart)\): (stdout|exit) ")
-        self.save_case(c)
-        c = self.case("sel-unrouted-to-perl")
-        self.save_case(dict(c, steps=c["steps"][4:]))    # step 5, then the windows steps (not run here)
-        code, out = run(self.root, only="^sel-unrouted-to-perl$")
-        self.assertEqual(code, 1, out)
-        self.assertLines(out, r"^FAIL sel-unrouted-to-perl step 1 \(ident\): stdout \[stub ident root=\S+ fallback=platform")
         self.save_case(c)
         # --entry with no --windows-routed: the flag is not known, so every step waits, with WARN lines
         code, out = run(self.root, entry=self.path(LAUNCHER), only="^targets-windows-rows$")
@@ -898,10 +890,23 @@ class LauncherFaults(Copy):
                 code, out = run(self.root, only=FLIP_CASES if want is None else "^targets-windows-rows$")
                 if want is None:
                     self.assertEqual(code, 0, out)
-                    self.assertLines(out, r"^CASES: PASS \(4 pass, 0 fail, 0 not run;")
+                    self.assertLines(out, r"^CASES: PASS \(3 pass, 0 fail, 0 not run;")
                 else:
                     self.assertEqual(code, 1, out)
                     self.assertLines(out, want)
+
+    def test_a_fallback_from_the_environment_is_unset(self):
+        # SEL-3: without the unset, a caller's STORE_NATIVE_FALLBACK reaches Perl (step 4) and the
+        # native helper (step 5)
+        self.edit(LAUNCHER, "\nunset STORE_NATIVE_FALLBACK\n", "\n")
+        c = self.case("sel-unrouted-to-perl")
+        for n, want in ((4, r"^FAIL sel-unrouted-to-perl step 1 \(status\): stdout \[perl \S+ status fallback=platform"),
+                        (5, r"^FAIL sel-unrouted-to-perl step 1 \(ident\): stdout \[stub ident root=\S+ fallback=platform")):
+            with self.subTest(step=n):
+                self.save_case(dict(c, steps=c["steps"][n - 1:]))
+                code, out = run(self.root, only="^sel-unrouted-to-perl$")
+                self.assertEqual(code, 1, out)
+                self.assertLines(out, want)
 
     def test_planted_selection_faults(self):
         # review: a forced hook that does not drain its stdin; `sub+--flag` matched as

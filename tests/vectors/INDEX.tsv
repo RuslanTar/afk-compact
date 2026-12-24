@@ -1,5 +1,5 @@
 file	builtin	source	cases	checks	fill	twin	check_unit
-json_roundtrip.jsonl	json_roundtrip	perl	9159	9070	no	yes	a *.json file under tests/ that the builtin decodes
+json_roundtrip.jsonl	json_roundtrip	perl	9169	9080	no	yes	a *.json file under tests/ that the builtin decodes
 jsonc_bytes.jsonl	jsonc_bytes	perl	22	11	no	yes	a comparison in run.pl's jsonc_bytes block
 sha_vectors.jsonl	sha_vectors	perl	22	15	no	yes	an input hashed (2 known vectors and the lengths of the run.pl block)
 stamp_spec.jsonl	stamp_spec	perl	36	6	no	yes	a (tz, epoch) pair

@@ -21,6 +21,7 @@ PATH for one command. On a shared machine, prefix `nice -n 15` and set `CARGO_BU
 | lint, format | `../tools/rust-env cargo clippy --locked --all-targets -- -D warnings`, `../tools/rust-env cargo fmt --check` |
 | a Windows or musl target, checked | the same clippy line with `--target x86_64-pc-windows-gnu` (or `aarch64-pc-windows-gnullvm`, `aarch64-unknown-linux-musl`) |
 | six release binaries | `../tools/native-build` (sha256 and size in `target/dist/BUILD.tsv`; gate 10 MB each, 60 MB together; the host's own target's binary then gets the test-stage gate check, `tools/lib/stagegate.py`) |
+| the distribution files (`scripts/native/`: the six binaries, `MANIFEST`, `SHA256SUMS`, `THIRD_PARTY_NOTICES`), from the commit HEAD, built twice and compared, then checked (size, sums, the launcher over `MANIFEST`, every gate of `tools/gates` with its byte scan of the binaries); nothing is published or put into `plugin/` | `../tools/release --out <empty folder outside the checkout> --names <the competitor-name list>`; needs a Mac for all six (`--target` for a trial of some); tests: `tools/lib/test_release.py` |
 | the shipped side of the test-stage gate (a dev build stands in for the marker) | `../tools/native-build --host --out <dir>`, or `python3 ../tools/lib/stagegate.py <release binary>` (tests: `tools/lib/test_stagegate.py`) |
 | the no-network gate | `../tools/native-netgate` (tests: `tools/lib/test_native_netgate.py`) |
 | the launcher's crash cases on a real binary | `sh ../tests/launcher/shim-suite.sh --only crash- --native target/dist/store-darwin-arm64` |
@@ -92,7 +93,9 @@ rows) is no step's.
   for lock.pm's `rc::emit('lock_stale', ...)`, whose rc module comes with the core slice),
   `secrets::{Rules, rules_from_spec, scan, redact, Hit}` (the rules come in as a decoded spec, so
   secrets needs no spec or settings module). The step fills the bodies and may add items; a
-  change of a declared signature is a change for every caller.
+  change of a declared signature is a change for every caller. R1 changed one:
+  `claude_pid` takes the session's folder (rc::sid_dir), whose classic-alive.json holds the
+  start time.
 - **`__test` builtins**: return them from the module's `test_builtins()`, using
   `crate::testkit::{Builtin, Ctx, Tv}`. testcmd.rs lists every module already, so it needs no
   edit (a new module adds one line to `REGISTRIES`). A builtin of `tests/vectors/INDEX.tsv`
@@ -286,14 +289,15 @@ until its function is in, with its comparison against Perl.
 | `lib/settings.pm` | trim:908 | `corelib::util` |
 | `lib/settings.pm` | _current:774 | not needed (each function takes the value it reads) |
 | `lib/identity.pm` | _is_claude:20, _proc_stat:35, _btime:43, _read_start:189, start_time:218, lstart_epoch:356 | `proc::ident` |
-| `lib/identity.pm` | _proc:52, cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
+| `lib/identity.pm` | _proc:52 | `proc::ident` (Linux, for STORE_TEST_PROC_ROOT) |
+| `lib/identity.pm` | cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
 | `lib/identity.pm` | liveness:73 | `proc::ident` (inside `alive`) |
-| `lib/identity.pm` | _fake_proc:368, _exe:394, _never_claude:407, _by_exe:422, alive_verified:589 | to do |
-| `lib/identity.pm` | _parent_and_comm:377, _walk:450, claude_pid:493 | partly in `proc::ident`: to do are the CLAUDE_PID anchor, the executable check, classic-alive.json and the STORE_TEST_PPID, STORE_TEST_PROC and STORE_TEST_CLAUDE_FOUND seams |
+| `lib/identity.pm` | _fake_proc:368, _parent_and_comm:377, _exe:394, _never_claude:407, _by_exe:422, _walk:450, claude_pid:493, alive_verified:589 | `proc::ident` (`claude_pid` takes rc::sid_dir as an argument; a hook's launcher parent waits for the hook) |
 | `lib/log.pm` | row:13, append:35 | to do |
 | `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | to do |
 | `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | to do |
-| `lib/userre.pm` | _hires:91, _now:96, _watch:107, limits:128, _budget:136, _limit:139, _pool:160, _note:162, _write_all:170, _arm:181, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _detach:235, _child:262, run:372, capture:457 | to do |
+| `lib/userre.pm` | limits:128, _budget:136, _limit:139, _pool:160, _note:162, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _child:262, run:372, capture:457 | `corelib::userre` (rc::sid_dir and the `regex_timeout` row come from its `Session` trait) |
+| `lib/userre.pm` | _hires:91, _now:96, _watch:107, _write_all:170, _arm:181, _detach:235 | not needed (the forked child's: a worker thread runs the patterns) |
 
 What these functions settle, for the commands built on them:
 
@@ -329,6 +333,23 @@ later slices. No slice A command reaches what the rest of four files checks, so 
 In the graph, but never in a slice A call: `transcript::version` and `util::read_tail` (rc::_cc
 asks for them only after rc::note_transcript, which hooks call), and the `mod` source of
 rc::cc_version (rc::note_dispatch, hooks too).
+
+**Accepted differences from Perl in this base.** Each module's header has the detail:
+
+- **The user's patterns** (`corelib::userre`). Perl kills a forked child at the time limit; the
+  native helper abandons a worker thread there and gives the same answer (stopped, and why). A
+  pattern Perl stops and the native helper answers in time is accepted: most patterns run in
+  linear time here. At most 8 pattern threads live at once; past that a pattern is stopped as
+  `error`, Perl's answer when it cannot fork.
+- **Patterns only Perl takes** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
+  `userre::Capture::Unsupported`): `\G`, `\K`, recursion, branch reset and the others rx.rs lists.
+  They are an answer of their own, never "invalid" and never "no match". A caller that holds a
+  HARD secret rule must not let the text pass on it: it hands the command to Perl or refuses.
+  A few patterns Perl refuses get it too, where rx.rs cannot tell (an unknown `\p{..}` name).
+- **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
+  otherwise.
+- **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
+  child process, and no time limit that a busy machine can pass.
 
 ## Decisions taken in the skeleton (R0b step 1)
 

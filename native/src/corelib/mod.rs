@@ -18,6 +18,7 @@ pub mod settings_table;
 pub mod spec;
 pub mod testcall;
 pub mod testroots;
+pub mod userre;
 pub mod util;
 
 /// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs) and the vectors'

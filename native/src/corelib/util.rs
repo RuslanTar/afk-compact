@@ -51,7 +51,8 @@ pub fn is(a: &PStr, lit: &str) -> bool {
 /// Perl's `length`: characters of a character string, bytes of a byte string.
 pub fn length(s: &PStr) -> usize {
     if s.utf8 {
-        s.code_points().len()
+        // each character's first byte
+        s.b.iter().filter(|&&b| b & 0xC0 != 0x80).count()
     } else {
         s.b.len()
     }

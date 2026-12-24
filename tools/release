@@ -1,0 +1,543 @@
+#!/usr/bin/python3
+"""tools/release: the native helper's distribution files, built and checked into one folder.
+
+Usage: tools/release --out DIR [--work DIR] [--names FILE] [--target NAME]...
+  --out     the folder to make: missing or empty, outside the checkout
+  --work    where the source copies and cargo's target folders go (default: a temp folder, removed
+            at the end); a folder given is kept, and must be missing or empty
+  --names   the competitor-name list tools/gates takes; without it the names gate is not run, with a
+            WARN line (a list that matches nothing stands in)
+  --target  only this plan target (repeatable): a trial, never a release; the last line says PARTIAL.
+            All six need a Mac: the darwin targets link with Apple's linker
+
+It builds and checks files, nothing else: it publishes, uploads, signs, tags and commits nothing, and
+writes only into --out and --work (and cargo's own registry cache, tools/rust-env). The plugin in the
+checkout is not touched: src/native/routing.json decides what routes natively, and no binary goes
+into plugin/.
+
+What is built is the commit HEAD, never the working tree: `git archive HEAD` gives two source copies
+in two folders (a WARN line names uncommitted changes to the files that count).
+  1. tools/native-build of the first copy builds the targets: its flags, its size gate (10 MB each,
+     60 MB together) and, for the target this host runs, the test-stage gate.
+  2. The rebuild: the second copy's tools/native-build, in another folder with another target folder.
+     Every file must have the same sha256 (the darwin files also depend on this Mac's linker and SDK,
+     BUILD.tsv's linker column: another Mac may give others).
+  3. DIR/native/, the files that go into the plugin's scripts/native/:
+       store-<os>-<arch>[.exe]  mode 0755
+       MANIFEST             `<target> exe <file>` per target, as the launcher reads it
+                            (tests/launcher/SPEC.md MAN-1, MAN-2)
+       THIRD_PARTY_NOTICES  what the binaries hold of others' work, with the licence texts: the
+                            crates cargo links for the targets, each text read from the crate archive
+                            whose sha256 Cargo.lock names; the Rust standard library's (the
+                            toolchain's own notices, for the crates its libraries hold); the C
+                            runtimes the linker adds (RUNTIMES)
+       SHA256SUMS           of every other file there (`shasum -a 256 -c SHA256SUMS`)
+     and beside it DIR/BUILD.tsv, DIR/REBUILD.tsv and DIR/logs/.
+  4. The checks over DIR/native/ as written: the sums, the sizes, the generated launcher picking each
+     target's file from MANIFEST (stand-in programs, so no foreign binary runs), and every gate of
+     tools/gates over the commit's plugin/ with DIR/native/ as its scripts/native/ (the byte scan of
+     the binaries among them: names, home paths, markers, attribution, other brand names).
+Exit 0 when every step holds, 1 when one fails, 2 when it cannot start (usage, a folder in the way, a
+missing toolchain). Load: CARGO_BUILD_JOBS passes through; on a shared machine run it under `nice`.
+"""
+import hashlib, html, importlib.machinery, importlib.util, io, json, os, platform, re, shutil, subprocess, sys, tarfile, tempfile
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+# what the build reads of a source copy, and what the checks do
+BUILD_PATHS = ["native", "tools"]
+CHECK_PATHS = ["plugin", "tools", "tests/fixtures/risk", "brand.json", ".gitattributes"]
+MARK = ".store-test-stage"
+LICENCE_FILE = re.compile(r"^(?:licen[cs]e|copying|unlicense|notice|copyright)", re.I)
+# The C runtimes a target's linker adds: (name, licence, its text in zig's lib/). rust-std's own musl
+# and libunwind come as binaries with no licence file; zig ships the same projects' texts.
+MUSL = ("musl libc", "MIT", "libc/musl/COPYRIGHT")
+UNWIND = ("LLVM libunwind", "Apache-2.0 WITH LLVM-exception", "libunwind/LICENSE.TXT")
+RUNTIMES = {"linux": [MUSL, UNWIND],
+            "windows": [("mingw-w64 runtime", "ZPL-2.1 and others", "libc/mingw/COPYING"), UNWIND,
+                        ("zig compiler-rt", "MIT", "../LICENSE")],
+            "darwin": []}
+# The libraries of rust-std that are the Rust project's own (its notices' in-tree part)
+STD_OWN = {"std", "core", "alloc", "compiler_builtins", "panic_abort", "panic_unwind", "proc_macro", "profiler_builtins",
+           "std_detect", "sysroot", "test", "unwind"}
+# `uname -srm` and PROCESSOR_ARCHITECTURE for each target, for the launcher's test seam
+UNAMES = {"darwin-arm64": ("Darwin 23.6.0 arm64", ""), "darwin-amd64": ("Darwin 23.6.0 x86_64", ""),
+          "linux-arm64": ("Linux 6.8.0 aarch64", ""), "linux-amd64": ("Linux 6.8.0 x86_64", ""),
+          "windows-amd64": ("MINGW64_NT-10.0-22631 3.4.10 x86_64", "AMD64"),
+          "windows-arm64": ("MINGW64_NT-10.0-22631 3.4.10 x86_64", "ARM64")}
+
+
+class Stop(Exception):
+    """A step that does not hold: exit 1."""
+
+
+def die(msg):
+    sys.stderr.write("release: {}\n".format(msg))
+    sys.exit(2)
+
+
+def native_build_module():
+    loader = importlib.machinery.SourceFileLoader("native_build_for_release", os.path.join(REPO, "tools", "native-build"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+NB = native_build_module()
+RUST_TARGET = {plan: rust for plan, rust, _ in NB.TARGETS}
+
+
+def file_name(plan):
+    return "store-{}{}".format(plan, ".exe" if plan.startswith("windows") else "")
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def run_out(argv, what, **kw):
+    r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+    if r.returncode != 0:
+        raise Stop("{}: exit {}: {}".format(what, r.returncode, r.stderr.decode("utf-8", "replace").strip()[-600:]))
+    return r.stdout
+
+
+# ---------------------------------------------------------------- the commit's files
+
+def own_tree():
+    """REPO is the top of its own git work tree (a copy of the files, such as the rename drill's, is not)."""
+    r = subprocess.run(["git", "-C", REPO, "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return r.returncode == 0 and os.path.realpath(r.stdout.strip()) == REPO
+
+
+def source_copy(dst, paths):
+    """The commit HEAD's `paths` under dst, with the modes a checkout gives (755, 644)."""
+    data = run_out(["git", "-C", REPO, "-c", "tar.umask=0022", "archive", "--format=tar", "HEAD", "--"] + paths, "git archive")
+    os.makedirs(dst)
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        t.extractall(dst)
+    return dst
+
+
+def uncommitted():
+    out = run_out(["git", "-C", REPO, "status", "--porcelain", "--"] + sorted(set(BUILD_PATHS + CHECK_PATHS)), "git status")
+    return [ln[3:] for ln in out.decode("utf-8", "replace").splitlines()]
+
+
+# ---------------------------------------------------------------- the two builds
+
+def build(src, out, target_dir, plans):
+    """tools/native-build of a source copy; its rows by target: {target: BUILD.tsv's columns}."""
+    argv = [os.path.join(src, "tools", "native-build"), "--out", out, "--target-dir", target_dir]
+    for p in plans:
+        argv += ["--target", p]
+    if subprocess.run(argv, cwd=src).returncode != 0:
+        raise Stop("tools/native-build failed (its logs: {})".format(out))
+    return build_rows(os.path.join(out, "BUILD.tsv"), plans)
+
+
+def build_rows(path, plans):
+    with open(path, encoding="utf-8") as f:
+        head, *lines = [ln.rstrip("\n").split("\t") for ln in f]
+    rows = {ln[0]: dict(zip(head, ln)) for ln in lines}
+    if sorted(rows) != sorted(plans):
+        raise Stop("{} has rows for {}, not for {}".format(path, ", ".join(sorted(rows)), ", ".join(sorted(plans))))
+    return rows
+
+
+def compare(first, second):
+    """The targets whose rebuild differs."""
+    return [p for p in first if first[p]["sha256"] != second[p]["sha256"]]
+
+
+def size_problems(sizes):
+    out = ["{}: {} bytes, over {}".format(f, n, NB.MAX_ONE) for f, n in sorted(sizes.items()) if n > NB.MAX_ONE]
+    if sum(sizes.values()) > NB.MAX_ALL:
+        out.append("together {} bytes, over {}".format(sum(sizes.values()), NB.MAX_ALL))
+    return out
+
+
+# ---------------------------------------------------------------- the notices
+
+def locked_crates(lock_text):
+    """{(name, version): checksum} of Cargo.lock's registry packages."""
+    out = {}
+    for block in lock_text.split("[[package]]")[1:]:
+        got = dict(re.findall(r'(?m)^(name|version|checksum) = "([^"]*)"$', block))
+        if "checksum" in got:
+            out[(got["name"], got["version"])] = got["checksum"]
+    return out
+
+
+def tree_crates(text):
+    """[(name, version, licence, repository)] of `cargo tree --prefix none --format '{p}|{l}|{r}'`,
+    this crate left out."""
+    out = set()
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        p, lic, repo = line.split("|")
+        m = re.match(r"^(\S+) v(\S+)", p)
+        if m.group(1) != "store":
+            out.add((m.group(1), m.group(2), lic.replace(" (*)", ""), repo.replace(" (*)", "").strip()))
+    return sorted(out)
+
+
+def crate_texts(cache, name, version, checksum):
+    """[(file name, text)] of a crate's licence files, from its .crate archive under the registry
+    cache, which must have the checksum Cargo.lock names."""
+    fname = "{}-{}.crate".format(name, version)
+    found = sorted(os.path.join(d, fname) for d, _, fs in os.walk(cache) if fname in fs)
+    if not found:
+        raise Stop("notices: no {} under {}".format(fname, cache))
+    with open(found[0], "rb") as f:
+        data = f.read()
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise Stop("notices: {} has not the checksum native/Cargo.lock names".format(found[0]))
+    out = []
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
+        for m in t.getmembers():
+            parts = m.name.split("/")
+            if m.isfile() and len(parts) == 2 and LICENCE_FILE.match(parts[1]):
+                out.append((parts[1], t.extractfile(m).read().decode("utf-8")))
+    if not out:
+        raise Stop("notices: {} holds no licence file (LICENSE*, COPYING*, UNLICENSE*, NOTICE*)".format(fname))
+    return sorted(out)
+
+
+def std_crates(sysroot, rust_targets):
+    """The names of the libraries rust-std ships for the targets (`_` for `-`)."""
+    names = set()
+    for t in rust_targets:
+        lib = os.path.join(sysroot, "lib", "rustlib", t, "lib")
+        got = {m.group(1) for m in (re.match(r"^lib(.+)-[0-9a-f]+\.rlib$", f) for f in os.listdir(lib)) if m}
+        if "std" not in got:
+            raise Stop("notices: no standard library under {}".format(lib))
+        names |= got
+    return names
+
+
+def plain(s):
+    return html.unescape(re.sub(r"<[^>]*>", "", s)).strip()
+
+
+def page_crates(page, names):
+    """[(crate, licence, [(file name, text)])] of a toolchain notices page's crates in `names`."""
+    crates = []
+    for part in page[page.rfind('id="out-of-tree-dependencies"'):].split("<h3>")[1:]:
+        head = plain(part[:part.index("</h3>")]).split()[-1]
+        if lib_name(head) not in names:
+            continue
+        lic = re.search(r"<b>License:</b>(.*?)</p>", part, re.S)
+        files = [(plain(f), html.unescape(t).strip("\n") + "\n")
+                 for f, t in re.findall(r"<summary><code>(.*?)</code></summary>\s*<pre>(.*?)</pre>", part, re.S)]
+        if not lic or not files:
+            raise Stop("notices: {} has no licence text in the toolchain's notices".format(head))
+        crates.append((head, plain(lic.group(1)), files))
+    return crates
+
+
+def lib_name(crate):
+    """gimli-0.34.0 -> gimli, as its library file is named."""
+    return re.sub(r"-\d.*$", "", crate).replace("-", "_")
+
+
+def std_notices(page, whole, licences, names):
+    """The Rust standard library's part from the toolchain's notices: ([line of the in-tree list],
+    [(crate, licence, [(file name, text)])] for the libraries in `names`, [(licence id, text)] the
+    in-tree list names, from the toolchain's licences folder). `page` is COPYRIGHT-library.html;
+    `whole`, COPYRIGHT.html (the compiler's), gives the crates the first one leaves out (1.99.1:
+    addr2line, adler2, miniz_oxide and object, in every version it lists)."""
+    cut = page.rfind('id="out-of-tree-dependencies"')
+    first = page.find('id="in-tree-files"')
+    if first < 0 or cut < first:
+        raise Stop("notices: COPYRIGHT-library.html has not its two parts")
+    intree, ids = [], set()
+    field = re.compile(r"<p>\s*<b>File/Directory:</b>(.*?)</p>|<p><b>License:</b>(.*?)</p>|<p><b>Copyright:</b>(.*?)</p>", re.S)
+    for m in field.finditer(page, first, cut):
+        if m.group(1) is not None:
+            intree.append("rust-lang/rust " + plain(m.group(1)) + ":")
+        elif m.group(2) is not None:
+            intree[-1] += " " + plain(m.group(2))
+            ids |= set(re.findall(r"[A-Za-z][A-Za-z0-9.-]*[0-9A-Za-z]", plain(m.group(2)))) - {"OR", "AND", "WITH"}
+        else:
+            intree[-1] += "; copyright " + plain(m.group(3))
+    names = {n for n in names if n not in STD_OWN and not n.startswith("rustc_std_workspace_")}
+    crates = page_crates(page, names)
+    crates += page_crates(whole, names - {lib_name(c[0]) for c in crates})
+    lost = names - {lib_name(c[0]) for c in crates}
+    if lost:
+        raise Stop("notices: the toolchain's notices do not name {}".format(", ".join(sorted(lost))))
+    texts = []
+    for i in sorted(ids):
+        p = os.path.join(licences, i + ".txt")
+        if not os.path.isfile(p):
+            raise Stop("notices: the toolchain has no licence text {}".format(p))
+        with open(p, encoding="utf-8") as f:
+            texts.append((i, f.read()))
+    if not intree:
+        raise Stop("notices: COPYRIGHT-library.html gave no in-tree part")
+    return intree, sorted(crates), texts
+
+
+class Texts:
+    """The licence texts, each kept once and named by its number."""
+
+    def __init__(self):
+        self.by, self.rows = {}, []
+
+    def add(self, source, text):
+        body = "\n".join(ln.rstrip() for ln in text.replace("\r\n", "\n").split("\n")).strip("\n")
+        if body not in self.by:
+            self.rows.append((source, body))
+            self.by[body] = len(self.rows)
+        return self.by[body]
+
+
+def notices_text(crates, std, runtimes):
+    """THIRD_PARTY_NOTICES: crates [(name, version, licence, repository, targets, files)], std as
+    std_notices gives it, runtimes [(name, licence, targets, text)]."""
+    texts = Texts()
+
+    def refs(name, files):
+        return "texts " + ", ".join(str(n) for n in sorted({texts.add("{}: {}".format(name, f), t) for f, t in files}))
+    out = ["THIRD-PARTY NOTICES", "",
+           "The programs in this folder (store-*) hold code from the projects below, each under its own",
+           "licence. The numbers name the licence texts at the end; a text several projects share is", "given once.",
+           "", "1. Rust crates", ""]
+    for name, version, lic, repo, targets, files in crates:
+        out.append("- {} {} ({}) {} [{}]: {}".format(name, version, lic, repo, targets, refs(name + " " + version, files)))
+    out += ["", "2. The Rust standard library", ""]
+    intree, std_list, std_texts = std
+    out += ["- " + ln for ln in intree]
+    out.append("  " + refs("Rust standard library", [(i, t) for i, t in std_texts]))
+    out += ["- {} ({}): {}".format(name, lic, refs(name, files)) for name, lic, files in std_list]
+    if runtimes:
+        out += ["", "3. C runtime libraries", ""]
+        out += ["- {} ({}) [{}]: {}".format(name, lic, targets, refs(name, [("licence", t)])) for name, lic, targets, t in runtimes]
+    out += ["", "Licence texts"]
+    for n, (source, body) in enumerate(texts.rows, 1):
+        out += ["", "-" * 78, "{}. {}".format(n, source), "-" * 78, "", body]
+    return "\n".join(out) + "\n"
+
+
+def make_notices(src, plans):
+    """The notices for the targets, from the source copy's Cargo.lock and the pinned toolchain."""
+    rust_env = os.path.join(src, "tools", "rust-env")
+    native = os.path.join(src, "native")
+    with open(os.path.join(native, "Cargo.lock"), encoding="utf-8") as f:
+        lock = locked_crates(f.read())
+    where = {}
+    for p in plans:
+        text = run_out([rust_env, "cargo", "tree", "--locked", "--offline", "--target", RUST_TARGET[p], "--edges", "normal",
+                        "--prefix", "none", "--format", "{p}|{l}|{r}"], "cargo tree " + p, cwd=native).decode("utf-8")
+        for c in tree_crates(text):
+            where.setdefault(c, []).append(p)
+    env = {k: run_out([rust_env, "printenv", k], "tools/rust-env").decode().strip() for k in ("CARGO_HOME",)}
+    crates = []
+    for (name, version, lic, repo), got in sorted(where.items()):
+        if (name, version) not in lock:
+            raise Stop("notices: {} {} is linked but native/Cargo.lock has no checksum for it".format(name, version))
+        files = crate_texts(os.path.join(env["CARGO_HOME"], "registry", "cache"), name, version, lock[(name, version)])
+        crates.append((name, version, lic, repo, span(got, plans), files))
+    sysroot = run_out([rust_env, "rustc", "--print", "sysroot"], "rustc --print sysroot").decode().strip()
+    doc = os.path.join(sysroot, "share", "doc", "rust")
+    pages = []
+    for page in ("COPYRIGHT-library.html", "COPYRIGHT.html"):
+        with open(os.path.join(doc, page), encoding="utf-8") as f:
+            pages.append(f.read())
+    std = std_notices(pages[0], pages[1], os.path.join(doc, "licenses"), std_crates(sysroot, [RUST_TARGET[p] for p in plans]))
+    zig = os.path.dirname(os.path.realpath(run_out([rust_env, "sh", "-c", "command -v zig"], "tools/rust-env zig").decode().strip()))
+    runtimes, seen = [], {}
+    for p in plans:
+        for row in RUNTIMES[p.split("-")[0]]:
+            seen.setdefault(row, []).append(p)
+    for (name, lic, rel), got in seen.items():
+        with open(os.path.join(zig, "lib", *rel.split("/")), encoding="utf-8") as f:
+            runtimes.append((name, lic, span(got, plans), f.read()))
+    return notices_text(crates, std, runtimes)
+
+
+def span(got, plans):
+    return "all" if len(got) == len(plans) else ", ".join(p for p in plans if p in got)
+
+
+# ---------------------------------------------------------------- the folder and its checks
+
+def manifest_text(plans):
+    return ("# The native helper's file for each platform, read by the launcher (written by tools/release).\n"
+            + "".join("{} exe {}\n".format(p, file_name(p)) for p in plans))
+
+
+def write_sums(folder):
+    names = sorted(f for f in os.listdir(folder) if f != "SHA256SUMS")
+    write(os.path.join(folder, "SHA256SUMS"), "".join("{}  {}\n".format(NB.sha256(os.path.join(folder, f)), f) for f in names))
+
+
+def sums_problems(folder):
+    """What SHA256SUMS says otherwise than the folder holds."""
+    with open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8") as f:
+        want = dict(reversed(ln.rstrip("\n").split("  ", 1)) for ln in f)
+    have = {f: NB.sha256(os.path.join(folder, f)) for f in os.listdir(folder) if f != "SHA256SUMS"}
+    return ["{}: {}".format(f, "not in SHA256SUMS" if f not in want else "missing" if f not in have else "another sha256")
+            for f in sorted(set(want) | set(have)) if want.get(f) != have.get(f)]
+
+
+def launcher_problems(plugin, brand, native, plans, work):
+    """The generated launcher over the MANIFEST, with a stand-in for each file it names: each target
+    must run its own file."""
+    stage = os.path.join(work, "launcher-stage")
+    shutil.copytree(plugin, stage)
+    nd = os.path.join(stage, "scripts", "native")
+    os.makedirs(nd)
+    shutil.copyfile(os.path.join(native, "MANIFEST"), os.path.join(nd, "MANIFEST"))
+    for p in NB.HOST_PLANS.values():
+        write(os.path.join(nd, file_name(p)), "#!/bin/sh\necho \"${0##*/} $*\"\n")
+        os.chmod(os.path.join(nd, file_name(p)), 0o755)
+    write(os.path.join(stage, MARK), "")
+    home = os.path.join(work, "launcher-home")
+    os.makedirs(home)
+    out = []
+    for p in plans:
+        uname, arch = UNAMES[p]
+        env = {"PATH": "/usr/bin:/bin", "HOME": home, "STORE_TEST_MODE": "1", "STORE_HELPER": "native",
+               "STORE_TEST_UNAME": uname, "PROCESSOR_ARCHITECTURE": arch}
+        r = subprocess.run(["/bin/sh", os.path.join(stage, "scripts", brand + "-store"), "ident"], cwd=home, env=env,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        if (r.returncode, r.stdout) != (0, file_name(p) + " ident\n"):
+            out.append("{}: the launcher gave exit {}, {!r}".format(p, r.returncode, r.stdout[-300:]))
+    return out
+
+
+def gates_code(check, native, names, work):
+    """tools/gates over the commit's plugin/ with the files in place; its exit code."""
+    plugin = os.path.join(check, "plugin")
+    shutil.copytree(native, os.path.join(plugin, "scripts", "native"))
+    if names is None:
+        names = os.path.join(work, "no-names.txt")
+        write(names, "release-placeholder-name\n")
+        print("WARN names gate not run: no --names list")
+    # git answers for the checkout's own repo and identity there, as for a run in the checkout: the
+    # copy has no repository, and the user-path gate looks for the git user's email
+    email = subprocess.run(["git", "-C", REPO, "config", "user.email"], stdout=subprocess.PIPE, text=True).stdout.strip()
+    env = dict(os.environ)
+    if email:
+        env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="user.email", GIT_CONFIG_VALUE_0=email)
+    r = subprocess.run([sys.executable, "-B", os.path.join(check, "tools", "gates"), "plugin", "--names", os.path.abspath(names),
+                        "--no-git-log"], cwd=check, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for ln in r.stdout.splitlines():
+        if not ln.startswith("ADVISORY "):    # soft text budgets of the plugin, nothing of these files
+            print(ln)
+    return r.returncode
+
+
+def release(out, work, names, plans):
+    head = run_out(["git", "-C", REPO, "rev-parse", "HEAD"], "git rev-parse").decode().strip()
+    print("release: commit {}, targets {}".format(head, ", ".join(plans)), flush=True)
+    changed = uncommitted()
+    if changed:
+        print("WARN uncommitted changes are not in this build: {}".format(", ".join(changed[:10]) + (", ..." if len(changed) > 10 else "")))
+    logs, native = os.path.join(out, "logs"), os.path.join(out, "native")
+    os.makedirs(logs)
+    os.makedirs(native)
+    # two source folders and two target folders with nothing in common, not even their names' length
+    one = source_copy(os.path.join(work, "a"), BUILD_PATHS)
+    two = source_copy(os.path.join(work, "rebuild", "source-copy"), BUILD_PATHS)
+    first = build(one, os.path.join(logs, "build"), os.path.join(work, "t"), plans)
+    shutil.move(os.path.join(logs, "build", "BUILD.tsv"), os.path.join(out, "BUILD.tsv"))
+    for p in plans:
+        dst = os.path.join(native, file_name(p))
+        shutil.move(os.path.join(logs, "build", file_name(p)), dst)
+        os.chmod(dst, 0o755)
+    second = build(two, os.path.join(logs, "rebuild"), os.path.join(work, "rebuild", "target"), plans)
+    shutil.move(os.path.join(logs, "rebuild", "BUILD.tsv"), os.path.join(out, "REBUILD.tsv"))
+    for p in plans:
+        os.unlink(os.path.join(logs, "rebuild", file_name(p)))
+    bad = 0
+
+    def step(what, problems):
+        for x in problems:
+            print("FAIL {}: {}".format(what, x))
+        if not problems:
+            print("OK   {}".format(what))
+        return 1 if problems else 0
+    bad += step("rebuild gives the same bytes", ["{}: {} then {}".format(p, first[p]["sha256"], second[p]["sha256"]) for p in compare(first, second)])
+    write(os.path.join(native, "MANIFEST"), manifest_text(plans))
+    write(os.path.join(native, "THIRD_PARTY_NOTICES"), make_notices(one, plans))
+    write_sums(native)
+    bad += step("SHA256SUMS", sums_problems(native) + ["{}: not the file tools/native-build listed".format(p) for p in plans
+                                                       if NB.sha256(os.path.join(native, file_name(p))) != first[p]["sha256"]])
+    bad += step("size gate", size_problems({file_name(p): os.path.getsize(os.path.join(native, file_name(p))) for p in plans}))
+    check = source_copy(os.path.join(work, "check"), CHECK_PATHS)
+    with open(os.path.join(check, "brand.json"), encoding="utf-8") as f:
+        brand = json.load(f)["name"]
+    bad += step("the launcher picks each target's file", launcher_problems(os.path.join(check, "plugin"), brand, native, plans, work))
+    bad += step("tools/gates over the plugin with these files", ["see the GATE lines"] if gates_code(check, native, names, work) else [])
+    with open(os.path.join(native, "SHA256SUMS"), encoding="utf-8") as f:
+        for ln in f:
+            digest, name = ln.split()
+            print("  {}  {:>9} bytes  {}".format(digest, os.path.getsize(os.path.join(native, name)), name))
+    return bad
+
+
+def fresh(path, what):
+    path = os.path.abspath(path)
+    if os.path.lexists(path) and (os.path.islink(path) or not os.path.isdir(path) or os.listdir(path)):
+        die("{} {} is there and not an empty folder".format(what, path))
+    if (os.path.realpath(path) + os.sep).startswith(REPO + os.sep):
+        die("{} {} lies in the checkout: give a folder outside it".format(what, path))
+    return path
+
+
+def main(argv):
+    opt = {"--out": None, "--work": None, "--names": None}
+    want = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        if i + 1 >= len(argv) or (a not in opt and a != "--target"):
+            die("unknown or unfinished argument {} (see --help)".format(a))
+        if a == "--target":
+            want.append(argv[i + 1])
+        else:
+            opt[a] = argv[i + 1]
+        i += 2
+    plans = [p for p, _, _ in NB.TARGETS]
+    unknown = [w for w in want if w not in plans]
+    if unknown:
+        die("unknown target {} (known: {})".format(", ".join(unknown), ", ".join(plans)))
+    partial = bool(want) and set(want) != set(plans)
+    if want:
+        plans = [p for p in plans if p in want]
+    if not opt["--out"]:
+        die("--out DIR is needed (see --help)")
+    if platform.system() != "Darwin" and any(p.startswith("darwin") for p in plans):
+        die("the darwin targets need a Mac (Apple's linker); name the others with --target for a trial")
+    if opt["--names"] and not os.path.isfile(opt["--names"]):
+        die("--names {}: no such file".format(opt["--names"]))
+    out = fresh(opt["--out"], "--out")
+    work = fresh(opt["--work"], "--work") if opt["--work"] else None
+    if not own_tree():
+        die("{} is not a git checkout of its own: there is no commit to build".format(REPO))
+    os.makedirs(out, exist_ok=True)
+    tmp = work or tempfile.mkdtemp(prefix="store-release-")
+    os.makedirs(tmp, exist_ok=True)
+    try:
+        bad = release(out, os.path.realpath(tmp), opt["--names"], plans)
+    except Stop as e:
+        print("FAIL {}".format(e))
+        bad = 1
+    finally:
+        if not work:
+            shutil.rmtree(tmp, ignore_errors=True)
+    print("RELEASE: {}{} ({} of {} targets) -> {}".format("FAIL" if bad else "PASS", " PARTIAL" if partial else "",
+                                                          len(plans), len(NB.TARGETS), out))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

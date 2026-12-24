@@ -1131,7 +1131,7 @@ class Planted(unittest.TestCase):
         with open(self.path(".gitattributes"), "w", encoding="utf-8") as f:
             f.write("# planted: no eol line\n")
         self.fails(r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 58 hold none of \[.hook PreCompact\", ",
-                   r"^SRC W-FS-6 \.gitattributes:4: lines 4 outside \.gitattributes \(1 lines\)$")
+                   r"^SRC W-FS-6 \.gitattributes:4,6: lines 4 outside \.gitattributes \(1 lines\)$")
 
     def test_probe_heading_with_two_ids(self):
         os.makedirs(os.path.dirname(self.path(CP.PROBES_MD)))
