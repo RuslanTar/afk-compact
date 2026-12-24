@@ -323,6 +323,9 @@ What these functions settle, for the commands built on them:
 - **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
   that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
   HARD, and `redact` replaces the whole text.
+  A rule that can match nothing at the text's end (`a*`, `$`, `\b` after a word) is such a rule:
+  Perl's loop over the matches never leaves that place, so Perl stops it at its limit on every such
+  text. The answer, its row and its marker are copied (`userre::Fail::Endless`), the wait is not.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
