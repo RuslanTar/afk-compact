@@ -3,6 +3,7 @@
 //! is; the real thread is tested on what holds at any speed.
 
 use super::*;
+use crate::rx::Flags;
 use std::path::PathBuf;
 
 fn lib() -> PathBuf {
@@ -39,9 +40,11 @@ fn tagged(p: &PStr) -> String {
 /// `unhex` for the Perl scripts: the reverse of `tagged`.
 const UNHEX: &str = r#"sub unhex { my $s = pack('H*', substr($_[0], 1)); if ($_[0] =~ /^c/) { utf8::decode($s); utf8::upgrade($s) } return $s }"#;
 
+/// Any pattern rx.rs can match: the module does not ask where one is from ([`compile`] does).
 fn entry(src: &PStr, at: usize) -> Entry {
+    let rx = Rx::with_limit(src, Flags::default(), BACKTRACKS).expect("rx.rs takes it");
     Entry {
-        re: compile(src).expect("Perl takes it"),
+        re: Pattern::Re(Arc::new(rx)),
         at,
     }
 }
@@ -590,9 +593,13 @@ while (my $l = <STDIN>) {
 
 #[test]
 fn a_pattern_only_perl_takes_is_unsupported() {
-    let bad = compile(&PStr::ascii("(?|(a)|(b))")).expect("Perl takes it");
+    let compile = |p: &str| compile(&PStr::ascii(p), Reads::Span);
+    // the first the engines cannot match, the second they can: neither is on the list
+    let bad = compile("(?<=a)b").expect("Perl takes it");
     assert!(matches!(bad, Pattern::Unsupported(_)));
-    assert!(compile(&PStr::ascii("(")).is_none());
+    let bad = compile("(?|(a)|(b))").expect("Perl takes it");
+    assert!(matches!(bad, Pattern::Unsupported(_)));
+    assert!(compile("(").is_none());
     let bad = Entry { re: bad, at: 2 };
     let text = PStr::ascii("a");
     let mut u = patient();
@@ -612,19 +619,19 @@ fn a_pattern_only_perl_takes_is_unsupported() {
 }
 
 /// A job that waits for its deadline without using the CPU.
-fn idle(_: &Rx, _: &Hay, by: Instant) -> Result<Values, Fail> {
+fn idle(_: &Rx, _: &Hay, by: Instant) -> Result<Values, RxErr> {
     while Instant::now() < by {
         std::thread::sleep(Duration::from_millis(5));
     }
-    Err(RxErr::Limit("idle".into()).into())
+    Err(RxErr::Limit("idle".into()))
 }
 
-fn answers(_: &Rx, _: &Hay, _: Instant) -> Result<Values, Fail> {
+fn answers(_: &Rx, _: &Hay, _: Instant) -> Result<Values, RxErr> {
     Ok(vec![Some(7)])
 }
 
-fn gives_up(_: &Rx, _: &Hay, _: Instant) -> Result<Values, Fail> {
-    Err(RxErr::Limit("the stack is full".into()).into())
+fn gives_up(_: &Rx, _: &Hay, _: Instant) -> Result<Values, RxErr> {
+    Err(RxErr::Limit("the stack is full".into()))
 }
 
 fn run_job(u: &mut UserRe, ses: &mut dyn Session, job: Job, tag: &str) -> Arc<Answer> {

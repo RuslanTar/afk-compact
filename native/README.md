@@ -326,9 +326,17 @@ number), Perl also prints a warning of its own on stderr; the native helper prin
 For the commands built on these functions:
 
 - **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
-  (`Invalid`, Perl's note), or this helper cannot run it (`Unsupported`, from
-  `rx::RxErr::Unsupported`: `\G`, `\K`, `\X`, `(?|`, recursion, conditionals, verbs, `\b{..}`,
-  `\N{NAME}`, `a{3,2}`, nesting past 250, and any pattern an engine refuses). `Unsupported` is never
+  (`Invalid`, Perl's note), or it is left to Perl (`Unsupported`). A user's pattern is compiled by
+  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`), each piece of
+  which means the same in Perl 5.34 and here on every text: literals, `.`, `\d \w \s` and their
+  opposites, classes of these and ASCII ranges, `^ $ \A \z \Z \b \B`, `(..)`, `(?:..)`, `|`,
+  `(?ims:..)` and `(?ims)` as the start, and plain or lazy counts. Left to Perl besides every other
+  construct: `/x`, possessive counts, lookarounds, named groups, backreferences, POSIX classes,
+  `\x{..}`; `(?i)` with a letter beyond ASCII or where `ss`, `st`, `ff`, `fi` or `fl` can follow each
+  other (`(?i)password`: Perl folds one character to two there); a pattern that can match nothing
+  (`a*`, `$`), whose endless loop in Perl takes time from the rules after it; a count on what can
+  match nothing; a repeated group in ticket_pattern; and a pattern whose counts written out pass
+  10,000 characters. `Unsupported` is never
   written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
   the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
   meets one hands the call to Perl (below); while a HARD entry of secret_extra_rules is in the
@@ -346,10 +354,8 @@ For the commands built on these functions:
   RW must run it before Windows is routed.
 - **The user's secret rules** (`corelib::user_secrets`) withhold when they give no answer: a HARD rule
   that was stopped, not reached or cannot match the text makes the hit `regex-timeout` of class
-  HARD, and `redact` replaces the whole text.
-  A rule that can match nothing at the text's end (`a*`, `$`, `\b` after a word) is such a rule:
-  Perl's loop over the matches never leaves that place, so Perl stops it at its limit on every such
-  text. The answer, its row and its marker are copied (`userre::Fail::Endless`), the wait is not.
+  HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
+  characters, as Perl keeps them: a text scanned as bytes and then as characters is scanned once.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
@@ -387,11 +393,13 @@ rc::cc_version (rc::note_dispatch, hooks too).
   pattern Perl stops and the native helper answers in time is accepted: most patterns run in
   linear time here. At most 8 pattern threads live at once; past that a pattern is stopped as
   `error`, Perl's answer when it cannot fork.
-- **Patterns only Perl takes** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
-  `userre::Capture::Unsupported`): `\G`, `\K`, recursion, branch reset and the others rx.rs lists.
-  They are an answer of their own, never "invalid" and never "no match": the call is handed to
-  Perl before it starts (`corelib::handover`), and with no perl it is refused.
-  A few patterns Perl refuses get it too, where rx.rs cannot tell (an unknown `\p{..}` name).
+- **Patterns left to Perl** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
+  `userre::Capture::Unsupported`): all that is not on the list above. They are an answer of their
+  own, never "invalid" and never "no match": the call is handed to Perl before it starts
+  (`corelib::handover`), and with no perl it is refused. A pattern Perl refuses gets it too when
+  something that is not on the list comes before the error: Perl then refuses it.
+- **A repeated group runs past 65,535 passes** here, where Perl stops the loop and goes on from
+  there: on so long a run a match starts earlier and is longer, and none is lost.
 - **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
   otherwise.
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
@@ -401,8 +409,11 @@ rc::cc_version (rc::note_dispatch, hooks too).
 
 - A shipped baseline (assets/canary-baseline.json) that Perl warns about or dies on (no
   `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
-  only Perl takes is a call that belongs to Perl, like a user's pattern above: found before a child
-  starts or anything is written. With no perl it is refused, never passed.
+  only Perl takes is a call that belongs to Perl, like a user's pattern above: found before the root
+  checks ask git, a child starts or anything is written. With no perl it is refused, never passed.
+- The children get the environment of the Perl route: without the six variables the launcher takes
+  out before it starts perl (PERL5OPT, PERL5LIB, ...). queue_cmd's child keeps the whole environment
+  (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
 - Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
   has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
 - Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is

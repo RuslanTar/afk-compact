@@ -32,7 +32,7 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         "args_main" => Ok(args_main(a)?),
         "init_sid" => init_sid(a)?,
         "user_spans" => Ok(spans(a)?),
-        "rc" | "preamble" | "emit" | "once" | "bucket" | "pin_of" | "scan" | "redact" => {
+        "rc" | "preamble" | "emit" | "once" | "bucket" | "pin_of" | "scan" | "redact" | "batch" => {
             Ok(run(a)?)
         }
         _ => return Ok(None),
@@ -227,6 +227,17 @@ fn run(a: &Args) -> Result<Tv, String> {
             let (t, h) = rc.redact(&text(2)?, Some(&only))?;
             Tv::Arr(vec![string(&t), hits(&h)])
         }
+        // several texts scanned and redacted in one run, as a batch of jobs is
+        "batch" => {
+            let mut out = Vec::new();
+            for i in 2..end {
+                let t = text(i)?;
+                let h = rc.scan(&t)?;
+                let (r, _) = rc.redact(&t, None)?;
+                out.push(Tv::Arr(vec![hits(&h), string(&r)]));
+            }
+            Tv::Arr(out)
+        }
         _ => return Err(format!("corelib: unknown fn {}", a.name)),
     })
 }
@@ -264,7 +275,9 @@ fn context(rc: &mut RunCtx) -> Tv {
     let (v, src) = cc.map_or((Tv::Null, Tv::Null), |(v, src)| (string(&v), ascii(src)));
     kv.extend([("cc_version", v), ("cc_version_src", src)]);
     let c = rc.claude();
-    let start = c.lstart.as_deref().map_or(Tv::Null, ascii);
+    // a number is a text here, as the Perl side's: identity.pm has matched it by then
+    let start = c.lstart.as_ref().and_then(util::scalar);
+    let start = start.map_or(Tv::Null, |l| string(&l));
     kv.push(("claude", Tv::Arr(vec![num(c.pid), start, flag(c.found)])));
     obj(kv)
 }

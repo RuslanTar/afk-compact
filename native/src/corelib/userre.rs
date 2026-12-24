@@ -8,12 +8,12 @@
 //! second try after a busy machine, the session's `once/regex_slow.*` markers (both helpers read
 //! and write the same files), the answers kept in memory. The numbers are userre.pm's.
 //!
-//! **A pattern this helper cannot match.** [`compile`] answers [`Pattern::Unsupported`] for a
-//! pattern Perl takes and rx.rs does not, and [`UserRe::run`] and [`UserRe::capture`] answer
-//! [`Unsupported`] when one of the entries is such a pattern or cannot match this text. Nothing
-//! has run or been written then, so the caller can hand the whole call to Perl or refuse. It is
-//! never "invalid", never "no match": a caller that holds a HARD secret rule must not let the text
-//! pass on it.
+//! **A pattern this helper does not match.** [`compile`] answers [`Pattern::Unsupported`] for a
+//! pattern with anything in it that is not on the list of [`Rx::user`], and [`UserRe::run`] and
+//! [`UserRe::capture`] answer [`Unsupported`] when one of the entries is such a pattern or cannot
+//! match this text. Nothing has run or been written then, so the caller can hand the whole call to
+//! Perl or refuse. It is never "invalid", never "no match": a caller that holds a HARD secret rule
+//! must not let the text pass on it.
 //!
 //! **What an abandoned thread costs.** A thread cannot be killed, so it runs on after the answer:
 //! - it stops by itself [`GRACE_S`] after the limit, before its next match attempt (rx.rs
@@ -36,9 +36,6 @@
 //!   slower machine;
 //! - an attempt that fills the backtracking engine's stack is stopped as `error` (Perl's stack
 //!   grows until the memory ends);
-//! - the marker's name holds the text of the compiled pattern ([`Rx::qr`]), which differs from
-//!   Perl's for a few classes with a character above U+00FF: the two helpers then do not share
-//!   that marker, and each stops the pattern once a session;
 //! - no clock without Time::HiRes, so no STORE_TEST_NO_HIRES;
 //! - a panic in a pattern's thread ends the helper (panic = abort: exit 70, a hook 0); a crashed
 //!   child of Perl's is `error`.
@@ -48,7 +45,7 @@
 
 use super::util;
 use crate::jsonc::PStr;
-use crate::rx::{Flags, Hay, Rx, RxErr};
+use crate::rx::{Hay, Reads, Rx, RxErr};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -84,22 +81,8 @@ pub type Values = Vec<Option<usize>>;
 
 /// What runs for each pattern, on the worker thread: Perl's `job` closure over the text. It hands
 /// the deadline to every match (`captures_by`, `all_by`).
-pub type Job = fn(&Rx, &Hay, Instant) -> Result<Values, Fail>;
-
-/// Why a job has no numbers.
-pub enum Fail {
-    /// The engine gave up, or the deadline passed.
-    Engine(RxErr),
-    /// Perl's loop never ends here: the pattern is stopped at its limit, as Perl stops it, without
-    /// the wait.
-    Endless,
-}
-
-impl From<RxErr> for Fail {
-    fn from(e: RxErr) -> Fail {
-        Fail::Engine(e)
-    }
-}
+/// An error: the engine gave up, or the deadline passed.
+pub type Job = fn(&Rx, &Hay, Instant) -> Result<Values, RxErr>;
 
 /// A pattern of the user's that Perl takes.
 #[derive(Clone)]
@@ -111,8 +94,8 @@ pub enum Pattern {
 
 /// `eval { qr/$src/ }` for a user's pattern: None when Perl refuses it (invalid). The length, the
 /// eval groups, verbs and wildcard properties are settings::pattern_ok's to refuse before.
-pub fn compile(src: &PStr) -> Option<Pattern> {
-    match Rx::with_limit(src, Flags::default(), BACKTRACKS) {
+pub fn compile(src: &PStr, reads: Reads) -> Option<Pattern> {
+    match Rx::user(src, reads, BACKTRACKS) {
         Ok(rx) => Some(Pattern::Re(Arc::new(rx))),
         Err(RxErr::Compile(_)) => None,
         Err(e) => Some(Pattern::Unsupported(e.message().to_string())),
@@ -195,6 +178,38 @@ pub struct Call<'a> {
 pub struct Answer {
     pub values: Vec<Option<Values>>,
     pub stopped: Vec<usize>,
+    /// The text it was made from was a character string. A kept answer serves the same characters
+    /// in either form, and a job's offsets are bytes of the form it saw: read them with
+    /// [`Answer::places`].
+    pub chars: bool,
+}
+
+impl Answer {
+    /// How to read this answer's offsets in `text`, which holds the characters the answer was made
+    /// from.
+    pub fn places(&self, text: &PStr) -> impl Fn(usize) -> usize + use<> {
+        // by an offset in the other form, the offset in `text`
+        let table = (self.chars != text.utf8 && !text.b.is_ascii()).then(|| {
+            let mut t = Vec::with_capacity(text.b.len() + 1);
+            for (i, &b) in text.b.iter().enumerate() {
+                if text.utf8 {
+                    // a character of a byte string is one byte there
+                    if b & 0xC0 != 0x80 {
+                        t.push(i);
+                    }
+                } else {
+                    // and past 7F two bytes in a character string
+                    t.extend(std::iter::repeat_n(i, 1 + usize::from(b >= 0x80)));
+                }
+            }
+            t.push(text.b.len());
+            t
+        });
+        move |at| match &table {
+            Some(t) => t.get(at).or(t.last()).copied().unwrap_or(at),
+            None => at,
+        }
+    }
 }
 
 /// `capture`'s answer; the offsets are bytes of the text's buffer, as rx.rs's (Perl: characters).
@@ -420,9 +435,9 @@ impl UserRe {
         if n == 0 {
             return Ok(Arc::default());
         }
-        let memo = memo_key(c, &res);
+        let (memo, big) = memo_key(c, &res);
         let kept = match &self.memo_big {
-            Some((k, a)) if *k == memo => Some(a),
+            Some((k, a)) if big && *k == memo => Some(a),
             _ => self.memo.get(&memo),
         };
         if let Some(a) = kept {
@@ -434,6 +449,7 @@ impl UserRe {
         let mut out = Answer {
             values: vec![None; n],
             stopped: Vec::new(),
+            chars: c.text.utf8,
         };
         let mut again = HashSet::new();
         let mut i = 0;
@@ -510,7 +526,7 @@ impl UserRe {
         let out = Arc::new(out);
         let numbers: usize = out.values.iter().flatten().map(Vec::len).sum();
         if numbers <= MEMO_VALUES_MAX {
-            if memo.len() > MEMO_KEY_MAX {
+            if big {
                 self.memo_big = Some((memo, Arc::clone(&out)));
             } else {
                 if self.memo.len() >= MEMO_MAX {
@@ -535,7 +551,9 @@ impl UserRe {
         let Ok(a) = self.run(ses, &call) else {
             return Capture::Unsupported;
         };
-        let pair = |v: &Values, k: usize| Some((v.get(k).copied()??, v.get(k + 1).copied()??));
+        let place = a.places(s);
+        let at = |v: &Values, k: usize| v.get(k).copied().flatten().map(&place);
+        let pair = |v: &Values, k: usize| Some((at(v, k)?, at(v, k + 1)?));
         match a.values[0].as_ref() {
             None => Capture::Stopped,
             Some(v) => pair(v, 0).map_or(Capture::NoMatch, |whole| Capture::Match {
@@ -547,7 +565,7 @@ impl UserRe {
 }
 
 /// `capture`'s job: the ends of the match and of group 1; nothing when there is no match.
-fn capture_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, Fail> {
+fn capture_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, RxErr> {
     let Some(g) = rx.captures_by(hay, 0, Some(by))? else {
         return Ok(Vec::new());
     };
@@ -575,19 +593,21 @@ fn marker_line(l: &[u8]) -> Option<(u64, i64)> {
     Some((a.parse().ok()?, b.parse().ok()?))
 }
 
-/// The key of a kept answer. A text's flag counts only where it changes what the text is.
-fn memo_key(c: &Call, res: &[Arc<Rx>]) -> Vec<u8> {
-    let mut k = c.key.as_bytes().to_vec();
-    for rx in res {
-        k.push(0);
-        k.extend_from_slice(&rx.qr().b);
+/// The key of a kept answer, as Perl makes it and compares it: joined as strings, equal when the
+/// characters are, whatever form the text or a pattern is held in. A text whose characters were
+/// scanned before gets that scan's answer, so in one batch the second form of a command that was
+/// withheld is withheld too, though its own scan could read a letter past 7F otherwise. And whether
+/// it is one of the long keys, of which only the last is kept.
+fn memo_key(c: &Call, res: &[Arc<Rx>]) -> (Vec<u8>, bool) {
+    let nul = PStr::ascii("\0");
+    let (key, tag) = (PStr::ascii(c.key), PStr::ascii(c.tag));
+    let mut parts = vec![&key];
+    for p in res.iter().map(|rx| rx.qr()).chain([&tag, &**c.text]) {
+        parts.extend([&nul, p]);
     }
-    k.push(0);
-    k.extend_from_slice(c.tag.as_bytes());
-    k.push(0);
-    k.push(u8::from(c.text.utf8 && !c.text.b.is_ascii()));
-    k.extend_from_slice(&c.text.b);
-    k
+    let k = util::cat(&parts);
+    let big = util::length(&k) > MEMO_KEY_MAX;
+    (k.key_form().into_owned(), big)
 }
 
 // ------------------------------------------------------------------ the child
@@ -655,8 +675,6 @@ enum Msg {
     Failed {
         deadline: bool,
     },
-    /// The pattern would run until its limit.
-    Endless,
 }
 
 /// The worker: tells when it starts, then each pattern's numbers. It ends when nobody listens.
@@ -669,12 +687,11 @@ fn work(res: &[Arc<Rx>], job: Job, text: &PStr, limit: f64, tx: &Sender<Msg>) {
         let by = Instant::now() + Duration::from_secs_f64(limit + GRACE_S);
         let m = match job(rx, &hay, by) {
             Ok(v) => Msg::Got(v),
-            Err(Fail::Endless) => Msg::Endless,
-            Err(Fail::Engine(_)) => Msg::Failed {
+            Err(_) => Msg::Failed {
                 deadline: Instant::now() >= by,
             },
         };
-        let failed = matches!(m, Msg::Failed { .. } | Msg::Endless);
+        let failed = matches!(m, Msg::Failed { .. });
         if tx.send(m).is_err() || failed {
             return;
         }
@@ -724,8 +741,6 @@ impl Children for Threads {
         let mut ready: Option<(sys::Clock, f64)> = None;
         let mut since = 0.0;
         let mut cpu_at = 0.0;
-        // when a pattern that has no end meets its stop
-        let mut endless = None;
         let why = loop {
             let (mut end, mut what) = match ready {
                 None => (self.start, Why::Load),
@@ -760,10 +775,6 @@ impl Children for Threads {
                         true => Why::Timeout,
                     });
                 }
-                Ok(Msg::Endless) => {
-                    endless = Some(end);
-                    break Some(what);
-                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break Some(Why::Error),
             }
@@ -777,13 +788,8 @@ impl Children for Threads {
                 stop: None,
             };
         };
-        // one with no end counts as run up to its stop, busy all the time
-        let t = endless.unwrap_or_else(&el);
-        let cpu = match (endless, ready) {
-            (Some(end), _) => end - since,
-            (None, Some(r)) => sys::cpu(&thread, r.0) - cpu_at,
-            (None, None) => 0.0,
-        };
+        let t = el();
+        let cpu = ready.map_or(0.0, |r| sys::cpu(&thread, r.0) - cpu_at);
         Child {
             got,
             cost: t - ready.map_or(t, |r| r.1).min(FREE_S),

@@ -1328,14 +1328,16 @@ fn secrets_in_a_command_are_withheld_as_in_perl() {
 #[test]
 fn a_stopped_rule_withholds_the_command() {
     let w = World::new("stopped");
-    let job = "{\"task_id\":\"b1\",\"command\":\"echo plain\"}\n";
+    // Perl's time over the rule grows with the square of the run
+    let run = "a".repeat(30_000);
+    let job = format!("{{\"task_id\":\"b1\",\"command\":\"echo plain{run}\\nb\"}}\n");
     let mut s = scenario(
         "stopped",
-        vec![w.log(&["--stream", "jobs", "--stdin"], job)],
+        vec![w.log(&["--stream", "jobs", "--stdin"], &job)],
     );
     s.files = vec![
         live(SID, ""),
-        options(&w, "\"secret_extra_rules\":\"HARD:a*\""),
+        options(&w, "\"secret_extra_rules\":\"HARD:(a+)+$\""),
     ];
     w.same(std::slice::from_ref(&s));
     let (_, l) = w.run(Who::Native, &s);
