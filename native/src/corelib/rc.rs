@@ -40,10 +40,19 @@ pub struct Init {
 }
 
 /// The settings hold patterns that Perl may take and this helper does not support: their keys
-/// (`ticket_pattern`, `secret_extra_rules:<n>`, `prod_patterns:<n>`, `protected_branches:<n>`).
+/// (`ticket_pattern`, `secret_extra_rules:<n>`, `prod_patterns:<n>`, `protected_branches:<n>`), or
+/// the spec does in a key the command matches with (`spec:<key>`).
 /// The whole call belongs to Perl.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeedsPerl(pub Vec<String>);
+
+/// The spec's patterns a subcommand matches with (the secret rules apart).
+fn spec_patterns(sub: &str) -> &'static [&'static str] {
+    match sub {
+        "handoff-state" => &["sentinel_re"],
+        _ => &[],
+    }
+}
 
 /// The run context (module text).
 pub struct RunCtx {
@@ -148,6 +157,10 @@ impl RunCtx {
         let mut unsupported = settings.unsupported.clone();
         unsupported.extend(places("prod_patterns", &prod.unsupported));
         unsupported.extend(places("protected_branches", &protected.unsupported));
+        if let Ok(s) = &spec {
+            let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));
+            unsupported.extend(keys.map(|k| format!("spec:{k}")));
+        }
         if !unsupported.is_empty() {
             return Err(NeedsPerl(unsupported));
         }

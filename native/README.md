@@ -336,7 +336,8 @@ For the commands built on these functions:
   can land there too (an unknown `\p{..}` name): then Perl answers it.
 - **A call that belongs to Perl** (`corelib::rc::NeedsPerl`, `corelib::handover`). `RunCtx::init`
   answers it when a pattern of ticket_pattern, secret_extra_rules, prod_patterns or
-  protected_branches is unsupported, or runs on a byte string but not on a character string. It has
+  protected_branches, or for `handoff-state` the spec's sentinel_re, is unsupported, or runs on a
+  byte string but not on a character string. It has
   read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
   `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
   Perl helper gets the same arguments, environment and stdin and its exit code is the call's. No

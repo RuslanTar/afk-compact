@@ -50,13 +50,26 @@ impl Spec {
 
     /// spec::re: a string key as a pattern. Not kept: a caller that asks twice keeps the answer.
     pub fn re(&self, key: &str) -> Result<Rx, String> {
+        self.pattern(key)?.map_err(|e| match e {
+            RxErr::Compile(_) => format!("spec: {key} does not compile"),
+            e => format!("spec: {key}: {}", e.message()),
+        })
+    }
+
+    fn pattern(&self, key: &str) -> Result<Result<Rx, RxErr>, String> {
         let src = match self.get(key)? {
             Val::Null => PStr::ascii(""),
             v => util::plain(v).ok_or_else(|| format!("spec: {key} is not a string"))?,
         };
-        Rx::new(&src, Flags::default()).map_err(|e| match e {
-            RxErr::Compile(_) => format!("spec: {key} does not compile"),
-            e => format!("spec: {key}: {}", e.message()),
+        Ok(Rx::new(&src, Flags::default()))
+    }
+
+    /// Whether a string key is a pattern that Perl may take and this helper cannot run on every
+    /// text. That is no damaged spec: what Perl does without a pattern is not its answer.
+    pub fn unsupported(&self, key: &str) -> bool {
+        self.pattern(key).is_ok_and(|p| match p {
+            Ok(re) => !re.runs_on_all(),
+            Err(e) => !matches!(e, RxErr::Compile(_)),
         })
     }
 

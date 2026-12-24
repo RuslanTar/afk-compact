@@ -166,7 +166,8 @@ fn tail_of(path: &[u8]) -> Option<Vec<u8>> {
 
 /// handoff_turn::published_ok: the handoff publish claimed is in place: a regular file whose last
 /// line that is not blank is a sentinel, with the nonce of the stage bound to this ht when that
-/// stage has one. Without a readable spec the file alone counts.
+/// stage has one. Without a readable spec the file alone counts, but a pattern that this helper
+/// cannot run never passes a file (such a call is Perl's before it starts: rc.rs `spec_patterns`).
 fn published_ok(rc: &RunCtx, sid_dir: &[u8], ht: &[u8], path: &[u8]) -> bool {
     let Some(tail) = tail_of(path) else {
         return false;
@@ -176,9 +177,11 @@ fn published_ok(rc: &RunCtx, sid_dir: &[u8], ht: &[u8], path: &[u8]) -> bool {
         return false;
     };
     let last = util::text(last.b.strip_suffix(b"\r").unwrap_or(&last.b));
-    let spec = rc.spec.as_ref().ok();
-    let Some(re) = spec.and_then(|s| s.re("sentinel_re").ok()) else {
+    let Ok(spec) = &rc.spec else {
         return true;
+    };
+    let Ok(re) = spec.re("sentinel_re") else {
+        return !spec.unsupported("sentinel_re");
     };
     let Ok(Some(groups)) = re.captures_at(&Hay::new(&last), 0) else {
         return false;
