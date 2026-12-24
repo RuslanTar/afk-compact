@@ -610,6 +610,11 @@ pub fn which(name: &str) -> Option<PathBuf> {
     sys::which(name, crate::seams::env("PATH"))
 }
 
+/// Perl's `-x $path` (a folder may pass); Windows asks only that it is there.
+pub fn executable(p: &Path) -> bool {
+    p.exists() && sys::may_exec(p)
+}
+
 #[cfg(unix)]
 mod sys {
     use std::ffi::{OsStr, OsString};

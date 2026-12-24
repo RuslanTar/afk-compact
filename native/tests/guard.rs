@@ -161,7 +161,6 @@ fn unported_slice_a_commands_say_so() {
         "notice",
         "prev-copy",
         "queue-add",
-        "smoke",
         "usage",
     ] {
         for args in [&[sub][..], &[sub, "--sid", "0a1b2c3d", "--stdin"][..]] {

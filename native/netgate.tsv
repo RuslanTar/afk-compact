@@ -192,7 +192,7 @@ libc	src/plat/fs.rs	EDEADLOCK	Linux: a build-time check that the errno numbers g
 libc	src/plat/fs.rs	ENAMETOOLONG	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	ELOOP	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	EHWPOISON	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
-libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid); account_home's uid
+libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid); account_home's uid; smoke's claude-<uid> folder
 libc	src/plat/fs.rs	getpwuid_r	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
 libc	src/plat/fs.rs	passwd	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
 libc	src/plat/fs.rs	c_char	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
@@ -266,6 +266,8 @@ libc	tests/proc_run.rs	SIGKILL	a store process that outlives the signal: KILL to
 libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_exec)
 
 ## tests/corelib.rs (R1: src/corelib)
+
+## tests/cmd_smoke.rs (R1: src/corelib/cmd/smoke.rs)
 
 ## tests/rx.rs (step 8: rx and secrets)
 

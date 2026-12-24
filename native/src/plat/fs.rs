@@ -250,13 +250,19 @@ pub fn owned_by_me(p: &std::path::Path) -> bool {
         let Ok(m) = std::fs::symlink_metadata(p) else {
             return false;
         };
-        // SAFETY: getuid has no preconditions and cannot fail.
-        m.uid() == unsafe { libc::getuid() }
+        m.uid() == real_uid()
     }
     #[cfg(windows)]
     {
         win_owner_is_token_user(p).unwrap_or(false)
     }
+}
+
+/// Perl's `$<`.
+#[cfg(unix)]
+pub fn real_uid() -> u32 {
+    // SAFETY: getuid has no preconditions and cannot fail.
+    unsafe { libc::getuid() }
 }
 
 /// owned_by_me's Windows comparison: None when a call fails.
