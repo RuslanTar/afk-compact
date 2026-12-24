@@ -53,6 +53,22 @@ sub sleep_ms {
     if (_hires()) { Time::HiRes::sleep($ms / 1000) } else { select(undef, undef, undef, $ms / 1000) }
 }
 
+# poll(ms, step_ms, code) -> the first true value code returns, or undef once ms have passed by the
+# clock: a busy system stretches each sleep, and a count of sleeps made 300 ms 1.5 s. code runs
+# once more after the last sleep. Without Time::HiRes the clock counts whole seconds and may be up
+# to 1 s ahead, so it ends the wait only when ms have surely passed. The sleeps asked for are
+# counted too, so a clock set back does not make the wait longer.
+sub poll {
+    my ($ms, $step, $code) = @_;
+    my ($t0, $late) = (clock_ms(), $ms + (_hires() ? 0 : 1000));
+    for (my $slept = 0; ; $slept += $step) {
+        my $v = $code->();
+        return $v if $v;
+        return undef if $slept >= $ms || clock_ms() - $t0 >= $late;
+        sleep_ms($step);
+    }
+}
+
 sub _offset {
     my ($epoch) = @_;
     my $z = POSIX::strftime('%z', localtime($epoch));
@@ -652,13 +668,8 @@ sub run {
     if ($timed_out) {
         kill 'TERM', -$pid;
         kill 'TERM', $pid;
-        my $waited = 0;
-        while ($waited < 300) {
-            last if waitpid($pid, POSIX::WNOHANG()) > 0;
-            sleep_ms(20);
-            $waited += 20;
-        }
-        if ($waited >= 300) { kill 'KILL', -$pid; kill 'KILL', $pid; waitpid($pid, 0) }
+        my $gone = poll(300, 20, sub { waitpid($pid, POSIX::WNOHANG()) > 0 });
+        if (!$gone) { kill 'KILL', -$pid; kill 'KILL', $pid; waitpid($pid, 0) }
         return { exit => -1, out => $out, timed_out => 1, ms => clock_ms() - $t0, started => 1 };
     }
     waitpid($pid, 0);

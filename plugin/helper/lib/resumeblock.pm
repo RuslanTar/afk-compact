@@ -144,14 +144,8 @@ sub claim {
     }
     # The winner creates the file, then writes its channel: a loser that reads in
     # between sees it empty, so wait briefly for the content (up to ~0.5 s).
-    my $who;
-    for my $try (1 .. 50) {
-        my $raw = util::read_file($f) // '';
-        ($who) = $raw =~ /^(\S+)/;
-        last if defined $who;
-        util::sleep_ms(10);
-    }
-    return ('TAKEN', $who // 'unknown');
+    my $who = util::poll(500, 10, sub { (util::read_file($f) // '') =~ /^(\S+)/ ? [$1] : undef });
+    return ('TAKEN', $who ? $who->[0] : 'unknown');
 }
 
 # arm(sid_dir, sid) -> the armed nonce, or undef (AT-RP-04).
