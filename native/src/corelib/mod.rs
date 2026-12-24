@@ -9,6 +9,7 @@ pub mod settings;
 #[rustfmt::skip]
 pub mod settings_table;
 pub mod testcall;
+pub mod userre;
 pub mod util;
 
 /// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs).

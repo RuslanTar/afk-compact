@@ -164,6 +164,21 @@ libc	src/proc/run.rs	AT_FDCWD	the kernel's search or run check
 libc	src/proc/run.rs	X_OK	the kernel's search or run check
 libc	src/proc/run.rs	AT_EACCESS	the kernel's search or run check, with the effective ids
 
+## src/corelib/userre.rs
+libc	src/corelib/userre.rs	pthread_self	the worker thread names its own CPU clock
+libc	src/corelib/userre.rs	pthread_getcpuclockid	Linux: a pattern thread's CPU clock (userre's timeout or load)
+libc	src/corelib/userre.rs	clockid_t	Linux: that clock
+libc	src/corelib/userre.rs	clock_gettime	Linux: a pattern thread's CPU time, read by the helper
+libc	src/corelib/userre.rs	timespec	Linux: clock_gettime's answer
+libc	src/corelib/userre.rs	pthread_mach_thread_np	macOS: a pattern thread's port for thread_info
+libc	src/corelib/userre.rs	mach_port_t	macOS: that port
+libc	src/corelib/userre.rs	thread_info	macOS: a pattern thread's CPU time, read by the helper
+libc	src/corelib/userre.rs	thread_basic_info	macOS: thread_info's answer
+libc	src/corelib/userre.rs	time_value_t	macOS: the times in it
+libc	src/corelib/userre.rs	THREAD_BASIC_INFO	macOS: that answer's name
+libc	src/corelib/userre.rs	THREAD_BASIC_INFO_COUNT	macOS: its size
+libc	src/corelib/userre.rs	thread_flavor_t	macOS: the type of its name
+
 ## src/rx.rs
 
 ## src/secrets.rs
