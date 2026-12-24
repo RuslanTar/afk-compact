@@ -15,7 +15,7 @@ use crate::corelib::{bucket, nonce, queue, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use crate::proc::run;
-use crate::{sha, timefmt};
+use crate::{secrets, sha, timefmt};
 use std::ffi::OsString;
 use std::io::Read;
 
@@ -403,7 +403,10 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
         Err(rule) => return Ok(End::naming("invalid", rule)),
     };
     if let Some(rule) = clean(rc, &mut d)? {
-        return Ok(End::naming("secret", &rule));
+        return Ok(End {
+            what: Some(secrets::name_of(&rule)),
+            ..End::of("secret")
+        });
     }
     // the caps hold for the draft the program receives
     if let Err(rule) = d.caps() {
@@ -476,7 +479,7 @@ fn clean(rc: &mut RunCtx, d: &mut Draft) -> Result<Option<String>, Stop> {
     for t in d.texts() {
         let hits = rc.scan(&text(t))?;
         let first = hits.into_iter().find(|h| h.class == "HARD");
-        hard = hard.or(first.map(|h| h.rule));
+        hard = hard.or(first.map(|h| h.id));
     }
     if hard.is_some() {
         return Ok(hard);

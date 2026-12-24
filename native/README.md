@@ -350,6 +350,10 @@ For the commands built on these functions:
   A rule that can match nothing at the text's end (`a*`, `$`, `\b` after a word) is such a rule:
   Perl's loop over the matches never leaves that place, so Perl stops it at its limit on every such
   text. The answer, its row and its marker are copied (`userre::Fail::Endless`), the wait is not.
+- **A damaged spec's secret rules** (`secrets::rules_from_spec`): a rule holds whatever its `id` is, and
+  the id is written as it came. Two differences from Perl: a HARD rule with no `id` (or null) holds too,
+  named `no-id`, where Perl leaves it out and lets the text pass; where an id that is a list or an object
+  is printed as text it is `ARRAY(0x0)` or `HASH(0x0)`, where Perl prints an address.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native

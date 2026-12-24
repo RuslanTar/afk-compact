@@ -391,11 +391,12 @@ pub fn complete(
         return refused("command missing");
     };
     let sha = sha::hex256(&cmd.b);
+    // each rule once, by its id's text; a list or an object is like no other
     let mut hard: Vec<Val> = Vec::new();
-    for h in rc.scan(&cmd)?.iter().filter(|h| h.class == "HARD") {
-        let id = Val::Str(util::text(h.rule.as_bytes()));
-        if !hard.contains(&id) {
-            hard.push(id);
+    let mut seen = HashSet::new();
+    for h in rc.scan(&cmd)?.into_iter().filter(|h| h.class == "HARD") {
+        if util::scalar(&h.id).is_none_or(|t| seen.insert(t.key_form().into_owned())) {
+            hard.push(h.id);
         }
     }
     let cwd = rooted(j, "cwd");

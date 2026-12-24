@@ -28,8 +28,10 @@
 //!   of 65,535 header lines: on a long unterminated block the engines would run out of
 //!   fancy-regex's fixed stack (about 1 MB of text).
 //!
-//! Not as in Perl: a rule whose `re` or `id` is a list or an object is left out (Perl
-//! stringifies the reference, `ARRAY(0x...)`, and compiles that), and a pattern Perl takes and
+//! An `id` of any form is kept as it came and names the rule ([`name_of`]). Not as in Perl: a
+//! HARD rule with no `id` holds too, as `no-id` (Perl leaves it out, as it does a WARN one); a
+//! list or an object is named without its address; a rule whose `re` is one is left out (Perl
+//! stringifies the reference, `ARRAY(0x...)`, and compiles that); and a pattern Perl takes and
 //! rx.rs does not ([`RxErr::Unsupported`]) is an error of [`rules_from_spec`], never a rule less:
 //! the text would pass unchecked. A match error panics in
 //! [`scan`], [`redact`] and [`denied_base`], which the exit routine turns into exit 70 (exit 0
@@ -42,7 +44,8 @@
 //! `denied_name`'s path forms (the path and its real target, secrets.pm `_forms`) need
 //! util::real_path (the plat step) and are the caller's: [`denied_base`] takes one basename.
 
-use crate::jsonc::{Num, PStr, Val};
+use crate::corelib::util;
+use crate::jsonc::{self, Num, PStr, Val};
 use crate::rx::{Flags, Hay, Rx, RxErr};
 use crate::testkit::{Builtin, Ctx, Tv};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -55,7 +58,8 @@ pub struct Rules {
 }
 
 struct Rule {
-    id: String,
+    /// As the spec has it.
+    id: Val,
     class: String,
     rx: Rx,
     min_entropy: Option<f64>,
@@ -65,6 +69,17 @@ struct Rule {
     trail: bool,
     /// The shipped `pem` rule: matched by [`pem_at`], not the engines.
     pem: bool,
+}
+
+impl Rule {
+    fn hit(&self, count: usize) -> Hit {
+        Hit {
+            rule: lossy(&name_of(&self.id)),
+            id: self.id.clone(),
+            class: self.class.clone(),
+            count,
+        }
+    }
 }
 
 /// The shipped spec's `pem` rule (plugin/assets/handoff-spec.json), byte for byte. Its header
@@ -184,9 +199,12 @@ fn pem_line(b: &[u8], q: usize) -> Option<usize> {
 }
 
 /// One scan hit: `{rule, class, count}` (no values).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Hit {
+    /// The rule's name as text.
     pub rule: String,
+    /// The rule's id as the spec has it, whatever its form.
+    pub id: Val,
     pub class: String,
     pub count: usize,
 }
@@ -204,8 +222,17 @@ fn scalar(v: &Val) -> Option<PStr> {
     }
 }
 
+/// A rule's id as text; a list or an object without the address Perl prints.
+pub fn name_of(id: &Val) -> PStr {
+    match id {
+        Val::Arr(_) => PStr::ascii("ARRAY(0x0)"),
+        Val::Obj(_) | Val::Map(_) => PStr::ascii("HASH(0x0)"),
+        id => util::scalar(id).unwrap_or_else(|| PStr::ascii("")),
+    }
+}
+
 /// A float as a string: Rust's shortest form. Perl writes `%.15g`; the two differ past 15
-/// digits and in exponent form, which no spec rule's `re`, `id` or `class` is.
+/// digits and in exponent form, which no spec rule's `re` or `class` is.
 fn perl_nv(f: f64) -> String {
     format!("{f}")
 }
@@ -288,20 +315,24 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
         if !matches!(r, Val::Map(_) | Val::Obj(_)) {
             continue;
         }
-        let (Some(src), Some(id)) = (r.get("re").and_then(scalar), r.get("id").and_then(scalar))
-        else {
-            continue;
-        };
-        let Some(rx) = compile(&src)? else {
+        let Some(src) = r.get("re").and_then(scalar) else {
             continue;
         };
         let class = match r.get("class").and_then(scalar) {
             Some(c) => uc(&c),
             None => "WARN".into(),
         };
+        let id = match r.get("id") {
+            None | Some(Val::Null) if class == "HARD" => jsonc::s("no-id"),
+            None | Some(Val::Null) => continue,
+            Some(id) => id.clone(),
+        };
+        let Some(rx) = compile(&src)? else {
+            continue;
+        };
         let trail = trail_rx().is_match(&Hay::new(&src)).unwrap_or(false);
         rules.push(Rule {
-            id: lossy(&id),
+            id,
             class,
             rx,
             min_entropy: r.get("min_entropy").and_then(numeric),
@@ -635,7 +666,7 @@ fn matches_with(r: &Rule, text: &PStr, hay: &Hay, skip_paths: bool) -> Vec<(usiz
         let g = match found {
             Ok(Some(g)) => g,
             Ok(None) => break,
-            Err(e) => panic!("secret rule {}: {}", r.id, e.message()),
+            Err(e) => panic!("secret rule {}: {}", lossy(&name_of(&r.id)), e.message()),
         };
         let Some((ms, me)) = g[0] else { break };
         if ms == me {
@@ -701,6 +732,7 @@ pub struct UserHits {
 fn stopped_hit(class: &str) -> Hit {
     Hit {
         rule: TIMEOUT_RULE.into(),
+        id: jsonc::s(TIMEOUT_RULE),
         class: class.into(),
         count: 1,
     }
@@ -709,6 +741,7 @@ fn stopped_hit(class: &str) -> Hit {
 fn user_hit(u: &UserHits) -> Option<Hit> {
     (u.count > 0).then(|| Hit {
         rule: lossy(&u.id),
+        id: Val::Str(u.id.clone()),
         class: u.class.into(),
         count: u.count,
     })
@@ -732,11 +765,7 @@ pub fn scan_with(rules: &Rules, text: &PStr, user: &UserSpans) -> Vec<Hit> {
         .iter()
         .filter_map(|r| {
             let n = matches(r, text, &hay).len();
-            (n > 0).then(|| Hit {
-                rule: r.id.clone(),
-                class: r.class.clone(),
-                count: n,
-            })
+            (n > 0).then(|| r.hit(n))
         })
         .chain(own)
         .chain(user.stopped.map(stopped_hit))
@@ -766,7 +795,7 @@ pub fn redact_with(
     let mut labels = vec![PStr::ascii(TIMEOUT_RULE)];
     let mut spans: Vec<(usize, usize, usize)> = Vec::new();
     for r in &rules.rules {
-        labels.push(PStr::bytes(r.id.as_bytes()));
+        labels.push(name_of(&r.id));
         let rank = labels.len() - 1;
         if let Some(only) = only
             && !only.contains(&r.class.as_str())
@@ -777,11 +806,7 @@ pub fn redact_with(
         if s.is_empty() {
             continue;
         }
-        hits.push(Hit {
-            rule: r.id.clone(),
-            class: r.class.clone(),
-            count: s.len(),
-        });
+        hits.push(r.hit(s.len()));
         spans.extend(s.into_iter().map(|(a, b)| (a, b, rank)));
     }
     for u in &user.rules {
@@ -825,7 +850,7 @@ pub fn redact_with(
     }
     parts.push(piece(text, at, text.b.len()));
     let parts: Vec<&PStr> = parts.iter().collect();
-    (crate::corelib::util::cat(&parts), hits)
+    (util::cat(&parts), hits)
 }
 
 // ---- __test secret_corpus, bd2_pins
@@ -1002,12 +1027,23 @@ mod tests {
             s("not a hash"),
             obj(vec![("id", s("c")), ("re", s("y"))]),
         ]);
-        let ids: Vec<(&str, &str)> = r
-            .rules
-            .iter()
-            .map(|x| (x.id.as_str(), x.class.as_str()))
-            .collect();
-        assert_eq!(ids, vec![("a", "HARD"), ("c", "WARN")]);
+        let ids = |r: &Rules| -> Vec<(Val, String)> {
+            let l = r.rules.iter();
+            l.map(|x| (x.id.clone(), x.class.clone())).collect()
+        };
+        let want = [("a", "HARD"), ("c", "WARN")].map(|(i, c)| (s(i), c.to_string()));
+        assert_eq!(ids(&r), want);
+        // an id of any form, and a HARD rule without one
+        let l = Val::Arr(vec![]);
+        let r = rules(vec![
+            obj(vec![("id", l.clone()), ("re", s("x"))]),
+            obj(vec![("id", Val::Null), ("re", s("x"))]),
+            obj(vec![("class", s("Hard")), ("re", s("x"))]),
+        ]);
+        let want = [(l, "WARN"), (s("no-id"), "HARD")].map(|(i, c)| (i, c.to_string()));
+        assert_eq!(ids(&r), want);
+        let (t, _) = redact(&r, &PStr::ascii("a x"), Some(&["WARN"]));
+        assert_eq!(t.b, b"a [redacted:ARRAY(0x0)]");
         // the {rules: [...]} form
         let doc = map(vec![(
             "secret_rules",
