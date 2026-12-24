@@ -205,6 +205,7 @@
 //! Os and owner_record are this step's additions.
 
 use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::fs::Died;
 use crate::plat::{OsKind, fs};
 use crate::proc::ident;
 use crate::testkit::{Builtin, Ctx, Tv};
@@ -225,7 +226,7 @@ pub struct Owner {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LockErr {
     Timeout,
-    Open(String),
+    Open(Died),
 }
 
 /// What the OS lock answered.
@@ -628,8 +629,7 @@ fn with_rules<T>(
     f: impl FnOnce() -> T,
 ) -> Result<T, LockErr> {
     fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
-    let mut fh = open_rw(path)
-        .map_err(|e| LockErr::Open(format!("lock open {}: {}", lossy(path), fs::os_reason(&e))))?;
+    let mut fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
     let wait = i64::try_from(wait_ms).unwrap_or(i64::MAX);
     let t0 = timefmt::clock_ms();
     let over = || timefmt::clock_ms().saturating_sub(t0) > wait;
@@ -675,13 +675,13 @@ fn with_rules<T>(
 }
 
 /// util::_write_all: syswrite until the whole buffer is written.
-fn write_all(f: &mut File, data: &[u8]) -> Result<(), String> {
+fn write_all(f: &mut File, data: &[u8]) -> Result<(), Died> {
     let mut off = 0;
     while off < data.len() {
         match f.write(&data[off..]) {
-            Ok(0) => return Err("write: wrote nothing".into()),
+            Ok(0) => return Err("write: wrote nothing".to_string().into()),
             Ok(n) => off += n,
-            Err(e) => return Err(format!("write: {}", fs::os_reason(&e))),
+            Err(e) => return Err(format!("write: {}", fs::os_reason(&e)).into()),
         }
     }
     Ok(())
@@ -689,7 +689,7 @@ fn write_all(f: &mut File, data: &[u8]) -> Result<(), String> {
 
 /// util::append: one O_APPEND write of the whole buffer under the OS lock where the system
 /// has it (W-LOCK-2; module text).
-pub fn append(path: &[u8], data: &[u8]) -> Result<(), String> {
+pub fn append(path: &[u8], data: &[u8]) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut o = OpenOptions::new();
     sys::append_opts(&mut o);
@@ -697,19 +697,19 @@ pub fn append(path: &[u8], data: &[u8]) -> Result<(), String> {
     sys::opts(&mut o, 0o600);
     let mut f = o
         .open(fs::path(path))
-        .map_err(|e| format!("open {}: {}", lossy(path), fs::os_reason(&e)))?;
+        .map_err(|e| Died::at("open", path, &e))?;
     let locked = os_lock(&f, true) == Os::Locked;
     let w = write_all(&mut f, data);
     if locked {
         os_unlock(&f);
     }
     w?;
-    sys::close(f).map_err(|e| format!("close {}: {}", lossy(path), fs::os_reason(&e)))
+    sys::close(f).map_err(|e| Died::at("close", path, &e))
 }
 
 /// util::write_excl: an exclusive create; Ok(false) when the file already exists (module
 /// text).
-pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, String> {
+pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, Died> {
     write_excl_then(path, data, mode, || {})
 }
 
@@ -721,7 +721,7 @@ fn write_excl_then(
     data: &[u8],
     mode: u32,
     between: impl FnOnce(),
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     write_excl_with(path, data, mode, between, sys::set_mode)
 }
 
@@ -732,7 +732,7 @@ fn write_excl_with(
     mode: u32,
     between: impl FnOnce(),
     set: impl Fn(&File, u32) -> std::io::Result<()>,
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     let link = |a: &std::path::Path, b: &std::path::Path| std::fs::hard_link(a, b);
     write_excl_via(path, data, mode, between, set, Some(link))
 }
@@ -748,12 +748,12 @@ fn write_excl_via(
     between: impl FnOnce(),
     set: impl Fn(&File, u32) -> std::io::Result<()>,
     link: Option<impl FnOnce(&std::path::Path, &std::path::Path) -> std::io::Result<()>>,
-) -> Result<bool, String> {
+) -> Result<bool, Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let dst = fs::path(path);
     let mut between = Some(between);
-    let chmod_err = |e: std::io::Error| format!("chmod {}: {}", lossy(path), fs::os_reason(&e));
-    let close_err = |e: std::io::Error| format!("close {}: {}", lossy(path), fs::os_reason(&e));
+    let chmod_err = |e: std::io::Error| Died::at("chmod", path, &e);
+    let close_err = |e: std::io::Error| Died::at("close", path, &e);
     let staged = link.and_then(|l| sys::stage(path).map(|s| (l, s)));
     if let Some((link, (own, mut f, pin))) = staged {
         // the whole file under this call's own name first: data, mode, closed
@@ -778,7 +778,8 @@ fn write_excl_via(
                 "create {}: {} is no longer the file this call made",
                 lossy(path),
                 own.display()
-            ));
+            )
+            .into());
         }
         let linked = link(&own, &dst);
         // a link that reports an error but took (NFS's lost reply) still made the claim
@@ -791,7 +792,8 @@ fn write_excl_via(
                     "create {}: the file linked to the path is not the one this call made ({} was replaced)",
                     lossy(path),
                     own.display()
-                ));
+                )
+                .into());
             }
             Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
             // no hard link here: the file is made at the path, below
@@ -805,7 +807,7 @@ fn write_excl_via(
     let mut f = match o.open(&dst) {
         Ok(f) => f,
         Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(false),
-        Err(e) => return Err(format!("create {}: {}", lossy(path), fs::os_reason(&e))),
+        Err(e) => return Err(Died::at("create", path, &e)),
     };
     write_all(&mut f, data)?;
     if let Some(b) = between.take() {
@@ -1300,7 +1302,7 @@ fn op_with(l: &Line, owner: &Owner) -> Result<Tv, String> {
     );
     let Inside { after, record, seq } = match r {
         Err(LockErr::Timeout) => return Err("lock-timeout".into()),
-        Err(LockErr::Open(e)) => return Err(e),
+        Err(LockErr::Open(e)) => return Err(e.into()),
         Ok(inner) => inner?,
     };
     let mut out = vec![

@@ -420,6 +420,13 @@ impl From<String> for Stop {
     }
 }
 
+/// A die text of the file helpers: its bytes, as Perl prints them.
+impl From<crate::plat::fs::Died> for Stop {
+    fn from(e: crate::plat::fs::Died) -> Stop {
+        Stop::Die(PStr::bytes(&e.0))
+    }
+}
+
 /// `RunCtx::init` refuses such a pattern before anything runs, so this is an internal error.
 impl From<crate::corelib::settings_rules::Unsupported> for Stop {
     fn from(_: crate::corelib::settings_rules::Unsupported) -> Stop {

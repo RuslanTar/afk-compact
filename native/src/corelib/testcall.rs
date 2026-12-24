@@ -21,6 +21,7 @@ use super::spec::Spec;
 use super::util;
 use crate::args::{AVal, Parsed};
 use crate::jsonc::{PStr, Val};
+use crate::plat::fs::Died;
 use crate::rx::{Hay, Rx};
 use crate::testkit::{Ctx, Tv};
 use std::sync::Arc;
@@ -239,7 +240,7 @@ pub fn call(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
     };
     Ok(Tv::Obj(vec![match answer {
         Ok(v) => ("v".to_string(), v),
-        Err(e) => ("err".to_string(), ascii(&e)),
+        Err(e) => ("err".to_string(), bytes(&e.0)),
     }]))
 }
 
@@ -248,7 +249,7 @@ fn unknown(a: &Args) -> String {
 }
 
 /// Outer Err: the line is wrong; inner: the Perl die text.
-fn util_call(a: &Args) -> Result<Result<Tv, String>, String> {
+fn util_call(a: &Args) -> Result<Result<Tv, Died>, String> {
     let text = |i: usize| Ok::<PStr, String>(util::text(a.at(i)?));
     Ok(match a.name {
         "text" => Ok(string(&text(0)?)),

@@ -346,12 +346,46 @@ fn win_owner_is_token_user(p: &std::path::Path) -> Option<bool> {
     Some(unsafe { EqualSid(owner, user) } != 0)
 }
 
+/// A die text of the file helpers, without its newline: bytes, as the path in it need not be UTF-8
+/// and Perl prints it as it is. As a String it is lossy.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Died(pub Vec<u8>);
+
+impl Died {
+    /// `<what> <path>: <reason>`.
+    pub fn at(what: &str, path: &[u8], e: &std::io::Error) -> Died {
+        Died([what.as_bytes(), b" ", path, b": ", os_reason(e).as_bytes()].concat())
+    }
+
+    pub fn starts_with(&self, text: &str) -> bool {
+        self.0.starts_with(text.as_bytes())
+    }
+}
+
+impl std::fmt::Display for Died {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&String::from_utf8_lossy(&self.0))
+    }
+}
+
+impl From<String> for Died {
+    fn from(text: String) -> Died {
+        Died(text.into_bytes())
+    }
+}
+
+impl From<Died> for String {
+    fn from(e: Died) -> String {
+        e.to_string()
+    }
+}
+
 /// util::mkdir_p: the folder and its missing parents, each made with mode 0700 (unix), walked
 /// as Perl walks them (parent first, by `dirname`). Err `mkdir <dir>: <reason>` for the first
 /// component that could not be made, as Perl dies: `<reason>` is the OS's error text alone
 /// (Perl's `$!`), without Rust's ` (os error N)`; it is what the look for a folder after the
 /// failed mkdir met (no such file, when the parent takes no new entry), else mkdir's own.
-pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
+pub fn mkdir_p(dir: &[u8]) -> Result<(), Died> {
     if path(dir).is_dir() {
         return Ok(());
     }
@@ -377,11 +411,7 @@ pub fn mkdir_p(dir: &[u8]) -> Result<(), String> {
                 Ok(_) => e,
                 Err(gone) => gone,
             };
-            Err(format!(
-                "mkdir {}: {}",
-                String::from_utf8_lossy(dir),
-                os_reason(&e)
-            ))
+            Err(Died::at("mkdir", dir, &e))
         }
     }
 }
@@ -899,7 +929,10 @@ mod tests {
         // without max.
         let file_as_dir = f.join("z");
         let err = mkdir_p(file_as_dir.to_str().unwrap().as_bytes()).unwrap_err();
-        assert_eq!(err, format!("mkdir {}: File exists", f.display()));
+        assert_eq!(
+            err.to_string(),
+            format!("mkdir {}: File exists", f.display())
+        );
         assert_eq!(read_file(deep_b, None), None);
         assert_eq!(read_file(deep_b, Some(10)), None);
         std::fs::remove_dir_all(&base).unwrap();
@@ -946,7 +979,7 @@ mod tests {
         std::fs::write(base.join("x/file"), b"").unwrap();
         let mut ours: Vec<String> = cases
             .iter()
-            .map(|d| mkdir_p(d.as_bytes()).err().unwrap_or_default())
+            .map(|d| mkdir_p(d.as_bytes()).err().unwrap_or_default().to_string())
             .collect();
         for m in [None, Some(10)] {
             ours.push(match read_file(cases[3].as_bytes(), m) {

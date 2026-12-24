@@ -6,6 +6,7 @@
 
 use super::ctx::Ctx;
 use crate::jsonc::{self, Num, PStr, Val};
+use crate::plat::fs::Died;
 use crate::timefmt;
 
 /// log.pm's $MAX: a row's bytes, its newline included.
@@ -87,12 +88,12 @@ pub fn line(mut bytes: Vec<u8>) -> Result<Vec<u8>, String> {
 }
 
 /// log::append of a row.
-pub fn append(path: &[u8], row: &Val) -> Result<(), String> {
+pub fn append(path: &[u8], row: &Val) -> Result<(), Died> {
     append_line(path, jsonc::encode_bytes(row))
 }
 
 /// log::append of a line that is encoded already (UTF-8 bytes).
-pub fn append_line(path: &[u8], bytes: Vec<u8>) -> Result<(), String> {
+pub fn append_line(path: &[u8], bytes: Vec<u8>) -> Result<(), Died> {
     let mut l = line(bytes)?;
     l.push(b'\n');
     crate::lock::append(path, &l)

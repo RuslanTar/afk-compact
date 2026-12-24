@@ -12,6 +12,7 @@
 //! `STORE_TEST_OS`, `STORE_TEST_CYGDRIVE` and `STORE_TEST_NO_CYGWIN` are not read.
 
 use crate::jsonc::{PStr, Val};
+use crate::plat::fs::Died;
 use crate::plat::{self, OsKind, fs};
 use std::io::Write;
 
@@ -283,8 +284,7 @@ pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
 /// util::write_atomic: the whole file by a temp name beside it (`<path>.tmp-<pid>-<4 hex>`) and a
 /// rename. Err: util.pm's die texts without the newline. The temp file goes on a failed write and
 /// on a signal too (exit.rs's clean-ups), where Perl leaves it.
-pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), String> {
-    let lossy = |p: &[u8]| String::from_utf8_lossy(p).into_owned();
+pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut tmp = path.to_vec();
     tmp.extend_from_slice(
@@ -298,18 +298,15 @@ pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), String> {
         use std::os::unix::fs::OpenOptionsExt;
         o.mode(mode);
     }
-    let mut f = o
-        .open(&tp)
-        .map_err(|e| format!("create {}: {}", lossy(&tmp), fs::os_reason(&e)))?;
+    let mut f = o.open(&tp).map_err(|e| Died::at("create", &tmp, &e))?;
     let token = crate::exit::register(crate::exit::Cleanup::RemoveFile(tp.clone()));
     let done = f
         .write_all(data)
-        .map_err(|e| format!("write: {}", fs::os_reason(&e)))
+        .map_err(|e| Died::from(format!("write: {}", fs::os_reason(&e))))
         .and_then(|()| {
             drop(f);
             set_mode(&tp, mode);
-            std::fs::rename(&tp, fs::path(path))
-                .map_err(|e| format!("rename {}: {}", lossy(path), fs::os_reason(&e)))
+            std::fs::rename(&tp, fs::path(path)).map_err(|e| Died::at("rename", path, &e))
         });
     if done.is_err() {
         let _ = std::fs::remove_file(&tp);

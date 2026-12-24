@@ -13,13 +13,13 @@ use super::userre::UserRe;
 use super::util;
 use crate::args::{self, Stop};
 use crate::jsonc::{self, PStr, Val};
-use crate::plat::fs;
+use crate::plat::fs::{self, Died};
 use crate::secrets::Hit;
 use crate::testkit::Tv;
 use std::sync::Arc;
 
 /// Outer Err: the line is wrong; None: no name of this file; inner Err: the Perl die text.
-pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, String>>, String> {
+pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
     Ok(Some(match a.name {
         "log_row" => Ok(string(&jsonc::encode(&log_row(a, 0)?))),
         "log_append" => log::append(a.at(0)?, &log_row(a, 1)?).map(|()| flag(true)),
@@ -84,7 +84,7 @@ fn args_main(a: &Args) -> Result<Tv, String> {
 }
 
 /// args::init_sid of a sid (or none) and flags; the plugin is STORE_PLUGIN_ROOT's.
-fn init_sid(a: &Args) -> Result<Result<Tv, String>, String> {
+fn init_sid(a: &Args) -> Result<Result<Tv, Died>, String> {
     let mut opt = a.flags(1)?;
     if let Some(sid) = a.opt(0) {
         let v = args::AVal::Str(sid.to_vec());
@@ -93,7 +93,7 @@ fn init_sid(a: &Args) -> Result<Result<Tv, String>, String> {
     Ok(match args::init_sid("claim", &opt, None) {
         Ok(rc) => Ok(sid_tv(&rc)),
         Err(Stop::Perl) => Ok(ascii("perl")),
-        Err(Stop::Die(e)) => Err(String::from_utf8_lossy(&e.b).into_owned()),
+        Err(Stop::Die(e)) => Err(Died(e.b)),
     })
 }
 
