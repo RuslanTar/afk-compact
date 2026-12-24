@@ -372,6 +372,18 @@ rc::cc_version (rc::note_dispatch, hooks too).
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
   child process, and no time limit that a busy machine can pass.
 
+**`smoke`** (`corelib::cmd::smoke`, compared with cmd/smoke.pl by `tests/cmd_smoke.rs`):
+
+- A shipped baseline (assets/canary-baseline.json) that Perl warns about or dies on (no
+  `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
+  only Perl takes is a call that belongs to Perl, like a user's pattern above: found before a child
+  starts or anything is written. With no perl it is refused, never passed.
+- Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
+  has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
+- Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is
+  read (util::real_path), so it can name another file than the one checked; `--version` runs with
+  `--skip-cli` too; the version a binary prints is written to the row as it is.
+
 ## Decisions taken in the skeleton (R0b step 1)
 
 - **Panic strategy** (left open at first): `panic = "abort"` in release, as the

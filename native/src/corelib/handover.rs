@@ -2,9 +2,10 @@
 //! process's place.
 //!
 //! When: the settings hold a pattern that Perl may take and this helper does not support
-//! (rc.rs `NeedsPerl`). `RunCtx::init` finds that before stdin is read and before anything is
-//! written or printed, so the second run is the whole call: the same arguments byte for byte, the
-//! same environment, folder and stdin, and its exit code is the call's.
+//! (rc.rs `NeedsPerl`), or `smoke` a baseline of that kind (cmd/smoke.rs). `RunCtx::init` finds that
+//! before stdin is read and before anything is written or printed, as smoke does, so the second run
+//! is the whole call: the same arguments byte for byte, the same environment, folder and stdin, and
+//! its exit code is the call's.
 //!
 //! No loop: STORE_HELPER=perl never routes to this helper (src/launcher.tmpl), and a call that has
 //! it already is refused here. Without a perl the launcher answers `REFUSED: helper-runtime`, exit

@@ -274,7 +274,7 @@ fn mask(err: &str) -> String {
 
 #[test]
 fn a_pass_clears_smoke_due_as_perl_does() {
-    let w = World::new("pass");
+    let w = World::new("pass \u{e9}");
     let base = w.whole("bin/2.1.999");
     let mut args = words(&base);
     let pass = [
@@ -1041,7 +1041,7 @@ fn the_bundled_declarations_are_found_as_perl_finds_them() {
 
 #[test]
 fn where_the_rows_go_matches_perl() {
-    let w = World::new("rows");
+    let w = World::new("rows \u{e9}");
     let (bin, types) = (w.at("bin/2.1.999"), w.at("types.d.ts"));
     let tail: [&[u8]; 5] = [b"--claude", &bin, b"--types", &types, b"--skip-cli"];
     let with =
@@ -1090,7 +1090,7 @@ fn where_the_rows_go_matches_perl() {
         &["logs/smoke.classic.jsonl"],
     );
     w.put("home/.claude/settings.json", b"{}");
-    // no folder may hold logs: the answer alone
+    // a refused folder: the default root's; that one refused too: the answer alone
     let st = Command::new("git")
         .args(["init", "-q"])
         .arg(w.0.join("wt"))
@@ -1098,7 +1098,13 @@ fn where_the_rows_go_matches_perl() {
     assert!(st.unwrap().success());
     let (root, log) = (w.at("wt/h"), w.at("wt/l"));
     let args = with(&[b"--root", &root, b"--log-dir", &log]);
-    let t = w.check(&words(&args), &["exit Some(0)", "SMOKE PASS 2.1.999\n"]);
+    let args = words(&args);
+    let needs = ["exit Some(0)", "SMOKE PASS 2.1.999\n"];
+    let t = w.check_with(&args, &[], &empty_home, &needs);
+    assert!(t.contains("/.watch/smoke.classic.jsonl 600"), "{t}");
+    let state = OsString::from_vec(w.at("wt/state"));
+    let env = [("XDG_STATE_HOME", state.as_os_str())];
+    let t = w.check_with(&args, &env, &empty_home, &needs);
     assert!(!t.contains("smoke_pass"), "{t}");
     // a watch folder that cannot be written: no row; with a due mark to clear, an error
     let args = with(&[b"--root", &r]);
