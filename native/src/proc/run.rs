@@ -333,20 +333,8 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     };
 
     let exit = if timed_out {
-        group.term(&mut child);
-        let termed = Instant::now();
-        let mut reaped = false;
-        while termed.elapsed() < Duration::from_millis(REAP_WAIT_MS) {
-            if matches!(child.try_wait(), Ok(Some(_))) {
-                reaped = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(REAP_STEP_MS));
-        }
-        if !reaped {
-            group.kill(&mut child);
-            let _ = child.wait();
-        }
+        let begun = Instant::now();
+        stop(&group, &mut child, || begun.elapsed(), std::thread::sleep);
         -1
     } else {
         match child.wait() {
@@ -373,6 +361,27 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         ms: ms(t0),
         started: timed_out || exit != 127,
     }
+}
+
+/// A timed-out child's end: TERM to its group, then KILL to the group unless the child is found
+/// ended within `REAP_WAIT_MS`. Once that time is over the child is not asked for again, on
+/// purpose: a leader that ended in the last sleep says nothing of a descendant that ignores TERM,
+/// and only the KILL ends that one.
+fn stop(
+    group: &sys::Group,
+    child: &mut Kid,
+    elapsed: impl Fn() -> Duration,
+    sleep: impl Fn(Duration),
+) {
+    group.term(child);
+    while elapsed() < Duration::from_millis(REAP_WAIT_MS) {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        sleep(Duration::from_millis(REAP_STEP_MS));
+    }
+    group.kill(child);
+    let _ = child.wait();
 }
 
 /// PF-1 (tests/contract/cli.json port_fixes): every git child the native helper runs
@@ -2687,6 +2696,88 @@ mod tests {
     // run() itself is tested through the binary (tests/proc_run.rs): it takes a
     // `exit::child_wait()`, and exit.rs's own test of the catch list runs in this process.
     use super::*;
+
+    /// The leader ends after the TERM, in the last sleep before the time is over, so it is not
+    /// reaped yet; its descendant ignores TERM. Both helpers then KILL the group. The leader ends
+    /// only when the test's sleep says so (`go`), so no timing decides.
+    #[cfg(unix)]
+    #[test]
+    fn a_descendant_that_ignores_term_does_not_outlive_its_leader() {
+        use std::os::unix::process::CommandExt;
+        const LEADER: &str = "cd \"$1\" || exit 1\n\
+            (trap '' TERM; : > deaf; exec sleep 60) &\n\
+            trap 'while [ ! -e go ]; do sleep 0.02; done; : > done; exit 0' TERM\n\
+            while [ ! -e deaf ]; do sleep 0.02; done\n\
+            echo $$ > id.new; mv id.new ready\n\
+            while :; do sleep 0.05; done\n";
+        // util::run with a clock that passes the timeout once the leader is ready, and the leader's
+        // end in the last of its 15 sleeps
+        const PERL: &str = r#"require 'util.pm'; no warnings; my $d = $ARGV[0]; my $n = 0;
+            *util::clock_ms = sub { -e "$d/ready" ? 1000 : 0 };
+            *util::sleep_ms = sub {
+                return if ++$n != 15;
+                open(my $f, '>', "$d/go"); close $f;
+                select(undef, undef, undef, 0.02) until -e "$d/done";
+                select(undef, undef, undef, 0.2);
+            };
+            my $r = util::run(['sh', "$d/leader", $d], timeout_ms => 100);
+            print "$r->{exit} $r->{timed_out} $n";"#;
+        let wait_for = |p: &Path| {
+            let t0 = Instant::now();
+            while !p.exists() {
+                assert!(t0.elapsed() < Duration::from_secs(60), "no {}", p.display());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        for native in [true, false] {
+            let t = Tmp::new("deaf");
+            let d = &t.0;
+            std::fs::write(d.join("leader"), LEADER).unwrap();
+            if native {
+                let mut c = Command::new("sh");
+                c.arg(d.join("leader")).arg(d).process_group(0);
+                let mut child = Kid::Std(c.spawn().unwrap());
+                let group = sys::Group::start(&child).unwrap();
+                wait_for(&d.join("ready"));
+                let clock = std::cell::Cell::new(0);
+                stop(
+                    &group,
+                    &mut child,
+                    || Duration::from_millis(clock.get()),
+                    |_| {
+                        std::fs::write(d.join("go"), b"").unwrap();
+                        wait_for(&d.join("done"));
+                        std::thread::sleep(Duration::from_millis(200));
+                        clock.set(REAP_WAIT_MS);
+                    },
+                );
+            } else {
+                let o = Command::new("perl")
+                    .arg("-I")
+                    .arg(crate::testkit::repo_dir().join("plugin/helper/lib"))
+                    .args(["-e", PERL])
+                    .arg(d)
+                    .output()
+                    .unwrap();
+                assert_eq!(String::from_utf8_lossy(&o.stdout), "-1 1 15", "{o:?}");
+            }
+            let id = std::fs::read_to_string(d.join("ready")).unwrap();
+            let id: libc::pid_t = id.trim().parse().unwrap();
+            assert!(id > 1);
+            // SAFETY: signal 0 only checks that the group has a process.
+            let left = || unsafe { libc::kill(-id, 0) } == 0;
+            let t0 = Instant::now();
+            while left() && t0.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let outlived = left();
+            if outlived {
+                // SAFETY: KILL to the group this test started, which still has a process.
+                unsafe { libc::kill(-id, libc::SIGKILL) };
+            }
+            assert!(!outlived, "native {native}: group {id}");
+        }
+    }
 
     #[cfg(unix)]
     #[test]
