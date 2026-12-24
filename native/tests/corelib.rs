@@ -196,11 +196,12 @@ my %F = (
         return [$ok, [tree(rc::watch() // '')]];
     },
     once => sub { my ($n) = run_ctx(\@_); $n = util::text($n); return [rc::once($n), rc::once($n)] },
-    pin_of => sub { my ($s) = run_ctx(\@_); return bucket::_pin_of($s) },
+    pin_of => sub { my ($s) = run_ctx(\@_); my $b = bucket::_pin_of($s); return defined $b ? "$b" : undef },
     bucket => sub {
         my ($cwd, $topic) = run_ctx(\@_);
         my $b = bucket::resolve(rc::sid(), $cwd, defined $topic ? util::text($topic) : undef);
-        return { map { $_ => $b->{$_} } qw(path rel source repo) };
+        # a pin's number is a text here: it is only ever joined and printed
+        return { map { $_ => "$b->{$_}" } qw(path rel source repo) };
     },
     scan => sub { my ($t) = run_ctx(\@_); return [hits(secrets::scan(util::text($t))), [tree(rc::watch() // '')]] },
     redact => sub { my ($t, $only) = run_ctx(\@_); my ($r, $h) = secrets::redact(util::text($t), [split /,/, $only // '']); return [$r, hits($h)] },
