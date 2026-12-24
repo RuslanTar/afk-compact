@@ -372,6 +372,34 @@ rc::cc_version (rc::note_dispatch, hooks too).
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
   child process, and no time limit that a busy machine can pass.
 
+## `log` and `usage` (R1)
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `cmd/log.pl` | all | `corelib::cmd::log` |
+| `cmd/usage.pl` | all | `corelib::cmd::usage` |
+| `lib/jobrec.pm` | jobs_path:51, pending_path:52, owner:56, caller_ok:77, cwd_slug:90, path_from_result_text:93, path_from_layout:104, output_path:112, _bool_true:140, read_rows:142, _match_pending:155, complete:173 | `corelib::jobrec` ($OUTPUT_PATH_SOURCE is its shipped value, `result-text`); still Perl's: add_pending, unmatched, on_stop, record_of |
+| `lib/cachestate.pm` | base:59, sid_ok:74, file:76, _num:83, _t:85, _safe:90, _put:107, read_state:126, _update:138, note_rows:153, _same_gap:161, _apply:163 | `corelib::cachestate`; still Perl's: on_start, on_end, the shim, stale, the reader and its renderer |
+| `lib/usagerec.pm` | all but from_statusline:202 | `corelib::usagerec` |
+| `lib/sessions.pm` | dir:20, by_pid:21 | `corelib::sessions` |
+
+- **`log` reads stdin last.** The arguments, the settings (and with them the hand-over to Perl) and, for
+  `--stream jobs`, the caller check come first. A batch is checked whole, then written in one
+  `lock::append`; job rows are appended one by one, as in Perl.
+- **`usage` has no run context**: no settings, no row, no hand-over. As main.pl loads no settings.pm for
+  it, a settings flag (`--root`) is a usage error there and here. A usage error is one stderr line and
+  exit 0; an argument that ends with a newline (PF-2) is one too, where the other commands exit 64.
+- **Numbers held as text.** A number text in a damaged cache state that Perl compares is written back
+  as a number (`Val::NumStr`), so it is here.
+
+Tests: `tests/cmd_log.rs` runs whole calls through both helpers' main on a test stage and compares
+stdout, stderr, the exit code and every file left with its mode; also Perl and native batches at the
+same time in one file.
+
+Accepted differences: Perl's own warnings (`isn't numeric`, `uninitialized`) on damaged files are not on
+stderr; on Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its
+output path is never confirmed and such a job asks before a relaunch.
+
 ## Decisions taken in the skeleton (R0b step 1)
 
 - **Panic strategy** (left open at first): `panic = "abort"` in release, as the
