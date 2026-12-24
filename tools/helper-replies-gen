@@ -9,7 +9,8 @@ Usage:
                                       the calls of its slice A (tools/lib/scenarios.py) and Perl the
                                       rest: the committed replies are Perl's, so a pass is no
                                       difference between the two. Fails when a slice call did not run
-                                      natively, by the launcher's own note
+                                      natively: by the launcher's own note, and main.pl's trace of
+                                      a call the native helper handed to Perl
 
 Runs a test-stage copy of the built launcher plugin/scripts/<name>-store (run tools/build first; the copy
 holds the test-mode marker of helper/lib/testgate.pm, which plugin/ never holds) through the calls the
@@ -319,7 +320,7 @@ def record(native=None, ran=None):
         if native is not None:
             stage_native(stage, native)
             env["STORE_NATIVE_SUBS"] = " ".join(slice_a())
-        note = os.path.join(tmp, "note")
+        note, perl_ran = os.path.join(tmp, "note"), os.path.join(tmp, "perl-ran")
         launcher = os.path.join(stage, LAUNCHER_DIR, name + "-store")
         start = hostrun.tool_argv(launcher)
         work = os.path.join(tmp, "work")
@@ -340,6 +341,7 @@ def record(native=None, ran=None):
             cmd, argv_file = start_argv(start + argv, os.path.join(tmp, "argv"))
             if native is not None:
                 env["STORE_RECORD_NOTE"] = spelling.helper(note)
+                env["STORE_TEST_PERL_INC_OUT"] = spelling.helper(perl_ran)
             try:
                 r = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=60,
                                    input=data, stdin=None if stdin else subprocess.DEVNULL)
@@ -352,6 +354,9 @@ def record(native=None, ran=None):
                     with open(note, encoding="utf-8") as f:
                         said = f.read().strip()
                     os.remove(note)
+                if os.path.exists(perl_ran):
+                    said = said.replace("helper=native", "handed to Perl by helper=native")
+                    os.remove(perl_ran)
                 ran.append((label or "(set-up)", argv[0], said))
             if label is None:   # a set-up call, not recorded
                 continue

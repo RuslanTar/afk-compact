@@ -112,6 +112,35 @@ class Modes(unittest.TestCase):
         self.assertIn("--mode mixed: `ident` did not run natively (helper=perl reason=platform)", out)
         self.assertRegex(out, r"(?m)^# mode mixed ran no call natively: failed$")
 
+    def test_a_hand_over_to_perl_fails(self):
+        """The native helper hands the call to Perl (native/src/corelib/handover.rs), which answers as
+        expected: the launcher's note still says native, and the case fails all the same."""
+        hand = os.path.join(self.d, "hand-over")
+        with open(hand, "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\nSTORE_HELPER=perl\nexport STORE_HELPER\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
+        os.chmod(hand, 0o755)
+        self.case("a", PERL_IDENT)
+        for mode in ("mixed", "native"):
+            with self.subTest(mode):
+                code, out = self.run_pl("--mode", mode, "--native-bin", hand)
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^#   --mode {}: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$".format(mode))
+                self.assertRegex(out, r"(?m)^# mode {}: 0 helper calls ran natively, 1 in Perl$".format(mode))
+
+    def test_the_routing_cases(self):
+        """A case that names the routing switches itself passes in Perl and mixed mode as without a mode."""
+        core = os.path.join(REPO, "tests", "helper", "cases", "core")
+        for name in ("NF-01-no-binary", "NF-01-platform"):
+            shutil.copytree(os.path.join(core, name), os.path.join(self.cases, name))
+        self.case("z", PERL_IDENT)
+        for args, ident in ((["--mode", "perl"], PERL_IDENT), (["--mode", "mixed", "--native-bin", STUB], STUB_IDENT)):
+            with self.subTest(args[1]):
+                shutil.rmtree(os.path.join(self.cases, "z"))
+                self.case("z", ident)
+                code, out = self.run_pl(*args)
+                self.assertEqual(code, 0, out)
+                self.assertRegex(out, r"(?m)^# passed 3, failed 0, ")
+
     def test_no_native_call_fails(self):
         self.case("a", PERL_STATUS)
         code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
@@ -126,6 +155,8 @@ class Modes(unittest.TestCase):
                            (["--mode", "perl", "--native-bin", STUB], "--mode perl runs no native helper"),
                            (["--mode", "mixed", "--native-bin", STUB, "--native-subs", " "], "needs a subcommand"),
                            (["--mode", "mixed", "--native-bin", RUN + ".none"], "is no program"),
+                           (["--mode", "mixed", "--native-bin", STUB, "--record", os.path.join(self.d, "rec")], "drop --record"),
+                           (["--mode", "native", "--native-bin", STUB, "--record", os.path.join(self.d, "rec")], "drop --record"),
                            (["--helper", "perl", "--native-bin", STUB], "--native-bin is no use with --helper perl")):
             code, out = self.run_pl(*args)
             self.assertEqual(code, 2, out)
@@ -138,6 +169,14 @@ class Modes(unittest.TestCase):
         code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
+
+    @unittest.skipUnless(os.environ.get("STORE_NATIVE_BIN"), "no STORE_NATIVE_BIN (a build of native/)")
+    def test_a_real_hand_over(self):
+        """A ticket_pattern only Perl takes: the real helper hands `ident` over, and it counts as Perl's."""
+        self.case("a", dict(PERL_IDENT, options={"ticket_pattern": "x\\K[A-Z]+"}))
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^#   --mode mixed: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$")
 
 
 if __name__ == "__main__":
