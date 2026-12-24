@@ -533,7 +533,7 @@ def settings_rs(doc):
     flag = {True: "true", False: "false"}
     out = [ts_header("plugin/helper/lib/settings.pm").replace("// ", "//! ", 1),
            "\nuse super::settings::{Class, Key, Kind, Rule, Source};\n",
-           "\n/// settings.pm's @KEYS, in its order.\npub const KEYS: &[Key] = &[\n"]
+           "\n/// settings.pm's @KEYS, in its order.\npub static KEYS: &[Key] = &[\n"]
     for k in doc["keys"]:
         if k["type"] not in kinds or k["class"] not in classes:
             die("{}: {} has type {!r}, class {!r}".format(SETTINGS_RS, k["key"], k["type"], k["class"]))

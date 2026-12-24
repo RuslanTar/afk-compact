@@ -3,7 +3,7 @@
 use super::settings::{Class, Key, Kind, Rule, Source};
 
 /// settings.pm's @KEYS, in its order.
-pub const KEYS: &[Key] = &[
+pub static KEYS: &[Key] = &[
     Key {
         name: "handoff_root",
         kind: Kind::Dir,
