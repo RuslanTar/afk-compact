@@ -11,7 +11,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native]
   workflow_dispatch:
+    inputs:
+      only:
+        description: "all: every job; native: the native helper's job alone"
+        type: choice
+        options: [all, native]
+        default: all
 
 permissions:
   contents: read
@@ -28,6 +35,7 @@ env:
 
 jobs:
   generated:
+    if: inputs.only != 'native'
     name: generated files are current (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -51,6 +59,7 @@ jobs:
         run: tools/assemble --check
 
   gates:
+    if: inputs.only != 'native'
     name: text gates
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -97,6 +106,7 @@ jobs:
           done
 
   plugin:
+    if: inputs.only != 'native'
     name: validate and unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -119,10 +129,45 @@ jobs:
       - name: Unit tests (the hooks module under Claude Code's own module rules)
         run: claude plugin test plugin
 
+  # The native helper (native/): tools/check native, the one command for a native step: the text
+  # gates over native/, cargo fmt, clippy for the host and the five other shipped targets (both
+  # Windows ones among them), cargo test --locked, the no-network gate, the release build's
+  # test-stage gate and the vectors. The toolchain is the one native/rust-toolchain.toml pins.
+  native:
+    name: native helper (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        # the text gates need a folder name and an account name found nowhere in the text (job gates)
+        working-directory: ci-parent-${{ github.run_id }}/afk-compact
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-parent-${{ github.run_id }}/afk-compact
+      - name: Install the pinned toolchain (outside the checkout)
+        run: sh tools/install-rust-toolchain
+      - name: tools/check native
+        env:
+          LOGNAME: ci-account-${{ github.run_id }}
+          USER: ci-account-${{ github.run_id }}
+          # as in the job gates: without the secret the names gate gets a list that matches nothing
+          GATE_NAMES: ${{ secrets.GATE_NAMES }}
+        run: |
+          names="$RUNNER_TEMP/names.txt"
+          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
+          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
+          tools/check native --names "$names"
+
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
   # Shard 1 also runs the watcher and launcher cases.
   helper:
+    if: inputs.only != 'native'
     name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -149,7 +194,7 @@ jobs:
   # Manual only: it pulls images, which the suite itself never does.
   launcher-docker:
     name: launcher cases in Docker
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.only != 'native'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

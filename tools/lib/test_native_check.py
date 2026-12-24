@@ -103,6 +103,21 @@ class NativeGate(unittest.TestCase):
         shipped = {t[1] for t in NB.TARGETS}
         self.assertEqual(set(CHK.NATIVE_CLIPPY_TARGETS[1:]) | {"aarch64-apple-darwin"}, shipped)
 
+    def test_one_pinned_toolchain(self):
+        """native/rust-toolchain.toml, tools/install-rust-toolchain and tools/rust-env name one
+        Rust version, and the install the toml's targets and components"""
+        def text(*parts):
+            with open(os.path.join(REPO, *parts), encoding="utf-8") as f:
+                return f.read()
+
+        toml, inst = text("native", "rust-toolchain.toml"), text("tools", "install-rust-toolchain")
+        channel = re.search(r'(?m)^channel = "([^"]+)"$', toml).group(1)
+        for src in (inst, text("tools", "rust-env")):
+            self.assertEqual(re.search(r"(?m)^RUST_VERSION=(.*)$", src).group(1), channel)
+        for key in ("targets", "components"):
+            want = re.findall(r'"([^"]+)"', re.search(r"(?ms)^" + key + r" = \[(.*?)\]", toml).group(1))
+            self.assertEqual(re.search(r'(?m)^' + key.upper() + r'="([^"]*)"$', inst).group(1).split(), want)
+
     def test_ported_files_are_testcmd_ported(self):
         p = ported()
         self.assertEqual(len(p), len(set(p)))
