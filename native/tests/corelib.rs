@@ -1301,7 +1301,7 @@ fn resolve_matches_perl_for_every_key_and_source() {
         let cfg = match run % 4 {
             0 | 1 => None,
             2 => Some(t.0.join("other")),
-            _ => Some(home.join("../home/.claude")),
+            _ => Some(home.join(".claude/../.claude")),
         };
         let root = if run % 7 == 6 { &shipped } else { &marked };
         let file = join(
