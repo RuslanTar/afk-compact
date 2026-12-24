@@ -19,7 +19,7 @@ use crate::testkit::Tv;
 use std::sync::Arc;
 
 /// Outer Err: the line is wrong; None: no name of this file; inner Err: the Perl die text.
-pub fn call(a: &Args) -> Result<Option<Result<Tv, String>>, String> {
+pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, String>>, String> {
     Ok(Some(match a.name {
         "log_row" => Ok(string(&jsonc::encode(&log_row(a, 0)?))),
         "log_append" => log::append(a.at(0)?, &log_row(a, 1)?).map(|()| flag(true)),

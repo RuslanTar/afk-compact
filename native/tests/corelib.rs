@@ -2891,7 +2891,7 @@ fn mains_errors_and_init_sid_match_perl() {
         "init_sid",
         vec![None, Some(flag[0].to_vec()), Some(flag[1].to_vec())],
     ));
-    calls.push(call("read", &[&join(&w, b".watch/s1.classic.jsonl")]));
+    calls.push(call("read", &[&join(&t.0, b"w/.watch/s1.classic.jsonl")]));
     let root = plugin(&t.0.join("p"), true);
     let root = OsString::from_vec(root);
     let home = t.0.join("home").into_os_string();
