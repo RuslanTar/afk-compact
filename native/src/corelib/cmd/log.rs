@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn only_the_mods_stamp_form_is_read() {
-        let s = |t| stamp(t).map(|(a, b, c)| [a, b, c].join("|"));
+        let s = |t: &str| stamp(t).map(|(a, b, c)| [a, b, c].join("|"));
         let at = "2026-10-21T14:05:12";
         assert_eq!(s(&format!("{at}Z")).unwrap(), format!("{at}||Z"));
         assert_eq!(
