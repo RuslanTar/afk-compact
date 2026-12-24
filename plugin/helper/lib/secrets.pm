@@ -34,7 +34,14 @@ sub _matches {
         _check_deadline() unless ++$n % 256;
         my ($s, $e) = ($-[0], $+[0]);
         last if $e == $s && !defined pos($text);
-        if ($e == $s) { pos($text) = $e + 1; next }
+        # Nothing matched: go on one character further. At the end of the text there is none, and
+        # perl finds the same empty match there again and again (`a*`, `$`): only a user's rule can
+        # do that, and its run is stopped as the time limit would stop it, without the wait.
+        if ($e == $s) {
+            die $userre::ENDLESS if $e >= length $text;
+            pos($text) = $e + 1;
+            next;
+        }
         # Only the value: not the boundary characters a lead or trail group matched; the
         # trailing one is left for the next match, so two values one comma apart both hit.
         $s = $+[1] if $r->{lead} && defined $+[1];

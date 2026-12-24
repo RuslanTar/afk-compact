@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Fixed
 
 - A lock file that cannot be read now counts as held; it counted as free.
+- A rule in `secret_extra_rules` that can match nothing, such as `a*`, no longer makes each check wait for its time limit. It still counts as a hit on the whole text, as before.
 - A command that runs past its time limit and ignores the first stop signal is now ended 0.3 seconds later on a busy machine too; that wait could grow to 1.5 seconds.
 
 ## [0.1.24] - 2026-12-23

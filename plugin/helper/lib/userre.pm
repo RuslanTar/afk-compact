@@ -46,6 +46,11 @@ package userre;
 # nothing forks; a call that runs some costs one fork (a few milliseconds), and the same call
 # again is answered from memory (an answer of more than $MEMO_VALUES_MAX numbers is not kept).
 #
+# A job that finds it would never end (secrets.pm: a rule that matches nothing at the end of the
+# text) dies with $ENDLESS. That run ends at once as if it had gone on to its limit, or to the end
+# of the budget where that comes first: the same why, row and marker, and the same time taken from
+# the budget, so what the later patterns get, and with it what is withheld, does not change.
+#
 # Without Time::HiRes (Debian's perl-base) the clock counts the time select waited (Linux says
 # how much of the timeout is left) and the child's CPU time after it said it was ready, and
 # never reads more than really passed, so no pattern is stopped before its limit.
@@ -57,6 +62,7 @@ use utf8;
 use testgate;    # the one gate for STORE_TEST_* (lib/testgate.pm)
 use POSIX ();
 
+our $ENDLESS = "userre: this pattern would run without end\n";    # what a job dies with to say so
 our $LIMIT_S = 1;      # one pattern on one call
 our $BUDGET_S = 3;     # this process's time in pattern children, all of it; then they take the safe side unrun
 our $START_S = 1;      # a child not ready by then (a busy machine) is stopped as `load`
@@ -258,7 +264,8 @@ sub _detach {
 # the free part of the start, mid => 1 when a pattern was stopped while it matched, cpu => its CPU
 # seconds then}: entries from..to in one child; no entry matches past `limit` and the cost does
 # not pass `cap`. The child says `R` when it is ready and `D <index>` when a pattern has matched,
-# then sends its numbers: the limit counts the matching only.
+# then sends its numbers: the limit counts the matching only. `E <index>` instead: the job said
+# $ENDLESS, and the answer is that of a run that used all its time.
 sub _child {
     my ($entries, $from, $to, $job, $until, $limit, $cap) = @_;
     # The null device by name, as File::Spec->devnull gives it ('nul' for a native Windows perl,
@@ -280,7 +287,11 @@ sub _child {
             _write_all($w, 'R ' . $cpu->() . "\n") or POSIX::_exit(1);
             for my $k ($from .. $to) {
                 _arm($limit + 0.5);
-                my @v = $job->($entries->[$k]);
+                my @v;
+                if (!eval { @v = $job->($entries->[$k]); 1 }) {
+                    _write_all($w, "E $k\n") if $@ eq $ENDLESS;
+                    POSIX::_exit(1);
+                }
                 _write_all($w, "D $k\n") or POSIX::_exit(1);
                 # the answer may be long: the helper stops it at the budget, the kernel past it
                 _arm($cap + 1);
@@ -297,13 +308,17 @@ sub _child {
     local $SIG{HUP} = sub { kill 'KILL', $pid; POSIX::_exit(128 + 1) };
     local $SIG{INT} = sub { kill 'KILL', $pid; POSIX::_exit(128 + 2) };
     my @t0 = times;
-    my (%got, $why, $eof, $ended, $since, $ready, $sent, $t_last, $end, $what);
+    my (%got, $why, $eof, $ended, $since, $ready, $sent, $t_last, $end, $what, $endless);
     my ($buf, $scan, $rin, $cpu_at, $cpu_r) = ('', 0, '', 0, 0);
     vec($rin, fileno($r), 1) = 1;
-    while (1) {
+    # when the child is stopped if it says nothing more, and why
+    my $due = sub {
         ($end, $what) = !defined $since ? ($START_S, 'load') : $sent ? (9**9**9, 'budget') : ($since + $limit, 'timeout');
         my $bend = $cap + (defined $ready ? $free->($ready) : $FREE_S);
         ($end, $what) = ($bend, 'budget') if $bend < $end;
+    };
+    READ: while (1) {
+        $due->();
         my $left = $end - $sw->{el}->();
         if ($left <= 0) { $why = $what; last }
         my ($n) = $sw->{wait}->($rin, $left);
@@ -319,6 +334,7 @@ sub _child {
             $scan = 0;
             my ($k, $c) = splice(@v, 0, 2);
             if ($k eq 'D') { $sent = 1; next }
+            if ($k eq 'E') { $due->(); ($endless, $why) = (1, $what); last READ }
             $cpu_at = $c // 0;
             $cpu_r = $cpu_at if $k eq 'R';
             $sw->{floor}->(($cpu_at - $cpu_r) / 1000);
@@ -344,7 +360,9 @@ sub _child {
     my @t1 = times;
     my $cpu_all = ($t1[2] + $t1[3]) - ($t0[2] + $t0[3]);
     # without Time::HiRes, a stopped child: at least the CPU it used after it was ready
-    if (!$done && !_hires()) { $sw->{floor}->($cpu_all - $cpu_r / 1000); $el = $sw->{el}->() }
+    if (!$done && !$endless && !_hires()) { $sw->{floor}->($cpu_all - $cpu_r / 1000); $el = $sw->{el}->() }
+    # an endless pattern used its whole time (and the moment in which a stop is noticed)
+    $el = $end + 0.001 if $endless;
     my $res = { got => \%got, ended => $ended ? 1 : 0, cost => $el - $free->(defined $ready ? $ready : $el) };
     return $res if $ended;
     my ($miss) = grep { !$got{$_} } $from .. $to;
@@ -356,7 +374,7 @@ sub _child {
     $why //= $what if $eof && ($status & 127) == 14 && defined $end && $el >= $end;
     # the child's own alarm (the helper's clock read short of the limit): a timeout
     $why //= ($eof && ($status & 127) == 14) ? 'timeout' : 'error';
-    my $cpu = $cpu_all - $cpu_at / 1000;
+    my $cpu = $endless ? $limit : $cpu_all - $cpu_at / 1000;
     $why = 'load' if $why eq 'timeout' && $cpu < $limit * $CPU_SHARE;
     return { %$res, miss => $miss, why => $why, mid => (defined $since && !$sent) ? 1 : 0, cpu => $cpu };
 }
