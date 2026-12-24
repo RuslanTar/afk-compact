@@ -105,9 +105,8 @@ class Modes(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("STORE_NATIVE_BIN"), "no STORE_NATIVE_BIN (a build of native/)")
     def test_a_real_build(self):
-        """The real helper through the launcher: it says it does not port ident yet, Perl answers status."""
-        self.case("a", {"argv": ["ident"] + SID, "expect": {"exit": 70, "stdout_empty": True, "stderr_has": ["^ident: not yet ported$"]}},
-                  PERL_STATUS)
+        """The real helper through the launcher: it answers ident, Perl answers status."""
+        self.case("a", PERL_IDENT, PERL_STATUS)
         code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")

@@ -165,7 +165,7 @@ fn under(dir: &Path, rel: &[u8]) -> PathBuf {
     dir.join(OsStr::from_bytes(rel))
 }
 
-/// The case's folder made anew: `home`, `cwd` (where the call runs) and its files.
+/// The case's folder made anew: `acct` (HOME), `cwd` (where the call runs) and its files.
 fn lay(stage: &Stage, dir: &Path, c: &Case) {
     // a folder a case closed is opened for the removal
     let _ = Command::new("chmod")
@@ -173,7 +173,7 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
         .arg(dir)
         .output();
     let _ = std::fs::remove_dir_all(dir);
-    std::fs::create_dir_all(dir.join("home")).unwrap();
+    std::fs::create_dir_all(dir.join("acct")).unwrap();
     std::fs::create_dir(dir.join("cwd")).unwrap();
     if !c.options.is_empty() {
         let kv: Vec<String> = c
@@ -186,9 +186,9 @@ fn lay(stage: &Stage, dir: &Path, c: &Case) {
             stage.brand,
             kv.join(",")
         );
-        std::fs::create_dir(dir.join("home/.claude")).unwrap();
+        std::fs::create_dir(dir.join("acct/.claude")).unwrap();
         std::fs::write(
-            dir.join("home/.claude/settings.json"),
+            dir.join("acct/.claude/settings.json"),
             filled(json.as_bytes(), dir),
         )
         .unwrap();
@@ -289,7 +289,7 @@ fn command(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Command {
     )
     .env_clear()
     .env("PATH", "/usr/bin:/bin")
-    .env("HOME", dir.join("home"))
+    .env("HOME", dir.join("acct"))
     .env("TZ", "Europe/Berlin")
     .env("STORE_TEST_MODE", "1")
     .env("STORE_TEST_NOW", NOW)
@@ -643,7 +643,7 @@ const NONCE: &str = "0a1b2c3d";
 /// A call with no log folder: `--root` and the default root are both under a `.planning` folder.
 fn refused(c: Case) -> Case {
     c.args(&["--root", "@D/x/.planning/w"])
-        .env("HOME", "@D/x/.planning/home")
+        .env("HOME", "@D/x/.planning/acct")
 }
 
 fn claimed(want: &str) -> Case {
@@ -905,9 +905,9 @@ fn dispatch_matches_perl() {
         refused(dispatched("3 REFUSED: root-in-planning\n", &[])),
         dispatched("0 ok\n", &["--root", "@D/x/.planning/w"]),
         dispatched("0 ok\n", &["--root", "relative"]),
-        dispatched("3 REFUSED: ", &["--root", "relative"]).env("HOME", "@D/x/.planning/home"),
+        dispatched("3 REFUSED: ", &["--root", "relative"]).env("HOME", "@D/x/.planning/acct"),
         dispatched("3 REFUSED: root-in-git\n", &["--root", "@D/g/w"])
-            .env("HOME", "@D/g/home")
+            .env("HOME", "@D/g/acct")
             .file("g/.git/HEAD", "ref: refs/heads/main\n")
             .file("g/.git/objects/", "")
             .file("g/.git/refs/", ""),
@@ -1395,8 +1395,8 @@ fn prev_copy_matches_perl() {
             .file(format!("{c}/{one}"), front("a: b")),
         // the home folder as ~, and a root that is not ASCII
         prev(&format!("0 ~/h/r/t/compact/{one}\n"))
-            .args(&["--root", "@D/home/h"])
-            .file(format!("home/h/r/t/compact/{one}"), front("a: b")),
+            .args(&["--root", "@D/acct/h"])
+            .file(format!("acct/h/r/t/compact/{one}"), front("a: b")),
         prev(&format!("0 @D/caf\u{e9}/r\u{e9}/t/compact/{one}\n"))
             .args(&["--root", "@D/caf\u{e9}"])
             .file(format!("caf\u{e9}/r\u{e9}/t/compact/{one}"), front("a: b")),
@@ -1406,7 +1406,7 @@ fn prev_copy_matches_perl() {
             &["prev-copy", "--sid", SID],
         )
         .file(
-            format!("home/.claude/handoffs/r/t/compact/{one}"),
+            format!("acct/.claude/handoffs/r/t/compact/{one}"),
             front("a: b"),
         ),
         // links and files that cannot be read
