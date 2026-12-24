@@ -41,6 +41,11 @@ scripts/native/MANIFEST is rendered from src/native/MANIFEST when that file exis
 refused with a CR or with no final LF, and, while `windows_routed` is set, without a usable line
 for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1).
 
+The native helper's settings table (helper port): native/src/corelib/settings_table.rs, the keys,
+types, defaults, export classes, read rules and sections of plugin/helper/lib/settings.pm, read by running
+tools/lib/settings-table.pl, so building and --check need a perl. An --out copy leaves it out: it
+holds the plugin, not the crate.
+
 Build-time rules: strip
 `[ \\t]*<!--.*?-->` (multi-line) and fill `{{plugin}}`. The docs, the landing page and the
 manifests also take `{{repo}}` (the GitHub owner/name) and `{{cc_min}}` (the oldest Claude Code
@@ -70,6 +75,7 @@ sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import checkout  # noqa: E402  (the one "git checkout of its own" test)
+import hostrun  # noqa: E402  (Git for Windows' folder, for its perl)
 STATE = "tools/build.state"
 COMMENT = re.compile(r"[ \t]*<!--.*?-->", re.S)
 SPEC_BLOCK = re.compile(r"^```json spec-literals[ \t]*\n(.*?)\n```[ \t]*$", re.S | re.M)
@@ -102,6 +108,19 @@ RECORDER_END = "STORE_RECORDER"
 TEST_BEGIN = "# @test-build-begin"
 TEST_END = "# @test-build-end"
 SHIPPED_NEVER = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "perl -x", RECORDER_END, "{{recorder}}")
+# The native helper's settings table, made from the Perl helper's settings.pm (settings_table()).
+SETTINGS_LIB = "plugin/helper/lib"
+SETTINGS_DUMP = "tools/lib/settings-table.pl"
+SETTINGS_RS = "native/src/corelib/settings_table.rs"
+# Where a key's value may come from, by its rule, the first source that has one first; for a
+# `tighten` key every source counts and the strictest value wins. The order is code in
+# settings.pm's resolve(), not a table: tools/lib/test_settings_table.py holds this one to it.
+SETTINGS_SOURCES = {
+    "open": ("Flag", "Env", "Settings", "Default"),
+    "file_only": ("Settings", "Default"),
+    "no_flag": ("Settings", "Default"),
+    "tighten": ("Settings", "Flag", "Env", "Default"),
+}
 # Places only GEN tools write (OWNERS.tsv). Every file found there must be a
 # tools/build output or one of OTHER_GEN (a path, or a pattern in OTHER_GEN_PATTERNS), else
 # --check reports it stale: it would ship. A pattern's owner reports its own stale files: since
@@ -479,6 +498,78 @@ def ts_header(src):
     return "// GEN by tools/build from {}. Do not edit; edit the source and run tools/build.\n".format(src)
 
 
+def settings_table(lib=None):
+    """settings.pm's tables as tools/lib/settings-table.pl prints them ({keys, sections, flag_alias,
+    values}), read from the folder lib (default this tree's). The perl gets no HOME and none of the
+    caller's PERL* or CLAUDE_* names; it loads the module and calls none of its functions."""
+    git = hostrun.git_dir() if hostrun.windows() else None
+    perl = os.path.join(git, "usr", "bin", "perl.exe") if git else shutil.which("perl") or "/usr/bin/perl"
+    argv = [perl, os.path.join(REPO, SETTINGS_DUMP), lib or os.path.join(REPO, SETTINGS_LIB)]
+    env = hostrun.child_env({"PATH": os.environ.get("PATH", ""), "LC_ALL": "C", "PERL_BADLANG": "0"})
+    try:
+        r = subprocess.run(argv, capture_output=True, env=env)
+    except OSError as e:
+        die("{} needs a perl: {}".format(SETTINGS_RS, e))
+    if r.returncode != 0:
+        die("{}: {}".format(SETTINGS_DUMP, r.stderr.decode("utf-8", "replace").strip() or "exit {}".format(r.returncode)))
+    return json.loads(r.stdout.decode("utf-8"))
+
+
+def rs_str(s):
+    """A Rust string literal of s, which must be printable ASCII (every value of the table is)."""
+    if not isinstance(s, str) or not re.match(r"\A[ -~]*\Z", s):
+        die("{}: {!r} is not printable ASCII text".format(SETTINGS_RS, s))
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def rs_strs(items):
+    return "&[" + ", ".join(rs_str(x) for x in items) + "]"
+
+
+def settings_rs(doc):
+    """SETTINGS_RS's text from settings_table()'s answer (its types: native/src/corelib/settings.rs)."""
+    kinds = {"dir": "Dir", "file": "File", "num": "Num", "bool": "Bool", "str": "Str"}
+    classes = {"num": "Num", "bool": "Bool", "enum": "Enum", "path": "Path", "list": "List", "drop": "Drop"}
+    flag = {True: "true", False: "false"}
+    out = [ts_header("plugin/helper/lib/settings.pm").replace("// ", "//! ", 1),
+           "\nuse super::settings::{Class, Key, Kind, Rule, Source};\n",
+           "\n/// settings.pm's @KEYS, in its order.\npub const KEYS: &[Key] = &[\n"]
+    for k in doc["keys"]:
+        if k["type"] not in kinds or k["class"] not in classes:
+            die("{}: {} has type {!r}, class {!r}".format(SETTINGS_RS, k["key"], k["type"], k["class"]))
+        rule = {"open": "Rule::Open", "no_flag": "Rule::NoFlag",
+                "file_only": "Rule::FileOnly {{ safe: {} }}".format(rs_str(k["safe"] or "")),
+                "tighten": "Rule::Tighten {{ order: {} }}".format(rs_strs(k["tighten"]))}[k["rule"]]
+        if len(k["switch"]) not in (0, 2):
+            die("{}: {} has {} switch words, want 2".format(SETTINGS_RS, k["key"], len(k["switch"])))
+        out.append("    Key {\n" + "".join("        {}: {},\n".format(*f) for f in (
+            ("name", rs_str(k["key"])), ("kind", "Kind::" + kinds[k["type"]]), ("fallback", rs_str(k["fallback"])),
+            ("class", "Class::" + classes[k["class"]]), ("rule", rule),
+            ("sources", "&[" + ", ".join("Source::" + s for s in SETTINGS_SOURCES[k["rule"]]) + "]"),
+            ("options", rs_strs(k["options"])),
+            ("switch", "Some(({}, {}))".format(*map(rs_str, k["switch"])) if k["switch"] else "None"),
+            ("section", "Some(({}, {}))".format(*map(rs_str, k["section"])) if k["section"] else "None"),
+            ("onoff", flag[k["onoff"]]), ("whole", flag[k["whole"]]), ("hidden", flag[k["hidden"]]))) + "    },\n")
+    out.append("];\n\n/// settings.pm's @SECTIONS: (id, title), in the settings flow's order.\n"
+               "pub const SECTIONS: &[(&str, &str)] = &[\n")
+    out += ["    ({}, {}),\n".format(rs_str(i), rs_str(title)) for i, title in doc["sections"]]
+    out.append("];\n\n/// settings.pm's %FLAG_ALIAS: a flag's short form (no `--`) and its key.\n"
+               "pub const FLAG_ALIAS: &[(&str, &str)] = &[\n")
+    out += ["    ({}, {}),\n".format(rs_str(f), rs_str(key)) for f, key in sorted(doc["flag_alias"].items())]
+    out.append("];\n\n")
+    for name, v in doc["values"].items():
+        if name == "prod_fallback":
+            out.append("/// (id, pattern) pairs.\npub const PROD_FALLBACK: &[(&str, &str)] = &[{}];\n".format(
+                ", ".join("({}, {})".format(*map(rs_str, row)) for row in v)))
+        elif isinstance(v, list):
+            out.append("pub const {}: &[&str] = {};\n".format(name.upper(), rs_strs(v)))
+        elif isinstance(v, int):
+            out.append("pub const {}: usize = {};\n".format(name.upper(), v))
+        else:
+            out.append("pub const {}: &str = {};\n".format(name.upper(), rs_str(v)))
+    return "".join(out)
+
+
 def rel_path(path, start=REPO):
     """path relative to start, spelled with `/` on every host: the GEN keys, OTHER_GEN and
     tools/build.state spell paths so, and Windows' relpath joins with `\\`."""
@@ -608,6 +699,8 @@ def plan(brand, test_build=False):
     # bin/ folder (a plugin's bin/ joins the Bash tool's PATH; the model must not start sessions).
     out["plugin/{}/{}-claude".format(LAUNCHER_DIR, name)] = (
         render_claude_launcher(read("src/claude-launcher.tmpl"), brand), EXEC)
+
+    out[SETTINGS_RS] = (settings_rs(settings_table()), PLAIN)
 
     if os.path.exists(os.path.join(REPO, "LICENSE")):
         out["plugin/LICENSE"] = (read("LICENSE"), PLAIN)
@@ -1031,6 +1124,7 @@ def main(argv):
             shutil.copy2(src, dst)
         if variant is not None:
             gen = apply_variant(gen, variant)
+        gen = {rel: v for rel, v in gen.items() if rel != SETTINGS_RS}    # the copy holds no crate
         for rel, (text, mode) in gen.items():
             write_file(root, rel, text, mode)
         print("built {} files for {} into {}{}".format(len(gen), brand["name"], root,

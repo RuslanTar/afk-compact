@@ -4,6 +4,10 @@
 //! Functions are ported, not whole Perl modules, so a file here may hold part of its Perl twin.
 
 pub mod cmd;
+pub mod settings;
+// GEN by tools/build, which does not run rustfmt
+#[rustfmt::skip]
+pub mod settings_table;
 
 /// This module's `__test` builtins (testcmd.rs); none yet.
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {

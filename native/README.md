@@ -59,7 +59,7 @@ subset).
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
 | `clippy.toml` | refuses `std::process::exit`, `std::process::abort` and `std::env::var`/`var_os`/`vars`/`vars_os` outside exit.rs and seams.rs; tools/native-netgate refuses a `clippy::disallowed_methods` (or `style`, `all`) lint attribute anywhere else but tests/ |
-| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported |
+| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows |
 | `src/skills/` `src/watch/` `src/watchexport/` | the later slices' modules; empty now. `watchexport/` is the report path the no-network gate follows |
 | `netgate.tsv` | the no-network gate's allow lists: crates, windows-sys features, and per file the libc names, extern symbols, macros and includes |
 

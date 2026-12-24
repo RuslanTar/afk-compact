@@ -29,6 +29,7 @@
     "docs/upgrading.md",
     "docs/usage-limits.md",
     "docs/usage.md",
+    "native/src/corelib/settings_table.rs",
     "plugin/.claude-plugin/plugin.json",
     "plugin/LICENSE",
     "plugin/NOTICE",
