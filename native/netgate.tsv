@@ -269,6 +269,8 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 
 ## tests/corelib.rs (R1: src/corelib)
 
+## tests/cmd_small.rs (R1: slice A's small commands)
+
 ## tests/cmd_smoke.rs (R1: src/corelib/cmd/smoke.rs)
 
 ## tests/rx.rs (step 8: rx and secrets)
@@ -286,6 +288,20 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 ## src/corelib/spec.rs
 
 ## src/corelib/git.rs
+
+## src/corelib/copies.rs
+
+## src/corelib/dispatch.rs
+
+## src/corelib/frontmatter.rs
+
+## src/corelib/handoff_turn.rs
+
+## src/corelib/nonce.rs
+
+## src/corelib/restart.rs
+
+## src/corelib/resumeblock.rs
 
 ## src/corelib/roots.rs
 
