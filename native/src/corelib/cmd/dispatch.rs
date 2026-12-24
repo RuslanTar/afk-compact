@@ -128,7 +128,7 @@ fn dispatch(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         cc_version_src: cc_version.filter(|v| !v.is_empty()).map(|_| "mod"),
         load_id: opt.value("load-id"),
         pid: claude.pid,
-        pid_lstart: claude.lstart.as_deref(),
+        pid_lstart: claude.lstart.as_ref(),
         handoff_ht,
         model: opt.value("model").filter(|m| dispatch::valid_model(m)),
     }

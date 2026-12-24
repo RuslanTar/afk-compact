@@ -462,6 +462,19 @@ fn sent(sid: &str, ago: i64, more: &str) -> String {
     )
 }
 
+/// `ident` whose session has a record of this process with that start time.
+fn recorded(lstart: &str) -> Case {
+    let me = std::process::id();
+    call("0 {\"pid\":", "ident")
+        .env("STORE_TEST_CLAUDE_PID", "")
+        .env("CLAUDE_PID", me.to_string())
+        .env("STORE_TEST_PPID", me.to_string())
+        .file(
+            format!("{WATCH}/{SID}/classic-alive.json"),
+            format!("{{\"pid\":{me},\"pid_lstart\":{lstart}}}"),
+        )
+}
+
 #[test]
 fn ident_matches_perl() {
     let stage = Stage::new("ident");
@@ -487,6 +500,13 @@ fn ident_matches_perl() {
             .env("CLAUDE_CODE_EXECPATH", "/x/versions/2.1.333")
             .file(format!("{WATCH}/{SID}/classic-alive.json"), "{}"),
         ident().env("CLAUDE_CODE_EXECPATH", "/x/claude"),
+        // a recorded start time keeps its kind: a number, bytes, characters (then the whole line is
+        // characters, the watch folder's bytes among them)
+        recorded("17").arg("--log-dir").arg("@D/caf\u{e9}"),
+        recorded("\"17\""),
+        recorded("\"Mi M\u{e4}r 4 11:12:13 2026\"")
+            .arg("--log-dir")
+            .arg("@D/caf\u{e9}"),
         call("0 {\"pid\":7,\"pid_lstart\":\"\",", "ident").env("STORE_TEST_CLAUDE_PID", "7:"),
         // the watch folder: given, refused, not ASCII
         ident().arg("--log-dir").arg("@D/l"),

@@ -86,8 +86,9 @@
 //!   main.pl's STORE_LAUNCHER_PARENT, which only a hook's launcher sets.
 //! - **The start time from classic-alive.json.** `claude_pid` takes the session's folder
 //!   (rc::sid_dir) as an argument, None for no session and for hook SessionStart, which writes
-//!   that file (Perl's `$OWN_START`). A record whose pid_lstart holds a code point Rust's text
-//!   cannot (a lone surrogate) is read with U+FFFD there; the helper writes none.
+//!   that file (Perl's `$OWN_START`). The record's value is passed on as it is, a number, bytes or
+//!   characters: `ident` and `dispatch` print it, and its kind shows in the whole line (a character
+//!   string among bytes makes Perl write them all as characters).
 //! - **alive.** kill 0 (EPERM counts as running), then the start time, as identity.pm: a start
 //!   time that cannot be read now counts as alive (alive-unknown); `alive_verified`, for a caller
 //!   that acts on the process, answers false there. A pid above i32::MAX is not alive
@@ -106,7 +107,8 @@
 //! `__test proc_ident` (this step's own builtin, for tests/timefmt.rs): `{fn, ...}` with fn
 //! `start_time` (`pid`; not cached),
 //! `lstart_epoch` (`lstart`, `tz`), `alive` and `alive_verified` (`pid`, `lstart`), `host`,
-//! `claude_pid` (`sid_dir`, a path, optional), `exe` (`pid`),
+//! `claude_pid` (`sid_dir`, a path, optional; `chars`: its `lstart` is a character string), `exe`
+//! (`pid`),
 //! `parent_and_comm` (`pid`), `proc_stat` (`line`, a byte value), `is_claude`
 //! (`comm`); answer `{"v": ...}`, null for undef.
 //!
@@ -114,7 +116,7 @@
 //! skeleton's cross-module API; a change is a change for every caller.
 
 use crate::corelib::util;
-use crate::jsonc;
+use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
 use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
@@ -364,10 +366,11 @@ pub fn host() -> String {
 }
 
 /// identity::claude_pid's answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Claude {
     pub pid: i64,
-    pub lstart: Option<String>,
+    /// The start time: a plain value as its record holds it, else a byte string read now.
+    pub lstart: Option<Val>,
     pub found: bool,
 }
 
@@ -511,14 +514,19 @@ pub fn claude_pid(sid_dir: Option<&[u8]>) -> Claude {
 }
 
 /// The pid_lstart of `<sid_dir>/classic-alive.json` when that record names this pid.
-fn recorded_start(sid_dir: &[u8], pid: i64) -> Option<String> {
+fn recorded_start(sid_dir: &[u8], pid: i64) -> Option<Val> {
     let path = [sid_dir, b"/classic-alive.json"].concat();
     let rec = jsonc::decode(&fs::read_file(&path, Some(4096))?).ok()?;
     if !util::is_hash(&rec) || all_digits_pid(&util::plain_at(&rec, "pid")?.b) != Some(pid) {
         return None;
     }
-    let l = util::plain_at(&rec, "pid_lstart").filter(util::has_nonspace)?;
-    Some(String::from_utf8_lossy(&l.b).into_owned())
+    let l = rec.get("pid_lstart")?;
+    util::has_nonspace(&util::plain(l)?).then(|| l.clone())
+}
+
+/// A start time read from the system, as Perl holds it.
+fn start_val(text: &str) -> Val {
+    Val::Str(PStr::bytes(text.as_bytes()))
 }
 
 /// `\A[1-9][0-9]*\z` as a number; None past i64, where Perl has a float (no pid is that large).
@@ -548,7 +556,7 @@ fn walk(sid_dir: Option<&[u8]>) -> Claude {
         }
         return Claude {
             pid,
-            lstart: Some(lstart),
+            lstart: Some(start_val(&lstart)),
             found: crate::seams::get("STORE_TEST_CLAUDE_FOUND").is_none_or(|v| v != "0"),
         };
     }
@@ -563,9 +571,10 @@ fn walk(sid_dir: Option<&[u8]>) -> Claude {
     );
     Claude {
         pid,
-        lstart: sid_dir
-            .and_then(|d| recorded_start(d, pid))
-            .or_else(|| u32::try_from(pid).ok().and_then(start_time)),
+        lstart: sid_dir.and_then(|d| recorded_start(d, pid)).or_else(|| {
+            let now = u32::try_from(pid).ok().and_then(start_time)?;
+            Some(start_val(&now))
+        }),
         found,
     }
 }
@@ -1333,9 +1342,12 @@ fn proc_ident(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
         "claude_pid" => {
             let dir = input.get("sid_dir").map(|d| ctx.bytes(d)).transpose()?;
             let c = claude_pid(dir.as_deref());
+            let l = c.lstart.unwrap_or(Val::Null);
             obj(vec![
                 ("pid", Tv::num(c.pid)),
-                ("lstart", opt_str(c.lstart)),
+                // its JSON, and whether a text is a character string
+                ("lstart", Tv::parse(&jsonc::encode_bytes(&l))?),
+                ("chars", Tv::Bool(matches!(&l, Val::Str(p) if p.utf8))),
                 ("found", Tv::Bool(c.found)),
             ])
         }

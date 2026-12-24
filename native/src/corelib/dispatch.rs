@@ -34,7 +34,7 @@ pub struct Dispatch<'a> {
     pub cc_version_src: Option<&'a str>,
     pub load_id: Option<&'a [u8]>,
     pub pid: i64,
-    pub pid_lstart: Option<&'a str>,
+    pub pid_lstart: Option<&'a Val>,
     pub handoff_ht: Option<&'a [u8]>,
     pub model: Option<&'a [u8]>,
 }
@@ -79,7 +79,7 @@ impl Dispatch<'_> {
             ("cc_version_src", jsonc::opt_str(self.cc_version_src)),
             ("load_id", opt(self.load_id)),
             ("pid", Val::Num(Num::Iv(self.pid))),
-            ("pid_lstart", opt(self.pid_lstart.map(str::as_bytes))),
+            ("pid_lstart", self.pid_lstart.cloned().unwrap_or(Val::Null)),
             ("ts", jsonc::s(&timefmt::iso(timefmt::now(), false))),
         ];
         kv.extend(self.handoff_ht.map(|h| ("handoff_ht", text(h))));

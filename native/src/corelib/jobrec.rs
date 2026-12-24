@@ -101,7 +101,9 @@ pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
         };
         let started = match (j.get("pid_lstart"), &c.lstart) {
             (None | Some(Val::Null), _) | (_, None) => false,
-            (_, Some(l)) => says(&j, "pid_lstart", l.as_bytes()),
+            (_, Some(l)) => {
+                util::scalar(l).is_some_and(|l| says(&j, "pid_lstart", l.key_form().as_ref()))
+            }
         };
         if !started || !says(&j, "session_id", &sid) {
             continue;

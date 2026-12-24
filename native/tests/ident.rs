@@ -36,6 +36,13 @@ sub text {
     $s =~ s/([\\"])/\\$1/g;
     return "\"$s\"";
 }
+# a recorded value: its JSON (a number stays one), and whether a text is a character string
+sub start {
+    my ($v) = @_;
+    return '"lstart":null,"chars":false' unless defined $v;
+    my $j = jsonc::encode_bytes([$v]);
+    return '"lstart":' . substr($j, 1, -1) . ',"chars":' . (utf8::is_utf8($v) ? 'true' : 'false');
+}
 sub bool { return $_[0] ? 'true' : 'false' }
 while (my $l = <STDIN>) {
     chomp $l;
@@ -44,7 +51,7 @@ while (my $l = <STDIN>) {
     if ($fn eq 'claude_pid') {
         $SID = $a[0];
         my $c = identity::claude_pid();
-        $v = sprintf '{"pid":%s,"lstart":%s,"found":%s}', $c->{pid}, text($c->{lstart}), bool($c->{found});
+        $v = sprintf '{"pid":%s,%s,"found":%s}', $c->{pid}, start($c->{lstart}), bool($c->{found});
     }
     elsif ($fn eq 'alive') { $v = bool(identity::alive(@a)) }
     elsif ($fn eq 'alive_verified') { $v = bool(identity::alive_verified(@a)) }
@@ -329,6 +336,22 @@ fn the_start_time_of_classic_alive_json_matches_perl() {
         ("a blank time", Some(time("\" \\t\"")), false),
         ("a wide blank time", Some(time("\"\\u3000\"")), false),
         ("a number as time", Some(time("17")), true),
+        ("a fraction as time", Some(time("17.50")), true),
+        ("a number past the range", Some(time("1e400")), true),
+        ("digits as time", Some(time("\"17\"")), true),
+        (
+            "a byte that is no text",
+            Some(
+                [
+                    &b"{\"pid\":"[..],
+                    me.as_bytes(),
+                    b",\"pid_lstart\":\"M\xffr\"}",
+                ]
+                .concat(),
+            ),
+            true,
+        ),
+        ("an escaped letter", Some(time("\"M\\u00e4r\"")), true),
         ("a true time", Some(time("true")), false),
         ("another language", Some(time("\"Di Mär 3 2026\"")), true),
         ("a list", Some(b"[1]".to_vec()), false),
@@ -348,6 +371,13 @@ fn the_start_time_of_classic_alive_json_matches_perl() {
         let dir = dir.display().to_string();
         let got = same(what, &[call("claude_pid", &[&dir])], &env);
         assert_eq!(got[0] != own, *used, "{what}: {}", got[0]);
+        let has = |s: &str| got[0].contains(s);
+        match *what {
+            "a number as time" => assert!(has("\"lstart\":17,"), "{}", got[0]),
+            "digits as time" => assert!(has("\"lstart\":\"17\","), "{}", got[0]),
+            "another language" => assert!(has("\"chars\":true"), "{}", got[0]),
+            _ => assert!(has("\"chars\":false"), "{}", got[0]),
+        }
     }
     // a folder in the file's place
     let dir = t.0.join("folder");
