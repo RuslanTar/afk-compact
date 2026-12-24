@@ -299,7 +299,28 @@ with its comparison against Perl, or its row says why it is not needed.
 | `lib/userre.pm` | limits:128, _budget:136, _limit:139, _pool:160, _note:162, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _child:262, run:372, capture:457 | `corelib::userre` (rc::sid_dir and the `regex_timeout` row come from its `Session` trait) |
 | `lib/userre.pm` | _hires:91, _now:96, _watch:107, _write_all:170, _arm:181, _detach:235 | not needed (the forked child's: a worker thread runs the patterns) |
 
-What these functions settle, for the commands built on them:
+### The small commands
+
+`claim`, `dispatch`, `handoff-state`, `handoff-turn`, `ident` and `prev-copy` (`corelib::cmd`), whole, with
+what only they reach. native/tests/cmd_small.rs runs each through the binary and through main.pl over the
+same files: the exit code, stdout, stderr and every file left.
+
+| Perl file | Functions | Here |
+|---|---|---|
+| `lib/nonce.pm` | valid:20 | `corelib::nonce` |
+| `lib/dispatch.pm` | path:20, record:23, valid_model:55, write:61 | `corelib::dispatch` |
+| `lib/handoff_turn.pm` | valid_ht:26, dir:27, _f:28, _read_line:30, open_ht:38, record:47, stage_of:85, published_of:86, close_ht:101, supersede:111, finish_command:124, published_ok:148, state:179 | `corelib::handoff_turn` (`record` is `has_record`: these commands ask only whether there is one) |
+| `lib/resumeblock.pm` | claim:135 | `corelib::resumeblock` |
+| `lib/copies.pm` | session_copies:453, prev_copy:572 | `corelib::copies` |
+| `lib/frontmatter.pm` | read:37 | `corelib::frontmatter` (the keys; not the text after them) |
+| `lib/restart.pm` | is_sid:134, is_ver:136, is_short:141, is_ms:142, now_ms:153, carry_path:192, result_path:197, _json_file:201, read_c:688, write_c:690, respawn_result:1055, failed_bg:1093, report_failed:1121 | `corelib::restart` (`failed_bg` without the notes reported before, which `status` asks for) |
+
+Accepted difference: where a file of the plugin's own is damaged (a respawn result whose `rc` is no
+number), Perl also prints a warning of its own on stderr; the native helper prints none.
+
+### What the base settles
+
+For the commands built on these functions:
 
 - **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
   (`Invalid`, Perl's note), or this helper cannot run it (`Unsupported`, from
@@ -342,9 +363,10 @@ What these functions settle, for the commands built on them:
 
 Vectors: `w_root_check` is a builtin (`corelib::testroots`); roots_guard's `forms` and `check` lines
 and settings_prod's `prod` lines run in `cargo test` (testroots.rs), as those files also hold lines of
-later slices. No slice A command reaches what the rest of four files checks, so they moved
+later slices. No slice A command reaches what the rest of five files checks, so they moved
 (tests/vectors/README.md, "Which round answers each file"): `detect_tsv` (detect::summary),
-`repo_check` and `assemble_goldens` to slice C, settings_prod's `prod_class` to slice D.
+`repo_check` and `assemble_goldens` to slice C, settings_prod's `prod_class` and `handoff_turn_api`
+(what begin and publish call) to slice D.
 
 **bucket copies Perl's double encoding.** A ticket or a predecessor's session id that is a character
 string, joined to a root or repository name that is not ASCII, gives a path encoded twice
