@@ -66,7 +66,9 @@ sub run_ctx {
     rc::init(sid => $sid, flags => settings::flags_from(\%f));
     return @own;
 }
-sub hits { return [map { ['' . $_->{rule}, '' . $_->{class}, 0 + $_->{count}] } @{ $_[0] }] }
+# a rule's id and class are ASCII: a hit here does not keep whether Perl holds them as characters
+sub plain { my $x = "$_[0]"; utf8::downgrade($x, 1); return $x }
+sub hits { return [map { [plain($_->{rule}), plain($_->{class}), 0 + $_->{count}] } @{ $_[0] }] }
 # a character offset as an offset in the string's buffer
 sub octets { my ($t, $n) = @_; my $x = substr($t, 0, $n); utf8::encode($x) if utf8::is_utf8($x); return length $x }
 sub tree {
@@ -2533,7 +2535,7 @@ fn buckets_match_perl() {
     let topics = [
         None,
         Some("My Topic! \u{e9}t\u{e9}"),
-        Some("--"),
+        Some("---"),
         Some("\u{212a}x"),
         Some(""),
     ];
