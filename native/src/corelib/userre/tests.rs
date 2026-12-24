@@ -643,8 +643,7 @@ fn a_stop_with_no_cpu_time_is_the_machines() {
         dir: Some(crate::plat::fs::os_text(t.0.as_os_str())),
         rows: String::new(),
     };
-    let mut u = UserRe::default();
-    u.start = 3600.0;
+    let mut u = patient();
     u.limits(0.05, 3600.0, None);
     assert_eq!(run_job(&mut u, &mut ses, idle, "idle").stopped, [0]);
     assert_eq!(ses.rows, " k.1.load");
