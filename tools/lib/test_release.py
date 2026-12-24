@@ -52,6 +52,7 @@ class Case(unittest.TestCase):
         return code, out.getvalue()
 
 
+@unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
 class EndToEnd(Case):
     def builds(self, *bodies):
         """R.build stands in: the n-th build writes each target's bodies[n](plan)."""
@@ -173,6 +174,7 @@ class Folder(Case):
         R.write(os.path.join(self.d, "d"), "d")
         self.assertEqual(R.sums_problems(self.d), ["a: another sha256", "b: missing", "d: not in SHA256SUMS"])
 
+    @unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
     def test_the_launcher_reads_the_manifest(self):
         """A row that names another target's file, and one the launcher does not find, are problems."""
         check = R.source_copy(os.path.join(self.d, "check"), R.CHECK_PATHS)

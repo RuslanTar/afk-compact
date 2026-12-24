@@ -105,6 +105,12 @@ def run_out(argv, what, **kw):
 
 # ---------------------------------------------------------------- the commit's files
 
+def own_tree():
+    """REPO is the top of its own git work tree (a copy of the files, such as the rename drill's, is not)."""
+    r = subprocess.run(["git", "-C", REPO, "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return r.returncode == 0 and os.path.realpath(r.stdout.strip()) == REPO
+
+
 def source_copy(dst, paths):
     """The commit HEAD's `paths` under dst, with the modes a checkout gives (755, 644)."""
     data = run_out(["git", "-C", REPO, "-c", "tar.umask=0022", "archive", "--format=tar", "HEAD", "--"] + paths, "git archive")
@@ -515,6 +521,8 @@ def main(argv):
         die("--names {}: no such file".format(opt["--names"]))
     out = fresh(opt["--out"], "--out")
     work = fresh(opt["--work"], "--work") if opt["--work"] else None
+    if not own_tree():
+        die("{} is not a git checkout of its own: there is no commit to build".format(REPO))
     os.makedirs(out, exist_ok=True)
     tmp = work or tempfile.mkdtemp(prefix="store-release-")
     os.makedirs(tmp, exist_ok=True)
