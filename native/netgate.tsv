@@ -274,6 +274,9 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 ## tests/cmd_small.rs (R1: slice A's small commands)
 
 ## tests/cmd_smoke.rs (R1: src/corelib/cmd/smoke.rs)
+libc	tests/cmd_smoke.rs	kill	whether a process group is left (kill 0); KILL to a stub the helper left behind
+libc	tests/cmd_smoke.rs	pid_t	the same calls
+libc	tests/cmd_smoke.rs	SIGKILL	KILL to a stub the helper left behind
 
 ## tests/rx.rs (step 8: rx and secrets)
 

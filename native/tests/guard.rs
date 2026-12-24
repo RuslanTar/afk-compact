@@ -229,14 +229,18 @@ fn read_pid(p: &std::path::Path) -> Option<i32> {
 /// (exit.rs's spawn guard) or starts none. Before the guard, about a third of these runs left
 /// the child running on macOS and two thirds on Linux. The child writes its id (`pid=`) as it
 /// starts. TERM goes out as soon as `ready` is read, as tools/native-console-check's os lines
-/// did, which is when the child is being started.
+/// did, which is when the child is being started. Such a run may start no child at all, so in the
+/// last runs TERM waits until the child has written its id and is seen running: the test fails
+/// when none is, and those children must be gone too.
 #[test]
 fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
     use std::io::BufRead;
     let dir = common::fresh_dir("guard-spawn");
     let mut left = Vec::new();
     let mut started = 0;
-    for i in 0..20u64 {
+    const RACES: u64 = 20;
+    const RUNS: u64 = 25;
+    for i in 0..RUNS {
         let pidf = dir.join(format!("child-{i}.pid"));
         let d = format!("print=ready,child=30;pid={}", pidf.display());
         let mut c = cmd(&["status"], true, Some(&d));
@@ -251,6 +255,17 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
         let mut r = std::io::BufReader::new(ch.stdout.take().unwrap());
         r.read_line(&mut line).unwrap();
         assert_eq!(line, "ready\n", "run {i}");
+        if i >= RACES {
+            let t0 = Instant::now();
+            while read_pid(&pidf).is_none() && t0.elapsed() < Duration::from_secs(30) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let pid = read_pid(&pidf);
+            assert!(
+                pid.is_some_and(|p| common::runs(p, &bin())),
+                "run {i}: no child seen running: {pid:?}"
+            );
+        }
         // SAFETY: sends TERM to the helper this test started and has not reaped yet.
         assert_eq!(
             unsafe { libc::kill(ch.id() as libc::pid_t, libc::SIGTERM) },
@@ -281,8 +296,12 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
         left.is_empty(),
-        "util::run's child still ran after the helper's exit in {} of 20 runs (run, pid): {left:?}; {started} children started",
+        "util::run's child still ran after the helper's exit in {} of {RUNS} runs (run, pid): {left:?}; {started} children started",
         left.len()
+    );
+    assert!(
+        started >= RUNS - RACES,
+        "{started} children seen in {RUNS} runs"
     );
 }
 

@@ -576,15 +576,90 @@ fn what_the_children_answer_counts_as_in_perl() {
         &words(&base[..4]),
         &["(no type declarations for Claude Code unknown: type "],
     );
-    // a signal while a child runs: its group goes with the helper
-    w.exec(
-        "bin/cc",
-        stub("echo 1.1.1; [ \"$2\" != validate ] || { kill -TERM $PPID; sleep 30; }").as_bytes(),
+}
+
+/// Whether a process of this group is left, a zombie too.
+fn group_left(pgid: i32) -> bool {
+    // SAFETY: signal 0 to a group only checks that one of its processes is there.
+    pgid > 1 && unsafe { libc::kill(-(pgid as libc::pid_t), 0) == 0 }
+}
+
+/// The helper ended by TERM while `claude` runs takes the whole group of that child with it. The
+/// stub starts a process of its own, writes both ids and only then sends the TERM, so the ids say
+/// that both had started; the group is looked for itself, not through what the helper waits on.
+#[test]
+fn a_signal_while_a_child_runs_takes_its_group_along() {
+    let w = World::new("term");
+    let does = r#"echo 1.1.1; [ "$2" != validate ] || {
+sleep 60 & echo $$ $! > "$STUB_LOG.ids.new"; mv "$STUB_LOG.ids.new" "$STUB_LOG.ids"
+kill -TERM $PPID; wait; }"#;
+    w.exec("bin/cc", stub(does).as_bytes());
+    let base = w.whole("bin/cc");
+    let ids = w.0.join("log.ids");
+    let side = |native: bool| {
+        let t0 = std::time::Instant::now();
+        let a = w.run(native, &words(&base), &[], &|| {});
+        let took = t0.elapsed();
+        let said = std::fs::read_to_string(&ids).expect("the child never started");
+        std::fs::remove_file(&ids).unwrap();
+        let pids: Vec<i32> = said.split(' ').map(|p| p.trim().parse().unwrap()).collect();
+        // the child leads its group (proc::run, util::run: its own process group)
+        let t0 = std::time::Instant::now();
+        while group_left(pids[0]) && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let left = group_left(pids[0]);
+        for pid in &pids {
+            if common::runs(*pid, "sleep 60") || common::runs(*pid, "bin/cc") {
+                // SAFETY: KILL to a process this test's stub started (its command line says so).
+                unsafe { libc::kill(*pid as libc::pid_t, libc::SIGKILL) };
+            }
+        }
+        assert!(!left, "native {native}: {pids:?} outlived the helper");
+        assert!(took < Duration::from_secs(25), "native {native}: {took:?}");
+        a
+    };
+    let (perl, native) = (side(false), side(true));
+    assert!(
+        native == perl,
+        "== native\n{}\n== perl\n{}",
+        native.text(),
+        perl.text()
     );
-    let t0 = std::time::Instant::now();
-    let t = w.check(&words(&base), &["exit Some(143)\n--stderr"]);
+    let t = perl.text();
+    assert!(t.starts_with("exit Some(143)\n--stderr"), "{t}");
     assert!(!t.contains("smoke_"), "{t}");
-    assert!(t0.elapsed() < Duration::from_secs(25), "{:?}", t0.elapsed());
+}
+
+/// What the test above looks at does see a child that outlives its parent: the same group, whose
+/// parent ends without a signal to it.
+#[test]
+fn a_group_that_is_left_is_seen() {
+    let dir = common::fresh_dir("smoke-left");
+    let ids = dir.join("ids");
+    let child = "sleep 60 & echo $$ > \"$1.new\"; mv \"$1.new\" \"$1\"; wait";
+    let st = Command::new("perl")
+        .arg("-e")
+        .arg("my $p = fork; if (!$p) { setpgrp(0, 0); exec '/bin/sh', '-c', @ARGV } select undef, undef, undef, 0.05 until -e $ARGV[2]")
+        .args([child, "left"])
+        .arg(&ids)
+        .stdout(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(st.success());
+    let said = std::fs::read_to_string(&ids).unwrap();
+    let pgid: i32 = said.trim().parse().unwrap();
+    let seen = group_left(pgid);
+    if common::runs(pgid, "sleep 60") {
+        // SAFETY: KILL to the group of the shell this test started (its command line says so).
+        unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
+    }
+    let t0 = std::time::Instant::now();
+    while group_left(pgid) && t0.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(seen && !group_left(pgid), "{pgid}: seen {seen}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// A `--version` that never ends and takes no TERM: stopped at 20 s, and what it said counts.
