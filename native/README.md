@@ -454,9 +454,17 @@ stdout, stderr, the exit code and every file left with its mode; also Perl and n
 same time in one file. The suite cases that call the two run there too, these natively and every
 other call in Perl.
 
-Accepted differences: Perl's own warnings (`isn't numeric`, `uninitialized`) on damaged files are not on
-stderr; on Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its
-output path is never confirmed and such a job asks before a relaunch.
+Accepted differences:
+
+- Perl's own warnings are not on stderr: `isn't numeric` and `uninitialized` on damaged files and rows, and
+  `Deep recursion on subroutine "jsonc::_value"` on a valid row or file nested past 100 levels. The tests
+  name each warning they leave out (`World::warns`); any other line of stderr is compared.
+- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as 0, where Perl's C
+  library may read 5. A live record with such a pid is refused.
+- On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
+  path is never confirmed and such a job asks before a relaunch.
+- A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
+  system this helper is built for; a Perl on another C library may differ.
 
 ## Decisions taken in the skeleton (R0b step 1)
 
