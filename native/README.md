@@ -495,10 +495,18 @@ output path is never confirmed and such a job asks before a relaunch.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
   Perl's handlers there end in `POSIX::_exit(128 + n)`. Two differences stay, decided here as
   accepted diffs: the registered clean-ups run (Perl's `_exit` runs none; here a temp file is
-  removed, and `KillGroup` is how the group gets its TERM), and Perl's block-buffered STDOUT to
-  a pipe loses up to its buffer where std's line-buffered stdout loses only an unfinished
-  line. A killed call's stdout can so differ from Perl's by whole lines written before the
-  signal; the `wait-term` scenario's empty stdout holds for both.
+  removed, and `KillGroup` is how the group gets its TERM), and what a command had printed is lost
+  where Perl loses it, up to the buffer (below), but for a child that only one side starts (`ps`,
+  `lsof`). The `wait-term` scenario's empty stdout holds for both.
+- **A command's stdout waits in a buffer** (`exit::out`, `args::out`), as Perl's STDOUT: 8192 bytes,
+  a line at a time on a terminal, written before a child starts, before a hand-over and at the exit,
+  ahead of the clean-ups. So a pipe nobody reads any more ends the call after its last file is
+  written, not at its first line (tests/cmd_smoke.rs, `a_closed_stdout_leaves_the_same_files`).
+  Accepted: where Perl runs `ps` or `lsof` between a line and a file (macOS, the first row of a
+  `smoke` whose Claude Code process has no classic-alive record), its fork writes the line first and
+  a closed pipe ends it before that row; here nothing is started and the row is written. A command
+  that comes later and prints before it matches a user's pattern (Perl forks there) or without
+  `args::out` must keep this order itself.
 - **Windows** (built, not run): hook mode's stderr goes to NUL (SetStdHandle), the console
   events give W-PROC-4's codes (SetConsoleCtrlHandler; "Windows parts that need a pin first"
   above), and proc::run starts each child in a console process group of its own

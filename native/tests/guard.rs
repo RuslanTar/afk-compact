@@ -391,6 +391,95 @@ fn a_signal_ignored_at_start_stays_ignored_unless_caught() {
     );
 }
 
+/// A command's stdout waits as Perl's does: each line of actions, and a Perl script that does the
+/// same, leave the same text and end the same way. Without a reader the process dies of the write,
+/// after what it did in between.
+#[test]
+fn a_commands_stdout_waits_as_perls_does() {
+    let big = "x".repeat(5000);
+    let twice = format!("say={big},say={big},signal=KILL");
+    let left = format!("{big}\n{}", &big[..8192 - 5001]);
+    // (the actions, the Perl script, what stands on stdout, the signal or else the code)
+    for (does, perl, out, end) in [
+        (
+            "say=a,signal=KILL",
+            "print qq(a\n); kill KILL => $$",
+            "",
+            Err(9),
+        ),
+        (
+            "say=a,signal=TERM,sleep=5",
+            "print qq(a\n); kill TERM => $$; sleep 5",
+            "",
+            Err(15),
+        ),
+        (
+            "say=a,catch=TERM:143,signal=TERM,sleep=5",
+            "use POSIX (); $SIG{TERM} = sub { POSIX::_exit(143) }; print qq(a\n); kill TERM => $$; sleep 5",
+            "",
+            Ok(143),
+        ),
+        ("say=a,exit=3", "print qq(a\n); exit 3", "a\n", Ok(3)),
+        (
+            "say=a,panic",
+            "print qq(a\n); $! = 70; die qq(x\n)",
+            "a\n",
+            Ok(70),
+        ),
+        // a child: what waits is written before it starts
+        (
+            "say=a,child=0,say=b,signal=KILL",
+            "print qq(a\n); system 'true'; print qq(b\n); kill KILL => $$",
+            "a\n",
+            Err(9),
+        ),
+        (
+            twice.as_str(),
+            "print 'x' x 5000, qq(\n) for 1, 2; kill KILL => $$",
+            left.as_str(),
+            Err(9),
+        ),
+    ] {
+        let mut p = Command::new("perl");
+        signals_at_default(&mut p);
+        p.args(["-e", perl]);
+        for (who, o) in [
+            ("perl", run_cmd(p, b"")),
+            ("native", run(&["status"], Some(does))),
+        ] {
+            let got = o.status.code().ok_or(o.status.signal().unwrap_or(-1));
+            assert_eq!((o.stdout.as_str(), got), (out, end), "{who}: {does:.60}");
+        }
+    }
+
+    // nobody reads: the action after the line is done, then SIGPIPE
+    let dir = common::fresh_dir("guard-closed");
+    let done = dir.join("done");
+    let mut c = cmd(
+        &["status"],
+        true,
+        Some(&format!("say=a,pid={},exit=0", done.display())),
+    );
+    let (r, w) = std::io::pipe().unwrap();
+    drop(r);
+    let st = c.stdin(Stdio::null()).stdout(w).status().unwrap();
+    assert_eq!(st.signal(), Some(13), "{st:?}");
+    assert!(done.exists(), "the process ended at its first line");
+
+    // another program in this process's place: what waits is written before it starts
+    let root = dir.join("p");
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    std::fs::write(root.join("scripts/plugin-store"), "echo launcher\n").unwrap();
+    let mut c = cmd(&["status"], true, Some("say=a,perl"));
+    c.env("STORE_PLUGIN_ROOT", &root);
+    let o = run_cmd(c, b"");
+    assert_eq!(
+        (o.stdout.as_str(), o.status.code()),
+        ("a\nlauncher\n", Some(0))
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn clean_ups_run_once_and_a_panicking_one_ends_the_exit() {
     let o = run(&["status"], Some("cleanup=print,exit=0"));

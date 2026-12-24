@@ -467,13 +467,12 @@ pub(crate) fn die_line(e: &PStr) -> (Vec<u8>, i32) {
     }
 }
 
-/// args::out: one line on stdout, a character string as UTF-8. A failed write is ignored, as Perl's
-/// print is (a closed pipe ends the process by SIGPIPE).
+/// args::out: one line on stdout, a character string as UTF-8. It waits in exit.rs's buffer as in
+/// Perl's STDOUT, so what the command does after it is done before a closed pipe can end the process.
 pub fn out(l: &PStr) {
-    use std::io::Write;
     let mut b = l.b.clone();
     b.push(b'\n');
-    let _ = std::io::stdout().lock().write_all(&b);
+    crate::exit::out(&b);
 }
 
 /// `out` of a text of this helper's own.

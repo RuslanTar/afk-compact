@@ -27,6 +27,7 @@ const PERL: &str = "perl";
 
 /// Runs this call in Perl; on unix it returns only when that cannot start. The exit code.
 pub fn to_perl() -> i32 {
+    crate::exit::flush_out();
     let again = util::env(SWITCH).is_some_and(|v| v == PERL.as_bytes());
     let started = Ctx::of_process().filter(|_| !again).and_then(|ctx| {
         let file = launcher(&ctx);

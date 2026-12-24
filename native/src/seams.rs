@@ -26,6 +26,7 @@
 //! comma-separated list of actions, run in order after the mode is installed and before the
 //! subcommand:
 //!   print=TEXT     TEXT and a newline on stdout (flushed)
+//!   say=TEXT       TEXT as a command prints a line (args::say: it waits in exit.rs's buffer)
 //!   stderr=TEXT    TEXT and a newline on stderr (written as is, also in hook mode)
 //!   stdin=PREFIX   PREFIX, all of stdin, a newline on stdout
 //!   flood=N        N lines `line <i> of the hook output` on stdout (stops at a write error)
@@ -178,6 +179,7 @@ fn run_action(name: &str, arg: &str) {
             let _ = out.write_all(b"\n");
             let _ = out.flush();
         }
+        "say" => crate::args::say(arg),
         "stderr" => {
             let mut e = std::io::stderr();
             let _ = e.write_all(arg.as_bytes());

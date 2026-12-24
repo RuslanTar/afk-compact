@@ -251,6 +251,8 @@ pub fn run(argv: &[OsString], o: &Opts) -> Outcome {
 fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let t0 = Instant::now();
     let ms = |t0: Instant| t0.elapsed().as_millis() as u64;
+    // Perl's fork writes what waits for stdout first; before the spawn guard, which an exit needs
+    crate::exit::flush_out();
     let Some(prog) = argv.first() else {
         // Perl forks, `exec { undef } ()` fails, the child exits 127.
         return Outcome {
