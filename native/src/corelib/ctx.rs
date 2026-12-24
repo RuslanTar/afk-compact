@@ -57,7 +57,7 @@ impl Ctx {
         Some(Ctx::load(&fs::os_text(root.as_os_str())))
     }
 
-    /// ctx::launcher: `<root>/scripts/<name>-store`.
+    /// ctx::launcher: the launcher under the root.
     pub fn launcher(&self) -> PStr {
         util::cat(&[
             &PStr::bytes(&self.root),
