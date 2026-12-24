@@ -70,6 +70,8 @@ struct Bench {
     dir: PathBuf,
     /// The helper the Perl side runs: `stage`'s.
     perl: PathBuf,
+    /// Whether a native call may hand itself to Perl. Else it is refused, and so a difference.
+    hand_over: bool,
 }
 
 impl Drop for Bench {
@@ -222,6 +224,7 @@ impl Bench {
         put(&stage.join(".test-consent-home"), "");
         let b = Bench {
             perl: stage.join("helper/main.pl"),
+            hand_over: false,
             dir,
         };
         b.program("q", PROGRAM, 0o755);
@@ -301,6 +304,7 @@ impl Bench {
             .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 20 14:05:12 2026")
             .env("STORE_TEST_TRACE", w.join("trace"))
             .env("Q_DIR", &w)
+            .envs((side == Side::Native && !self.hand_over).then_some(("STORE_HELPER", "perl")))
             .envs(c.env.iter().map(|(k, v)| (k, v)))
             .current_dir(&w)
             .stdin(Stdio::piped())
@@ -1357,7 +1361,8 @@ fn both_helpers_write_one_ledger_at_once() {
 /// A pattern only Perl takes: the native call becomes the Perl call, its stdin unread until then.
 #[test]
 fn a_call_with_a_pattern_only_perl_takes_is_perls() {
-    let b = Bench::new("hand-over");
+    let mut b = Bench::new("hand-over");
+    b.hand_over = true;
     let calls = [
         add(open("Is abc it?")).says(QUEUED, 0),
         add(open("Is xyz it?")).says(QUEUED, 0),
@@ -1373,6 +1378,15 @@ fn a_call_with_a_pattern_only_perl_takes_is_perls() {
     );
     assert_eq!(n[1].out(), "QUEUED p/01\n");
     assert_eq!(n[3].out(), "show\n");
+    // without the hand-over the same calls are refused, nothing read, sent or written
+    b.hand_over = false;
+    b.fresh();
+    tree(&b);
+    for c in &calls {
+        let l = b.run(Side::Native, c);
+        assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
+        assert!(l.file("calls").is_none() && !b.dir.join("w/h").exists());
+    }
 }
 
 /// A plugin without its spec: no text can be called clean, so nothing is sent.
