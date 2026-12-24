@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin never takes over a lock that a native Windows helper holds. No released version has such a helper yet; this prepares for one, so that both can run side by side during an update.
+
 ## [0.1.24] - 2026-12-23
 
 afk-compact 0.1.24 fixes the smoke check, which always failed on newer Claude Code versions, and corrects several pages about what has been tested. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.
