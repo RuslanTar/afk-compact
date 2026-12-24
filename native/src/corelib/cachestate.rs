@@ -12,8 +12,10 @@ use super::ctx::Ctx;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
+use crate::rx::{Flags, Hay, Rx};
 use crate::{args, secrets, sha, timefmt};
 use std::io::Write;
+use std::sync::OnceLock;
 
 /// $MAX_BYTES: a larger state file is not read.
 const MAX_BYTES: usize = 65536;
@@ -89,6 +91,27 @@ pub(super) fn float(n: Num) -> f64 {
         Num::Iv(i) => i as f64,
         Num::Uv(u) => u as f64,
         Num::Nv(f) => f,
+    }
+}
+
+/// util::parse_iso of a text; in a character string every script's digits are digits.
+pub(super) fn epoch(t: &PStr) -> Option<f64> {
+    static DIGIT: OnceLock<Rx> = OnceLock::new();
+    let digit = |c: char| {
+        let rx = || Rx::new(&PStr::ascii(r"\d"), Flags::default()).expect("a class");
+        let one = PStr::chars(c.encode_utf8(&mut [0; 4]));
+        c.is_ascii_digit()
+            || !c.is_ascii()
+                && DIGIT
+                    .get_or_init(rx)
+                    .is_match(&Hay::new(&one))
+                    .unwrap_or(false)
+    };
+    let s = std::str::from_utf8(&t.b).ok()?;
+    if t.utf8 {
+        timefmt::parse_iso_by(s, &digit)
+    } else {
+        timefmt::parse_iso(s)
     }
 }
 
@@ -286,8 +309,7 @@ fn token(r: &Val, key: &str, digits: bool, default: &str) -> Val {
 /// cachestate::_apply: one row into the state; true when it changed.
 fn apply(s: &mut Val, r: &Val) -> bool {
     let ts = util::plain_at(r, "ts").unwrap_or_else(|| PStr::ascii(""));
-    let t = std::str::from_utf8(&ts.b).ok().and_then(timefmt::parse_iso);
-    let Some(t) = t else { return false };
+    let Some(t) = epoch(&ts) else { return false };
     let mut ch = false;
     // a row after the session's end: it runs again
     if stamp(s, "ended_at").is_some_and(|end| t > end) {

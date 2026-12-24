@@ -332,25 +332,29 @@ pub fn filetime_to_epoch(ft: u64) -> i64 {
 
 /// util::parse_iso: `2026-10-21T14:05:12+03:00`, `...12.345Z`, `...12` (local) to epoch
 /// seconds. util.pm's pattern, `$` included (a trailing newline matches); its digits are ASCII
-/// here (Perl's `\d` also takes other Unicode digits in a character string, which numify to
-/// garbage there). A local time goes through mktime (isdst -1): in a skipped or repeated hour
-/// the C library picks, as for Perl.
+/// here, as Perl's `\d` has them in a byte string ([`parse_iso_by`] for the others). A local time
+/// goes through mktime (isdst -1): in a skipped or repeated hour the C library picks, as for Perl.
 pub fn parse_iso(s: &str) -> Option<f64> {
+    parse_iso_by(s, &|c| c.is_ascii_digit())
+}
+
+/// `parse_iso` with the digits `digit` takes. Perl's `\d` takes every script's in a character
+/// string, and a field's number is then that of the ASCII digits it starts with, 0 with none.
+pub fn parse_iso_by(s: &str, digit: &dyn Fn(char) -> bool) -> Option<f64> {
     let s = s.strip_suffix('\n').unwrap_or(s);
-    let b = s.as_bytes();
-    let digits = |from: usize, n: usize| -> Option<i64> {
-        let part = b.get(from..from + n)?;
-        if !part.iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        std::str::from_utf8(part).ok()?.parse().ok()
+    let b: Vec<char> = s.chars().collect();
+    let number = |part: &[char]| -> Option<i64> {
+        let ascii = part.iter().map_while(|c| c.to_digit(10));
+        let n = ascii.fold(0, |n, d| n * 10 + i64::from(d));
+        part.iter().all(|&c| digit(c)).then_some(n)
     };
+    let digits = |from: usize, n: usize| number(b.get(from..from + n)?);
     if b.len() < 19
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || !matches!(b[10], b'T' | b' ')
-        || b[13] != b':'
-        || b[16] != b':'
+        || b[4] != '-'
+        || b[7] != '-'
+        || !matches!(b[10], 'T' | ' ')
+        || b[13] != ':'
+        || b[16] != ':'
     {
         return None;
     }
@@ -358,34 +362,31 @@ pub fn parse_iso(s: &str) -> Option<f64> {
     let (h, mi, se) = (digits(11, 2)?, digits(14, 2)?, digits(17, 2)?);
     let mut i = 19;
     let mut frac = 0.0;
-    if b.get(i) == Some(&b'.') {
-        let start = i;
-        i += 1;
-        while b.get(i).is_some_and(u8::is_ascii_digit) {
-            i += 1;
-        }
-        if i == start + 1 {
+    if b.get(i) == Some(&'.') {
+        let own: Vec<char> = b[i + 1..]
+            .iter()
+            .copied()
+            .take_while(|&c| digit(c))
+            .collect();
+        if own.is_empty() {
             return None;
         }
-        frac = s[start..i].parse::<f64>().ok()?;
+        i += 1 + own.len();
+        let ascii: String = own.iter().take_while(|c| c.is_ascii_digit()).collect();
+        frac = format!("0.{ascii}").parse::<f64>().ok()?;
     }
     let rest = &b[i..];
     let off = match rest {
         [] => None,
-        [b'Z'] => Some(0),
-        [sign @ (b'+' | b'-'), ..] => {
-            let r = &rest[1..];
+        ['Z'] => Some(0),
+        [sign @ ('+' | '-'), r @ ..] => {
             let (hh, mm) = match r.len() {
                 4 => (&r[0..2], &r[2..4]),
-                5 if r[2] == b':' => (&r[0..2], &r[3..5]),
+                5 if r[2] == ':' => (&r[0..2], &r[3..5]),
                 _ => return None,
             };
-            if !hh.iter().chain(mm).all(u8::is_ascii_digit) {
-                return None;
-            }
-            let n = |x: &[u8]| i64::from(x[0] - b'0') * 10 + i64::from(x[1] - b'0');
-            let o = n(hh) * 3600 + n(mm) * 60;
-            Some(if *sign == b'+' { o } else { -o })
+            let o = number(hh)? * 3600 + number(mm)? * 60;
+            Some(if *sign == '+' { o } else { -o })
         }
         _ => return None,
     };

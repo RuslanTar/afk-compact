@@ -11,6 +11,7 @@
 //! and heal-check). $OUTPUT_PATH_SOURCE is its shipped value, `result-text`, alone; `none` and
 //! `layout` are switches of the Perl source that nothing sets.
 
+use super::cachestate;
 use super::log;
 use super::rc::{Emit, RunCtx};
 use super::sessions;
@@ -329,16 +330,25 @@ fn match_pending(sid_dir: &[u8], sha: &str, claimed: &HashSet<Claim>) -> Option<
 }
 
 /// The relaunch's epoch: the pending row's and one more; 2 when that is no whole number. Without
-/// one Perl adds 1 to an undef (and says so on stderr, which is not copied).
+/// one Perl adds 1 to an undef (and says so on stderr, which is not copied). `\d` takes every
+/// script's digits, the sum only the ASCII ones it starts with.
 fn next_epoch(p: &Val) -> Num {
     let Some(v) = p.get("epoch").filter(|v| **v != Val::Null) else {
         return Num::Iv(1);
     };
-    let text = util::scalar(v).filter(|t| digits(end(&t.b)));
-    let Some(text) = text else {
+    static DIGITS: OnceLock<Rx> = OnceLock::new();
+    let whole = |t: &PStr| {
+        rx(&DIGITS, r"^\d+$")
+            .is_match(&Hay::new(t))
+            .unwrap_or(false)
+    };
+    let Some(text) = util::scalar(v).filter(whole) else {
         return Num::Iv(2);
     };
-    let n = String::from_utf8_lossy(end(&text.b)).into_owned();
+    let own = text.b.iter().take_while(|c| c.is_ascii_digit());
+    let n: String = std::iter::once('0')
+        .chain(own.map(|&c| char::from(c)))
+        .collect();
     match n.parse::<u64>().ok().and_then(|n| n.checked_add(1)) {
         Some(n) => i64::try_from(n).map_or(Num::Uv(n), Num::Iv),
         None => Num::Nv(n.parse::<f64>().unwrap_or(f64::INFINITY) + 1.0),
@@ -407,7 +417,7 @@ pub fn complete(
         .unwrap_or("other");
     let launched = util::plain_at(j, "launched_at")
         .filter(|l| util::length(l) <= LAUNCHED_MAX)
-        .filter(|l| std::str::from_utf8(&l.b).is_ok_and(|l| timefmt::parse_iso(l).is_some()))
+        .filter(|l| cachestate::epoch(l).is_some())
         .unwrap_or_else(|| PStr::ascii(&timefmt::iso(timefmt::now(), false)));
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let out = output_path(j, &sid, &task, cwd.as_ref(), owner.cwd.as_ref());
@@ -542,7 +552,12 @@ mod tests {
             ("-1", "2"),
             ("1.5", "2"),
             ("\"x\"", "2"),
+            ("\"\"", "2"),
             ("[]", "2"),
+            ("\"\\u0663\"", "1"),
+            ("\"12\\u0663\\n\"", "13"),
+            ("\"1x\"", "2"),
+            ("\"\\u00b2\"", "2"),
             ("9223372036854775807", "9223372036854775808"),
             ("18446744073709551615", "1.84467440737096e+19"),
         ];
