@@ -208,6 +208,15 @@ pub enum State {
     Superseded(Vec<u8>),
 }
 
+/// The turn's stage and the nonce that superseded it, read by `line` in Perl's order: `record`
+/// reads `superseded` along with the record, before `stage_of` reads the stage. So where begin
+/// binds a stage and the mod then writes `superseded`, both between the two reads, the answer is
+/// the staged draft, never a supersession with nothing staged, which was at no moment so.
+fn turn_lines(mut line: impl FnMut(&str) -> Option<Vec<u8>>) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let superseded = line("superseded");
+    (line("stage"), superseded)
+}
+
 /// handoff_turn::state. A staged draft comes before `superseded`: the next window still needs its
 /// finish command.
 pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
@@ -221,8 +230,8 @@ pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
     if !has_record(sid_dir, ht) {
         return State::None;
     }
-    let bound = stage_of(sid_dir, ht).filter(|s| fs::path(s).is_dir());
-    if let Some(stage) = bound {
+    let (bound, superseded) = turn_lines(|ext| read_line(&file(sid_dir, ht, ext)));
+    if let Some(stage) = bound.filter(|s| fs::path(s).is_dir()) {
         let body = fs::read_file(&util::join(&[&stage, b"/body.md"]), Some(1 << 20));
         let meta = stage_meta(&stage).unwrap_or(Val::Map(Vec::new()));
         return State::Staged {
@@ -231,5 +240,47 @@ pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
             stage,
         };
     }
-    read_line(&file(sid_dir, ht, "superseded")).map_or(State::None, State::Superseded)
+    superseded.map_or(State::None, State::Superseded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// begin binds a stage and the mod then writes `superseded`, both after the first of the two
+    /// reads.
+    #[test]
+    fn a_stage_bound_between_the_reads_is_seen() {
+        let mut order = Vec::new();
+        let read = |ext: &str| {
+            order.push(ext.to_string());
+            (order.len() > 1).then(|| ext.as_bytes().to_vec())
+        };
+        assert_eq!(turn_lines(read), (Some(b"stage".to_vec()), None));
+        assert_eq!(
+            perl_reads(),
+            ["published", order[0].as_str(), order[1].as_str()]
+        );
+    }
+
+    /// The files handoff_turn.pm's `state` reads a line of, for a turn that has a record alone.
+    fn perl_reads() -> Vec<String> {
+        let dir = crate::testkit::fresh_dir("turn-reads").unwrap();
+        std::fs::create_dir(dir.join("handoff-turn")).unwrap();
+        std::fs::write(dir.join("handoff-turn/89abcdef.json"), b"{}").unwrap();
+        let script = "require \"$_.pm\" for qw(util jsonc handoff_turn); my $read = \\&handoff_turn::_read_line; \
+            no warnings 'redefine'; *handoff_turn::_read_line = sub { print $_[0] =~ /(\\w+)\\z/, \"\\n\"; $read->(@_) }; \
+            handoff_turn::state($ARGV[0], '89abcdef')";
+        let o = std::process::Command::new("perl")
+            .arg("-I")
+            .arg(crate::testkit::repo_dir().join("plugin/helper/lib"))
+            .args(["-we", script])
+            .arg(&dir)
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        let out = String::from_utf8(o.stdout).unwrap();
+        out.lines().map(String::from).collect()
+    }
 }
