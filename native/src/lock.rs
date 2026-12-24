@@ -1049,7 +1049,7 @@ mod sys {
     /// write_excl makes the file at the path on Windows (Perl's way): there is no mode to set,
     /// so only a write or a close can fail after the create, and those leave the file as Perl's
     /// do; a second name could be held open by a scanner past its removal.
-    pub fn stage(_path: &[u8]) -> Option<(std::path::PathBuf, File, File)> {
+    pub fn stage(_path: &[u8], _mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         None
     }
 
