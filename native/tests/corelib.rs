@@ -256,7 +256,7 @@ fn same(
     cwd: &Path,
     tree: &dyn Fn(),
 ) -> Vec<String> {
-    let calls: Vec<Call> = calls.iter().map(|(f, a)| call(*f, a)).collect();
+    let calls: Vec<Call> = calls.iter().map(|(f, a)| call(f, a)).collect();
     same_env(&calls, &[("HOME", home)], cwd, tree)
 }
 
@@ -1467,7 +1467,7 @@ fn settings_files_and_manifests_match_perl() {
     let locked = || {
         let _ = std::fs::remove_dir_all(&home);
         put(&file, b"{}");
-        std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0)).unwrap();
+        std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o000)).unwrap();
     };
     same_env(&few, &env, &t.0, &locked);
 }

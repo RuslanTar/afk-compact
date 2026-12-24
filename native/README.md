@@ -60,7 +60,7 @@ subset).
 | `src/plat/fs.rs` | util.pm's path and file helpers (`dirname`, `basename`, `mkdir_p`, `read_file` whole; `home`, `clean_path`, `real_path` for the plat step) |
 | `tests/guard.rs` | the binary's own guard run directly: hook mode, command-mode codes, signals, clean-ups and their budget, the seam outside test mode |
 | `clippy.toml` | refuses `std::process::exit`, `std::process::abort` and `std::env::var`/`var_os`/`vars`/`vars_os` outside exit.rs and seams.rs; tools/native-netgate refuses a `clippy::disallowed_methods` (or `style`, `all`) lint attribute anywhere else but tests/ |
-| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows; `util.rs` holds util.pm's functions that are in no leaf module, and Perl's string operators over `PStr` |
+| `src/corelib/` | the port of the helper's core layer (slice A); `cmd/` holds slice A's commands, one file each, whose `RUN` is None until the command is ported; `settings.rs` holds the settings keys, whose rows (`settings_table.rs`) `tools/build` makes from plugin/helper/lib/settings.pm: edit that file, never the rows; `settings_source.rs`, `settings_read.rs` and `settings_rules.rs` hold what reads them; `util.rs` holds util.pm's functions that are in no leaf module, and Perl's string operators over `PStr` |
 | `src/skills/` `src/watch/` `src/watchexport/` | the later slices' modules; empty now. `watchexport/` is the report path the no-network gate follows |
 | `netgate.tsv` | the no-network gate's allow lists: crates, windows-sys features, and per file the libc names, extern symbols, macros and includes |
 
@@ -273,13 +273,18 @@ until its function is in, with its comparison against Perl.
 | `lib/args.pm` | parse:8, need:36, valid_sid:79, no_sid:88, unsubstituted:96, reserved_sid:105 | `args` |
 | `lib/args.pm` | main:43, out:77 | to do |
 | `lib/args.pm` | init_sid:63 | partly in `args` (`sid_arg`, its checks): to do are rc::init and the preamble |
-| `lib/ctx.pm` | init:12, root:28, brand:29, version:30, launcher:35, store_word:40, store_cmd:51, asset_path:60, user_config:63 | to do |
-| `lib/spec.pm` | load:13, get:24, has:31, re:34, list:45 | to do |
+| `lib/ctx.pm` | init:12, root:28, brand:29, version:30, launcher:35, store_word:40, store_cmd:51, asset_path:60, user_config:63 | `corelib::ctx` (a `Ctx` the callers pass on) |
+| `lib/spec.pm` | load:13, get:24, has:31, re:34, list:45 | `corelib::spec` |
 | `lib/spec.pm` | secret_rules:53 | `secrets::rules_from_spec` |
-| `lib/git.pm` | available:13, cmd:30, check_ignore:42, check_ignore_forms:60, where:83 | to do |
-| `lib/roots.pm` | _worktree_of:25, _time_left:36, _ignored:76, check_path:96, check:163 | to do |
-| `lib/paths.pm` | for:29, default_root:68, state_default:80, from_default:95, named:107, legacy:120, _moved:134 | to do |
-| `lib/settings.pm` | switch_read:221, switch_form:238, _unset:258, _coerce:267, config_dir:284, account_home:304, consent_dir:305, config_dir_other:313, config_dir_foreign:328, same_settings_file:340, inline_key:378, load_source:407, _marketplace_of:438, _install_of_data:476, _settings_file_options:492, options_key:501, options_source:514, resolve:571, _decimal:752, _current:774, ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, trim:908, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099, flags_from:1411 | to do |
+| `lib/git.pm` | available:13, cmd:30, check_ignore:42, check_ignore_forms:60, where:83 | `corelib::git` (`where` is `where_is`; `cmd` is `Git::call`) |
+| `lib/roots.pm` | _worktree_of:25, _time_left:36, _ignored:76, check_path:96, check:163 | `corelib::roots` (`Roots`: one per command, it keeps the answers) |
+| `lib/paths.pm` | for:29, default_root:68, state_default:80, from_default:95, named:107, legacy:120, _moved:134 | `corelib::paths` (`for` is `for_settings`) |
+| `lib/settings.pm` | config_dir:284, consent_dir:305, config_dir_other:313, config_dir_foreign:328, same_settings_file:340, inline_key:378, load_source:407, _marketplace_of:438, _install_of_data:476, _settings_file_options:492, options_key:501, options_source:514 | `corelib::settings_source` |
+| `lib/settings.pm` | account_home:304 | `plat::fs::account_home` |
+| `lib/settings.pm` | switch_read:221, switch_form:238, _unset:258, _coerce:267, resolve:571, _decimal:752, flags_from:1411 | `corelib::settings_read` |
+| `lib/settings.pm` | ticket_re:790, ticket:798, secret_extra:827, glob_linear:861, glob_re:868, list:899, wildcard_prop:1008, pattern_ok:1009, prod:1017, protected:1081, _branch_glob_ok:1099 | `corelib::settings_rules`; to do: `ticket` takes userre::capture as a function, which bucket passes |
+| `lib/settings.pm` | trim:908 | `corelib::util` |
+| `lib/settings.pm` | _current:774 | not needed (each function takes the value it reads) |
 | `lib/identity.pm` | _is_claude:20, _proc_stat:35, _btime:43, _read_start:189, start_time:218, lstart_epoch:356 | `proc::ident` |
 | `lib/identity.pm` | _proc:52, cyg:58, win_probe:80, _win_msys:92, win_alt_start:103, _stand_in:121, _winpid_to_pid:128, _ps_w:160, _claude_start:524 | not needed (MSYS and Cygwin perl only) |
 | `lib/identity.pm` | liveness:73 | `proc::ident` (inside `alive`) |
@@ -289,6 +294,37 @@ until its function is in, with its comparison against Perl.
 | `lib/rc.pm` | init:11, sid:38, settings:46, val:47, root:49, watch:50, sid_dir:51, root_ok:52, root_reason:53, read_roots:62, claude:79, cc_version:115, _cc:118, _ver_ok:134, exec_version:149, stream_path:156, envelope:169, emit:178, once:192, preamble:214 | to do |
 | `lib/bucket.pm` | _pin_bucket:17, _pin_of:42, slug:52, resolve:61 | to do |
 | `lib/userre.pm` | _hires:91, _now:96, _watch:107, limits:128, _budget:136, _limit:139, _pool:160, _note:162, _write_all:170, _arm:181, _dir:186, _names:187, _name:197, _records:198, _slow:214, _record:220, _detach:235, _child:262, run:372, capture:457 | to do |
+
+What these functions settle, for the commands built on them:
+
+- **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
+  (`Invalid`, Perl's note), or this helper cannot run it (`Unsupported`, from
+  `rx::RxErr::Unsupported`: `\G`, `\K`, `\X`, `(?|`, recursion, conditionals, verbs, `\b{..}`,
+  `\N{NAME}`, `a{3,2}`, nesting past 250, and any pattern an engine refuses). `Unsupported` is never
+  written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
+  the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
+  meets one must hand the call to Perl or refuse; while a HARD entry of secret_extra_rules is in the
+  list, no text may be called free of secrets. A pattern Perl itself refuses but words differently
+  can land there too (an unknown `\p{..}` name): then Perl answers it.
+- **The consent folder** is the account's home by the user database, never HOME
+  (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
+  but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
+  helper finds no account home and the consent keys take their safe values, where Perl would read the
+  file. On Windows there is none until RW pins a source, with the same effect.
+- **PF-8** is in `settings_read::flags_from` alone: a flag that starts with `${` is no flag. The
+  environment and the settings file keep Perl's narrower `${user_config.`.
+- Two flags that name one key (`--root`, `--handoff-root`): the last one wins. Perl takes either, by
+  its hash order.
+- `ctx`: the plugin's name comes from its manifest, else it is `plugin`. Perl's step between the two
+  (STORE_LAUNCHER in the environment) is dead: no launcher sets it.
+- The patterns are matched by Perl 5.34's rules everywhere (`rx`), while a Perl helper has its own
+  perl's: 5.38 and later answer a few of them otherwise.
+
+Vectors: `w_root_check` is a builtin (`corelib::testroots`); roots_guard's `forms` and `check` lines
+and settings_prod's `prod` lines run in `cargo test` (testroots.rs), as those files also hold lines of
+later slices. No slice A command reaches what the rest of four files checks, so they moved
+(tests/vectors/README.md, "Which round answers each file"): `detect_tsv` (detect::summary),
+`repo_check` and `assemble_goldens` to slice C, settings_prod's `prod_class` to slice D.
 
 In the graph, but never in a slice A call: `transcript::version` and `util::read_tail` (rc::_cc
 asks for them only after rc::note_transcript, which hooks call), and the `mod` source of

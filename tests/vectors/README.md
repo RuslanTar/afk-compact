@@ -46,14 +46,18 @@ run.
 | Round | Files | The code they check |
 |---|---|---|
 | R0b | `json_roundtrip`, `jsonc_bytes`, `sha_vectors`, `stamp_spec`, `secret_corpus`, `bd2_pins`, `w_proc_1`, `w_path_1`, `w_fs_5`, `w_path_3`, `w_proc_4`, `w_proc_2`; `w_enc` (twin `process`, on Windows) | the leaf packages and the platform layer: jsonc, sha, the time formats and process identity (its parent walk too), secrets, plat's path forms, file names and path checks, proc::run's executable rule, the Windows command-line split |
-| R1, slice A | `detect_tsv`, `settings_prod`, `repo_check`, `assemble_goldens`, `handoff_turn_api`; `w_root_check`; `roots_guard`'s `forms` and `check` lines | core's detect, settings, roots (repo_check, check_path), assemble and handoff_turn; git's check_ignore_forms |
-| R3, slice C | `roots_guard` whole (its `refused` lines); `w_fs_2` | watch::ctx's refused (the H-1 guard, PF-14); watch::cache's save |
-| R3, slice D | `w_enc_paths` | the skills subcommands' resolution (skills::util::abs_path today) |
+| R1, slice A | `handoff_turn_api`; `w_root_check`; `roots_guard`'s `forms` and `check` lines; `settings_prod`'s `prod` lines | core's handoff_turn, roots (check_path) and settings (prod); git's check_ignore_forms |
+| R3, slice C | `roots_guard` whole (its `refused` lines); `w_fs_2`; `detect_tsv`; `repo_check`; `assemble_goldens` | watch::ctx's refused (the H-1 guard, PF-14); watch::cache's save; detect::summary (watch::hooks); roots::repo_check (status, through repo mode); assemble (hook) |
+| R3, slice D | `settings_prod` whole (its `prod_class` lines); `w_enc_paths` | settings::prod_class (skills::jobs and skills::approvals); the skills subcommands' resolution (skills::util::abs_path today) |
 | none | `assembly_runtime_fill` (twin `no`) | run.pl's own code |
 
 `roots_guard` spans two slices: its `forms` and `check` lines are answerable from slice A (core's
 git and roots), its `refused` lines only from slice C (watch::ctx), so the file binds whole from
-slice C and runs without `--all-ported` before that. `w_root_check` is W-PATH-3's root check, which is
+slice C and runs without `--all-ported` before that. `settings_prod` spans two in the same way: `prod`
+is slice A's, `prod_class` slice D's. Until each binds whole, the native unit tests (cargo test,
+native/src/corelib/testroots.rs) hold the lines slice A answers. `detect_tsv`, `repo_check` and
+`assemble_goldens` were slice A's in the first plan, by module; by function, no slice A command
+reaches the code they check. `w_root_check` is W-PATH-3's root check, which is
 kept out of `w_path_3` so that plat's pure path builtin needs no guard: it binds with
 core's roots in slice A.
 

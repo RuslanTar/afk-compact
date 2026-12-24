@@ -10,7 +10,7 @@
 //!   min and max of a number, come from its userConfig at run time, as in Perl.
 //! - `<plugin>` in a fallback stands for the plugin's name (paths::named).
 
-pub use super::settings_read::{Flags, Resolved, Row, flags_from, resolve};
+pub use super::settings_read::{Resolved, Row, flags_from, resolve};
 pub use super::settings_table::*;
 
 /// @KEYS column 2: how a value is read (settings.pm _coerce).
@@ -72,7 +72,7 @@ pub enum Rule {
 }
 
 /// One row of settings.pm's @KEYS, with what its other tables say about the key.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Key {
     pub name: &'static str,
     pub kind: Kind,
