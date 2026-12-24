@@ -11,13 +11,13 @@ on:
   push:
     branches: [main]
   pull_request:
-  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native]
+  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native | -f only=native-ubuntu]
   workflow_dispatch:
     inputs:
       only:
-        description: "all: every job; native: the native helper's and the port's contract jobs alone"
+        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS"
         type: choice
-        options: [all, native]
+        options: [all, native, native-ubuntu]
         default: all
 
 permissions:
@@ -35,7 +35,7 @@ env:
 
 jobs:
   generated:
-    if: inputs.only != 'native'
+    if: ${{ !startsWith(inputs.only, 'native') }}
     name: generated files are current (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -59,7 +59,7 @@ jobs:
         run: tools/assemble --check
 
   gates:
-    if: inputs.only != 'native'
+    if: ${{ !startsWith(inputs.only, 'native') }}
     name: text gates
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -106,7 +106,7 @@ jobs:
           done
 
   plugin:
-    if: inputs.only != 'native'
+    if: ${{ !startsWith(inputs.only, 'native') }}
     name: validate and unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -144,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest]
+        os: ${{ fromJSON(inputs.only == 'native-ubuntu' && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
     defaults:
       run:
         # the text gates need a folder name and an account name found nowhere in the text (job gates)
@@ -198,14 +198,14 @@ jobs:
       # job helper runs these too, but not in a run of the native jobs alone. No TMPDIR: on Linux
       # RUNNER_TEMP lies in the account's home, where the runner's home rule refuses its work dirs
       - name: The case runner's own cases
-        if: always() && inputs.only == 'native'
+        if: always() && startsWith(inputs.only, 'native')
         run: perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
   # Shard 1 also runs the watcher and launcher cases.
   helper:
-    if: inputs.only != 'native'
+    if: ${{ !startsWith(inputs.only, 'native') }}
     name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -232,7 +232,7 @@ jobs:
   # Manual only: it pulls images, which the suite itself never does.
   launcher-docker:
     name: launcher cases in Docker
-    if: github.event_name == 'workflow_dispatch' && inputs.only != 'native'
+    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.only, 'native')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
