@@ -150,15 +150,19 @@ impl World {
 
     fn call(&self, who: Who, (args, stdin): &Step, env: &Env) -> Answer {
         let mut c = match who {
-            Who::Native => Command::new(env!("CARGO_BIN_EXE_store")),
+            // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
+            Who::Native => {
+                let mut c = Command::new(env!("CARGO_BIN_EXE_store"));
+                c.env_clear().env("STORE_HELPER", "perl");
+                c
+            }
             Who::Perl => {
                 let mut c = Command::new("perl");
-                c.arg(self.stage().join("helper/main.pl"));
+                c.env_clear().arg(self.stage().join("helper/main.pl"));
                 c
             }
         };
         c.args(args.iter().map(|a| OsStr::from_bytes(a)))
-            .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.dir.join("home"))
             .env("TZ", "Europe/Berlin")
@@ -1172,9 +1176,15 @@ fn job_rows_match_perl() {
     }
     let long = format!("{{\"task_id\":\"{}\",\"command\":\"x\"}}", "t".repeat(129));
     all.push(one("a long task", long.as_bytes()));
+    // a session whose record has no folder
+    let mut s = all[0].clone();
+    s.name = "no session folder".into();
+    s.files[0] = live(SID, "");
+    all.push(s);
     let p = w.same(&all);
     let rows = String::from_utf8_lossy(file(&p[0].1, "jobs.jsonl")).into_owned();
     assert_eq!(rows.lines().count(), lines.len() + 1);
+    let rows = rows + &String::from_utf8_lossy(file(&p.last().unwrap().1, "jobs.jsonl"));
     for part in [
         "\"output_path_check\":\"agrees\"",
         "\"output_path_check\":\"differs\"",
@@ -1337,7 +1347,12 @@ fn a_call_that_belongs_to_perl_keeps_its_stdin() {
         );
         s.files = vec![live(SID, ""), options(&w, kv)];
         let p = w.run(Who::Perl, &s);
-        s.env = vec![("STORE_RECORD_NOTE", note.clone().into())];
+        // refused where STORE_HELPER=perl is there already
+        assert_eq!(w.run(Who::Native, &s).0[0].1, "REFUSED: helper-runtime\n");
+        s.env = vec![
+            ("STORE_RECORD_NOTE", note.clone().into()),
+            ("STORE_HELPER", "-unset-".into()),
+        ];
         let n = w.run(Who::Native, &s);
         assert_eq!(differs(&s, &n, &p), None);
         let codes: Vec<i32> = n.0.iter().map(|a| a.0).collect();
@@ -1718,4 +1733,32 @@ fn the_records_merge_matches_perl() {
         p.0.iter()
             .map(|h| text(h).windows(6).filter(|x| x == b"\"kind\"").count());
     assert_eq!(most.max(), Some(64));
+}
+
+/// The helper suite's cases that call `log` or `usage`, with those two run natively and every other
+/// call in Perl. Not USAGE-01-record: it holds the set of Perl libraries `usage` loads, and a native
+/// call loads none.
+#[test]
+fn the_suites_cases_pass_with_these_commands_native() {
+    let cases = "AT-C-05|CT-01-|Dev-1-jobs|F2-6-log|U-06-regex-bound/|V012-log-tz|USAGE-0[3-8]\
+                 |CACHE-(02|03|07-reset|10|11)";
+    let o = Command::new("perl")
+        .arg(repo().join("tests/helper/run.pl"))
+        .args(["--mode", "mixed", "--native-subs", "log usage"])
+        .args(["--native-bin", env!("CARGO_BIN_EXE_store")])
+        .args(["--filter", &format!("({cases})")])
+        .arg(repo().join("tests/helper/cases"))
+        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+        // on a CI runner it lies in the account's home, where the cases' roots are refused
+        .env_remove("TMPDIR")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+    let bad: Vec<&str> = text.lines().filter(|l| !l.starts_with("ok ")).collect();
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert!(o.status.success(), "{}\n{err}", bad.join("\n"));
+    let ran = text
+        .lines()
+        .filter(|l| l.starts_with("ok ") && !l.contains("# SKIP"));
+    assert!(ran.count() >= 15, "{text}");
 }
