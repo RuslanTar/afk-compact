@@ -171,7 +171,7 @@ jobs:
       # tests/helper/run.pl --mode over the build the step above left, and the settings table
       - name: The case runner's native modes, the settings table and the slice lists
         run: |
-          export PATH="/usr/bin:$PATH" TMPDIR="$RUNNER_TEMP" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
+          export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
           cd tools/lib
           python3 -B -m unittest -v test_runner_modes test_settings_table test_native_check.NativeGate
 
@@ -195,10 +195,11 @@ jobs:
             echo "::endgroup::"
           done
           exit $rc
-      # job helper runs these too, but not in a run of the native jobs alone
+      # job helper runs these too, but not in a run of the native jobs alone. No TMPDIR: on Linux
+      # RUNNER_TEMP lies in the account's home, where the runner's home rule refuses its work dirs
       - name: The case runner's own cases
         if: always() && inputs.only == 'native'
-        run: TMPDIR="$RUNNER_TEMP" perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
+        run: perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
