@@ -247,7 +247,8 @@ fn compile(src: &PStr) -> Result<Option<Rx>, String> {
     }
 }
 
-/// Perl's numeric value of a scalar (a leading decimal number, else 0).
+/// Perl's numeric value of a scalar (a leading number after ASCII blanks, else 0). 0 for a list or
+/// an object, where Perl takes its address.
 pub(crate) fn numeric(v: &Val) -> Option<f64> {
     match v {
         Val::Null => None,
@@ -255,15 +256,7 @@ pub(crate) fn numeric(v: &Val) -> Option<f64> {
         Val::Num(Num::Uv(u)) => Some(*u as f64),
         Val::Num(Num::Nv(f)) => Some(*f),
         Val::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
-        Val::Str(p) | Val::NumStr(p) => {
-            let t = String::from_utf8_lossy(&p.b);
-            let t = t.trim_start();
-            let end = (1..=t.len())
-                .rev()
-                .find(|&k| t.is_char_boundary(k) && t[..k].parse::<f64>().is_ok())
-                .unwrap_or(0);
-            Some(t[..end].parse().unwrap_or(0.0))
-        }
+        Val::Str(p) | Val::NumStr(p) => Some(crate::lock::perl_numify(&p.b)),
         Val::Arr(_) | Val::Obj(_) | Val::Map(_) => Some(0.0),
     }
 }
@@ -1062,6 +1055,44 @@ mod tests {
         assert_eq!(hits[0].count, 3, "values one comma apart both hit");
         let (red, _) = redact(&r, &t, None);
         assert_eq!(red.b, b"[redacted:p],[redacted:p];[redacted:p]");
+    }
+
+    #[test]
+    fn a_number_in_a_text_reads_as_perl_reads_it() {
+        let texts = [
+            "",
+            "12",
+            " \t\n\u{b}\u{c}\r12x",
+            "\u{2003}12",
+            "\u{a0}12",
+            "\u{85}12",
+            "\u{1c}12",
+            "1\u{661}",
+            "\u{661}",
+            "+5",
+            "-5.",
+            ".5",
+            ".",
+            "1e",
+            "1e+2x",
+            "0x10",
+            "1_000",
+            "inf",
+            "-INFx",
+            "1e400",
+            "\u{0}5",
+        ];
+        let script = "no warnings; use utf8; binmode STDIN, ':utf8'; local $/ = \"\\x01\"; \
+                      while (my $l = <STDIN>) { chomp $l; print 0 + $l, \"\\n\" }";
+        let feed = texts.map(|t| format!("{t}\u{1}")).concat();
+        let Some(out) = crate::rx::perl_run(script, &[], feed.into_bytes()) else {
+            return;
+        };
+        let one = |t: &str| {
+            let n = numeric(&Val::Str(PStr::chars(t))).unwrap();
+            jsonc::fmt_num(jsonc::nv_add_zero(n)) + "\n"
+        };
+        assert_eq!(texts.map(one).concat(), String::from_utf8(out).unwrap());
     }
 
     #[test]
