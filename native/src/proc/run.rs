@@ -234,6 +234,8 @@ pub struct Outcome {
 /// Perl's sysread size in util::run.
 const READ_CHUNK: usize = 65536;
 /// After a timeout's TERM: how long the child gets, polled every `REAP_STEP_MS`, before KILL.
+/// Held to the clock. util::run counts its 20 ms sleeps instead, so where the system stretches
+/// a short sleep (seen on macOS runners) its 300 ms grow to more than a second.
 const REAP_WAIT_MS: u64 = 300;
 const REAP_STEP_MS: u64 = 20;
 
@@ -332,15 +334,14 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
 
     let exit = if timed_out {
         group.term(&mut child);
-        let mut waited = 0;
+        let termed = Instant::now();
         let mut reaped = false;
-        while waited < REAP_WAIT_MS {
+        while termed.elapsed() < Duration::from_millis(REAP_WAIT_MS) {
             if matches!(child.try_wait(), Ok(Some(_))) {
                 reaped = true;
                 break;
             }
             std::thread::sleep(Duration::from_millis(REAP_STEP_MS));
-            waited += REAP_STEP_MS;
         }
         if !reaped {
             group.kill(&mut child);

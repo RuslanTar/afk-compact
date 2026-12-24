@@ -941,7 +941,8 @@ fn an_ignored_term_gets_kill_after_300_ms() {
     // the KILL to the group ends them. Each side is a session that answered a line already,
     // so the time from writing the line to its answer is the timeout, the TERM-to-KILL wait
     // and little else: at least timeout + 300 ms always; more than timeout + 900 ms in each of
-    // three runs only when the wait is longer than util::run's 300 ms. While the session waits
+    // three runs only when the wait is longer than 300 ms. That upper bound is the native side's
+    // alone: util::run counts sleeps, not time (run.rs, REAP_WAIT_MS). While the session waits
     // on its stdin after the answer, the timed-out leader is reaped (no zombie) and the
     // sleeper is gone.
     let t = Tmp::new("kill");
@@ -987,7 +988,7 @@ fn an_ignored_term_gets_kill_after_300_ms() {
             assert!(in_time && st.success(), "{side:?}: {st:?}");
             let ms = took.as_millis() as u64;
             assert!(ms >= timeout + 290, "{side:?}: {ms} ms");
-            if ms > timeout + 900 {
+            if matches!(side, Side::Native) && ms > timeout + 900 {
                 return Err(Miss::Late(format!(
                     "{side:?}: {ms} ms for a {timeout} ms timeout"
                 )));
