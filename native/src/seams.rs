@@ -332,8 +332,7 @@ mod tests {
 
     #[test]
     fn marked_reads_a_regular_file_of_this_user_only() {
-        let base = std::env::temp_dir().join(format!("seams-mark-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("seams-mark").unwrap();
         std::fs::create_dir_all(base.join("plain")).unwrap();
         assert!(!super::marked(&base.join("plain")), "no marker");
         std::fs::write(base.join("plain").join(super::MARK), "stage\n").unwrap();

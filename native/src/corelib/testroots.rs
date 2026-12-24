@@ -85,10 +85,7 @@ struct Mapped {
 
 impl Mapped {
     fn new(os: OsKind) -> Result<Mapped, String> {
-        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let base = std::env::temp_dir().join(format!("store-roots-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+        let base = crate::testkit::fresh_dir("roots").map_err(|e| e.to_string())?;
         Ok(Mapped { os, base })
     }
 

@@ -11,6 +11,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+mod common;
+
 /// The repo folder above native/, read at run time, as in the other test files.
 fn repo() -> PathBuf {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
@@ -227,9 +229,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(tag: &str) -> Tmp {
-        let p = std::env::temp_dir().join(format!("store-corelib-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
+        let p = common::fresh_dir(&format!("corelib-{tag}"));
         Tmp(std::fs::canonicalize(&p).unwrap())
     }
 }

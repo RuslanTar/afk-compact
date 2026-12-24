@@ -2157,14 +2157,7 @@ struct Tree {
 
 impl Tree {
     fn new() -> Result<Tree, String> {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static SEQ: AtomicU64 = AtomicU64::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "store-w-proc-4-{}-{}",
-            std::process::id(),
-            SEQ.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir(&dir).map_err(|e| format!("temp folder: {e}"))?;
+        let dir = crate::testkit::fresh_dir("w-proc-4").map_err(|e| format!("temp folder: {e}"))?;
         let d = dir.clone();
         let token = crate::exit::register(crate::exit::Cleanup::Call(Box::new(move || {
             let _ = std::fs::remove_dir_all(&d);
@@ -2885,10 +2878,7 @@ mod tests {
     #[cfg(unix)]
     impl Tmp {
         fn new(tag: &str) -> Tmp {
-            let d = std::env::temp_dir().join(format!("store-run-{tag}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&d);
-            std::fs::create_dir_all(&d).unwrap();
-            Tmp(d)
+            Tmp(crate::testkit::fresh_dir(&format!("run-{tag}")).unwrap())
         }
     }
 
@@ -3037,8 +3027,7 @@ mod tests {
     fn perl_x_matches_perl() {
         // Mode bits against Perl's own -x for a temp file per mode (perl is on every unix
         // host this runs on: the helper needs it).
-        let dir = std::env::temp_dir().join(format!("store-run-x-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::testkit::fresh_dir("run-x").unwrap();
         use std::os::unix::fs::PermissionsExt;
         for mode in [0o000, 0o100, 0o010, 0o001, 0o700, 0o644, 0o755, 0o711] {
             let f = dir.join(format!("m{mode:o}"));

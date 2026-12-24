@@ -14,6 +14,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+mod common;
+
 const STORE: &str = env!("CARGO_BIN_EXE_store");
 const SID: &str = "5e55a001-0c0f-4f1e-9a00-00000000a001";
 const NOW: &str = "2026-10-21T14:05:12.345+03:00";
@@ -42,9 +44,7 @@ impl Stage {
     }
 
     fn named(tag: &str, plugin: &str) -> Stage {
-        let dir = std::env::temp_dir().join(format!("store-small-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = common::fresh_dir(&format!("small-{tag}"));
         let dir = std::fs::canonicalize(&dir).unwrap();
         let p = dir.join(plugin);
         std::fs::create_dir(&p).unwrap();

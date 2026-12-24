@@ -33,6 +33,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+mod common;
+
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let over = std::env::var("STORE_GUARD_BIN").ok();
@@ -250,10 +252,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(tag: &str) -> Tmp {
-        let d = std::env::temp_dir().join(format!("store-proc-run-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        Tmp(d)
+        Tmp(common::fresh_dir(&format!("proc-run-{tag}")))
     }
 
     fn file(&self, name: &str, text: &str, mode: u32) -> String {
@@ -1100,8 +1099,10 @@ fn a_leftover_grandchild_outlives_a_normal_run() {
     std::thread::sleep(Duration::from_millis(300));
     let (na, pa) = (alive(n), alive(p));
     for pid in [n, p] {
-        // SAFETY: KILL to the grandchild this test started (its pid from its own echo).
-        unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
+        if common::runs(pid, "sleep 30") {
+            // SAFETY: KILL to the grandchild this test started (its pid from its own echo).
+            unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
+        }
     }
     assert!(pa, "Perl: the grandchild {p} was stopped");
     assert!(
@@ -1222,8 +1223,11 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     }
     if ch.try_wait().unwrap().is_none() {
         let _ = ch.kill();
-        // SAFETY: the child's group was checked live above; KILL ends what is left of it.
-        unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
+        if common::runs(pgid, "sleep 30") {
+            // SAFETY: the group's leader is still the sleeper this test's process started; KILL
+            // ends what is left of its group.
+            unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
+        }
     }
     drop(i);
     let o = ch.wait_with_output().unwrap();

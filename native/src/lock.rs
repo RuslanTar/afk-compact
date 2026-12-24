@@ -1626,10 +1626,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("store-lock-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+        crate::testkit::fresh_dir(&format!("lock-{name}")).unwrap()
     }
 
     fn bytes(p: &std::path::Path) -> Vec<u8> {

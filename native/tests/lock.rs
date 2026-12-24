@@ -79,6 +79,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod common;
+
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let over = std::env::var("STORE_GUARD_BIN").ok();
@@ -616,10 +618,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(name: &str) -> Tmp {
-        let d = std::env::temp_dir().join(format!("store-lock-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        Tmp(d)
+        Tmp(common::fresh_dir(&format!("lock-{name}")))
     }
     fn p(&self, rel: &str) -> PathBuf {
         self.0.join(rel)

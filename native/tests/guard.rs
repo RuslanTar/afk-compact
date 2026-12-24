@@ -14,6 +14,8 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
+mod common;
+
 fn bin() -> String {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let over = std::env::var("STORE_GUARD_BIN").ok();
@@ -160,14 +162,16 @@ fn the_seam_and_test_surface_are_off_outside_test_mode() {
 
 #[test]
 fn command_mode_dies_by_the_signal_after_the_clean_ups() {
+    let dir = common::fresh_dir("guard-tmp");
     for (sig, n) in [("TERM", 15), ("INT", 2), ("HUP", 1)] {
-        let tmp = std::env::temp_dir().join(format!("store-guard-{}-{sig}", std::process::id()));
+        let tmp = dir.join(sig);
         let d = format!("tmp={},signal={sig},sleep=5", tmp.display());
         let o = run(&["status"], Some(&d));
         assert_eq!(o.status.signal(), Some(n), "{sig}: {:?}", o.status);
         assert!(!tmp.exists(), "{sig}: the temp file was not removed");
         assert_eq!(o.stderr, "");
     }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -229,8 +233,7 @@ fn read_pid(p: &std::path::Path) -> Option<i32> {
 #[test]
 fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
     use std::io::BufRead;
-    let dir = std::env::temp_dir().join(format!("store-guard-spawn-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::fresh_dir("guard-spawn");
     let mut left = Vec::new();
     let mut started = 0;
     for i in 0..20u64 {
@@ -267,7 +270,7 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
             while alive(pid) && t0.elapsed() < Duration::from_secs(3) {
                 std::thread::sleep(Duration::from_millis(20));
             }
-            if alive(pid) {
+            if common::runs(pid, &bin()) {
                 left.push((i, pid));
                 // SAFETY: ends the leftover child this test's helper started (a test-mode
                 // `store status`, which TERM ends).
@@ -287,8 +290,8 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
 /// the clean-ups (tools/native-console-check reads it from util::run's child on Windows).
 #[test]
 fn the_event_mark_names_the_first_signal() {
-    let p = std::env::temp_dir().join(format!("store-guard-mark-{}", std::process::id()));
-    let _ = std::fs::remove_file(&p);
+    let dir = common::fresh_dir("guard-mark");
+    let p = dir.join("mark");
     let o = run(
         &["status"],
         Some(&format!("eventmark={},signal=TERM,sleep=5", p.display())),
@@ -302,6 +305,7 @@ fn the_event_mark_names_the_first_signal() {
     );
     assert_eq!(o.status.code(), Some(0));
     assert!(!p.exists(), "no signal, no mark");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// W-PROC-4's console half through the real binary: the seam's console names reach the exit

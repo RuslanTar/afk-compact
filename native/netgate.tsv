@@ -233,6 +233,8 @@ libc	src/plat/unix.rs	_exit	the exit routine's last resort (a clean-up that pani
 
 ## src/plat/windows.rs
 
+## tests/common/mod.rs (shared by the test files)
+
 ## tests/guard.rs
 libc	tests/guard.rs	signal	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/guard.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)

@@ -506,9 +506,62 @@ pub fn repo_dir() -> PathBuf {
         .join("..")
 }
 
+/// A new folder under the temp folder, for its owner alone (unix: mode 0700). It is made
+/// exclusively, so it never is one that was there (an earlier run's, or another user's): the
+/// caller may remove it. tests/common/mod.rs has the test files' copy.
+pub fn fresh_dir(tag: &str) -> std::io::Result<PathBuf> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    #[allow(unused_mut)] // Windows sets no mode
+    let mut new = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut new, 0o700);
+    loop {
+        let n = SEQ.fetch_add(1, Ordering::Relaxed);
+        let name = format!("store-{tag}-{}-{n}", std::process::id());
+        let p = std::env::temp_dir().join(name);
+        match new.create(&p) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            r => return r.map(|()| p),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The folders an earlier run left under the names `fresh_dir` takes next stay as they are, and
+    /// the new folder is another one, empty.
+    #[test]
+    fn a_fresh_dir_is_never_one_that_was_there() {
+        let first = fresh_dir("kit").unwrap();
+        let (stem, n) = first.to_str().unwrap().rsplit_once('-').unwrap();
+        // other tests take numbers at the same time: a hundred names are taken
+        let n: u64 = n.parse().unwrap();
+        let left: Vec<PathBuf> = (n + 1..n + 101)
+            .map(|k| PathBuf::from(format!("{stem}-{k}")))
+            .collect();
+        for p in &left {
+            std::fs::create_dir(p).unwrap();
+            std::fs::write(p.join("kept"), b"x").unwrap();
+        }
+        let second = fresh_dir("kit").unwrap();
+        assert!(!left.contains(&second), "{second:?}");
+        assert_eq!(std::fs::read_dir(&second).unwrap().count(), 0);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&second).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
+        for p in &left {
+            assert!(p.join("kept").exists(), "{p:?}");
+            std::fs::remove_dir_all(p).unwrap();
+        }
+        std::fs::remove_dir(&first).unwrap();
+        std::fs::remove_dir(&second).unwrap();
+    }
 
     #[test]
     fn parse_and_print() {

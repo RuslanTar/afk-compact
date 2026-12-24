@@ -8,6 +8,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+mod common;
+
 /// The repo folder above native/, read at run time, as in the other test files.
 fn repo() -> PathBuf {
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
@@ -64,9 +66,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(tag: &str) -> Tmp {
-        let p = std::env::temp_dir().join(format!("store-ident-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
+        let p = common::fresh_dir(&format!("ident-{tag}"));
         Tmp(std::fs::canonicalize(&p).unwrap())
     }
 

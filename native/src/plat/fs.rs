@@ -915,7 +915,7 @@ mod tests {
 
     #[test]
     fn mkdir_p_and_read_file() {
-        let base = std::env::temp_dir().join(format!("store-fs-test-{}", std::process::id()));
+        let base = crate::testkit::fresh_dir("fs-test").unwrap();
         let deep = base.join("x/y");
         let deep_b = deep.to_str().unwrap().as_bytes();
         mkdir_p(deep_b).unwrap();
@@ -962,8 +962,8 @@ mod tests {
             eprintln!("skipped: no /usr/bin/perl or plugin/helper/lib/util.pm");
             return;
         }
-        let base = std::env::temp_dir().join(format!("store-fs-perl-{}", std::process::id()));
-        std::fs::create_dir_all(base.join("x")).unwrap();
+        let base = crate::testkit::fresh_dir("fs-perl").unwrap();
+        std::fs::create_dir(base.join("x")).unwrap();
         std::fs::write(base.join("x/file"), b"").unwrap();
         let cases: Vec<String> = ["x/file/z", "x/file/z/w", "x/new/deeper", "x"]
             .iter()
@@ -988,8 +988,8 @@ mod tests {
             .lines()
             .map(String::from)
             .collect();
-        std::fs::remove_dir_all(&base).unwrap();
-        std::fs::create_dir_all(base.join("x")).unwrap();
+        std::fs::remove_dir_all(base.join("x")).unwrap();
+        std::fs::create_dir(base.join("x")).unwrap();
         std::fs::write(base.join("x/file"), b"").unwrap();
         let mut ours: Vec<String> = cases
             .iter()
@@ -1018,8 +1018,7 @@ mod tests {
             eprintln!("skipped: no /usr/bin/perl or plugin/helper/lib/util.pm");
             return;
         }
-        let base = std::env::temp_dir().join(format!("store-fs-real-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("fs-real").unwrap();
         std::fs::create_dir_all(base.join("d/e")).unwrap();
         std::os::unix::fs::symlink(base.join("d"), base.join("l")).unwrap();
         std::os::unix::fs::symlink(base.join("nowhere"), base.join("dangling")).unwrap();
@@ -1306,8 +1305,7 @@ mod tests {
             .chain([std::path::PathBuf::from("/usr/bin/perl")])
             .find(|p| p.is_file())
             .expect("dev_ino_matches_perl_stat needs a perl on PATH or at /usr/bin/perl");
-        let base = std::env::temp_dir().join(format!("store-fs-devino-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::testkit::fresh_dir("fs-devino").unwrap();
         std::fs::create_dir_all(base.join("d")).unwrap();
         std::fs::write(base.join("f"), b"x").unwrap();
         std::os::unix::fs::symlink(base.join("f"), base.join("l")).unwrap();
@@ -1340,8 +1338,7 @@ mod tests {
     /// a missing file is not.
     #[test]
     fn owned_by_me_compares_the_owner() {
-        let base = std::env::temp_dir().join(format!("store-owner-test-{}", std::process::id()));
-        std::fs::create_dir_all(&base).unwrap();
+        let base = crate::testkit::fresh_dir("owner-test").unwrap();
         let f = base.join("mine");
         std::fs::write(&f, b"x").unwrap();
         assert!(owned_by_me(&f), "a file this test made");

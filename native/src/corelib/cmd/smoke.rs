@@ -836,7 +836,8 @@ mod tests {
     /// carried over is not counted again.
     #[test]
     fn strings_are_counted_across_rounds() {
-        let p = std::env::temp_dir().join(format!("store-smoke-count-{}", std::process::id()));
+        let dir = crate::testkit::fresh_dir("smoke-count").unwrap();
+        let p = dir.join("f");
         std::fs::write(&p, b"abcabcab--aaaaa--\xe9--abc").unwrap();
         let file = fs::os_text(p.as_os_str());
         let keys = [
@@ -854,5 +855,6 @@ mod tests {
         assert_eq!(count_strings(&file, &keys, 100).unwrap()[1], 2);
         std::fs::remove_file(&p).unwrap();
         assert!(count_strings(&file, &keys, 100).is_none());
+        std::fs::remove_dir(&dir).unwrap();
     }
 }
