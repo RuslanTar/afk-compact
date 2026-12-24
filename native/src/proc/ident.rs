@@ -73,25 +73,49 @@
 //!   first step and wherever a creation time cannot be read; comm is the image's full path
 //!   (QueryFullProcessImageNameW, else the snapshot's file name), so the versions rule can
 //!   match. `_is_claude` as Perl's, `/` separators only; on Windows `\` too (W-PROC-2's rule).
+//! - **The anchor and the executables (`_walk`, `_by_exe`).** The walk ends at the first process
+//!   whose command is the binary or whose pid CLAUDE_PID names (that one before its parent is
+//!   read). A background session's worker runs under a name that hides the binary, so the
+//!   processes below the anchor are then checked by their executable, nearest first: at most 3
+//!   reads, none for a shell or a wrapper (`NOT_CLAUDE`), and one that cannot be read ends the
+//!   scan. The executable: Linux readlink /proc/<pid>/exe, as Perl; macOS proc_pidpath, where
+//!   Perl runs lsof (its first `txt` file) with a 1 s limit: no child process and no limit here,
+//!   and another user's process has none here either, as lsof cannot list it; Windows the image
+//!   path the walk has already read. Not here: identity.pm's last step under MSYS and Cygwin (the
+//!   CLAUDE_PID of a walk that cannot climb, through win_probe), as no native build is one, and
+//!   main.pl's STORE_LAUNCHER_PARENT, which only a hook's launcher sets.
+//! - **The start time from classic-alive.json.** `claude_pid` takes the session's folder
+//!   (rc::sid_dir) as an argument, None for no session and for hook SessionStart, which writes
+//!   that file (Perl's `$OWN_START`). A record whose pid_lstart holds a code point Rust's text
+//!   cannot (a lone surrogate) is read with U+FFFD there; the helper writes none.
 //! - **alive.** kill 0 (EPERM counts as running), then the start time, as identity.pm: a start
-//!   time that cannot be read now counts as not alive. A pid above i32::MAX is not alive
+//!   time that cannot be read now counts as alive (alive-unknown); `alive_verified`, for a caller
+//!   that acts on the process, answers false there. A pid above i32::MAX is not alive
 //!   (Perl's kill would truncate it). Windows (W-PROC-3): OpenProcess with limited query rights
 //!   and the exit code still active, then the start-time comparison; access denied counts as
 //!   alive in both steps, so a recorded start time is not compared for a process that refuses
 //!   the query (ran once on Windows in the native-test step: `ident-alive` and
 //!   `ident-alive-denied`, a pid refusing the query; not R0b's Windows proof).
 //! - STORE_TEST_CLAUDE_PID (`<pid>:<lstart>`, test mode) fixes claude_pid, puts that lstart in
-//!   the start-time cache, and decides alive for that pid, as identity.pm.
+//!   the start-time cache, and decides alive and alive_verified for that pid, as identity.pm;
+//!   STORE_TEST_CLAUDE_FOUND=0 beside it answers `found` false. STORE_TEST_PPID stands for the
+//!   parent the walk starts at, STORE_TEST_PROC names a file of `pid ppid command` lines read in
+//!   place of the system's processes (executables stay the system's), and on Linux
+//!   STORE_TEST_PROC_ROOT stands for /proc in the stat reads.
 //!
 //! `__test proc_ident` (this step's own builtin, for tests/timefmt.rs): `{fn, ...}` with fn
 //! `start_time` (`pid`; not cached),
-//! `lstart_epoch` (`lstart`, `tz`), `alive` (`pid`, `lstart`), `host`, `claude_pid`,
+//! `lstart_epoch` (`lstart`, `tz`), `alive` and `alive_verified` (`pid`, `lstart`), `host`,
+//! `claude_pid` (`sid_dir`, a path, optional), `exe` (`pid`),
 //! `parent_and_comm` (`pid`), `proc_stat` (`line`, a byte value), `is_claude`
 //! (`comm`); answer `{"v": ...}`, null for undef.
 //!
 //! The signatures of start_time, lstart_epoch, alive, host, Claude and claude_pid are the
 //! skeleton's cross-module API; a change is a change for every caller.
 
+use crate::corelib::util;
+use crate::jsonc;
+use crate::plat::fs;
 use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
 use std::collections::BTreeMap;
@@ -290,6 +314,26 @@ pub fn alive(pid: Option<i64>, lstart: Option<&str>) -> bool {
     same_start(&now, lstart)
 }
 
+/// identity::alive_verified: the pid runs and its start time, read now, is `lstart`; a missing or
+/// unreadable start time is never proof. For a caller that acts on the process.
+pub fn alive_verified(pid: Option<i64>, lstart: Option<&str>) -> bool {
+    let Some(pid) = pid.filter(|&p| p > 0 && p <= i64::from(i32::MAX)) else {
+        return false;
+    };
+    let Some(lstart) = lstart.filter(|l| !l.is_empty()) else {
+        return false;
+    };
+    if !os::pid_runs(pid as u32) {
+        return false;
+    }
+    if let Some((p, l)) = seam_claude()
+        && p == pid
+    {
+        return l == lstart;
+    }
+    start_time(pid as u32).is_some_and(|now| now == lstart)
+}
+
 /// A process's start time as alive() reads it now.
 #[derive(Debug)]
 enum Now {
@@ -359,19 +403,136 @@ fn is_claude_for(comm: &[u8], windows: bool) -> bool {
     })
 }
 
-/// identity::_parent_and_comm: (ppid, comm) of a pid, None when it has none.
+/// identity::_parent_and_comm: (ppid, comm) of a pid, None when it has none; from
+/// STORE_TEST_PROC's table when that is set.
 pub fn parent_and_comm(pid: u32) -> Option<(u32, Vec<u8>)> {
-    os::parent_and_comm(pid)
+    match crate::seams::get("STORE_TEST_PROC").filter(|v| !v.is_empty()) {
+        Some(p) => fake_proc(&fs::read_file(&fs::os_text(&p), None)?, pid),
+        None => os::parent_and_comm(pid),
+    }
+}
+
+/// Perl's `\s` over bytes.
+fn is_ws(b: &u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0b' | b'\x0c')
+}
+
+/// `^\s*(\d+)\s+` at the start of `s`: the digits and what follows them.
+fn number_field(s: &[u8]) -> Option<(&[u8], &[u8])> {
+    let s = &s[s.iter().take_while(|b| is_ws(b)).count()..];
+    let n = s.iter().take_while(|b| b.is_ascii_digit()).count();
+    let w = s[n..].iter().take_while(|b| is_ws(b)).count();
+    (n > 0 && w > 0).then(|| (&s[..n], &s[n + w..]))
+}
+
+/// identity::_fake_proc: the first `^\s*(\d+)\s+(\d+)\s+(.*?)\s*$` line of the table whose pid is
+/// `pid`.
+fn fake_proc(table: &[u8], pid: u32) -> Option<(u32, Vec<u8>)> {
+    table.split(|&b| b == b'\n').find_map(|line| {
+        let (p, rest) = number_field(line)?;
+        let (ppid, comm) = number_field(rest)?;
+        if ascii_u64(p) != Some(u64::from(pid)) {
+            return None;
+        }
+        let end = comm.len() - comm.iter().rev().take_while(|b| is_ws(b)).count();
+        Some((u32::try_from(ascii_u64(ppid)?).ok()?, comm[..end].to_vec()))
+    })
+}
+
+/// identity::_exe: the path of a process's executable, None when it cannot be read.
+pub fn exe(pid: u32) -> Option<Vec<u8>> {
+    os::exe(pid)
+}
+
+/// Command names that are never the Claude Code binary: no executable is read for them.
+const NOT_CLAUDE: &[&[u8]] = &[
+    b"sh",
+    b"bash",
+    b"zsh",
+    b"dash",
+    b"ash",
+    b"ksh",
+    b"mksh",
+    b"fish",
+    b"env",
+    b"perl",
+    b"sudo",
+    b"timeout",
+    b"gtimeout",
+    b"nice",
+    b"nohup",
+];
+
+/// identity::_never_claude: no command, or one whose first word is a `NOT_CLAUDE` name (a login
+/// shell's leading `-` taken off).
+fn never_claude(comm: &[u8]) -> bool {
+    if comm.is_empty() {
+        return true;
+    }
+    let word = &comm[..comm.iter().position(is_ws).unwrap_or(comm.len())];
+    let base = fs::basename(word);
+    NOT_CLAUDE.contains(&base.strip_prefix(b"-").unwrap_or(&base))
+}
+
+/// The most executables one walk reads (`$EXE_PROBES`).
+const EXE_PROBES: usize = 3;
+
+/// identity::_by_exe: the first of the processes (nearest first) whose executable is the Claude
+/// Code binary. One that cannot be read ends the scan: a process past it (a background worker's
+/// pty host, which runs the binary too) is never taken in its place.
+fn by_exe(
+    below: &[(u32, Vec<u8>)],
+    exe: impl Fn(u32) -> Option<Vec<u8>>,
+    claude: impl Fn(&[u8]) -> bool,
+) -> Option<u32> {
+    below
+        .iter()
+        .filter(|(_, comm)| !never_claude(comm))
+        .take(EXE_PROBES)
+        .map_while(|&(pid, _)| exe(pid).map(|x| (pid, x)))
+        .find(|(_, x)| claude(x))
+        .map(|(pid, _)| pid)
 }
 
 /// identity::claude_pid: the nearest Claude Code process among the parents (12 steps at most),
-/// else the parent (found false). Cached for the process.
-pub fn claude_pid() -> Claude {
+/// else the parent (found false). `sid_dir` is rc::sid_dir, the session's folder, whose
+/// classic-alive.json gives the start time when it names the same pid; None without a session,
+/// and for hook SessionStart, which must read the time itself (the module text). Cached for the
+/// process, whatever a later call passes.
+pub fn claude_pid(sid_dir: Option<&[u8]>) -> Claude {
     static CACHED: OnceLock<Claude> = OnceLock::new();
-    CACHED.get_or_init(walk).clone()
+    CACHED.get_or_init(|| walk(sid_dir)).clone()
 }
 
-fn walk() -> Claude {
+/// The pid_lstart of `<sid_dir>/classic-alive.json` when that record names this pid.
+fn recorded_start(sid_dir: &[u8], pid: i64) -> Option<String> {
+    let path = [sid_dir, b"/classic-alive.json"].concat();
+    let rec = jsonc::decode(&fs::read_file(&path, Some(4096))?).ok()?;
+    if !util::is_hash(&rec) || all_digits_pid(&util::plain_at(&rec, "pid")?.b) != Some(pid) {
+        return None;
+    }
+    let l = util::plain_at(&rec, "pid_lstart").filter(util::has_nonspace)?;
+    Some(String::from_utf8_lossy(&l.b).into_owned())
+}
+
+/// `\A[1-9][0-9]*\z` as a number; None past i64, where Perl has a float (no pid is that large).
+fn all_digits_pid(v: &[u8]) -> Option<i64> {
+    if v.first().is_none_or(|&c| c == b'0') || !v.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(v).ok()?.parse().ok()
+}
+
+/// STORE_TEST_PPID's `\A[0-9]+\z` (test mode only).
+fn seam_ppid() -> Option<u32> {
+    let v = crate::seams::get("STORE_TEST_PPID")?;
+    let v = v.to_str()?;
+    v.bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| v.parse().ok())?
+}
+
+fn walk(sid_dir: Option<&[u8]>) -> Claude {
     if let Some((pid, lstart)) = seam_claude() {
         if let Ok(p) = u32::try_from(pid) {
             start_cache()
@@ -382,20 +543,23 @@ fn walk() -> Claude {
         return Claude {
             pid,
             lstart: Some(lstart),
-            found: true,
+            found: crate::seams::get("STORE_TEST_CLAUDE_FOUND").is_none_or(|v| v != "0"),
         };
     }
     let env = crate::seams::env("CLAUDE_PID").map(|v| crate::plat::fs::os_text(&v));
     let (pid, found) = walk_from(
-        os::my_ppid(),
+        seam_ppid().unwrap_or_else(os::my_ppid),
         env.as_deref(),
         UTIL_OS,
         parent_and_comm,
+        exe,
         is_claude,
     );
     Claude {
         pid,
-        lstart: u32::try_from(pid).ok().and_then(start_time),
+        lstart: sid_dir
+            .and_then(|d| recorded_start(d, pid))
+            .or_else(|| u32::try_from(pid).ok().and_then(start_time)),
         found,
     }
 }
@@ -415,71 +579,90 @@ const UTIL_OS: &str = if cfg!(windows) {
 
 /// identity::claude_pid's walk from `first` (the parent this process starts from; Windows:
 /// 0 when the snapshot's parent is not kept, W-PROC-2): (the Claude Code pid, true), else
-/// (`first`, false). `step` is `parent_and_comm`, `claude` is `is_claude` (both passed in, so
-/// `__test w_proc_2` runs the walk on a canned table under either OS's rules). E-5 first
-/// (`e5_anchor`, `claude_pid` the CLAUDE_PID variable's bytes, `util_os` util::os's answer);
-/// then up to 12 processes, ending at a pid <= 1 or one with no parent and command; the first
-/// whose command `claude` takes is the answer.
+/// (`first`, false). `step` is `parent_and_comm`, `exe` is `exe`, `claude` is `is_claude` (all
+/// passed in, so `__test w_proc_2` runs the walk on a canned table under either OS's rules). E-5
+/// first (`e5_anchor`, `claude_pid` the CLAUDE_PID variable's bytes, `util_os` util::os's
+/// answer); then up to 12 processes, ending at a pid <= 1 or one with no parent and command. The
+/// anchor is the first that CLAUDE_PID names (before its parent is read) or whose command
+/// `claude` takes; a process below it whose executable `claude` takes (`by_exe`) wins over it.
 fn walk_from(
     first: u32,
     claude_pid: Option<&[u8]>,
     util_os: &str,
     step: impl Fn(u32) -> Option<(u32, Vec<u8>)>,
+    exe: impl Fn(u32) -> Option<Vec<u8>>,
     claude: impl Fn(&[u8]) -> bool,
 ) -> (i64, bool) {
     if let Some(pid) = e5_anchor(first, claude_pid, util_os) {
         return (pid, true);
     }
+    let named = claude_pid.and_then(env_pid);
+    let mut below: Vec<(u32, Vec<u8>)> = Vec::new();
     let mut pid = first;
     for _ in 0..12 {
         if pid <= 1 {
             break;
         }
-        let Some((ppid, comm)) = step(pid) else {
-            break;
+        let next = if named == Some(i64::from(pid)) {
+            None
+        } else {
+            let Some((ppid, comm)) = step(pid) else {
+                break;
+            };
+            (!claude(&comm)).then_some((ppid, comm))
         };
-        if claude(&comm) {
-            return (i64::from(pid), true);
-        }
+        let Some((ppid, comm)) = next else {
+            let w = by_exe(&below, exe, claude).unwrap_or(pid);
+            return (i64::from(w), true);
+        };
+        below.push((pid, comm));
         pid = ppid;
     }
     (i64::from(first), false)
 }
 
+/// The CLAUDE_PID variable's `^[1-9][0-9]*$` (Perl's `$` also takes one trailing newline). A
+/// value past i64 is None (Perl's `0 + $v` makes it a float; no pid is that large).
+fn env_pid(v: &[u8]) -> Option<i64> {
+    all_digits_pid(v.strip_suffix(b"\n").unwrap_or(v))
+}
+
 /// E-5, as the release's 0.1.11 identity.pm `_walk` rules it: a walk that starts at pid <= 1
 /// under MSYS or Cygwin (`util_os`, util::os: Git Bash's perl sees getppid() = 1 in a hook, so
 /// it has no parent chain to read) anchors on CLAUDE_PID, which Claude Code sets to its own pid
-/// for hooks, when that is `^[1-9][0-9]*$` (Perl's `$` also takes one trailing newline).
-/// Anywhere else (a native build, whose util::os is never msys or cygwin; a unix orphan, whose
-/// CLAUDE_PID may name an ended process) None: the walk stays degraded. A value past i64 is
-/// None here (Perl's `0 + $v` makes it a float there; no pid is that large).
+/// for hooks (`env_pid`). Anywhere else (a native build, whose util::os is never msys or cygwin;
+/// a unix orphan, whose CLAUDE_PID may name an ended process) None: the walk stays degraded.
 fn e5_anchor(first: u32, claude_pid: Option<&[u8]>, util_os: &str) -> Option<i64> {
     if first > 1 || !matches!(util_os, "msys" | "cygwin") {
         return None;
     }
-    let v = claude_pid?;
-    let v = v.strip_suffix(b"\n").unwrap_or(v);
-    if v.first().is_none_or(|&c| !(b'1'..=b'9').contains(&c)) || !v.iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    std::str::from_utf8(v).ok()?.parse().ok()
+    claude_pid.and_then(env_pid)
 }
 
 #[cfg(target_os = "linux")]
 mod os {
     use super::LINUX_LOCALE_NAMES;
     use crate::timefmt::{self, Tm};
+    use std::path::PathBuf;
     use std::sync::OnceLock;
 
+    /// identity::_proc: /proc, or STORE_TEST_PROC_ROOT's absolute path in test mode.
+    fn proc_root() -> PathBuf {
+        crate::seams::get("STORE_TEST_PROC_ROOT")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| PathBuf::from("/proc"))
+    }
+
     fn stat(pid: u32) -> Option<Vec<u8>> {
-        std::fs::read(format!("/proc/{pid}/stat")).ok()
+        std::fs::read(proc_root().join(format!("{pid}/stat"))).ok()
     }
 
     /// identity::_btime: /proc/stat's `^btime (\d+)` (multi-line), else 0; cached.
     fn btime() -> i64 {
         static BTIME: OnceLock<i64> = OnceLock::new();
         *BTIME.get_or_init(|| {
-            let raw = std::fs::read("/proc/stat").unwrap_or_default();
+            let raw = std::fs::read(proc_root().join("stat")).unwrap_or_default();
             raw.split(|&b| b == b'\n')
                 .find_map(|line| {
                     let d = line.strip_prefix(b"btime ")?;
@@ -542,11 +725,14 @@ mod os {
 
     pub fn parent_and_comm(pid: u32) -> Option<(u32, Vec<u8>)> {
         let (comm, ppid, _) = super::proc_stat(&stat(pid)?)?;
-        let ppid = u32::try_from(ppid).ok()?;
-        let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
+        Some((u32::try_from(ppid).ok()?, exe(pid).unwrap_or(comm)))
+    }
+
+    /// readlink /proc/<pid>/exe (the system's, whatever STORE_TEST_PROC_ROOT says, as Perl).
+    pub fn exe(pid: u32) -> Option<Vec<u8>> {
+        std::fs::read_link(format!("/proc/{pid}/exe"))
             .ok()
-            .map(|p| p.into_os_string().into_encoded_bytes());
-        Some((ppid, exe.unwrap_or(comm)))
+            .map(|p| p.into_os_string().into_encoded_bytes())
     }
 
     pub fn pid_runs(pid: u32) -> bool {
@@ -572,11 +758,13 @@ mod os {
 
     /// struct kinfo_proc (sys/sysctl.h, 64-bit): 648 bytes; kp_proc.p_un.__p_starttime.tv_sec
     /// at 0 (what `ps -o lstart` prints), kp_proc.p_stat at 36, kp_proc.p_comm[17] at 243,
-    /// kp_eproc.e_ppid at 560. tests/timefmt.rs checks them against ps for every process.
+    /// kp_eproc.e_ucred.cr_uid at 420, kp_eproc.e_ppid at 560. tests/timefmt.rs checks them
+    /// against ps for every process, tests/ident.rs the uid's use.
     const KINFO_SIZE: usize = 648;
     const P_STAT: usize = 36;
     const SZOMB: u8 = 5;
     const P_COMM: usize = 243;
+    const CR_UID: usize = 420;
     const E_PPID: usize = 560;
 
     fn kinfo(pid: u32) -> Option<Vec<u8>> {
@@ -686,6 +874,30 @@ mod os {
             u32::try_from(ppid).ok()?,
             comm[lead..comm.len() - trail].to_vec(),
         ))
+    }
+
+    /// The executable's path (proc_pidpath), None for another user's process, whose files lsof,
+    /// Perl's reader, does not list.
+    pub fn exe(pid: u32) -> Option<Vec<u8>> {
+        let k = kinfo(pid)?;
+        let uid = libc::uid_t::from_ne_bytes(k[CR_UID..CR_UID + 4].try_into().ok()?);
+        // SAFETY: no arguments.
+        let me = unsafe { libc::geteuid() };
+        if me != 0 && uid != me {
+            return None;
+        }
+        let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+        // SAFETY: buf's length is passed; proc_pidpath writes at most that.
+        let n = unsafe {
+            libc::proc_pidpath(
+                pid as libc::c_int,
+                buf.as_mut_ptr().cast(),
+                buf.len() as u32,
+            )
+        };
+        let n = usize::try_from(n).ok().filter(|&n| n > 0)?;
+        buf.truncate(n);
+        Some(buf)
     }
 
     /// What Apple's ps prints for comm in the C locale: vis(3) with VIS_TAB | VIS_NL |
@@ -845,6 +1057,10 @@ mod os {
             }
             Some(String::from_utf16_lossy(&buf[..n as usize]).into_bytes())
         }
+    }
+
+    pub fn exe(pid: u32) -> Option<Vec<u8>> {
+        image_path(pid)
     }
 
     /// W-PROC-2: `ppid` when that process was created no later than `child` (Windows reuses
@@ -1057,6 +1273,7 @@ fn w_proc_2(_ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
         claude_pid.as_deref(),
         util_os,
         |pid| row(pid).map(|p| (parent(p), p.image.clone())),
+        |pid| row(pid).map(|p| p.image.clone()),
         |comm| is_claude_for(comm, windows),
     );
     Ok(obj(vec![("pid", Tv::num(pid)), ("found", Tv::Bool(found))]))
@@ -1100,9 +1317,16 @@ fn proc_ident(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
             let lstart = input.get("lstart").and_then(Tv::as_str);
             Tv::Bool(alive(pid, lstart))
         }
+        "alive_verified" => {
+            let pid = input.get("pid").and_then(Tv::as_i64);
+            let lstart = input.get("lstart").and_then(Tv::as_str);
+            Tv::Bool(alive_verified(pid, lstart))
+        }
+        "exe" => exe(pid_in(input)?).map_or(Tv::Null, |x| Tv::text(&x)),
         "host" => Tv::Str(host()),
         "claude_pid" => {
-            let c = claude_pid();
+            let dir = input.get("sid_dir").map(|d| ctx.bytes(d)).transpose()?;
+            let c = claude_pid(dir.as_deref());
             obj(vec![
                 ("pid", Tv::num(c.pid)),
                 ("lstart", opt_str(c.lstart)),
@@ -1429,22 +1653,164 @@ mod tests {
             _ => None,
         };
         let c = |comm: &[u8]| is_claude_for(comm, false);
-        assert_eq!(walk_from(40, None, "linux", t, c), (30, true));
-        assert_eq!(walk_from(50, None, "linux", t, c), (50, false));
-        assert_eq!(walk_from(1, Some(b"20"), "linux", t, c), (1, false));
-        assert_eq!(walk_from(1, Some(b"20"), "msys", t, c), (20, true));
-        assert_eq!(walk_from(0, Some(b"77"), "MSWin32", t, c), (0, false));
+        const X: fn(u32) -> Option<Vec<u8>> = |_| None;
+        assert_eq!(walk_from(40, None, "linux", t, X, c), (30, true));
+        assert_eq!(walk_from(50, None, "linux", t, X, c), (50, false));
+        assert_eq!(walk_from(1, Some(b"20"), "linux", t, X, c), (1, false));
+        assert_eq!(walk_from(1, Some(b"20"), "msys", t, X, c), (20, true));
+        assert_eq!(walk_from(0, Some(b"77"), "MSWin32", t, X, c), (0, false));
         // E-5 only where the walk cannot start: from pid 40 the walk reads parents, CLAUDE_PID
         // or not
-        assert_eq!(walk_from(40, Some(b"77"), "msys", t, c), (30, true));
+        assert_eq!(walk_from(40, Some(b"77"), "msys", t, X, c), (30, true));
         // at most 12 processes: a chain of 13 never reaches the claude at its top
         let long = |pid: u32| match pid {
             100..=111 => Some((pid + 1, b"sh".to_vec())),
             112 => Some((1, b"claude".to_vec())),
             _ => None,
         };
-        assert_eq!(walk_from(101, None, "linux", long, c), (112, true));
-        assert_eq!(walk_from(100, None, "linux", long, c), (100, false));
+        assert_eq!(walk_from(101, None, "linux", long, X, c), (112, true));
+        assert_eq!(walk_from(100, None, "linux", long, X, c), (100, false));
+    }
+
+    /// The walk against identity.pm's `_walk` over canned process tables: a chain per line, with
+    /// CLAUDE_PID, and the executables both sides read, in order.
+    #[test]
+    fn the_walk_matches_perl_on_canned_tables() {
+        const V: &str = "/u/.local/share/claude/versions/2.1.311";
+        // pid, ppid, command, executable (`-`: it cannot be read)
+        type Row<'a> = (u32, u32, &'a str, &'a str);
+        let worker = |exe| -> Vec<Row> {
+            vec![
+                (72, 71, "claude-bg-worker", exe),
+                (71, 70, "claude bg-pty-host", V),
+                (70, 1, "/u/.local/bin/claude", V),
+            ]
+        };
+        let named = |comms: &[&'static str], exe: &'static str| -> Vec<Row<'static>> {
+            let n = comms.len() as u32;
+            let mut v: Vec<Row> = (0..n)
+                .map(|i| (100 + i, 101 + i, comms[i as usize], "/usr/bin/x"))
+                .collect();
+            v.push((100 + n, 101 + n, "node", exe));
+            v.push((101 + n, 1, "claude", V));
+            v
+        };
+        let long = |n: u32| -> Vec<Row<'static>> {
+            let mut v: Vec<Row> = (0..n).map(|i| (200 + i, 201 + i, "sh", "-")).collect();
+            v.push((200 + n, 1, "claude", V));
+            v
+        };
+        let mut cases: Vec<(u32, &str, Vec<Row>)> = Vec::new();
+        for env in ["", "72", "71", "70", "99", "072", "72\n", "72x", "1", "0"] {
+            for exe in [V, "-", "/usr/bin/node"] {
+                cases.push((72, env, worker(exe)));
+            }
+        }
+        // the parent itself, a pid with no row, an orphan, a chain with a hole or a loop
+        for first in [0, 1, 5, 70] {
+            for env in ["", "5", "70", "1"] {
+                cases.push((first, env, worker(V)));
+            }
+        }
+        cases.push((9, "", vec![(9, 8, "node", V), (7, 1, "claude", V)]));
+        cases.push((9, "", vec![(9, 8, "node", V), (8, 9, "sh", V)]));
+        cases.push((9, "8", vec![(9, 8, "node", V)]));
+        // shells and wrappers read no executable; at most 3 are read
+        for comms in [
+            &["sh", "-bash", "/bin/zsh -l", "", "/usr/bin/env x", "nohup"][..],
+            &["a", "b"],
+            &["a", "sh", "b", "perl", "c"],
+            &["bash5", " sh", "sh/", "--sh", "Sh"],
+            &["(sudo)", "timeout\tx"],
+        ] {
+            for exe in [V, "-", "/x/claude/versions/", "/x/claude.exe"] {
+                cases.push((100, "", named(comms, exe)));
+                cases.push((100, "101", named(comms, exe)));
+            }
+        }
+        // 12 processes at most
+        for n in [10, 11, 12, 13] {
+            cases.push((200, "", long(n)));
+            cases.push((200, "211", long(n)));
+            cases.push((200, "212", long(n)));
+        }
+        let mut feed = Vec::new();
+        for (first, env, rows) in &cases {
+            let t: Vec<String> = rows
+                .iter()
+                .map(|(p, pp, c, x)| format!("{p}\x02{pp}\x02{c}\x02{x}"))
+                .collect();
+            feed.extend_from_slice(format!("{first}\x01{env}\x01{}\0", t.join("\x01")).as_bytes());
+        }
+        let script = r#"
+            use strict; use warnings; $/ = "\0"; my $lib = shift; unshift @INC, $lib;
+            require util; require identity; no warnings 'redefine';
+            my (%T, @X);
+            *identity::_parent_and_comm = sub { my $r = $T{$_[0]} or return; return @$r[0, 1] };
+            *identity::_exe = sub { my $r = $T{$_[0]}; push @X, $_[0]; return $r && $r->[2] ne '-' ? $r->[2] : undef };
+            while (my $l = <STDIN>) {
+                chomp $l;
+                my ($first, $env, @t) = split /\x01/, $l, -1;
+                %T = (); @X = ();
+                for (@t) { my ($p, @r) = split /\x02/, $_, -1; $T{$p} = \@r }
+                if ($env eq '') { delete $ENV{CLAUDE_PID} } else { $ENV{CLAUDE_PID} = $env }
+                my ($pid, $found) = identity::_walk($first);
+                print join(' ', $pid // $first, $found, @X), "\n";
+            }
+        "#;
+        let lib = crate::testkit::repo_dir().join("plugin/helper/lib");
+        let Some(out) = crate::rx::perl_run(script, &[lib.as_os_str()], feed) else {
+            return;
+        };
+        let out = String::from_utf8(out).unwrap();
+        let perl: Vec<&str> = out.lines().collect();
+        assert_eq!(perl.len(), cases.len());
+        let mut found = [0, 0];
+        for ((first, env, rows), want) in cases.iter().zip(perl) {
+            let row = |pid: u32| rows.iter().rev().find(|r| r.0 == pid);
+            let read = std::cell::RefCell::new(String::new());
+            let (pid, ok) = walk_from(
+                *first,
+                Some(env.as_bytes()).filter(|e| !e.is_empty()),
+                "linux",
+                |pid| row(pid).map(|r| (r.1, r.2.as_bytes().to_vec())),
+                |pid| {
+                    read.borrow_mut().push_str(&format!(" {pid}"));
+                    row(pid).filter(|r| r.3 != "-").map(|r| r.3.into())
+                },
+                |c| is_claude_for(c, false),
+            );
+            let got = format!("{pid} {}{}", u8::from(ok), read.borrow());
+            assert_eq!(got, want, "from {first}, CLAUDE_PID {env:?}, {rows:?}");
+            found[usize::from(ok)] += 1;
+        }
+        assert!(found[0] > 5 && found[1] > 40, "{found:?}");
+    }
+
+    #[test]
+    fn a_table_line_is_read_as_perl_reads_it() {
+        let t =
+            b"  12  7   my prog  \r\n13 7\n14 7 \nx 1 a\n0012 9 second\n15\t7\t-zsh\n16 7 a\x0bb";
+        let at = |pid| fake_proc(t, pid).map(|(p, c)| (p, String::from_utf8(c).unwrap()));
+        assert_eq!(at(12), Some((7, "my prog".into())));
+        assert_eq!(at(13), None);
+        assert_eq!(at(14), Some((7, "".into())));
+        assert_eq!(at(15), Some((7, "-zsh".into())));
+        assert_eq!(at(16), Some((7, "a\x0bb".into())));
+        assert_eq!(at(17), None);
+    }
+
+    #[test]
+    fn alive_verified_needs_the_start_time() {
+        let me = i64::from(std::process::id());
+        let s = start_time(me as u32).expect("own start time");
+        assert!(alive_verified(Some(me), Some(&s)));
+        for l in [None, Some(""), Some("Thu Jan 1 00:00:00 1970")] {
+            assert!(!alive_verified(Some(me), l), "{l:?}");
+        }
+        for pid in [None, Some(0), Some(-1), Some(i64::from(i32::MAX) + 1)] {
+            assert!(!alive_verified(pid, Some(&s)), "{pid:?}");
+        }
     }
 
     #[test]

@@ -111,6 +111,10 @@ libc	src/proc/ident.rs	KERN_PROC	macOS sysctl names
 libc	src/proc/ident.rs	KERN_PROC_PID	macOS sysctl names
 libc	src/proc/ident.rs	KERN_ARGMAX	macOS: the KERN_PROCARGS2 buffer size
 libc	src/proc/ident.rs	KERN_PROCARGS2	macOS: argv[0], what ps -o comm= prints
+libc	src/proc/ident.rs	proc_pidpath	macOS: a process's executable path (identity::_exe, which runs lsof)
+libc	src/proc/ident.rs	PROC_PIDPATHINFO_MAXSIZE	macOS: proc_pidpath's buffer size
+libc	src/proc/ident.rs	geteuid	macOS: another user's executable is not read, as lsof lists none
+libc	src/proc/ident.rs	uid_t	macOS: kinfo_proc's cr_uid
 libc	src/proc/ident.rs	sysconf	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	_SC_CLK_TCK	Linux: HZ for /proc starttime ticks
 libc	src/proc/ident.rs	setlocale	Linux: LC_TIME from the environment, as Perl's strftime has it (LINUX_LOCALE_NAMES)
