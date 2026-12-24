@@ -79,7 +79,8 @@
 //!   kept is under `max_out` (so `out` can pass the cap by up to one read), read on to EOF.
 //!   Here the same loop with poll(2) on the pipe.
 //! - On a timeout: TERM to the group and to the child, up to 300 ms in 20 ms steps for it to
-//!   end, then KILL to both and a blocking wait; exit -1, timed_out, started true.
+//!   end, a last look when they are over (`ended_in_time`), then KILL to both and a blocking wait;
+//!   exit -1, timed_out, started true.
 //! - Otherwise a blocking wait (also when the child closed stdout early and runs on, as Perl):
 //!   exit = 128 + N for a death by signal N, else the code; started is false for 127.
 //! - `ms` is measured on the monotonic clock (Perl: the wall clock, Time::HiRes).
@@ -335,15 +336,12 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let exit = if timed_out {
         group.term(&mut child);
         let termed = Instant::now();
-        let mut reaped = false;
-        while termed.elapsed() < Duration::from_millis(REAP_WAIT_MS) {
-            if matches!(child.try_wait(), Ok(Some(_))) {
-                reaped = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(REAP_STEP_MS));
-        }
-        if !reaped {
+        let ended = ended_in_time(
+            || matches!(child.try_wait(), Ok(Some(_))),
+            || termed.elapsed(),
+            std::thread::sleep,
+        );
+        if !ended {
             group.kill(&mut child);
             let _ = child.wait();
         }
@@ -372,6 +370,27 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         timed_out,
         ms: ms(t0),
         started: timed_out || exit != 127,
+    }
+}
+
+/// After a timeout's TERM: whether the child ends (`ended`, which reaps it) within `REAP_WAIT_MS`
+/// by the clock. The last question comes after that time: a helper that did not get to run until
+/// then still sees a child that ended meanwhile and sends no KILL to the rest of its group.
+/// util::run's next waitpid finds such a child too.
+fn ended_in_time(
+    mut ended: impl FnMut() -> bool,
+    elapsed: impl Fn() -> Duration,
+    sleep: impl Fn(Duration),
+) -> bool {
+    loop {
+        let last = elapsed() >= Duration::from_millis(REAP_WAIT_MS);
+        if ended() {
+            return true;
+        }
+        if last {
+            return false;
+        }
+        sleep(Duration::from_millis(REAP_STEP_MS));
     }
 }
 
@@ -2687,6 +2706,37 @@ mod tests {
     // run() itself is tested through the binary (tests/proc_run.rs): it takes a
     // `exit::child_wait()`, and exit.rs's own test of the catch list runs in this process.
     use super::*;
+
+    /// The wait between TERM and KILL on a clock of the test's own: `step` is what a 20 ms sleep
+    /// takes, `ends` when the child ends. (ended, questions asked, time taken in ms.)
+    fn after_term(step: u64, ends: u64) -> (bool, u32, u64) {
+        let clock = std::cell::Cell::new(0);
+        let mut asked = 0;
+        let ended = ended_in_time(
+            || {
+                asked += 1;
+                clock.get() >= ends
+            },
+            || Duration::from_millis(clock.get()),
+            |d| {
+                assert_eq!(d, Duration::from_millis(20));
+                clock.set(clock.get() + step);
+            },
+        );
+        (ended, asked, clock.get())
+    }
+
+    #[test]
+    fn a_child_that_ended_while_the_helper_slept_gets_no_kill() {
+        // the helper is off the processor for 900 ms in its first sleep, the child ends at 10 ms
+        assert_eq!(after_term(900, 10), (true, 2, 900));
+        assert_eq!(after_term(20, 0), (true, 1, 0));
+        assert_eq!(after_term(20, 290), (true, 16, 300));
+        // one that does not end: 300 ms by the clock, however long a sleep takes
+        assert_eq!(after_term(20, 10_000), (false, 16, 300));
+        assert_eq!(after_term(100, 10_000), (false, 4, 300));
+        assert_eq!(after_term(900, 10_000), (false, 2, 900));
+    }
 
     #[cfg(unix)]
     #[test]
