@@ -282,9 +282,20 @@ pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// util::write_atomic: the whole file by a temp name beside it (`<path>.tmp-<pid>-<4 hex>`) and a
-/// rename. Err: util.pm's die texts without the newline. The temp file goes on a failed write and
-/// on a signal too (exit.rs's clean-ups), where Perl leaves it.
+/// rename. Err: util.pm's die texts without the newline. A write the system reports only as the file
+/// is closed (a quota, a network folder) ends it before the rename, so the file there stays. The temp
+/// file goes on a failed write and on a signal too (exit.rs's clean-ups), where Perl leaves it.
 pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
+    write_atomic_with(path, data, mode, crate::lock::close)
+}
+
+/// `write_atomic` with `close` closing the temp file (a test makes it fail).
+fn write_atomic_with(
+    path: &[u8],
+    data: &[u8],
+    mode: u32,
+    close: impl FnOnce(std::fs::File) -> std::io::Result<()>,
+) -> Result<(), Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let mut tmp = path.to_vec();
     tmp.extend_from_slice(
@@ -304,7 +315,7 @@ pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
         .write_all(data)
         .map_err(|e| Died::from(format!("write: {}", fs::os_reason(&e))))
         .and_then(|()| {
-            drop(f);
+            close(f).map_err(|e| Died::at("close", &tmp, &e))?;
             set_mode(&tp, mode);
             std::fs::rename(&tp, fs::path(path)).map_err(|e| Died::at("rename", path, &e))
         });
@@ -336,6 +347,28 @@ pub fn trace(step: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The disk says only at the close that the data did not get there: the file that was there
+    /// stays whole, and the caller hears of it.
+    #[test]
+    fn a_close_that_fails_leaves_the_old_file() {
+        let d = std::env::temp_dir().join(format!("store-util-close-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("state.json");
+        let path = fs::os_text(f.as_os_str());
+        write_atomic(&path, b"good\n", 0o600).unwrap();
+        let full = |f: std::fs::File| {
+            drop(f);
+            Err(std::io::Error::from(std::io::ErrorKind::StorageFull))
+        };
+        let e = write_atomic_with(&path, b"cut", 0o600, full).unwrap_err();
+        assert!(e.to_string().starts_with("close "), "{e:?}");
+        assert_eq!(std::fs::read(&f).unwrap(), b"good\n");
+        assert_eq!(list_dir(&fs::os_text(d.as_os_str())), [b"state.json"]);
+        write_atomic(&path, b"new\n", 0o600).unwrap();
+        assert_eq!(std::fs::read(&f).unwrap(), b"new\n");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn root_form_under_windows_rules() {

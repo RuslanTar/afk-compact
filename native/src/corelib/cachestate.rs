@@ -152,7 +152,8 @@ pub fn put(path: &[u8], bytes: &[u8], mode: u32) -> bool {
     };
     let token = crate::exit::register(crate::exit::Cleanup::RemoveFile(tmp.clone()));
     let wrote = f.write_all(bytes).is_ok();
-    drop(f);
+    // a write the system reports only now failed too
+    let wrote = crate::lock::close(f).is_ok() && wrote;
     let done = wrote && {
         util::set_mode(&tmp, mode);
         let mv = || std::fs::rename(&tmp, &dst).is_ok();
