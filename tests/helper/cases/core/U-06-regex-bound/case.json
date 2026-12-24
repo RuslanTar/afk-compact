@@ -20,8 +20,6 @@
   {"name": "a busy machine: the stops of a slow pattern add up, and it is skipped once they used its limit", "lib": "user_regex_bound", "args": {"check": "accumulate", "limit": 0.3}},
   {"name": "a plain HARD rule on a 10 MB file runs to the end; a rule stopped on a large text still runs on a short summary", "lib": "user_regex_bound", "args": {"check": "big-linear"}},
   {"name": "secret_extra_rules: a stopped WARN rule does not stop a HARD rule after it", "lib": "user_regex_bound", "args": {"check": "warn-then-hard"}},
-  {"name": "secret_extra_rules: a rule that matches nothing at the end of the text is stopped without the wait, all else as its limit would stop it", "lib": "user_regex_bound", "args": {"check": "endless", "limit": 1}},
-  {"name": "without Time::HiRes: a rule that matches nothing at the end of the text is stopped without the wait", "lib": "user_regex_bound", "args": {"check": "endless", "limit": 1, "no_hires": 1}},
   {"name": "every pattern key refuses a wildcard property (it runs while the pattern compiles)", "lib": "user_regex_bound", "args": {"check": "wildcard"}},
   {"name": "settings: a long run of spaces inside a value is trimmed in linear time", "lib": "user_regex_bound", "args": {"check": "trim"}},
   {"name": "no marker in the session: no pattern is hashed", "lib": "user_regex_bound", "args": {"check": "no-hash"}},

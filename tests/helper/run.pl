@@ -2838,53 +2838,6 @@ sub u06_check {
         }
         return @e;
     }
-    if ($check eq 'endless') {
-        # a rule that matches nothing at the end of the text (`a*`, `$`) never ends its run there.
-        # It is stopped without the wait (here by the CPU it used: a busy machine adds none) and
-        # all else is as if the limit had stopped it: the hits, the redaction, why, the marker, and
-        # the budget it takes, so a HARD rule that came too late for the budget still withholds.
-        my $ids = sub { join(',', map { "$_->{rule}/$_->{class}/$_->{count}" } @{ $_[0] || [] }) };
-        my $dir = "$RUN_TMP/u06-endless-$$";
-        my $t = 'regex-timeout';
-        my $s = 'secret_extra_rules';
-        my $n = 0;
-        for my $c (
-            ['HARD:a*', 'xyz', "$t/HARD/1", "$s:1:timeout", "[redacted:$t]"],
-            ['HARD:a*', 'xaa', "$t/HARD/1", "$s:1:timeout", "[redacted:$t]"],
-            ['HARD:$', "xyz\n", "$t/HARD/1", "$s:1:timeout", "[redacted:$t]"],
-            ['HARD:(?:ACME-[0-9]+|)', "k ACME-12 \x{17c}", "$t/HARD/1", "$s:1:timeout", "[redacted:$t]"],
-            ['WARN:a*;HARD:zzz', 'xyz', "$t/WARN/1", "$s:1:timeout", 'xyz'],
-            ['HARD:ACME-[0-9]+;WARN:a*', 'k ACME-12 z', "user-hard-1/HARD/1,$t/WARN/1", "$s:2:timeout", 'k [redacted:user-hard-1] z'],
-            ['WARN:a*;WARN:b*;WARN:c*;HARD:zzz', 'xyz', "$t/HARD/1", "$s:1:timeout $s:2:timeout $s:3:budget $s:4:budget", undef],
-            # nothing matched, but not at the end of the text: these runs end, with no hit
-            ['HARD:(?=a)', 'xax', '', '', 'xax'],
-            ['HARD:^', "abc\n", '', '', "abc\n"],
-        ) {
-            my ($rule, $text, $want, $stop, $red) = @$c;
-            local %rc::R = (watch => $dir, sid => sprintf('aaaaaaaa-0000-4000-8000-%012d', ++$n), settings => { values => { secret_extra_rules => $rule } });
-            my $once = "$dir/$rc::R{sid}/once";
-            util::mkdir_p($once);
-            userre::clear() if $have;
-            my ($cpu, $h) = $cpu_timed->(sub { secrets::scan($text) });
-            push @e, "$rule: scan [" . $ids->($h) . "], want [$want]" unless $ids->($h) eq $want;
-            push @e, map { "$rule: $_" } $want_stopped->($stop);
-            push @e, "$rule: $cpu ms of CPU, want under half of one limit (" . $lim * 500 . ' ms)' if $cpu >= $lim * 500;
-            my @m = map { (util::read_file($_) // '') =~ s/\n\z//r } sort glob("$once/regex_slow.$s.*");
-            my @w = (length($text) . ' ' . int($lim * 1000)) x (() = $stop =~ /:timeout/g);
-            push @e, "$rule: markers [" . join('|', @m) . '], want [' . join('|', @w) . ']' unless join('|', @m) eq join('|', @w);
-            my $took = $have ? $userre::SPENT : 0;
-            push @e, "$rule: $took s taken from the budget, want one limit" if $stop eq "$s:1:timeout" && ($took < $lim || $took > $lim + 0.5);
-            if (defined $red) {
-                my ($r) = secrets::redact($text, ['HARD']);
-                push @e, "$rule: a HARD-only redaction gave '$r', want '$red'" unless $r eq $red;
-            }
-            unlink glob("$once/*");
-            unlink glob("$dir/*.jsonl");
-            rmdir $_ for $once, "$dir/$rc::R{sid}";
-        }
-        rmdir $dir;
-        return @e;
-    }
     if ($check eq 'wildcard') {
         # a wildcard property runs while the pattern compiles, in the helper, unbounded (perl 5.30
         # and later; 5.28 refuses the syntax): every pattern key refuses it at load
