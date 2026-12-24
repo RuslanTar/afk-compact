@@ -763,7 +763,7 @@ fn unsupported<T>(m: impl Into<String>) -> Result<T, RxErr> {
 /// `"$re"` of a compiled pattern: its modifiers, with `u` when it is held as characters or a
 /// literal above FF makes it so, and a newline after a comment that runs to its end.
 fn qr_text(src: &PStr, flags: Flags, t: &Tr) -> PStr {
-    let chars = src.utf8 || t.wide;
+    let chars = (src.utf8 && !src.b.is_empty()) || t.wide;
     let mut b = b"(?^".to_vec();
     for (on, c) in [
         (chars, b'u'),
