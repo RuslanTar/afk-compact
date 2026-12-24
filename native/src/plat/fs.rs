@@ -666,6 +666,19 @@ pub fn home() -> Vec<u8> {
     }
 }
 
+/// Perl's `$<`: the real uid. None on Windows.
+pub fn real_uid() -> Option<u32> {
+    #[cfg(unix)]
+    {
+        // SAFETY: getuid has no preconditions and cannot fail.
+        Some(unsafe { libc::getuid() })
+    }
+    #[cfg(windows)]
+    {
+        None
+    }
+}
+
 /// settings::account_home (`(getpwuid($<))[7]`): the account's home folder in the user
 /// database, whatever HOME says, or None (no entry, or an empty folder). The consent keys rest on
 /// it, so it never falls back to HOME; std's home_dir reads HOME first, hence the libc call.

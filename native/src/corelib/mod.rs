@@ -4,14 +4,17 @@
 //! Functions are ported, not whole Perl modules, so a file here may hold part of its Perl twin.
 
 pub mod bucket;
+pub mod cachestate;
 pub mod cmd;
 pub mod ctx;
 pub mod git;
 pub mod handover;
+pub mod jobrec;
 pub mod log;
 pub mod paths;
 pub mod rc;
 pub mod roots;
+pub mod sessions;
 pub mod settings;
 pub mod settings_read;
 pub mod settings_rules;
@@ -23,6 +26,7 @@ pub mod spec;
 pub mod testcall;
 pub mod testrc;
 pub mod testroots;
+pub mod usagerec;
 pub mod user_secrets;
 pub mod userre;
 pub mod util;

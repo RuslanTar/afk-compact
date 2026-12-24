@@ -8,6 +8,7 @@ use super::rc::{Emit, Init, NeedsPerl, RunCtx, exec_version};
 use super::settings;
 use super::settings_rules::secret_extra;
 use super::testcall::{Args, ascii, bytes, flag, list, num, obj, opt, string};
+use super::usagerec;
 use super::user_secrets::user_spans;
 use super::userre::UserRe;
 use super::util;
@@ -23,6 +24,7 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
     Ok(Some(match a.name {
         "log_row" => Ok(string(&jsonc::encode(&log_row(a, 0)?))),
         "log_append" => log::append(a.at(0)?, &log_row(a, 1)?).map(|()| flag(true)),
+        "usage_note" => Ok(usage_note(a)?),
         "log_line" => log::append_line(a.at(0)?, a.at(1)?.to_vec()).map(|()| flag(true)),
         "read" => Ok(opt(fs::read_file(a.at(0)?, None).as_deref())),
         "exec_version" => Ok(exec_version().map_or(Tv::Null, |v| string(&v))),
@@ -35,6 +37,17 @@ pub(super) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
         }
         _ => return Ok(None),
     }))
+}
+
+/// usagerec::note of a plugin root, the entries as a JSON list and the clock: the JSON line of what
+/// it keeps.
+fn usage_note(a: &Args) -> Result<Tv, String> {
+    let Val::Arr(new) = json(a, 1)? else {
+        return Err("entries: not a list".into());
+    };
+    let now: f64 = a.str(2)?.parse().map_err(|e| format!("{e}"))?;
+    let kept = usagerec::note(&a.plugin()?, &new, now);
+    Ok(bytes(&jsonc::encode_bytes(&usagerec::list(&kept))))
 }
 
 fn json(a: &Args, i: usize) -> Result<Val, String> {
