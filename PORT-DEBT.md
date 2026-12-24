@@ -1100,6 +1100,7 @@ A commit after the port commit that touches `plugin/helper/` or `tests/helper/` 
 | Merge main (PR #4, rulings cases with a 0 ms share) into the Windows port | (a merge) | n/a: a merge into the port; the commit it brings in has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the row of the merged commit |
 | Merge ci-helper-timeout (PR #3, sharded helper cases) into the Windows port | tests/helper/run.pl, tests/helper/cases/core/AT-RN-15-shards/case.json | n/a: a merge into the port; its own resolutions change the runner and its self-test only (both sides' options kept; AT-RN-15 names its cases from the work folder), and each commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | `perl tests/helper/run.pl` (case AT-RN-15-shards) |
 | Merge main (0.1.24) into the Windows port | (a merge) | n/a: a merge into the port; the commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the row of the merged commit |
+| runner: --mode perl, mixed or native over a build of the native helper (--native-bin) | tests/helper/run.pl | n/a: the runner only (no helper behaviour changed) | `python3 -B -m unittest test_runner_modes` in tools/lib (each mode, the cases --mode native leaves out, a fallback to Perl that fails, the refused arguments) |
 
 ## Rows from the merge of afk-compact 0.1.19 to 0.1.22
 

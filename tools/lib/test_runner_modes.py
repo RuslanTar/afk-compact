@@ -1,0 +1,117 @@
+"""Tests of tests/helper/run.pl's --mode (perl, mixed, native) and --native-bin: which helper each
+call runs, which cases --mode native leaves out, and that a slice call that fell back to Perl never
+passes for a native one. The native helper is tests/launcher/stub-helper, which prints the call it
+got; with STORE_NATIVE_BIN=<a build of native/> the last test runs that build too.
+
+The cases are made in a temp folder. run.pl isolates itself (a temp home, tests/helper/Isolate.pm);
+it starts here under isolate.env as well."""
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+
+RUN = os.path.join(REPO, "tests", "helper", "run.pl")
+STUB = os.path.join(REPO, "tests", "launcher", "stub-helper")
+SID = ["--sid", "$SID"]
+# a routed call answered by the stub, and one Perl answers
+STUB_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r"^stub ident --sid \S+ root=\S+/stage/plugin fallback=$"}}
+PERL_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r'^\{.*"pid"'}}
+PERL_STATUS = {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
+
+
+@unittest.skipIf(os.name == "nt", "run.pl is not the Windows test path")
+class Modes(unittest.TestCase):
+    def setUp(self):
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="runner-modes-"))
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.cases = os.path.join(self.d, "cases")
+        os.makedirs(self.cases)
+
+    def case(self, name, *steps, **more):
+        os.makedirs(os.path.join(self.cases, name))
+        with open(os.path.join(self.cases, name, "case.json"), "w", encoding="utf-8") as f:
+            json.dump(dict({"id": name, "steps": list(steps)}, **more), f)
+
+    def run_pl(self, *args):
+        """(exit, output) of run.pl over the test's cases. Its repo tmp folder is the test's own: run.pl
+        refuses <repo>/tmp in a checkout under a home's .cache."""
+        env = isolate.env(self.d)
+        r = subprocess.run(["perl", RUN, "--repo-tmp", os.path.join(self.d, "rt")] + list(args) + [self.cases], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, env=env, cwd=REPO, timeout=80)
+        return r.returncode, r.stdout
+
+    def test_perl(self):
+        self.case("a", PERL_IDENT, PERL_STATUS)
+        code, out = self.run_pl("--mode", "perl")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^# mode perl$")
+
+    def test_mixed(self):
+        self.case("a", STUB_IDENT, PERL_STATUS)
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
+
+    def test_mixed_with_a_list(self):
+        """--native-subs is the slice: ident is then Perl's, and `sub+--flag` counts with its flag."""
+        self.case("a", PERL_IDENT, {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_has": ["^stub status "]}})
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB, "--native-subs", "status+--sid")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
+
+    def test_native_runs_the_slices_cases_alone(self):
+        self.case("a-slice", STUB_IDENT, {"exec": ["/bin/sh", "-c", '"$STORE" claim --sid x']})
+        self.case("b-other", STUB_IDENT, PERL_STATUS)
+        self.case("c-setup", dict(STUB_IDENT, setup=[{"run": ["begin"]}]))
+        self.case("d-shell", STUB_IDENT, {"exec": ["/bin/sh", "-c", "x=1; $STORE locate"]})
+        self.case("e-hidden", STUB_IDENT, {"exec": ["/bin/sh", "-c", "s=$STORE; $s locate"]})
+        self.case("f-none", {"exec": ["/bin/sh", "-c", "true"]})
+        code, out = self.run_pl("--mode", "native", "--native-bin", STUB)
+        self.assertEqual(code, 0, out)
+        for line in ("ok 1 - a-slice", "ok 2 - b-other # SKIP --mode native: calls status",
+                     "ok 3 - c-setup # SKIP --mode native: calls begin", "ok 4 - d-shell # SKIP --mode native: calls locate",
+                     "ok 5 - e-hidden # SKIP --mode native: an exec step runs the launcher in a way not read here",
+                     "ok 6 - f-none # SKIP --mode native: no helper call",
+                     "# mode native: 1 helper calls ran natively, 0 in Perl"):
+            self.assertRegex(out, "(?m)^" + re.escape(line) + "$")
+
+    def test_a_fallback_to_perl_fails(self):
+        """Perl answers as expected, yet the case fails: the launcher found no native helper here."""
+        self.case("a", dict(PERL_IDENT, env={"STORE_TEST_UNAME": "SunOS 5.11 sparc"}))
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+        self.assertEqual(code, 1, out)
+        self.assertIn("--mode mixed: `ident` did not run natively (helper=perl reason=platform)", out)
+        self.assertRegex(out, r"(?m)^# mode mixed ran no call natively: failed$")
+
+    def test_no_native_call_fails(self):
+        self.case("a", PERL_STATUS)
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^ok 1 - a$")
+
+    def test_refused_arguments(self):
+        self.case("a", PERL_IDENT)
+        for args, want in ((["--mode", "both"], "--mode is perl, mixed or native"),
+                           (["--mode", "mixed"], "--mode mixed needs --native-bin FILE"),
+                           (["--mode", "native", "--helper", "perl", "--native-bin", STUB], "drop --helper"),
+                           (["--mode", "perl", "--native-bin", STUB], "--mode perl runs no native helper"),
+                           (["--mode", "mixed", "--native-bin", STUB, "--native-subs", " "], "needs a subcommand"),
+                           (["--mode", "mixed", "--native-bin", RUN + ".none"], "is no program"),
+                           (["--helper", "perl", "--native-bin", STUB], "--native-bin is no use with --helper perl")):
+            code, out = self.run_pl(*args)
+            self.assertEqual(code, 2, out)
+            self.assertIn(want, out)
+
+    @unittest.skipUnless(os.environ.get("STORE_NATIVE_BIN"), "no STORE_NATIVE_BIN (a build of native/)")
+    def test_a_real_build(self):
+        """The real helper through the launcher: it says it does not port ident yet, Perl answers status."""
+        self.case("a", {"argv": ["ident"] + SID, "expect": {"exit": 70, "stdout_empty": True, "stderr_has": ["^ident: not yet ported$"]}},
+                  PERL_STATUS)
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^# mode mixed: 1 helper calls ran natively, 1 in Perl$")
+
+
+if __name__ == "__main__":
+    unittest.main()

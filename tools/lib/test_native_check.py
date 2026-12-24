@@ -119,13 +119,16 @@ class NativeGate(unittest.TestCase):
             self.assertEqual(re.search(r'(?m)^' + key.upper() + r'="([^"]*)"$', inst).group(1).split(), want)
 
     def test_slice_a_is_one_list(self):
-        """native/src/corelib/cmd/mod.rs SLICE_A holds the subcommands of tools/lib/scenarios.py
-        SLICES' slice A"""
+        """native/src/corelib/cmd/mod.rs SLICE_A and tests/helper/run.pl @NATIVE_SLICE hold the
+        subcommands of tools/lib/scenarios.py SLICES' slice A"""
         import scenarios
         with open(os.path.join(REPO, "native", "src", "corelib", "cmd", "mod.rs"), encoding="utf-8") as f:
             m = re.search(r"pub const SLICE_A: &\[&str\] = &\[(.*?)\];", f.read(), re.S)
         want = sorted(next(subs for _, sl, subs in scenarios.SLICES if sl == "A"))
         self.assertEqual(re.findall(r'"([a-z-]+)"', m.group(1)), want)
+        with open(os.path.join(REPO, "tests", "helper", "run.pl"), encoding="utf-8") as f:
+            m = re.search(r"(?m)^our @NATIVE_SLICE = qw\(([^)]*)\);$", f.read())
+        self.assertEqual(m.group(1).split(), want)
 
     def test_ported_files_are_testcmd_ported(self):
         p = ported()
