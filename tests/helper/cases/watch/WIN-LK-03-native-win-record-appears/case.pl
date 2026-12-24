@@ -1,14 +1,26 @@
 # lock::with against a native Windows helper's record (impl native-win) that is not there when the
 # lock is first read: it appears while a stale record is judged (written into the file, or a new
 # file renamed over it), or while the caller's code runs. It is never overwritten or cleared, and
-# before the caller's code it makes the call give up. A record that does not decode but names
-# native-win is kept as a whole one is. Controls: our own record is cleared after the code, also
-# when it dies, and a stale record with no such change is taken over.
+# before the caller's code it makes the call give up. After the code only our own exact record is
+# cleared: another writer's half-written one that starts as ours does stays.
+# A record cut short is a native one by its impl field, never by the text native-win in another
+# field, or when its keys, their order or its spaces show that this helper cannot have written it;
+# any other one is taken over, so that a crash of this helper never blocks a lock for good.
+# Controls: our own record is cleared after the code, also when it dies, and a stale record with no
+# such change is taken over.
 use File::Temp ();
 my %got;
 my $dir = File::Temp->newdir;
 my $slurp = sub { open(my $r, '<:raw', $_[0]) or return "unreadable: $!"; local $/; return <$r> // '' };
 my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]; close $w };
+my @HELD = (
+    '{"impl":"native-win","pid":42', '{"impl":"native-wi', '{"impl":"', '{"impl"', '{"impl":', '{"impl":"native\u002dwin","pid":9', '{"impl":"native\u00',
+    '{"actor":"main","host":"h","impl":"native-win","pi', '{"actor":"main","host":"h","im', '{"sid":"n","pid":42', '{ "actor":"main"', '{"actor":"main","pid":4',
+);
+my @TAKEN = (
+    '{', '{"', '{"act', '{"actor":"main","host":"native-win-dev","pid":9', '{"actor":"native-win","ho', '{"actor":"main","host":"h",', '{"actor":"main","host":"h","p',
+    '{"actor":"main","host":"h","pid":7,"pid_lstart":null,"sid":"s","ts":"2026', '{"impl":"other","pid":4', '{not json', "\0\0\0\0", 'native-win',
+);
 +{
     steps => [
         { call => 'code', code => sub {
@@ -20,7 +32,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
               my $by_write = sub { $put->($_[0], $native) };
               my $by_rename = sub { $put->("$_[0].new", $native); rename("$_[0].new", $_[0]) or die "rename: $!" };
               my $try = sub {
-                  my ($name, $first, $judged, $in_fn) = @_;
+                  my ($name, $first, $judged, $in_fn, $wait) = @_;
                   my $p = "$dir/$name.lock";
                   $put->($p, $first);
                   my $orig = \&identity::alive_own;
@@ -28,7 +40,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
                   local *identity::alive_own = sub { my $a = $orig->(@_); if ($judged) { $judged->($p); undef $judged } return $a };
                   eval {
                       lock::with($p, { sid => $T::SID, actor => 'main' }, sub { $ran = 1; $held = $slurp->($p); $in_fn->($p) if $in_fn },
-                                 wait_ms => 300, log => 0);
+                                 wait_ms => $wait // 300, log => 0);
                   };
                   my $after = $slurp->($p);
                   $got{$name} = { err => $@, ran => $ran, after => $after eq $native ? 'native' : $after,
@@ -38,9 +50,11 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
               $try->('judged-rename', $dead, $by_rename);
               $try->('running-write', '', undef, $by_write);
               $try->('running-rename', '', undef, $by_rename);
-              my $cut = qq({"impl":"native-win","pid":42);
-              $try->('cut-short', $cut);
-              $got{'cut-short'}{after} = 'kept' if $got{'cut-short'}{after} eq $cut;
+              my $part = qq({"actor":"main","host":"$h","pid":);
+              $try->('running-part', '', undef, sub { $put->($_[0], $part) });
+              $got{'running-part'}{after} = 'part' if $got{'running-part'}{after} eq $part;
+              $try->("held-$_", $HELD[$_], undef, undef, 40) for 0 .. $#HELD;
+              $try->("taken-$_", $TAKEN[$_], undef, undef, 40) for 0 .. $#TAKEN;
               $try->('free', '');
               $try->('dead', $dead);
               $try->('dies', '', undef, sub { die "from the code\n" });
@@ -55,7 +69,14 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
         for my $n (qw(running-write running-rename)) {
             $E->is(join(',', @{ $got{$n} }{qw(err ran held after)}), ',1,1,native', "$n: the native record is not cleared");
         }
-        $E->is(join(',', @{ $got{'cut-short'} }{qw(ran after)}), '0,kept', 'a record cut short that names native-win is kept');
+        $E->is(join(',', @{ $got{'running-part'} }{qw(err ran held after)}), ',1,1,part', 'a half-written record that starts as ours is not cleared');
+        for my $i (0 .. $#HELD) {
+            $E->is(join(',', @{ $got{"held-$i"} }{qw(ran after)}), "0,$HELD[$i]", "cut short, kept: $HELD[$i]");
+        }
+        for my $i (0 .. $#TAKEN) {
+            (my $t = $TAKEN[$i]) =~ s/\0/\\0/g;
+            $E->is(join(',', @{ $got{"taken-$i"} }{qw(err ran held after)}), ',1,1,', "cut short, taken over: $t");
+        }
         for my $n (qw(free dead)) {
             $E->is(join(',', @{ $got{$n} }{qw(err ran held after)}), ',1,1,', "$n: run with our record in the lock, which is cleared after");
         }

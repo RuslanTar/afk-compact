@@ -103,7 +103,7 @@ sub pin {
     if (!$ok) {
         # a lock no later call can take over by itself: its path, the holder's pid and the way out
         my $b = lock::blocker(skills::ctx::pin_path($ctx, $id->{sid}) . '.lock');
-        die skills::cli::refuse('pin-locked', defined $b ? $b : ());
+        die skills::cli::refuse('pin-locked', defined $b ? "$b; then run the same command again" : ());
     }
     skills::cli::say("pinned $rel");
     # The handoff-resume link: resuming an ended predecessor's newest handoff

@@ -9,12 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Changed
 
 - The plugin never takes over a lock that a native Windows helper holds. No released version has such a helper yet; this prepares for one, so that both can run side by side during an update.
-- When such a lock keeps a session from resuming or recording a handoff, the `pin-locked` message now names the lock file, the Windows pid and what to do.
+- When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, its holder and what to do.
 
 ### Fixed
 
 - A lock file that cannot be read now counts as held; it counted as free.
-- A command that runs past its time limit and ignores the first stop signal is now ended 0.3 seconds later on a busy machine too; that wait could grow to 1.5 seconds.
+- The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
+- When the plugin stops a command at its time limit, a busy machine no longer stretches the 0.3 seconds between the stop signal and the forced kill to 1.5 seconds. With a Perl that lacks `Time::HiRes` that wait can still take about 2 seconds.
 
 ## [0.1.24] - 2026-12-23
 

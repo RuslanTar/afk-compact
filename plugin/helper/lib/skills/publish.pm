@@ -434,7 +434,8 @@ sub run {
     if (!$ok) {
         my $pin = skills::ctx::pin_path($ctx, $s->{session_id});
         my $b = lock::blocker("$pin.lock");
-        skills::cli::say("ADVISORY pin-locked $pin" . (defined $b ? " ($b)" : ''));
+        # (a second publish of this stage is refused as already-published)
+        skills::cli::say("ADVISORY pin-locked $pin" . (defined $b ? " ($b; this handoff is saved, do not publish it again: the session's next handoff writes the record)" : ''));
         $row->{lint_rules} = [ sort(@{ $row->{lint_rules} }, 'pin-locked') ];
     }
     $row->{result} = 'wrote';

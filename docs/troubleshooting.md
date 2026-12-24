@@ -70,10 +70,13 @@ See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
 
 **You see:** `REFUSED: pin-locked` when a session resumes a handoff, or `ADVISORY pin-locked <file>` when it writes one (the handoff itself is written).
 
-- **Cause:** the plugin could not take the lock on this session's record of its handoff folder. Usually another helper call held it for a moment. When the message goes on with `the lock <path> is held by a native Windows helper`, the lock was left by a helper that runs as a Windows program: this helper cannot tell whether that program still runs, so it never takes the lock over. When it says that the lock file cannot be read, it counts as held too.
-- **Fix, no more text than `pin-locked`:** run the command again.
-- **Fix, held by a native Windows helper:** look up the Windows pid from the message in Task Manager (the Details tab). If no helper of this plugin runs under it, delete the file the message names, only that one, and run the command again.
-- **Fix, a lock file that cannot be read:** make the file the message names readable for your account and run the command again.
+- **Cause:** the plugin could not take the lock on this session's record of its handoff folder. Usually another helper call held it for a moment. When the message goes on after `pin-locked`, the lock stays until you act: the plugin cannot tell whether its holder still runs, so it never takes that lock over. The message then names the lock file and says what to do.
+- **After `ADVISORY pin-locked`:** the handoff is saved. Do not publish it again (the plugin refuses that as `already-published`). Clear the lock as below if the message names one; this session's next handoff then writes the record.
+- **After `REFUSED: pin-locked` and nothing more:** run the same command again. If it keeps coming back, check that the disk is not full and that your account may write in the folder of the handoffs.
+- **`held by a native Windows helper, Windows pid <n>`:** look that pid up in Task Manager (the Details tab). If no helper of this plugin runs under it, delete the lock file, only that one, then run the refused command again.
+- **`left by a native Windows helper and names no pid`:** there is nothing to look up. Close every session that uses this plugin, delete the lock file, then run the refused command again.
+- **`taken on a computer named <name>`:** the computer's name in the lock is not the one it has now. If it is an old name of this computer, check that nothing runs under the pid in the message (`ps -p <pid>`) and delete the lock file. If it is another computer that shares the folder, delete the lock file only when no session there uses the folder. Then run the refused command again.
+- **`cannot be read and written`:** give your account both permissions on the lock file (`chmod u+rw <lock file>`), or delete it when no session uses this plugin, then run the refused command again.
 
 See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
 
