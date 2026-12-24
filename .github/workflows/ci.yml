@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "all: every job; native: the native helper's job alone"
+        description: "all: every job; native: the native helper's and the port's contract jobs alone"
         type: choice
         options: [all, native]
         default: all
@@ -168,6 +168,37 @@ jobs:
           export PATH="/usr/bin:$PATH"
           perl -e 'print "perl $^V\n"; exit($] < 5.036 ? 0 : 1)' || { echo "::error::the native tests need a Perl 5.34"; exit 1; }
           tools/check native --names "$names"
+      # tests/helper/run.pl --mode over the build the step above left, and the settings table
+      - name: The case runner's native modes, the settings table and the slice lists
+        run: |
+          export PATH="/usr/bin:$PATH" TMPDIR="$RUNNER_TEMP" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
+          cd tools/lib
+          python3 -B -m unittest -v test_runner_modes test_settings_table test_native_check.NativeGate
+
+  # The port's contract checks, which tools/check integration runs too: what a change of the Perl
+  # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).
+  port:
+    name: helper port contracts
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tools/port-debt reads the commits since the ledger's snapshot
+      - name: Contract, vector and inventory checks and the port-debt ledger (all run; any failure fails)
+        run: |
+          rc=0
+          for t in contract-cli contract-env contract-files contract-platform contract-gates \
+                   inventory-gen vectors-gen regex-spans-gen port-debt; do
+            echo "::group::tools/$t --check"
+            tools/$t --check || { rc=1; echo "::error::tools/$t --check failed"; }
+            echo "::endgroup::"
+          done
+          exit $rc
+      # job helper runs these too, but not in a run of the native jobs alone
+      - name: The case runner's own cases
+        if: always() && inputs.only == 'native'
+        run: TMPDIR="$RUNNER_TEMP" perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
 
   # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
   # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
