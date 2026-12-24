@@ -1740,7 +1740,7 @@ fn the_records_merge_matches_perl() {
 /// call loads none.
 #[test]
 fn the_suites_cases_pass_with_these_commands_native() {
-    let cases = "AT-C-05|CT-01-|Dev-1-jobs|F2-6-log|U-06-regex-bound/|V012-log-tz|USAGE-0[3-8]\
+    let cases = "AT-C-05|CT-01 |Dev-1-jobs|F2-6-log|U-06$|V012-log-tz|USAGE-0[3-8]\
                  |CACHE-(02|03|07-reset|10|11)";
     let o = Command::new("perl")
         .arg(repo().join("tests/helper/run.pl"))
@@ -1760,5 +1760,5 @@ fn the_suites_cases_pass_with_these_commands_native() {
     let ran = text
         .lines()
         .filter(|l| l.starts_with("ok ") && !l.contains("# SKIP"));
-    assert!(ran.count() >= 15, "{text}");
+    assert!(ran.count() >= 17, "{text}");
 }

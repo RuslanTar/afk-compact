@@ -394,7 +394,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
 
 Tests: `tests/cmd_log.rs` runs whole calls through both helpers' main on a test stage and compares
 stdout, stderr, the exit code and every file left with its mode; also Perl and native batches at the
-same time in one file.
+same time in one file. The suite cases that call the two run there too, these natively and every
+other call in Perl.
 
 Accepted differences: Perl's own warnings (`isn't numeric`, `uninitialized`) on damaged files are not on
 stderr; on Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its
