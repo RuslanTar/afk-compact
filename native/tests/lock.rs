@@ -1146,6 +1146,63 @@ fn a_killed_holder_is_taken_over_as_dead() {
     }
 }
 
+/// A Perl helper that finds no `ps` (and on Linux no /proc) writes no start time, where the native
+/// one always has it (README, accepted differences). Neither way round does a running holder look
+/// ended: a record with no start time rests on the pid alone, and a start time that the reader
+/// cannot check is no difference.
+#[test]
+fn a_start_time_one_helper_cannot_read_leaves_the_holder_live() {
+    let t = Tmp::new("no-ps");
+    let perl = Command::new("perl")
+        .args(["-e", "print $^X"])
+        .output()
+        .unwrap();
+    std::fs::create_dir(t.p("bin")).unwrap();
+    std::fs::create_dir(t.p("proc")).unwrap();
+    let perl = String::from_utf8(perl.stdout).unwrap();
+    std::os::unix::fs::symlink(perl, t.p("bin/perl")).unwrap();
+    let (bin, proc) = (t.p("bin"), t.p("proc"));
+    let blind = [
+        ("PATH", bin.to_str().unwrap()),
+        ("STORE_TEST_PROC_ROOT", proc.to_str().unwrap()),
+    ];
+    // (the holder and whether it writes a start time, the caller): `blind` is the Perl side
+    for (holder, caller) in [
+        ((Perl, false), (Native, true)),
+        ((Perl, false), (Perl, true)),
+        ((Perl, false), (Perl, false)),
+        ((Native, true), (Perl, false)),
+        ((Perl, true), (Perl, false)),
+    ] {
+        let what = format!("holder {holder:?}, caller {caller:?}");
+        let env = |sees: bool| if sees { &[][..] } else { &blind[..] };
+        let name = format!("{holder:?}-{caller:?}").replace(['(', ')', ',', ' '], "");
+        let (lock, ready) = (t.p(&name), t.p(&format!("{name}.ready")));
+        // the record without the OS lock, so it alone keeps the caller out
+        let hold = format!(
+            "{{\"op\":\"record\",\"path\":{},\"ready\":{},\"hold_ms\":60000}}",
+            qp(&lock),
+            qp(&ready)
+        );
+        let h = start_env(holder.0, &[hold], env(holder.1));
+        assert!(
+            wait_for(&ready, Duration::from_secs(60)),
+            "{what}: no record"
+        );
+        let record = read(&lock);
+        assert_eq!(
+            record.contains("\"pid_lstart\":null"),
+            !holder.1,
+            "{what}: {record}"
+        );
+        let call = format!("{{\"path\":{},\"wait_ms\":100}}", qp(&lock));
+        let d = finish(start_env(caller.0, &[call], env(caller.1)));
+        assert_eq!(verdict(&d.answers[0]), "error: lock-timeout", "{what}");
+        assert_eq!(read(&lock), record, "{what}: the holder's record stays");
+        kill(h);
+    }
+}
+
 #[test]
 fn a_zombie_holder_answers_per_os() {
     // The window a_killed_holder_is_taken_over_as_dead races through, held open: the holder

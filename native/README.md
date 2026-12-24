@@ -396,6 +396,13 @@ rc::cc_version (rc::note_dispatch, hooks too).
   otherwise.
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
   child process, and no time limit that a busy machine can pass.
+- **A process's start time on macOS** (`proc::ident::start_time`) comes from sysctl, not `ps`. So
+  `ident`, `dispatch` and a lock's owner record have it also where Perl finds no `ps` on PATH (or
+  `ps` runs past its limit) and writes null. A record with null and one with the time never make
+  each other's running process look ended: with no recorded time the pid alone decides, and a time
+  the reader cannot check counts as the same (`identity::alive`; tests/lock.rs,
+  `a_start_time_one_helper_cannot_read_leaves_the_holder_live`). What acts on a process asks
+  `alive_verified`, which takes neither as proof.
 
 **`smoke`** (`corelib::cmd::smoke`, compared with cmd/smoke.pl by `tests/cmd_smoke.rs`):
 
