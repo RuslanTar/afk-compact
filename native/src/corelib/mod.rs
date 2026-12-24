@@ -4,17 +4,33 @@
 //! Functions are ported, not whole Perl modules, so a file here may hold part of its Perl twin.
 
 pub mod cmd;
+pub mod ctx;
+pub mod git;
+pub mod paths;
+pub mod roots;
 pub mod settings;
+pub mod settings_read;
+pub mod settings_rules;
+pub mod settings_source;
 // GEN by tools/build, which does not run rustfmt
 #[rustfmt::skip]
 pub mod settings_table;
+pub mod spec;
 pub mod testcall;
+pub mod testroots;
 pub mod util;
 
-/// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs).
+/// This module's `__test` builtins (testcmd.rs): `corelib` (testcall.rs) and the vectors'
+/// `w_root_check` (testroots.rs).
 pub fn test_builtins() -> &'static [crate::testkit::Builtin] {
-    &[crate::testkit::Builtin {
-        name: "corelib",
-        run: testcall::call,
-    }]
+    &[
+        crate::testkit::Builtin {
+            name: "corelib",
+            run: testcall::call,
+        },
+        crate::testkit::Builtin {
+            name: "w_root_check",
+            run: testroots::w_root_check,
+        },
+    ]
 }

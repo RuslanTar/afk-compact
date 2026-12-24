@@ -173,7 +173,11 @@ libc	src/plat/fs.rs	EDEADLOCK	Linux: a build-time check that the errno numbers g
 libc	src/plat/fs.rs	ENAMETOOLONG	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	ELOOP	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
 libc	src/plat/fs.rs	EHWPOISON	Linux: a build-time check that the errno numbers glibc_strerror's table is indexed by are the generic ones (no value is used at run time)
-libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid)
+libc	src/plat/fs.rs	getuid	owned_by_me: the test-stage marker's owner check (seams.rs; lib/testgate.pm's `$l[4] == $<`, the real uid); account_home's uid
+libc	src/plat/fs.rs	getpwuid_r	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	passwd	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	c_char	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
+libc	src/plat/fs.rs	ERANGE	account_home: the account's home in the user database, not HOME (settings.pm account_home, the consent keys' folder)
 
 ## src/plat/unix.rs
 libc	src/plat/unix.rs	c_int	signal numbers, fds
@@ -250,7 +254,25 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 
 ## src/corelib/testcall.rs
 
+## src/corelib/testroots.rs
+
 ## src/corelib/util.rs
+
+## src/corelib/ctx.rs
+
+## src/corelib/spec.rs
+
+## src/corelib/git.rs
+
+## src/corelib/roots.rs
+
+## src/corelib/paths.rs
+
+## src/corelib/settings_source.rs
+
+## src/corelib/settings_read.rs
+
+## src/corelib/settings_rules.rs
 
 ## src/skills/mod.rs
 

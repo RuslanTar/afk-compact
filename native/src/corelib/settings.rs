@@ -2,11 +2,15 @@
 //! settings_table.rs, which tools/build makes from settings.pm (`tools/build --check` fails when
 //! they differ), so settings.pm stays the one source and nothing here is typed by hand.
 //!
-//! The table alone: resolving a value (settings.pm's resolve) is not ported yet.
+//! The table is this file; the rest of settings.pm that slice A reaches is beside it:
+//! settings_source.rs (which settings file, and whether it may grant consent), settings_read.rs
+//! (`resolve`, `flags_from`) and settings_rules.rs (the values that are lists or patterns). Not
+//! here: the writer, the report's view and `prod_class`.
 //! - `fallback` counts only for a key the plugin manifest gives no default; the default, and the
 //!   min and max of a number, come from its userConfig at run time, as in Perl.
 //! - `<plugin>` in a fallback stands for the plugin's name (paths::named).
 
+pub use super::settings_read::{Flags, Resolved, Row, flags_from, resolve};
 pub use super::settings_table::*;
 
 /// @KEYS column 2: how a value is read (settings.pm _coerce).

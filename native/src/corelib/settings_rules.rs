@@ -1,0 +1,561 @@
+//! settings, the values that are lists or patterns (plugin/helper/lib/settings.pm): the `;` lists,
+//! the user's own patterns, ticket_pattern, secret_extra_rules, prod_patterns and
+//! protected_branches. Each function takes the value it reads, not the whole settings.
+//!
+//! **A user's pattern has three answers** ([`Pat`]): it compiles; Perl refuses it (Perl's "invalid"
+//! notes); or this helper's regex layer does not support it, which says nothing about Perl. The
+//! third is never reported as invalid and never counted as "does not match": every answer here
+//! lists such entries apart (`unsupported`), and the caller decides. For a HARD secret rule that
+//! means: do not pass the text (native/README.md, "Slice A's shared base").
+//!
+//! The patterns compile here and are not run with a time bound here: a user's pattern is matched
+//! through userre (lib/userre.pm's port), which `ticket` takes as a function.
+//!
+//! Not here: `settings::prod_class` and `protected_user`, which match (no slice A command calls
+//! them).
+
+use super::settings::key;
+use super::settings_read::switch_read;
+use super::spec::Spec;
+use super::util;
+use crate::jsonc::{PStr, Val};
+use crate::rx::{Flags, Groups, Hay, Rx, RxErr};
+
+/// The most characters a user's pattern may have, and the most entries of each list.
+pub const PATTERN_MAX: usize = 200;
+pub const ENTRIES_MAX: usize = 32;
+
+/// settings::list: a `;` list's entries, trimmed, empty ones dropped.
+pub fn list(v: &Val) -> Vec<PStr> {
+    let Some(p) = util::plain(v) else {
+        return Vec::new();
+    };
+    p.b.split(|&c| c == b';')
+        .map(|e| {
+            util::trim(&PStr {
+                b: e.to_vec(),
+                utf8: p.utf8,
+            })
+        })
+        .filter(|e| !e.b.is_empty())
+        .collect()
+}
+
+/// settings::pattern_ok's answer (module text).
+pub enum Pat {
+    Ok(Rx),
+    /// Perl refuses it.
+    Invalid,
+    /// This helper cannot tell what Perl does with it.
+    Unsupported,
+}
+
+/// settings::pattern_ok: a user's pattern, compiled: not empty, at most `max` characters, no
+/// `(?{`, `(??{` or `(*`, no wildcard property.
+pub fn pattern_ok(p: &PStr, max: usize) -> Pat {
+    let has = |lit: &[u8]| p.b.windows(lit.len()).any(|w| w == lit);
+    if p.b.is_empty()
+        || util::length(p) > max
+        || [&b"(?{"[..], b"(??{", b"(*"].iter().any(|l| has(l))
+        || wildcard_prop(p)
+    {
+        return Pat::Invalid;
+    }
+    compiled(Rx::new(p, Flags::default()))
+}
+
+fn compiled(r: Result<Rx, RxErr>) -> Pat {
+    match r {
+        Ok(rx) => Pat::Ok(rx),
+        Err(RxErr::Compile(_)) => Pat::Invalid,
+        Err(RxErr::Unsupported(_) | RxErr::Limit(_)) => Pat::Unsupported,
+    }
+}
+
+/// settings::wildcard_prop: `\p{` or `\P{` whose value starts with a punctuation character after
+/// `=` or `:` (Perl would match it against every value while the pattern compiles).
+pub fn wildcard_prop(p: &PStr) -> bool {
+    if !p.b.windows(2).any(|w| w == br"\p" || w == br"\P") {
+        return false;
+    }
+    let re = Rx::new(
+        &PStr::ascii(r"\\[pP]\s*\{[^}]*?[=:]\s*[^\w\s}]"),
+        Flags::default(),
+    );
+    // a match that cannot be made is read as the dangerous form
+    re.is_ok_and(|re| re.is_match(&Hay::new(p)).unwrap_or(true))
+}
+
+// ------------------------------------------------------------------ globs
+
+#[derive(Clone, Debug, PartialEq)]
+enum Tok {
+    Star,
+    Double,
+    /// `?`, or a run of literal bytes.
+    One,
+    Lit(Vec<u8>),
+}
+
+/// A glob's parts; `**` is one star of its own only with `double`.
+fn tokens(g: &PStr, double: bool) -> Vec<Tok> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < g.b.len() {
+        match g.b[i] {
+            b'*' if double && g.b.get(i + 1) == Some(&b'*') => {
+                out.push(Tok::Double);
+                i += 1;
+            }
+            b'*' => out.push(Tok::Star),
+            b'?' => out.push(Tok::One),
+            c => match out.last_mut() {
+                Some(Tok::Lit(l)) => l.push(c),
+                _ => out.push(Tok::Lit(vec![c])),
+            },
+        }
+        i += 1;
+    }
+    out
+}
+
+/// A part that is no star, as pattern text (quotemeta: a backslash before every byte but
+/// [A-Za-z0-9_], in a character string only before the ASCII ones).
+fn push_plain(re: &mut Vec<u8>, t: &Tok, utf8: bool) {
+    match t {
+        Tok::One => re.extend_from_slice(b"[^/]"),
+        Tok::Star => re.extend_from_slice(b"[^/]*"),
+        Tok::Double => re.extend_from_slice(b".*"),
+        Tok::Lit(l) => {
+            for &c in l {
+                if !(c.is_ascii_alphanumeric() || c == b'_' || (utf8 && c >= 0x80)) {
+                    re.push(b'\\');
+                }
+                re.push(c);
+            }
+        }
+    }
+}
+
+fn whole(body: Vec<u8>, utf8: bool) -> Result<Rx, RxErr> {
+    let b = [b"\\A", body.as_slice(), b"\\z"].concat();
+    let flags = Flags {
+        s: true,
+        ..Flags::default()
+    };
+    Rx::new(&PStr { b, utf8 }, flags)
+}
+
+/// settings::glob_linear with the `**` flag: the glob does not mix `*` and `**`, so `glob_re`'s
+/// form is exact.
+pub fn glob_linear(g: &PStr) -> bool {
+    let (mut one, mut more) = (false, false);
+    for run in g.b.split(|&c| c != b'*') {
+        match run.len() {
+            0 => {}
+            1 => one = true,
+            _ => more = true,
+        }
+    }
+    !(one && more)
+}
+
+/// settings::glob_re: a glob over the whole subject: `?` one character but `/`, `*` any but `/`,
+/// and with `double` `**` any. Every star but the last is an atomic group, so it cannot
+/// backtrack.
+pub fn glob_re(g: &PStr, double: bool) -> Result<Rx, RxErr> {
+    // a run of stars reads as one, `**` when it holds one
+    let mut t: Vec<Tok> = Vec::new();
+    for x in tokens(g, double) {
+        if matches!(x, Tok::Star | Tok::Double)
+            && let Some(last @ (Tok::Star | Tok::Double)) = t.last_mut()
+        {
+            if x == Tok::Double {
+                *last = x;
+            }
+            continue;
+        }
+        t.push(x);
+    }
+    let star = |x: &Tok| matches!(x, Tok::Star | Tok::Double);
+    let mut left = t.iter().filter(|x| star(x)).count();
+    let mut re = Vec::new();
+    let mut open = false;
+    for x in &t {
+        if !star(x) {
+            push_plain(&mut re, x, g.utf8);
+            continue;
+        }
+        if open {
+            re.push(b')');
+        }
+        left -= 1;
+        open = left > 0;
+        if open {
+            re.extend_from_slice(b"(?>");
+        }
+        push_plain(&mut re, x, g.utf8);
+        if open {
+            re.push(b'?');
+        }
+    }
+    whole(re, g.utf8)
+}
+
+/// The plain translation of a glob that mixes `*` and `**` (settings::protected): it can
+/// backtrack, so it is matched with a time bound.
+fn glob_plain(g: &PStr) -> Result<Rx, RxErr> {
+    let mut re = Vec::new();
+    for x in tokens(g, true) {
+        push_plain(&mut re, &x, g.utf8);
+    }
+    whole(re, g.utf8)
+}
+
+// ------------------------------------------------------------------ tickets
+
+/// settings.pm $TICKET_DEFAULT.
+pub const TICKET_DEFAULT: &str = "[A-Z][A-Z0-9]+-[0-9]+";
+
+/// settings::ticket_re's answer: the pattern a ticket is read by.
+pub enum TicketRe {
+    /// The shipped one.
+    Default,
+    /// The user's own.
+    Custom(Rx),
+    /// The user's is refused: the shipped one is used (Perl's `invalid`).
+    Invalid,
+    Unsupported,
+}
+
+/// settings::ticket_re of the ticket_pattern value.
+pub fn ticket_re(v: &Val) -> TicketRe {
+    let Some(p) = util::plain(v).filter(|p| !unset_text(p) && !util::is(p, TICKET_DEFAULT)) else {
+        return TicketRe::Default;
+    };
+    match pattern_ok(&p, PATTERN_MAX) {
+        Pat::Ok(rx) => TicketRe::Custom(rx),
+        Pat::Invalid => TicketRe::Invalid,
+        Pat::Unsupported => TicketRe::Unsupported,
+    }
+}
+
+/// settings::_unset of a text.
+pub fn unset_text(p: &PStr) -> bool {
+    p.b.is_empty() || p.b.starts_with(b"${user_config.")
+}
+
+/// Matches the user's own pattern with the time bound of lib/userre.pm (`userre::capture` with the
+/// key `ticket_pattern` and entry 1): the match's groups, or None for no match and for a pattern
+/// that was stopped.
+pub type Capture<'a> = dyn Fn(&Rx, &PStr) -> Option<Groups> + 'a;
+
+/// The user's ticket_pattern is one this helper does not support, so whether there is a ticket is
+/// not known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unsupported;
+
+/// settings::ticket: the ticket id in a text (a branch name; its first 256 characters): group 1 of
+/// the match when the pattern has one, else the match, when it is a plain id. For Perl's
+/// `default_only` pass `TicketRe::Default`.
+pub fn ticket(s: &PStr, re: &TicketRe, capture: &Capture) -> Result<Option<PStr>, Unsupported> {
+    if s.b.is_empty() {
+        return Ok(None);
+    }
+    let s = util::head(s, 256);
+    let groups = match re {
+        TicketRe::Unsupported => return Err(Unsupported),
+        TicketRe::Custom(rx) => capture(rx, &s),
+        TicketRe::Default | TicketRe::Invalid => {
+            Rx::new(&PStr::ascii(TICKET_DEFAULT), Flags::default())
+                .and_then(|rx| rx.captures_at(&Hay::new(&s), 0))
+                .unwrap_or(None)
+        }
+    };
+    let span = groups.and_then(|g| g.get(1).copied().flatten().or(g.first().copied().flatten()));
+    Ok(span
+        .map(|(a, b)| PStr {
+            b: s.b[a..b].to_vec(),
+            utf8: s.utf8,
+        })
+        .filter(ticket_id))
+}
+
+/// $TICKET_ID: `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`, the whole text.
+fn ticket_id(id: &PStr) -> bool {
+    let word = |c: &u8| c.is_ascii_alphanumeric();
+    (1..=64).contains(&id.b.len())
+        && id.b.first().is_some_and(word)
+        && id
+            .b
+            .iter()
+            .all(|c| word(c) || matches!(c, b'.' | b'_' | b'-'))
+}
+
+// ------------------------------------------------------------------ secret_extra_rules
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtraClass {
+    Hard,
+    Warn,
+}
+
+/// A user's HARD or WARN rule, id `user-hard-<at>` or `user-warn-<at>`.
+pub struct ExtraRule {
+    pub class: ExtraClass,
+    pub rx: Rx,
+    /// Its place in the setting, from 1.
+    pub at: usize,
+}
+
+impl ExtraRule {
+    pub fn id(&self) -> String {
+        let class = match self.class {
+            ExtraClass::Hard => "hard",
+            ExtraClass::Warn => "warn",
+        };
+        format!("user-{class}-{}", self.at)
+    }
+}
+
+/// settings::secret_extra's answer. It only adds to the shipped rules.
+#[derive(Default)]
+pub struct Extra {
+    pub rules: Vec<ExtraRule>,
+    /// Name globs and their places: id `user-name-<at>`.
+    pub names: Vec<(usize, Rx)>,
+    /// The places of the entries Perl drops.
+    pub invalid: Vec<usize>,
+    /// The places of the entries this helper cannot apply. Not dropped quietly: with a HARD one
+    /// here a text must not be called clean.
+    pub unsupported: Vec<(usize, ExtraClass)>,
+}
+
+/// settings::secret_extra of the secret_extra_rules value: `HARD:<re>`, `WARN:<re>`,
+/// `NAME:<glob>` entries.
+pub fn secret_extra(v: &Val) -> Extra {
+    let mut x = Extra::default();
+    for (i, e) in list(v).iter().enumerate() {
+        let at = i + 1;
+        let part = |b: &[u8]| PStr {
+            b: b.to_vec(),
+            utf8: e.utf8,
+        };
+        let entry =
+            e.b.split_at_checked(5)
+                .filter(|(_, body)| i < ENTRIES_MAX && !body.is_empty());
+        let class = match entry {
+            Some((b"HARD:", _)) => ExtraClass::Hard,
+            Some((b"WARN:", _)) => ExtraClass::Warn,
+            Some((b"NAME:", body)) => {
+                let g = part(&semicolons(body));
+                if g.b.contains(&b'/') || util::length(&g) > PATTERN_MAX {
+                    x.invalid.push(at);
+                    continue;
+                }
+                match glob_re(&g, false) {
+                    Ok(rx) => x.names.push((at, rx)),
+                    // a name that cannot be checked withholds as a HARD rule would
+                    Err(_) => x.unsupported.push((at, ExtraClass::Hard)),
+                }
+                continue;
+            }
+            _ => {
+                x.invalid.push(at);
+                continue;
+            }
+        };
+        match pattern_ok(&part(&e.b[5..]), PATTERN_MAX) {
+            Pat::Ok(rx) => x.rules.push(ExtraRule { class, rx, at }),
+            Pat::Invalid => x.invalid.push(at),
+            Pat::Unsupported => x.unsupported.push((at, class)),
+        }
+    }
+    x
+}
+
+/// `s/\\x3b/;/gi`: the way a glob writes a literal `;`.
+fn semicolons(b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i..]
+            .get(..4)
+            .is_some_and(|w| w.eq_ignore_ascii_case(br"\x3b"))
+        {
+            out.push(b';');
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+// ------------------------------------------------------------------ production
+
+/// settings.pm @PROD_FALLBACK: used only when the spec has no `prod_classes`, so a missing key
+/// never makes the plugin ask less.
+const PROD_FALLBACK: (&str, &str) = (
+    "prod-token",
+    "(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)",
+);
+
+/// One production class: a shipped one (`user` None), or the user's at a place of prod_patterns
+/// (id `user-prod-<at>`).
+pub struct ProdClass {
+    pub id: PStr,
+    pub rx: Rx,
+    pub user: Option<usize>,
+}
+
+/// settings::prod's answer.
+pub struct Prod {
+    /// `unattended_prod_reads` allows them; anything else forbids.
+    pub allow: bool,
+    /// The value of unattended_prod_reads is none it takes: forbidden, and reported.
+    pub reads_invalid: bool,
+    pub classes: Vec<ProdClass>,
+    /// The places in prod_patterns of the entries Perl drops.
+    pub invalid: Vec<usize>,
+    /// The places of the entries this helper cannot apply.
+    pub unsupported: Vec<usize>,
+}
+
+impl Prod {
+    pub fn reads(&self) -> &'static str {
+        if self.allow { "allow" } else { "forbid" }
+    }
+
+    /// How many of the user's patterns apply.
+    pub fn user(&self) -> usize {
+        self.classes.iter().filter(|c| c.user.is_some()).count()
+    }
+}
+
+/// settings::prod of the values of unattended_prod_reads and prod_patterns. `spec`: None when it
+/// does not load.
+pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
+    let k = key("unattended_prod_reads").expect("a settings key");
+    let reads = match reads {
+        Val::Null => crate::jsonc::s("false"),
+        v => v.clone(),
+    };
+    let word = switch_read(k, &reads).map(|(w, _)| w);
+    let mut p = Prod {
+        allow: word.as_ref().is_some_and(|w| util::is(w, "allow")),
+        reads_invalid: word.is_none(),
+        classes: Vec::new(),
+        invalid: Vec::new(),
+        unsupported: Vec::new(),
+    };
+    let mut ship = |id: PStr, re: &PStr| {
+        if let Ok(rx) = Rx::new(re, Flags::default()) {
+            p.classes.push(ProdClass { id, rx, user: None });
+        }
+    };
+    match spec.filter(|s| s.has("prod_classes")) {
+        Some(s) => {
+            for c in s.list("prod_classes") {
+                let at = |k: &str| c.get(k).and_then(util::scalar);
+                if let (Some(id), Some(re)) = (at("id"), at("re")) {
+                    ship(id, &re);
+                }
+            }
+        }
+        None => ship(PStr::ascii(PROD_FALLBACK.0), &PStr::ascii(PROD_FALLBACK.1)),
+    }
+    for (i, e) in list(patterns).iter().enumerate() {
+        let at = i + 1;
+        let pat = if i < ENTRIES_MAX {
+            pattern_ok(e, PATTERN_MAX)
+        } else {
+            Pat::Invalid
+        };
+        match pat {
+            Pat::Ok(rx) => p.classes.push(ProdClass {
+                id: PStr::ascii(&format!("user-prod-{at}")),
+                rx,
+                user: Some(at),
+            }),
+            Pat::Invalid => p.invalid.push(at),
+            Pat::Unsupported => p.unsupported.push(at),
+        }
+    }
+    p
+}
+
+// ------------------------------------------------------------------ protected branches
+
+/// One entry of protected_branches, id `user-branch-<at>`, matched against the lower-cased
+/// branch name.
+pub struct BranchGlob {
+    pub at: usize,
+    pub rx: Rx,
+    /// It cannot backtrack; else it is matched with a time bound.
+    pub linear: bool,
+}
+
+/// settings::protected's answer. It only adds to the shipped list.
+#[derive(Default)]
+pub struct Protected {
+    pub globs: Vec<BranchGlob>,
+    /// The places of the entries that are ignored.
+    pub invalid: Vec<usize>,
+    /// The places of the entries this helper cannot apply.
+    pub unsupported: Vec<usize>,
+}
+
+/// settings::protected of the protected_branches value.
+pub fn protected(v: &Val) -> Protected {
+    let mut p = Protected::default();
+    for (i, e) in list(v).iter().enumerate() {
+        let at = i + 1;
+        let mut g = util::lc(e);
+        if g.b.starts_with(b"refs/heads/") {
+            g.b.drain(..11);
+        }
+        if i >= ENTRIES_MAX || !branch_glob_ok(&g) {
+            p.invalid.push(at);
+            continue;
+        }
+        let linear = glob_linear(&g);
+        let rx = if linear {
+            glob_re(&g, true)
+        } else {
+            glob_plain(&g)
+        };
+        match rx {
+            Ok(rx) => p.globs.push(BranchGlob { at, rx, linear }),
+            Err(_) => p.unsupported.push(at),
+        }
+    }
+    p
+}
+
+/// settings::_branch_glob_ok.
+fn branch_glob_ok(g: &PStr) -> bool {
+    let b = &g.b[..];
+    let has = |lit: &[u8]| b.windows(lit.len()).any(|w| w == lit);
+    let bad = |c: &u8| {
+        *c <= 0x20
+            || *c == 0x7f
+            || matches!(
+                c,
+                b'~' | b'^' | b':' | b'[' | b']' | b'\\' | b'(' | b')' | b'{' | b'}' | b'|' | b'$'
+            )
+    };
+    !(b.is_empty()
+        || b == b"@"
+        || util::length(g) > PATTERN_MAX
+        || matches!(b[0], b'!' | b'/' | b'-')
+        || b.ends_with(b"/")
+        || b.ends_with(b".")
+        || b.ends_with(b".lock")
+        || has(b"..")
+        || has(b"//")
+        || has(b"@{")
+        || b.iter().any(bad)
+        || b.split(|&c| c == b'/').any(|p| p.starts_with(b".")))
+}

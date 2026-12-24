@@ -147,11 +147,11 @@ class NativeGate(unittest.TestCase):
              [vc, "--helper", "cmd=S", "--all-ported", "--file", "json_roundtrip", "--file", "jsonc_bytes",
               "--file", "sha_vectors", "--file", "stamp_spec", "--file", "secret_corpus", "--file", "bd2_pins",
               "--file", "w_proc_1", "--file", "w_path_1", "--file", "w_fs_5", "--file", "w_path_3",
-              "--file", "w_proc_4", "--file", "w_proc_2"]),
+              "--file", "w_proc_4", "--file", "w_proc_2", "--file", "w_root_check"]),
             ("vectors-check (not yet ported)",
              [vc, "--helper", "cmd=S", "--file", "detect_tsv", "--file", "settings_prod", "--file", "repo_check",
               "--file", "assemble_goldens", "--file", "handoff_turn_api", "--file", "roots_guard",
-              "--file", "w_fs_2", "--file", "w_enc_paths", "--file", "w_root_check"]),
+              "--file", "w_fs_2", "--file", "w_enc_paths"]),
             ("vectors-check --regex-spans --all-ported", [vc, "--helper", "cmd=S", "--regex-spans", "--all-ported"]),
         ])
 

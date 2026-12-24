@@ -127,6 +127,16 @@ pub fn trim(s: &PStr) -> PStr {
     PStr { b, utf8: s.utf8 }
 }
 
+/// `s/\s+$//`: with no blank left at the end, the final newline goes too.
+pub fn trim_end(s: &PStr) -> PStr {
+    let cps = s.code_points();
+    let to = cps
+        .iter()
+        .rposition(|&c| !space(c, s.utf8))
+        .map_or(0, |i| i + 1);
+    head(s, to)
+}
+
 /// Perl's `/\S/`.
 pub fn has_nonspace(s: &PStr) -> bool {
     s.code_points().iter().any(|&c| !space(c, s.utf8))
@@ -234,6 +244,30 @@ pub fn posix_form(p: &[u8]) -> Vec<u8> {
 }
 
 // ------------------------------------------------------------------ files
+
+/// An environment variable's bytes (never a STORE_TEST_* seam: `seams::env`).
+pub fn env(name: &str) -> Option<Vec<u8>> {
+    crate::seams::env(name).map(|v| fs::os_text(&v))
+}
+
+/// A byte string as one word of a child's argv: unix as it is; Windows its UTF-8, lossily
+/// (W-ENC), with no change of `/` (git takes `C:/x`).
+pub fn os_word(b: &[u8]) -> std::ffi::OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::ffi::OsStr::from_bytes(b).to_os_string()
+    }
+    #[cfg(windows)]
+    {
+        String::from_utf8_lossy(b).into_owned().into()
+    }
+}
+
+/// An absolute path in this platform's form (Perl: `m{\A/}`).
+pub fn is_abs(p: &[u8]) -> bool {
+    plat::is_absolute(p, OsKind::HOST)
+}
 
 /// util::list_dir: the names in a folder, sorted by their bytes; none when it cannot be read.
 pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
