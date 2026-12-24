@@ -92,6 +92,9 @@ struct Case {
     want: String,
     /// The Perl helper warns about a damaged file on stderr, which the native one does not.
     warns: bool,
+    /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
+    /// side, which refuses a hand-over: Perl never answers for it unseen.
+    handed: bool,
 }
 
 fn case<A: AsRef<[u8]>>(want: &str, args: &[A]) -> Case {
@@ -141,6 +144,11 @@ impl Case {
 
     fn warns(mut self) -> Case {
         self.warns = true;
+        self
+    }
+
+    fn handed(mut self) -> Case {
+        self.handed = true;
         self
     }
 }
@@ -297,6 +305,9 @@ fn command(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Command {
     .env("STORE_PLUGIN_ROOT", &plugin)
     .current_dir(dir.join("cwd"))
     .stdin(Stdio::null());
+    if side == Side::Native && !c.handed {
+        k.env("STORE_HELPER", "perl");
+    }
     for (name, v) in &c.env {
         k.env(name, OsStr::from_bytes(&filled(v, dir)));
     }
@@ -1570,7 +1581,8 @@ fn prev_copy_matches_perl() {
         prev(&format!("0 @D/w/.r/t/compact/{one}\n"))
             .option("ticket_pattern", "\"x\\\\K[A-Z]+-\\\\d+\"")
             .file(format!("w/.r/t/compact/{one}"), front("a: b"))
-            .file(format!("w/.sessions/{SID}.json"), "{\"bucket\":\".r/t\"}"),
+            .file(format!("w/.sessions/{SID}.json"), "{\"bucket\":\".r/t\"}")
+            .handed(),
         "xAB-12",
     ));
     if cfg!(target_os = "linux") {
@@ -1600,6 +1612,18 @@ fn a_difference_is_seen() {
     let why = differs(&stage, &dir, &claimed("0 TAKEN")).unwrap();
     assert!(why.contains("the case wants"), "{why}");
     assert_eq!(differs(&stage, &dir, &claimed("0 CLAIMED\n")), None);
+}
+
+/// The comparison sees a call that Perl would answer for the native helper.
+#[test]
+fn a_hand_over_is_seen() {
+    let stage = Stage::new("handed");
+    let dir = stage.dir.join("c");
+    let c = prev("0 none\n").option("ticket_pattern", "\"x\\\\K[A-Z]+\"");
+    assert_eq!(differs(&stage, &dir, &c.clone().handed()), None);
+    let seen = run(&stage, &dir, &c, Side::Native);
+    assert_eq!(seen.code, Some(3));
+    assert_eq!(seen.out, b"REFUSED: helper-runtime\n");
 }
 
 /// The argument forms the native helper refuses and Perl takes (PF-2, PF-3): each command says so

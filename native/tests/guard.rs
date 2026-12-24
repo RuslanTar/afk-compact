@@ -151,13 +151,7 @@ fn command_mode_codes() {
 /// arguments, and prints no reply. The change that ports a command takes its name off this list.
 #[test]
 fn unported_slice_a_commands_say_so() {
-    for sub in [
-        "log",
-        "notice",
-        "queue-add",
-        "smoke",
-        "usage",
-    ] {
+    for sub in ["log", "notice", "queue-add", "smoke", "usage"] {
         for args in [&[sub][..], &[sub, "--sid", "0a1b2c3d", "--stdin"][..]] {
             let o = run(args, None);
             assert_eq!(o.status.code(), Some(70), "{args:?}");
