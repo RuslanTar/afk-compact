@@ -73,6 +73,24 @@ fn says(j: &Val, key: &str, text: &[u8]) -> bool {
     }
 }
 
+/// The live records of a session, the last by name first; `list`: the folder's names. Listed twice
+/// as Perl does, the ended twins first, so that a record made in between is found.
+fn live_records(sid8: &[u8], mut list: impl FnMut() -> Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    let first = list();
+    let ended: HashSet<(&[u8], &[u8])> = first
+        .iter()
+        .filter_map(|n| record_name(n, "ended"))
+        .filter(|(_, _, s)| !s.is_empty() && !s.contains(&b'.'))
+        .map(|(who, _, s)| (who, s))
+        .collect();
+    let mut live = list();
+    live.retain(|n| {
+        record_name(n, "live").is_some_and(|(who, _, s)| s == sid8 && !ended.contains(&(who, s)))
+    });
+    live.reverse();
+    live
+}
+
 /// jobrec::owner: the live record of this session for the Claude Code process this helper runs
 /// under; the last by name. A record with an `ended-` twin does not count.
 pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
@@ -80,22 +98,12 @@ pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
     let c = rc.claude().clone();
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let sid8 = &sid[..sid.len().min(8)];
-    let names = util::list_dir(&dir);
-    let ended: HashSet<(&[u8], &[u8])> = names
-        .iter()
-        .filter_map(|n| record_name(n, "ended"))
-        .filter(|(_, _, s)| !s.is_empty() && !s.contains(&b'.'))
-        .map(|(who, _, s)| (who, s))
-        .collect();
-    for n in names.iter().rev() {
-        let Some((who, pid, s)) = record_name(n, "live") else {
-            continue;
-        };
-        let pid: Option<i64> = std::str::from_utf8(pid).ok().and_then(|p| p.parse().ok());
-        if s != sid8 || ended.contains(&(who, s)) || pid != Some(c.pid) {
+    for n in live_records(sid8, || util::list_dir(&dir)) {
+        let pid = record_name(&n, "live").and_then(|(_, pid, _)| std::str::from_utf8(pid).ok());
+        if pid.and_then(|p| p.parse().ok()) != Some(c.pid) {
             continue;
         }
-        let raw = fs::read_file(&util::join(&[&dir, b"/", n]), None).unwrap_or_default();
+        let raw = fs::read_file(&util::join(&[&dir, b"/", &n]), None).unwrap_or_default();
         let Some(j) = jsonc::decode(&raw).ok().filter(util::is_hash) else {
             continue;
         };
@@ -500,6 +508,23 @@ mod tests {
         ] {
             assert_eq!(live(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn a_record_made_after_the_first_listing_is_found() {
+        let names =
+            |l: &[&str]| -> Vec<Vec<u8>> { l.iter().map(|n| n.as_bytes().into()).collect() };
+        let run = |first: &[&str], then: &[&str]| {
+            let mut lists = vec![names(then), names(first)];
+            live_records(b"abcd1234", || lists.pop().unwrap())
+        };
+        let (a, b) = ("7-1.live-abcd1234.json", "7-2.live-abcd1234.json");
+        let ended = "7-2.ended-abcd1234.json";
+        assert_eq!(run(&[], &[a, b]), names(&[b, a]));
+        assert_eq!(run(&[ended], &[a, b]), names(&[a]));
+        // ended in between: still live, as Perl has read the ended ones already
+        assert_eq!(run(&[b], &[b, ended]), names(&[b]));
+        assert_eq!(run(&[a], &["7-1.live-other123.json"]), names(&[]));
     }
 
     #[test]
