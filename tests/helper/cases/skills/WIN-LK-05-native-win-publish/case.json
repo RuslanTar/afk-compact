@@ -1,0 +1,175 @@
+{
+ "id": "WIN-LK-05",
+ "tmp_base": "repo",
+ "layer": "H",
+ "owner": "skills",
+ "note": "publish while a native Windows helper's record (impl native-win) holds the pin lock: the handoff is written, the pin is not, and the ADVISORY pin-locked line names the lock's path, the holder's Windows pid and what to do. A second publish of the draft is refused, so the line does not ask for one; the next handoff writes the record",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "setup": [
+    {
+     "repo": {
+      "branch": "feature/LAB-7-retry",
+      "commits": [
+       {
+        "files": {
+         "app/retry.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    }
+   ]
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "NONCE": "json:nonce",
+    "STEM": "json:stem"
+   }
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "write": "$ROOT/.sessions/$SID.json.lock",
+   "json": {
+    "sid": "other",
+    "actor": "main",
+    "pid": 4242,
+    "pid_lstart": "Wed Oct 21 08:00:00 2026",
+    "host": "$HOST",
+    "impl": "native-win"
+   }
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry",
+    "--status",
+    "in-progress"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "^LINT "
+    ],
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "stdout_contains": [
+     "\nADVISORY pin-locked $ROOT/.sessions/$SID.json (the lock $ROOT/.sessions/$SID.json.lock is held by a native Windows helper, Windows pid 4242: if Task Manager shows no helper of this plugin under that pid, delete that file; this handoff is saved, do not publish it again: the session's next handoff writes the record)\n"
+    ],
+    "files": [
+     {
+      "path": "$ROOT/.sessions/$SID.json.lock",
+      "has": [
+       "native-win"
+      ]
+     },
+     {
+      "path": "$ROOT/.sessions/$SID.json",
+      "exists": false
+     }
+    ]
+   },
+   "name": "publish: the handoff is written, the record of its folder is not, and the line says so"
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry",
+    "--status",
+    "in-progress"
+   ],
+   "name": "publishing the same draft again is refused",
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "^REFUSED: already-published"
+    ]
+   }
+  },
+  {
+   "write": "$ROOT/.sessions/$SID.json.lock",
+   "content": ""
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--topic",
+    "retry"
+   ],
+   "expect": {
+    "exit": 0
+   },
+   "capture": {
+    "STAGE": "json:stage",
+    "NONCE": "json:nonce",
+    "STEM": "json:stem"
+   },
+   "name": "the lock file emptied: the next handoff of the session"
+  },
+  {
+   "write": "$STAGE/body.md",
+   "content": "# LAB-7 — retry fix drafted, suite pending\n## Resume here\nStatus: active · State: retry window fix drafted for LAB-7 (checkpoint: clean)\nStep 1: `bin/test retry` — for \"fix the retry window\"\nGate: none · Don't: change the window size\nLive: nothing running (checked 2026-10-21 14:05 +0300)\n## User constraints\n- U-1: \"keep the 45 s window\" — scope retry window; user, 11111111\n## Decisions and do-not-re-raise\n- D-1: keep 45 s — because upstream retries at 40 s (user)\n## In flight\nNothing in flight — checked 2026-10-21 14:05 +0300 via task list\n## Live state\n| claim | as of | re-check | tag |\n|---|---|---|---|\n| HEAD on feature/LAB-7-retry, clean | 2026-10-21 14:05 +0300 | `git -C $TMP/repo status -sb` | measured |\n## Open questions\nnone\n## Location\nrepo repo · worktree $TMP/repo · branch feature/LAB-7-retry · this handoff: @self@\n## Work done and findings\n- retry fix: implemented — `app/retry.rb#retry_window`\n## Next steps\n1. `bin/test retry` — done when the suite passes\n"
+  },
+  {
+   "cwd": "$TMP/repo",
+   "argv": [
+    "publish",
+    "--stage",
+    "$STAGE",
+    "--slug",
+    "retry",
+    "--status",
+    "in-progress"
+   ],
+   "name": "it writes the record",
+   "expect": {
+    "exit": 0,
+    "stdout_lacks": [
+     "pin-locked"
+    ],
+    "stdout_has": [
+     "^Wrote handoff to: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/.sessions/$SID.json",
+      "has": [
+       "\"bucket\":\"repo/LAB-7\""
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

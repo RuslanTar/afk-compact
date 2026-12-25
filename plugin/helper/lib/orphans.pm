@@ -70,7 +70,8 @@ sub _marked {
     return map { $_->[0] } sort { $a->[1] <=> $b->[1] || $a->[0] cmp $b->[0] } @m;
 }
 
-# finish(S, budget_ms[, after]) -> {state: finished|live|locked|none, saved, kept, left}. `after`
+# finish(S, budget_ms[, after]) -> {state: finished|live|locked|none, saved, kept, left}, with
+# lock_error when the lock's record could not be written (as on a full disk; state none). `after`
 # (cmd/hook.pl) runs in S's context once its reconcile is done: after(result, meta, ms left).
 sub finish {
     my ($S, $budget_ms, $after) = @_;
@@ -96,7 +97,9 @@ sub finish {
         }, wait_ms => 0, log => 0);
     };
     return $out if $out;
-    return { state => (($@ // '') =~ /lock-timeout/ ? 'locked' : 'none') };
+    my $err = $@ // '';
+    return { state => 'none', lock_error => $err } if $err =~ /\Alock write /;
+    return { state => ($err =~ /lock-timeout/ ? 'locked' : 'none') };
 }
 
 # The transcript and cwd of S's newest PostCompact meta (content-free .post.json).
@@ -114,8 +117,8 @@ sub _newest_meta {
     return $best || {};
 }
 
-# pass(budget_ms => N, max_sids => N, full => 0|1, after => sub) -> {finished, kept, left}: the caller's
-# finish pass. Marked sids first (oldest marker first); then, when the backstop is due (the
+# pass(budget_ms => N, max_sids => N, full => 0|1, after => sub) -> {finished, kept, left}, and the
+# first lock_error of a session (finish): the caller's finish pass. Marked sids first (oldest marker first); then, when the backstop is due (the
 # first pass after an install or a plugin version change) or `full` is asked, every
 # <watch>/*/pending/ from the resumable cursor. The caller writes one orphan_finished row
 # per finished sid to its own stream.
@@ -133,6 +136,7 @@ sub pass {
         my $left = $deadline - util::clock_ms();
         return 0 if $left <= 0;
         my $r = finish($S, $left, $o{after});
+        $tot{lock_error} //= $r->{lock_error} if defined $r->{lock_error};
         return 0 unless ($r->{state} // '') eq 'finished';
         rc::emit('orphan_finished', [sid => $S, saved => $r->{saved}, kept => $r->{kept}, left => $r->{left}]);
         $tot{finished}++;
