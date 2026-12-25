@@ -5,7 +5,7 @@ package util;
 use strict;
 use warnings;
 use utf8;
-use Fcntl qw(O_WRONLY O_RDONLY O_RDWR O_CREAT O_EXCL O_APPEND O_TRUNC LOCK_EX LOCK_NB LOCK_UN SEEK_SET);
+use Fcntl qw(F_GETFL F_SETFL O_NONBLOCK O_WRONLY O_RDONLY O_RDWR O_CREAT O_EXCL O_APPEND O_TRUNC LOCK_EX LOCK_NB LOCK_UN SEEK_SET);
 use POSIX ();
 use Errno ();
 use testgate;    # the one gate for STORE_TEST_* (lib/testgate.pm)
@@ -48,26 +48,31 @@ sub now {
 # Monotonic-ish elapsed milliseconds for budgets (never the test clock).
 sub clock_ms { return int((_hires() ? Time::HiRes::time() : time()) * 1000) }
 
+# sleep_ms(ms) -> 1 when it slept to its end, 0 when a signal cut it short
 sub sleep_ms {
     my ($ms) = @_;
-    if (_hires()) { Time::HiRes::sleep($ms / 1000) } else { select(undef, undef, undef, $ms / 1000) }
+    return select(undef, undef, undef, $ms / 1000) == 0 ? 1 : 0;
 }
 
 # poll(ms, step_ms, code) -> the first true value code returns, or undef once ms have passed by the
 # clock: a busy system stretches each sleep, and a count of sleeps made 300 ms 1.5 s. When the time
-# is up it ends without another look: a caller that wants one takes it. The sleeps asked for are
-# counted too, so a clock set back does not make the wait longer. Without Time::HiRes the clock
-# counts whole seconds, and only a second tick past ms proves that ms have passed: with sleeps
-# that a busy system stretches, 300 ms can then take about 2 s (never less than 300 ms).
+# is up it ends without another look: a caller that wants one takes it. A step of the clock back
+# counts as no time, and the sleeps that ran to their end are added up too, so a clock set back does
+# not make the wait longer; a sleep that a signal cut short counts only by the clock. Without
+# Time::HiRes the clock counts whole seconds, and only a second tick past ms proves that ms have
+# passed: with sleeps that a busy system stretches, 300 ms can then take about 2 s (never less than
+# 300 ms).
 sub poll {
     my ($ms, $step, $code) = @_;
-    my ($t0, $slept) = (clock_ms(), 0);
+    my ($last, $passed, $slept) = (clock_ms(), 0, 0);
     my $end = $ms + (_hires() ? 0 : 1000);
-    while ($slept < $ms && clock_ms() - $t0 < $end) {
+    while ($slept < $ms && $passed < $end) {
         my $v = $code->();
         return $v if $v;
-        sleep_ms($step);
-        $slept += $step;
+        $slept += $step if sleep_ms($step);
+        my $now = clock_ms();
+        $passed += $now - $last if $now > $last;
+        $last = $now;
     }
     return undef;
 }
@@ -599,6 +604,9 @@ sub which {
 # Run argv with no shell. Options: timeout_ms (default 5000), stdin (bytes),
 # env (hashref: value undef = unset), cwd, max_out (bytes, default 4 MiB).
 # Returns {exit, out, timed_out, ms, started}. stderr goes to /dev/null.
+# timeout_ms bounds all of it: writing stdin, reading the output, and the wait for the command's end
+# once its output has ended. Then its process group gets TERM, and KILL 300 ms later when anything
+# of the group still runs.
 sub run {
     my ($argv, %o) = @_;
     my $timeout = $o{timeout_ms} // 5000;
@@ -640,45 +648,60 @@ sub run {
     local $SIG{TERM} = $reap;
     local $SIG{HUP} = $reap;
     local $SIG{INT} = $reap;
+    local $SIG{PIPE} = 'IGNORE' if defined $stdin;
+    my ($data, $off) = ('', 0);
     if (defined $stdin) {
         close $in_r;
-        local $SIG{PIPE} = 'IGNORE';
-        my $data = _bytes($stdin);
-        my $off = 0;
-        while ($off < length $data) {
-            my $n = syswrite($in_w, $data, length($data) - $off, $off);
-            last unless defined $n && $n > 0;
-            $off += $n;
-        }
-        close $in_w;
+        $data = _bytes($stdin);
+        my $fl = fcntl($in_w, F_GETFL, 0);
+        fcntl($in_w, F_SETFL, $fl | O_NONBLOCK) if $fl;    # a full pipe must not hold up the time limit
     }
     my $out = '';
     my $timed_out = 0;
-    my $rin = '';
-    vec($rin, fileno($out_r), 1) = 1;
+    my $reading = 1;
     while (1) {
+        if ($in_w && $off >= length $data) { close $in_w; undef $in_w }
+        last unless $reading || $in_w;
         my $left = $timeout - (clock_ms() - $t0);
         if ($left <= 0) { $timed_out = 1; last }
-        my $rout;
-        my $n = select($rout = $rin, undef, undef, $left / 1000);
+        my ($rin, $win) = ('', '');
+        vec($rin, fileno($out_r), 1) = 1 if $reading;
+        vec($win, fileno($in_w), 1) = 1 if $in_w;
+        my $n = select($rin, $win, undef, $left / 1000);
         if ($n < 0) { next if $!{EINTR}; last }
         next if $n == 0;
-        my $got = sysread($out_r, my $buf, 65536);
-        last if !defined $got || $got == 0;
-        $out .= $buf if length($out) < $max;
+        if ($in_w && vec($win, fileno($in_w), 1)) {
+            my $put = syswrite($in_w, $data, length($data) - $off, $off);
+            if (defined $put) { $off += $put }
+            elsif (!$!{EINTR} && !$!{EAGAIN}) { $off = length $data }    # nobody reads it any more
+        }
+        if ($reading && vec($rin, fileno($out_r), 1)) {
+            my $got = sysread($out_r, my $buf, 65536);
+            if (!$got) { $reading = 0 }
+            elsif (length($out) < $max) { $out .= $buf }
+        }
     }
     close $out_r;
+    close $in_w if $in_w;
+    my ($ended, $st) = (0, 0);
+    my $end = sub {
+        if (!$ended && waitpid($pid, POSIX::WNOHANG()) != 0) { ($ended, $st) = (1, $?) }
+        return $ended;
+    };
+    # (the last look: a command that ended in the wait's last sleep ended in time)
+    $timed_out = 1 if !$timed_out && !$end->() && !poll($timeout - (clock_ms() - $t0), 2, $end) && !$end->();
     if ($timed_out) {
         kill 'TERM', -$pid;
-        kill 'TERM', $pid;
-        # at the end of the wait the whole group gets KILL, also when the command itself has just
-        # ended: a process it started may have ignored TERM
-        my $gone = poll(300, 20, sub { waitpid($pid, POSIX::WNOHANG()) > 0 });
-        if (!$gone) { kill 'KILL', -$pid; kill 'KILL', $pid; waitpid($pid, 0) }
+        kill 'TERM', $pid unless $ended;
+        # the wait goes on while anything of the group runs, also when the command itself has ended:
+        # a process it started may have ignored TERM. At its end the whole group gets KILL.
+        my $gone = poll(300, 20, sub { $end->() && !kill(0, -$pid) });
+        if (!$gone) {
+            kill 'KILL', -$pid;
+            if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
+        }
         return { exit => -1, out => $out, timed_out => 1, ms => clock_ms() - $t0, started => 1 };
     }
-    waitpid($pid, 0);
-    my $st = $?;
     my $exit = ($st & 127) ? 128 + ($st & 127) : ($st >> 8);
     return { exit => $exit, out => $out, timed_out => 0, ms => clock_ms() - $t0, started => ($exit == 127 ? 0 : 1) };
 }
