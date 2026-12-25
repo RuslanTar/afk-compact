@@ -48,9 +48,7 @@ fn look(pid: i32) -> Option<Look> {
             return None;
         }
         let mut line = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
-        line.iter_mut()
-            .filter(|c| **c == 0)
-            .for_each(|c| *c = b' ');
+        line.iter_mut().filter(|c| **c == 0).for_each(|c| *c = b' ');
         return Some(Look {
             start: f.get(19)?.to_string(),
             pgid: f.get(2)?.parse().ok()?,

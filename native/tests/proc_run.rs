@@ -1181,7 +1181,9 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     let t = Tmp::new(&format!("sig-{side:?}-{sig}-{ignore_int}-{closed}"));
     let pidf = t.path("pid");
     let close = if closed { "exec >&-; " } else { "" };
-    let script = format!("echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec perl -e 'sleep 30' {pidf}");
+    let script = format!(
+        "echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec perl -e 'sleep 30' {pidf}"
+    );
     let input = line(
         "wait",
         &format!(
@@ -1224,7 +1226,10 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     if sleeper.pgid != pgid {
         let _ = ch.kill();
         let _ = ch.wait();
-        panic!("{side:?}: the child {pgid} is in the group {}", sleeper.pgid);
+        panic!(
+            "{side:?}: the child {pgid} is in the group {}",
+            sleeper.pgid
+        );
     }
     if closed {
         // Time for the child's `exec >&-` and the helper's EOF. Signalled earlier, the case
