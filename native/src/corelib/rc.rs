@@ -46,10 +46,12 @@ pub struct Init {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeedsPerl(pub Vec<String>);
 
-/// The spec's patterns a subcommand matches with (the secret rules apart).
+/// The spec's keys whose patterns a subcommand matches with (`prod_classes` apart, which every run
+/// reads).
 fn spec_patterns(sub: &str) -> &'static [&'static str] {
     match sub {
         "handoff-state" => &["sentinel_re"],
+        "log" | "queue-add" => &["secret_rules"],
         _ => &[],
     }
 }
@@ -157,6 +159,9 @@ impl RunCtx {
         let mut unsupported = settings.unsupported.clone();
         unsupported.extend(places("prod_patterns", &prod.unsupported));
         unsupported.extend(places("protected_branches", &protected.unsupported));
+        if prod.spec_unsupported {
+            unsupported.push("spec:prod_classes".into());
+        }
         if let Ok(s) = &spec {
             let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));
             unsupported.extend(keys.map(|k| format!("spec:{k}")));

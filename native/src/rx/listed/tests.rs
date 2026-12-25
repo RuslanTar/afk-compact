@@ -1,16 +1,12 @@
-//! The list held to Perl 5.34: what it lets run here answers as Perl does, and what it does not
-//! know goes to Perl.
+//! The list held to Perl: what it lets run here answers as Perl does, and what it does not know
+//! goes to Perl.
 
 use super::*;
 use crate::jsonc::{self, Val};
-use crate::rx::{Flags, Groups, Hay, Rx, perl_run, text};
-use std::collections::HashMap;
-
-/// Enough for the short texts here; a pattern that needs more is stopped, never "no match".
-const LIMIT: usize = 5_000_000;
+use crate::rx::{Flags, Groups, Hay, Rx, neutral, perl_run, shipped, text};
 
 fn user(p: &PStr, reads: Reads) -> Result<Rx, RxErr> {
-    Rx::user(p, reads, LIMIT)
+    Rx::user(p, reads)
 }
 
 fn answer(p: &str, reads: Reads) -> &'static str {
@@ -26,50 +22,94 @@ fn answer(p: &str, reads: Reads) -> &'static str {
 fn what_is_known_to_differ_goes_to_perl() {
     let chain: String = (1..=20).map(|k| format!("(\\{k}\\{k}\\{k})")).collect();
     let chain = format!("(a){chain}");
+    // a class of everything but every character
+    let blanks: String = "\u{85}\u{a0}\u{1680}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}"
+        .chars()
+        .chain('\u{2000}'..='\u{200a}')
+        .collect();
+    let nothing = format!("[^\\S\\t-\\r {blanks}]{{2}}");
+    let captures = format!("(?:{}a){{1,10000}}", "()".repeat(90));
+    let deep = format!("{}a{}", "(".repeat(40), ")".repeat(40));
     for p in [
-        // the review's findings: a secret missed here that Perl finds
+        // the first review's findings: a secret missed here that Perl finds
         r"(?x)PIN [0-9] {4} +",
         "PIN(?#comment)+",
         r"(?:(?<x>alpha)|(?<x>beta))-\k<x>",
         "(?i)strasse",
+        // the second's: a rewriting of the engine's own that ends a match early
+        "(?m)^PIN([0-9]+?)*",
+        r"a+b?a+|aSECRET\?$",
+        // a class no character is in: Perl dies on the match, which withholds
+        &nothing,
+        // Unicode tables of other versions
+        r"PIN\d{4}",
+        r"PIN\D123",
+        // a letter before it as bytes and as characters
+        r"\bPIN[0-9]{4}",
+        // gigabytes of capture slots
+        &captures,
+        // two ways through each letter, for an engine that goes back
+        "^(?:(a)|a)+$|Z",
+        // Perl ends a loop over a group after 65,535 passes
+        "(?:ab?)+Z|a+ZSECRET",
         // another marker than Perl's
         r"[\x{100}\x{101}]|(?<=X)\z",
         // text without end
         &chain,
-        // literals Perl joins, so one character of the text can stand for two of them
-        "(?i)s(?:s)",
-        "(?i)pas[s]word",
-        "(?i)x(?:f|y)?(?:i|z)",
-        "(?i)(?:sa|s)+",
-        "(?i:f)l",
-        "s(?i:t)",
-        "(?i)xs|xt",
-        "(?i:sw)|si",
-        "(?i)a(?:b|c)",
-        "(?:x(?i:s)|y)",
-        "(?i)caf\u{e9}",
-        "\u{e9}(?i:a)",
+        // sets, places and classes that ask a table
+        r"\d",
+        r"\w+",
+        r"a\s",
+        r"\D",
+        r"a\W",
+        r"\S",
+        r"[\d]",
+        r"[a\w]",
+        r"a\b",
+        r"\Ba",
+        "a.",
+        "[^a]",
+        "a$",
+        r"a\Z",
+        // modifiers
+        "(?i)a",
+        "(?i:a)",
+        "(?s)a",
+        "(?m)^a",
+        "(?-i:a)",
+        "(?^:a)",
+        "a(?i)b",
+        // beyond ASCII
+        "caf\u{e9}",
+        "[\u{df}x]",
+        "\u{20ac}",
         // a match of nothing: Perl's loop never leaves it
         "a*",
-        "$",
         "^",
-        r"\b",
+        r"\A",
+        r"\z",
         "(x|)",
         "(?:a?b*)",
         "(?=a)",
         "x*|y",
-        // a loop over nothing
+        // quantifiers of other kinds, or on more than one piece
+        "a+?",
+        "a??b",
+        "a{2}?",
+        "a++",
+        "a{2}+",
+        "(ab)+",
+        "(?:a)?b",
+        "(a){2}",
         "(?:a*)*b",
-        "(a|b?)+c",
         "^*a",
-        r"\b+a",
+        r"\z?a",
         // written out, more than the limit
         "a{10001}",
-        r"\w{251}",
-        "(?:(?:a{100}){100}){2}",
+        "(?:a{9000}b{1001})",
+        &deep,
         // meanings of their own
         r"\R\n",
-        "a++",
         "a{,3}b",
         "a{03}",
         "a{0}b",
@@ -80,70 +120,92 @@ fn what_is_known_to_differ_goes_to_perl() {
         "[]a]",
         "[a-c-e]",
         r"[\w-z]",
-        // no character is in it: Perl dies on the match, which withholds
-        r"[^\d\D]{2}",
-        r"[^\w\D]",
+        "[a-\u{e9}]",
         r"\x{41}",
         r"\xe9",
+        r"\x00",
         r"\x4",
         r"\Qa",
-        "a(?i)b",
-        "(?i)(?s)a",
-        "(?-i:a)",
-        "(?ii:a)",
-        "(?^:a)",
         r"\p{L}",
         r"\1",
         r"\101",
+        r"\e",
         "a\u{1}",
         "a\u{10ffff}",
+        "",
     ] {
         assert_eq!(answer(p, Reads::Span), "perl", "{p}");
+        assert_eq!(answer(p, Reads::Groups), "perl", "{p}");
     }
     for p in [
-        "(?i)api[_-]?key[ \t]*[=:]",
-        "(?i)secret",
-        "(?i)[a-z][a-z]s",
-        "(?i:token)-[A-Za-z0-9+/=]{20,}",
-        r"\bPIN[0-9]{4}\b",
-        "caf\u{e9}+[\u{df}x]",
         "password",
-        r"^(?:prod|live)\.[^\s.]+$",
-        r"(?m)^KEY=\S+$",
-        r"[A-Z]{2,5}-\d+?",
-        r"(a+)+$",
+        "[Pp][Aa][Ss][Ss]",
+        "[Aa]pi[_-]?key[ \t]*[=:]",
+        "PIN[0-9]{4}",
+        "(?:token|key)-[A-Za-z0-9+/=]{20,}",
+        r"^(?:prod|live)\.[a-z]+\z",
+        r"\AKEY=[!-~]+",
+        "(^|,)k=[a-z]+",
+        "[A-Z]{2,5}-[0-9]+",
+        r"a+b?a+|aSECRET\?",
         r"a\x3bb",
-        r"\w{250}",
+        r"[\x01-\x7f]",
+        r"[\]\[a-]",
+        "(|a)b",
+        "()a",
+        "a}",
+        "a]",
         "a{10000}",
     ] {
         assert_eq!(answer(p, Reads::Span), "native", "{p}");
     }
     for p in [
-        "(", "a)", "[a", "a**", "*a", "(?i)+", "a|+", "[z-a]", r"a\", "a{2}{3}",
+        "(", "a)", "[a", "a**", "*a", "a|+", "[z-a]", r"a\", r"[a\", "a{2}{3}", "a{2}*",
     ] {
         assert_eq!(answer(p, Reads::Span), "refused", "{p}");
     }
-    // a group that is read is not repeated
-    for (p, groups) in [
-        ("(a)+b", "perl"),
-        ("(?:x(a))?b", "perl"),
-        ("(?:x+)?(a+)", "native"),
-    ] {
+    // the groups count only where they are kept
+    for (p, groups) in [("(a)b{5000}", "perl"), ("(a)b{4000}", "native")] {
         assert_eq!(answer(p, Reads::Span), "native", "{p}");
         assert_eq!(answer(p, Reads::Groups), groups, "{p}");
     }
-    // a byte beyond ASCII is no character
-    let byte = PStr::bytes(b"a\xe9");
-    assert!(matches!(
-        user(&byte, Reads::Span),
-        Err(RxErr::Unsupported(_))
-    ));
+    // a byte beyond ASCII
+    for reads in [Reads::Span, Reads::Groups] {
+        let byte = user(&PStr::bytes(b"a\xe9"), reads);
+        assert!(matches!(byte, Err(RxErr::Unsupported(_))));
+    }
 }
 
-/// Every string of the shipped files that is a pattern: compiled here, and none has a construct the
-/// review found (they do not go through the list).
+/// The whole match and nothing less, in a string of bytes and in one of characters.
 #[test]
-fn the_shipped_patterns_hold_nothing_known_to_differ() {
+fn a_users_match_is_perls_to_its_end() {
+    let ends = |p: &str, t: &PStr| -> Vec<(usize, usize)> {
+        let rx = user(&PStr::ascii(p), Reads::Span).unwrap();
+        assert_eq!((rx.kind, rx.groups()), (("plain", "plain"), 0));
+        let all = rx.all(&Hay::new(t)).unwrap();
+        all.iter().map(|g| g[0].unwrap()).collect()
+    };
+    let t = PStr::ascii("aSECRET?");
+    assert_eq!(ends(r"a+b?a+|aSECRET\?", &t), [(0, 8)]);
+    let long = format!("{}ZSECRET", "a".repeat(70_000));
+    assert_eq!(ends("a+ZSECRET", &PStr::ascii(&long)), [(0, long.len())]);
+    // the letter before it has no say, whatever the string is
+    for t in [
+        PStr::chars("\u{e9}PIN1234\u{2026}?"),
+        PStr::bytes("\u{e9}PIN1234".as_bytes()),
+        PStr::bytes(b"\xc3\xffPIN1234"),
+    ] {
+        assert_eq!(ends("PIN[0-9]{4}", &t), [(2, 9)]);
+    }
+    // characters that fold to ASCII letters are not those letters
+    let t = PStr::chars("\u{212a}k \u{17f}s \u{df}");
+    assert_eq!(ends("[Kk]", &t), [(3, 4)]);
+    assert_eq!(ends("[Ss]", &t), [(7, 8)]);
+    assert!(ends("[Ss][Ss]", &t).is_empty());
+}
+
+/// The strings of the spec that are patterns.
+fn spec_patterns() -> Vec<PStr> {
     fn walk(v: &Val, out: &mut Vec<PStr>) {
         match v {
             Val::Map(kv) | Val::Obj(kv) => {
@@ -159,12 +221,96 @@ fn the_shipped_patterns_hold_nothing_known_to_differ() {
         }
     }
     let mut all = Vec::new();
-    for f in ["handoff-spec.json", "canary-baseline.json"] {
-        let path = crate::testkit::repo_dir().join("plugin/assets").join(f);
-        let doc = jsonc::decode(&std::fs::read(path).unwrap()).unwrap();
-        walk(&doc, &mut all);
+    let path = crate::testkit::repo_dir().join("plugin/assets/handoff-spec.json");
+    walk(
+        &jsonc::decode(&std::fs::read(path).unwrap()).unwrap(),
+        &mut all,
+    );
+    all
+}
+
+#[test]
+fn the_shipped_list_is_the_specs_own() {
+    let ids = |l: &[PStr]| -> Vec<String> {
+        let mut l: Vec<String> = l
+            .iter()
+            .map(|p| crate::sha::hex256(&neutral(&p.b)))
+            .collect();
+        l.sort();
+        l.dedup();
+        l
+    };
+    let all = spec_patterns();
+    let now = ids(&all);
+    assert!(
+        now == shipped::SHA256,
+        "src/rx/shipped.rs should hold\n    \"{}\",",
+        now.join("\",\n    \"")
+    );
+    // each is one the goldens compare with Perl
+    let path = crate::testkit::repo_dir().join("tests/vectors/regex-spans/patterns.jsonl");
+    let goldens: Vec<PStr> = std::fs::read(path)
+        .unwrap()
+        .split(|&b| b == b'\n')
+        .filter(|l| !l.is_empty())
+        .map(|l| match jsonc::decode(l).unwrap().get("re") {
+            Some(Val::Str(p)) => p.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(ids(&goldens), now);
+    for p in &all {
+        let shown = String::from_utf8_lossy(&p.b).into_owned();
+        assert!(!Rx::left_to_perl(p), "{shown}");
+        let rx = Rx::of_spec(p).unwrap_or_else(|e| panic!("{shown}: {e:?}"));
+        for t in [PStr::ascii("x"), PStr::chars("\u{e9}")] {
+            assert!(rx.runs_on(&t).is_ok(), "{shown}");
+        }
     }
-    assert!(all.len() > 80, "{}", all.len());
+}
+
+/// Any other pattern in the spec is a user's: on the list, Perl's, or refused by Perl.
+#[test]
+fn a_pattern_new_to_the_spec_is_read_as_a_users() {
+    let marker = |name: &str| PStr::chars(&format!("^\u{27ea}/{name} n=([0-9a-f]{{8}})\u{27eb}$"));
+    // a build under another name is the shipped spec still
+    for name in ["plugin", "store-2"] {
+        assert!(!Rx::left_to_perl(&marker(name)), "{name}");
+        assert!(Rx::of_spec(&marker(name)).is_ok(), "{name}");
+    }
+    for p in [
+        marker("a+"),
+        marker("[a]"),
+        marker("A"),
+        marker(""),
+        marker("a b"),
+        PStr::bytes(&marker("plugin").b),
+        PStr::ascii("PIN(?#comment)+"),
+        PStr::ascii("^PIN(?#comment)+$"),
+        PStr::ascii(r"\bPIN[0-9]{4}"),
+        // a shipped one, held as it never is
+        PStr::chars(r"\bgh[pousr]_[A-Za-z0-9]{36,}"),
+        PStr::ascii(""),
+    ] {
+        assert!(Rx::left_to_perl(&p), "{p:?}");
+        let r = Rx::of_spec(&p);
+        assert!(matches!(r, Err(RxErr::Unsupported(_))), "{p:?}");
+    }
+    assert!(!Rx::left_to_perl(&PStr::ascii(
+        r"\bgh[pousr]_[A-Za-z0-9]{36,}"
+    )));
+    for (p, ok) in [("PIN[0-9]{4}", true), ("(", false), ("a**", false)] {
+        let p = PStr::ascii(p);
+        assert!(!Rx::left_to_perl(&p), "{p:?}");
+        assert_eq!(Rx::of_spec(&p).is_ok(), ok, "{p:?}");
+    }
+}
+
+/// None of the shipped patterns has a construct the first review found.
+#[test]
+fn the_shipped_patterns_hold_nothing_known_to_differ() {
+    let all = spec_patterns();
+    assert!(all.len() > 70, "{}", all.len());
     // modifiers (a spaced quantifier, a fold), named groups, a possessive quantifier, a code point
     // by number, and the escapes with a meaning of their own
     let odd = r"\(\?[\^a-z-]+[:)]|\(\?(?:P?<[A-Za-z_]|'|#|\||\(|\d|R|&)|\(\*|\\(?:[kgpPNRXKGoc]|x\{)|[*+?}]\+";
@@ -220,25 +366,38 @@ impl Seq {
     }
 }
 
-/// Characters a pattern and a text both draw from: the letters of the folds first.
+/// What a text is made of: letters of the folds first, and the characters that fold to them.
 #[rustfmt::skip]
 const SHARED: &[&str] = &[
     "s", "S", "s", "t", "T", "f", "F", "i", "I", "l", "k", "K", "a", "A", "b", "x", "1", "0", "-",
     "_", " ", "=", ":", "/", "#", "}", "]", "\t", "\n", "\u{e9}", "\u{df}", "\u{17f}", "\u{212a}",
     "\u{fb01}", "\u{436}",
 ];
+/// The literals of a pattern: the first 29 of those.
+const LITERALS: usize = 29;
 #[rustfmt::skip]
 const ESCAPED: &[&str] = &[
     r"\.", r"\-", r"\(", r"\$", r"\\", r"\ ", r"\t", r"\n", r"\x73", r"\x3b", r"\x46", r"\#", r"\]",
 ];
-const SETS: &[&str] = &[r"\d", r"\w", r"\s", r"\D", r"\W", r"\S"];
-const PLACES: &[&str] = &["^", "$", r"\A", r"\z", r"\Z", r"\b", r"\B"];
+const PLACES: &[&str] = &["^", r"\A", r"\z"];
 const COUNTS: &[&str] = &["*", "+", "?", "{2}", "{1,}", "{0,2}", "{1,3}", "{2,}"];
-const RANGES: &[&str] = &["a-z", "A-Z", "0-9", " -~", "e-t", "+-9", r"\n-a"];
+const RANGES: &[&str] = &[
+    "a-z",
+    "A-Z",
+    "0-9",
+    " -~",
+    "e-t",
+    "+-9",
+    r"\n-a",
+    r"\x01-\x7f",
+];
+/// Both cases of a letter: Perl makes a folding literal of such a class.
+const CASES: &[&str] = &["[Ss]", "[sS]", "[Kk]", "[Tt]", "[Ff]", "[Ii]", "[Aa]"];
 /// Not on the list, or no pattern at all.
 #[rustfmt::skip]
 const ODD: &[&str] = &[
-    r"\R", r"\h", r"\v", r"\N", r"\K", r"\X", r"\1", r"\k<x>", "(?<x>s)", "(?x)", " {2} +", "+",
+    r"\d", r"\w", r"\s", r"\D", r"\W", r"\S", r"\b", r"\B", "$", r"\Z", ".", "[^s]", r"[\w-]", "(?i:s)",
+    "\u{e9}", "s+?", "(?:st)+", "(s)*", r"\R", r"\h", r"\v", r"\N", r"\K", r"\X", r"\1", r"\k<x>", "(?<x>s)", "(?x)", " {2} +", "+",
     "?+", "(?#c)", "(?=s)", "(?!s)", "(?<=s)", "(?>s+)", "{,3}", "{3,1}", "{", "[[:alpha:]]", "[]s]",
     r"\x{73}", r"\x{100}", r"\xe9", r"\o{163}", r"\p{L}", "(?-i)", "(?i)", "(?^:s)", r"\b{wb}", ")",
     "(", "[", "**", "\\", r"\e", r"\cA", "(?|s|t)", "(?n)", "[s-a]", "[a-c-e]", r"[\w-z]", "(*F)",
@@ -246,18 +405,14 @@ const ODD: &[&str] = &[
 
 fn class(q: &mut Seq, out: &mut String) {
     out.push('[');
-    if q.below(3) == 0 {
-        out.push('^');
-    }
     if q.below(6) == 0 {
         out.push('-');
     }
     for _ in 0..1 + q.below(3) {
         match q.below(6) {
-            0 => out.push_str(q.pick(RANGES)),
-            1 => out.push_str(q.pick(SETS)),
+            0 | 1 => out.push_str(q.pick(RANGES)),
             2 => out.push_str(q.pick(ESCAPED)),
-            _ => match q.pick(SHARED) {
+            _ => match q.pick(&SHARED[..LITERALS]) {
                 "-" | "]" => out.push('s'),
                 c => out.push_str(c),
             },
@@ -269,24 +424,29 @@ fn class(q: &mut Seq, out: &mut String) {
     out.push(']');
 }
 
-fn atom(q: &mut Seq, depth: usize, odd: bool, out: &mut String) {
+/// Whether a count may follow: one literal or class.
+fn atom(q: &mut Seq, depth: usize, odd: bool, out: &mut String) -> bool {
     if odd && q.below(8) == 0 {
         out.push_str(q.pick(ODD));
-        return;
+        return true;
     }
     match q.below(if depth < 3 { 16 } else { 12 }) {
         0 => out.push_str(q.pick(ESCAPED)),
-        1 => out.push_str(q.pick(SETS)),
-        2 => out.push_str(q.pick(PLACES)),
-        3 => out.push('.'),
-        4 | 5 => class(q, out),
-        6..=11 => out.push_str(q.pick(SHARED)),
+        1 => {
+            out.push_str(q.pick(PLACES));
+            return false;
+        }
+        2 | 3 => class(q, out),
+        4 | 5 => out.push_str(q.pick(CASES)),
+        6..=11 => out.push_str(q.pick(&SHARED[..LITERALS])),
         _ => {
-            out.push_str(q.pick(&["(", "(?:", "(", "(?:", "(?i:", "(?s:", "(?im:"]));
+            out.push_str(q.pick(&["(", "(?:"]));
             branches(q, depth + 1, odd, out);
             out.push(')');
+            return false;
         }
     }
+    true
 }
 
 fn branches(q: &mut Seq, depth: usize, odd: bool, out: &mut String) {
@@ -295,13 +455,8 @@ fn branches(q: &mut Seq, depth: usize, odd: bool, out: &mut String) {
             out.push('|');
         }
         for _ in 0..1 + q.below(3) {
-            atom(q, depth, odd, out);
-            // few loops inside loops: their time grows with a power of the text
-            if q.below(3 + depth * 2) == 0 {
+            if atom(q, depth, odd, out) && q.below(3) == 0 {
                 out.push_str(q.pick(COUNTS));
-                if q.below(4) == 0 {
-                    out.push('?');
-                }
             }
         }
     }
@@ -309,8 +464,9 @@ fn branches(q: &mut Seq, depth: usize, odd: bool, out: &mut String) {
 
 /// Reads texts (`t`), then patterns (`p`), each tagged with its kind; one line a pattern: `-` when
 /// Perl refuses it, else the hex of its text and its matches in each text, every group's ends in
-/// bytes of the text's buffer; `slow` when it takes Perl more than 5 s (a child runs them, and the
-/// next child goes on after the one that ended it).
+/// bytes of the text's buffer; `slow` when it takes Perl more than 10 s, and `crash` with the
+/// child's status when that ended any other way (a child runs them, and the next child goes on
+/// after the one that ended it).
 const MATCHES: &str = r#"no warnings; use POSIX ();
 sub unhex { my $s = pack('H*', substr($_[0], 1)); if ($_[0] =~ /^c/) { utf8::decode($s); utf8::upgrade($s) } return $s }
 my (@t, @p);
@@ -350,13 +506,13 @@ while ($k < @p) {
   my $pid = fork() // die;
   if (!$pid) {
     close $r;
-    for my $i ($k .. $#p) { alarm 5; my $l = line($p[$i]); alarm 0; syswrite $w, "$l\n" }
+    for my $i ($k .. $#p) { alarm 10; my $l = line($p[$i]); alarm 0; syswrite $w, "$l\n" }
     POSIX::_exit(0);
   }
   close $w;
   while (my $l = <$r>) { print $l; $k++ }
   waitpid $pid, 0;
-  if ($k < @p) { print "slow\n"; $k++ }
+  if ($k < @p) { print $? == POSIX::SIGALRM() ? "slow\n" : "crash $?\n"; $k++ }
 }"#;
 
 fn tagged(p: &PStr) -> String {
@@ -367,18 +523,20 @@ fn tagged(p: &PStr) -> String {
     )
 }
 
-/// The same line of this side; None when an attempt was stopped.
-fn line_of(rx: &Rx, texts: &[PStr]) -> Option<String> {
+/// The same line of this side; an attempt that was stopped says so in its place.
+fn line_of(rx: &Rx, texts: &[PStr]) -> String {
     let one = |g: &Groups| {
         let ends = |s: &Option<(usize, usize)>| s.map_or("-".into(), |(a, b)| format!("{a}:{b}"));
         g.iter().map(ends).collect::<Vec<String>>().join(",")
     };
     let mut out = vec![crate::sha::hex(&rx.qr().b)];
     for t in texts {
-        let all = rx.all(&Hay::new(t)).ok()?;
-        out.push(all.iter().take(41).map(one).collect::<Vec<_>>().join("/"));
+        out.push(match rx.all(&Hay::new(t)) {
+            Ok(all) => all.iter().take(41).map(one).collect::<Vec<_>>().join("/"),
+            Err(e) => format!("stopped({e:?})").replace(' ', "_"),
+        });
     }
-    Some(out.join(" "))
+    out.join(" ")
 }
 
 /// The first number pair of each match alone.
@@ -390,46 +548,42 @@ fn spans_only(line: &str) -> String {
     line.split(' ').map(word).collect::<Vec<_>>().join(" ")
 }
 
-/// Native, native with its groups, native and matched, Perl's, refused, stopped on either side.
-type Counts = [usize; 6];
+/// Native, native and matched, Perl's, refused.
+type Counts = [usize; 4];
 
-/// A share of the patterns against Perl's lines.
+/// A share of the patterns against Perl's lines. Whatever is no answer on either side (stopped,
+/// slow, a crash) is a difference for a pattern that runs here.
 fn compare(patterns: &[PStr], perl: &[&str], texts: &[PStr]) -> (Counts, Vec<String>) {
-    let (mut n, mut bad) = ([0; 6], Vec::new());
+    let (mut n, mut bad) = ([0; 4], Vec::new());
     for (p, want) in patterns.iter().zip(perl) {
         let shown = String::from_utf8_lossy(&p.b).into_owned();
-        let rx = match user(p, Reads::Span) {
+        let span = match user(p, Reads::Span) {
             Err(RxErr::Compile(why)) => {
-                n[4] += 1;
+                n[3] += 1;
                 if *want != "-" {
                     bad.push(format!("{shown:?}: refused ({why}), Perl takes it"));
                 }
                 continue;
             }
-            Err(_) => {
-                n[3] += 1;
+            Err(RxErr::Unsupported(_)) => {
+                n[2] += 1;
                 continue;
             }
-            // Perl stops it at its limit
-            Ok(_) if *want == "slow" => {
-                n[5] += 1;
+            Err(e) => {
+                bad.push(format!("{shown:?}: {e:?}"));
                 continue;
             }
-            Ok(rx) => rx,
+            Ok(rx) => line_of(&rx, texts),
         };
-        let Some(got) = line_of(&rx, texts) else {
-            n[5] += 1;
-            continue;
-        };
-        let groups = check(p, Reads::Groups).is_ok();
+        // the patterns are short: none is too large with its groups
+        let whole = user(p, Reads::Groups).map(|rx| line_of(&rx, texts));
+        let whole = whole.unwrap_or_else(|e| format!("{e:?}"));
         n[0] += 1;
-        n[1] += usize::from(groups);
-        n[2] += usize::from(got.contains(':'));
-        let (g, w) = match groups {
-            true => (got, want.to_string()),
-            false => (spans_only(&got), spans_only(want)),
-        };
-        if g != w {
+        n[1] += usize::from(span.contains(':'));
+        for (g, w) in [(span, spans_only(want)), (whole, want.to_string())] {
+            if g == w {
+                continue;
+            }
             let at = g.split(' ').zip(w.split(' ')).position(|(a, b)| a != b);
             let word = |l: &str| at.and_then(|k| l.split(' ').nth(k).map(String::from));
             let t = at.and_then(|k| texts.get(k.wrapping_sub(1)));
@@ -446,8 +600,7 @@ fn compare(patterns: &[PStr], perl: &[&str], texts: &[PStr]) -> (Counts, Vec<Str
 fn random_patterns(q: &mut Seq, n: usize) -> Vec<PStr> {
     let mut out = Vec::new();
     for n in 0..n {
-        let start = ["", "", "", "(?i)", "(?i)", "(?s)", "(?im)", "(?ms)"];
-        let mut p = q.pick(&start).to_string();
+        let mut p = String::new();
         // every fourth one may have something that is not on the list
         branches(q, 0, n % 4 == 0, &mut p);
         if p.chars().count() > 200 {
@@ -515,7 +668,7 @@ fn patterns_made_from_the_list_match_as_in_perl_or_go_there() {
 
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
     let step = patterns.len().div_ceil(threads);
-    let (mut n, mut bad): (Counts, _) = ([0; 6], Vec::new());
+    let (mut n, mut bad): (Counts, _) = ([0; 4], Vec::new());
     std::thread::scope(|s| {
         let runs: Vec<_> = patterns
             .chunks(step)
@@ -530,130 +683,62 @@ fn patterns_made_from_the_list_match_as_in_perl_or_go_there() {
     });
     let shown = bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n");
     assert!(bad.is_empty(), "{} of {n:?} differ:\n{shown}", bad.len());
-    eprintln!("native, with groups, matched, to Perl, refused, stopped: {n:?}");
-    assert!(n[0] > 500 && n[1] > 300 && n[2] > 300, "{n:?}");
-    assert!(n[3] > 500 && n[4] > 20 && n[5] < 20, "{n:?}");
+    eprintln!("native, matched, to Perl, refused: {n:?}");
+    assert!(n[0] > 4000 && n[1] > 2000, "{n:?}");
+    assert!(n[2] > 500 && n[3] > 20, "{n:?}");
 }
 
 // ------------------------------------------------------------------ every code point
 
-#[test]
-fn every_character_whose_fold_is_ascii_letters_holds_a_listed_pair() {
-    let script = r#"no warnings; use feature 'fc';
-for my $c (0 .. 0xD7FF, 0xE000 .. 0x10FFFF) { my $s = chr $c; utf8::upgrade($s); my $f = fc($s); print "$f\n" if length($f) > 1 && $f !~ /[^\x00-\x7f]/ }"#;
-    let Some(out) = perl_run(script, &[], Vec::new()) else {
-        return;
-    };
-    let mut folds: Vec<&[u8]> = out
-        .split(|&b| b == b'\n')
-        .filter(|l| !l.is_empty())
-        .collect();
-    assert_eq!(folds.len(), 9, "{:?}", String::from_utf8_lossy(&out));
-    folds.sort();
-    folds.dedup();
-    for f in &folds {
-        let listed = f.windows(2).any(|w| PAIRS.contains(&(w[0], w[1])));
-        assert!(listed, "{f:?}");
-    }
-    for (a, b) in PAIRS {
-        assert!(folds.contains(&&[a, b][..]), "{a} {b}");
-        let upper = b.to_ascii_uppercase();
-        assert!(Letters::of(a, true).joins(Letters::of(b, false)));
-        assert!(Letters::of(a, false).joins(Letters::of(upper, true)));
-        assert!(!Letters::of(a, false).joins(Letters::of(b, false)));
-    }
-}
-
-/// The matches of each pattern in one block of characters, a mark after each: `from:to` in
-/// characters.
-fn runs_in(block: &[char], rxs: &[Rx]) -> Vec<Vec<String>> {
-    let mut t = String::new();
-    let mut at = HashMap::new();
-    for (i, &c) in block.iter().enumerate() {
-        at.insert(t.len(), 2 * i);
-        t.push(c);
-        at.insert(t.len(), 2 * i + 1);
-        t.push('\u{1}');
-    }
-    at.insert(t.len(), 2 * block.len());
-    let t = PStr::chars(&t);
-    let hay = Hay::new(&t);
-    let show = |g: &Groups| {
-        let (a, b) = g[0].unwrap();
-        format!("{}:{}", at[&a], at[&b])
-    };
-    rxs.iter()
-        .map(|rx| rx.all(&hay).unwrap().iter().map(show).collect())
-        .collect()
-}
-
-/// Each kind of set and each letter under `(?i)`, over every character.
+/// Each kind of piece over every character and every byte: it takes the ASCII it names alone.
 #[test]
 fn every_code_point_reads_as_in_perl() {
-    let mut sets: Vec<String> = ('a'..='z').map(|c| format!("(?i:{c})")).collect();
-    for s in [
-        ".", "[^a]", r"[\s\S]", r"\w", r"\W", r"\s", r"\S", r"\d", r"\D", r"[\w.-]", r"[^\W_]",
-        r"[\d\s]",
-    ] {
-        sets.push(s.into());
-        sets.push(format!("(?i:{s})"));
-    }
-    for s in [
-        "[a-z]",
-        "[^a-z]",
-        "[ks]",
-        "[^KS]",
-        "[ -~]",
-        "[^ -~]",
-        r#"[^\s"']"#,
-        r"[\Da]",
-    ] {
-        sets.push(format!("(?i:{s})"));
-    }
-    // runs of members, each with a mark after it; short of the 65,535 passes Perl makes at most
-    let patterns: Vec<PStr> = sets
-        .iter()
-        .map(|s| PStr::ascii(&format!("(?:{s}\\x01)+")))
+    let mut pieces: Vec<String> = ('a'..='z')
+        .map(|c| format!("[{c}{}]", c.to_ascii_uppercase()))
         .collect();
+    for s in [
+        "s",
+        r"\x4b",
+        "[ks]",
+        "[ -~]",
+        r"[\x01-\x7f]",
+        "[A-Za-z0-9_]+",
+        r"[\t\n\r -]{2,}",
+        "[Ss][Tt]",
+        "[Ss]{2}",
+        "[Kk]|[Ss]",
+    ] {
+        pieces.push(s.into());
+    }
     let script = r#"no warnings;
 alarm 600;
 my @p = map { chomp; qr/$_/ } <STDIN>;
 my @c = grep { $_ < 0xD800 || $_ > 0xDFFF } 0 .. 0x10FFFF;
-while (my @b = splice @c, 0, 40000) {
-  my $s = join '', map { chr($_) . "\x01" } @b;
-  utf8::upgrade($s);
-  for my $re (@p) { my @m; push @m, "$-[0]:$+[0]" while $s =~ /$re/g; print "@m\n" }
+my $s = join '', map { chr } @c;
+utf8::upgrade($s);
+my $b = join '', map { chr } 0 .. 255, 0 .. 255;
+utf8::downgrade($b);
+for my $t ($s, $b) {
+  for my $re (@p) { my @m; push @m, "$-[0]:$+[0]" while $t =~ /$re/g; print "@m\n" }
 }"#;
-    let feed: Vec<u8> = patterns
-        .iter()
-        .flat_map(|p| [&p.b[..], b"\n"].concat())
-        .collect();
-    let Some(out) = perl_run(script, &[], feed) else {
+    let feed = pieces.join("\n") + "\n";
+    let Some(out) = perl_run(script, &[], feed.into_bytes()) else {
         return;
     };
     let out = String::from_utf8(out).unwrap();
-    let perl: Vec<&str> = out.lines().collect();
-    let cps: Vec<char> = ('\0'..=char::MAX).collect();
-    let blocks: Vec<&[char]> = cps.chunks(40_000).collect();
-    assert_eq!(perl.len(), blocks.len() * patterns.len());
-    let rxs: Vec<Rx> = patterns
-        .iter()
-        .map(|p| user(p, Reads::Span).unwrap_or_else(|e| panic!("{p:?}: {e:?}")))
-        .collect();
-    let mut bad = Vec::new();
-    for (some, perl) in blocks.chunks(4).zip(perl.chunks(4 * rxs.len())) {
-        std::thread::scope(|s| {
-            let runs: Vec<_> = some.iter().map(|b| s.spawn(|| runs_in(b, &rxs))).collect();
-            for ((r, block), want) in runs.into_iter().zip(some).zip(perl.chunks(rxs.len())) {
-                for ((got, want), set) in r.join().unwrap().iter().zip(want).zip(&sets) {
-                    if got.join(" ") != *want {
-                        let odd = got.iter().find(|x| !want.split(' ').any(|w| w == *x));
-                        let from = u32::from(block[0]);
-                        bad.push(format!("{set} from U+{from:X}: {odd:?}"));
-                    }
-                }
-            }
-        });
+    let all: String = ('\0'..=char::MAX).collect();
+    let bytes: Vec<u8> = (0..=255).chain(0..=255).collect();
+    let texts = [PStr::chars(&all), PStr::bytes(&bytes)];
+    let mut lines = out.lines();
+    for t in &texts {
+        let hay = Hay::new(t);
+        for p in &pieces {
+            let rx = user(&PStr::ascii(p), Reads::Span).unwrap_or_else(|e| panic!("{p}: {e:?}"));
+            // the matches are of ASCII, which stands before all others: bytes count as characters
+            let show = |g: &Groups| g[0].map(|(a, b)| format!("{a}:{b}")).unwrap();
+            let got: Vec<String> = rx.all(&hay).unwrap().iter().map(show).collect();
+            assert_eq!(got.join(" "), lines.next().unwrap(), "{p}");
+        }
     }
-    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(lines.next().is_none());
 }

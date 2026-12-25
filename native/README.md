@@ -329,25 +329,32 @@ For the commands built on these functions:
 
 - **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
   (`Invalid`, Perl's note), or it is left to Perl (`Unsupported`). A user's pattern is compiled by
-  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`), each piece of
-  which means the same in Perl 5.34 and here on every text: literals, `.`, `\d \w \s` and their
-  opposites, classes of these and ASCII ranges, `^ $ \A \z \Z \b \B`, `(..)`, `(?:..)`, `|`,
-  `(?ims:..)` and `(?ims)` as the start, and plain or lazy counts. Left to Perl besides every other
-  construct: `/x`, possessive counts, lookarounds, named groups, backreferences, POSIX classes,
-  `\x{..}`; `(?i)` with a letter beyond ASCII, with a `|`, or where the letters of `ss`, `st`, `ff`,
-  `fi` or `fl` can stand together (`(?i)password`): Perl folds one character to two there; a pattern that can match nothing
-  (`a*`, `$`), whose endless loop in Perl takes time from the rules after it; a count on what can
-  match nothing; a repeated group in ticket_pattern; and a pattern whose counts written out pass
-  10,000 characters. `Unsupported` is never
+  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`). There a match
+  is a run of plain ASCII characters and those characters alone decide it, so no Unicode table, no
+  reading of bytes as characters and no rewriting by an engine has a part in it; the linear engine
+  runs it on the string's own bytes. On the list: printable ASCII, tab, newline and return as they are
+  or escaped (`\t \n \r`, a backslash before punctuation or a blank, `\x01` to `\x7F`); classes of these
+  and of ranges between them; `* + ? {n} {n,} {n,m}` right after one such literal or class; `(..)`,
+  `(?:..)` and `|`; `^`, `\A` and `\z`. Left to Perl is all else: `\d \w \s` and their opposites, `\b`, `.`,
+  `[^..]`, `$`, `(?i)` and every other modifier, lazy and possessive counts, a count after a group, a
+  letter beyond ASCII, lookarounds, named groups, backreferences; a pattern that can match nothing
+  (`a*`, `^`), whose endless loop in Perl takes time from the rules after it; and one whose counts
+  written out, times one more than the groups that are read, pass 10,000. `Unsupported` is never
   written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
   the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
   meets one hands the call to Perl (below); while a HARD entry of secret_extra_rules is in the
   list, no text may be called free of secrets. A pattern Perl itself refuses but words differently
   can land there too (an unknown `\p{..}` name): then Perl answers it.
+- **A pattern of the spec** is compiled by `rx::Rx::of_spec`. The shipped ones are a closed set
+  (`src/rx/shipped.rs`: the sha256 of each, the plugin's name in a marker apart; a unit test holds the
+  list to the spec and to the span goldens, which compare each with Perl) and run by the whole
+  translation. Any other one, in a damaged or changed spec, is read as a user's: on the list, refused
+  as Perl refuses it, or Perl's. It is never a rule less.
 - **A call that belongs to Perl** (`corelib::rc::NeedsPerl`, `corelib::handover`). `RunCtx::init`
   answers it when a pattern of ticket_pattern, secret_extra_rules, prod_patterns or
-  protected_branches, or for `handoff-state` the spec's sentinel_re, is unsupported, or runs on a
-  byte string but not on a character string. It has
+  protected_branches is unsupported, or one of the spec's that the command matches with: its
+  prod_classes, for `handoff-state` its sentinel_re, for `log` and `queue-add` its secret rules and deny
+  names. It has
   read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
   `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
   Perl helper gets the same arguments, environment and stdin and its exit code is the call's. No
@@ -397,7 +404,7 @@ rc::cc_version (rc::note_dispatch, hooks too).
 
 - **The user's patterns** (`corelib::userre`). Perl kills a forked child at the time limit; the
   native helper abandons a worker thread there and gives the same answer (stopped, and why). A
-  pattern Perl stops and the native helper answers in time is accepted: most patterns run in
+  pattern Perl stops and the native helper answers in time is accepted: they all run in
   linear time here. At most 8 pattern threads live at once; past that a pattern is stopped as
   `error`, Perl's answer when it cannot fork.
 - **Patterns left to Perl** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
@@ -405,8 +412,11 @@ rc::cc_version (rc::note_dispatch, hooks too).
   own, never "invalid" and never "no match": the call is handed to Perl before it starts
   (`corelib::handover`), and with no perl it is refused. A pattern Perl refuses gets it too when
   something that is not on the list comes before the error: Perl then refuses it.
-- **A repeated group runs past 65,535 passes** here, where Perl stops the loop and goes on from
-  there: on so long a run a match starts earlier and is longer, and none is lost.
+- **A repeated group of a shipped pattern runs past 65,535 passes** here, where Perl stops the loop
+  and goes on from there, so on so long a run the two can end a match at different places, and with a
+  `|` after the loop find another one. The shipped rules this can reach are `pem` (matched by hand with
+  Perl's limit) and `cookie` (a header of more than 65,535 pairs). A user's pattern with a repeated
+  group is Perl's.
 - **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
   otherwise.
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
@@ -425,8 +435,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
   only Perl takes is a call that belongs to Perl, like a user's pattern above: found before the root
   checks ask git, a child starts or anything is written. With no perl it is refused, never passed.
-- The children get the environment of the Perl route: without the six variables the launcher takes
-  out before it starts perl (PERL5OPT, PERL5LIB, ...). queue_cmd's child keeps the whole environment
+- The children, and git in every command, get the environment of the Perl route: without the six
+  variables the launcher takes out before it starts perl (PERL5OPT, PERL5LIB, ...). queue_cmd's child keeps the whole environment
   (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
 - Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
   has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
@@ -619,7 +629,14 @@ Rulings the R0b modules carry (each module's header has the detail):
   or above, lone, valid or Latin-1 (`\u00e9`), where jsonc.pm reads it as Latin-1 (PF-13;
   json_roundtrip `edge:escape_keeps_utf8`, `edge:escape_keeps_utf8_e9`, compared with their
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
-  ASCII or not UTF-8 keeps jsonc.pm's reading. The R1 watch and skills slices read JSON
+  ASCII or not UTF-8 keeps jsonc.pm's reading.
+  **What this means for the secret rules** (`log`, `queue-add`): in a document that is not UTF-8 as a
+  whole, a letter beyond ASCII right before a token reads as a letter here and as Latin-1 bytes in
+  Perl, so a shipped rule that starts with `\b` can hit in Perl and not here, or the other way round
+  (`\u00e9` as raw UTF-8, then a token, an escape such as `\u2026` in the same string, and a raw byte FF
+  elsewhere). In a document that is UTF-8 the two agree. The user's own rules are not touched: they
+  hold no `\b` and no letter beyond ASCII. Such a call is not handed to Perl: the draft comes on
+  stdin, which has been read by then, after the preamble's rows are written. The R1 watch and skills slices read JSON
   through `jsonc`, not through copies of watch::json or skills::util::json_decode. T11-Q1 and
   T11-Q2 are settled as copy: their constants copy Perl, their vector
   lines (`edge:cesu_surrogate`, `edge:inf`, `edge:neg_inf`) bind it, and the unit tests run

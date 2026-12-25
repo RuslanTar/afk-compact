@@ -65,12 +65,13 @@
 //! secret through). The unit test `the_two_refusals_are_perls` holds both to Perl's answers.
 //!
 //! **A user's pattern** is compiled by [`Rx::user`] alone, which takes only what the list in
-//! listed.rs names: pieces that mean the same in Perl and here on every text, whatever stands
-//! beside them. The rest is [`RxErr::Unsupported`], so the known gaps below, and any not known
-//! yet, are out of its reach but for two that never hide a match: the 65,535 passes of a repeated
-//! group, and the engines' own limits (an answer of its own). The spec's patterns do not go
-//! through the list: they ship with the plugin, are fixed, and each is compared with Perl (the
-//! goldens; `the_shipped_patterns_hold_nothing_known_to_differ` in listed.rs's tests).
+//! listed.rs names: runs of plain ASCII, matched by the linear engine on the string's own bytes.
+//! Neither this translation nor the backtracking engine has a part in it. The rest is
+//! [`RxErr::Unsupported`], so the known gaps below, and any not known yet, are out of its reach.
+//!
+//! **A pattern of the spec** is compiled by [`Rx::of_spec`]: the shipped ones, a closed set
+//! (shipped.rs) that the goldens compare with Perl, by this translation; any other one (a damaged
+//! or changed spec) as a user's.
 //!
 //! Known gaps, none exercised by the goldens or the spec's patterns:
 //! - `/i` folds simple case pairs only (Perl also folds `ß` to `ss`), and under ASCII rules
@@ -130,6 +131,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 mod listed;
+mod shipped;
 pub use listed::Reads;
 
 /// One match: the whole match, then every capture group of the pattern (None: it took no part),
@@ -233,6 +235,9 @@ impl RxErr {
 enum Engine {
     /// `regex` on the string's own bytes (ASCII rules, Unicode off) or on its prepared copy.
     Lin(regex::bytes::Regex),
+    /// `regex` with Unicode off, on the own bytes of a string of either kind: a user's pattern
+    /// (listed.rs).
+    Plain(regex::bytes::Regex),
     /// `fancy-regex` (Unicode mode) on the prepared copy, with a `regex` prefilter over the
     /// same copy. Under ASCII rules too: a byte string's copy is its Latin-1 reading and the
     /// pattern says `\w`, `\s`, `\d` and `\b` in ASCII terms (fancy-regex's bytes mode refuses a
@@ -267,19 +272,37 @@ impl Rx {
     }
 
     /// A pattern of the user's, the one way to compile one: only what is on the list of
-    /// listed.rs, which means the same here and in Perl, and only when it can match a byte string
-    /// and a character string (which one comes is not known yet). [`RxErr::Compile`] is then
-    /// Perl's own refusal, and everything else [`RxErr::Unsupported`]. `limit`: the backtracks of
-    /// one attempt.
-    pub fn user(src: &PStr, reads: Reads, limit: usize) -> Result<Rx, RxErr> {
-        listed::check(src, reads)?;
+    /// listed.rs, which means the same here and in Perl on every string. [`RxErr::Compile`] is then
+    /// Perl's own refusal, and everything else [`RxErr::Unsupported`]. With [`Reads::Span`] it has
+    /// no groups.
+    pub fn user(src: &PStr, reads: Reads) -> Result<Rx, RxErr> {
+        let p = listed::read(src, reads)?;
         // the list says that Perl takes it
-        let rx = Rx::with_limit(src, Flags::default(), limit)
-            .or_else(|e| unsupported(e.message().to_string()))?;
-        if let Err(e) = &rx.uni {
-            return Err(e.clone());
+        let re = lin(&p.re, false).or_else(|e| unsupported(format!("regex: {e}")))?;
+        Ok(Rx {
+            ascii: Some(Engine::Plain(re.clone())),
+            uni: Ok(Engine::Plain(re)),
+            groups: p.groups,
+            kind: ("plain", "plain"),
+            deadline: None,
+            qr: qr_text(src, Flags::default(), false, false),
+        })
+    }
+
+    /// A pattern the spec holds: one that shipped (shipped.rs) by the whole translation, any other
+    /// as a user's, so [`RxErr::Compile`] is Perl's refusal and nothing else.
+    pub fn of_spec(src: &PStr) -> Result<Rx, RxErr> {
+        if shipped(src) {
+            Rx::new(src, Flags::default())
+        } else {
+            Rx::user(src, Reads::Groups)
         }
-        Ok(rx)
+    }
+
+    /// Whether [`Rx::of_spec`] leaves this pattern to Perl. The shipped ones compile (a test).
+    pub fn left_to_perl(src: &PStr) -> bool {
+        !shipped(src)
+            && matches!(Rx::user(src, Reads::Groups), Err(e) if !matches!(e, RxErr::Compile(_)))
     }
 
     /// `new` with a limit of backtracks for one attempt. Never for a user's pattern
@@ -320,7 +343,7 @@ impl Rx {
             groups: t.groups,
             kind,
             deadline: None,
-            qr: qr_text(src, flags, &t),
+            qr: qr_text(src, flags, t.wide, t.run_on),
         })
     }
 
@@ -339,11 +362,6 @@ impl Rx {
             Some(_) if !s.utf8 => Ok(()),
             _ => self.uni.as_ref().map(|_| ()).map_err(Clone::clone),
         }
-    }
-
-    /// Whether it can match on any string, of bytes or of characters.
-    pub fn runs_on_all(&self) -> bool {
-        self.uni.is_ok()
     }
 
     /// A deadline (the `wait` user regex: Perl's `--max` alarm): a match still running at it
@@ -374,7 +392,7 @@ impl Rx {
         deadline: Option<Instant>,
     ) -> Result<Option<Groups>, RxErr> {
         let engine = match (&self.ascii, hay.s.utf8) {
-            (Some(Engine::Lin(re)), false) => {
+            (Some(Engine::Lin(re)), false) | (Some(Engine::Plain(re)), _) => {
                 return Ok(lin_captures(re, &hay.s.b, pos, self.groups));
             }
             (Some(e), false) => e,
@@ -444,6 +462,7 @@ impl Engine {
     fn kind(&self) -> &'static str {
         match self {
             Engine::Lin(_) => "regex",
+            Engine::Plain(_) => "plain",
             Engine::Fancy { pre: Some(_), .. } => "fancy+prefilter",
             Engine::Fancy { pre: None, .. } => "fancy",
         }
@@ -459,7 +478,9 @@ impl Engine {
     ) -> Result<Option<Groups>, RxErr> {
         let buf = text.as_bytes();
         let (re, pre) = match self {
-            Engine::Lin(re) => return Ok(lin_captures(re, buf, pos, groups)),
+            Engine::Lin(re) | Engine::Plain(re) => {
+                return Ok(lin_captures(re, buf, pos, groups));
+            }
             Engine::Fancy { re, pre } => (re, pre),
         };
         let run = |p: usize, anchored: bool| -> Result<Option<Groups>, RxErr> {
@@ -500,25 +521,53 @@ impl Engine {
     }
 }
 
+/// The linear engine; `uni`: with Unicode on.
+fn lin(src: &str, uni: bool) -> Result<regex::bytes::Regex, regex::Error> {
+    regex::bytes::RegexBuilder::new(src)
+        .unicode(uni)
+        .size_limit(1 << 27)
+        .dfa_size_limit(1 << 25)
+        .build()
+}
+
+/// Whether the shipped spec holds this pattern, held as it is read from there: ASCII as bytes, any
+/// other text as characters.
+fn shipped(src: &PStr) -> bool {
+    let id = crate::sha::hex256(&neutral(&src.b));
+    src.utf8 != src.b.is_ascii() && shipped::SHA256.contains(&id.as_str())
+}
+
+/// A marker's pattern with the plugin's name in it (after U+27EA, or that and a slash) as `plugin`,
+/// whatever the build calls it: a run of small letters, digits and `-`, which mean themselves.
+fn neutral(b: &[u8]) -> Vec<u8> {
+    const OPEN: &[u8] = "\u{27ea}".as_bytes();
+    let Some(at) = b.windows(OPEN.len()).position(|w| w == OPEN) else {
+        return b.to_vec();
+    };
+    let from = at + OPEN.len();
+    let from = from + usize::from(b.get(from) == Some(&b'/'));
+    let name = |c: &&u8| matches!(c, b'a'..=b'z' | b'0'..=b'9' | b'-');
+    let n = b[from..].iter().take_while(name).count();
+    // a name that a quantifier follows is no name
+    if n == 0 || b.get(from + n) != Some(&b' ') {
+        return b.to_vec();
+    }
+    [&b[..from], b"plugin", &b[from + n..]].concat()
+}
+
 /// `uni`: the engines read the prepared copy (UTF-8), else the string's own bytes.
 fn build(t: &Tr, uni: bool, limit: usize) -> Result<Engine, RxErr> {
     // the translation took it, so as far as this layer can tell Perl does too
     let cerr = |e: String| RxErr::Unsupported(format!("regex: {e}"));
-    let lin = |src: &str| {
-        regex::bytes::RegexBuilder::new(src)
-            .unicode(uni)
-            .size_limit(1 << 27)
-            .dfa_size_limit(1 << 25)
-            .build()
-    };
     if !t.hard {
-        return Ok(Engine::Lin(lin(&t.exact).map_err(|e| cerr(e.to_string()))?));
+        let re = lin(&t.exact, uni).map_err(|e| cerr(e.to_string()))?;
+        return Ok(Engine::Lin(re));
     }
     let mut b = fancy_regex::RegexBuilder::new(&t.exact);
     b.backtrack_limit(limit);
     b.delegate_size_limit(1 << 27);
     let re = b.build().map_err(|e| cerr(e.to_string()))?;
-    let pre = t.pre.as_deref().and_then(|p| lin(p).ok());
+    let pre = t.pre.as_deref().and_then(|p| lin(p, uni).ok());
     Ok(Engine::Fancy { re, pre })
 }
 
@@ -797,8 +846,8 @@ fn unsupported<T>(m: impl Into<String>) -> Result<T, RxErr> {
 
 /// `"$re"` of a compiled pattern: its modifiers, with `u` when it is held as characters or a
 /// literal above FF makes it so, and a newline after a comment that runs to its end.
-fn qr_text(src: &PStr, flags: Flags, t: &Tr) -> PStr {
-    let chars = (src.utf8 && !src.b.is_empty()) || t.wide;
+fn qr_text(src: &PStr, flags: Flags, wide: bool, run_on: bool) -> PStr {
+    let chars = (src.utf8 && !src.b.is_empty()) || wide;
     let mut b = b"(?^".to_vec();
     for (on, c) in [
         (chars, b'u'),
@@ -817,7 +866,7 @@ fn qr_text(src: &PStr, flags: Flags, t: &Tr) -> PStr {
     } else {
         b.extend_from_slice(&src.b);
     }
-    if t.run_on {
+    if run_on {
         b.push(b'\n');
     }
     b.push(b')');
@@ -4007,7 +4056,7 @@ while (my $l = <STDIN>) {
         let s = PStr::ascii(&format!("b{}", "a".repeat(1 + 3 + 9 + 27)));
         assert_eq!(rx.all(&Hay::new(&s)).unwrap()[0][0], Some((1, 41)));
         // a user's: Perl's from the start
-        let user = Rx::user(&src, Reads::Span, USER_BACKTRACK_LIMIT);
+        let user = Rx::user(&src, Reads::Span);
         assert!(matches!(user, Err(RxErr::Unsupported(_))));
     }
 

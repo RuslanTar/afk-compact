@@ -8,7 +8,7 @@ use super::ctx::Ctx;
 use super::util;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
-use crate::rx::{Flags, Rx, RxErr};
+use crate::rx::{Rx, RxErr};
 
 /// The decoded spec (always an object).
 #[derive(Clone, Debug)]
@@ -50,27 +50,27 @@ impl Spec {
 
     /// spec::re: a string key as a pattern. Not kept: a caller that asks twice keeps the answer.
     pub fn re(&self, key: &str) -> Result<Rx, String> {
-        self.pattern(key)?.map_err(|e| match e {
+        Rx::of_spec(&self.pattern(key)?).map_err(|e| match e {
             RxErr::Compile(_) => format!("spec: {key} does not compile"),
             e => format!("spec: {key}: {}", e.message()),
         })
     }
 
-    fn pattern(&self, key: &str) -> Result<Result<Rx, RxErr>, String> {
-        let src = match self.get(key)? {
-            Val::Null => PStr::ascii(""),
-            v => util::plain(v).ok_or_else(|| format!("spec: {key} is not a string"))?,
-        };
-        Ok(Rx::new(&src, Flags::default()))
+    fn pattern(&self, key: &str) -> Result<PStr, String> {
+        match self.get(key)? {
+            Val::Null => Ok(PStr::ascii("")),
+            v => util::plain(v).ok_or_else(|| format!("spec: {key} is not a string")),
+        }
     }
 
-    /// Whether a string key is a pattern that Perl may take and this helper cannot run on every
-    /// text. That is no damaged spec: what Perl does without a pattern is not its answer.
+    /// Whether a string key is a pattern that Perl may take and this helper does not run, or
+    /// `secret_rules` has one, its deny names included. That is no damaged spec: what Perl does
+    /// without a pattern is not its answer.
     pub fn unsupported(&self, key: &str) -> bool {
-        self.pattern(key).is_ok_and(|p| match p {
-            Ok(re) => !re.runs_on_all(),
-            Err(e) => !matches!(e, RxErr::Compile(_)),
-        })
+        if key == "secret_rules" {
+            return crate::secrets::left_to_perl(&self.doc);
+        }
+        self.pattern(key).is_ok_and(|p| Rx::left_to_perl(&p))
     }
 
     /// spec::secret_rules, with its deny names (`secrets::rules_from_spec`).

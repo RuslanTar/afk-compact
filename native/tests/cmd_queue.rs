@@ -983,7 +983,7 @@ fn the_users_secret_rules_hold_for_a_draft() {
             put(&w.join("home/.claude/settings.json"), json);
         }
     };
-    let plain = "HARD:acme-[0-9]+;WARN:zed[a-z]+;WARN:^[0-9]+$";
+    let plain = "HARD:acme-[0-9]+;WARN:zed[a-z]+;WARN:^[0-9]+\\z";
     let calls = [
         add(open("Is acme-77 it?"))
             .says(QUEUED, 0)
@@ -1488,6 +1488,40 @@ fn a_call_with_a_pattern_only_perl_takes_is_perls() {
         let l = b.run(Side::Native, c);
         assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
         assert!(l.file("calls").is_none() && !b.dir.join("w/h").exists());
+    }
+}
+
+/// A rule of a changed spec that this helper does not run is no rule less: Perl gets the call.
+#[test]
+fn a_spec_rule_only_perl_takes_is_perls() {
+    let mut b = Bench::new("spec-rule");
+    let asks = [add(open("Is PIN it?")).says(QUEUED, 0)];
+    let refused = "NOT QUEUED (secret): pin; keep it in Questions\n";
+    let text = |re: &str| format!(r#"{{"id":"pin","class":"HARD","re":"{re}"}}"#);
+    for (re, handed) in [
+        ("PIN(?#comment)+", true),
+        (r"\\bPIN\\b", true),
+        ("[P]IN", false),
+    ] {
+        spec_with(&b, &text(re));
+        b.hand_over = true;
+        assert_eq!(b.same(&asks, &none)[0].out(), refused, "{re}");
+        b.hand_over = false;
+        b.fresh();
+        let l = b.run(Side::Native, &asks[0]);
+        let want = if handed {
+            "REFUSED: helper-runtime\n"
+        } else {
+            refused
+        };
+        assert_eq!(l.out(), want, "{re}");
+        assert!(l.file("calls").is_none());
+        // a command that scans nothing is no business of the rules
+        let l = b.run(
+            Side::Native,
+            &call(&["notice", "claim", "--id", "a", "--root", "ROOT"]),
+        );
+        assert_eq!(l.out(), "show\n", "{re}");
     }
 }
 
