@@ -308,24 +308,25 @@ fn branches(q: &mut Seq, depth: usize, odd: bool, out: &mut String) {
 
 /// Reads texts (`t`), then patterns (`p`), each tagged with its kind; one line a pattern: `-` when
 /// Perl refuses it, else the hex of its text and its matches in each text, every group's ends in
-/// bytes of the text's buffer.
-const MATCHES: &str = r#"no warnings;
-alarm 600;
+/// bytes of the text's buffer; `slow` when it takes Perl more than 5 s (a child runs them, and the
+/// next child goes on after the one that ended it).
+const MATCHES: &str = r#"no warnings; use POSIX ();
 sub unhex { my $s = pack('H*', substr($_[0], 1)); if ($_[0] =~ /^c/) { utf8::decode($s); utf8::upgrade($s) } return $s }
-my @t;
+my (@t, @p);
 while (my $l = <STDIN>) {
   chomp $l;
   my ($what, $s) = split / /, $l, -1;
   $s = unhex($s);
-  if ($what eq 't') {
-    my @at = (0);
-    my $u = utf8::is_utf8($s);
-    for my $c (split //, $s) { utf8::encode($c) if $u; push @at, $at[-1] + length $c }
-    push @t, [$s, \@at];
-    next;
-  }
+  if ($what ne 't') { push @p, $s; next }
+  my @at = (0);
+  my $u = utf8::is_utf8($s);
+  for my $c (split //, $s) { utf8::encode($c) if $u; push @at, $at[-1] + length $c }
+  push @t, [$s, \@at];
+}
+sub line {
+  my ($s) = @_;
   my $re = eval { qr/$s/ };
-  if (!defined $re) { print "-\n"; next }
+  return '-' if !defined $re;
   my $q = "$re"; utf8::encode($q) if utf8::is_utf8($q);
   my @out = unpack('H*', $q);
   for my $x (@t) {
@@ -340,7 +341,21 @@ while (my $l = <STDIN>) {
     } or @m = ('died');
     push @out, join '/', @m;
   }
-  print join(' ', @out), "\n";
+  return join ' ', @out;
+}
+my $k = 0;
+while ($k < @p) {
+  pipe(my $r, my $w) or die;
+  my $pid = fork() // die;
+  if (!$pid) {
+    close $r;
+    for my $i ($k .. $#p) { alarm 5; my $l = line($p[$i]); alarm 0; syswrite $w, "$l\n" }
+    POSIX::_exit(0);
+  }
+  close $w;
+  while (my $l = <$r>) { print $l; $k++ }
+  waitpid $pid, 0;
+  if ($k < @p) { print "slow\n"; $k++ }
 }"#;
 
 fn tagged(p: &PStr) -> String {
@@ -374,7 +389,7 @@ fn spans_only(line: &str) -> String {
     line.split(' ').map(word).collect::<Vec<_>>().join(" ")
 }
 
-/// Native, native with its groups, native and matched, Perl's, refused, stopped.
+/// Native, native with its groups, native and matched, Perl's, refused, stopped on either side.
 type Counts = [usize; 6];
 
 /// A share of the patterns against Perl's lines.
@@ -392,6 +407,11 @@ fn compare(patterns: &[PStr], perl: &[&str], texts: &[PStr]) -> (Counts, Vec<Str
             }
             Err(_) => {
                 n[3] += 1;
+                continue;
+            }
+            // Perl stops it at its limit
+            Ok(_) if *want == "slow" => {
+                n[5] += 1;
                 continue;
             }
             Ok(rx) => rx,
@@ -511,7 +531,7 @@ fn patterns_made_from_the_list_match_as_in_perl_or_go_there() {
     assert!(bad.is_empty(), "{} of {n:?} differ:\n{shown}", bad.len());
     eprintln!("native, with groups, matched, to Perl, refused, stopped: {n:?}");
     assert!(n[0] > 500 && n[1] > 300 && n[2] > 300, "{n:?}");
-    assert!(n[3] > 500 && n[4] > 20 && n[5] < 5, "{n:?}");
+    assert!(n[3] > 500 && n[4] > 20 && n[5] < 20, "{n:?}");
 }
 
 // ------------------------------------------------------------------ every code point
