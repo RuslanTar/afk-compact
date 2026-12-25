@@ -319,12 +319,14 @@ fn a_lookup_that_fails_is_no_end() {
     assert_eq!(ps_state(false, b"", b""), State::Gone);
     let zombie = b"Z     4242 Tue Oct 20 14:05:12 2026 <defunct>\n";
     assert_eq!(ps_state(true, zombie, b""), State::Gone);
-    for (ok, out, err) in [
-        (false, &b""[..], &b"ps: fork: Resource temporarily unavailable\n"[..]),
+    let failed = b"ps: fork: Resource temporarily unavailable\n";
+    let odd: [(bool, &[u8], &[u8]); 4] = [
+        (false, b"", failed),
         (true, b"", b""),
         (true, b"Ss 4242 Tue\n", b""),
         (false, line, b""),
-    ] {
+    ];
+    for (ok, out, err) in odd {
         assert_eq!(ps_state(ok, out, err), State::Unknown, "{ok} {out:?}");
     }
     // the answers in turn, the last one from then on

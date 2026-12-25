@@ -1196,9 +1196,8 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     let t = Tmp::new(&format!("sig-{side:?}-{sig}-{ignore_int}-{closed}"));
     let pidf = t.path("pid");
     let close = if closed { "exec >&-; " } else { "" };
-    let script = format!(
-        r#"echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {close}exec perl -e 'sleep 30' "$1""#
-    );
+    let script =
+        format!(r#"echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {close}exec perl -e 'sleep 30' "$1""#);
     let input = line(
         "wait",
         &format!(

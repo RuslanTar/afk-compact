@@ -3162,7 +3162,10 @@ fn the_helper_says_who_answers() {
         run("status", "exit=5", "1"),
         (5, String::new(), text("native\n"))
     );
-    assert_eq!(run("nosuch", "", "1"), (64, String::new(), text("native\n")));
+    assert_eq!(
+        run("nosuch", "", "1"),
+        (64, String::new(), text("native\n"))
+    );
     let handed = format!("note={}.launcher out=unset\n", out.display());
     assert_eq!(
         run("status", "perl", "1"),
