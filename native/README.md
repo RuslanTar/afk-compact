@@ -360,9 +360,11 @@ For the commands built on these functions:
   HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
   characters, as Perl keeps them: a text scanned as bytes and then as characters is scanned once.
 - **A damaged spec's secret rules** (`secrets::rules_from_spec`): a rule holds whatever its `id` is, and
-  the id is written as it came. Two differences from Perl: a HARD rule with no `id` (or null) holds too,
-  named `no-id`, where Perl leaves it out and lets the text pass; where an id that is a list or an object
-  is printed as text it is `ARRAY(0x0)` or `HASH(0x0)`, where Perl prints an address.
+  the id is written as it came. One difference from Perl: a HARD rule with no `id` (or null) holds too,
+  named `no-id`, where Perl leaves it out and lets the text pass. As text, an id that is a list or an
+  object is an address in Perl, whose length can decide whether a draft fits: a `queue-add` with such a
+  rule in the spec is a call that belongs to Perl, and with no perl it is refused, never sent
+  (`secrets::has_nameless_rule`). `log` writes the id itself, so it needs no Perl.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
@@ -448,6 +450,12 @@ Accepted differences: a ledger row whose id is a list or an object prints `ARRAY
 where Perl prints an address; a letter that got a lower case after Unicode 13 gives another client id
 than Perl 5.34's `lc`; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
 copied. A panic of the native helper still exits 70, where Perl's eval would say `NOT QUEUED (error)`.
+`notice claim` makes its marker with the lock module's claim: a marker whose close fails (a full disk, a
+network file system) is not left behind, and the answer is `REFUSED: marker-unwritable`, exit 3. Perl has
+the marker by then, answers `seen`, and the notice is never shown. A number of a draft that is whole and
+from 2^53 to 2^62 but written with a point (`"blocks":10000000000000000.0`) is sent as a string (`"1e+16"`);
+Perl 5.34 and 5.36 send the first such number of a process as a number and later ones as strings, 5.40
+sends numbers alone (`jsonc::nv_output`, which every command's JSON goes through).
 On Windows queue_cmd follows W-PROC-4 (`proc::run::configured`), not `-f` and `-x`; not run there yet.
 
 ## `log` and `usage` (R1)
@@ -480,13 +488,15 @@ Accepted differences:
 - Perl's own warnings are not on stderr: `isn't numeric` and `uninitialized` on damaged files and rows, and
   `Deep recursion on subroutine "jsonc::_value"` on a valid row or file nested past 100 levels. The tests
   name each warning they leave out (`World::warns`); any other line of stderr is compared.
-- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as 0, where Perl's C
-  library may read 5. A live record with such a pid is refused.
+- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as Perl's C library
+  reads it, but for a hexadecimal one (`--0x10`): 0 here, 16 there.
 - On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
   path is never confirmed and such a job asks before a relaunch.
 - A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
-  system this helper is built for; a Perl on another C library may differ. 29 February of year 0 is
-  1 March in Perl (its strftime's own calendar), and stays 29 February here.
+  system this helper is built for; a Perl on another C library may differ. Perl's strftime has a calendar
+  of its own before March of year 0: it writes January and February of that year two or three days late
+  (1 January as the 3rd, 29 February as 1 March) and most days before it as no date at all
+  (`0000--1-02`). Here they are the C library's days.
 
 ## Decisions taken in the skeleton (R0b step 1)
 

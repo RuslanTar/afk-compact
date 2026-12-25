@@ -10,6 +10,7 @@ use super::ctx::Ctx;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::timefmt;
+use std::cmp::Ordering;
 use std::collections::HashSet;
 
 /// $FRESH_S: how long an entry with no reset time counts after it was last read or seen.
@@ -34,6 +35,34 @@ pub struct Entry {
     statusline: bool,
     sid8: Val,
     seen: Option<Num>,
+}
+
+/// Two resets by their exact values: whole numbers stay whole, as in Perl (`whole`: a float here
+/// is past every one of them).
+fn by_reset(a: Num, b: Num) -> Ordering {
+    match (exact(a), exact(b)) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => float(a).total_cmp(&float(b)),
+    }
+}
+
+fn exact(n: Num) -> Option<i128> {
+    match n {
+        Num::Iv(i) => Some(i.into()),
+        Num::Uv(u) => Some(u.into()),
+        Num::Nv(_) => None,
+    }
+}
+
+/// Whether a reset is of a later window than the one whose earliest reset is `first`. Two that
+/// never come (Inf - Inf is no number) are of one window, as Perl's `>` is false there.
+fn far(reset: Num, first: Num) -> bool {
+    match (exact(reset), exact(first)) {
+        (Some(r), Some(f)) => r - f > SAME_RESET_S as i128,
+        _ => float(reset) - float(first) > SAME_RESET_S,
+    }
 }
 
 fn text(v: &Val) -> Vec<u8> {
@@ -112,36 +141,68 @@ fn file(ctx: &Ctx) -> Option<Vec<u8>> {
     Some(util::join(&[&cachestate::base(ctx)?, b"/usage.v1.json"]))
 }
 
+/// usagerec::_num.
+fn num(v: Option<&Val>) -> Option<Num> {
+    decimal(v?, true)
+}
+
+/// An entry's `at`: a time after 0.
+fn read_at(v: Option<&Val>) -> Option<f64> {
+    num(v).map(float).filter(|a| *a > 0.0)
+}
+
 /// usagerec::_entry: a clean entry; None when a field is out of form. A reset further ahead of
 /// `now` than the window is long reads as none.
 fn entry(e: &Val, now: f64) -> Option<Entry> {
     if !util::is_hash(e) {
         return None;
     }
+    clean(|k| e.get(k), read_at(e.get("at")), now)
+}
+
+/// The session's own readings (cmd/usage.pl), their one time and session read once and shared: an
+/// input within its size limit can name many windows and a long `at`.
+pub fn own(windows: &[Val], at: Option<&Val>, sid8: &Val, now: f64) -> Vec<Entry> {
+    let at = read_at(at);
+    let src = jsonc::s("plugin");
+    let one = |w: &Val| {
+        let field = |k: &str| match k {
+            "src" => Some(&src),
+            "sid8" => Some(sid8),
+            "seen" => None,
+            k => w.get(k),
+        };
+        clean(field, at, now)
+    };
+    let windows = windows.iter().filter(|w| util::is_hash(w));
+    windows.filter_map(one).collect()
+}
+
+/// `entry` of the fields `get` gives, but for `at`.
+fn clean<'a>(get: impl Fn(&str) -> Option<&'a Val>, at: Option<f64>, now: f64) -> Option<Entry> {
+    let read = at?;
     let word = |key: &str, max: usize, ok: &dyn Fn(u8) -> bool| {
-        let v = e.get(key)?;
+        let v = get(key)?;
         let b = util::plain(v)?.b;
         ((1..=max).contains(&b.len()) && b.iter().all(|&c| ok(c))).then(|| v.clone())
     };
     let small = |c: u8| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_';
     let id = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-');
     let kind = word("kind", 40, &small)?;
-    let statusline = match util::plain_at(e, "src")?.b.as_slice() {
+    let statusline = match util::plain(get("src")?)?.b.as_slice() {
         b"plugin" => false,
         b"statusline" => true,
         _ => return None,
     };
     let sid8 = word("sid8", 8, &id)?;
-    let num = |key: &str| e.get(key).and_then(|v| decimal(v, true));
-    let pct = num("pct").filter(|p| (0.0..=1000.0).contains(&float(*p)))?;
-    let read = num("at").filter(|a| float(*a) > 0.0).map(float)?;
+    let pct = num(get("pct")).filter(|p| (0.0..=1000.0).contains(&float(*p)))?;
     let name = text(&kind);
     let ahead = AHEAD_S.iter().find(|(k, _)| k.as_bytes() == name);
-    let resets_at = num("resets_at")
+    let resets_at = num(get("resets_at"))
         .filter(|r| ahead.is_none_or(|(_, a)| float(*r) - now <= a + AHEAD_SLACK_S))
         .filter(|r| float(*r) > 0.0)
         .map(whole);
-    let seen = num("seen").map(float).filter(|s| *s > read).map(ms);
+    let seen = num(get("seen")).map(float).filter(|s| *s > read).map(ms);
     Some(Entry {
         kind,
         pct,
@@ -153,6 +214,11 @@ fn entry(e: &Val, now: f64) -> Option<Entry> {
     })
 }
 
+/// The entries of a list that are in form.
+pub fn entries(l: &[Val], now: f64) -> Vec<Entry> {
+    l.iter().filter_map(|e| entry(e, now)).collect()
+}
+
 /// usagerec::read_all: the entries as kept; none for a record that is missing, unreadable, too large
 /// or another schema's.
 pub fn read_all(ctx: &Ctx, now: f64) -> Vec<Entry> {
@@ -160,9 +226,7 @@ pub fn read_all(ctx: &Ctx, now: f64) -> Vec<Entry> {
         return Vec::new();
     };
     match j.get("readings") {
-        Some(Val::Arr(l)) if says(&j, "schema", &schema(ctx)) => {
-            l.iter().filter_map(|e| entry(e, now)).collect()
-        }
+        Some(Val::Arr(l)) if says(&j, "schema", &schema(ctx)) => entries(l, now),
         _ => Vec::new(),
     }
 }
@@ -206,30 +270,29 @@ fn latest<'a>(now: f64, es: &[&'a Entry]) -> Option<&'a Entry> {
 /// usagerec::_deciding: per window the session and kind whose reading is the latest at `now`.
 fn deciding(all: &[Entry], now: f64) -> HashSet<(Vec<u8>, Vec<u8>)> {
     let dated = dated(all);
-    let mut es: Vec<(Vec<u8>, f64, &Entry)> = dated
+    let mut es: Vec<(Vec<u8>, Num, &Entry)> = dated
         .iter()
-        .filter_map(|e| Some((text(&e.kind), e.resets()?, e)))
+        .filter_map(|e| Some((text(&e.kind), e.resets_at?, e)))
         .collect();
-    es.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    // a window: one kind, no reset further from its earliest. Two that never come (Inf - Inf is no
-    // number) are of one window, as Perl's `>` is false there.
-    let far = |reset: f64, first: f64| reset - first > SAME_RESET_S;
-    let mut windows: Vec<Vec<&(Vec<u8>, f64, &Entry)>> = Vec::new();
+    es.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| by_reset(a.1, b.1)));
+    // a window: one kind, no reset far from its earliest
+    let mut windows: Vec<Vec<&(Vec<u8>, Num, &Entry)>> = Vec::new();
     for e in &es {
         match windows.last_mut() {
             Some(w) if w[0].0 == e.0 && !far(e.1, w[0].1) => w.push(e),
             _ => windows.push(vec![e]),
         }
     }
-    let of = |w: &Vec<&(Vec<u8>, f64, &Entry)>| {
+    let of = |w: &Vec<&(Vec<u8>, Num, &Entry)>| {
         let own: Vec<&Entry> = w.iter().map(|e| e.2).collect();
         latest(now, &own).map(Entry::window)
     };
     windows.iter().filter_map(of).collect()
 }
 
-/// usagerec::note: the entries kept after the merge, written when anything changed.
-pub fn note(ctx: &Ctx, new: &[Val], now: f64) -> Vec<Entry> {
+/// usagerec::note: the entries kept after the merge, written when anything changed; also with no
+/// new one, as those that no longer count go.
+pub fn note(ctx: &Ctx, new: Vec<Entry>, now: f64) -> Vec<Entry> {
     let all = read_all(ctx, now);
     let count = all.len();
     let mut at: Vec<(Vec<u8>, Entry)> = Vec::new();
@@ -244,7 +307,7 @@ pub fn note(ctx: &Ctx, new: &[Val], now: f64) -> Vec<Entry> {
         put(&mut at, e);
     }
     let mut changed = false;
-    for e in new.iter().filter_map(|e| entry(e, now)) {
+    for e in new {
         if e.at() > now + 300.0 {
             continue;
         }
@@ -253,11 +316,9 @@ pub fn note(ctx: &Ctx, new: &[Val], now: f64) -> Vec<Entry> {
         if old.as_ref().is_some_and(|o| o.last() >= e.at()) {
             continue;
         }
-        let same = |o: &Entry| {
-            e.statusline
-                && o.pct() == e.pct()
-                && o.resets().unwrap_or(0.0) == e.resets().unwrap_or(0.0)
-        };
+        let reset = |e: &Entry| e.resets_at.unwrap_or(Num::Iv(0));
+        let same =
+            |o: &Entry| e.statusline && o.pct() == e.pct() && by_reset(reset(o), reset(&e)).is_eq();
         match old {
             Some(o) if same(&o) => {
                 if e.at() - o.last() < SAME_S {
