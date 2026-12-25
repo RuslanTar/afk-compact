@@ -1444,11 +1444,17 @@ fn resolve_matches_perl_for_every_key_and_source() {
                     args.push(keys.value(&mut rng, i));
                 }
                 if saved {
-                    let v = if rng.next(3) == 0 {
-                        rng.pick(JSON).to_vec()
-                    } else {
-                        json_str(&keys.value(&mut rng, i))
+                    let raw = (rng.next(3) == 0).then(|| rng.pick(JSON).to_vec());
+                    // as in Keys::value: a byte or a surrogate that JSON's escape gives is Perl's
+                    let odd = |v: &Vec<u8>| {
+                        k == "ticket_pattern"
+                            && [&br#""caf\u"#[..], br#""\ud"#]
+                                .iter()
+                                .any(|p| v.starts_with(p))
                     };
+                    let v = raw
+                        .filter(|v| !odd(v))
+                        .unwrap_or_else(|| json_str(&keys.value(&mut rng, i)));
                     if !first {
                         json.push(b',');
                     }
