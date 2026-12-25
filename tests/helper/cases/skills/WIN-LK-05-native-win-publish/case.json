@@ -75,8 +75,10 @@
      "^LINT "
     ],
     "stdout_has": [
-     "^Wrote handoff to: ",
-     "^ADVISORY pin-locked \\S+/\\.sessions/$SID\\.json \\(the lock \\S+/\\.sessions/$SID\\.json\\.lock is held by a native Windows helper, Windows pid 4242: .*delete that file; this handoff is saved, do not publish it again: the session's next handoff writes the record\\)$"
+     "^Wrote handoff to: "
+    ],
+    "stdout_contains": [
+     "\nADVISORY pin-locked $ROOT/.sessions/$SID.json (the lock $ROOT/.sessions/$SID.json.lock is held by a native Windows helper, Windows pid 4242: if Task Manager shows no helper of this plugin under that pid, delete that file; this handoff is saved, do not publish it again: the session's next handoff writes the record)\n"
     ],
     "files": [
      {

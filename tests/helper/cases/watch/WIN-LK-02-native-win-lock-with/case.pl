@@ -20,7 +20,7 @@ my $try = sub {
     open(my $r, '<:raw', $p) or die "$p: $!";
     local $/;
     my $after = <$r> // '';
-    $got{$name} = { ran => $ran, err => $err, waited => $ms > 300 ? 1 : 0, kept => $after eq $text ? 1 : 0 };
+    $got{$name} = { ran => $ran, err => $err, waited => $ms >= 300 ? 1 : 0, kept => $after eq $text ? 1 : 0 };
 };
 +{
     steps => [

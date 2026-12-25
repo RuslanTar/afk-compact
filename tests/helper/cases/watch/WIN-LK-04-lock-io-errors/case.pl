@@ -5,6 +5,7 @@
 #   write, part: a full disk (ENOSPC), at once or after 12 bytes of our record: the call releases
 #     the lock and dies, and the caller's code does not run without a record to protect it. What it
 #     leaves does not block a later call, also when the file could not be emptied again.
+#   native: the write fails, and a native Windows helper's record is in the file by then: it stays.
 #   short: each write takes 7 bytes only: the whole record is written before the code runs.
 # Control (none): the same record, readable, is taken over (its pid has ended).
 use File::Temp ();
@@ -15,6 +16,7 @@ use strict;
 use warnings;
 use Errno ();
 our ($INO, $MODE, $DONE) = (0, '', 0);
+our ($PATH, $NATIVE) = ($ARGV[1], qq({"impl":"native-win","pid":4242}\n));
 sub on { my ($fh, @m) = @_; return 0 unless $INO && grep { $_ eq $MODE } @m; my @s = stat $fh; return @s && $s[1] == $INO }
 BEGIN {
     no strict 'refs';
@@ -31,6 +33,13 @@ BEGIN {
         my ($fh, $buf, $len, $off) = @_;
         $off //= 0;
         $len //= length($buf) - $off;
+        if (main::on($fh, 'native')) {
+            open(my $o, '>>', $main::PATH) or die "$main::PATH: $!";
+            CORE::syswrite($o, $main::NATIVE);
+            close $o;
+            $! = Errno::ENOSPC();
+            return undef;
+        }
         if (main::on($fh, 'write') || (main::on($fh, 'part') && $main::DONE)) { $! = Errno::ENOSPC(); return undef }
         $len = 12 if main::on($fh, 'part') && $len > 12;
         $len = 7 if main::on($fh, 'short') && $len > 7;
@@ -60,6 +69,7 @@ print $try->();
 ($INO, $MODE) = (0, '');
 my $left = $slurp->();
 print $mode eq 'read' ? ' kept=' . ($left eq $first ? 1 : 0) : ' left=' . length $left;
+print ' native=' . ($left eq $NATIVE ? 1 : 0) if $mode eq 'native';
 print " whole=$whole" if $mode =~ /short|none/;
 if ($mode =~ /write|part/) {
     print ' later: ', $try->();
@@ -77,7 +87,7 @@ PERL
               open(my $w, '>', "$dir/child.pl") or die "child.pl: $!";
               print {$w} $code;
               close $w;
-              for my $mode (qw(none read write part short)) {
+              for my $mode (qw(none read write part native short)) {
                   open(my $p, '-|', $^X, "$dir/child.pl", "$T::REPO/plugin/helper/lib", "$dir/$mode.lock", $mode) or die "perl: $!";
                   local $/;
                   $got{$mode} = <$p> // '';
@@ -91,6 +101,7 @@ PERL
         for my $m (qw(write part)) {
             $E->is($got{$m}, "err=lock write PATH ran=0 left=0 later: err= ran=1 cut: err= ran=1\n", "$m: the code is not run, and a later call gets the lock");
         }
+        $E->is($got{native}, "err=lock write PATH ran=0 left=33 native=1\n", "native: another writer's record is not emptied");
         $E->is($got{short}, "err= ran=1 left=0 whole=1\n", 'short writes: the whole record is written first');
         $E->is($got{none}, "err= ran=1 left=0 whole=1\n", 'control: the same record, readable, is taken over');
     },

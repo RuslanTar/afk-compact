@@ -2,9 +2,11 @@
 # lock is first read: it appears while a stale record is judged (written into the file, or a new
 # file renamed over it), or while the caller's code runs. It is never overwritten or cleared, and
 # before the caller's code it makes the call give up. After the code only our own exact record is
-# cleared: another writer's half-written one that starts as ours does stays.
+# cleared: another writer's half-written one that starts as ours does stays, and so does a native
+# one in the file that the call holds open when a new file has taken over the name.
 # A record cut short is a native one by its impl field, never by the text native-win in another
-# field, or when its keys, their order or its spaces show that this helper cannot have written it;
+# field, or when its keys, their order, its spaces or a pid in quotes show that this helper cannot
+# have written it; an impl that only starts with native-win counts, whole records too;
 # any other one is taken over, so that a crash of this helper never blocks a lock for good.
 # Controls: our own record is cleared after the code, also when it dies, and a stale record with no
 # such change is taken over.
@@ -16,6 +18,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
 my @HELD = (
     '{"impl":"native-win","pid":42', '{"impl":"native-wi', '{"impl":"', '{"impl"', '{"impl":', '{"impl":"native\u002dwin","pid":9', '{"impl":"native\u00',
     '{"actor":"main","host":"h","impl":"native-win","pi', '{"actor":"main","host":"h","im', '{"sid":"n","pid":42', '{ "actor":"main"', '{"actor":"main","pid":4',
+    '{"actor":"main","host":"h","pid":"4242",', '{"actor":"main","host":"h","pid":"42', '{"impl":"native-win2","pid":9', '{"impl":"native-win2","pid":999999999}',
 );
 my @TAKEN = (
     '{', '{"', '{"act', '{"actor":"main","host":"native-win-dev","pid":9', '{"actor":"native-win","ho', '{"actor":"main","host":"h",', '{"actor":"main","host":"h","p',
@@ -49,7 +52,9 @@ my @TAKEN = (
               $try->('judged-write', $dead, $by_write);
               $try->('judged-rename', $dead, $by_rename);
               $try->('running-write', '', undef, $by_write);
-              $try->('running-rename', '', undef, $by_rename);
+              my $old;    # the file the call holds open, a native record in it, before the rename
+              $try->('running-rename', '', undef, sub { $by_write->($_[0]); open($old, '<:raw', $_[0]) or die "open: $!"; $by_rename->($_[0]) });
+              $got{'running-rename'}{old} = do { local $/; (<$old> // '') eq $native ? 1 : 0 };
               my $part = qq({"actor":"main","host":"$h","pid":);
               $try->('running-part', '', undef, sub { $put->($_[0], $part) });
               $got{'running-part'}{after} = 'part' if $got{'running-part'}{after} eq $part;
@@ -69,9 +74,10 @@ my @TAKEN = (
         for my $n (qw(running-write running-rename)) {
             $E->is(join(',', @{ $got{$n} }{qw(err ran held after)}), ',1,1,native', "$n: the native record is not cleared");
         }
+        $E->is($got{'running-rename'}{old}, 1, 'running-rename: nor is the one in the file that lost the name');
         $E->is(join(',', @{ $got{'running-part'} }{qw(err ran held after)}), ',1,1,part', 'a half-written record that starts as ours is not cleared');
         for my $i (0 .. $#HELD) {
-            $E->is(join(',', @{ $got{"held-$i"} }{qw(ran after)}), "0,$HELD[$i]", "cut short, kept: $HELD[$i]");
+            $E->is(join(',', @{ $got{"held-$i"} }{qw(err ran after)}), "lock-timeout\n,0,$HELD[$i]", "kept, gives up: $HELD[$i]");
         }
         for my $i (0 .. $#TAKEN) {
             (my $t = $TAKEN[$i]) =~ s/\0/\\0/g;

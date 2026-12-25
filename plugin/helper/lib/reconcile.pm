@@ -303,7 +303,8 @@ sub _match {
 # ---------------------------------------------------------------- run
 # run(transcript => P, cwd => C, budget_ms => 2000, cutoff => epoch, final => 0|1)
 #   -> {late, unresolved, precompute_not_reused, order_anomaly, undelivered, saved, kept, dropped,
-#       waits, busy (the lock was held: nothing ran)}
+#       waits, busy (the lock was not taken: nothing ran), lock_error (its record could not be
+#       written, as on a full disk; busy is set too)}
 # final (final mode: SessionEnd, and the cross-session finish): P3 first, then
 # every stash still unproven once the transcripts are read to their end is saved as
 # unattributed at once (the SETTLE_S wait is waived); a stash whose transcripts were not
@@ -319,7 +320,9 @@ sub run {
     # 0.1.4: `busy` when another reconciler held the lock (a `reconcile` call, another session's
     # cross-session finish): this run read nothing, so its `waits` say nothing about the stashes
     # still in pending/ (the watcher holds their A-01 while the holder works on them)
-    $n->{busy} = 1 if !$out && ($@ // '') =~ /lock-timeout/;
+    my $err = $out ? '' : $@ // '';
+    $n->{busy} = 1 if $err =~ /lock-timeout|\Alock write /;
+    $n->{lock_error} = $err if $err =~ /\Alock write /;
     return $out // $n;
 }
 

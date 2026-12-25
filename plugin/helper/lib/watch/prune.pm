@@ -8,10 +8,12 @@ package watch::prune;
 # any newer file is kept whole, and so is a session with a stash under
 # `<sid>/pending/`, which the plugin never deletes). Global files (heal/, fingerprints/,
 # version.json, evidence-index.tsv, anything else) are never touched. A
-# symlink or a non-regular file anywhere in a session's set keeps the set.
+# symlink or a non-regular file anywhere in a session's set keeps the set, and so
+# does a lock file (`*.lock`) that is held, or was used since the cut.
 use strict;
 use warnings;
 use utf8;
+use Fcntl qw(LOCK_EX LOCK_NB);
 
 my $UUID = qr/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
 
@@ -37,6 +39,21 @@ sub _walk {
     }
     push @dirs, $path;
     return (1, $newest, \@files, \@dirs, $bytes);
+}
+
+# _hold(cut, lock files) -> their open handles, each with its flock, or undef when one is held (by
+# flock, or by its record: lib/lock.pm) or was written since the cut. A caller of lock::with that
+# waits for one then finds its name gone, and starts again on a new file.
+sub _hold {
+    my ($cut, @locks) = @_;
+    my @h;
+    for my $f (@locks) {
+        open(my $fh, '+<', $f) or return undef;
+        return undef if !flock($fh, LOCK_EX | LOCK_NB) && ($!{EWOULDBLOCK} || $!{EAGAIN});
+        return undef if (stat $fh)[9] >= $cut || lock::state($f) eq 'held';
+        push @h, $fh;
+    }
+    return \@h;
 }
 
 sub prune {
@@ -70,9 +87,11 @@ sub prune {
         # summary, or one kept after a copy mismatch) is never deleted by the plugin, so a set
         # holding one is kept whole.
         $ok = 0 if $ok && grep { m{\A\Q$watch\E/[^/]+/pending/} } @files;
-        if (!$ok || $newest >= $cut) { $res{kept}++; next }
+        my @locks = grep { /\.lock\z/ } @files;
+        my $hold = $ok && $newest < $cut ? _hold($cut, @locks) : undef;    # until this set is gone
+        if (!$hold) { $res{kept}++; next }
         my $removed = 0;
-        for my $f (@files) {
+        for my $f ((grep { !/\.lock\z/ } @files), @locks) {
             next unless index($f, "$watch/") == 0;
             if (unlink $f) { $removed++; $res{files}++ }
         }

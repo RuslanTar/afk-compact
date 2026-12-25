@@ -8,8 +8,9 @@ package lock;
 #   start time this call cannot read is no difference (identity::alive_own): that
 #   holder counts as live. A holder's pid is its own $$, an MSYS pid under MSYS and Cygwin perl,
 #   so its record is judged by MSYS rules only, never as a Windows pid.
-#   A record with impl `native-win` is the native Windows helper's: its pid is a Windows pid,
-#   which this perl cannot check, so it is never broken, whatever its pid and start time say.
+#   A record whose impl starts with `native-win` is the native Windows helper's: its pid is a
+#   Windows pid, which this perl cannot check, so it is never broken, whatever its pid and start
+#   time say.
 #   Nor is one of another host (its pid cannot be checked here), also when that is this computer's
 #   old name: blocker() tells the user what to do. A lock file that cannot be read, or opened for
 #   writing, counts as held.
@@ -20,13 +21,15 @@ package lock;
 #   - a record that does not decode is taken over, unless it can only be a native one cut short
 #     (_cut_native). The cut-short forms that stay ambiguous, and are taken over so that a crash of
 #     this helper never blocks a lock for good: an empty file, `{`, and a native record that starts
-#     as ours does (no spaces, the keys actor, host, pid, pid_lstart, sid, ts in that order) and
-#     ends before its `impl` key, or before the first key that ours does not have there;
+#     as ours does (no spaces, the keys actor, host, pid, pid_lstart, sid, ts in that order, the
+#     pid a number) and ends before its `impl` key, or before the first key that ours does not
+#     have there;
 #   - judging a record takes time (a `ps` call), so it is read again right before our own is
 #     written; when it changed, or the lock's name no longer leads to the open file, all is
 #     judged again;
-#   - fn runs only once our whole record is written, and after it the record is cleared only if the
-#     lock still holds exactly that.
+#   - fn runs only once our whole record is written and the lock's name still leads to the file that
+#     holds it (watch/prune.pm, which removes lock files, takes their flock first), and after it
+#     the record is cleared only if the lock still holds exactly that.
 # Still open, as no call here can compare and write in one step: a native record that appears
 # between that last read and the write after it (taking or clearing) is overwritten.
 # owner = {sid, actor}; pid and start time are this helper process's, host from uname.
@@ -58,7 +61,8 @@ sub _text {
 
 # _cut_native(bytes that do not decode) -> 1 when they are a native Windows helper's record cut
 # short, by its `impl` field, or an object cut short that this file cannot have written (@OURS: the
-# keys in the order the encoder writes them, no spaces) and whose impl is not there to read
+# keys in the order the encoder writes them, no spaces, the pid a number) and whose impl is not
+# there to read
 our @OURS = qw(actor host pid pid_lstart sid ts);
 sub _cut_native {
     my ($raw) = @_;
@@ -81,7 +85,8 @@ sub _cut_native {
         return $impl || !$ours if $raw =~ /\G\z/gc;
         if ($raw =~ /\G$str/gc) {
             my ($v, $all) = (_text($1), $2 eq '"');
-            return $all ? $v eq 'native-win' : index('native-win', $v) == 0 if $impl;
+            return $v =~ /\Anative-win/ || (!$all && index('native-win', $v) == 0) if $impl;
+            $ours = 0 if $key eq 'pid';
             return !$ours unless $all;
         }
         elsif ($impl) { return 0 }
@@ -93,16 +98,34 @@ sub _cut_native {
     }
 }
 
+# _fields(bytes that do not decode) -> the fields in front of the cut that are whole: a string with
+# its closing quote, a number with the comma after it
+sub _fields {
+    my ($raw) = @_;
+    my $str = qr/"((?:[^"\\]++|\\.)*+)"/s;
+    my %f;
+    $raw =~ /\G\s*\{/gc or return \%f;
+    while ($raw =~ /\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,)/gc) {
+        my ($k, $s, $n) = ($1, $2, $3);
+        $f{ _text($k) } = defined $s ? _text($s) : $n eq 'null' ? undef : $n;
+    }
+    return \%f;
+}
+
 # _parse(bytes) -> the record, or undef when there is none (a free lock): {rec => \%record},
 # {unreadable => 1}: the bytes could not be read, {corrupt => 1}: they are no record. native is
-# set for a native Windows helper's record, also for one cut short (_cut_native).
+# set for a native Windows helper's record, also for one cut short (_cut_native), whose rec then
+# holds the fields that are whole.
 sub _parse {
     my ($raw) = @_;
     return { rec => {}, unreadable => 1 } unless defined $raw;
     return undef unless $raw =~ /\S/;
     my $j = eval { jsonc::decode($raw) };
-    return { rec => {}, corrupt => 1, native => _cut_native($raw) ? 1 : 0 } unless ref $j eq 'HASH';
-    return { rec => $j, native => ($j->{impl} // '') eq 'native-win' ? 1 : 0 };
+    if (ref $j ne 'HASH') {
+        my $native = _cut_native($raw) ? 1 : 0;
+        return { rec => $native ? _fields($raw) : {}, corrupt => 1, native => $native };
+    }
+    return { rec => $j, native => ($j->{impl} // '') =~ /\Anative-win/ ? 1 : 0 };
 }
 
 # _judge(parsed record, my host) -> free | held | stale, and why it is stale
@@ -151,14 +174,15 @@ sub blocker {
         if $p->{unreadable};
     my ($pid, $host, $here) = (@{ $p->{rec} }{qw(pid host)}, identity::host());
     $pid = undef unless defined $pid && $pid =~ /\A[0-9]{1,10}\z/;
-    if ($p->{native}) {
+    # (another computer's record first: a pid of its says nothing about this one's processes)
+    if ($p->{native} && (!defined $host || $host eq $here)) {
         return "the lock $path was left by a native Windows helper and names no pid: close every session that uses this plugin, then delete that file"
             unless defined $pid;
         return "the lock $path is held by a native Windows helper, Windows pid $pid: if Task Manager shows no helper of this plugin under that pid, delete that file";
     }
-    return undef if $p->{corrupt} || !defined $host || $host eq $here;
+    return undef if !defined $host || $host eq $here;
     ($host, $here) = map { /\A[A-Za-z0-9._-]{1,255}\z/ ? $_ : 'a name with other characters' } $host, $here;
-    return "the lock $path was taken on a computer named $host, by " . (defined $pid ? "pid $pid" : 'an unknown pid')
+    return "the lock $path was taken on a computer named $host, by " . (defined $pid ? ($p->{native} ? 'Windows ' : '') . "pid $pid" : 'an unknown pid')
          . "; this one is named $here: if $host is an old name of this computer and no helper runs under that pid, or no session on $host uses this folder, delete that file";
 }
 
@@ -176,6 +200,13 @@ sub _write_record {
     return 1;
 }
 
+# _clear(fh, bytes) -> empty the file when it holds exactly these bytes: our own record
+sub _clear {
+    my ($fh, $line) = @_;
+    my $left = _raw($fh);
+    _write_record($fh, '') if defined $left && $left eq $line;
+}
+
 # _named(fh, path) -> 1 while the lock's name leads to the open file; 0 when it is gone or leads to
 # another one (a rename, a prune): open it again; undef when that cannot be told. Without usable
 # file identities (a native Windows perl, as in skills/prune.pm) only a missing name shows.
@@ -189,17 +220,26 @@ sub _named {
     return $p[0] == $f[0] && $p[1] == $f[1] ? 1 : 0;
 }
 
-# _take(path, t0, wait) -> (fh, 1 when flock holds it): dies "lock-timeout" while another has it
+# _pause(t0, wait, ms) -> 0 when the wait is over, else 1 after a sleep of ms, or of what is left
+# of the wait: with a wait of 0 there is no second try
+sub _pause {
+    my ($t0, $wait, $ms) = @_;
+    my $left = $wait - (util::clock_ms() - $t0);
+    return 0 if $left <= 0;
+    util::sleep_ms($left < $ms ? $left : $ms);
+    return 1;
+}
+
+# _take(path, t0, wait) -> (fh, 1 when flock holds it): dies "lock-timeout" while another has it.
+# Each try opens the name again: the file under it may be a new one.
 sub _take {
     my ($path, $t0, $wait) = @_;
-    my $fh;
-    sysopen($fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
     while (1) {
-        my $ok = flock($fh, LOCK_EX | LOCK_NB);
-        return ($fh, 1) if $ok;
+        sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
+        return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);
         return ($fh, 0) if !$!{EWOULDBLOCK} && !$!{EAGAIN};    # no flock here: records only
-        die "lock-timeout\n" if util::clock_ms() - $t0 > $wait;
-        util::sleep_ms(10);
+        close $fh;
+        _pause($t0, $wait, 10) or die "lock-timeout\n";
     }
 }
 
@@ -224,24 +264,28 @@ sub with {
         if (defined $again && $again eq $raw) {
             if (!_write_record($fh, $line)) {
                 my $e = "$!";
-                # a full disk still takes this; what may be left of our record is taken over later
-                truncate($fh, 0);
+                # the first bytes of our record may be there (a full disk still takes this); should
+                # they stay, a later call takes them over. Anything else is another writer's.
+                my $left = _raw($fh);
+                truncate($fh, 0) if defined $left && $left ne '' && index($line, $left) == 0;
                 $release->();
                 die "lock write $path: $e\n";
             }
-            rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $state eq 'stale' && ($o{log} // 1);
-            last;
+            $named = _named($fh, $path);
+            if ($named) {
+                rc::emit('lock_stale', [lock => util::basename($path), reason => $why]) if $state eq 'stale' && ($o{log} // 1);
+                last;
+            }
+            _clear($fh, $line);    # the name was taken away meanwhile: the next caller locks another file
         }
         # A live holder without flock (no-flock file system) or a native one: never break it.
-        if (util::clock_ms() - $t0 > $wait) { $release->(); die "lock-timeout\n" }
+        if (!_pause($t0, $wait, 20)) { $release->(); die "lock-timeout\n" }
         if (defined $named && !$named) { close $fh; ($fh, $have_flock) = _take($path, $t0, $wait) }
-        util::sleep_ms(20);
     }
     my @r = eval { $fn->() };
     my $err = $@;
     # one we cannot read or clear stays: once this process has ended, its pid shows that it is stale
-    my $left = _raw($fh);
-    _write_record($fh, '') if defined $left && $left eq $line;
+    _clear($fh, $line);
     $release->();
     die $err if $err;
     return wantarray ? @r : $r[0];
