@@ -193,11 +193,11 @@ impl World {
             c.arg(self.0.join("p/helper/main.pl"));
             c
         };
-        self.answer(c, args, env)
+        self.answer(c, args, env, reader)
     }
 
-    /// The answer of `smoke` through this program.
-    fn answer(&self, mut c: Command, args: Args, env: Env) -> Answer {
+    /// The answer of `smoke` through this program (`reader`: `run_to`).
+    fn answer(&self, mut c: Command, args: Args, env: Env, reader: bool) -> Answer {
         c.arg("smoke")
             .args(args.iter().map(|a| OsStr::from_bytes(a)))
             .env_clear()
@@ -1425,7 +1425,7 @@ fn the_children_get_the_environment_of_the_perl_route() {
     let _ = std::fs::remove_file(w.0.join("log"));
     let mut c = Command::new("/bin/sh");
     c.arg(&name);
-    let perl = (w.answer(c, &args, &env).code, log());
+    let perl = (w.answer(c, &args, &env, true).code, log());
     let native = (w.run(true, &args, &env, &|| {}).code, log());
     assert_eq!(native, perl);
     assert_eq!(native.1.matches("=unset\n").count(), 12, "{}", native.1);

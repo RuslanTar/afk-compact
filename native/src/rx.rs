@@ -341,6 +341,11 @@ impl Rx {
         }
     }
 
+    /// Whether it can match on any string, of bytes or of characters.
+    pub fn runs_on_all(&self) -> bool {
+        self.uni.is_ok()
+    }
+
     /// A deadline (the `wait` user regex: Perl's `--max` alarm): a match still running at it
     /// answers [`RxErr::Limit`]. It is checked before each attempt of the backtracking engine
     /// (one per prefilter candidate) and before each match of [`Rx::all`]; one attempt is
