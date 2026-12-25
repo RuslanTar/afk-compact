@@ -315,19 +315,24 @@ fn a_lookup_that_fails_is_no_end() {
         })
     };
     let start = "Tue Oct 20 14:05:12 2026";
-    assert_eq!(ps_state(true, line, b""), runs(start));
-    assert_eq!(ps_state(false, b"", b""), State::Gone);
+    assert_eq!(ps_state(Some(0), line, b""), runs(start));
+    assert_eq!(ps_state(Some(1), b"", b""), State::Gone);
     let zombie = b"Z     4242 Tue Oct 20 14:05:12 2026 <defunct>\n";
-    assert_eq!(ps_state(true, zombie, b""), State::Gone);
+    assert_eq!(ps_state(Some(0), zombie, b""), State::Gone);
     let failed = b"ps: fork: Resource temporarily unavailable\n";
-    let odd: [(bool, &[u8], &[u8]); 4] = [
-        (false, b"", failed),
-        (true, b"", b""),
-        (true, b"Ss 4242 Tue\n", b""),
-        (false, line, b""),
+    let odd: [(Option<i32>, &[u8], &[u8]); 7] = [
+        // ended by a signal, and another code
+        (None, b"", b""),
+        (Some(2), b"", b""),
+        (Some(1), b"", failed),
+        (Some(0), b"", b""),
+        (Some(0), b"Ss 4242 Tue\n", b""),
+        (Some(1), line, b""),
+        (None, line, b""),
     ];
-    for (ok, out, err) in odd {
-        assert_eq!(ps_state(ok, out, err), State::Unknown, "{ok} {out:?}");
+    for (code, out, err) in odd {
+        let state = ps_state(code, out, err);
+        assert_eq!(state, State::Unknown, "{code:?} {out:?}");
     }
     // the answers in turn, the last one from then on
     let ended = |said: &[&dyn Fn() -> State]| {
@@ -343,6 +348,12 @@ fn a_lookup_that_fails_is_no_end() {
     assert!(!ended(&[&unknown, &same]));
     assert!(ended(&[&unknown, &gone]));
     assert!(ended(&[&same, &unknown, &other]));
+    // an answer that comes after the deadline
+    let late = || {
+        std::thread::sleep(Duration::from_millis(300));
+        State::Gone
+    };
+    assert!(!ended(&[&late]));
 }
 
 /// The seam's `eventmark=`: the first signal to reach the exit path writes its number, before

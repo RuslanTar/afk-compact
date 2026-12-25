@@ -31,8 +31,9 @@ copy=
 for d in ${STUB_DO-}; do
   case $d in stdin:*) copy=1 ;; esac
 done
-# As the native helper (native/src/seams.rs): who answers, in the new file run.pl --mode names.
-if [ "$me" != perl ] && [ -n "${STORE_TEST_ANSWER_OUT-}" ]; then
+# As the native helper (native/src/seams.rs): who answers, in the new file run.pl --mode names (test
+# mode only).
+if [ "$me" != perl ] && [ "${STORE_TEST_MODE-}" = 1 ] && [ -n "${STORE_TEST_ANSWER_OUT-}" ]; then
   (set -C; echo native >"$STORE_TEST_ANSWER_OUT") 2>/dev/null
   unset STORE_TEST_ANSWER_OUT
 fi

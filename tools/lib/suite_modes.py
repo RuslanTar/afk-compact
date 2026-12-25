@@ -25,13 +25,16 @@ def state(word, mark):
 def read(path, mode):
     """({(number, id): [state, the case's comment lines]}, (native calls, Perl calls), [what is wrong
     with the run itself, its cases' answers aside])"""
-    cases, cur, calls, total, end, bad = {}, None, None, None, None, []
+    cases, ids, cur, calls, total, end, bad = {}, set(), None, None, None, None, []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.rstrip("\n")
             end = None    # the run's last line is the log's: with any line after it, no end
             m = CASE.match(line)
             if m:
+                if m.group(3) in ids:
+                    bad.append("has the case {} twice".format(m.group(3)))
+                ids.add(m.group(3))
                 cur = cases[(int(m.group(2)), m.group(3))] = [state(m.group(1), m.group(4)), []]
                 continue
             if line.startswith("#   ") and cur is not None:

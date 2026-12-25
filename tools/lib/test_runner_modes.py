@@ -211,20 +211,34 @@ class Modes(unittest.TestCase):
     def test_a_call_with_no_word_of_who_answered_fails(self):
         """The launcher's note says native: a build that knows no STORE_TEST_ANSWER_OUT and hands over, one
         that answers, one that says something else, and a hand-over after which Perl never ran. None
-        counts, for either helper, and a call outside the slice fails as well."""
+        counts, for either helper."""
         again = 'STORE_HELPER=perl exec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n'
         silent = r"the helper did not say who answered \(STORE_TEST_ANSWER_OUT\): .*"
         for name, text, want in (("old-hands-over", again, silent), ("old-answers", "echo x\n", silent),
                                  ("other-words", SAYS + 'echo more >>"$a"\necho x\n', silent),
                                  ("no-perl", SAYS + 'echo "to perl" >>"$a"\necho x\nexit 3\n', "handed to Perl, which did not run")):
-            for sub, args in (("ident", []), ("status", ["--native-subs", "status"])):
-                with self.subTest(name, sub=sub):
-                    shutil.rmtree(self.cases)
-                    self.case("a", {"argv": [sub] + SID, "expect": {}})
-                    code, out = self.run_pl("--mode", "mixed", "--native-bin", self.native(name, text), *args)
-                    self.assertEqual(code, 1, out)
-                    self.assertRegex(out, r"(?m)^#   --mode mixed: `" + sub + r"` did not run natively \(helper=native target=\S+, " + want + r"\)$")
-                    self.assertRegex(out, r"(?m)^# mode mixed: 0 helper calls ran natively, 0 in Perl$")
+            with self.subTest(name):
+                shutil.rmtree(self.cases)
+                self.case("a", {"argv": ["ident"] + SID, "expect": {}})
+                code, out = self.run_pl("--mode", "mixed", "--native-bin", self.native(name, text))
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^#   --mode mixed: `ident` did not run natively \(helper=native target=\S+, " + want + r"\)$")
+                self.assertRegex(out, r"(?m)^# mode mixed: 0 helper calls ran natively, 0 in Perl$")
+
+    def test_outside_the_slice_only_a_native_call_needs_its_evidence(self):
+        """The launcher gives the native helper no call outside the slice, so no case makes one:
+        native_note itself, over the notes such a call would leave."""
+        probe = r'''require "util.pm"; my ($run, $d) = @ARGV; my $t = util::read_file($run);
+            for my $n (qw(in_slice native_note)) { $t =~ /^(sub $n \{.*?^\}\n)/ms or die $n; eval "$1; 1" or die $@ }
+            our ($MODE, @NATIVE_SLICE) = ("mixed", "ident"); our ($RAN_NATIVE, $RAN_PERL, @NOT_NATIVE) = (0, 0);
+            for my $c (["helper=native target=x"], ["helper=native target=x", "native\n"], ["helper=perl reason="]) {
+                for my $k (0 .. $#$c) { open(my $f, ">", $d . ("/n", "/n.answer")[$k]) or die; print $f $c->[$k]; close $f }
+                @NOT_NATIVE = (); native_note("$d/n", "$d/n.answer", ["status"]);
+                print scalar(@NOT_NATIVE), " $RAN_NATIVE $RAN_PERL\n";
+            }'''
+        r = subprocess.run(["perl", "-I", os.path.join(REPO, "plugin", "helper", "lib"), "-e", probe, RUN, self.d],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=isolate.env(self.d))
+        self.assertEqual(r.stdout, "1 0 0\n0 1 0\n0 1 1\n")
 
     def test_a_case_cannot_name_the_evidence(self):
         for name in ("STORE_RECORD_NOTE", "STORE_TEST_ANSWER_OUT"):

@@ -90,6 +90,8 @@ class Compare(unittest.TestCase):
                 ("a case's comment after the last line", NATIVE + "ok 1 - a\n#   x\n", "did not run to its end"),
                 ("a failed case with no line", NATIVE.replace("failed 0", "failed 1").replace(END, END.replace("0", "1")),
                  r"its case lines \(passed, failed, skipped, not run: 1, 0, 1, 0\) are not its summary's 1, 1, 1, 0"),
+                ("a case twice", NATIVE.replace("ok 1 - a\n", "not ok 1 - a\nok 1 - a\n"), "has the case a twice"),
+                ("a case twice under two numbers", NATIVE.replace("ok 1 - a\n", "ok 1 - a\nok 3 - a\n"), "has the case a twice"),
                 ("a case line lost", NATIVE.replace("ok 1 - a\n", ""), "are not its summary's 1, 0, 1, 0"),
                 ("another mode's log", MIXED, "did not run to its end"),
                 ("an exit no case explains", NATIVE.replace(END, END.replace("0", "1")), "exit 1 with 0 failed cases")):

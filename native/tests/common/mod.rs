@@ -51,7 +51,7 @@ fn look(pid: i32) -> State {
         proc_state(pid)
     } else {
         match ps(pid) {
-            Some(o) => ps_state(o.status.success(), &o.stdout, &o.stderr),
+            Some(o) => ps_state(o.status.code(), &o.stdout, &o.stderr),
             None => State::Unknown,
         }
     }
@@ -118,14 +118,15 @@ fn ps(pid: i32) -> Option<Output> {
     }
 }
 
-/// ps's answer: it fails without a word when no process has the number.
-pub fn ps_state(ok: bool, out: &[u8], err: &[u8]) -> State {
-    if !ok && out.is_empty() && err.is_empty() {
+/// ps's answer, from its exit code (None: a signal ended it): 1 without a word when no process has
+/// the number. Any other failure says nothing of the process.
+pub fn ps_state(code: Option<i32>, out: &[u8], err: &[u8]) -> State {
+    if code == Some(1) && out.is_empty() && err.is_empty() {
         return State::Gone;
     }
     let line = String::from_utf8_lossy(out).into_owned();
     let f: Vec<&str> = line.split_whitespace().collect();
-    match (ok && f.len() >= 7, f.get(1).and_then(|g| g.parse().ok())) {
+    match (code == Some(0) && f.len() >= 7, f.get(1).and_then(|g| g.parse().ok())) {
         (true, _) if f[0].starts_with('Z') => State::Gone,
         // `lstart` is five words: Tue Oct 20 14:05:12 2026
         (true, Some(pgid)) => State::Runs(Look {
@@ -138,14 +139,16 @@ pub fn ps_state(ok: bool, out: &[u8], err: &[u8]) -> State {
 }
 
 /// Whether the process that started at `start` is seen ended within `limit`: gone, or its number
-/// another process's. A lookup that says nothing is asked again; with no better answer by then, no.
+/// another process's. A lookup that says nothing is asked again; with no better answer by then, or
+/// one that came later, no.
 pub fn seen_ended(limit: Duration, start: &str, look: impl Fn() -> State) -> bool {
     let t0 = Instant::now();
     loop {
-        match look() {
+        let state = look();
+        match state {
+            _ if t0.elapsed() > limit => return false,
             State::Gone => return true,
             State::Runs(l) if l.start != start => return true,
-            _ if t0.elapsed() > limit => return false,
             _ => std::thread::sleep(Duration::from_millis(20)),
         }
     }
