@@ -1975,7 +1975,8 @@ def sandboxed(argv, writable, docker=False, mark=None, helper=False):
             prefix += ["--ro-bind", "/dev/null", c]
         for p in NO_EXEC:
             if os.path.exists(p):
-                prefix += ["--ro-bind", "/dev/null", p]
+                # at its real path: bwrap makes no bind over a link (Ubuntu's /usr/bin/open)
+                prefix += ["--ro-bind", "/dev/null", os.path.realpath(p)]
         for s in stubs:
             prefix += ["--ro-bind", s, s]
         # --new-session: no controlling terminal in the sandbox (no TIOCSTI into the user's shell)

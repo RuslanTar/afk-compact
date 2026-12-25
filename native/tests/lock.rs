@@ -1154,7 +1154,7 @@ fn a_killed_holder_is_taken_over_as_dead() {
 fn a_start_time_one_helper_cannot_read_leaves_the_holder_live() {
     let t = Tmp::new("no-ps");
     let perl = Command::new("perl")
-        .args(["-e", "print $^X"])
+        .args(["-MConfig", "-e", "print $Config{perlpath}"])
         .output()
         .unwrap();
     std::fs::create_dir(t.p("bin")).unwrap();

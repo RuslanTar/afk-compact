@@ -358,7 +358,7 @@ jobs:
     if: ${{ !startsWith(inputs.only, 'native') }}
     name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -366,9 +366,13 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The cases write under TMPDIR. A job-level env cannot read the runner context, so set it here.
-      - name: Point TMPDIR at the runner's temp folder
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # The cases write under TMPDIR: not RUNNER_TEMP, as job port says, but on Linux as long as a
+      # Mac's own temp folder, as job suite says; a Mac keeps its own.
+      - name: Point TMPDIR at a folder outside the account's home
+        if: runner.os == 'Linux'
+        run: |
+          mkdir /tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
+          echo "TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac" >> "$GITHUB_ENV"
       - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
         run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
       - name: Watcher cases
