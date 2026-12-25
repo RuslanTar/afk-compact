@@ -4,6 +4,13 @@
 Usage:
   tools/helper-replies-gen            write plugin/tests/unit/_gen/helper-replies.gen.ts
   tools/helper-replies-gen --check    exit 1 when the committed module differs from a fresh run
+  tools/helper-replies-gen --check --native-bin FILE
+                                      the same with FILE, a build of native/ for this host, answering
+                                      the calls of its slice A (tools/lib/scenarios.py) and Perl the
+                                      rest: the committed replies are Perl's, so a pass is no
+                                      difference between the two. Fails when a slice call did not run
+                                      natively: by the launcher's own note, and main.pl's trace of
+                                      a call the native helper handed to Perl
 
 Runs a test-stage copy of the built launcher plugin/scripts/<name>-store (run tools/build first; the copy
 holds the test-mode marker of helper/lib/testgate.pm, which plugin/ never holds) through the calls the
@@ -38,7 +45,7 @@ call's words go NUL-separated in a file that the runtime's bash reads back and e
 (tools/lib/replay_os.py msys_argv, as helper-replay runs its records); the recorded argv is the
 call's own words either way.
 """
-import json, ntpath, os, shutil, subprocess, sys, tempfile
+import difflib, json, ntpath, os, shutil, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -268,6 +275,16 @@ def stage_plugin(tmp):
     return stage
 
 
+def stage_native(stage, binary):
+    """Stage binary as the plugin copy's native helper on every platform, as run.pl's --native-bin does."""
+    d = os.path.join(stage, LAUNCHER_DIR, "native")
+    os.makedirs(d, exist_ok=True)
+    shutil.copy(binary, os.path.join(d, "store-test.exe"))
+    os.chmod(os.path.join(d, "store-test.exe"), 0o755)
+    with open(os.path.join(d, "MANIFEST"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("* exe store-test.exe\n")
+
+
 def start_argv(cmd, where):
     """(the argv that starts cmd, the file to remove after the call or None). On a POSIX host cmd
     as it is. On Windows cmd's words after the program go past the command line, which the MSYS
@@ -287,7 +304,9 @@ def start_argv(cmd, where):
     return m
 
 
-def record():
+def record(native=None, ran=None):
+    """The module's text. With native (a build of native/) slice A's calls run in it, and ran gets a
+    (label, subcommand, the launcher's note) per call."""
     name = brand()
     if not os.access(os.path.join(PLUGIN, LAUNCHER_DIR, name + "-store"), os.X_OK):
         sys.exit("helper-replies-gen: no launcher at plugin/{}/{}-store (run tools/build)".format(LAUNCHER_DIR, name))
@@ -298,6 +317,10 @@ def record():
             Spelling(tmp), helper_env(tmp, home, "/usr/bin:/bin:/usr/sbin:/sbin"))
         arg_tmp = spelling.helper(tmp)    # the temp dir as the helper spells it, in argv and stdin
         stage = stage_plugin(tmp)
+        if native is not None:
+            stage_native(stage, native)
+            env["STORE_NATIVE_SUBS"] = " ".join(slice_a())
+        note, perl_ran = os.path.join(tmp, "note"), os.path.join(tmp, "perl-ran")
         launcher = os.path.join(stage, LAUNCHER_DIR, name + "-store")
         start = hostrun.tool_argv(launcher)
         work = os.path.join(tmp, "work")
@@ -316,12 +339,25 @@ def record():
                 continue
             data = stdin[0].replace("$TMP", arg_tmp).encode("utf-8") if stdin else None
             cmd, argv_file = start_argv(start + argv, os.path.join(tmp, "argv"))
+            if native is not None:
+                env["STORE_RECORD_NOTE"] = spelling.helper(note)
+                env["STORE_TEST_PERL_INC_OUT"] = spelling.helper(perl_ran)
             try:
                 r = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=60,
                                    input=data, stdin=None if stdin else subprocess.DEVNULL)
             finally:
                 if argv_file is not None:
                     os.remove(argv_file)
+            if native is not None:
+                said = "no note"
+                if os.path.exists(note):
+                    with open(note, encoding="utf-8") as f:
+                        said = f.read().strip()
+                    os.remove(note)
+                if os.path.exists(perl_ran):
+                    said = said.replace("helper=native", "handed to Perl by helper=native")
+                    os.remove(perl_ran)
+                ran.append((label or "(set-up)", argv[0], said))
             if label is None:   # a set-up call, not recorded
                 continue
             out = r.stdout.decode("utf-8", "replace")
@@ -361,7 +397,36 @@ def render(rows, inputs):
             + json.dumps(rows, ensure_ascii=True, indent=1) + "\n")
 
 
+def slice_a():
+    import scenarios
+    return next(subs for _, sl, subs in scenarios.SLICES if sl == "A")
+
+
+def check_native(binary):
+    """--check --native-bin: the committed replies against a run with slice A's calls native."""
+    if not (os.path.isfile(binary) and os.access(binary, os.X_OK)):
+        sys.exit("helper-replies-gen: --native-bin {} is no program".format(binary))
+    ran = []
+    text = record(native=os.path.abspath(binary), ran=ran)
+    with open(OUT, encoding="utf-8", newline="") as f:
+        cur = f.read()
+    natively = [r for r in ran if r[2].startswith("helper=native ")]
+    missed = [r for r in ran if r[1] in slice_a() and r not in natively]
+    for r in missed:
+        print("  not native: {} ({}): {}".format(*r))
+    diff = list(difflib.unified_diff(cur.splitlines(), text.splitlines(), "committed (Perl)", "native", lineterm=""))
+    for d in diff:
+        print(d)
+    ok = cur == text and bool(natively) and not missed
+    print("HELPER REPLIES CHECK (native): {}: {} of {} calls ran natively ({}), {} differing lines".format(
+        "PASS" if ok else "FAIL", len(natively), len(ran), " ".join(sorted({r[1] for r in natively})),
+        sum(1 for d in diff[2:] if d[:1] in ("+", "-"))))
+    return 0 if ok else 1
+
+
 def main(argv):
+    if len(argv) == 3 and argv[:2] == ["--check", "--native-bin"]:
+        return check_native(argv[2])
     if argv not in ([], ["--check"]):
         sys.exit(__doc__)
     text = record()

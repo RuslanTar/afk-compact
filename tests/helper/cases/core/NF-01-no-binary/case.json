@@ -11,6 +11,17 @@
  "plugin_at": "$TMP/own/plugin",
  "steps": [
   {
+   "name": "no MANIFEST (run.pl --native-bin stages one)",
+   "exec": [
+    "/bin/rm",
+    "-f",
+    "$PLUGIN/scripts/native/MANIFEST"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
    "argv": [
     "hook",
     "SessionStart"

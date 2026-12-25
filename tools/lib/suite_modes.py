@@ -1,0 +1,97 @@
+"""python3 -B tools/lib/suite_modes.py DIR: compares the logs of tests/helper/run.pl's three modes.
+
+DIR holds, at any depth, <mode>-<K>of<N>.log (a shard's run) and <mode>-<K>of<N>.alone.log (its
+failed cases, each run again alone). Prints the counts per mode, then every case that mixed or
+native answers otherwise than perl did, with its failure lines, then the cases that fail in both.
+Exit 1 when a case differs, when a shard's log is missing or did not run to its end, or when a
+case Perl's run holds is not in mixed's."""
+import os, re, sys
+
+LOG = re.compile(r"(perl|mixed|native)-(\d+)of(\d+)(\.alone)?\.log\Z")
+CASE = re.compile(r"(ok|not ok) (\d+) - (.+?)(?: # (SKIP|TODO) (.*))?\Z")
+END = re.compile(r"# passed \d+, failed \d+, skipped \d+, not run \d+")
+CALLS = re.compile(r"# mode \w+: (\d+) helper calls ran natively, (\d+) in Perl")
+
+
+def state(word, mark):
+    if mark:
+        return "skipped" if mark == "SKIP" else "not run"
+    return "passed" if word == "ok" else "failed"
+
+
+def read(path):
+    """({(number, id): [state, the case's comment lines]}, native calls, Perl calls, whether the run ended)"""
+    cases, cur, calls, ended = {}, None, (0, 0), False
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            m = CASE.match(line)
+            if m:
+                cur = cases[(int(m.group(2)), m.group(3))] = [state(m.group(1), m.group(4)), []]
+                continue
+            if line.startswith("#   ") and cur is not None:
+                cur[1].append(line[4:])
+                continue
+            cur = None
+            ended = ended or bool(END.match(line))
+            m = CALLS.match(line)
+            if m:
+                calls = (int(m.group(1)), int(m.group(2)))
+    return cases, calls, ended
+
+
+def main(argv):
+    if len(argv) != 1:
+        sys.exit(__doc__)
+    runs, alone, shards, calls, bad = {}, {}, {}, {}, []
+    for d, _, names in sorted(os.walk(argv[0])):
+        for m in filter(None, map(LOG.match, sorted(names))):
+            mode, k, n = m.group(1), int(m.group(2)), int(m.group(3))
+            got, ran, ended = read(os.path.join(d, m.group(0)))
+            if m.group(4):
+                # each rerun is a run of one case; a case's own log lines are the last run's
+                alone.setdefault(mode, {}).update({i: v[0] for (_, i), v in got.items()})
+                continue
+            runs.setdefault(mode, {}).update({(k, n, i): v for i, v in got.items()})
+            shards.setdefault(mode, []).append((k, n))
+            calls[mode] = tuple(a + b for a, b in zip(calls.get(mode, (0, 0)), ran))
+            if not ended:
+                bad.append("{} did not run to its end".format(m.group(0)))
+    for mode in ("perl", "mixed", "native"):
+        got = sorted(shards.get(mode, []))
+        if not got or got != [(k, got[0][1]) for k in range(1, got[0][1] + 1)]:
+            bad.append("{}: shards {}".format(mode, " ".join("{}/{}".format(*s) for s in got) or "none"))
+        states = [v[0] for v in runs.get(mode, {}).values()]
+        print("{}: {} cases: {}; {} calls ran natively, {} in Perl".format(
+            mode, len(states), ", ".join("{} {}".format(states.count(s), s) for s in ("passed", "failed", "skipped", "not run")),
+            *calls.get(mode, (0, 0))))
+    # mixed runs perl's shards, so a case has the same shard and number; native has shards of its own
+    perl = runs.get("perl", {})
+    by_id = {}
+    for (_, _, (_, i)), v in perl.items():
+        by_id.setdefault(i, v)
+    pairs = [("mixed", key, perl.get(key), v) for key, v in runs.get("mixed", {}).items()]
+    pairs += [("native", key, by_id.get(key[2][1]), v) for key, v in runs.get("native", {}).items() if v[0] != "skipped"]
+    lost = [k for k in perl if k not in runs.get("mixed", {})]
+    if lost:
+        bad.append("{} of perl's cases are not in mixed: {}".format(len(lost), " ".join(k[2][1] for k in lost[:20])))
+    differ = [p for p in pairs if p[2] is None or p[2][0] != p[3][0]]
+    print("\ncases that differ from perl: {}".format(len(differ)))
+    for mode, (_, _, (_, i)), p, v in sorted(differ, key=lambda x: (x[0], x[1][2][1])):
+        again = "".join("; alone in {}: {}".format(m, alone[m][i]) for m in (mode, "perl") if i in alone.get(m, {}))
+        print("- {} {}: perl {}, {} {}{}".format(mode, i, p[0] if p else "no such case", mode, v[0], again))
+        for line in (v[1] if v[0] == "failed" else p[1] if p else [])[:12]:
+            print("    " + line[:600])
+    both = sorted({p[1][2][1] for p in pairs if p[2] and p[2][0] == p[3][0] == "failed"})
+    print("\nfailed in perl too: {}".format(" ".join(both) or "none"))
+    left = sorted({(p[1][2][1], line) for p in pairs for line in p[3][1] if line.startswith("not checked, ")})
+    print("\nPerl-only checks left out of native calls: {}".format(len(left)))
+    for i, line in left:
+        print("- {}: {}".format(i, line[:300]))
+    for b in bad:
+        print("::error::" + b)
+    return 1 if differ or bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

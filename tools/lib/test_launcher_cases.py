@@ -116,6 +116,27 @@ class Copy(unittest.TestCase):
             self.assertRegex(out, "(?m)" + p, out[-3000:])
 
 
+class FallbackReasons(unittest.TestCase):
+    """One helper case per reason the launcher gives a call it runs in Perl (tests/helper/cases/core/NF-01-*):
+    one helper_native_fallback row a session, which `report` exports. run.pl runs them."""
+
+    def test_every_reason_has_its_case(self):
+        sh = LC.read(REPO, LAUNCHER)
+        given = set(re.findall(r"\bstore_why=([a-z][a-z-]*)", sh)) | set(re.findall(r"\bSTORE_NATIVE_FALLBACK=([a-z][a-z-]*)", sh))
+        self.assertIn("exec-failed", given)
+        hook = LC.read(REPO, "plugin/helper/cmd/hook.pl")
+        listed = set(re.search(r"%NATIVE_FALLBACK = map \{ \$_ => 1 \} qw\(([^)]*)\)", hook).group(1).split())
+        self.assertEqual(listed - given, {"quarantine"}, "quarantine is reserved: no launcher gives it")
+        for why in sorted(given):
+            with self.subTest(why):
+                c = json.loads(LC.read(REPO, "tests/helper/cases/core/NF-01-{}/case.json".format(why)))
+                start = next(s for s in c["steps"] if s.get("argv") == ["hook", "SessionStart"])
+                rows = [r for r in start["expect"]["rows"] if r["ev"] == "helper_native_fallback"]
+                self.assertEqual([(r["fields"], r["count"]) for r in rows], [({"reason": why}, 1)])
+                self.assertIn(["report", "--out", "$TMP/out"], [s.get("argv") for s in c["steps"]])
+                self.assertEqual(c["steps"][-1]["expect"], {"exit": 0, "stdout": "helper_native_fallback {} -\n".format(why)})
+
+
 class Branch(unittest.TestCase):
     def test_check_passes(self):
         code, out = run(REPO, check=True)

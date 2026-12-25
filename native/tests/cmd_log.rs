@@ -1758,13 +1758,12 @@ fn the_records_merge_matches_perl() {
 }
 
 /// The helper suite's cases that call `log` or `usage`, with those two run natively and every other
-/// call in Perl. Not USAGE-01-record: it holds the set of Perl libraries `usage` loads, and a native
-/// call loads none. Not U-06: its jobs step wants Perl's stop of `(a+)+$` at the time limit, a pattern
-/// this helper answers in time (native/README.md, the user's patterns);
-/// `a_stopped_rule_withholds_the_command` has a rule that both helpers stop.
+/// call in Perl. Not U-06, most of whose steps time Perl's own patterns: the whole suite in mixed mode
+/// runs it (.github/workflows/ci.yml, job `suite`), and `a_stopped_rule_withholds_the_command` has a
+/// rule that both helpers stop.
 #[test]
 fn the_suites_cases_pass_with_these_commands_native() {
-    let cases = "AT-C-05|CT-01 |Dev-1-jobs|F2-6-log|V012-log-tz|USAGE-0[3-8]\
+    let cases = "AT-C-05|CT-01 |Dev-1-jobs|F2-6-log|V012-log-tz|USAGE-0[13-8]\
                  |CACHE-(02|03|07-reset|10|11)";
     let o = Command::new("perl")
         .arg(repo().join("tests/helper/run.pl"))
