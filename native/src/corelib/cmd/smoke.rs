@@ -19,7 +19,7 @@
 //! or traced when the whole call is handed over.
 //!
 //! **The children's environment** is the one they get from the Perl helper: its launcher takes out the
-//! variables that change a perl ([`PERL_VARS`]) before it starts perl, and `claude` can be a script
+//! variables that change a perl ([`children::no_perl_vars`]) before it starts perl, and `claude` can be a script
 //! that runs one. (queue_cmd's child has its own rule: tests/contract/env.json.)
 //!
 //! Windows: the bundled declarations have no known place there (`claude-<uid>`), so C9 without
@@ -188,21 +188,11 @@ fn clear_due(file: &[u8], ver: &PStr) -> Result<(), Stop> {
 
 // ------------------------------------------------------------------ the binary
 
-/// What src/launcher.tmpl unsets before it runs perl (store_perl).
-const PERL_VARS: [&str; 6] = [
-    "PERL5OPT",
-    "PERL5LIB",
-    "PERLLIB",
-    "PERL5DB",
-    "PERL_UNICODE",
-    "PERLIO",
-];
-
 fn child(argv: &[&[u8]], timeout_ms: u64) -> children::Outcome {
     let argv: Vec<OsString> = argv.iter().map(|w| util::os_word(w)).collect();
     let o = children::Opts {
         timeout_ms,
-        env: PERL_VARS.iter().map(|v| (v.into(), None)).collect(),
+        env: children::no_perl_vars(),
         ..children::Opts::default()
     };
     children::run(&argv, &o)

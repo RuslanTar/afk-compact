@@ -1432,6 +1432,58 @@ fn the_children_get_the_environment_of_the_perl_route() {
     assert_eq!(native.1.matches("KEPT=yes\n").count(), 2, "{}", native.1);
 }
 
+/// Nor do they reach git, which the root checks ask and which can be a perl script.
+#[test]
+fn git_gets_the_environment_of_the_perl_route() {
+    let w = World::new("perl-vars-git");
+    let show = "PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO KEPT";
+    let stub = format!(
+        "#!/bin/sh\nfor v in {show}; do eval \"echo \\\"$v=\\${{$v-unset}}\\\"\" >> \"$STUB_LOG\"; done\n\
+         PATH=/usr/bin:/bin\nexec git \"$@\"\n"
+    );
+    w.exec("git/git", stub.as_bytes());
+    let make = || {
+        let _ = std::fs::remove_dir_all(w.0.join("wt"));
+        std::fs::create_dir_all(w.0.join("wt/h")).unwrap();
+        w.put("wt/.gitignore", b"h/\n");
+        let mut c = Command::new("git");
+        c.arg("-C").arg(w.0.join("wt")).args(["init", "-q"]);
+        assert!(c.output().unwrap().status.success());
+        let _ = std::fs::remove_file(w.0.join("log"));
+    };
+    let mut path = w.at("git");
+    path.extend(b":/usr/bin:/bin");
+    let env = [
+        ("PATH", OsStr::from_bytes(&path)),
+        ("PERL5OPT", OsStr::new("-Mstrict")),
+        ("PERL5LIB", OsStr::new("/x/lib")),
+        ("PERLLIB", OsStr::new("/y/lib")),
+        ("PERL5DB", OsStr::new("1")),
+        ("PERL_UNICODE", OsStr::new("0")),
+        ("PERLIO", OsStr::new(":unix")),
+        ("KEPT", OsStr::new("yes")),
+    ];
+    let mut base = w.whole("bin/2.1.999");
+    base[1] = w.at("wt/h");
+    let mut args = words(&base);
+    args.push(b"--skip-cli");
+    let log = || std::fs::read_to_string(w.0.join("log")).unwrap();
+    let name = std::fs::read_dir(w.0.join("p/scripts"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.to_str().unwrap().ends_with("-store"))
+        .unwrap();
+    make();
+    let mut c = Command::new("/bin/sh");
+    c.arg(&name);
+    let perl = (w.answer(c, &args, &env, true).code, log());
+    let native = (w.run(true, &args, &env, &make).code, log());
+    assert_eq!(native, perl);
+    let asked = native.1.matches("KEPT=yes\n").count();
+    assert!(asked > 0, "{}", native.1);
+    assert_eq!(native.1.matches("=unset\n").count(), 6 * asked);
+}
+
 /// The comparison can fail: another file, a changed row, one more line on stdout.
 #[test]
 fn a_difference_shows() {
