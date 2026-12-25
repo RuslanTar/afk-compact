@@ -421,6 +421,9 @@ rc::cc_version (rc::note_dispatch, hooks too).
   group is Perl's.
 - **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
   otherwise.
+- **A script found through an empty PATH part** (Linux, a bare `queue_cmd` such as `q` with
+  `PATH=:/usr/bin`) reads `./q` as its `$0`, where glibc's search, and so Perl's child, gives `q`: only an
+  execve of our own could start the bare name, which the no-network gate refuses.
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
   child process, and no time limit that a busy machine can pass.
 - **A process's start time on macOS** (`proc::ident::start_time`) comes from sysctl, not `ps`. So
@@ -444,7 +447,8 @@ rc::cc_version (rc::note_dispatch, hooks too).
   which Perl's children would see, cannot be told from it). queue_cmd's child alone keeps the whole
   environment (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
 - The baseline is read twice: before the root checks to see whose call it is, and after them, where
-  Perl reads it, to be judged.
+  Perl reads it, to be judged. Accepted: when a baseline only Perl takes appears between the two, the
+  call handed over asks git a second time (two sets of `git` steps in a STORE_TEST_TRACE).
 - Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
   has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
 - Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is
