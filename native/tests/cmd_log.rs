@@ -1097,14 +1097,18 @@ fn where_the_cache_state_goes_matches_perl() {
                 w.log(&["--stdin"], at(12)),
                 // the other stream does not reach it
                 w.log(&["--stream", "paths", "--stdin"], at(13)),
-                // a refused log folder does not stop it
-                w.log(&["--log-dir", &refused, "--stdin"], at(14)),
+                // nor does a refused log folder stop it (refused in the last scenario alone: else
+                // the rows go to the default root)
+                w.log(
+                    &["--log-dir", &refused, "--root", &refused, "--stdin"],
+                    at(14),
+                ),
             ],
         );
         s.env = env;
         s.files = files
             .iter()
-            .chain(&[("x/.planning/a", "")])
+            .chain(&[("x/.planning/w/a", "")])
             .map(|(p, d)| (p.to_string(), d.as_bytes().to_vec()))
             .collect();
         s.links = links
@@ -1118,6 +1122,7 @@ fn where_the_cache_state_goes_matches_perl() {
     let own = format!("home/.local/state/{b}");
     let cache = format!("{own}/cache");
     let state = format!("{own}/cache/{SID}.v1.json");
+    let handoffs = format!("{own}/handoffs");
     let all = [
         one("home", vec![], &[], &[]),
         one("xdg", xdg(w.at("x/st/../state/")), &[], &[]),
@@ -1148,17 +1153,25 @@ fn where_the_cache_state_goes_matches_perl() {
             &[("x/real", "")],
             &[(&state, "x/real")],
         ),
+        one(
+            "a refused log folder",
+            vec![],
+            &[],
+            &[(&handoffs, "x/.planning/w")],
+        ),
     ];
     let p = w.same(&all);
     // NOW_S is 11:05:12Z
     for (step, s) in [(0, 0), (1, 0), (2, 2)] {
-        let state = String::from_utf8_lossy(file(&p[0].1[step], "v1.json")).into_owned();
+        let state =
+            String::from_utf8_lossy(file(&p.last().unwrap().1[step], "v1.json")).into_owned();
         let want = format!("\"compacted_at\":{},", NOW_S + s);
         assert!(state.contains(&want), "step {step}: {state}");
     }
-    let said = &p[0].0[2];
+    assert!(!file(last(&p[0]), "v1.json").is_empty());
+    let said = &p.last().unwrap().0[2];
     assert!(
-        said.0 == 3 && said.1.starts_with("REFUSED: root-"),
+        said.0 == 3 && said.1 == "REFUSED: root-in-planning\n",
         "{said:?}"
     );
     assert!(file(last(&p[5]), "v1.json").is_empty());
@@ -1212,9 +1225,19 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
     let job = "{\"task_id\":\"b1\",\"command\":\"ls\"}\n";
     let jobs = w.log(&["--stream", "jobs", "--stdin"], job);
     let refused = w.at("x/.planning/w");
-    let words = ["--log-dir", &refused, "--stream", "jobs", "--stdin"];
+    let words = [
+        "--log-dir",
+        &refused,
+        "--root",
+        &refused,
+        "--stream",
+        "jobs",
+        "--stdin",
+    ];
     let mut in_planning = scenario("jobs, a refused log folder", vec![w.log(&words, job)]);
-    in_planning.files = vec![("x/.planning/a".into(), Vec::new())];
+    in_planning.files = vec![("x/.planning/w/a".into(), Vec::new())];
+    let handoffs = format!("home/.local/state/{}/handoffs", w.brand());
+    in_planning.links = vec![(handoffs, "x/.planning/w".into())];
     let mut perls = scenario("Perl's, and no Perl", vec![w.log(&["--stdin"], "{}\n")]);
     perls.files = vec![options(&w, "\"secret_extra_rules\":\"HARD:a\\\\Kb\"")];
     let one = |name: &str, step: Step| scenario(name, vec![step]);
@@ -1239,6 +1262,9 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
             (a, w.files())
         };
         let n = ask(Who::Native);
+        if s.name.starts_with("jobs, a refused") {
+            assert_eq!(n.0.1, "REFUSED: root-in-planning\n");
+        }
         if s.name.starts_with("Perl's") {
             assert_eq!(n.0.1, "REFUSED: helper-runtime\n");
         } else {
