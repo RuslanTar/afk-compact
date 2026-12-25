@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Changed
 
-- The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it. No released version has such a helper yet; this prepares for one, so that both can run side by side during an update. One gap is left: a record that such a helper writes in the instant between the plugin's last look at the lock and its own write is overwritten.
+- The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
 - When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
 - `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
 
