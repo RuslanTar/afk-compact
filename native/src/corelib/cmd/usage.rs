@@ -50,22 +50,8 @@ fn run(argv: &[OsString]) -> i32 {
             && let Some(input) = input
             && let Some(Val::Arr(windows)) = input.get("windows")
         {
-            let at = |v: &Val, k: &str| v.get(k).cloned().unwrap_or(Val::Null);
-            let new: Vec<Val> = windows
-                .iter()
-                .filter(|w| util::is_hash(w))
-                .map(|w| {
-                    jsonc::map(vec![
-                        ("kind", at(w, "kind")),
-                        ("pct", at(w, "pct")),
-                        ("resets_at", at(w, "resets_at")),
-                        ("at", at(&input, "at")),
-                        ("src", jsonc::s("plugin")),
-                        ("sid8", sid8.clone()),
-                    ])
-                })
-                .collect();
-            all = Some(usagerec::note(&ctx, &new, now));
+            let new = usagerec::own(windows, input.get("at"), &sid8, now);
+            all = Some(usagerec::note(&ctx, new, now));
         }
     }
     let all = all.unwrap_or_else(|| usagerec::current(&ctx, now));
