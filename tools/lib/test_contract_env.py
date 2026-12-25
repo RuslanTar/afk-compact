@@ -118,7 +118,7 @@ class Branch(unittest.TestCase):
             self.assertTrue(doc["vars"][n]["seam"]["form"])
         self.assertIn("STORE_HELPER", seams["partly"])
         # STORE_TEST_RACE_TMP (0.1.17): HT-PR-04's own race helper reads it, no part of the plugin
-        self.assertEqual(seams["unread"], ["STORE_TEST_HOSTNAME", "STORE_TEST_NATIVE_DO", "STORE_TEST_RACE_TMP",
+        self.assertEqual(seams["unread"], ["STORE_TEST_HANDOVER_OUT", "STORE_TEST_HOSTNAME", "STORE_TEST_NATIVE_DO", "STORE_TEST_RACE_TMP",
                                            "STORE_TEST_SIG"])
         # 0.1.11 read STORE_TEST_IDLE_CACHE_S outside test mode (the mod and status); 0.1.17 gates both
         # reads on the test stage, so it is test-only and nothing is ungated

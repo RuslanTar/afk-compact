@@ -2777,32 +2777,49 @@ mod tests {
     /// The leader ends after the TERM, in the last sleep before the time is over, so it is not
     /// reaped yet; its descendant ignores TERM. Both helpers then KILL the group. The leader ends
     /// only when the test's sleep says so (`go`), so no timing decides.
+    ///
+    /// Both hold the write end of a pipe (`held`): it reads to its end once none of them is left, so
+    /// no process is looked for, or signalled, by its number. Whatever fails, nothing stays and
+    /// nothing waits for ever: every loop has a limit, the two end once the test's folder is gone,
+    /// and Perl has an alarm.
     #[cfg(unix)]
     #[test]
     fn a_descendant_that_ignores_term_does_not_outlive_its_leader() {
+        use std::io::Read;
         use std::os::unix::process::CommandExt;
         const LEADER: &str = "cd \"$1\" || exit 1\n\
-            (trap '' TERM; : > deaf; exec sleep 60) &\n\
-            trap 'while [ ! -e go ]; do sleep 0.02; done; : > done; exit 0' TERM\n\
-            while [ ! -e deaf ]; do sleep 0.02; done\n\
-            echo $$ > id.new; mv id.new ready\n\
-            while :; do sleep 0.05; done\n";
+            exec 3> held\n\
+            n=0; more() { n=$((n + 1)); [ -e held ] && [ $n -lt 1200 ]; }\n\
+            (trap '' TERM; : > deaf; while more; do sleep 0.05; done) &\n\
+            trap 'n=0; while [ ! -e go ] && more; do sleep 0.05; done; : > done; exit 0' TERM\n\
+            while [ ! -e deaf ] && more; do sleep 0.05; done\n\
+            : > ready\n\
+            while more; do sleep 0.05; done\n";
         // util::run with a clock that passes the timeout once the leader is ready, and the leader's
         // end in the last of its 15 sleeps
-        const PERL: &str = r#"require 'util.pm'; no warnings; my $d = $ARGV[0]; my $n = 0;
-            *util::clock_ms = sub { -e "$d/ready" ? 1000 : 0 };
+        const PERL: &str = r#"alarm 120; require 'util.pm'; no warnings; my $d = $ARGV[0]; my $n = 0; my $t0 = time;
+            *util::clock_ms = sub { -e "$d/ready" || time - $t0 > 30 ? 1000 : 0 };
             *util::sleep_ms = sub {
                 return if ++$n != 15;
                 open(my $f, '>', "$d/go"); close $f;
-                select(undef, undef, undef, 0.02) until -e "$d/done";
+                my $t = time;
+                select(undef, undef, undef, 0.02) until -e "$d/done" || time - $t > 30;
                 select(undef, undef, undef, 0.2);
             };
             my $r = util::run(['sh', "$d/leader", $d], timeout_ms => 100);
             print "$r->{exit} $r->{timed_out} $n";"#;
+        /// The leader, waited for whichever way the test ends.
+        struct Mine(Kid);
+        impl Drop for Mine {
+            fn drop(&mut self) {
+                self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
         let wait_for = |p: &Path| {
             let t0 = Instant::now();
             while !p.exists() {
-                assert!(t0.elapsed() < Duration::from_secs(60), "no {}", p.display());
+                assert!(t0.elapsed() < Duration::from_secs(30), "no {}", p.display());
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
@@ -2810,16 +2827,26 @@ mod tests {
             let t = Tmp::new("deaf");
             let d = &t.0;
             std::fs::write(d.join("leader"), LEADER).unwrap();
+            let held = d.join("held");
+            let made = Command::new("mkfifo").arg(&held).status().unwrap();
+            assert!(made.success(), "mkfifo");
+            // open both ways, a pipe waits for nobody; `both` stays until the leader has its end
+            let both = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&held)
+                .unwrap();
+            let mut read = std::fs::File::open(&held).unwrap();
             if native {
                 let mut c = Command::new("sh");
                 c.arg(d.join("leader")).arg(d).process_group(0);
-                let mut child = Kid::Std(c.spawn().unwrap());
-                let group = sys::Group::start(&child).unwrap();
+                let mut child = Mine(Kid::Std(c.spawn().unwrap()));
+                let group = sys::Group::start(&child.0).unwrap();
                 wait_for(&d.join("ready"));
                 let clock = std::cell::Cell::new(0);
                 stop(
                     &group,
-                    &mut child,
+                    &mut child.0,
                     || Duration::from_millis(clock.get()),
                     |_| {
                         std::fs::write(d.join("go"), b"").unwrap();
@@ -2838,21 +2865,15 @@ mod tests {
                     .unwrap();
                 assert_eq!(String::from_utf8_lossy(&o.stdout), "-1 1 15", "{o:?}");
             }
-            let id = std::fs::read_to_string(d.join("ready")).unwrap();
-            let id: libc::pid_t = id.trim().parse().unwrap();
-            assert!(id > 1);
-            // SAFETY: signal 0 only checks that the group has a process.
-            let left = || unsafe { libc::kill(-id, 0) } == 0;
-            let t0 = Instant::now();
-            while left() && t0.elapsed() < Duration::from_secs(10) {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            let outlived = left();
-            if outlived {
-                // SAFETY: KILL to the group this test started, which still has a process.
-                unsafe { libc::kill(-id, libc::SIGKILL) };
-            }
-            assert!(!outlived, "native {native}: group {id}");
+            assert!(d.join("ready").exists() && d.join("done").exists());
+            drop(both);
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let mut b = Vec::new();
+                let _ = tx.send(read.read_to_end(&mut b).is_ok());
+            });
+            let ended = rx.recv_timeout(Duration::from_secs(10));
+            assert_eq!(ended, Ok(true), "native {native}: the descendant is left");
         }
     }
 

@@ -3,14 +3,17 @@
 DIR holds, at any depth, <mode>-<K>of<N>.log (a shard's run) and <mode>-<K>of<N>.alone.log (its
 failed cases, each run again alone). Prints the counts per mode, then every case that mixed or
 native answers otherwise than perl did, with its failure lines, then the cases that fail in both.
-Exit 1 when a case differs, when a shard's log is missing or did not run to its end, or when a
-case Perl's run holds is not in mixed's."""
+Exit 1 when a case differs, when a case Perl's run holds is not in mixed's, when a shard's log is
+missing or lacks the run's last line, when a run failed otherwise than by its cases, or when a mixed
+or native run made no native call."""
 import os, re, sys
 
 LOG = re.compile(r"(perl|mixed|native)-(\d+)of(\d+)(\.alone)?\.log\Z")
 CASE = re.compile(r"(ok|not ok) (\d+) - (.+?)(?: # (SKIP|TODO) (.*))?\Z")
-END = re.compile(r"# passed \d+, failed \d+, skipped \d+, not run \d+")
-CALLS = re.compile(r"# mode \w+: (\d+) helper calls ran natively, (\d+) in Perl")
+SUM = re.compile(r"# passed \d+, failed (\d+), skipped \d+, not run \d+")
+CALLS = re.compile(r"# mode (\w+): (\d+) helper calls ran natively, (\d+) in Perl\Z")
+FAILED = re.compile(r"# (?:mode|shard) .*: failed\Z")
+END = re.compile(r"# mode (\w+): the run ended, exit (\d+)\Z")
 
 
 def state(word, mark):
@@ -19,9 +22,10 @@ def state(word, mark):
     return "passed" if word == "ok" else "failed"
 
 
-def read(path):
-    """({(number, id): [state, the case's comment lines]}, native calls, Perl calls, whether the run ended)"""
-    cases, cur, calls, ended = {}, None, (0, 0), False
+def read(path, mode):
+    """({(number, id): [state, the case's comment lines]}, (native calls, Perl calls), [what is wrong
+    with the run itself, its cases' answers aside])"""
+    cases, cur, calls, failed, end, bad = {}, None, None, None, None, []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.rstrip("\n")
@@ -33,11 +37,24 @@ def read(path):
                 cur[1].append(line[4:])
                 continue
             cur = None
-            ended = ended or bool(END.match(line))
-            m = CALLS.match(line)
+            m = SUM.match(line)
             if m:
-                calls = (int(m.group(1)), int(m.group(2)))
-    return cases, calls, ended
+                failed = int(m.group(1))
+            m = CALLS.match(line)
+            if m and m.group(1) == mode:
+                calls = (int(m.group(2)), int(m.group(3)))
+            if FAILED.match(line):
+                bad.append(line[2:])
+            # the last line: with anything after it, no end
+            m = END.match(line)
+            end = int(m.group(2)) if m and m.group(1) == mode else None
+    if end is None or failed is None:
+        bad.append("did not run to its end")
+    elif bool(end) != bool(failed) and not bad:
+        bad.append("exit {} with {} failed cases".format(end, failed))
+    if mode != "perl" and not (calls and calls[0]):
+        bad.append("no call ran natively" if calls else "no count of the native calls")
+    return cases, calls or (0, 0), bad
 
 
 def main(argv):
@@ -47,7 +64,7 @@ def main(argv):
     for d, _, names in sorted(os.walk(argv[0])):
         for m in filter(None, map(LOG.match, sorted(names))):
             mode, k, n = m.group(1), int(m.group(2)), int(m.group(3))
-            got, ran, ended = read(os.path.join(d, m.group(0)))
+            got, ran, wrong = read(os.path.join(d, m.group(0)), mode)
             if m.group(4):
                 # each rerun is a run of one case; a case's own log lines are the last run's
                 alone.setdefault(mode, {}).update({i: v[0] for (_, i), v in got.items()})
@@ -55,8 +72,7 @@ def main(argv):
             runs.setdefault(mode, {}).update({(k, n, i): v for i, v in got.items()})
             shards.setdefault(mode, []).append((k, n))
             calls[mode] = tuple(a + b for a, b in zip(calls.get(mode, (0, 0)), ran))
-            if not ended:
-                bad.append("{} did not run to its end".format(m.group(0)))
+            bad += ["{}: {}".format(m.group(0), w) for w in wrong]
     for mode in ("perl", "mixed", "native"):
         got = sorted(shards.get(mode, []))
         if not got or got != [(k, got[0][1]) for k in range(1, got[0][1] + 1)]:

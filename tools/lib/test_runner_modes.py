@@ -17,6 +17,8 @@ SID = ["--sid", "$SID"]
 # a routed call answered by the stub, and one Perl answers
 STUB_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r"^stub ident --sid \S+ root=\S+/stage/plugin fallback=$"}}
 PERL_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r'^\{.*"pid"'}}
+# the case's own trace of the modules Perl loaded
+TRACE = {"STORE_TEST_PERL_INC_OUT": "$TMP/modules.txt"}
 PERL_STATUS = {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
 
 
@@ -46,6 +48,7 @@ class Modes(unittest.TestCase):
         code, out = self.run_pl("--mode", "perl")
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^# mode perl$")
+        self.assertTrue(out.endswith("\n# mode perl: the run ended, exit 0\n"), out)
 
     def test_mixed(self):
         self.case("a", STUB_IDENT, PERL_STATUS)
@@ -104,6 +107,39 @@ class Modes(unittest.TestCase):
         self.assertRegex(out, r"(?m)^#   .*exit 0, want 9")
         self.assertEqual(len(re.findall(r'(?m)^#   .*wants "helper": "perl" or "native" and a "why"$', out)), 2, out)
 
+    def test_one_helpers_checks_in_a_parallel_step(self):
+        """A step whose calls ran in both helpers: a file is no one call's, so an entry for one helper
+        is an error. Where one helper ran them all, it holds or is left out as for one call."""
+        calls = lambda *l: {"argv": l[0]["argv"], "parallel_inputs": [{"argv": c["argv"]} for c in l]}
+        for helper in ("native", "perl"):
+            entry = {"exit": 0, "files": [{"path": "$TMP/none", "helper": helper, "why": "its own"}]}
+            for step, code, line in (
+                    (calls(STUB_IDENT, PERL_STATUS), 1, r"both helpers ran calls of this parallel step, so the check for the " + helper
+                     + r" helper alone cannot be tied to one call: \S+/none; "),
+                    (calls(STUB_IDENT, STUB_IDENT), *((1, "/none: missing$") if helper == "native" else (0, "not checked, the native helper ran")))):
+                with self.subTest(helper=helper, code=code):
+                    shutil.rmtree(self.cases)
+                    self.case("a", dict(step, expect=entry), STUB_IDENT)
+                    got, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+                    self.assertEqual(got, code, out)
+                    self.assertRegex(out, "(?m)^#   .*" + line)
+
+    def test_bin_mirror_replaces_nothing(self):
+        """An entry the folder has already, a stub the case made, fails the set-up, whether the mirror
+        makes links or (no OS sandbox round the helper) starting scripts."""
+        tools = os.path.join(self.d, "tools")
+        os.makedirs(tools)
+        shutil.copy(STUB, os.path.join(tools, "sh"))
+        os.chmod(os.path.join(tools, "sh"), 0o755)
+        mirror = {"bin_mirror": tools, "dir": "$TMP/bin"}
+        self.case("a", {"setup": [mirror], "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}})
+        self.case("b", {"setup": [{"stub": "sh"}, mirror], "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}})
+        code, out = self.run_pl()
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^ok 1 - a$")
+        self.assertRegex(out, r"(?m)^not ok 2 - b$")
+        self.assertRegex(out, r"(?m)^#   .*/bin/sh: File exists")
+
     def test_a_fallback_to_perl_fails(self):
         """Perl answers as expected, yet the case fails: the launcher found no native helper here."""
         self.case("a", dict(PERL_IDENT, env={"STORE_TEST_UNAME": "SunOS 5.11 sparc"}))
@@ -111,21 +147,40 @@ class Modes(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("--mode mixed: `ident` did not run natively (helper=perl reason=platform)", out)
         self.assertRegex(out, r"(?m)^# mode mixed ran no call natively: failed$")
+        self.assertTrue(out.endswith("\n# mode mixed: the run ended, exit 1\n"), out)
+
+    def native(self, name, text):
+        """A native helper of this test: an sh program."""
+        path = os.path.join(self.d, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n" + text)
+        os.chmod(path, 0o755)
+        return path
 
     def test_a_hand_over_to_perl_fails(self):
-        """The native helper hands the call to Perl (native/src/corelib/handover.rs), which answers as
-        expected: the launcher's note still says native, and the case fails all the same."""
-        hand = os.path.join(self.d, "hand-over")
-        with open(hand, "w", encoding="utf-8") as f:
-            f.write('#!/bin/sh\nSTORE_HELPER=perl\nexport STORE_HELPER\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
-        os.chmod(hand, 0o755)
-        self.case("a", PERL_IDENT)
-        for mode in ("mixed", "native"):
-            with self.subTest(mode):
+        """The native helper hands the call to Perl (native/src/corelib/handover.rs) and says so, as that
+        one does; Perl answers as expected. The launcher's note still says native, and the case fails
+        all the same, one that has a trace of Perl's modules of its own too."""
+        hand = self.native("hand-over", ': >"$STORE_TEST_HANDOVER_OUT"\nunset STORE_TEST_HANDOVER_OUT\nSTORE_HELPER=perl\n'
+                           'export STORE_HELPER\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
+        for mode, more in (("mixed", {}), ("native", {}), ("mixed", {"env": TRACE})):
+            with self.subTest(mode, **more):
+                shutil.rmtree(self.cases)
+                self.case("a", dict(PERL_IDENT, **more))
                 code, out = self.run_pl("--mode", mode, "--native-bin", hand)
                 self.assertEqual(code, 1, out)
                 self.assertRegex(out, r"(?m)^#   --mode {}: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$".format(mode))
                 self.assertRegex(out, r"(?m)^# mode {}: 0 helper calls ran natively, 1 in Perl$".format(mode))
+
+    def test_a_perl_child_is_no_hand_over(self):
+        """A native call that starts the Perl helper stays native, whether or not the case traces that one."""
+        parent = self.native("parent", 'unset STORE_TEST_HANDOVER_OUT\nSTORE_HELPER=perl /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store '
+                             'status --sid x >/dev/null 2>&1\necho mine\n')
+        self.case("a", dict(PERL_IDENT, expect={"exit": 0, "stdout": "mine\n"}))
+        self.case("b", dict(PERL_IDENT, env=TRACE, expect={"exit": 0, "stdout": "mine\n", "files": [{"path": "$TMP/modules.txt"}]}))
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", parent)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^# mode mixed: 2 helper calls ran natively, 0 in Perl$")
 
     def test_the_routing_cases(self):
         """A case that names the routing switches itself passes in Perl and mixed mode as without a mode."""
@@ -173,10 +228,14 @@ class Modes(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("STORE_NATIVE_BIN"), "no STORE_NATIVE_BIN (a build of native/)")
     def test_a_real_hand_over(self):
         """A ticket_pattern only Perl takes: the real helper hands `ident` over, and it counts as Perl's."""
-        self.case("a", dict(PERL_IDENT, options={"ticket_pattern": "x\\K[A-Z]+"}))
-        code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
-        self.assertEqual(code, 1, out)
-        self.assertRegex(out, r"(?m)^#   --mode mixed: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$")
+        for more in ({}, {"env": TRACE}):
+            with self.subTest(**more):
+                shutil.rmtree(self.cases)
+                self.case("a", dict(PERL_IDENT, options={"ticket_pattern": "x\\K[A-Z]+"}, **more))
+                code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
+                self.assertEqual(code, 1, out)
+                self.assertRegex(out, r"(?m)^#   --mode mixed: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$")
+                self.assertRegex(out, r"(?m)^# mode mixed: 0 helper calls ran natively, 1 in Perl$")
 
 
 if __name__ == "__main__":

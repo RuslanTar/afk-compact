@@ -33,7 +33,8 @@
 //!   sleep=SECS     sleep (a decimal number of seconds)
 //!   child=SECS[;ACTION...]
 //!                  run this binary again through proc::run (util::run's runner: a process
-//!                  group of its own, a Job Object on Windows) as `store status` with
+//!                  group of its own, a Job Object on Windows) as `store status SECS;ACTION...`
+//!                  (so its command line says whose it is) with
 //!                  STORE_TEST_NATIVE_DO=ACTION,...,sleep=SECS,exit=0 (the `;`-separated
 //!                  actions first), and wait for it: TERM, INT or HUP (a console event on
 //!                  Windows) then stops the group and exits 143
@@ -56,6 +57,11 @@
 //!   exit=N         exit N through the exit routine
 //!   perl           hand the call over to Perl now (corelib::handover)
 //! An unknown action is an internal error (exit 70; hook mode: exit 0).
+//!
+//! A second one: STORE_TEST_HANDOVER_OUT, a file this process makes when it hands its call to Perl
+//! (corelib::handover), so that a runner can tell who answered. `take_handover_out` takes the
+//! variable out of the environment at the start: the file is about this call alone, and no child of
+//! it, whichever helper that is, can make it.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -128,6 +134,26 @@ pub fn get(name: &str) -> Option<OsString> {
         return None;
     }
     std::env::var_os(name)
+}
+
+static HANDOVER_OUT: std::sync::OnceLock<Option<OsString>> = std::sync::OnceLock::new();
+
+/// Keeps STORE_TEST_HANDOVER_OUT's value and removes it from this process's environment, so from
+/// every child's. Outside test mode nothing is read or removed. `main` calls it first of all, while
+/// the process has one thread.
+pub fn take_handover_out() {
+    const NAME: &str = "STORE_TEST_HANDOVER_OUT";
+    let v = get(NAME);
+    if v.is_some() {
+        // SAFETY: main's first step; no other thread exists yet that could read the environment.
+        unsafe { std::env::remove_var(NAME) };
+    }
+    let _ = HANDOVER_OUT.set(v);
+}
+
+/// What `take_handover_out` kept.
+pub fn handover_out() -> Option<&'static OsString> {
+    HANDOVER_OUT.get()?.as_ref()
 }
 
 /// Any other environment variable (HOME, TZ, STORE_PLUGIN_ROOT, ...): clippy.toml refuses
@@ -304,7 +330,8 @@ fn child(arg: &str) {
         ],
         ..Default::default()
     };
-    let r = crate::proc::run::run(&[me.into_os_string(), "status".into()], &o);
+    let argv = [me.into_os_string(), "status".into(), arg.into()];
+    let r = crate::proc::run::run(&argv, &o);
     if !r.started {
         panic!("STORE_TEST_NATIVE_DO: child={arg}: cannot start this binary again");
     }

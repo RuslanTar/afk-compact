@@ -17,7 +17,9 @@ into plugin/.
 
 What is built is the commit HEAD, never the working tree: `git archive` gives two source copies in
 two folders (a WARN line names uncommitted changes to the files that count). HEAD is read once, at the
-start, and that commit's id names every archive and check after it.
+start, and that commit's id names every archive and check after it. The targets, their Rust names and
+the size gate are that commit's tools/native-build's too, never the checkout's: "all six" is what the
+commit defines.
   1. tools/native-build of the first copy builds the targets: its flags, its size gate (10 MB each,
      60 MB together) and, for the target this host runs, the test-stage gate.
   2. The rebuild: the second copy's tools/native-build, in another folder with another target folder.
@@ -41,7 +43,7 @@ start, and that commit's id names every archive and check after it.
 Exit 0 when every step holds, 1 when one fails, 2 when it cannot start (usage, a folder in the way, a
 missing toolchain). Load: CARGO_BUILD_JOBS passes through; on a shared machine run it under `nice`.
 """
-import hashlib, html, importlib.machinery, importlib.util, io, json, os, platform, re, shutil, subprocess, sys, tarfile, tempfile
+import hashlib, html, io, json, os, platform, re, shutil, subprocess, sys, tarfile, tempfile, types
 
 sys.dont_write_bytecode = True
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -77,15 +79,21 @@ def die(msg):
     sys.exit(2)
 
 
-def native_build_module():
-    loader = importlib.machinery.SourceFileLoader("native_build_for_release", os.path.join(REPO, "tools", "native-build"))
-    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-    loader.exec_module(mod)
-    return mod
+# The commit's tools/native-build (native_build_of), once main has read it: TARGETS, HOST_PLANS and
+# the size gate. Only what it defines is used here; the builds run the source copies' own file.
+NB = None
 
 
-NB = native_build_module()
-RUST_TARGET = {plan: rust for plan, rust, _ in NB.TARGETS}
+def rust_target(plan):
+    return {p: rust for p, rust, _ in NB.TARGETS}[plan]
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
 
 
 def file_name(plan):
@@ -116,6 +124,21 @@ def head_commit():
     """The full id of the commit HEAD. Asked once a run: every archive and check takes this id, so a
     HEAD that moves meanwhile changes nothing."""
     return run_out(["git", "-C", REPO, "rev-parse", "--verify", "HEAD^{commit}"], "git rev-parse").decode().strip()
+
+
+def native_build_of(commit):
+    """The commit's tools/native-build as a module."""
+    name = "tools/native-build"
+    text = run_out(["git", "-C", REPO, "archive", "--format=tar", commit, "--", name], "git archive " + name)
+    with tarfile.open(fileobj=io.BytesIO(text)) as t:
+        text = t.extractfile(name).read()
+    mod = types.ModuleType("native_build_for_release")
+    mod.__file__ = os.path.join(REPO, *name.split("/"))
+    exec(compile(text, "{}:{}".format(commit, name), "exec"), mod.__dict__)
+    odd = sorted({p for p, _, _ in mod.TARGETS} - set(UNAMES))
+    if odd:
+        raise Stop("this tools/release does not know the commit's target {}".format(", ".join(odd)))
+    return mod
 
 
 def source_copy(dst, paths, commit):
@@ -340,7 +363,7 @@ def make_notices(src, plans):
         lock = locked_crates(f.read())
     where = {}
     for p in plans:
-        text = run_out([rust_env, "cargo", "tree", "--locked", "--offline", "--target", RUST_TARGET[p], "--edges", "normal",
+        text = run_out([rust_env, "cargo", "tree", "--locked", "--offline", "--target", rust_target(p), "--edges", "normal",
                         "--prefix", "none", "--format", "{p}|{l}|{r}"], "cargo tree " + p, cwd=native).decode("utf-8")
         for c in tree_crates(text):
             where.setdefault(c, []).append(p)
@@ -357,7 +380,7 @@ def make_notices(src, plans):
     for page in ("COPYRIGHT-library.html", "COPYRIGHT.html"):
         with open(os.path.join(doc, page), encoding="utf-8") as f:
             pages.append(f.read())
-    std = std_notices(pages[0], pages[1], os.path.join(doc, "licenses"), std_crates(sysroot, [RUST_TARGET[p] for p in plans]))
+    std = std_notices(pages[0], pages[1], os.path.join(doc, "licenses"), std_crates(sysroot, [rust_target(p) for p in plans]))
     zig = os.path.dirname(os.path.realpath(run_out([rust_env, "sh", "-c", "command -v zig"], "tools/rust-env zig").decode().strip()))
     runtimes, seen = [], {}
     for p in plans:
@@ -382,14 +405,14 @@ def manifest_text(plans):
 
 def write_sums(folder):
     names = sorted(f for f in os.listdir(folder) if f != "SHA256SUMS")
-    write(os.path.join(folder, "SHA256SUMS"), "".join("{}  {}\n".format(NB.sha256(os.path.join(folder, f)), f) for f in names))
+    write(os.path.join(folder, "SHA256SUMS"), "".join("{}  {}\n".format(sha256(os.path.join(folder, f)), f) for f in names))
 
 
 def sums_problems(folder):
     """What SHA256SUMS says otherwise than the folder holds."""
     with open(os.path.join(folder, "SHA256SUMS"), encoding="utf-8") as f:
         want = dict(reversed(ln.rstrip("\n").split("  ", 1)) for ln in f)
-    have = {f: NB.sha256(os.path.join(folder, f)) for f in os.listdir(folder) if f != "SHA256SUMS"}
+    have = {f: sha256(os.path.join(folder, f)) for f in os.listdir(folder) if f != "SHA256SUMS"}
     return ["{}: {}".format(f, "not in SHA256SUMS" if f not in want else "missing" if f not in have else "another sha256")
             for f in sorted(set(want) | set(have)) if want.get(f) != have.get(f)]
 
@@ -442,8 +465,7 @@ def gates_code(check, native, names, work):
     return r.returncode
 
 
-def release(out, work, names, plans):
-    commit = head_commit()
+def release(out, work, names, plans, commit):
     print("release: commit {}, targets {}".format(commit, ", ".join(plans)), flush=True)
     changed = uncommitted(commit)
     if changed:
@@ -477,7 +499,7 @@ def release(out, work, names, plans):
     write(os.path.join(native, "THIRD_PARTY_NOTICES"), make_notices(one, plans))
     write_sums(native)
     bad += step("SHA256SUMS", sums_problems(native) + ["{}: not the file tools/native-build listed".format(p) for p in plans
-                                                       if NB.sha256(os.path.join(native, file_name(p))) != first[p]["sha256"]])
+                                                       if sha256(os.path.join(native, file_name(p))) != first[p]["sha256"]])
     bad += step("size gate", size_problems({file_name(p): os.path.getsize(os.path.join(native, file_name(p))) for p in plans}))
     check = source_copy(os.path.join(work, "check"), CHECK_PATHS, commit)
     with open(os.path.join(check, "brand.json"), encoding="utf-8") as f:
@@ -501,6 +523,7 @@ def fresh(path, what):
 
 
 def main(argv):
+    global NB
     opt = {"--out": None, "--work": None, "--names": None}
     want = []
     i = 0
@@ -516,6 +539,19 @@ def main(argv):
         else:
             opt[a] = argv[i + 1]
         i += 2
+    if not opt["--out"]:
+        die("--out DIR is needed (see --help)")
+    if opt["--names"] and not os.path.isfile(opt["--names"]):
+        die("--names {}: no such file".format(opt["--names"]))
+    out = fresh(opt["--out"], "--out")
+    work = fresh(opt["--work"], "--work") if opt["--work"] else None
+    if not own_tree():
+        die("{} is not a git checkout of its own: there is no commit to build".format(REPO))
+    try:
+        commit = head_commit()
+        NB = native_build_of(commit)
+    except Stop as e:
+        die(str(e))
     plans = [p for p, _, _ in NB.TARGETS]
     unknown = [w for w in want if w not in plans]
     if unknown:
@@ -523,21 +559,13 @@ def main(argv):
     partial = bool(want) and set(want) != set(plans)
     if want:
         plans = [p for p in plans if p in want]
-    if not opt["--out"]:
-        die("--out DIR is needed (see --help)")
     if platform.system() != "Darwin" and any(p.startswith("darwin") for p in plans):
         die("the darwin targets need a Mac (Apple's linker); name the others with --target for a trial")
-    if opt["--names"] and not os.path.isfile(opt["--names"]):
-        die("--names {}: no such file".format(opt["--names"]))
-    out = fresh(opt["--out"], "--out")
-    work = fresh(opt["--work"], "--work") if opt["--work"] else None
-    if not own_tree():
-        die("{} is not a git checkout of its own: there is no commit to build".format(REPO))
     os.makedirs(out, exist_ok=True)
     tmp = work or tempfile.mkdtemp(prefix="store-release-")
     os.makedirs(tmp, exist_ok=True)
     try:
-        bad = release(out, os.path.realpath(tmp), opt["--names"], plans)
+        bad = release(out, os.path.realpath(tmp), opt["--names"], plans, commit)
     except Stop as e:
         print("FAIL {}".format(e))
         bad = 1

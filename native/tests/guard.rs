@@ -214,22 +214,14 @@ fn a_signal_catch_maps_the_code() {
     assert!(t0.elapsed() < Duration::from_secs(3));
 }
 
-/// A process that runs: kill(pid, 0) works and it is no zombie (Linux: /proc's state; macOS:
-/// launchd reaps an orphan's zombie at once).
-fn alive(pid: i32) -> bool {
-    // SAFETY: signal 0 only checks that the process exists and may be signalled.
-    if unsafe { libc::kill(pid, 0) } != 0 {
-        return false;
-    }
-    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(st) => !st.contains(") Z "),
-        Err(_) => true,
-    }
-}
-
 /// The id util::run's child wrote (the seam's `pid=`), or None.
 fn read_pid(p: &std::path::Path) -> Option<i32> {
     std::fs::read_to_string(p).ok()?.trim().parse().ok()
+}
+
+/// util::run's child, while it runs: its command line holds the path it wrote its id to.
+fn child_of(p: &std::path::Path) -> Option<common::Known> {
+    common::Known::find(read_pid(p)?, p.to_str().unwrap())
 }
 
 /// A TERM that arrives while util::run starts its child (the helper prints `ready`, then the
@@ -263,16 +255,15 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
         let mut r = std::io::BufReader::new(ch.stdout.take().unwrap());
         r.read_line(&mut line).unwrap();
         assert_eq!(line, "ready\n", "run {i}");
+        let mut seen = None;
         if i >= RACES {
-            let t0 = Instant::now();
-            while read_pid(&pidf).is_none() && t0.elapsed() < Duration::from_secs(30) {
-                std::thread::sleep(Duration::from_millis(5));
+            common::wait_until(30, || read_pid(&pidf).is_some());
+            seen = child_of(&pidf);
+            if seen.is_none() {
+                let _ = ch.kill();
+                let _ = ch.wait();
+                panic!("run {i}: no child seen running: {:?}", read_pid(&pidf));
             }
-            let pid = read_pid(&pidf);
-            assert!(
-                pid.is_some_and(|p| common::runs(p, &bin())),
-                "run {i}: no child seen running: {pid:?}"
-            );
         }
         // SAFETY: sends TERM to the helper this test started and has not reaped yet.
         assert_eq!(
@@ -287,18 +278,14 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
         );
         // a child that outlived the helper keeps running its seam, so it has written its id
         std::thread::sleep(Duration::from_millis(300));
-        if let Some(pid) = read_pid(&pidf) {
+        if read_pid(&pidf).is_some() {
             started += 1;
-            let t0 = Instant::now();
-            while alive(pid) && t0.elapsed() < Duration::from_secs(3) {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            if common::runs(pid, &bin()) {
-                left.push((i, pid));
-                // SAFETY: ends the leftover child this test's helper started (a test-mode
-                // `store status`, which TERM ends).
-                unsafe { libc::kill(pid, libc::SIGTERM) };
-            }
+        }
+        // a leftover child is ended as `k` is dropped
+        if let Some(k) = seen.or_else(|| child_of(&pidf))
+            && !k.ends_within(3)
+        {
+            left.push((i, k.pid));
         }
     }
     let _ = std::fs::remove_dir_all(&dir);

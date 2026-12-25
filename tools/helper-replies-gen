@@ -320,7 +320,7 @@ def record(native=None, ran=None):
         if native is not None:
             stage_native(stage, native)
             env["STORE_NATIVE_SUBS"] = " ".join(slice_a())
-        note, perl_ran = os.path.join(tmp, "note"), os.path.join(tmp, "perl-ran")
+        note, to_perl = os.path.join(tmp, "note"), os.path.join(tmp, "to-perl")
         launcher = os.path.join(stage, LAUNCHER_DIR, name + "-store")
         start = hostrun.tool_argv(launcher)
         work = os.path.join(tmp, "work")
@@ -341,7 +341,7 @@ def record(native=None, ran=None):
             cmd, argv_file = start_argv(start + argv, os.path.join(tmp, "argv"))
             if native is not None:
                 env["STORE_RECORD_NOTE"] = spelling.helper(note)
-                env["STORE_TEST_PERL_INC_OUT"] = spelling.helper(perl_ran)
+                env["STORE_TEST_HANDOVER_OUT"] = spelling.helper(to_perl)
             try:
                 r = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=60,
                                    input=data, stdin=None if stdin else subprocess.DEVNULL)
@@ -354,9 +354,9 @@ def record(native=None, ran=None):
                     with open(note, encoding="utf-8") as f:
                         said = f.read().strip()
                     os.remove(note)
-                if os.path.exists(perl_ran):
+                if os.path.exists(to_perl):
                     said = said.replace("helper=native", "handed to Perl by helper=native")
-                    os.remove(perl_ran)
+                    os.remove(to_perl)
                 ran.append((label or "(set-up)", argv[0], said))
             if label is None:   # a set-up call, not recorded
                 continue
