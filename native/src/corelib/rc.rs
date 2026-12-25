@@ -165,6 +165,11 @@ impl RunCtx {
         if let Ok(s) = &spec {
             let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));
             unsupported.extend(keys.map(|k| format!("spec:{k}")));
+            // a mark of a rule with no text for an id can decide whether a draft fits
+            let rules = s.get("secret_rules");
+            if a.sub == "queue-add" && rules.is_ok_and(crate::secrets::has_nameless_rule) {
+                unsupported.push("spec:secret_rules".into());
+            }
         }
         if !unsupported.is_empty() {
             return Err(NeedsPerl(unsupported));

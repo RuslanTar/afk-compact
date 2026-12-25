@@ -482,7 +482,6 @@ pub fn say(l: &str) {
 
 /// args::init_sid: the session id checked (`sid_arg`), the run context for it with the settings
 /// among the flags, and the preamble's rows. `sub`: the subcommand; `writer`: None is `helper`.
-/// `queue-add` belongs to Perl when a secret rule of the spec has no text for an id.
 pub fn init_sid(
     sub: &'static str,
     opt: &Parsed,
@@ -496,15 +495,6 @@ pub fn init_sid(
         actor: None,
         flags: flags_from(opt),
     })?;
-    // a mark of such a rule can decide whether a draft fits; nothing is written or read yet
-    let rules = rc
-        .spec
-        .as_ref()
-        .ok()
-        .and_then(|s| s.get("secret_rules").ok());
-    if sub == "queue-add" && rules.is_some_and(crate::secrets::has_nameless_rule) {
-        return Err(Stop::Perl);
-    }
     rc.preamble();
     Ok(rc)
 }
