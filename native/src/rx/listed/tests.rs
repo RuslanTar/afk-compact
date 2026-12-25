@@ -74,6 +74,7 @@ fn what_is_known_to_differ_goes_to_perl() {
         "a{03}",
         "a{0}b",
         "a{2,1}b",
+        "a{3,1}{2}b",
         "a{b",
         "[[:alpha:]]",
         "[]a]",

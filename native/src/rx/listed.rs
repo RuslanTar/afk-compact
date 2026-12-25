@@ -373,6 +373,10 @@ impl Reader<'_> {
             return Ok(p);
         };
         self.i += len;
+        // first of all: Perl reads on after one without a look at what follows
+        if hi.is_some_and(|hi| hi == 0 || hi < lo) {
+            return unlisted("a count of none");
+        }
         let lazy = self.eat('?');
         match self.peek() {
             Some('+') if !lazy => return unlisted("a possessive quantifier"),
@@ -382,9 +386,6 @@ impl Reader<'_> {
         }
         if p.empty {
             return unlisted("a quantifier on what can match nothing");
-        }
-        if hi.is_some_and(|hi| hi == 0 || hi < lo) {
-            return unlisted("a count of none");
         }
         if p.group && self.reads == Reads::Groups {
             return unlisted("a repeated group whose text is read");
