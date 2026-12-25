@@ -497,7 +497,11 @@ pub fn init_sid(
         flags: flags_from(opt),
     })?;
     // a mark of such a rule can decide whether a draft fits; nothing is written or read yet
-    let rules = rc.spec.as_ref().ok().and_then(|s| s.get("secret_rules").ok());
+    let rules = rc
+        .spec
+        .as_ref()
+        .ok()
+        .and_then(|s| s.get("secret_rules").ok());
     if sub == "queue-add" && rules.is_some_and(crate::secrets::has_nameless_rule) {
         return Err(Stop::Perl);
     }

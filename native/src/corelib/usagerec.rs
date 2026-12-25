@@ -226,9 +226,7 @@ pub fn read_all(ctx: &Ctx, now: f64) -> Vec<Entry> {
         return Vec::new();
     };
     match j.get("readings") {
-        Some(Val::Arr(l)) if says(&j, "schema", &schema(ctx)) => {
-            entries(l, now)
-        }
+        Some(Val::Arr(l)) if says(&j, "schema", &schema(ctx)) => entries(l, now),
         _ => Vec::new(),
     }
 }
@@ -319,9 +317,8 @@ pub fn note(ctx: &Ctx, new: Vec<Entry>, now: f64) -> Vec<Entry> {
             continue;
         }
         let reset = |e: &Entry| e.resets_at.unwrap_or(Num::Iv(0));
-        let same = |o: &Entry| {
-            e.statusline && o.pct() == e.pct() && by_reset(reset(o), reset(&e)).is_eq()
-        };
+        let same =
+            |o: &Entry| e.statusline && o.pct() == e.pct() && by_reset(reset(o), reset(&e)).is_eq();
         match old {
             Some(o) if same(&o) => {
                 if e.at() - o.last() < SAME_S {

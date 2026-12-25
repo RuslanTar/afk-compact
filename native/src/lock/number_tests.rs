@@ -205,7 +205,9 @@ fn mixed_forms_are_this_perls() {
     let signs = [
         "", "+", "-", " ", "++", "--", "+-", "-+", " -", "- ", "+ ", "- -", "\t+",
     ];
-    let marks = ["", "1", "1.", "1#", "1.#", "1.0#", "1..#", "1.##", "#", "1.# "];
+    let marks = [
+        "", "1", "1.", "1#", "1.#", "1.0#", "1..#", "1.##", "#", "1.# ",
+    ];
     let words = "inf INF in infi infinity Infinityx infx inf0 ind IND ind0 indx nan NaN na nanq \
                  NANS qnan sNaN QNANq qqnan xnan nanx nan1 nan( nan() nan(1) nan(0x1f) nan(0b2) \
                  nan(abc) nan(1.5) nan(1e5) nan(1e) nan(s) nan(sss) nan(-) nan(+) nan(1x nan(1)x \

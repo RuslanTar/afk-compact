@@ -516,7 +516,10 @@ struct Special {
 /// `1.#QNAN`, whose point may be missing. What follows does not matter, but for a payload that is
 /// a fraction. number_tests.rs has Perl's own answers.
 fn special_at(b: &[u8], i: usize) -> Option<Special> {
-    if !matches!(b.get(i)?.to_ascii_lowercase(), b'1' | b'i' | b'n' | b'q' | b's') {
+    if !matches!(
+        b.get(i)?.to_ascii_lowercase(),
+        b'1' | b'i' | b'n' | b'q' | b's'
+    ) {
         return None;
     }
     let low = b[i..].to_ascii_lowercase();
@@ -626,7 +629,10 @@ pub(crate) fn perl_numify(b: &[u8]) -> f64 {
     let signed = |v: f64, minus: bool| if minus { -v } else { v };
     let (i, first) = sign_at(b, blanks(b, 0));
     let minus = first == Some(true);
-    if let Some(v) = special_at(b, i).map(|s| s.value).or_else(|| decimal_at(b, i)) {
+    if let Some(v) = special_at(b, i)
+        .map(|s| s.value)
+        .or_else(|| decimal_at(b, i))
+    {
         return signed(v, minus);
     }
     if first.is_none() {
