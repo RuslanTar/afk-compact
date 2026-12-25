@@ -37,6 +37,10 @@ fn tagged(p: &PStr) -> String {
 /// `unhex` for the Perl scripts: the reverse of `tagged`.
 const UNHEX: &str = r#"sub unhex { my $s = pack('H*', substr($_[0], 1)); if ($_[0] =~ /^c/) { utf8::decode($s); utf8::upgrade($s) } return $s }"#;
 
+/// More backtracks than a machine counts within the largest limit (20 s): it ends only an abandoned
+/// attempt.
+const BACKTRACKS: usize = 1 << 32;
+
 /// Any pattern rx.rs can match: the module does not ask where one is from ([`compile`] does).
 fn entry(src: &PStr, at: usize) -> Entry {
     let rx = Rx::with_limit(src, Flags::default(), BACKTRACKS).expect("rx.rs takes it");

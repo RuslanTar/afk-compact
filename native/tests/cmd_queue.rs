@@ -8,7 +8,8 @@
 mod common;
 
 use std::ffi::{OsStr, OsString};
-use std::io::Write;
+use std::fs::File;
+use std::io::{Seek, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
@@ -221,6 +222,14 @@ fn output_of(child: Child) -> mpsc::Receiver<Output> {
     rx
 }
 
+/// A file with these bytes, opened once: this end, and the one a child gets as its stdin. Both
+/// have one offset.
+fn shared_file(path: &Path, data: &[u8]) -> (File, File) {
+    put(path, data);
+    let f = File::open(path).unwrap();
+    (f.try_clone().unwrap(), f)
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Side {
     Perl,
@@ -346,6 +355,15 @@ impl Bench {
         let o = child.wait_with_output().unwrap();
         drop(t.join().unwrap());
         self.left(o)
+    }
+
+    /// How much of its stdin, a file, the call took: the child shares this process's offset.
+    fn taken(&self, side: Side, c: &Call) -> u64 {
+        let (mut file, same) = shared_file(&self.dir.join("stdin"), &c.stdin);
+        let mut cmd = self.command(side, c);
+        let o = cmd.stdin(same).spawn().unwrap().wait_with_output();
+        o.unwrap();
+        file.stream_position().unwrap()
     }
 
     /// The call with an open stdin that gives nothing: what it left when it ended within `limit`
@@ -943,28 +961,75 @@ fn a_rule_holds_whatever_its_id_is() {
         n[0].out(),
         "NOT QUEUED (secret): true; keep it in Questions\n"
     );
-    // Perl prints a reference's address, and leaves a rule with no id out: a HARD rule never is
-    for (id, name) in [
-        ("[]", "ARRAY(0x0)"),
-        ("{\"a\":1}", "HASH(0x0)"),
-        ("null", "no-id"),
-    ] {
-        let rules = [rule(id, "HARD", "zebra"), rule(id, "WARN", "okapi")];
-        spec_with(&b, &rules.join(","));
-        let n = b.all(Side::Native, &[asks("zebra"), asks("okapi")], &none);
-        assert!(!n[1].holds("zebra") && n[0].file("sent").is_none());
+    // Perl leaves a rule with no id out: here a HARD one never is
+    let rules = [rule("null", "HARD", "zebra"), rule("null", "WARN", "okapi")];
+    spec_with(&b, &rules.join(","));
+    let n = b.all(Side::Native, &[asks("zebra"), asks("okapi")], &none);
+    assert!(!n[1].holds("zebra") && n[0].file("sent").is_none());
+    assert_eq!(
+        n[0].out(),
+        "NOT QUEUED (secret): no-id; keep it in Questions\n"
+    );
+    assert!(!n[1].file("sent").unwrap().contains("[redacted:no-id]"));
+}
+
+/// A rule whose id is a list or an object has an address for a name in Perl, which can make a draft
+/// too long: the call is Perl's, and with no Perl nothing is sent.
+#[test]
+fn a_rule_with_no_text_for_an_id_makes_the_call_perls() {
+    let mut b = Bench::new("nameless");
+    let long = |word: &str| add(open(&format!("{} {word}?", "a".repeat(577)))).says(QUEUED, 0);
+    for id in ["[]", "{\"a\":1}"] {
+        let rule = |class: &str, re: &str| {
+            format!("{{\"id\":{id},\"class\":\"{class}\",\"re\":\"{re}\"}}")
+        };
+        spec_with(&b, &[rule("WARN", "x"), rule("HARD", "zebra")].join(","));
+        let calls = [long("x"), long("y"), long("zebra")];
+        b.hand_over = false;
+        for l in b.all(Side::Native, &calls, &none) {
+            assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
+            assert!(l.file("calls").is_none() && l.file(ROWS).is_none());
+        }
+        b.hand_over = true;
+        let n = b.all(Side::Native, &calls, &none);
         assert_eq!(
             n[0].out(),
-            format!("NOT QUEUED (secret): {name}; keep it in Questions\n")
+            "NOT QUEUED (invalid): question-size; keep it in Questions\n"
         );
-        let sent = n[1].file("sent").unwrap();
-        // a WARN rule without an id is no rule, as in Perl
-        assert_eq!(
-            sent.contains(&format!("[redacted:{name}]")),
-            id != "null",
-            "{sent}"
-        );
+        assert!(n[0].file("calls").is_none());
+        assert_eq!(n[1].out(), "QUEUED p/01\n");
+        assert!(n[2].out().starts_with("NOT QUEUED (secret): "));
+        assert!(!n[2].out().contains("(0x0)"), "{}", n[2].out());
+        assert_eq!(n[2].file("calls").unwrap().matches("<add>").count(), 1);
     }
+}
+
+/// A threshold that is no number, in any of Perl's spellings, asks for no entropy.
+#[test]
+fn a_threshold_that_is_no_number_holds_every_match() {
+    let b = Bench::new("threshold");
+    // each with a letter of its own, whose run has no entropy; past the last one no text has any
+    let forms = [
+        ("q", "1.#QNAN"),
+        ("w", "1.#IND"),
+        ("z", "qNaN"),
+        ("k", "-sNaN"),
+        ("j", "1#nan(7)"),
+        ("v", "nanq"),
+        ("y", "1.#INF"),
+    ];
+    let rule = |(c, form): (&str, &str)| {
+        format!(
+            "{{\"id\":\"r-{c}\",\"class\":\"HARD\",\"re\":\"{c}{c}+\",\"min_entropy\":\"{form}\"}}"
+        )
+    };
+    spec_with(&b, &forms.map(rule).join(","));
+    let ask = |(c, _): (&str, &str)| add(open(&format!("{}?", c.repeat(4)))).says(QUEUED, 0);
+    let calls = forms.map(ask);
+    let n = b.same(&calls, &none);
+    let held = |l: &Left| l.out().starts_with("NOT QUEUED (secret)");
+    let held: Vec<bool> = n.iter().map(held).collect();
+    assert_eq!(held, [true, true, true, true, true, true, false]);
 }
 
 /// The user's own rules: a hit of each class, a rule that never answers, a number as a text.
@@ -983,7 +1048,7 @@ fn the_users_secret_rules_hold_for_a_draft() {
             put(&w.join("home/.claude/settings.json"), json);
         }
     };
-    let plain = "HARD:acme-[0-9]+;WARN:zed[a-z]+;WARN:^[0-9]+$";
+    let plain = "HARD:acme-[0-9]+;WARN:zed[a-z]+;WARN:^[0-9]+\\z";
     let calls = [
         add(open("Is acme-77 it?"))
             .says(QUEUED, 0)
@@ -1491,6 +1556,40 @@ fn a_call_with_a_pattern_only_perl_takes_is_perls() {
     }
 }
 
+/// A rule of a changed spec that this helper does not run is no rule less: Perl gets the call.
+#[test]
+fn a_spec_rule_only_perl_takes_is_perls() {
+    let mut b = Bench::new("spec-rule");
+    let asks = [add(open("Is PIN it?")).says(QUEUED, 0)];
+    let refused = "NOT QUEUED (secret): pin; keep it in Questions\n";
+    let text = |re: &str| format!(r#"{{"id":"pin","class":"HARD","re":"{re}"}}"#);
+    for (re, handed) in [
+        ("PIN(?#comment)+", true),
+        (r"\\bPIN\\b", true),
+        ("[P]IN", false),
+    ] {
+        spec_with(&b, &text(re));
+        b.hand_over = true;
+        assert_eq!(b.same(&asks, &none)[0].out(), refused, "{re}");
+        b.hand_over = false;
+        b.fresh();
+        let l = b.run(Side::Native, &asks[0]);
+        let want = if handed {
+            "REFUSED: helper-runtime\n"
+        } else {
+            refused
+        };
+        assert_eq!(l.out(), want, "{re}");
+        assert!(l.file("calls").is_none());
+        // a command that scans nothing is no business of the rules
+        let l = b.run(
+            Side::Native,
+            &call(&["notice", "claim", "--id", "a", "--root", "ROOT"]),
+        );
+        assert_eq!(l.out(), "show\n", "{re}");
+    }
+}
+
 /// A draft that came before a read error is the draft, as in Perl.
 #[test]
 fn a_draft_before_a_read_error_is_kept() {
@@ -1542,6 +1641,19 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
         if i < 5 {
             assert_eq!(n, ask(Side::Perl), "call {i}");
         }
+        // nor does it take bytes that are there
+        let c = Call {
+            args: c.args.clone(),
+            env: c.env.clone(),
+            ..add(open("Q?"))
+        };
+        let taken = |side| {
+            b.fresh();
+            tree(&b);
+            b.taken(side, &c)
+        };
+        assert_eq!(taken(Side::Native), 0, "call {i}");
+        assert!(i == 5 || taken(Side::Perl) == 0, "call {i}");
     }
     // the wait tells: a call that needs its draft does not end before it comes
     for side in [Side::Perl, Side::Native] {
@@ -1551,6 +1663,8 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
                 .is_none()
         );
         assert!(b.dir.join("w/calls").exists(), "{side:?}");
+        b.fresh();
+        assert!(b.taken(side, &add(open("Q?")).says(QUEUED, 0)) > 0);
     }
 }
 

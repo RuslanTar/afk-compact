@@ -603,6 +603,17 @@ fn same_answers_as_perl() {
         ("max-out-1", r#"{"argv":["echo","hello"],"max_out":1}"#.into()),
         // Always timed out, before any read: the one timeout case that does not depend on time.
         ("timeout-0", r#"{"argv":["true"],"timeout_ms":0}"#.into()),
+        (
+            "timeout-0-not-found",
+            r#"{"argv":["no-such-program-store-test"],"timeout_ms":0}"#.into(),
+        ),
+        (
+            "path-part-too-long",
+            format!(
+                r#"{{"argv":["onpath","a1"],"env":{{"PATH":{}}}}}"#,
+                q(&format!("{}:{bin}:/bin", "x".repeat(4096)))
+            ),
+        ),
         // The child closes stdout and runs on: the answer waits for its exit (within 60 s).
         (
             "stdout-closed-child-runs-on",

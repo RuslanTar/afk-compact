@@ -23,15 +23,28 @@
 //!   effective ids, so an ACL counts as it does for chdir) is 126, started true; any other
 //!   start failure 127, started false; EMFILE, ENFILE, EAGAIN and ENOMEM, Perl's pipe or fork
 //!   failing, -1 with started false.
-//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them for
-//!   Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS; musl's
-//!   execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE ARGS...`.
-//!   For a name with no `/`, FILE is the one the search of the child's PATH reached: only the
-//!   kernel knows which it can start (one whose `#!` names nothing is passed over), so each
-//!   candidate is started in turn as execvp does (`start_again`; an empty part is the current
-//!   folder, a relative part is relative to `cwd`). With the child's PATH unset, argv[0] is looked
-//!   up here along glibc's default "/bin:/usr/bin" (musl's adds /usr/local/bin first) and started
-//!   by that path, argv[0] kept.
+//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them
+//!   for Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS;
+//!   musl's execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE
+//!   ARGS...`. A name with no `/` is searched here from the start, once: each file of the
+//!   child's PATH is started in turn (`begin`, `walk`), the errors glibc passes over are
+//!   passed over (ESTALE, ENODEV and ETIMEDOUT too, where musl ends the search), and the
+//!   file that gave ENOEXEC is the one /bin/sh gets. An empty part is the current folder, a
+//!   relative one is relative to `cwd`; argv[0] is kept. A file of an empty part is started
+//!   as `./name`, where glibc starts the bare name, so a script with a `#!` line reads
+//!   `./name` as its `$0`: std searches the PATH for a name with no `/`, and an execve of
+//!   our own is refused by the no-network gate (accepted). A part of 4,096 bytes or more is
+//!   passed over. (glibc then also tries the current folder, as if an empty part came next,
+//!   when another part follows: not copied, since that starts a program from a folder the
+//!   PATH does not name.) With the child's PATH unset the search is glibc's default
+//!   "/bin:/usr/bin" (musl's adds /usr/local/bin first). On macOS the system's own search
+//!   does all of this.
+//! - The deadline and the search: once `timeout_ms` has passed, no further file is started and the
+//!   answer is the timeout's. Perl's child does the searching, so its parent ends the search itself
+//!   at the deadline. Here one start is one call that cannot be left: when a single file's start
+//!   blocks (a dead network mount) and then succeeds, the program has begun after the deadline. It
+//!   gets no stdin and TERM at once, but it can have run for a moment, and the call lasts as long as
+//!   that start; in Perl the program never runs and the call ends at the deadline.
 //! - C strings: Perl's exec, %ENV and chdir cut an argument after argv[0], an env name, an env
 //!   value and `cwd` at the first NUL; so does this file (std refuses a NUL). Only a NUL in
 //!   argv[0] fails the start on both sides (127).
@@ -233,6 +246,26 @@ pub struct Outcome {
     pub started: bool,
 }
 
+/// `env` entries that give a child the environment it has under the Perl helper: without what
+/// src/launcher.tmpl unsets before it runs perl (store_perl), as a child can be a script that runs
+/// a perl; with the PERL_BADLANG=0 it sets there; and without STORE_PLUGIN_ROOT, which it sets for
+/// this helper alone (store_native; no child needs it: a launcher that one starts finds its own).
+/// For every child but queue_cmd's, which keeps the whole environment (tests/contract/env.json).
+pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
+    [
+        ("PERL5OPT", None),
+        ("PERL5LIB", None),
+        ("PERLLIB", None),
+        ("PERL5DB", None),
+        ("PERL_UNICODE", None),
+        ("PERLIO", None),
+        ("PERL_BADLANG", Some("0")),
+        ("STORE_PLUGIN_ROOT", None),
+    ]
+    .map(|(k, v)| (k.into(), v.map(OsString::from)))
+    .into()
+}
+
 /// Perl's sysread size in util::run.
 const READ_CHUNK: usize = 65536;
 /// After a timeout's TERM: how long the child gets, polled every `REAP_STEP_MS`, before KILL.
@@ -253,6 +286,7 @@ pub fn run(argv: &[OsString], o: &Opts) -> Outcome {
 fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let t0 = Instant::now();
     let ms = |t0: Instant| t0.elapsed().as_millis() as u64;
+    let late = || t0.elapsed() >= Duration::from_millis(o.timeout_ms);
     // Perl's fork writes what waits for stdout first; before the spawn guard, which an exit needs
     crate::exit::flush_out();
     let Some(prog) = argv.first() else {
@@ -283,19 +317,23 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     sys::sigchld_default();
     // Perl's exec takes C strings: each argument ends at its first NUL.
     let args: Vec<OsString> = argv[1..].iter().map(|a| sys::c_cut(a)).collect();
-    let program = match sys::resolve(prog, o, std_start) {
-        Ok(p) => p,
-        Err(e) => return failed(e),
-    };
     // exit.rs's spawn guard, from before the start until the group's clean-up is registered (or
     // the child is ended): an exit (a signal or console event handled on another thread) waits
     // for it, so the child it may have started is stopped; once an exit has begun, this thread
     // parks here and starts nothing.
     let guard = crate::exit::spawn_guard();
-    let spawned = start(&program, prog, &args, o, std_start)
-        .or_else(|e| start_again(e, program != *prog, prog, &args, o, std_start));
-    let mut child = match spawned {
+    let mut child = match begin(prog, &args, o, std_start, &late) {
         Ok(ch) => ch,
+        // the search ended for the deadline, or failed after it: Perl's parent has given up by then
+        Err(_) if late() => {
+            return Outcome {
+                exit: -1,
+                out: Vec::new(),
+                timed_out: true,
+                ms: ms(t0),
+                started: true,
+            };
+        }
         Err(e) => return failed(e),
     };
     let Some(group) = sys::Group::start(&child) else {
@@ -316,7 +354,10 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     drop(guard);
     let catch = crate::exit::child_wait();
 
-    if let (Some(data), Some(w)) = (o.stdin.clone(), child.take_stdin()) {
+    // a program whose start took all the time gets nothing to act on (module text)
+    if !late()
+        && let (Some(data), Some(w)) = (o.stdin.clone(), child.take_stdin())
+    {
         sys::write_stdin(w, data);
     }
     let (out, timed_out) = match child.take_stdout() {
@@ -549,34 +590,50 @@ fn start(
         .map(Kid::Std)
 }
 
-/// execvp's rules after a failed start `e` (glibc, macOS): a file the kernel cannot run (no `#!`
-/// line) is run by /bin/sh, and a file on the PATH that is not there, may not be run or whose
-/// interpreter is not there is passed over. musl's exec family has not the first, so the static
-/// Linux build does it here, as Perl on a glibc system does. `looked_up`: `sys::resolve` has picked
-/// the file, not the system's own search.
-fn start_again(
-    e: std::io::Error,
-    looked_up: bool,
+/// The child started by execvp's rules (glibc, macOS): a file the kernel cannot run (no `#!` line)
+/// is run by /bin/sh, and a name with no `/` is searched on the child's PATH. musl's exec family
+/// has not the first and ends the second at errors glibc passes over, so the static Linux build
+/// walks the PATH itself, as Perl on a glibc system does. Elsewhere the system searches, and the
+/// walk is there only for a file it could not run. `late`: the deadline has passed; nothing more is
+/// started then, and the error is no answer.
+fn begin(
     prog: &std::ffi::OsStr,
     args: &[OsString],
     o: &Opts,
     std_start: bool,
+    late: &dyn Fn() -> bool,
 ) -> std::io::Result<Kid> {
-    if !(sys::no_format(&e) || looked_up && sys::search_goes_on(&e)) {
-        return Err(e);
-    }
     let by_sh = |file: OsString| {
         let mut rest = vec![file];
         rest.extend_from_slice(args);
         let sh = std::ffi::OsStr::new("/bin/sh");
         start(sh, sh, &rest, o, std_start)
     };
-    let Some(files) = sys::on_path(prog, o) else {
-        return by_sh(prog.to_os_string());
-    };
-    let mut last = e;
+    let files = sys::on_path(prog, o);
+    if !cfg!(target_os = "linux") || files.is_none() {
+        match start(prog, prog, args, o, std_start) {
+            Err(e) if sys::no_format(&e) && !late() => {}
+            r => return r,
+        }
+    }
+    match files {
+        Some(files) => walk(files, |f| start(f, prog, args, o, std_start), by_sh, late),
+        None => by_sh(prog.to_os_string()),
+    }
+}
+
+/// execvp's search, once over `files` (`sys::on_path`): the first that starts, the first the kernel
+/// cannot run given to `by_sh`, or the first error that ends the search: any one once it is `late`.
+fn walk<T>(
+    files: Vec<(OsString, OsString)>,
+    mut start: impl FnMut(&std::ffi::OsStr) -> std::io::Result<T>,
+    by_sh: impl FnOnce(OsString) -> std::io::Result<T>,
+    late: &dyn Fn() -> bool,
+) -> std::io::Result<T> {
+    let mut last = std::io::Error::from(std::io::ErrorKind::NotFound);
     for (file, written) in files {
-        match start(&file, prog, args, o, std_start) {
+        match start(&file) {
+            Err(e) if late() => return Err(e),
             Err(e) if sys::no_format(&e) => return by_sh(written),
             Err(e) if sys::search_goes_on(&e) => last = e,
             r => return r,
@@ -766,28 +823,8 @@ mod sys {
 
     /// glibc's execvp search path when PATH is unset (Perl on Linux).
     const GLIBC_DEFAULT_PATH: &[u8] = b"/bin:/usr/bin";
-
-    /// What to start for argv[0] `prog`. Linux (the static musl build): with the child's PATH
-    /// unset, a name with no `/` is looked up along glibc's "/bin:/usr/bin" (musl's execvp
-    /// would search "/usr/local/bin:/bin:/usr/bin"); the first file the kernel lets this
-    /// user run, as execvp skips one that gives EACCES; Err(ENOENT) when none (Perl's child
-    /// exits 127). Otherwise `prog` itself. (`_std_start`: a Windows test knob.)
-    pub fn resolve(prog: &OsStr, o: &super::Opts, _std_start: bool) -> std::io::Result<OsString> {
-        if !cfg!(target_os = "linux") || prog.as_bytes().contains(&b'/') || child_path(o).is_some()
-        {
-            return Ok(prog.to_os_string());
-        }
-        for d in GLIBC_DEFAULT_PATH.split(|b| *b == b':') {
-            let mut p = d.to_vec();
-            p.push(b'/');
-            p.extend_from_slice(prog.as_bytes());
-            let p = OsString::from_vec(p);
-            if std::fs::metadata(&p).is_ok_and(|m| m.is_file()) && kernel_x(Path::new(&p)) {
-                return Ok(p);
-            }
-        }
-        Err(std::io::Error::from_raw_os_error(libc::ENOENT))
-    }
+    /// Linux's, the NUL counted.
+    const PATH_MAX: usize = 4096;
 
     /// The child's own group: its pgid is its pid (`process_group(0)`).
     pub struct Group(i32);
@@ -850,8 +887,9 @@ mod sys {
 
     /// The files execvp tries for `prog`, in order: `d/prog` for each part `d` of the child's PATH
     /// (after `env`; glibc's "/bin:/usr/bin" when it is unset), `prog` alone for an empty part (the
-    /// current folder). Each as it is started and as execvp hands it to /bin/sh. None for a name
-    /// with a `/`, which is not searched.
+    /// current folder); a part of PATH_MAX bytes or more is left out, as glibc does. Each as it is
+    /// started (`./prog` for an empty part: std would search for a bare name) and as execvp hands it to
+    /// /bin/sh. None for a name with a `/`, which is not searched.
     pub fn on_path(prog: &OsStr, o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         if prog.as_bytes().contains(&b'/') {
             return None;
@@ -867,7 +905,8 @@ mod sys {
                 d => (at(d), at(d)),
             }
         };
-        Some(path.split(|b| *b == b':').map(file).collect())
+        let parts = path.split(|b| *b == b':').filter(|d| d.len() < PATH_MAX);
+        Some(parts.map(file).collect())
     }
 
     /// The kernel's own answer to "may this process run (a file) or search (a folder) `p`"
@@ -1099,12 +1138,6 @@ mod sys {
             Some(t) => OsString::from(t.split('\0').next().unwrap_or("")),
             None => s.to_os_string(),
         }
-    }
-
-    /// `prog` itself (CreateProcess searches; `which` is the proposal below). W-PROC-4's
-    /// read-as-given clause is kept by how `super::start` starts it (module text).
-    pub fn resolve(prog: &OsStr, _o: &super::Opts, _std_start: bool) -> std::io::Result<OsString> {
-        Ok(prog.to_os_string())
     }
 
     /// A program std's Command would start as `<prog>.exe` when that file is there
@@ -3047,7 +3080,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn the_enoexec_retry_walks_path_as_execvp() {
+    fn a_bare_name_is_searched_as_execvp_does() {
         use std::os::unix::fs::PermissionsExt;
         let os = |s: &str| OsString::from(s);
         let with = |path: Option<&str>, cwd: Option<&Path>| Opts {
@@ -3065,6 +3098,10 @@ mod tests {
                 (os("/x/ns"), os("/x/ns")),
             ])
         );
+        // a part too long for any path is left out
+        let long = |n| sys::on_path(prog, &with(Some(&format!("{}:/x", "y".repeat(n))), None));
+        assert_eq!(long(4096), Some(vec![(os("/x/ns"), os("/x/ns"))]));
+        assert_eq!(long(4095).unwrap().len(), 2);
         let unset = sys::on_path(prog, &with(None, None)).unwrap();
         assert_eq!(unset[1].0, os("/usr/bin/ns"));
         // a name with a `/` is not searched
@@ -3100,31 +3137,100 @@ mod tests {
         assert_eq!(go("a:b:c"), (127, String::new()));
     }
 
+    /// The search goes over the PATH once: what appears behind it is not seen, and the script that
+    /// was reached is the one /bin/sh gets.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_goes_on_as_glibcs_does() {
+        let os = |s: &str| OsString::from(s);
+        let go = |errors: &[i32]| {
+            let files = (0..errors.len())
+                .map(|k| (os(&format!("at{k}")), os(&format!("written{k}"))))
+                .collect();
+            let mut tried = Vec::new();
+            let r = walk(
+                files,
+                |f| {
+                    let e = errors[tried.len()];
+                    tried.push(f.to_os_string());
+                    match e {
+                        0 => Ok(f.to_os_string()),
+                        e => Err(std::io::Error::from_raw_os_error(e)),
+                    }
+                },
+                |f| Ok(os(&format!("sh {}", f.to_str().unwrap()))),
+                &|| false,
+            );
+            (r.map_err(|e| e.raw_os_error()), tried.len())
+        };
+        let on = [
+            libc::ENOENT,
+            libc::EACCES,
+            libc::ENOTDIR,
+            libc::ESTALE,
+            libc::ENODEV,
+            libc::ETIMEDOUT,
+        ];
+        for e in on {
+            assert_eq!(go(&[e, 0, 0]), (Ok(os("at1")), 2), "{e}");
+            assert_eq!(go(&[e, libc::ENOEXEC, 0]), (Ok(os("sh written1")), 2));
+            assert_eq!(go(&[e]), (Err(Some(e)), 1));
+        }
+        for e in [libc::EMFILE, libc::ENOMEM, libc::EAGAIN] {
+            assert_eq!(go(&[e, 0]), (Err(Some(e)), 1), "{e}");
+        }
+    }
+
+    /// A file whose start used the time up is the last one: neither the next file nor /bin/sh is
+    /// started after the deadline.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_ends_at_the_deadline() {
+        use std::cell::Cell;
+        // each start takes 3 s of a clock of 5 s
+        let go = |errors: &[i32]| {
+            let clock = Cell::new(0);
+            let mut tried = 0;
+            let mut shell = false;
+            let r = walk(
+                vec![(OsString::from("f"), OsString::from("f")); errors.len()],
+                |_| {
+                    clock.set(clock.get() + 3);
+                    tried += 1;
+                    match errors[tried - 1] {
+                        0 => Ok(()),
+                        e => Err(std::io::Error::from_raw_os_error(e)),
+                    }
+                },
+                |_| {
+                    shell = true;
+                    Ok(())
+                },
+                &|| clock.get() >= 5,
+            );
+            (r.is_ok(), tried, shell)
+        };
+        let (gone, text) = (libc::ETIMEDOUT, libc::ENOEXEC);
+        assert_eq!(go(&[gone, 0]), (true, 2, false));
+        assert_eq!(go(&[gone, gone, 0]), (false, 2, false));
+        assert_eq!(go(&[text, 0]), (true, 1, true));
+        assert_eq!(go(&[gone, text, 0]), (false, 2, false));
+    }
+
+    /// With no PATH: "/bin:/usr/bin", and argv[0] stays the name.
     #[cfg(target_os = "linux")]
     #[test]
     fn an_unset_path_is_searched_as_glibc_does() {
         let os = |s: &str| OsString::from(s);
         let unset = Opts {
             env: vec![(os("PATH"), None)],
+            timeout_ms: 60_000,
             ..Opts::default()
         };
-        let sh = sys::resolve(std::ffi::OsStr::new("sh"), &unset, false).unwrap();
-        assert!(sh == "/bin/sh" || sh == "/usr/bin/sh", "{sh:?}");
-        let e = sys::resolve(
-            std::ffi::OsStr::new("no-such-program-store-test"),
-            &unset,
-            false,
-        );
-        assert_eq!(e.unwrap_err().raw_os_error(), Some(libc::ENOENT));
-        // A PATH that is set: the name as given (musl's execvp searches it as glibc's).
-        let set = Opts {
-            env: vec![(os("PATH"), Some(os("/x")))],
-            ..Opts::default()
-        };
-        assert_eq!(
-            sys::resolve(std::ffi::OsStr::new("sh"), &set, false).unwrap(),
-            "sh"
-        );
+        let r = run(&["sh", "-c", "echo $0"].map(os), &unset);
+        assert_eq!((r.exit, &r.out[..]), (0, &b"sh\n"[..]));
+        let r = run(&[os("no-such-program-store-test")], &unset);
+        assert_eq!((r.exit, r.started), (127, false));
     }
 
     #[cfg(unix)]

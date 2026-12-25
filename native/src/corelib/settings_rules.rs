@@ -63,8 +63,7 @@ pub fn pattern_ok(p: &PStr, max: usize, reads: Reads) -> Pat {
     {
         return Pat::Invalid;
     }
-    // userre's limit: an attempt it has abandoned ends some day
-    match Rx::user(p, reads, super::userre::BACKTRACKS) {
+    match Rx::user(p, reads) {
         Ok(rx) => Pat::Ok(Arc::new(rx)),
         Err(RxErr::Compile(_)) => Pat::Invalid,
         Err(RxErr::Unsupported(_) | RxErr::Limit(_)) => Pat::Unsupported,
@@ -442,6 +441,8 @@ pub struct Prod {
     pub invalid: Vec<usize>,
     /// The places of the entries this helper cannot apply.
     pub unsupported: Vec<usize>,
+    /// The spec has a class only Perl can apply ([`Rx::left_to_perl`]).
+    pub spec_unsupported: bool,
 }
 
 impl Prod {
@@ -470,23 +471,30 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
         classes: Vec::new(),
         invalid: Vec::new(),
         unsupported: Vec::new(),
+        spec_unsupported: false,
     };
-    let mut ship = |id: PStr, re: &PStr| {
-        if let Ok(rx) = Rx::new(re, Flags::default()) {
+    let mut ship = |id: PStr, rx: Result<Rx, RxErr>| match rx {
+        Ok(rx) => {
             let rx = Arc::new(rx);
             p.classes.push(ProdClass { id, rx, user: None });
         }
+        // Perl drops it too
+        Err(RxErr::Compile(_)) => {}
+        Err(_) => p.spec_unsupported = true,
     };
     match spec.filter(|s| s.has("prod_classes")) {
         Some(s) => {
             for c in s.list("prod_classes") {
                 let at = |k: &str| c.get(k).and_then(util::scalar);
                 if let (Some(id), Some(re)) = (at("id"), at("re")) {
-                    ship(id, &re);
+                    ship(id, Rx::of_spec(&re));
                 }
             }
         }
-        None => ship(PStr::ascii(PROD_FALLBACK.0), &PStr::ascii(PROD_FALLBACK.1)),
+        None => ship(
+            PStr::ascii(PROD_FALLBACK.0),
+            Rx::new(&PStr::ascii(PROD_FALLBACK.1), Flags::default()),
+        ),
     }
     for (i, e) in list(patterns).iter().enumerate() {
         let at = i + 1;

@@ -198,19 +198,25 @@ impl World {
 
     /// The answer of `smoke` through this program (`reader`: `run_to`).
     fn answer(&self, mut c: Command, args: Args, env: Env, reader: bool) -> Answer {
+        // what the launcher gives each helper; a launcher does so itself
+        let own = match c.get_program() {
+            p if p == env!("CARGO_BIN_EXE_store") => Some(("STORE_PLUGIN_ROOT", self.at("p"))),
+            p if p == "perl" => Some(("PERL_BADLANG", b"0".to_vec())),
+            _ => None,
+        };
         c.arg("smoke")
             .args(args.iter().map(|a| OsStr::from_bytes(a)))
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.0.join("home"))
             .env("TZ", "Europe/Berlin")
-            .env("STORE_PLUGIN_ROOT", self.0.join("p"))
             .env("STORE_HELPER", "perl")
             .env("STORE_TEST_MODE", "1")
             .env("STORE_TEST_NOW", "2026-10-21T14:05:12.345+03:00")
             .env("STORE_TEST_CLAUDE_PID", "4242:Tue Oct 20 14:05:12 2026")
             .env("CLAUDE_CODE_TMPDIR", self.0.join("cc"))
             .env("STUB_LOG", self.0.join("log"))
+            .envs(own.map(|(k, v)| (k, OsString::from_vec(v))))
             .envs(env.iter().copied())
             .current_dir(self.0.join("home"))
             .stdin(Stdio::null());
@@ -1420,42 +1426,132 @@ fn the_hand_over_asks_git_nothing() {
     assert_eq!(steps(true), perl);
 }
 
-/// The variables that change a perl do not reach the children, as the Perl helper's launcher takes
-/// them out before it starts perl.
+/// For a stub: its whole environment into the log, but for what a shell or a perl in between adds.
+const SHOW_ENV: &str = "{ env | LC_ALL=C sort | grep -v -e '^_=' -e '^SHLVL=' -e '^VERSIONER_'; echo ran; } >> \"$STUB_LOG\"\n";
+
+impl World {
+    /// What the stubs logged under the launcher's Perl route, which this helper's own run must log
+    /// too; how often one ran.
+    fn same_child_env(&self, path: &[u8], args: Args, make: &dyn Fn()) -> usize {
+        let caller = [
+            ("PATH", OsStr::from_bytes(path)),
+            ("PERL5OPT", OsStr::new("-Mstrict")),
+            ("PERL5LIB", OsStr::new("/x/lib")),
+            ("PERLLIB", OsStr::new("/y/lib")),
+            ("PERL5DB", OsStr::new("1")),
+            ("PERL_UNICODE", OsStr::new("0")),
+            ("PERLIO", OsStr::new(":unix")),
+            ("KEPT", OsStr::new("yes")),
+        ];
+        let log = || std::fs::read_to_string(self.0.join("log")).unwrap();
+        let name = std::fs::read_dir(self.0.join("p/scripts"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.to_str().unwrap().ends_with("-store"))
+            .unwrap();
+        let _ = std::fs::remove_file(self.0.join("log"));
+        make();
+        // STORE_HELPER=perl is in the environment: the launcher runs the Perl helper
+        let mut c = Command::new("/bin/sh");
+        c.arg(&name);
+        let perl = (self.answer(c, args, &caller, true).code, log());
+        // the launcher keeps these two for either helper
+        let mut env = caller.to_vec();
+        env.push(("STORE_ORIG_PERL5LIB", OsStr::new("/x/lib")));
+        env.push(("STORE_ORIG_PERLLIB", OsStr::new("/y/lib")));
+        let native = (self.run(true, args, &env, make).code, log());
+        assert_eq!(native, perl);
+        let count = |l: &str| native.1.lines().filter(|x| *x == l).count();
+        let ran = count("ran");
+        assert_eq!((count("KEPT=yes"), count("PERL_BADLANG=0")), (ran, ran));
+        for gone in ["PERL5OPT=", "PERL5LIB=", "PERLIO=", "STORE_PLUGIN_ROOT="] {
+            assert!(!native.1.lines().any(|l| l.starts_with(gone)), "{gone}");
+        }
+        ran
+    }
+
+    /// A work tree `wt` whose `h`, for a root there, git ignores.
+    fn work_tree(&self) {
+        let _ = std::fs::remove_dir_all(self.0.join("wt"));
+        std::fs::create_dir_all(self.0.join("wt/h")).unwrap();
+        self.put("wt/.gitignore", b"h/\n");
+        let mut c = Command::new("git");
+        c.arg("-C").arg(self.0.join("wt")).args(["init", "-q"]);
+        assert!(c.output().unwrap().status.success());
+    }
+
+    /// A PATH whose git does this first.
+    fn git_that(&self, does: &str) -> Vec<u8> {
+        let stub = format!("#!/bin/sh\n{does}PATH=/usr/bin:/bin\nexec git \"$@\"\n");
+        self.exec("git/git", stub.as_bytes());
+        [&self.at("git")[..], b":/usr/bin:/bin"].concat()
+    }
+}
+
+/// Claude's own children and git, which the root checks ask, get what the launcher gives them on
+/// the Perl route: either can be a script that runs a perl.
 #[test]
 fn the_children_get_the_environment_of_the_perl_route() {
     let w = World::new("perl-vars");
-    let show = "PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO KEPT";
-    let stub = format!(
-        "#!/bin/sh\nfor v in {show}; do eval \"echo \\\"$v=\\${{$v-unset}}\\\"\" >> \"$STUB_LOG\"; done\nexit 0\n{STRINGS}"
-    );
+    let stub = format!("#!/bin/sh\n{SHOW_ENV}exit 0\n{STRINGS}");
     w.exec("bin/2.1.999", stub.as_bytes());
-    let env = [
-        ("PERL5OPT", OsStr::new("-w")),
-        ("PERL5LIB", OsStr::new("/x/lib")),
-        ("PERLLIB", OsStr::new("/y/lib")),
-        ("PERL5DB", OsStr::new("1")),
-        ("PERL_UNICODE", OsStr::new("0")),
-        ("PERLIO", OsStr::new(":unix")),
-        ("KEPT", OsStr::new("yes")),
-    ];
-    let base = w.whole("bin/2.1.999");
-    let args = words(&base);
-    let name = std::fs::read_dir(w.0.join("p/scripts"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| p.to_str().unwrap().ends_with("-store"))
-        .unwrap();
-    let log = || std::fs::read_to_string(w.0.join("log")).unwrap();
-    // STORE_HELPER=perl is in the environment: the launcher runs the Perl helper
-    let _ = std::fs::remove_file(w.0.join("log"));
-    let mut c = Command::new("/bin/sh");
-    c.arg(&name);
-    let perl = (w.answer(c, &args, &env, true).code, log());
-    let native = (w.run(true, &args, &env, &|| {}).code, log());
-    assert_eq!(native, perl);
-    assert_eq!(native.1.matches("=unset\n").count(), 12, "{}", native.1);
-    assert_eq!(native.1.matches("KEPT=yes\n").count(), 2, "{}", native.1);
+    let mut base = w.whole("bin/2.1.999");
+    assert_eq!(w.same_child_env(b"/usr/bin:/bin", &words(&base), &|| {}), 2);
+    let path = w.git_that(SHOW_ENV);
+    base[1] = w.at("wt/h");
+    let mut args = words(&base);
+    args.push(b"--skip-cli");
+    assert!(w.same_child_env(&path, &args, &|| w.work_tree()) > 0);
+}
+
+/// A baseline that another one replaces during the root checks: the one that is there after them
+/// counts, as in Perl, and one only Perl takes is Perl's still.
+#[test]
+fn the_baseline_after_the_root_checks_counts() {
+    let w = World::new("late-baseline");
+    // a shell's word, whatever the temp folder is called
+    let at = |rel: &str| {
+        let p = w.0.join(rel).to_str().unwrap().replace('\'', r"'\''");
+        format!("'{p}'")
+    };
+    let path = w.git_that(&format!(
+        "[ ! -f {0} ] || mv {0} {1}\n",
+        at("next.json"),
+        at("p/assets/canary-baseline.json")
+    ));
+    let mut base = w.whole("bin/2.1.999");
+    base[1] = w.at("wt/h");
+    let mut args = words(&base);
+    args.push(b"--skip-cli");
+    let perls = r#"{"specs":[{"name":"x","start_re":"\\Gversion"}]}"#;
+    for (next, says, handed) in [
+        (doc(C8, C9), "SMOKE PASS 2.1.999\n", false),
+        (doc(r#"{"counts":{}}"#, C9), "SMOKE FAIL c8\n", false),
+        (doc(C8, perls), "SMOKE FAIL c9\n", true),
+    ] {
+        let before = || {
+            w.work_tree();
+            w.baseline(&doc(C8, C9));
+            w.put("next.json", next.as_bytes());
+            w.put("wt/h/.watch/version.json", b"{\"smokeDue\":\"2.1.9\"}\n");
+        };
+        let path = ("PATH", OsStr::from_bytes(&path));
+        let routed = [path, ("STORE_HELPER", OsStr::new(""))];
+        let perl = w.run(false, &args, &routed, &before);
+        let native = w.run(true, &args, &routed, &before);
+        assert!(perl.text().contains(says), "{}", perl.text());
+        assert!(
+            native == perl,
+            "== native\n{}\n== perl\n{}",
+            native.text(),
+            perl.text()
+        );
+        // with no Perl to take it, it is no pass
+        let alone = w.run(true, &args, &[path], &before);
+        assert_eq!(alone.code == Some(3), handed, "{}", alone.text());
+        let due = alone.text().contains("smokeDue");
+        assert_eq!(due, says != "SMOKE PASS 2.1.999\n", "{}", alone.text());
+    }
 }
 
 /// The comparison can fail: another file, a changed row, one more line on stdout.

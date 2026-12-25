@@ -46,7 +46,8 @@ fn usage_note(a: &Args) -> Result<Tv, String> {
         return Err("entries: not a list".into());
     };
     let now: f64 = a.str(2)?.parse().map_err(|e| format!("{e}"))?;
-    let kept = usagerec::note(&a.plugin()?, &new, now);
+    let new = usagerec::entries(&new, now);
+    let kept = usagerec::note(&a.plugin()?, new, now);
     Ok(bytes(&jsonc::encode_bytes(&usagerec::list(&kept))))
 }
 

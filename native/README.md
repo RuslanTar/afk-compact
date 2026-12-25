@@ -329,25 +329,32 @@ For the commands built on these functions:
 
 - **A user's pattern has three answers** (`settings_rules::Pat`): it compiles, Perl refuses it
   (`Invalid`, Perl's note), or it is left to Perl (`Unsupported`). A user's pattern is compiled by
-  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`), each piece of
-  which means the same in Perl 5.34 and here on every text: literals, `.`, `\d \w \s` and their
-  opposites, classes of these and ASCII ranges, `^ $ \A \z \Z \b \B`, `(..)`, `(?:..)`, `|`,
-  `(?ims:..)` and `(?ims)` as the start, and plain or lazy counts. Left to Perl besides every other
-  construct: `/x`, possessive counts, lookarounds, named groups, backreferences, POSIX classes,
-  `\x{..}`; `(?i)` with a letter beyond ASCII, with a `|`, or where the letters of `ss`, `st`, `ff`,
-  `fi` or `fl` can stand together (`(?i)password`): Perl folds one character to two there; a pattern that can match nothing
-  (`a*`, `$`), whose endless loop in Perl takes time from the rules after it; a count on what can
-  match nothing; a repeated group in ticket_pattern; and a pattern whose counts written out pass
-  10,000 characters. `Unsupported` is never
+  `rx::Rx::user` alone, which runs only what is on an explicit list (`src/rx/listed.rs`). There a match
+  is a run of plain ASCII characters and those characters alone decide it, so no Unicode table, no
+  reading of bytes as characters and no rewriting by an engine has a part in it; the linear engine
+  runs it on the string's own bytes. On the list: printable ASCII, tab, newline and return as they are
+  or escaped (`\t \n \r`, a backslash before punctuation or a blank, `\x01` to `\x7F`); classes of these
+  and of ranges between them; `* + ? {n} {n,} {n,m}` right after one such literal or class; `(..)`,
+  `(?:..)` and `|`; `^`, `\A` and `\z`. Left to Perl is all else: `\d \w \s` and their opposites, `\b`, `.`,
+  `[^..]`, `$`, `(?i)` and every other modifier, lazy and possessive counts, a count after a group, a
+  letter beyond ASCII, lookarounds, named groups, backreferences; a pattern that can match nothing
+  (`a*`, `^`), whose endless loop in Perl takes time from the rules after it; and one whose counts
+  written out, times one more than the groups that are read, pass 10,000. `Unsupported` is never
   written as Perl's note and never counts as "no match": `settings_read::Resolved::unsupported`, and
   the `unsupported` list of `secret_extra`, `prod` and `protected`, name the entries. A command that
   meets one hands the call to Perl (below); while a HARD entry of secret_extra_rules is in the
   list, no text may be called free of secrets. A pattern Perl itself refuses but words differently
   can land there too (an unknown `\p{..}` name): then Perl answers it.
+- **A pattern of the spec** is compiled by `rx::Rx::of_spec`. The shipped ones are a closed set
+  (`src/rx/shipped.rs`: the sha256 of each, the plugin's name in a marker apart; a unit test holds the
+  list to the spec and to the span goldens, which compare each with Perl) and run by the whole
+  translation. Any other one, in a damaged or changed spec, is read as a user's: on the list, refused
+  as Perl refuses it, or Perl's. It is never a rule less.
 - **A call that belongs to Perl** (`corelib::rc::NeedsPerl`, `corelib::handover`). `RunCtx::init`
   answers it when a pattern of ticket_pattern, secret_extra_rules, prod_patterns or
-  protected_branches, or for `handoff-state` the spec's sentinel_re, is unsupported, or runs on a
-  byte string but not on a character string. It has
+  protected_branches is unsupported, or one of the spec's that the command matches with: its
+  prod_classes, for `handoff-state` its sentinel_re, for `log` and `queue-add` its secret rules and deny
+  names. It has
   read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
   `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
   Perl helper gets the same arguments, environment and stdin and its exit code is the call's. No
@@ -363,9 +370,11 @@ For the commands built on these functions:
   HARD, and `redact` replaces the whole text. The answers of one run are kept by the text's
   characters, as Perl keeps them: a text scanned as bytes and then as characters is scanned once.
 - **A damaged spec's secret rules** (`secrets::rules_from_spec`): a rule holds whatever its `id` is, and
-  the id is written as it came. Two differences from Perl: a HARD rule with no `id` (or null) holds too,
-  named `no-id`, where Perl leaves it out and lets the text pass; where an id that is a list or an object
-  is printed as text it is `ARRAY(0x0)` or `HASH(0x0)`, where Perl prints an address.
+  the id is written as it came. One difference from Perl: a HARD rule with no `id` (or null) holds too,
+  named `no-id`, where Perl leaves it out and lets the text pass. As text, an id that is a list or an
+  object is an address in Perl, whose length can decide whether a draft fits: a `queue-add` with such a
+  rule in the spec is a call that belongs to Perl, and with no perl it is refused, never sent
+  (`secrets::has_nameless_rule`). `log` writes the id itself, so it needs no Perl.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
@@ -400,7 +409,7 @@ rc::cc_version (rc::note_dispatch, hooks too).
 
 - **The user's patterns** (`corelib::userre`). Perl kills a forked child at the time limit; the
   native helper abandons a worker thread there and gives the same answer (stopped, and why). A
-  pattern Perl stops and the native helper answers in time is accepted: most patterns run in
+  pattern Perl stops and the native helper answers in time is accepted: they all run in
   linear time here. At most 8 pattern threads live at once; past that a pattern is stopped as
   `error`, Perl's answer when it cannot fork.
 - **Patterns left to Perl** (`rx::RxErr::Unsupported`, `userre::Pattern::Unsupported`,
@@ -408,10 +417,16 @@ rc::cc_version (rc::note_dispatch, hooks too).
   own, never "invalid" and never "no match": the call is handed to Perl before it starts
   (`corelib::handover`), and with no perl it is refused. A pattern Perl refuses gets it too when
   something that is not on the list comes before the error: Perl then refuses it.
-- **A repeated group runs past 65,535 passes** here, where Perl stops the loop and goes on from
-  there: on so long a run a match starts earlier and is longer, and none is lost.
+- **A repeated group of a shipped pattern runs past 65,535 passes** here, where Perl stops the loop
+  and goes on from there, so on so long a run the two can end a match at different places, and with a
+  `|` after the loop find another one. The shipped rules this can reach are `pem` (matched by hand with
+  Perl's limit) and `cookie` (a header of more than 65,535 pairs). A user's pattern with a repeated
+  group is Perl's.
 - **The dialect is Perl 5.34's** on every machine; Perl 5.38 and later answer a few patterns
   otherwise.
+- **A script found through an empty PATH part** (Linux, a bare `queue_cmd` such as `q` with
+  `PATH=:/usr/bin`) reads `./q` as its `$0`, where glibc's search, and so Perl's child, gives `q`: only an
+  execve of our own could start the bare name, which the no-network gate refuses.
 - **An executable's path on macOS** (`proc::ident::exe`) is read with proc_pidpath, not lsof: no
   child process, and no time limit that a busy machine can pass.
 - **A process's start time on macOS** (`proc::ident::start_time`) comes from sysctl, not `ps`. So
@@ -428,9 +443,15 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
   only Perl takes is a call that belongs to Perl, like a user's pattern above: found before the root
   checks ask git, a child starts or anything is written. With no perl it is refused, never passed.
-- The children get the environment of the Perl route: without the six variables the launcher takes
-  out before it starts perl (PERL5OPT, PERL5LIB, ...). queue_cmd's child keeps the whole environment
-  (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
+- The children, and git (with macOS's `xcode-select` probe) in every command, get the environment of
+  the Perl route (`proc::run::perl_route_env`): without the six variables the launcher takes out before
+  it starts perl (PERL5OPT, PERL5LIB, ...), with its PERL_BADLANG=0, and without STORE_PLUGIN_ROOT,
+  which the launcher sets for this helper alone and no child needs (a caller's own STORE_PLUGIN_ROOT,
+  which Perl's children would see, cannot be told from it). queue_cmd's child alone keeps the whole
+  environment (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
+- The baseline is read twice: before the root checks to see whose call it is, and after them, where
+  Perl reads it, to be judged. Accepted: when a baseline only Perl takes appears between the two, the
+  call handed over asks git a second time (two sets of `git` steps in a STORE_TEST_TRACE).
 - Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
   has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
 - Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is
@@ -451,6 +472,12 @@ Accepted differences: a ledger row whose id is a list or an object prints `ARRAY
 where Perl prints an address; a letter that got a lower case after Unicode 13 gives another client id
 than Perl 5.34's `lc`; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
 copied. A panic of the native helper still exits 70, where Perl's eval would say `NOT QUEUED (error)`.
+`notice claim` makes its marker with the lock module's claim: a marker whose close fails (a full disk, a
+network file system) is not left behind, and the answer is `REFUSED: marker-unwritable`, exit 3. Perl has
+the marker by then, answers `seen`, and the notice is never shown. A number of a draft that is whole and
+from 2^53 to 2^62 but written with a point (`"blocks":10000000000000000.0`) is sent as a string (`"1e+16"`);
+Perl 5.34 and 5.36 send the first such number of a process as a number and later ones as strings, 5.40
+sends numbers alone (`jsonc::nv_output`, which every command's JSON goes through).
 On Windows queue_cmd follows W-PROC-4 (`proc::run::configured`), not `-f` and `-x`; not run there yet.
 
 ## `log` and `usage` (R1)
@@ -483,13 +510,15 @@ Accepted differences:
 - Perl's own warnings are not on stderr: `isn't numeric` and `uninitialized` on damaged files and rows, and
   `Deep recursion on subroutine "jsonc::_value"` on a valid row or file nested past 100 levels. The tests
   name each warning they leave out (`World::warns`); any other line of stderr is compared.
-- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as 0, where Perl's C
-  library may read 5. A live record with such a pid is refused.
+- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as Perl's C library
+  reads it, but for a hexadecimal one (`--0x10`): 0 here, 16 there.
 - On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
   path is never confirmed and such a job asks before a relaunch.
 - A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
-  system this helper is built for; a Perl on another C library may differ. 29 February of year 0 is
-  1 March in Perl (its strftime's own calendar), and stays 29 February here.
+  system this helper is built for; a Perl on another C library may differ. Perl's strftime has a calendar
+  of its own before March of year 0: it writes January and February of that year two or three days late
+  (1 January as the 3rd, 29 February as 1 March) and most days before it as no date at all
+  (`0000--1-02`). Here they are the C library's days.
 
 ## Decisions taken in the skeleton (R0b step 1)
 
@@ -622,7 +651,14 @@ Rulings the R0b modules carry (each module's header has the detail):
   or above, lone, valid or Latin-1 (`\u00e9`), where jsonc.pm reads it as Latin-1 (PF-13;
   json_roundtrip `edge:escape_keeps_utf8`, `edge:escape_keeps_utf8_e9`, compared with their
   `out`; tests/jsonc.rs holds their character mode to jsonc.pm). A string whose raw bytes are
-  ASCII or not UTF-8 keeps jsonc.pm's reading. The R1 watch and skills slices read JSON
+  ASCII or not UTF-8 keeps jsonc.pm's reading.
+  **What this means for the secret rules** (`log`, `queue-add`): in a document that is not UTF-8 as a
+  whole, a letter beyond ASCII right before a token reads as a letter here and as Latin-1 bytes in
+  Perl, so a shipped rule that starts with `\b` can hit in Perl and not here, or the other way round
+  (`\u00e9` as raw UTF-8, then a token, an escape such as `\u2026` in the same string, and a raw byte FF
+  elsewhere). In a document that is UTF-8 the two agree. The user's own rules are not touched: they
+  hold no `\b` and no letter beyond ASCII. Such a call is not handed to Perl: the draft comes on
+  stdin, which has been read by then, after the preamble's rows are written. The R1 watch and skills slices read JSON
   through `jsonc`, not through copies of watch::json or skills::util::json_decode. T11-Q1 and
   T11-Q2 are settled as copy: their constants copy Perl, their vector
   lines (`edge:cesu_surrogate`, `edge:inf`, `edge:neg_inf`) bind it, and the unit tests run

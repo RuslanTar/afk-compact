@@ -17,25 +17,20 @@
 //!
 //! **What an abandoned thread costs.** A thread cannot be killed, so it runs on after the answer:
 //! - it stops by itself [`GRACE_S`] after the limit, before its next match attempt (rx.rs
-//!   `captures_by`), and never starts another pattern; one attempt of the backtracking engine ends
-//!   at [`BACKTRACKS`]. Only one search of the linear engine has no end of its own (its time is
-//!   the text's length times the pattern's compiled size);
+//!   `captures_by`), and never starts another pattern. One search has no end of its own: its time
+//!   is the text's length times the pattern's compiled size, as the engine is the linear one
+//!   (rx/listed.rs);
 //! - at most [`MAX_THREADS`] run at once. Past that a pattern is not run and is stopped as
 //!   `error`, Perl's answer when it cannot fork. No slice A command can get there: `log`'s budget
 //!   stops two patterns and ticket_pattern's own time three;
-//! - memory: [`STACK`], the text (shared, not copied; its Unicode form once per call) and the
-//!   engine's own state (the backtracking engine's stack holds at most 1,000,000 entries of 24
-//!   bytes), so the bound on the threads is the bound on all of it;
+//! - memory: [`STACK`], the text (shared, not copied) and the engine's own state (rx/listed.rs
+//!   counts it before a pattern is taken), so the bound on the threads is the bound on all of it;
 //! - it holds no lock, file or pipe of the helper's, and never delays the exit: the process ends
 //!   without waiting for it.
 //!
 //! **Not as in Perl** (accepted):
-//! - a pattern Perl stops can be answered in time here: most patterns run in linear time (ten
-//!   `[^/]*a` in a row on a 200-character name). The other way round is possible too, where the
-//!   backtracking engine is the slower one; the answer is then `stopped`, as Perl's would be on a
-//!   slower machine;
-//! - an attempt that fills the backtracking engine's stack is stopped as `error` (Perl's stack
-//!   grows until the memory ends);
+//! - a pattern Perl stops can be answered in time here: the patterns run in linear time (ten
+//!   `[a-z]*a` in a row on a 200-character name);
 //! - no clock without Time::HiRes, so no STORE_TEST_NO_HIRES;
 //! - a panic in a pattern's thread ends the helper (panic = abort: exit 70, a hook 0); a crashed
 //!   child of Perl's is `error`.
@@ -69,9 +64,6 @@ const MEMO_VALUES_MAX: usize = 4096;
 
 /// Perl's child arms its own alarm this long after the limit; the worker's own stop.
 const GRACE_S: f64 = 0.5;
-/// The most backtracks of one match attempt: more than a machine counts within the largest limit
-/// (20 s), so it ends only an abandoned attempt.
-pub const BACKTRACKS: usize = 1 << 32;
 /// The most pattern threads alive at once, abandoned ones included.
 const MAX_THREADS: usize = 8;
 const STACK: usize = 2 << 20;
@@ -95,7 +87,7 @@ pub enum Pattern {
 /// `eval { qr/$src/ }` for a user's pattern: None when Perl refuses it (invalid). The length, the
 /// eval groups, verbs and wildcard properties are settings::pattern_ok's to refuse before.
 pub fn compile(src: &PStr, reads: Reads) -> Option<Pattern> {
-    match Rx::user(src, reads, BACKTRACKS) {
+    match Rx::user(src, reads) {
         Ok(rx) => Some(Pattern::Re(Arc::new(rx))),
         Err(RxErr::Compile(_)) => None,
         Err(e) => Some(Pattern::Unsupported(e.message().to_string())),

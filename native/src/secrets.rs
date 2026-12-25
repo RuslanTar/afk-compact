@@ -31,9 +31,10 @@
 //! An `id` of any form is kept as it came and names the rule ([`name_of`]). Not as in Perl: a
 //! HARD rule with no `id` holds too, as `no-id` (Perl leaves it out, as it does a WARN one); a
 //! list or an object is named without its address; a rule whose `re` is one is left out (Perl
-//! stringifies the reference, `ARRAY(0x...)`, and compiles that); and a pattern Perl takes and
-//! rx.rs does not ([`RxErr::Unsupported`]) is an error of [`rules_from_spec`], never a rule less:
-//! the text would pass unchecked. A match error panics in
+//! stringifies the reference, `ARRAY(0x...)`, and compiles that); and a pattern that is Perl's
+//! ([`Rx::of_spec`]: neither a shipped one nor on the list of a user's patterns) is an error of
+//! [`rules_from_spec`], never a rule less: the text would pass unchecked. A command that scans
+//! hands the call to Perl before it gets there ([`left_to_perl`]). A match error panics in
 //! [`scan`], [`redact`] and [`denied_base`], which the exit routine turns into exit 70 (exit 0
 //! with nothing done in hook mode). A spec rule or deny regex that compiled can give only
 //! [`crate::rx::RxErr::Limit`]: they run with no backtrack limit, so that is fancy-regex's
@@ -237,15 +238,19 @@ fn perl_nv(f: f64) -> String {
     format!("{f}")
 }
 
-/// `eval { qr/$src/ }`: None when Perl refuses the pattern; an error when it takes one this
-/// helper cannot match.
-fn compile(src: &PStr) -> Result<Option<Rx>, String> {
-    match Rx::new(src, Flags::default()) {
+/// `eval { qr/$src/ }` by `make`: None when Perl refuses the pattern; an error when it may take one
+/// this helper does not match.
+fn compile(src: &PStr, make: Make) -> Result<Option<Rx>, String> {
+    match make(src) {
         Ok(rx) => Ok(Some(rx)),
-        Err(RxErr::Unsupported(m)) => Err(format!("spec: a pattern is not supported: {m}")),
-        Err(_) => Ok(None),
+        Err(RxErr::Compile(_)) => Ok(None),
+        Err(e) => Err(format!("spec: a pattern is not supported: {}", e.message())),
     }
 }
+
+/// How a rule's pattern is compiled: [`Rx::of_spec`] (the unit tests of what a match becomes use
+/// patterns of their own).
+type Make = fn(&PStr) -> Result<Rx, RxErr>;
 
 /// Perl's numeric value of a scalar (a leading number after ASCII blanks, else 0). 0 for a list or
 /// an object, where Perl takes its address.
@@ -286,25 +291,80 @@ fn trail_rx() -> &'static Rx {
     })
 }
 
+/// The items of the spec's `secret_rules`: a list, or an object with the list `rules`.
+fn rule_list(raw: &Val) -> Result<&[Val], String> {
+    match raw {
+        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
+            None | Some(Val::Null) => Ok(&[]),
+            Some(Val::Arr(a)) => Ok(a),
+            Some(_) => Err("spec: secret_rules.rules is not a list".into()),
+        },
+        Val::Arr(a) => Ok(a),
+        _ => Ok(&[]),
+    }
+}
+
+/// Whether a rule of the spec's `secret_rules` has a list or an object for an id. As text that is
+/// an address in Perl, whose length no other program knows: what counts a mark's bytes is Perl's.
+pub fn has_nameless_rule(raw: &Val) -> bool {
+    let nameless = |r: &Val| matches!(r.get("id"), Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)));
+    rule_list(raw).is_ok_and(|l| l.iter().any(nameless))
+}
+
+/// Whether [`rules_from_spec`] would end at a pattern that is Perl's ([`Rx::left_to_perl`]): the
+/// whole call belongs to Perl (corelib::rc), found before it reads or writes anything.
+pub fn left_to_perl(spec: &Val) -> bool {
+    fn items(v: Option<&Val>) -> &[Val] {
+        match v {
+            Some(Val::Arr(a)) => a,
+            _ => &[],
+        }
+    }
+    let raw = spec.get("secret_rules");
+    let inside = |key: &str| match raw {
+        Some(r @ (Val::Map(_) | Val::Obj(_))) => items(r.get(key)),
+        _ => &[],
+    };
+    let rules = items(raw).iter().chain(inside("rules"));
+    let deny = inside("deny_names")
+        .iter()
+        .chain(items(spec.get("deny_names")));
+    rules
+        .filter_map(|r| r.get("re").and_then(scalar))
+        .chain(deny.filter_map(deny_re))
+        .any(|re| Rx::left_to_perl(&re))
+}
+
+/// The pattern of an item of deny_names that is no glob (`!ref $s`: a JSON true or false is a
+/// reference).
+fn deny_re(d: &Val) -> Option<PStr> {
+    if d.get("glob").is_some_and(|g| !matches!(g, Val::Null)) {
+        return None;
+    }
+    let s = match d {
+        Val::Map(_) | Val::Obj(_) => d.get("re").unwrap_or(&Val::Null),
+        _ => d,
+    };
+    match s {
+        Val::Bool(_) => None,
+        _ => scalar(s),
+    }
+}
+
 /// spec::secret_rules and deny_names / deny_except of a decoded spec document.
 pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
+    rules_by(spec, Rx::of_spec)
+}
+
+fn rules_by(spec: &Val, make: Make) -> Result<Rules, String> {
     if !matches!(spec, Val::Map(_) | Val::Obj(_)) {
         return Err("spec: not an object".into());
     }
     let raw = spec
         .get("secret_rules")
         .ok_or("spec: key secret_rules missing")?;
-    let list: &[Val] = match raw {
-        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
-            None | Some(Val::Null) => &[],
-            Some(Val::Arr(a)) => a,
-            Some(_) => return Err("spec: secret_rules.rules is not a list".into()),
-        },
-        Val::Arr(a) => a,
-        _ => &[],
-    };
     let mut rules = Vec::new();
-    for r in list {
+    for r in rule_list(raw)? {
         if !matches!(r, Val::Map(_) | Val::Obj(_)) {
             continue;
         }
@@ -320,7 +380,7 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
             None | Some(Val::Null) => continue,
             Some(id) => id.clone(),
         };
-        let Some(rx) = compile(&src)? else {
+        let Some(rx) = compile(&src, make)? else {
             continue;
         };
         let trail = trail_rx().is_match(&Hay::new(&src)).unwrap_or(false);
@@ -335,7 +395,7 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
             pem: src.b == PEM_SRC.as_bytes(),
         });
     }
-    let (deny, deny_except) = deny_names(spec, raw)?;
+    let (deny, deny_except) = deny_names(spec, raw, make)?;
     Ok(Rules {
         rules,
         deny,
@@ -345,7 +405,7 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
 
 /// spec.pm `deny_names`: regexes beside (`deny_names`) or inside (`secret_rules.deny_names`)
 /// the rules, or `{globs, except_globs}` (`*` and `?` within one name).
-fn deny_names(spec: &Val, sr: &Val) -> Result<(Vec<Rx>, Vec<Rx>), String> {
+fn deny_names(spec: &Val, sr: &Val, make: Make) -> Result<(Vec<Rx>, Vec<Rx>), String> {
     enum Src<'a> {
         Item(&'a Val),
         Glob(&'a Val),
@@ -372,22 +432,14 @@ fn deny_names(spec: &Val, sr: &Val) -> Result<(Vec<Rx>, Vec<Rx>), String> {
         _ => {}
     }
     let name_re = |s: Src| -> Result<Option<Rx>, String> {
-        let glob = |g: &Val| Ok(scalar(g).and_then(|g| glob_rx(&g)));
+        let glob = |g: &Val| scalar(g).map(|g| glob_rx(&g)).transpose();
         match s {
             Src::Glob(g) => glob(g),
             Src::Item(d) => {
                 if let Some(g) = d.get("glob").filter(|g| !matches!(g, Val::Null)) {
                     return glob(g);
                 }
-                let s = match d {
-                    Val::Map(_) | Val::Obj(_) => d.get("re").unwrap_or(&Val::Null),
-                    _ => d,
-                };
-                // `!ref $s`: a JSON true or false is a reference
-                match s {
-                    Val::Bool(_) => Ok(None),
-                    _ => scalar(s).map_or(Ok(None), |s| compile(&s)),
-                }
+                deny_re(d).map_or(Ok(None), |s| compile(&s, make))
             }
         }
     };
@@ -399,7 +451,7 @@ fn deny_names(spec: &Val, sr: &Val) -> Result<(Vec<Rx>, Vec<Rx>), String> {
 }
 
 /// spec.pm `_glob_re`: `*` is `[^/]*`, `?` is `[^/]`, the rest quoted, anchored at both ends.
-fn glob_rx(g: &PStr) -> Option<Rx> {
+fn glob_rx(g: &PStr) -> Result<Rx, String> {
     let mut re = b"\\A".to_vec();
     for &x in &g.b {
         match x {
@@ -423,7 +475,8 @@ fn glob_rx(g: &PStr) -> Option<Rx> {
         },
         Flags::default(),
     )
-    .ok()
+    // Perl takes every glob: one that does not compile here is no glob less
+    .map_err(|e| format!("spec: a glob is not supported: {}", e.message()))
 }
 
 /// secrets.pm `_denied_base`: the basename matches a deny name and no except glob.
@@ -1005,8 +1058,13 @@ mod tests {
         obj(vec![("id", s(id)), ("class", s(class)), ("re", s(re))])
     }
 
+    /// Any pattern rx.rs takes: these tests are about what becomes of a match.
+    fn any(src: &PStr) -> Result<Rx, RxErr> {
+        Rx::new(src, Flags::default())
+    }
+
     fn rules(list: Vec<Val>) -> Rules {
-        rules_from_spec(&map(vec![("secret_rules", Val::Arr(list))])).unwrap()
+        rules_by(&map(vec![("secret_rules", Val::Arr(list))]), any).unwrap()
     }
 
     #[test]
@@ -1191,17 +1249,31 @@ print secrets::_denied_base($_) ? 1 : 0, "\n" for split /\n/, $names;"#;
 
     #[test]
     fn a_pattern_only_perl_takes_is_an_error_not_a_rule_less() {
-        for (re, ok) in [("(?|a)", false), ("(", true)] {
+        for (re, ok) in [
+            ("(?|a)", false),
+            // Perl skips the comment and takes the +
+            ("PIN(?#comment)+", false),
+            (r"\bPIN[0-9]{4}", false),
+            ("PIN[0-9]{4}", true),
+            ("(", true),
+        ] {
             let doc = map(vec![(
                 "secret_rules",
                 Val::Arr(vec![rule("x", "HARD", re)]),
             )]);
             assert_eq!(rules_from_spec(&doc).is_ok(), ok, "{re}");
+            assert_eq!(left_to_perl(&doc), !ok, "{re}");
             let doc = map(vec![
                 ("secret_rules", Val::Arr(vec![])),
                 ("deny_names", Val::Arr(vec![s(re)])),
             ]);
             assert_eq!(rules_from_spec(&doc).is_ok(), ok, "{re}");
+            assert_eq!(left_to_perl(&doc), !ok, "{re}");
+            let inside = |key| map(vec![(key, Val::Arr(vec![obj(vec![("re", s(re))])]))]);
+            for key in ["rules", "deny_names"] {
+                let doc = map(vec![("secret_rules", inside(key))]);
+                assert_eq!(left_to_perl(&doc), !ok, "{key} {re}");
+            }
         }
     }
 
@@ -1240,7 +1312,7 @@ print secrets::_denied_base($_) ? 1 : 0, "\n" for split /\n/, $names;"#;
             ),
             (
                 "deny_names",
-                Val::Arr(vec![obj(vec![("re", s(r"\.key$"))])]),
+                Val::Arr(vec![obj(vec![("re", s(r"\.key\z"))])]),
             ),
         ]);
         let r = rules_from_spec(&doc).unwrap();
