@@ -2857,11 +2857,11 @@ fn a_text_in_two_forms_is_scanned_once() {
     }
     let clean = || clear(&t.0, &["w"]);
     let out = same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
-    // hex of user-hard-1, once in the hits and once in the text left, for each text; of user-warn-1
+    // hex of user-hard-1, once in the hits and once in the text left, for each text; of user-warn-2
     // too, whose place is behind a letter that is longer in one form
     for (rule, two) in [
         ("757365722d686172642d31", &out[..2]),
-        ("757365722d7761726e2d31", &out[2..4]),
+        ("757365722d7761726e2d32", &out[2..4]),
     ] {
         for o in two {
             assert_eq!(o.matches(rule).count(), 6, "{o}");
