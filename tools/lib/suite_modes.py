@@ -10,7 +10,7 @@ import os, re, sys
 
 LOG = re.compile(r"(perl|mixed|native)-(\d+)of(\d+)(\.alone)?\.log\Z")
 CASE = re.compile(r"(ok|not ok) (\d+) - (.+?)(?: # (SKIP|TODO) (.*))?\Z")
-SUM = re.compile(r"# passed \d+, failed (\d+), skipped \d+, not run \d+")
+SUM = re.compile(r"# passed (\d+), failed (\d+), skipped (\d+), not run (\d+)(?:, known red (\d+))?\Z")
 CALLS = re.compile(r"# mode (\w+): (\d+) helper calls ran natively, (\d+) in Perl\Z")
 FAILED = re.compile(r"# (?:mode|shard) .*: failed\Z")
 END = re.compile(r"# mode (\w+): the run ended, exit (\d+)\Z")
@@ -25,10 +25,11 @@ def state(word, mark):
 def read(path, mode):
     """({(number, id): [state, the case's comment lines]}, (native calls, Perl calls), [what is wrong
     with the run itself, its cases' answers aside])"""
-    cases, cur, calls, failed, end, bad = {}, None, None, None, None, []
+    cases, cur, calls, total, end, bad = {}, None, None, None, None, []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.rstrip("\n")
+            end = None    # the run's last line is the log's: with any line after it, no end
             m = CASE.match(line)
             if m:
                 cur = cases[(int(m.group(2)), m.group(3))] = [state(m.group(1), m.group(4)), []]
@@ -39,19 +40,26 @@ def read(path, mode):
             cur = None
             m = SUM.match(line)
             if m:
-                failed = int(m.group(1))
+                total = [int(x or 0) for x in m.groups()]
             m = CALLS.match(line)
             if m and m.group(1) == mode:
                 calls = (int(m.group(2)), int(m.group(3)))
             if FAILED.match(line):
                 bad.append(line[2:])
-            # the last line: with anything after it, no end
             m = END.match(line)
-            end = int(m.group(2)) if m and m.group(1) == mode else None
-    if end is None or failed is None:
+            if m and m.group(1) == mode:
+                end = int(m.group(2))
+    if end is None or total is None:
         bad.append("did not run to its end")
-    elif bool(end) != bool(failed) and not bad:
-        bad.append("exit {} with {} failed cases".format(end, failed))
+    else:
+        if bool(end) != bool(total[1]) and not bad:
+            bad.append("exit {} with {} failed cases".format(end, total[1]))
+        # a known red case has the TODO mark of one not run
+        states = [v[0] for v in cases.values()]
+        lines = [states.count(s) for s in ("passed", "failed", "skipped", "not run")]
+        if lines != total[:3] + [total[3] + total[4]]:
+            bad.append("its case lines (passed, failed, skipped, not run: {}) are not its summary's {}".format(
+                ", ".join(map(str, lines)), ", ".join(map(str, total[:3] + [total[3] + total[4]]))))
     if mode != "perl" and not (calls and calls[0]):
         bad.append("no call ran natively" if calls else "no count of the native calls")
     return cases, calls or (0, 0), bad
