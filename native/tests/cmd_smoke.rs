@@ -186,13 +186,18 @@ impl World {
         }
         let _ = std::fs::remove_file(self.0.join("log"));
         before();
-        let mut c = if native {
+        let c = if native {
             Command::new(env!("CARGO_BIN_EXE_store"))
         } else {
             let mut c = Command::new("perl");
             c.arg(self.0.join("p/helper/main.pl"));
             c
         };
+        self.answer(c, args, env)
+    }
+
+    /// The answer of `smoke` through this program.
+    fn answer(&self, mut c: Command, args: Args, env: Env) -> Answer {
         c.arg("smoke")
             .args(args.iter().map(|a| OsStr::from_bytes(a)))
             .env_clear()
@@ -1351,6 +1356,80 @@ fn a_call_that_is_perls_gets_perls_answer() {
     );
     w.put("home/.claude/settings.json", set.as_bytes());
     both("SMOKE PASS 2.1.999\n");
+}
+
+/// The hand-over comes before the root checks, which ask git: git runs once a check, as in Perl.
+#[test]
+fn the_hand_over_asks_git_nothing() {
+    let w = World::new("before-git");
+    let _ = std::fs::remove_dir_all(w.0.join("wt"));
+    std::fs::create_dir_all(w.0.join("wt/h")).unwrap();
+    w.put("wt/.gitignore", b"h/\n");
+    let git = |args: &[&str]| {
+        let mut c = Command::new("git");
+        let c = c.arg("-C").arg(w.0.join("wt")).args(args);
+        assert!(c.output().unwrap().status.success(), "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    w.baseline(&doc(
+        C8,
+        r#"{"specs":[{"name":"x","start_re":"\\Gversion"}]}"#,
+    ));
+    let mut args = w.whole("bin/2.1.999");
+    args[1] = w.at("wt/h");
+    let trace = w.0.join("logs/trace");
+    let env = [
+        ("STORE_HELPER", OsStr::new("")),
+        ("STORE_TEST_TRACE", trace.as_os_str()),
+    ];
+    let steps = |native: bool| {
+        let a = w.run(native, &words(&args), &env, &|| {});
+        let _ = std::fs::remove_dir_all(w.0.join("wt/h/.watch"));
+        let t = std::fs::read_to_string(&trace).unwrap();
+        assert!(a.text().contains("FAIL c9 (changed: x)"), "{}", a.text());
+        t
+    };
+    let perl = steps(false);
+    assert!(perl.contains("git"), "{perl}");
+    assert_eq!(steps(true), perl);
+}
+
+/// The variables that change a perl do not reach the children, as the Perl helper's launcher takes
+/// them out before it starts perl.
+#[test]
+fn the_children_get_the_environment_of_the_perl_route() {
+    let w = World::new("perl-vars");
+    let show = "PERL5OPT PERL5LIB PERLLIB PERL5DB PERL_UNICODE PERLIO KEPT";
+    let stub = format!(
+        "#!/bin/sh\nfor v in {show}; do eval \"echo \\\"$v=\\${{$v-unset}}\\\"\" >> \"$STUB_LOG\"; done\nexit 0\n{STRINGS}"
+    );
+    w.exec("bin/2.1.999", stub.as_bytes());
+    let env = [
+        ("PERL5OPT", OsStr::new("-w")),
+        ("PERL5LIB", OsStr::new("/x/lib")),
+        ("PERLLIB", OsStr::new("/y/lib")),
+        ("PERL5DB", OsStr::new("1")),
+        ("PERL_UNICODE", OsStr::new("0")),
+        ("PERLIO", OsStr::new(":unix")),
+        ("KEPT", OsStr::new("yes")),
+    ];
+    let base = w.whole("bin/2.1.999");
+    let args = words(&base);
+    let name = std::fs::read_dir(w.0.join("p/scripts"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.to_str().unwrap().ends_with("-store"))
+        .unwrap();
+    let log = || std::fs::read_to_string(w.0.join("log")).unwrap();
+    // STORE_HELPER=perl is in the environment: the launcher runs the Perl helper
+    let _ = std::fs::remove_file(w.0.join("log"));
+    let mut c = Command::new("/bin/sh");
+    c.arg(&name);
+    let perl = (w.answer(c, &args, &env).code, log());
+    let native = (w.run(true, &args, &env, &|| {}).code, log());
+    assert_eq!(native, perl);
+    assert_eq!(native.1.matches("=unset\n").count(), 12, "{}", native.1);
+    assert_eq!(native.1.matches("KEPT=yes\n").count(), 2, "{}", native.1);
 }
 
 /// The comparison can fail: another file, a changed row, one more line on stdout.

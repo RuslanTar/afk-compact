@@ -4,7 +4,7 @@
   "SEL-2",
   "SEAM-1"
  ],
- "note": "test mode and STORE_HELPER=native: the native helper runs a command and a hook; the note names it and its target; steps 3-4: the switch is the exact lower-case word, never a pattern: STORE_HELPER=NATIVE forces nothing, outside the test stage (step 3: Perl runs, no note) or in test mode (step 4: the empty table sends the call to Perl), also with BASHOPTS=nocasematch in the environment, which bash 4.1 and later imports at start (a `case` on the value would then match NATIVE; the sh shim compares with test(1)). Under a shell that imports no BASHOPTS (bash 3.2, dash) the steps hold trivially; tests/launcher/shim-suite.sh's switch-nocasematch runs the shim under bash -O nocasematch",
+ "note": "test mode and STORE_HELPER=native: the native helper runs a command and a hook; the note names it and its target; steps 3-4: the switch is the exact lower-case word, never a pattern: STORE_HELPER=NATIVE forces nothing, outside the test stage (step 3: Perl runs, no note) or in test mode (step 4: the empty table sends the call to Perl), also with BASHOPTS=nocasematch in the environment, which bash 4.1 and later imports at start (a `case` on the value would then match NATIVE; the sh shim compares with test(1)). Under a shell that imports no BASHOPTS (bash 3.2, dash) the steps hold trivially; tests/launcher/shim-suite.sh's switch-nocasematch runs the shim under bash -O nocasematch; step 5: the native helper gets the caller's own PERL5LIB and PERLLIB as STORE_ORIG_PERL5LIB and STORE_ORIG_PERLLIB (it gives them back to queue_cmd's child), never values an outer call left in the environment",
  "steps": [
   {
    "argv": [
@@ -97,6 +97,30 @@
     "exit": 0,
     "stdout": "perl $PLUGIN/helper/main.pl ident fallback=\n",
     "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native",
+    "PERL5LIB": "/current",
+    "STORE_ORIG_PERL5LIB": "/old",
+    "STORE_ORIG_PERLLIB": "/old",
+    "STUB_DO": "env:PERL5LIB,STORE_ORIG_PERL5LIB,STORE_ORIG_PERLLIB"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\nenv PERL5LIB=/current\nenv STORE_ORIG_PERL5LIB=/current\nenv STORE_ORIG_PERLLIB=\n",
+    "note": "helper=native target=$TARGET"
    }
   }
  ]

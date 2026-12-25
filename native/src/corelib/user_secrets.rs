@@ -10,25 +10,22 @@
 
 use super::rc::RunCtx;
 use super::settings_rules::{Extra, ExtraClass, ExtraRule};
-use super::userre::{Call, Entry, Fail, Pattern, Session, UserRe, Values};
+use super::userre::{Call, Entry, Pattern, Session, UserRe, Values};
 use crate::jsonc::PStr;
-use crate::rx::{Hay, Rx};
+use crate::rx::{Hay, Rx, RxErr};
 use crate::secrets::{self, Hit, UserHits, UserSpans};
 use std::sync::Arc;
 use std::time::Instant;
 
 /// secrets.pm's job: how many matches, then the ends of their spans, those that touch as one.
-/// An empty match is none; one at the text's end (`a*`, `$`) keeps Perl's loop there for good
-/// (`pos` cannot go past the end), so such a rule is stopped at its limit on that text: withheld.
-fn spans_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, Fail> {
+/// No match is empty: a rule that can match nothing is Perl's (rx/listed.rs). One that were is no
+/// answer, so the rule would count as stopped: withheld.
+fn spans_job(rx: &Rx, hay: &Hay, by: Instant) -> Result<Values, RxErr> {
     let mut n = 0;
     let mut spans: Vec<(usize, usize)> = Vec::new();
     for g in rx.all_by(hay, Some(by))? {
         let Some((s, e)) = g[0].filter(|(s, e)| s < e) else {
-            if g[0].is_some_and(|(s, _)| s >= hay.size()) {
-                return Err(Fail::Endless);
-            }
-            continue;
+            return Err(RxErr::Limit("an empty match".into()));
         };
         n += 1;
         match spans.last_mut() {
@@ -71,6 +68,7 @@ pub fn user_spans(
     );
     // an entry that cannot match this text: nothing ran
     let got = |i: usize| answer.as_ref().ok().and_then(|a| a.values[i].as_ref());
+    let place = answer.as_ref().ok().map(|a| a.places(text));
     let mut out = UserSpans::default();
     let mut none: Vec<ExtraClass> = x.unsupported.iter().map(|(_, c)| *c).collect();
     none.retain(|c| want(*c));
@@ -79,11 +77,15 @@ pub fn user_spans(
             none.push(r.class);
             continue;
         };
-        let at = |k: usize| v.get(k).copied().flatten();
+        let count = v.first().copied().flatten();
+        let at = |k: usize| {
+            let place = place.as_ref()?;
+            Some(place(v.get(k).copied()??))
+        };
         out.rules.push(UserHits {
             id: r.id(),
             class: r.class.name(),
-            count: at(0).unwrap_or(0),
+            count: count.unwrap_or(0),
             spans: (1..v.len())
                 .step_by(2)
                 .filter_map(|k| Some((at(k)?, at(k + 1)?)))

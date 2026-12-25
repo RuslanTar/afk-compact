@@ -117,34 +117,37 @@
 //! texts: `mkdir <dir>: <reason>`, `open <path>: <reason>`, `write: <reason>`,
 //! `close <path>: <reason>`.
 //!
-//! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), then the whole file before
-//! the path names it. On unix the call makes a file of its own name beside the path,
-//! `<path>.tmp-<pid>-<4 hex>` (as util::write_atomic names its temp), exclusively, 0600, and
-//! opens it a second time read-only (`pin`: the same device and inode, held open so the inode is
-//! not reused), writes the data, sets `mode` through the open handle (fchmod), closes it, checks
-//! that its own name still names the pinned file, links it to the path (link(2) fails on a path
-//! that exists: Ok(false)), checks that the path names the pinned file, and removes its own name
-//! (while it still names that file). So a contender never sees a file without its data and mode,
-//! and a creator that fails (write, chmod, close) takes away no claim a contender read as held:
-//! the path never named its file, and a contender in that window makes the claim and holds it
-//! (the test write_excl_failing_creator_strands_no_contender; before, it got Ok(false) for a file
+//! **write_excl** (util::write_excl; claim-race): mkdir_p(dirname), Ok(false) at once when the
+//! path names anything (Perl's create meets EEXIST before it writes, so a full disk or a quota
+//! cannot turn a claim that is held into an error), then the whole file before the path names
+//! it. On unix the call makes a file of its own name beside the path, `<path>.tmp-<pid>-<4
+//! hex>` (as util::write_atomic names its temp), exclusively, with `mode` (the umask applies),
+//! and opens it a second time read-only (`pin`: the same device and inode, held open so the
+//! inode is not reused), writes the data, sets `mode` through the open handle (fchmod), closes
+//! it, checks that its own name still names the pinned file, links it to the path (link(2)
+//! fails on a path that exists: Ok(false)), checks that the path names the pinned file, and
+//! removes its own name (while it still names that file). So a contender never sees a file
+//! without its data, a mode that cannot be set (some FUSE and SMB mounts) is Perl's chmod, its
+//! result ignored: the file keeps the mode it was made with, never wider than `mode`; and a
+//! creator that fails (write, close; when a contender holds the path by then: Ok(false)) takes
+//! away no claim a contender read as held: the path never named its file, and a contender in
+//! that window makes the claim and holds it (the test
+//! write_excl_creator_past_a_contender_takes_nothing_away; before, it got Ok(false) for a file
 //! the creator then removed). A link that reports an error but took (NFS's lost reply) is the
 //! call's claim: the path names the pinned file. A file another writer put under the call's own
 //! name is never the call's claim: put there before the check, it is not linked and the call
 //! fails (`create <path>: <own name> is no longer the file this call made`); put there between
-//! the check and the link, the path names it and the call fails (`create <path>: the file linked
-//! to the path is not the one this call made (<own name> was replaced)`), leaving it, since the
-//! path is then that writer's claim (the tests write_excl_own_name_replaced_before_the_link and
-//! _at_the_link). A call that dies between making its own name and removing it (a hook's TERM,
-//! then KILL, at its timeout) leaves that file beside the path, as a write_atomic that dies leaves
-//! its temp (PORT-DEBT.md, Native helper residuals, says what reads it). Perl creates at the
-//! path, writes, closes and chmods by path, its result ignored: a contender can see the file
-//! before its data, a chmod that fails is a success and could reach a file another writer put at
-//! the path, and a write or close that fails leaves the file (a claim held by nobody, every later
-//! call 0). This way returns each failure and leaves no file. Unlike Perl, then, a file system
-//! that has hard links but refuses
-//! chmod (some FUSE and SMB mounts) fails every native write_excl where Perl's succeeds; an R1
-//! caller must read the error as a claim not taken.
+//! the check and the link, the path names it and the call fails (`create <path>: the file
+//! linked to the path is not the one this call made (<own name> was replaced)`), leaving it,
+//! since the path is then that writer's claim (the tests
+//! write_excl_own_name_replaced_before_the_link and _at_the_link). A call that dies between
+//! making its own name and removing it (a hook's TERM, then KILL, at its timeout) leaves that
+//! file beside the path, as a write_atomic that dies leaves its temp (PORT-DEBT.md, Native
+//! helper residuals, says what reads it). Perl creates at the path, writes, closes and chmods
+//! by path, its result ignored: a contender can see the file before its data, its chmod could
+//! reach a file another writer put at the path, and a write or close that fails leaves the file
+//! (a claim held by nobody, every later call 0). This way returns those two failures and leaves
+//! no file.
 //! Where the call's own name cannot be made or linked (a file system without hard links, a name
 //! too long for the suffix) and on Windows, the file is made at the path as Perl makes it: an
 //! exclusive create with `mode` (the umask applies), Ok(false) when the file exists, the data
@@ -153,12 +156,11 @@
 //! from there: a mode that cannot be set is Perl's chmod, its result ignored (Ok(true); the file
 //! keeps the mode it was created with, never wider than `mode`; the tests
 //! write_excl_contender_at_the_path_meets_a_claim_that_stays and
-//! write_excl_mode_that_fails_strands_no_claim). Before, the call removed the file and returned
+//! write_excl_mode_that_fails_makes_the_claim). Before, the call removed the file and returned
 //! the error, and a contender that had run in between had Ok(false) for a winner that never was.
 //! The window Perl's way has stays there (PORT-DEBT.md, Native helper residuals): a write or
 //! close that fails leaves the file, a claim held by nobody, as Perl's.
-//! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`,
-//! `chmod <path>: <reason>`, `close <path>: <reason>`.
+//! Errors: `mkdir ...`, `create <path>: <reason>`, `write: <reason>`, `close <path>: <reason>`.
 //!
 //! **os_lock, os_unlock**: the OS lock alone, blocking or not, for the R1 lock users without
 //! an owner record (sidecar.pm's blocking slot.lock, watch/io.pm's non-blocking open_locked,
@@ -707,6 +709,11 @@ pub fn append(path: &[u8], data: &[u8]) -> Result<(), Died> {
     sys::close(f).map_err(|e| Died::at("close", path, &e))
 }
 
+/// close(2) with its error (Windows: none is reported).
+pub fn close(f: File) -> std::io::Result<()> {
+    sys::close(f)
+}
+
 /// util::write_excl: an exclusive create; Ok(false) when the file already exists (module
 /// text).
 pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, Died> {
@@ -715,7 +722,7 @@ pub fn write_excl(path: &[u8], data: &[u8], mode: u32) -> Result<bool, Died> {
 
 /// write_excl with `between` run after the data is written and before the mode is set (tests
 /// change the file system there: the mode must reach the file this call created, through its
-/// handle, and a failure to set it must come back before the path names the file).
+/// handle).
 fn write_excl_then(
     path: &[u8],
     data: &[u8],
@@ -751,24 +758,30 @@ fn write_excl_via(
 ) -> Result<bool, Died> {
     fs::mkdir_p(&fs::dirname(path))?;
     let dst = fs::path(path);
+    // a claim that is there needs no file of this call's, which a full disk may refuse
+    let held = || std::fs::symlink_metadata(&dst).is_ok();
+    if held() {
+        return Ok(false);
+    }
     let mut between = Some(between);
-    let chmod_err = |e: std::io::Error| Died::at("chmod", path, &e);
     let close_err = |e: std::io::Error| Died::at("close", path, &e);
-    let staged = link.and_then(|l| sys::stage(path).map(|s| (l, s)));
+    let staged = link.and_then(|l| sys::stage(path, mode).map(|s| (l, s)));
     if let Some((link, (own, mut f, pin))) = staged {
         // the whole file under this call's own name first: data, mode, closed
-        let mut made = write_all(&mut f, data);
+        let made = write_all(&mut f, data);
         if made.is_ok() {
             if let Some(b) = between.take() {
                 b();
             }
-            made = set(&f, mode).map_err(chmod_err);
+            // as Perl's chmod, its result not read: the file keeps the mode it was made with
+            let _ = set(&f, mode);
         }
         let made = made.and_then(|()| sys::close(f).map_err(close_err));
         if let Err(e) = made {
             // the path never named it: no contender read it as a claim
             sys::remove_own(&pin, &own);
-            return Err(e);
+            // another's claim made meanwhile is all that Perl's create would have met
+            return if held() { Ok(false) } else { Err(e) };
         }
         // `pin`, a second open of the file made with it, holds the file's identity (and keeps its
         // inode from being reused): the own name must still name it when it is linked, and the
@@ -888,14 +901,14 @@ mod sys {
     }
 
     /// write_excl's own name beside `path` for the whole file, `<path>.tmp-<pid>-<4 hex>` (as
-    /// util::write_atomic names its temp), created exclusively, write-only, 0600 (write_excl sets
-    /// its mode through the handle), and a second, read-only open of it (not following a link nor
+    /// util::write_atomic names its temp), created exclusively, write-only, with `mode` (the umask
+    /// applies; write_excl then sets it through the handle), and a second, read-only open of it (not following a link nor
     /// waiting at a FIFO) that holds its identity (the same device and inode as the first); a name
     /// taken is tried again, up to 8 names. None when none can be made (a name too long for the
     /// suffix, a folder this user cannot write into) or the second open fails or reaches another
     /// file (the made one is then removed while its name still names it): the caller makes the
     /// file at the path instead.
-    pub fn stage(path: &[u8]) -> Option<(std::path::PathBuf, File, File)> {
+    pub fn stage(path: &[u8], mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         use std::os::unix::fs::MetadataExt;
         for _ in 0..8 {
             let mut p = path.to_vec();
@@ -905,7 +918,7 @@ mod sys {
             let own = crate::plat::fs::path(&p);
             let mut o = OpenOptions::new();
             o.write(true).create_new(true);
-            opts(&mut o, 0o600);
+            opts(&mut o, mode);
             let f = match o.open(&own) {
                 Ok(f) => f,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -1036,7 +1049,7 @@ mod sys {
     /// write_excl makes the file at the path on Windows (Perl's way): there is no mode to set,
     /// so only a write or a close can fail after the create, and those leave the file as Perl's
     /// do; a second name could be held open by a scanner past its removal.
-    pub fn stage(_path: &[u8]) -> Option<(std::path::PathBuf, File, File)> {
+    pub fn stage(_path: &[u8], _mode: u32) -> Option<(std::path::PathBuf, File, File)> {
         None
     }
 
@@ -1780,14 +1793,12 @@ mod tests {
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
     }
 
-    /// The second review's window: a contender that ran while the creator stood between its data
-    /// and its mode got Ok(false), and the creator, its mode refused, then removed the file: a
-    /// winner that never was, and no claim. The file is seen at the path only with its data and
-    /// mode in place, so a contender in that window finds none, makes the claim and holds it, and
-    /// the failing creator takes nothing away and leaves no file of its own.
+    /// The second review's window: a contender that runs while the creator stands between its data
+    /// and its mode finds no file at the path, makes the claim and holds it; the creator, whose mode
+    /// is refused, takes nothing away, answers that the claim is held and leaves no file of its own.
     #[cfg(unix)]
     #[test]
-    fn write_excl_failing_creator_strands_no_contender() {
+    fn write_excl_creator_past_a_contender_takes_nothing_away() {
         let d = scratch("excl-strand");
         let c = d.join("c/claim");
         let mut contender = None;
@@ -1798,13 +1809,37 @@ mod tests {
             || contender = Some(write_excl(&bytes(&c), b"b\n", 0o600)),
             eperm,
         );
-        let e = r.unwrap_err();
-        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
+        assert_eq!(r, Ok(false));
         assert_eq!(contender, Some(Ok(true)), "the contender holds the claim");
         assert_eq!(std::fs::read(&c).unwrap(), b"b\n");
         assert_eq!(mode_of(&c), 0o600);
         assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
         assert_eq!(write_excl(&bytes(&c), b"c\n", 0o600), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A claim that is there is answered before this call makes a file of its own, which a full
+    /// disk could refuse: whatever the path names, a dangling link too, as O_EXCL reads it.
+    #[cfg(unix)]
+    #[test]
+    fn write_excl_meets_a_held_claim_before_it_writes() {
+        let d = scratch("excl-held");
+        let c = d.join("claim");
+        std::fs::create_dir_all(&d).unwrap();
+        for link in [false, true] {
+            if link {
+                std::fs::remove_file(&c).unwrap();
+                std::os::unix::fs::symlink(d.join("none"), &c).unwrap();
+            } else {
+                std::fs::write(&c, b"sessionstart\n").unwrap();
+            }
+            let staged = || panic!("a file was written beside a held claim");
+            assert_eq!(
+                write_excl_then(&bytes(&c), b"a\n", 0o600, staged),
+                Ok(false)
+            );
+            assert_eq!(names_in(&d), vec!["claim".to_string()]);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1902,13 +1937,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// A mode write_excl cannot set is an error, `chmod <path>: <reason>`, not a success:
-    /// macOS lets the owner make a file immutable (`chflags uchg`), after which fchmod fails.
-    /// The flag goes on the call's own file, the one name beside the claim, before the path
-    /// names it.
+    /// A mode write_excl cannot set is Perl's chmod, its result not read: macOS lets the owner make
+    /// a file immutable (`chflags uchg`), after which fchmod fails, and link too, so the claim is
+    /// made at the path. The flag goes on the call's own file, the one name beside the claim.
     #[cfg(target_os = "macos")]
     #[test]
-    fn write_excl_reports_a_mode_it_cannot_set() {
+    fn write_excl_makes_the_claim_when_the_mode_cannot_be_set() {
         let d = scratch("excl-mode-err");
         let c = d.join("c/claim");
         let chflags = |flags: &str, p: &std::path::Path| {
@@ -1931,23 +1965,20 @@ mod tests {
         if let Some(p) = &own {
             chflags("nouchg", p);
         }
-        let at_path = c.exists();
+        let at_path = std::fs::read(&c);
         let _ = std::fs::remove_dir_all(&d);
         assert!(own.is_some(), "chflags uchg on the call's own file failed");
-        let e = r.unwrap_err();
-        assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
-        assert!(!at_path, "the path names a file whose mode was not set");
+        assert_eq!(r, Ok(true));
+        assert_eq!(at_path.unwrap(), b"a\n");
     }
 
-    /// A mode write_excl cannot set strands no claim. Made under the call's own name first, the
-    /// call fails and leaves no file, at the path or of its own name, so the next call makes the
-    /// claim (Ok(true), not Ok(false)). Made at the path (no hard links), the path named the file
-    /// before its mode was set and a contender may have read it as held: the claim is the call's
-    /// (Ok(true), Perl's chmod with its result ignored), the file keeps its data and the mode it was
-    /// created with, and the next call gets Ok(false).
+    /// A mode write_excl cannot set is no failure, made under the call's own name first or at the
+    /// path (no hard links): the claim is the call's (Ok(true), Perl's chmod with its result
+    /// ignored), the file keeps its data and the mode it was created with, and the next call gets
+    /// Ok(false).
     #[cfg(unix)]
     #[test]
-    fn write_excl_mode_that_fails_strands_no_claim() {
+    fn write_excl_mode_that_fails_makes_the_claim() {
         for linked in [true, false] {
             let d = scratch(if linked {
                 "excl-mode-gone"
@@ -1955,21 +1986,16 @@ mod tests {
                 "excl-mode-kept-direct"
             });
             let c = d.join("c/claim");
-            if linked {
-                let r = write_excl_with(&bytes(&c), b"a\n", 0o600, || {}, eperm);
-                let e = r.unwrap_err();
-                assert!(e.starts_with(&format!("chmod {}: ", c.display())), "{e}");
-                assert!(names_in(&d.join("c")).is_empty(), "a file stayed");
-                assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(true));
-                assert_eq!(std::fs::read(&c).unwrap(), b"b\n");
+            let r = if linked {
+                write_excl_with(&bytes(&c), b"a\n", 0o600, || {}, eperm)
             } else {
-                let r = write_excl_via(&bytes(&c), b"a\n", 0o600, || {}, eperm, DIRECT);
-                assert_eq!(r, Ok(true));
-                assert_eq!(std::fs::read(&c).unwrap(), b"a\n");
-                assert_eq!(mode_of(&c) & !0o600, 0, "wider than the mode asked");
-                assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
-                assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(false));
-            }
+                write_excl_via(&bytes(&c), b"a\n", 0o600, || {}, eperm, DIRECT)
+            };
+            assert_eq!(r, Ok(true));
+            assert_eq!(std::fs::read(&c).unwrap(), b"a\n");
+            assert_eq!(mode_of(&c) & !0o600, 0, "wider than the mode asked");
+            assert_eq!(names_in(&d.join("c")), vec!["claim".to_string()]);
+            assert_eq!(write_excl(&bytes(&c), b"b\n", 0o600), Ok(false));
             let _ = std::fs::remove_dir_all(&d);
         }
     }

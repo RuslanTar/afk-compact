@@ -35,7 +35,7 @@
 //! which hold only where the group stood): the prefilter matches a superset, so the exact
 //! engine runs anchored at each prefilter start, in order, and the first that matches is
 //! Perl's leftmost match. The spec rules run with no backtrack limit (Perl has none); the
-//! `wait` user regex ([`Rx::user`]) with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
+//! `wait` user regex with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
 //! if the caller sets one ([`Rx::until`], checked before each attempt and each match of
 //! [`Rx::all`]): past either a match answers [`RxErr::Limit`], which the caller maps to exit 70
 //! ([`RxErr::EXIT`], as Perl's `--max` alarm exits 70).
@@ -64,8 +64,15 @@
 //! caller must never take it for "invalid" or "no match" (a secret rule dropped so would let a
 //! secret through). The unit test `the_two_refusals_are_perls` holds both to Perl's answers.
 //!
-//! Known gaps, none exercised by the goldens or the spec's patterns (the `wait` user regex can
-//! meet them):
+//! **A user's pattern** is compiled by [`Rx::user`] alone, which takes only what the list in
+//! listed.rs names: pieces that mean the same in Perl and here on every text, whatever stands
+//! beside them. The rest is [`RxErr::Unsupported`], so the known gaps below, and any not known
+//! yet, are out of its reach but for two that never hide a match: the 65,535 passes of a repeated
+//! group, and the engines' own limits (an answer of its own). The spec's patterns do not go
+//! through the list: they ship with the plugin, are fixed, and each is compared with Perl (the
+//! goldens; `the_shipped_patterns_hold_nothing_known_to_differ` in listed.rs's tests).
+//!
+//! Known gaps, none exercised by the goldens or the spec's patterns:
 //! - `/i` folds simple case pairs only (Perl also folds `ß` to `ss`), and under ASCII rules
 //!   on the backtracking engine a class still folds the Latin-1 letters C0-FE;
 //! - `\p{..}` uses the regex crate's Unicode tables (16.0) and property names, so it differs
@@ -121,6 +128,9 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
+
+mod listed;
+pub use listed::Reads;
 
 /// One match: the whole match, then every capture group of the pattern (None: it took no part),
 /// as byte offsets into the string's buffer.
@@ -256,11 +266,24 @@ impl Rx {
         Rx::with_limit(src, flags, usize::MAX)
     }
 
-    /// The `wait` user regex: as `new`, with [`USER_BACKTRACK_LIMIT`].
-    pub fn user(src: &PStr, flags: Flags) -> Result<Rx, RxErr> {
-        Rx::with_limit(src, flags, USER_BACKTRACK_LIMIT)
+    /// A pattern of the user's, the one way to compile one: only what is on the list of
+    /// listed.rs, which means the same here and in Perl, and only when it can match a byte string
+    /// and a character string (which one comes is not known yet). [`RxErr::Compile`] is then
+    /// Perl's own refusal, and everything else [`RxErr::Unsupported`]. `limit`: the backtracks of
+    /// one attempt.
+    pub fn user(src: &PStr, reads: Reads, limit: usize) -> Result<Rx, RxErr> {
+        listed::check(src, reads)?;
+        // the list says that Perl takes it
+        let rx = Rx::with_limit(src, Flags::default(), limit)
+            .or_else(|e| unsupported(e.message().to_string()))?;
+        if let Err(e) = &rx.uni {
+            return Err(e.clone());
+        }
+        Ok(rx)
     }
 
+    /// `new` with a limit of backtracks for one attempt. Never for a user's pattern
+    /// ([`Rx::user`]).
     pub fn with_limit(src: &PStr, flags: Flags, limit: usize) -> Result<Rx, RxErr> {
         let cps = pattern_cps(src);
         let uni_engine = || -> Result<(Engine, Tr), RxErr> {
@@ -302,8 +325,8 @@ impl Rx {
     }
 
     /// `"$re"`, the text Perl gives the compiled pattern (`(?^:SRC)`); its bytes as UTF-8 name
-    /// a pattern's marker file (corelib/userre.rs). Not kept: for a class of several code points
-    /// with one above FF, whether Perl's optimiser turns it into a literal, and so the `u`.
+    /// a pattern's marker file (corelib/userre.rs). Perl's own for every pattern [`Rx::user`]
+    /// takes. Not kept for others: the `u` of a class of several code points with one above FF.
     pub fn qr(&self) -> &PStr {
         &self.qr
     }
@@ -316,11 +339,6 @@ impl Rx {
             Some(_) if !s.utf8 => Ok(()),
             _ => self.uni.as_ref().map(|_| ()).map_err(Clone::clone),
         }
-    }
-
-    /// Whether it can match on any string, of bytes or of characters.
-    pub fn runs_on_all(&self) -> bool {
-        self.uni.is_ok()
     }
 
     /// A deadline (the `wait` user regex: Perl's `--max` alarm): a match still running at it
@@ -827,11 +845,18 @@ struct P<'a> {
     run_on: bool,
     /// Lookbehinds open at the cursor.
     behind: usize,
+    /// What the backreferences may still add to the prefilter ([`MAX_REF_TEXT`]).
+    ref_text: usize,
 }
 
 /// The deepest group nesting a pattern may have (Perl's own limit is 999; each level costs
 /// stack in the translation and the engines' parsers, and the regex crate stops at 250).
 pub const MAX_NEST: usize = 250;
+
+/// The most bytes the backreferences of one pattern may add to its prefilter: past it one stands
+/// for any text. Each repeats its group's text, which can hold others, so 200 characters of
+/// pattern could ask for more than any memory holds.
+const MAX_REF_TEXT: usize = 1 << 16;
 
 /// Perl's largest counted repeat (`{n,m}`).
 const MAX_REPEAT: u32 = 65534;
@@ -929,6 +954,7 @@ fn translate(c: &[u64], flags: Flags, rules: Rules) -> Result<Tr, RxErr> {
         wide: false,
         run_on: false,
         behind: 0,
+        ref_text: MAX_REF_TEXT,
     };
     let mut fl = flags;
     let (mut e, mut pr) = p.alt(&mut fl)?;
@@ -1563,15 +1589,19 @@ impl P<'_> {
     /// The prefilter piece must match every text the backreference can (the prefilter is a
     /// superset): the group's own text, case-insensitive (the group, or the reference, may be
     /// under `/i`), when that text holds no assertion and no `/i` scope (those depend on where
-    /// the group stood); else any text.
+    /// the group stood) and the pattern's backreferences have not passed [`MAX_REF_TEXT`]; else any
+    /// text.
     fn backref(&mut self, n: usize) -> Result<Option<Piece>, RxErr> {
         if n == 0 || n > self.total {
             return cerr("Reference to nonexistent group in regex");
         }
         self.hard = true;
-        let pre = match self.gtext.get(n).cloned().flatten() {
-            Some((g, true)) => format!("(?i:(?:{g}))"),
-            Some((_, false)) => "(?s:.*?)".to_string(),
+        let pre = match self.gtext.get(n).and_then(Option::as_ref) {
+            Some((g, true)) if g.len() <= self.ref_text => {
+                self.ref_text -= g.len();
+                format!("(?i:(?:{g}))")
+            }
+            Some(_) => "(?s:.*?)".to_string(),
             None => {
                 self.pre_ok = false;
                 String::new()
@@ -3946,14 +3976,34 @@ while (my $l = <STDIN>) {
         let short = PStr::ascii("aaaaaaaa\nb");
         let rx = Rx::new(&src, Flags::default()).unwrap();
         assert_eq!(rx.is_match(&Hay::new(&short)), Ok(false));
-        // the user regex: a hard pattern well inside the limit
-        let rx = Rx::user(&PStr::ascii("(?<=a)a+$"), Flags::default()).unwrap();
+        // the `wait` regex: a hard pattern well inside the limit
+        let user = |src: &PStr| Rx::with_limit(src, Flags::default(), USER_BACKTRACK_LIMIT);
+        let rx = user(&PStr::ascii("(?<=a)a+$")).unwrap();
         assert_eq!(rx.kind, ("fancy+prefilter", "fancy+prefilter"));
         let line = PStr::ascii(&format!("{}\n", "a".repeat(28)));
         assert_eq!(rx.all(&Hay::new(&line)).unwrap(), vec![vec![Some((1, 28))]]);
-        // the user regex at its own limit (USER_BACKTRACK_LIMIT: Perl's alarm gives exit 70)
-        let rx = Rx::user(&src, Flags::default()).unwrap();
+        // at its own limit (USER_BACKTRACK_LIMIT: Perl's alarm gives exit 70)
+        let rx = user(&src).unwrap();
         assert!(matches!(rx.is_match(&hay), Err(RxErr::Limit(_))));
+    }
+
+    /// Twenty groups, each three times the one before: written out, more than any memory holds.
+    #[test]
+    fn a_chain_of_backreferences_makes_no_text_without_end() {
+        let chain: String = (1..=20).map(|k| format!(r"(\{k}\{k}\{k})")).collect();
+        let src = PStr::ascii(&format!("(a){chain}"));
+        assert_eq!(src.b.len(), 196);
+        let flat = Flags::default();
+        let t = translate(&pattern_cps(&src), flat, Rules::Unicode).unwrap();
+        assert!(t.pre.is_some_and(|p| p.len() < 4 * MAX_REF_TEXT));
+        // the prefilter still lets every match through: 3^n of one letter for the n-th group
+        let four = PStr::ascii(r"(a)(\1\1\1)(\2\2\2)(\3\3\3)");
+        let rx = Rx::new(&four, flat).unwrap();
+        let s = PStr::ascii(&format!("b{}", "a".repeat(1 + 3 + 9 + 27)));
+        assert_eq!(rx.all(&Hay::new(&s)).unwrap()[0][0], Some((1, 41)));
+        // a user's: Perl's from the start
+        let user = Rx::user(&src, Reads::Span, USER_BACKTRACK_LIMIT);
+        assert!(matches!(user, Err(RxErr::Unsupported(_))));
     }
 
     #[test]
@@ -3962,11 +4012,11 @@ while (my $l = <STDIN>) {
         let src = PStr::ascii(r"(?<=a)b");
         let line = PStr::ascii("ab ab ab");
         let hay = Hay::new(&line);
-        let rx = Rx::user(&src, Flags::default())
+        let rx = Rx::new(&src, Flags::default())
             .unwrap()
             .until(Instant::now() + Duration::from_secs(600));
         assert_eq!(rx.all(&hay).unwrap().len(), 3);
-        let rx = Rx::user(&src, Flags::default())
+        let rx = Rx::new(&src, Flags::default())
             .unwrap()
             .until(Instant::now());
         assert!(matches!(rx.all(&hay), Err(RxErr::Limit(_))));

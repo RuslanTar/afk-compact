@@ -136,8 +136,12 @@ libc	src/proc/run.rs	ENFILE	a spawn failure that is Perl's pipe or fork failing 
 libc	src/proc/run.rs	EAGAIN	a spawn failure that is Perl's pipe or fork failing (exit -1)
 libc	src/proc/run.rs	ENOMEM	a spawn failure that is Perl's pipe or fork failing (exit -1)
 libc	src/proc/run.rs	ENOEXEC	execvp's rule: a file with no #! line runs under /bin/sh (musl has no such rule)
-libc	src/proc/run.rs	ENOENT	unit test: a start failure that is exit 127 (or 126 with a bad cwd)
-libc	src/proc/run.rs	EACCES	unit test: a start failure that is exit 127
+libc	src/proc/run.rs	ENOENT	execvp's rule: the PATH's next part is tried; unit test: a start failure that is exit 127 (or 126 with a bad cwd)
+libc	src/proc/run.rs	EACCES	execvp's rule: the PATH's next part is tried; unit test: a start failure that is exit 127
+libc	src/proc/run.rs	ENOTDIR	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ESTALE	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ENODEV	execvp's rule: the PATH's next part is tried
+libc	src/proc/run.rs	ETIMEDOUT	execvp's rule: the PATH's next part is tried
 libc	src/proc/run.rs	sigset_t	SIGPIPE blocked in the stdin writer thread (Perl's local $SIG{PIPE} = 'IGNORE')
 libc	src/proc/run.rs	sigemptyset	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	sigaddset	SIGPIPE blocked in the stdin writer thread

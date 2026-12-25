@@ -1879,7 +1879,13 @@ fn a_stopped_rule_withholds_the_command() {
     );
     s.files = vec![
         live(SID, ""),
-        options(&w, "\"secret_extra_rules\":\"HARD:a*\""),
+        options(&w, "\"secret_extra_rules\":\"HARD:plain\""),
+        // this session has seen the rule run past its limit: neither helper runs it again. The name
+        // holds 16 digits of the sha256 of `(?^:plain)`
+        (
+            format!("w/.watch/{SID}/once/regex_slow.secret_extra_rules.a17a6490af69631d"),
+            b"0 999999\n".to_vec(),
+        ),
     ];
     w.same(std::slice::from_ref(&s));
     let n = w.run(Who::Native, &s);

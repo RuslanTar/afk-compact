@@ -207,6 +207,7 @@ my %F = (
     },
     scan => sub { my ($t) = run_ctx(\@_); return [hits(secrets::scan(util::text($t))), [tree(rc::watch() // '')]] },
     redact => sub { my ($t, $only) = run_ctx(\@_); my ($r, $h) = secrets::redact(util::text($t), [split /,/, $only // '']); return [$r, hits($h)] },
+    batch => sub { return [map { my $t = util::text($_); my $h = hits(secrets::scan($t)); my ($r) = secrets::redact($t); [$h, $r] } run_ctx(\@_)] },
     text => sub { util::text($_[0]) }, abbrev => sub { util::abbrev($_[0]) },
     root_form => sub { util::root_form($_[0]) }, posix_form => sub { util::posix_form($_[0]) },
     list_dir => sub { [util::list_dir($_[0])] }, write_atomic => sub { util::write_atomic($_[0], $_[1]) },
@@ -784,7 +785,7 @@ const LISTS: &[&[u8]] = &[
     b"[A-Z][A-Z0-9]+-[0-9]+",
     b"feature/*;!x;refs/heads/Rel-*;Main;a**b*;**",
     "HARD:caf\u{e9};caf\u{e9}*".as_bytes(),
-    b"HARD:\\p{name=/x/};\\p{L}+",
+    b"HARD:\\p{name=/x/};\\P{gc:/L/}+",
 ];
 
 /// `n` entries, and one of `len` characters.
@@ -840,7 +841,10 @@ fn lists_and_patterns_match_perl() {
         for s in SUBJECTS {
             calls.push(call("secret_extra", &[v, s]));
             calls.push(call("protected", &[v, s]));
-            calls.push(call("prod", &[&root[..], b"false", v, s]));
+            // as a pattern, a brace that is no count: Perl's
+            if !v.starts_with(b"${") {
+                calls.push(call("prod", &[&root[..], b"false", v, s]));
+            }
         }
     }
     let reads: [Option<&[u8]>; 5] = [None, Some(b"x"), Some(b" Allow "), Some(b"true"), Some(b"")];
@@ -907,7 +911,7 @@ fn lists_and_patterns_match_perl() {
         None,
         Some(b""),
         Some(b"[a-z]+-(\\d+)"),
-        Some(b"(x)?JIRA"),
+        Some(b"x?(JIRA)"),
         Some(b"^feature/(.*)$"),
         Some(b"[A-Z][A-Z0-9]+-[0-9]+"),
         Some(b"("),
@@ -1122,7 +1126,8 @@ fn a_pattern_is_never_called_invalid_when_perl_takes_it() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-    assert!(ok > 60 && open < 45, "{ok} ok, {open} unsupported");
+    // most lines are here for what the list leaves to Perl (src/rx/listed.rs)
+    assert!(ok > 2 && open > 60, "{ok} ok, {open} unsupported");
 }
 
 #[test]
@@ -1377,7 +1382,14 @@ impl Keys {
                 _ => WORDS,
             }
         };
-        rng.pick(of).to_vec()
+        // what the list leaves to Perl (a byte beyond ASCII, `\x`) has a test of its own
+        let odd = |v: &[u8]| std::str::from_utf8(v).is_err() || v.windows(2).any(|w| w == br"\x");
+        loop {
+            let v = rng.pick(of);
+            if self.0[i].0 != "ticket_pattern" || !odd(v) {
+                return v.to_vec();
+            }
+        }
     }
 }
 
@@ -1432,11 +1444,17 @@ fn resolve_matches_perl_for_every_key_and_source() {
                     args.push(keys.value(&mut rng, i));
                 }
                 if saved {
-                    let v = if rng.next(3) == 0 {
-                        rng.pick(JSON).to_vec()
-                    } else {
-                        json_str(&keys.value(&mut rng, i))
+                    let raw = (rng.next(3) == 0).then(|| rng.pick(JSON).to_vec());
+                    // as in Keys::value: a byte or a surrogate that JSON's escape gives is Perl's
+                    let odd = |v: &Vec<u8>| {
+                        k == "ticket_pattern"
+                            && [&br#""caf\u"#[..], br#""\ud"#]
+                                .iter()
+                                .any(|p| v.starts_with(p))
                     };
+                    let v = raw
+                        .filter(|v| !odd(v))
+                        .unwrap_or_else(|| json_str(&keys.value(&mut rng, i)));
                     if !first {
                         json.push(b',');
                     }
@@ -2560,8 +2578,8 @@ fn buckets_match_perl() {
         Some(r#""/([A-Z]+-[0-9]+-.*)$""#),
         Some(r#""(ABC)-(?:9)|abc""#),
         Some(r#""(""#),
-        Some(r#""(\u00e9t)|x""#),
-        Some(r#""(?<=/)ABC-\\d""#),
+        Some(r#""(ét)|x""#),
+        Some(r#""/(ABC-\\d)""#),
         Some(r#""..""#),
     ] {
         let o: Vec<(&str, &str)> = pattern.iter().map(|p| ("ticket_pattern", *p)).collect();
@@ -2706,8 +2724,7 @@ fn the_users_secret_rules_match_perl() {
         "HARD:tok-[a-z]+",
         "WARN:tok-[a-z]+;HARD:zz",
         "HARD:[a-z];WARN:a|b;HARD:;x;NAME:*.key;HARD:(",
-        "HARD:a*;WARN:\\b;HARD:$",
-        "HARD:(?<=x)y;WARN:(a)\\1",
+        "HARD:xy+?;WARN:(a)a",
         "HARD:\u{e9}+;WARN:\\w+",
         "WARN:(^|,)k=\\w+;HARD:(?i)SECRET",
         "HARD:.;WARN:\\n",
@@ -2723,12 +2740,8 @@ fn the_users_secret_rules_match_perl() {
     ];
     let mut calls = Vec::new();
     for s in settings {
-        // Perl runs these to their limit, a second each
-        let endless = s.contains("a*");
-        let texts = if endless { &texts[..3] } else { texts };
-        let classes = ["", "WARN", "HARD", "HARD,WARN", "x"];
         for x in texts {
-            for only in &classes[..if endless { 2 } else { 5 }] {
+            for only in ["", "WARN", "HARD", "HARD,WARN", "x"] {
                 calls.push(call("user_spans", &[s.as_bytes(), x, only.as_bytes()]));
             }
         }
@@ -2799,22 +2812,35 @@ fn the_users_secret_rules_match_perl() {
     }
 }
 
-/// A HARD rule that runs into its limit on both sides (a backreference over a run of `a`s).
+/// The same characters twice in one run, as bytes and as characters: the second gets the first's
+/// answer, as Perl's memory of answers compares strings, and its places in its own form. So a
+/// command withheld in one form is withheld in the other.
 #[test]
-fn a_stopped_hard_rule_is_never_clean() {
-    let t = Tmp::new("stopped");
-    let home = t.0.as_os_str().to_owned();
-    let text = format!("{}\nb", "a".repeat(40));
-    let set = r"HARD:^(?:(a)|a)+\1?$;WARN:b";
-    let calls = [
-        call("user_spans", &[set, &text, ""]),
-        call("user_spans", &[set, &text, "HARD"]),
-    ];
-    let out = same_env(&calls, &fixed(&home, &[]), &t.0, &none);
-    for o in out {
-        assert!(o.contains("\"stopped\":\"b:48415244\""), "{o}");
-        assert!(o.contains("\"rules\":{}"), "{o}");
+fn a_text_in_two_forms_is_scanned_once() {
+    let t = Tmp::new("two-forms");
+    let root = plugin(&t.0.join("p"), true);
+    let w = join(&t.0, b"w");
+    let home = t.0.join("home").into_os_string();
+    std::fs::create_dir_all(&home).unwrap();
+    let rules = r#""HARD:mark-\\w;WARN:k\\S*""#;
+    set_options(Path::new(&home), &[("secret_extra_rules", rules)]);
+    let long = "\u{e9}".repeat(5000);
+    let texts = ["echo mark-\u{e9}", "\u{e9} k-\u{e9}\u{e9} z", &long];
+    let latin = |s: &str| -> Vec<u8> { s.chars().map(|c| c as u8).collect() };
+    let mut calls = Vec::new();
+    for x in texts {
+        let (c, b) = (x.as_bytes().to_vec(), latin(x));
+        for l in [[&c, &b, &c], [&b, &c, &b]] {
+            let own = l.map(|x| Some(&x[..]));
+            calls.push(ctx_call("batch", &root, Some(SID), &own, &[b"root", &w]));
+        }
     }
+    let clean = || clear(&t.0, &["w"]);
+    let out = same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
+    // hex of user-hard-1, once in the hits and once in the text left: the letter read as a
+    // character is found, in the byte form after it too
+    assert_eq!(out[0].matches("757365722d686172642d31").count(), 6);
+    assert_eq!(out[1].matches("757365722d686172642d31").count(), 0);
 }
 
 /// A pattern Perl takes and this helper does not: the call is Perl's, found before any file is
@@ -2838,6 +2864,37 @@ fn a_pattern_only_perl_takes_sends_the_call_to_perl() {
             r"WARN:(?|a|b)",
             "secret_extra_rules:1",
         ),
+        // what the review found: a match that Perl makes and the engines do not
+        (
+            "secret_extra_rules",
+            r"HARD:(?x)PIN [0-9] {4} +",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            r"HARD:(?:(?<x>alpha)|(?<x>beta))-\\k<x>",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            "HARD:(?i)strasse",
+            "secret_extra_rules:1",
+        ),
+        // a rule that can match nothing: Perl runs it to its limit, tries once more and takes the
+        // time from the rules after it, so which of them answers is Perl's to say
+        (
+            "secret_extra_rules",
+            "WARN:a*;HARD:zzz",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            r"HARD:zzz;HARD:[\\x{100}\\x{101}]|(?<=X)\\z",
+            "secret_extra_rules:2",
+        ),
+        ("ticket_pattern", "(?:([A-Z]+)-)+1", "ticket_pattern"),
+        // a byte beyond ASCII, as JSON's escape gives one
+        ("ticket_pattern", r"\u00e9t", "ticket_pattern"),
         ("prod_patterns", r"x;(a)(?1)", "prod_patterns:2"),
     ] {
         set_options(&home, &[(key, &format!("\"{value}\""))]);

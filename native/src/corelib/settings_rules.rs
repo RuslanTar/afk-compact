@@ -3,8 +3,8 @@
 //! protected_branches. Each function takes the value it reads, not the whole settings.
 //!
 //! **A user's pattern has three answers** ([`Pat`]): it compiles; Perl refuses it (Perl's "invalid"
-//! notes); or this helper's regex layer does not support it, which says nothing about Perl. The
-//! third is never reported as invalid and never counted as "does not match": every answer here
+//! notes); or it holds something that is not on [`Rx::user`]'s list, which says nothing about Perl.
+//! The third is never reported as invalid and never counted as "does not match": every answer here
 //! lists such entries apart (`unsupported`), and the caller decides. For a HARD secret rule that
 //! means: do not pass the text (native/README.md, "Slice A's shared base").
 //!
@@ -19,7 +19,7 @@ use super::settings_read::switch_read;
 use super::spec::Spec;
 use super::util;
 use crate::jsonc::{PStr, Val};
-use crate::rx::{Flags, Groups, Hay, Rx, RxErr};
+use crate::rx::{Flags, Groups, Hay, Reads, Rx, RxErr};
 use std::sync::Arc;
 
 /// The most characters a user's pattern may have, and the most entries of each list.
@@ -52,8 +52,9 @@ pub enum Pat {
 }
 
 /// settings::pattern_ok: a user's pattern, compiled: not empty, at most `max` characters, no
-/// `(?{`, `(??{` or `(*`, no wildcard property.
-pub fn pattern_ok(p: &PStr, max: usize) -> Pat {
+/// `(?{`, `(??{` or `(*`, no wildcard property. Only a pattern made of what [`Rx::user`]'s list
+/// names runs here. `reads`: what the caller reads of a match.
+pub fn pattern_ok(p: &PStr, max: usize, reads: Reads) -> Pat {
     let has = |lit: &[u8]| p.b.windows(lit.len()).any(|w| w == lit);
     if p.b.is_empty()
         || util::length(p) > max
@@ -63,10 +64,8 @@ pub fn pattern_ok(p: &PStr, max: usize) -> Pat {
         return Pat::Invalid;
     }
     // userre's limit: an attempt it has abandoned ends some day
-    match Rx::with_limit(p, Flags::default(), super::userre::BACKTRACKS) {
-        // it must match a byte string and a character string: which one comes is not known here
-        Ok(rx) if rx.runs_on_all() => Pat::Ok(Arc::new(rx)),
-        Ok(_) => Pat::Unsupported,
+    match Rx::user(p, reads, super::userre::BACKTRACKS) {
+        Ok(rx) => Pat::Ok(Arc::new(rx)),
         Err(RxErr::Compile(_)) => Pat::Invalid,
         Err(RxErr::Unsupported(_) | RxErr::Limit(_)) => Pat::Unsupported,
     }
@@ -233,7 +232,8 @@ pub fn ticket_re(v: &Val) -> TicketRe {
     let Some(p) = util::plain(v).filter(|p| !unset_text(p) && !util::is(p, TICKET_DEFAULT)) else {
         return TicketRe::Default;
     };
-    match pattern_ok(&p, PATTERN_MAX) {
+    // the id is group 1 of the match when there is one
+    match pattern_ok(&p, PATTERN_MAX, Reads::Groups) {
         Pat::Ok(rx) => TicketRe::Custom(rx),
         Pat::Invalid => TicketRe::Invalid,
         Pat::Unsupported => TicketRe::Unsupported,
@@ -381,7 +381,7 @@ pub fn secret_extra(v: &Val) -> Extra {
                 continue;
             }
         };
-        match pattern_ok(&part(&e.b[5..]), PATTERN_MAX) {
+        match pattern_ok(&part(&e.b[5..]), PATTERN_MAX, Reads::Span) {
             Pat::Ok(rx) => x.rules.push(ExtraRule {
                 class,
                 rx,
@@ -491,7 +491,7 @@ pub fn prod(reads: &Val, patterns: &Val, spec: Option<&Spec>) -> Prod {
     for (i, e) in list(patterns).iter().enumerate() {
         let at = i + 1;
         let pat = if i < ENTRIES_MAX {
-            pattern_ok(e, PATTERN_MAX)
+            pattern_ok(e, PATTERN_MAX, Reads::Span)
         } else {
             Pat::Invalid
         };

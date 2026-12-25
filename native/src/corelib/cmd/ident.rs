@@ -34,10 +34,7 @@ fn ident(argv: &[Vec<u8>]) -> Result<i32, Stop> {
     let bytes = |b: Option<&[u8]>| b.map_or(Val::Null, |b| Val::Str(PStr::bytes(b)));
     args::out(&jsonc::encode(&jsonc::obj(vec![
         ("pid", Val::Num(Num::Iv(claude.pid))),
-        (
-            "pid_lstart",
-            bytes(claude.lstart.as_deref().map(str::as_bytes)),
-        ),
+        ("pid_lstart", claude.lstart.unwrap_or(Val::Null)),
         (
             "execpath_version",
             rc::exec_version().map_or(Val::Null, Val::Str),

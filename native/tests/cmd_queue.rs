@@ -991,33 +991,15 @@ fn the_users_secret_rules_hold_for_a_draft() {
         add(open("Is zedword it?")).says(QUEUED, 0),
         add(r#"{"question":"Number?","kind":"open","blocks":4711}"#).says(QUEUED, 0),
         add(open("Clean?")).says(QUEUED, 0),
-        // a rule that can match nothing is stopped: a HARD one withholds, a WARN one replaces all
-        add(open("Stopped?")).says(QUEUED, 0).before(set("HARD:y*")),
-        add(open("Replaced?"))
-            .says(QUEUED, 0)
-            .before(set("WARN:y*")),
     ];
-    // on a busy machine either side may say `load` where the other says `timeout`: once more then
-    let mut tries = (0..2).map(|_| b.compare(&calls, &none));
-    let n = match tries.find(|(bad, _)| bad.is_empty()) {
-        Some((_, n)) => n,
-        None => b.same(&calls, &none),
-    };
+    let n = b.same(&calls, &none);
     let out: Vec<String> = n.iter().map(Left::out).collect();
     assert_eq!(
         out[0],
         "NOT QUEUED (secret): user-hard-1; keep it in Questions\n"
     );
-    assert_eq!(
-        out[4],
-        "NOT QUEUED (secret): regex-timeout; keep it in Questions\n"
-    );
-    let sent = n[5].file("sent").unwrap();
-    assert!(!sent.contains("4711") && !sent.contains("zedword") && !sent.contains("Replaced"));
-    assert!(
-        sent.contains("\"question\":\"[redacted:regex-timeout]?\""),
-        "{sent}"
-    );
+    let sent = n[3].file("sent").unwrap();
+    assert!(!sent.contains("4711") && !sent.contains("zedword"));
 }
 
 #[test]

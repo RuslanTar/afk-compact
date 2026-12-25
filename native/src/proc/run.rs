@@ -25,11 +25,13 @@
 //!   failing, -1 with started false.
 //! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them for
 //!   Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS; musl's
-//!   execvp does not), so after ENOEXEC the same child is started again as
-//!   `/bin/sh FILE ARGS...`, FILE found on the child's PATH as execvp finds it (an empty part
-//!   is the current folder, a relative part is relative to `cwd`). With the child's PATH unset,
-//!   argv[0] is looked up here along glibc's default "/bin:/usr/bin" (musl's adds
-//!   /usr/local/bin first) and started by that path, argv[0] kept.
+//!   execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE ARGS...`.
+//!   For a name with no `/`, FILE is the one the search of the child's PATH reached: only the
+//!   kernel knows which it can start (one whose `#!` names nothing is passed over), so each
+//!   candidate is started in turn as execvp does (`start_again`; an empty part is the current
+//!   folder, a relative part is relative to `cwd`). With the child's PATH unset, argv[0] is looked
+//!   up here along glibc's default "/bin:/usr/bin" (musl's adds /usr/local/bin first) and started
+//!   by that path, argv[0] kept.
 //! - C strings: Perl's exec, %ENV and chdir cut an argument after argv[0], an env name, an env
 //!   value and `cwd` at the first NUL; so does this file (std refuses a NUL). Only a NUL in
 //!   argv[0] fails the start on both sides (127).
@@ -290,20 +292,8 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     // for it, so the child it may have started is stopped; once an exit has begun, this thread
     // parks here and starts nothing.
     let guard = crate::exit::spawn_guard();
-    let spawned = start(&program, prog, &args, o, std_start).or_else(|e| {
-        // execvp's ENOEXEC rule (glibc, macOS): a file the kernel cannot run (no `#!` line)
-        // is run by /bin/sh. musl's exec family has no such rule, so the static Linux build
-        // does it here, as Perl on a glibc system does.
-        match sys::noexec_script(&e, &program, o) {
-            Some(file) => {
-                let mut rest = vec![file];
-                rest.extend_from_slice(&args);
-                let sh = std::ffi::OsStr::new("/bin/sh");
-                start(sh, sh, &rest, o, std_start)
-            }
-            None => Err(e),
-        }
-    });
+    let spawned = start(&program, prog, &args, o, std_start)
+        .or_else(|e| start_again(e, program != *prog, prog, &args, o, std_start));
     let mut child = match spawned {
         Ok(ch) => ch,
         Err(e) => return failed(e),
@@ -559,6 +549,42 @@ fn start(
         .map(Kid::Std)
 }
 
+/// execvp's rules after a failed start `e` (glibc, macOS): a file the kernel cannot run (no `#!`
+/// line) is run by /bin/sh, and a file on the PATH that is not there, may not be run or whose
+/// interpreter is not there is passed over. musl's exec family has not the first, so the static
+/// Linux build does it here, as Perl on a glibc system does. `looked_up`: `sys::resolve` has picked
+/// the file, not the system's own search.
+fn start_again(
+    e: std::io::Error,
+    looked_up: bool,
+    prog: &std::ffi::OsStr,
+    args: &[OsString],
+    o: &Opts,
+    std_start: bool,
+) -> std::io::Result<Kid> {
+    if !(sys::no_format(&e) || looked_up && sys::search_goes_on(&e)) {
+        return Err(e);
+    }
+    let by_sh = |file: OsString| {
+        let mut rest = vec![file];
+        rest.extend_from_slice(args);
+        let sh = std::ffi::OsStr::new("/bin/sh");
+        start(sh, sh, &rest, o, std_start)
+    };
+    let Some(files) = sys::on_path(prog, o) else {
+        return by_sh(prog.to_os_string());
+    };
+    let mut last = e;
+    for (file, written) in files {
+        match start(&file, prog, args, o, std_start) {
+            Err(e) if sys::no_format(&e) => return by_sh(written),
+            Err(e) if sys::search_goes_on(&e) => last = e,
+            r => return r,
+        }
+    }
+    Err(last)
+}
+
 /// The child as util::run's fork sets it up: stdout to a pipe, stderr to the null device,
 /// stdin a pipe or the null device, `env`, `cwd` (both already cut by `c_strings`), its own
 /// group (or job), argv[0] `arg0` when `prog` is the path it was found at. Windows: a batch
@@ -802,38 +828,46 @@ mod sys {
         )
     }
 
-    /// The file execvp would hand to /bin/sh after ENOEXEC: `prog` itself when it has a `/`,
-    /// else the first candidate on the child's PATH (after `env`; glibc's "/bin:/usr/bin" when
-    /// it is unset) that is a file the kernel lets this user run, as execvp walks it: `d/prog`
-    /// for a part `d`, `prog` alone for an empty part (the current folder), a relative
-    /// candidate looked at from `cwd` (the child has changed to it). The candidate is handed
-    /// on as written, as execvp hands it to /bin/sh. None for any other error.
-    pub fn noexec_script(e: &std::io::Error, prog: &OsStr, o: &super::Opts) -> Option<OsString> {
-        if e.raw_os_error() != Some(libc::ENOEXEC) {
-            return None;
-        }
+    /// The kernel cannot run the file: no `#!` line and no format it knows.
+    pub fn no_format(e: &std::io::Error) -> bool {
+        e.raw_os_error() == Some(libc::ENOEXEC)
+    }
+
+    /// execvp tries the PATH's next part after this error (glibc's list).
+    pub fn search_goes_on(e: &std::io::Error) -> bool {
+        matches!(
+            e.raw_os_error(),
+            Some(
+                libc::ENOENT
+                    | libc::EACCES
+                    | libc::ENOTDIR
+                    | libc::ESTALE
+                    | libc::ENODEV
+                    | libc::ETIMEDOUT
+            )
+        )
+    }
+
+    /// The files execvp tries for `prog`, in order: `d/prog` for each part `d` of the child's PATH
+    /// (after `env`; glibc's "/bin:/usr/bin" when it is unset), `prog` alone for an empty part (the
+    /// current folder). Each as it is started and as execvp hands it to /bin/sh. None for a name
+    /// with a `/`, which is not searched.
+    pub fn on_path(prog: &OsStr, o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         if prog.as_bytes().contains(&b'/') {
-            return Some(prog.to_os_string());
+            return None;
         }
         let path = child_path(o)
             .map(OsString::into_vec)
             .unwrap_or_else(|| GLIBC_DEFAULT_PATH.to_vec());
-        for d in path.split(|b| *b == b':') {
-            let mut cand = d.to_vec();
-            if !cand.is_empty() {
-                cand.push(b'/');
+        let file = |d: &[u8]| {
+            let name = prog.as_bytes();
+            let at = |d: &[u8]| OsString::from_vec([d, b"/", name].concat());
+            match d {
+                b"" => (at(b"."), prog.to_os_string()),
+                d => (at(d), at(d)),
             }
-            cand.extend_from_slice(prog.as_bytes());
-            let cand = PathBuf::from(OsString::from_vec(cand));
-            let at = match &o.cwd {
-                Some(c) if cand.is_relative() => c.join(&cand),
-                _ => cand.clone(),
-            };
-            if std::fs::metadata(&at).is_ok_and(|m| m.is_file()) && kernel_x(&at) {
-                return Some(cand.into_os_string());
-            }
-        }
-        None
+        };
+        Some(path.split(|b| *b == b':').map(file).collect())
     }
 
     /// The kernel's own answer to "may this process run (a file) or search (a folder) `p`"
@@ -1659,8 +1693,16 @@ mod sys {
         resumed
     }
 
-    /// No ENOEXEC rule on Windows.
-    pub fn noexec_script(_e: &std::io::Error, _prog: &OsStr, _o: &super::Opts) -> Option<OsString> {
+    /// No ENOEXEC rule on Windows, and no search of ours.
+    pub fn no_format(_e: &std::io::Error) -> bool {
+        false
+    }
+
+    pub fn search_goes_on(_e: &std::io::Error) -> bool {
+        false
+    }
+
+    pub fn on_path(_prog: &OsStr, _o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         None
     }
 
@@ -2986,14 +3028,6 @@ mod tests {
     #[test]
     fn the_enoexec_retry_walks_path_as_execvp() {
         use std::os::unix::fs::PermissionsExt;
-        let t = Tmp::new("noexec");
-        let bin = t.0.join("bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        for f in [bin.join("ns"), t.0.join("ns")] {
-            std::fs::write(&f, b"echo ns\n").unwrap();
-            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        let noexec = std::io::Error::from_raw_os_error(libc::ENOEXEC);
         let os = |s: &str| OsString::from(s);
         let with = |path: Option<&str>, cwd: Option<&Path>| Opts {
             env: vec![(os("PATH"), path.map(os))],
@@ -3001,37 +3035,48 @@ mod tests {
             ..Opts::default()
         };
         let prog = std::ffi::OsStr::new("ns");
-        // Another error: no retry.
-        let enoent = std::io::Error::from_raw_os_error(libc::ENOENT);
+        // as started, and as handed to /bin/sh: an empty part is the current folder
         assert_eq!(
-            sys::noexec_script(&enoent, prog, &with(Some("bin"), Some(&t.0))),
+            sys::on_path(prog, &with(Some("bin::/x"), None)),
+            Some(vec![
+                (os("bin/ns"), os("bin/ns")),
+                (os("./ns"), os("ns")),
+                (os("/x/ns"), os("/x/ns")),
+            ])
+        );
+        let unset = sys::on_path(prog, &with(None, None)).unwrap();
+        assert_eq!(unset[1].0, os("/usr/bin/ns"));
+        // a name with a `/` is not searched
+        assert_eq!(
+            sys::on_path(std::ffi::OsStr::new("./x"), &with(None, None)),
             None
         );
-        // A relative part is looked at from `cwd` and handed on as written.
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("bin"), Some(&t.0))),
-            Some(os("bin/ns"))
-        );
-        // An empty part is the current folder (`cwd`): the bare name.
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("/nonexistent::/bin"), Some(&t.0))),
-            Some(os("ns"))
-        );
-        // The PATH is the child's (env), never this process's.
-        let abs = bin.to_str().unwrap();
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some(abs), None)),
-            Some(os(&format!("{abs}/ns")))
-        );
-        assert_eq!(
-            sys::noexec_script(&noexec, prog, &with(Some("/nonexistent"), None)),
-            None
-        );
-        // A name with `/` is itself.
-        assert_eq!(
-            sys::noexec_script(&noexec, std::ffi::OsStr::new("./x"), &with(None, None)),
-            Some(os("./x"))
-        );
+
+        // the search passes over a file whose interpreter is not there, one that may not be run
+        // and a folder, and the script behind them is the one /bin/sh gets, not the first of them
+        let t = Tmp::new("noexec");
+        for (d, text, mode) in [
+            ("a", "#!/nonexistent/interpreter\n", 0o755),
+            ("b", "echo no\n", 0o644),
+            ("d", "echo \"d $1\"\n", 0o755),
+            ("e", "echo no\n", 0o755),
+        ] {
+            std::fs::create_dir_all(t.0.join(d)).unwrap();
+            let f = t.0.join(d).join("ns");
+            std::fs::write(&f, text).unwrap();
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        std::fs::create_dir_all(t.0.join("c/ns")).unwrap();
+        let go = |path: &str| {
+            let o = Opts {
+                timeout_ms: 60_000,
+                ..with(Some(path), Some(&t.0))
+            };
+            let r = run(&[os("ns"), os("x")], &o);
+            (r.exit, String::from_utf8(r.out).unwrap())
+        };
+        assert_eq!(go("a:b:c:none:d:e"), (0, "d x\n".to_string()));
+        assert_eq!(go("a:b:c"), (127, String::new()));
     }
 
     #[cfg(target_os = "linux")]

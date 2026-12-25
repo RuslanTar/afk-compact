@@ -22,7 +22,7 @@ use super::util;
 use crate::args::{AVal, Parsed};
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs::Died;
-use crate::rx::{Hay, Rx};
+use crate::rx::{Hay, Reads, Rx};
 use crate::testkit::{Ctx, Tv};
 use std::sync::Arc;
 
@@ -407,11 +407,13 @@ fn rules_call(a: &Args) -> Result<Tv, String> {
     Ok(match a.name {
         "list" => list(&rules::list(&a.text(0)), string),
         "decimal" => decimal(&a.text(0)).map_or(Tv::Null, |n| num(crate::jsonc::fmt_num(n))),
-        "pattern" => match rules::pattern_ok(&util::text(a.at(0)?), rules::PATTERN_MAX) {
-            Pat::Ok(_) => ascii("ok"),
-            Pat::Invalid => ascii("invalid"),
-            Pat::Unsupported => ascii("unsupported"),
-        },
+        "pattern" => {
+            match rules::pattern_ok(&util::text(a.at(0)?), rules::PATTERN_MAX, Reads::Span) {
+                Pat::Ok(_) => ascii("ok"),
+                Pat::Invalid => ascii("invalid"),
+                Pat::Unsupported => ascii("unsupported"),
+            }
+        }
         "glob" => {
             let g = util::text(a.at(0)?);
             let double = a.str(1)? == "**";
