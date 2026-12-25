@@ -15,6 +15,9 @@
 //! and the streams stay the caller's business; a signal caught here is back at its default.
 //! Windows: a child of the `sh` on PATH (Git Bash's, which started this helper) with this process's
 //! streams, waited for. That half has not run on Windows (native/README.md).
+//!
+//! In test mode the call says so first, in the file STORE_TEST_HANDOVER_OUT names (`note`): the
+//! launcher's own note names the helper it picked, which was this one.
 
 use super::ctx::{Ctx, LAUNCHER_DIR};
 use super::util;
@@ -29,6 +32,7 @@ const PERL: &str = "perl";
 pub fn to_perl() -> i32 {
     crate::exit::flush_out();
     let again = util::env(SWITCH).is_some_and(|v| v == PERL.as_bytes());
+    note();
     let started = Ctx::of_process().filter(|_| !again).and_then(|ctx| {
         let file = launcher(&ctx);
         let file = fs::path(&file);
@@ -41,6 +45,16 @@ pub fn to_perl() -> i32 {
         crate::args::say("REFUSED: helper-runtime");
         3
     })
+}
+
+/// The new file STORE_TEST_HANDOVER_OUT names (test mode only; seams.rs `take_handover_out`).
+fn note() {
+    if let Some(f) = crate::seams::handover_out() {
+        let _ = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(f);
+    }
 }
 
 /// The launcher's file. `Ctx::launcher` is the text Perl writes for it, whose bytes are another

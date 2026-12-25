@@ -177,7 +177,7 @@ jobs:
         run: |
           export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
           cd tools/lib
-          python3 -B -m unittest -v test_runner_modes test_settings_table test_native_check.NativeGate
+          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_native_check.NativeGate
 
   # The port's contract checks, which tools/check integration runs too: what a change of the Perl
   # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).
