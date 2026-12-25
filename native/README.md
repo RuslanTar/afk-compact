@@ -464,7 +464,8 @@ Accepted differences:
 - On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
   path is never confirmed and such a job asks before a relaunch.
 - A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
-  system this helper is built for; a Perl on another C library may differ.
+  system this helper is built for; a Perl on another C library may differ. 29 February of year 0 is
+  1 March in Perl (its strftime's own calendar), and stays 29 February here.
 
 ## Decisions taken in the skeleton (R0b step 1)
 
