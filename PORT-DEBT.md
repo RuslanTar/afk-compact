@@ -1102,6 +1102,7 @@ A commit after the port commit that touches `plugin/helper/` or `tests/helper/` 
 | Merge main (0.1.24) into the Windows port | (a merge) | n/a: a merge into the port; the commit it brings in that touches plugin/helper or tests/helper has a row of its own under Rows from the merges of afk-compact 0.1.23 and after | the row of the merged commit |
 | tests: the full CI run's setup: bwrap binds at a program's real path, helper jobs keep TMPDIR out of the account's home, the lock test finds macOS's own perl | tests/helper/Isolate.pm | n/a: test cases or the runner only (no helper behaviour changed) | `perl tests/helper/run.pl` on Linux and macOS (the CI run only=native-suite-ubuntu) |
 | runner self-tests under bwrap: no TERM from inside a pid namespace, a stand-in launcher that dash runs to its end, an ended pid from the runner's own fork | tests/helper/run.pl | n/a: test cases or the runner only (no helper behaviour changed) | `perl tests/helper/run.pl` on Linux with bwrap and on macOS (cases AT-RN-01..05, WIN-ID-11-number-collision) |
+| runner: bin_mirror makes starting scripts, not links out of the work dirs, where a helper run has no OS sandbox | tests/helper/run.pl | n/a: test cases or the runner only (no helper behaviour changed) | `perl tests/helper/run.pl` on Linux (case AT-RM-15-16) |
 
 ## Rows from the merge of afk-compact 0.1.19 to 0.1.22
 

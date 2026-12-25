@@ -2946,13 +2946,23 @@ sub setup {
     }
     # bin_mirror <folder> + dir (+ except [names]): dir gets a link to every entry of folder
     # but the excepted names, for a PATH that lacks a tool. PATH=/bin does not do that on
-    # hosts where /bin is a link to /usr/bin (Debian, Ubuntu, Fedora).
+    # hosts where /bin is a link to /usr/bin (Debian, Ubuntu, Fedora). Where a helper run starts
+    # outside the OS sandbox, child_guard refuses a link out of the work dirs: there each program
+    # of a folder outside them gets a script that starts it, and other entries are left out.
     if (exists $s->{bin_mirror}) {
         my $dir = $s->{dir} // die "bin_mirror needs dir\n";
         my %skip = map { ($_ => 1) } @{ $s->{except} || [] };
+        my $start = !$HELPER_SANDBOXED && @{ Isolate::path_problems($s->{bin_mirror}, work_roots(), what => 'bin_mirror') };
         util::mkdir_p($dir);
         for my $e (util::list_dir($s->{bin_mirror})) {
             next if $skip{$e} || $e =~ /\A\.\.?\z/;
+            if ($start) {
+                my $prog = "$s->{bin_mirror}/$e";
+                next unless -f $prog && -x _;
+                (my $q = $prog) =~ s/'/'\\''/g;
+                write_text("$dir/$e", "#!/bin/sh\nexec '$q' \"\$@\"\n", '0755');
+                next;
+            }
             symlink("$s->{bin_mirror}/$e", "$dir/$e") or die "bin_mirror $dir/$e: $!\n";
         }
         return;
