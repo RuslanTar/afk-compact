@@ -181,6 +181,25 @@ const PERLS: &[(&str, &str, bool)] = &[
     ("-", "0", false),
     ("+", "0", false),
     ("--", "0", false),
+    ("1.#QNAN(1.5\0)", "NaN", false),
+    ("1.#QNAN(7\0)", "NaN", false),
+    ("qnan(1.5\0", "NaN", false),
+    ("nan\0x", "NaN", true),
+    ("inf\0x", "Inf", true),
+    ("1.#IND\0x", "NaN", true),
+    ("1.#INF 0\0", "Inf", false),
+    ("++1.#QNAN\0x", "1", false),
+    ("1.#\0INF", "1", false),
+    ("qnan\0", "NaN", true),
+    ("qnan(0x1_234567890abcdef0)", "0", false),
+    ("qnan(0x1_2)", "NaN", true),
+    ("qnan(0x1__234567890abcdef0)", "NaN", false),
+    ("qnan(0x_1)", "NaN", false),
+    ("qnan(0x1_)", "NaN", false),
+    ("qnan(0b1_1)", "NaN", true),
+    ("qnan(0x0_0000000000000001)", "NaN", true),
+    ("5\0", "5", false),
+    ("1.5\0x", "1.5", false),
 ];
 
 fn ours(t: &[u8]) -> (String, bool) {
@@ -211,7 +230,7 @@ fn mixed_forms_are_this_perls() {
     let words = "inf INF in infi infinity Infinityx infx inf0 ind IND ind0 indx nan NaN na nanq \
                  NANS qnan sNaN QNANq qqnan xnan nanx nan1 nan( nan() nan(1) nan(0x1f) nan(0b2) \
                  nan(abc) nan(1.5) nan(1e5) nan(1e) nan(s) nan(sss) nan(-) nan(+) nan(1x nan(1)x \
-                 nan% qnan( qnan(.) qnan(#ab) 1 5 .5 1e2x";
+                 nan% nan(0x1_0) qnan(0x1_234567890abcdef0) qnan(0x1__0) qnan( qnan(.) qnan(#ab) 1 5 .5 1e2x";
     let mut all = Vec::new();
     for sign in signs {
         for mark in marks {
