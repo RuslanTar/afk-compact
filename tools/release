@@ -19,7 +19,8 @@ What is built is the commit HEAD, never the working tree: `git archive` gives tw
 two folders (a WARN line names uncommitted changes to the files that count). HEAD is read once, at the
 start, and that commit's id names every archive and check after it. The targets, their Rust names and
 the size gate are that commit's tools/native-build's too, never the checkout's: "all six" is what the
-commit defines.
+commit defines. This file is the one thing of the checkout that runs, so it must be the commit's own:
+with any difference nothing is built (exit 2).
   1. tools/native-build of the first copy builds the targets: its flags, its size gate (10 MB each,
      60 MB together) and, for the target this host runs, the test-stage gate.
   2. The rebuild: the second copy's tools/native-build, in another folder with another target folder.
@@ -47,6 +48,7 @@ import hashlib, html, io, json, os, platform, re, shutil, subprocess, sys, tarfi
 
 sys.dont_write_bytecode = True
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+SELF = os.path.realpath(__file__)
 # what the build reads of a source copy, and what the checks do
 BUILD_PATHS = ["native", "tools"]
 CHECK_PATHS = ["plugin", "tools", "tests/fixtures/risk", "brand.json", ".gitattributes"]
@@ -126,12 +128,26 @@ def head_commit():
     return run_out(["git", "-C", REPO, "rev-parse", "--verify", "HEAD^{commit}"], "git rev-parse").decode().strip()
 
 
+def committed(commit, name):
+    """The bytes of the commit's file."""
+    text = run_out(["git", "-C", REPO, "archive", "--format=tar", commit, "--", name], "git archive " + name)
+    with tarfile.open(fileobj=io.BytesIO(text)) as t:
+        return t.extractfile(name).read()
+
+
+def same_driver(commit):
+    """Stops when this file, which writes the notices and runs the checks, is not the commit's. It
+    imports nothing else of the checkout (native_build_of reads the commit's)."""
+    with open(SELF, "rb") as f:
+        if f.read() != committed(commit, "tools/release"):
+            raise Stop("tools/release is not the commit's own ({}), so what it writes would not be that commit's "
+                       "release: commit the change or put the file back".format(commit))
+
+
 def native_build_of(commit):
     """The commit's tools/native-build as a module."""
     name = "tools/native-build"
-    text = run_out(["git", "-C", REPO, "archive", "--format=tar", commit, "--", name], "git archive " + name)
-    with tarfile.open(fileobj=io.BytesIO(text)) as t:
-        text = t.extractfile(name).read()
+    text = committed(commit, name)
     mod = types.ModuleType("native_build_for_release")
     mod.__file__ = os.path.join(REPO, *name.split("/"))
     exec(compile(text, "{}:{}".format(commit, name), "exec"), mod.__dict__)
@@ -549,6 +565,7 @@ def main(argv):
         die("{} is not a git checkout of its own: there is no commit to build".format(REPO))
     try:
         commit = head_commit()
+        same_driver(commit)
         NB = native_build_of(commit)
     except Stop as e:
         die(str(e))

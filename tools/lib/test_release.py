@@ -145,6 +145,22 @@ class EndToEnd(Case):
         self.assertEqual(code, 2, text)
         self.assertIn("unknown target windows-arm64", text)
 
+    def test_a_driver_that_is_not_the_commits(self):
+        """Its own runtime table with a row less: nothing is built, whatever else holds."""
+        with open(R.SELF, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(text.count("[MUSL, UNWIND]"), 1)
+        other = os.path.join(self.d, "release")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write(text.replace("[MUSL, UNWIND]", "[MUSL]"))
+        calls = self.builds()
+        self.put("SELF", other)
+        out = os.path.join(self.d, "out")
+        code, said = self.main("--out", out)
+        self.assertEqual(code, 2, said)
+        self.assertIn("release: tools/release is not the commit's own ({})".format(R.head_commit()), said)
+        self.assertEqual((calls, os.path.exists(out)), ([], False))
+
     def test_head_moves_during_the_build(self):
         """The commit the run began with is what the plugin checks read, whatever HEAD is by then."""
         clone = os.path.join(self.d, "clone")
