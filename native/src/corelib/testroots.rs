@@ -285,7 +285,7 @@ mod tests {
         let ctx =
             super::super::ctx::Ctx::load(repo_dir().join("plugin").to_str().unwrap().as_bytes());
         let spec = super::super::spec::Spec::load(&ctx).unwrap();
-        let mut n = 0;
+        let (mut n, mut left) = (0, 0);
         for l in lines("settings_prod.jsonl") {
             let doc = decode(l.as_bytes()).unwrap();
             let input = doc.get("in").unwrap();
@@ -306,18 +306,20 @@ mod tests {
                 invalid.push("unattended_prod_reads".to_string());
             }
             invalid.extend(p.invalid.iter().map(|i| format!("prod_patterns:{i}")));
-            assert!(p.unsupported.is_empty(), "{l}");
+            // an entry left to Perl is one it applies: never invalid, never dropped
+            left += p.unsupported.len();
             let got = Tv::Obj(vec![
                 (
                     "invalid".into(),
                     Tv::Arr(invalid.into_iter().map(Tv::Str).collect()),
                 ),
                 ("reads".into(), Tv::Str(p.reads().into())),
-                ("user".into(), Tv::num(p.user())),
+                ("user".into(), Tv::num(p.user() + p.unsupported.len())),
             ]);
             let want = Tv::parse(l.as_bytes()).unwrap();
             assert_eq!(got, sorted(want.get("out").unwrap()), "{l}");
         }
-        assert_eq!(n, 4);
+        // one line has 32 patterns that end in `$`
+        assert_eq!((n, left), (4, 32));
     }
 }

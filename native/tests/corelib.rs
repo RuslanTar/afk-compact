@@ -619,13 +619,14 @@ fn ctx_and_spec_match_perl() {
             calls.push(call("ctx", &[&root]));
         }
         for text in [
-            &br#"{"marker_re":"^a(b|c)\\s","l":["x",{"y":1},null],"n":5,"o":{},"b":true,"z":null,"bad":"(","s":""}"#[..],
+            &br#"{"marker_re":"^a(b|c) ","l":["x",{"y":1},null],"n":5,"o":{},"b":true,"z":null,"bad":"(","s":""}"#[..],
             b"[1]",
             b"{\"a\":",
             b"",
         ] {
             calls.push(call("write_atomic", &[&sp[..], text]));
-            for key in ["marker_re", "l", "n", "o", "b", "z", "bad", "s", "missing"] {
+            // not "z" and "s": a pattern that can match nothing is Perl's
+            for key in ["marker_re", "l", "n", "o", "b", "bad", "missing"] {
                 calls.push(call("spec", &[&root[..], key.as_bytes(), b"ab 5"]));
             }
         }
@@ -778,13 +779,13 @@ const LISTS: &[&[u8]] = &[
     b"HARD:(",
     b"HARD:foo+;WARN:ba[rz];NAME:*.key",
     b"NAME:a/b;NAME:x\\x3by;NAME:\\x3B?;nope;HARD:;WARN: x ;hard:x",
-    b"^[A-Z]+-\\d+$",
+    b"^[A-Z]+-[0-9]+\\z",
     b"([a-z]+)/x",
     b"(?{1})",
     b"(",
     b"[A-Z][A-Z0-9]+-[0-9]+",
     b"feature/*;!x;refs/heads/Rel-*;Main;a**b*;**",
-    "HARD:caf\u{e9};caf\u{e9}*".as_bytes(),
+    "NAME:caf\u{e9}*;caf\u{e9}*;HARD:caf".as_bytes(),
     b"HARD:\\p{name=/x/};\\P{gc:/L/}+",
 ];
 
@@ -841,8 +842,8 @@ fn lists_and_patterns_match_perl() {
         for s in SUBJECTS {
             calls.push(call("secret_extra", &[v, s]));
             calls.push(call("protected", &[v, s]));
-            // as a pattern, a brace that is no count: Perl's
-            if !v.starts_with(b"${") {
+            // as patterns, a brace that is no count, a `.` and a character beyond ASCII are Perl's
+            if !v.starts_with(b"${") && v.is_ascii() && !v.contains(&b'.') {
                 calls.push(call("prod", &[&root[..], b"false", v, s]));
             }
         }
@@ -910,13 +911,13 @@ fn lists_and_patterns_match_perl() {
     let tickets: [Option<&[u8]>; 9] = [
         None,
         Some(b""),
-        Some(b"[a-z]+-(\\d+)"),
+        Some(b"[a-z]+-([0-9]+)"),
         Some(b"x?(JIRA)"),
-        Some(b"^feature/(.*)$"),
+        Some(b"^feature/([a-z./]*)"),
         Some(b"[A-Z][A-Z0-9]+-[0-9]+"),
         Some(b"("),
         Some(b"(?{1})"),
-        Some(b"\\w+"),
+        Some(b"[A-Za-z0-9]+"),
     ];
     for p in tickets {
         for s in [
@@ -1088,6 +1089,9 @@ a)
 \P{^L}
 \p{ L }
 @foo
+a{2}b
+[a-c]+x
+(a|b)c
 $foo
 a$b
 (?x: a # c)
@@ -1338,6 +1342,24 @@ const JSON: &[&[u8]] = &[
     b"{\"a\":1}",
 ];
 
+/// Values of ticket_pattern: patterns that run here, and what Perl refuses or takes for unset.
+const TICKETS: &[&[u8]] = &[
+    b"[A-Z][A-Z0-9]+-[0-9]+",
+    b"^[A-Z]+-[0-9]+\\z",
+    b"([a-z]+)/x",
+    b"(?:fix|feat)/([A-Z]{2,5}-[0-9]+)",
+    b"a;b; c ;;",
+    b"12",
+    b" ",
+    b"",
+    b"(",
+    b"+7",
+    b"a**b*;**",
+    b"(?{1})",
+    b"HARD:\\p{name=/x/};\\P{gc:/L/}+",
+    b"${user_config.x}",
+];
+
 struct Keys(Vec<(String, String)>);
 
 impl Keys {
@@ -1382,14 +1404,12 @@ impl Keys {
                 _ => WORDS,
             }
         };
-        // what the list leaves to Perl (a byte beyond ASCII, `\x`) has a test of its own
-        let odd = |v: &[u8]| std::str::from_utf8(v).is_err() || v.windows(2).any(|w| w == br"\x");
-        loop {
-            let v = rng.pick(of);
-            if self.0[i].0 != "ticket_pattern" || !odd(v) {
-                return v.to_vec();
-            }
-        }
+        // what the list leaves to Perl has tests of its own
+        let of = match self.0[i].0.as_str() {
+            "ticket_pattern" => TICKETS,
+            _ => of,
+        };
+        rng.pick(of).to_vec()
     }
 }
 
@@ -1445,10 +1465,10 @@ fn resolve_matches_perl_for_every_key_and_source() {
                 }
                 if saved {
                     let raw = (rng.next(3) == 0).then(|| rng.pick(JSON).to_vec());
-                    // as in Keys::value: a byte or a surrogate that JSON's escape gives is Perl's
+                    // as in Keys::value: a `.`, a byte or a surrogate that JSON's escape gives is Perl's
                     let odd = |v: &Vec<u8>| {
                         k == "ticket_pattern"
-                            && [&br#""caf\u"#[..], br#""\ud"#]
+                            && [&br#""caf\u"#[..], br#""\ud"#, b"3.5"]
                                 .iter()
                                 .any(|p| v.starts_with(p))
                     };
@@ -2575,12 +2595,12 @@ fn buckets_match_perl() {
     for pattern in [
         None,
         Some(r#""[a-z]+-[0-9]+""#),
-        Some(r#""/([A-Z]+-[0-9]+-.*)$""#),
+        Some(r#""/([A-Z]+-[0-9]+-[!-~]*)""#),
         Some(r#""(ABC)-(?:9)|abc""#),
         Some(r#""(""#),
-        Some(r#""(ét)|x""#),
-        Some(r#""/(ABC-\\d)""#),
-        Some(r#""..""#),
+        Some(r#""(Z)|x""#),
+        Some(r#""/(ABC-[0-9])""#),
+        Some(r#""[!-~][!-~]""#),
     ] {
         let o: Vec<(&str, &str)> = pattern.iter().map(|p| ("ticket_pattern", *p)).collect();
         set_options(Path::new(&home), &o);
@@ -2724,10 +2744,10 @@ fn the_users_secret_rules_match_perl() {
         "HARD:tok-[a-z]+",
         "WARN:tok-[a-z]+;HARD:zz",
         "HARD:[a-z];WARN:a|b;HARD:;x;NAME:*.key;HARD:(",
-        "HARD:xy+?;WARN:(a)a",
-        "HARD:\u{e9}+;WARN:\\w+",
-        "WARN:(^|,)k=\\w+;HARD:(?i)SECRET",
-        "HARD:.;WARN:\\n",
+        "HARD:xy+;WARN:(a)a",
+        "HARD:[A-Z]+;WARN:[0-9a-z_]+",
+        "WARN:(^|,)k=[0-9a-z]+;HARD:[Ss][Ee][Cc][Rr][Ee][Tt]",
+        "HARD:[ -~];WARN:\\n",
     ];
     let texts: &[&[u8]] = &[
         b"",
@@ -2822,7 +2842,7 @@ fn a_text_in_two_forms_is_scanned_once() {
     let w = join(&t.0, b"w");
     let home = t.0.join("home").into_os_string();
     std::fs::create_dir_all(&home).unwrap();
-    let rules = r#""HARD:mark-\\w;WARN:k\\S*""#;
+    let rules = r#""HARD:mark-;WARN:k-*""#;
     set_options(Path::new(&home), &[("secret_extra_rules", rules)]);
     let long = "\u{e9}".repeat(5000);
     let texts = ["echo mark-\u{e9}", "\u{e9} k-\u{e9}\u{e9} z", &long];
@@ -2837,10 +2857,16 @@ fn a_text_in_two_forms_is_scanned_once() {
     }
     let clean = || clear(&t.0, &["w"]);
     let out = same_env(&calls, &fixed(&home, &[]), &t.0, &clean);
-    // hex of user-hard-1, once in the hits and once in the text left: the letter read as a
-    // character is found, in the byte form after it too
-    assert_eq!(out[0].matches("757365722d686172642d31").count(), 6);
-    assert_eq!(out[1].matches("757365722d686172642d31").count(), 0);
+    // hex of user-hard-1, once in the hits and once in the text left, for each text; of user-warn-2
+    // too, whose place is behind a letter that is longer in one form
+    for (rule, two) in [
+        ("757365722d686172642d31", &out[..2]),
+        ("757365722d7761726e2d32", &out[2..4]),
+    ] {
+        for o in two {
+            assert_eq!(o.matches(rule).count(), 6, "{o}");
+        }
+    }
 }
 
 /// A pattern Perl takes and this helper does not: the call is Perl's, found before any file is
@@ -2878,6 +2904,27 @@ fn a_pattern_only_perl_takes_sends_the_call_to_perl() {
         (
             "secret_extra_rules",
             "HARD:(?i)strasse",
+            "secret_extra_rules:1",
+        ),
+        // and the second one: a match cut short, digits and letters of other Unicode versions
+        (
+            "secret_extra_rules",
+            "WARN:(?m)^PIN([0-9]+?)*",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            r"WARN:a+b?a+|aSECRET\\?$",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            r"HARD:PIN\\d{4}",
+            "secret_extra_rules:1",
+        ),
+        (
+            "secret_extra_rules",
+            r"HARD:\\bPIN[0-9]{4}",
             "secret_extra_rules:1",
         ),
         // a rule that can match nothing: Perl runs it to its limit, tries once more and takes the

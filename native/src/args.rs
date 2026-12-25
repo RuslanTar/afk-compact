@@ -396,7 +396,7 @@ pub enum Stop {
     /// Perl's die: its text (`usage: ...`: exit 64, any other: exit 70).
     Die(PStr),
     /// The call belongs to Perl (corelib::rc `NeedsPerl`, or smoke's baseline). Only before stdin
-    /// is read and anything is written or printed.
+    /// is read and anything is written or printed (git may have run: the root checks).
     Perl,
 }
 

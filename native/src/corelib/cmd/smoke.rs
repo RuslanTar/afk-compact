@@ -14,13 +14,15 @@
 //!
 //! **A baseline Perl would stumble over is Perl's** ([`Baseline::read`]): one with no version, a C9
 //! part of another shape, or a pattern `rx` refuses. Perl dies or warns there with its own file and
-//! line numbers. The file ships with the plugin, so this is a damaged install; it is found before
-//! the run context is made, whose root checks ask git: no child has started and nothing is written
-//! or traced when the whole call is handed over.
+//! line numbers. The file ships with the plugin, so this is a damaged install; it is looked for
+//! before the run context is made, whose root checks ask git: no child has started and nothing is
+//! written or traced when the whole call is handed over. What is judged is the file as it is after
+//! those checks, where Perl reads it; one put there meanwhile that is Perl's is handed over still,
+//! as nothing but git has run by then.
 //!
-//! **The children's environment** is the one they get from the Perl helper: its launcher takes out the
-//! variables that change a perl ([`PERL_VARS`]) before it starts perl, and `claude` can be a script
-//! that runs one. (queue_cmd's child has its own rule: tests/contract/env.json.)
+//! **The children's environment** is the one they get from the Perl helper
+//! ([`children::perl_route_env`]): `claude` can be a script that runs a perl. (queue_cmd's child has
+//! its own rule: tests/contract/env.json.)
 //!
 //! Windows: the bundled declarations have no known place there (`claude-<uid>`), so C9 without
 //! --types fails, as it does wherever they are missing.
@@ -60,14 +62,16 @@ fn smoke(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         return Err(Stop::die("usage: --sid is not a session id"));
     }
     let ctx = Ctx::of_process().ok_or_else(|| "no plugin root".to_string())?;
-    let doc = fs::read_file(&ctx.asset_path("canary-baseline.json"), None)
-        .and_then(|raw| jsonc::decode(&raw).ok())
-        .filter(util::is_hash);
-    // before the run context, whose root checks start git
-    let base = match &doc {
-        None => None,
-        Some(d) => Some(Baseline::read(d).ok_or(Stop::Perl)?),
+    let file = ctx.asset_path("canary-baseline.json");
+    let read = || {
+        fs::read_file(&file, None)
+            .and_then(|raw| jsonc::decode(&raw).ok())
+            .filter(util::is_hash)
     };
+    // whose call it is: before the run context, whose root checks start git
+    if let Some(d) = read() {
+        Baseline::read(&d).ok_or(Stop::Perl)?;
+    }
     let mut rc = RunCtx::start(Init {
         sub: "smoke",
         sid: Some(sid.unwrap_or(b"smoke").to_vec()),
@@ -75,6 +79,12 @@ fn smoke(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         ..Init::default()
     })?;
     let root = rc.ctx.root.clone();
+    // the baseline that counts: read after the root checks, as in Perl
+    let doc = read();
+    let base = match &doc {
+        None => None,
+        Some(d) => Some(Baseline::read(d).ok_or(Stop::Perl)?),
+    };
 
     let mut rep = Report::default();
     let what = match &base {
@@ -188,21 +198,11 @@ fn clear_due(file: &[u8], ver: &PStr) -> Result<(), Stop> {
 
 // ------------------------------------------------------------------ the binary
 
-/// What src/launcher.tmpl unsets before it runs perl (store_perl).
-const PERL_VARS: [&str; 6] = [
-    "PERL5OPT",
-    "PERL5LIB",
-    "PERLLIB",
-    "PERL5DB",
-    "PERL_UNICODE",
-    "PERLIO",
-];
-
 fn child(argv: &[&[u8]], timeout_ms: u64) -> children::Outcome {
     let argv: Vec<OsString> = argv.iter().map(|w| util::os_word(w)).collect();
     let o = children::Opts {
         timeout_ms,
-        env: PERL_VARS.iter().map(|v| (v.into(), None)).collect(),
+        env: children::perl_route_env(),
         ..children::Opts::default()
     };
     children::run(&argv, &o)

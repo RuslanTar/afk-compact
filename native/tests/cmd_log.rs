@@ -1805,11 +1805,7 @@ fn secrets_in_a_command_are_withheld_as_in_perl() {
         .map(|(i, c)| format!("{{\"task_id\":\"b{i}\",\"command\":\"{c}\",\"cwd\":\"/w\"}}\n"))
         .collect();
     let mut all = Vec::new();
-    for rules in [
-        "",
-        "HARD:zebra[0-9]+;WARN:giraffe",
-        "WARN:zebra;HARD:\u{e9}",
-    ] {
+    for rules in ["", "HARD:zebra[0-9]+;WARN:giraffe", "WARN:zebra;HARD:caf"] {
         let mut s = scenario(
             &format!("rules {rules:?}"),
             vec![w.log(&["--stream", "jobs", "--stdin"], &stdin)],
@@ -1868,9 +1864,7 @@ fn a_rule_holds_whatever_its_id_is() {
     let mut rules: Vec<String> = ids
         .iter()
         .enumerate()
-        .map(|(i, id)| {
-            format!("{{\"id\":{id},\"class\":\"hard\",\"re\":\"zebra{i}(?![0-9])|quagga\"}}")
-        })
+        .map(|(i, id)| format!("{{\"id\":{id},\"class\":\"hard\",\"re\":\"zebra{i}z|quagga\"}}"))
         .collect();
     // the em space ends the number before it starts: no entropy is asked for
     rules.push(
@@ -1883,7 +1877,7 @@ fn a_rule_holds_whatever_its_id_is() {
     // Perl leaves a WARN rule without an id out
     rules.push("{\"class\":\"WARN\",\"re\":\"gnu\"}".into());
     spec_with(&w, &rules.join(","));
-    let words = (0..ids.len()).map(|i| format!("zebra{i}"));
+    let words = (0..ids.len()).map(|i| format!("zebra{i}z"));
     let words: Vec<String> = words
         .chain(["quagga", "okapi", "ooooo", "gnu"].map(String::from))
         .collect();

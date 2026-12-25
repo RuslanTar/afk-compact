@@ -50,16 +50,18 @@ impl Git for Host {
             util::os_word(&c.cwd),
         ];
         argv.extend(c.args.iter().map(|a| util::os_word(a)));
+        let mut env = run::perl_route_env();
+        env.extend([
+            ("GIT_OPTIONAL_LOCKS".into(), Some("0".into())),
+            ("LC_ALL".into(), Some("C".into())),
+            ("GIT_TERMINAL_PROMPT".into(), Some("0".into())),
+        ]);
         Some(run::run(
             &argv,
             &run::Opts {
                 timeout_ms: c.timeout_ms,
                 stdin: c.stdin.clone(),
-                env: vec![
-                    ("GIT_OPTIONAL_LOCKS".into(), Some("0".into())),
-                    ("LC_ALL".into(), Some("C".into())),
-                    ("GIT_TERMINAL_PROMPT".into(), Some("0".into())),
-                ],
+                env,
                 ..run::Opts::default()
             },
         ))
@@ -87,6 +89,7 @@ fn usable(bin: &Path) -> bool {
     };
     let o = run::Opts {
         timeout_ms: 2000,
+        env: run::perl_route_env(),
         ..run::Opts::default()
     };
     run::run(&[xs.into_os_string(), "-p".into()], &o).exit == 0
