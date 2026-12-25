@@ -1573,10 +1573,11 @@ sub sandbox_argv {
     }
     my $b = _which('bwrap', $ENV{PATH});
     # --unshare-pid: the sandbox's processes end with its first one (no survivor outlives a step);
-    # the readonly folders and the @NO_EXEC programs bound read-only or over with /dev/null
+    # the readonly folders and the @NO_EXEC programs bound read-only or over with /dev/null (each
+    # program at its real path: bwrap makes no bind over a link, and Ubuntu's /usr/bin/open is one)
     return [$b, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', (map { ('--bind', $_, $_) } @ws),
             (map { ('--ro-bind', $_, $_) } @ro), (map { ('--bind', $_, $_) } grep { -e } @marks),
-            (map { ('--ro-bind', '/dev/null', $_) } grep { -e } @NO_EXEC),
+            (map { ('--ro-bind', '/dev/null', $_) } grep { defined } map { real_path($_) } grep { -e } @NO_EXEC),
             '--unshare-pid', '--unshare-net', '--new-session', '--die-with-parent', '--', @$argv];
 }
 
