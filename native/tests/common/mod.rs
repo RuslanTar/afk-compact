@@ -4,7 +4,7 @@
 #![allow(dead_code)] // each test file uses its part
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 /// A new folder under the temp folder, for its owner alone. It is made exclusively, so it never
@@ -26,52 +26,129 @@ pub fn fresh_dir(tag: &str) -> PathBuf {
     }
 }
 
-/// What the system says of a process that runs: when it started, its group, its command line.
-struct Look {
-    start: String,
-    pgid: i32,
-    line: String,
+/// A process that runs: when it started, its group, its command line.
+#[derive(Debug, PartialEq)]
+pub struct Look {
+    pub start: String,
+    pub pgid: i32,
+    pub line: String,
 }
 
-/// None for a number no process has, and for one that has ended and is not reaped (a zombie).
-fn look(pid: i32) -> Option<Look> {
+/// What the system says of a process number.
+#[derive(Debug, PartialEq)]
+pub enum State {
+    Runs(Look),
+    /// No process has it, or one that has ended and is not reaped (a zombie).
+    Gone,
+    /// It gave no answer, which says nothing of the process: ask again.
+    Unknown,
+}
+
+fn look(pid: i32) -> State {
     if pid <= 1 {
-        return None;
-    }
-    if Path::new("/proc/self/stat").exists() {
-        let stat = std::fs::read(format!("/proc/{pid}/stat")).ok()?;
-        let stat = String::from_utf8_lossy(&stat).into_owned();
-        // "pid (name) state ppid pgrp ...": the name may hold anything, a `)` too; starttime is
-        // the 20th field after it
-        let f: Vec<&str> = stat.rsplit_once(')')?.1.split_whitespace().collect();
-        if matches!(*f.first()?, "Z" | "X") {
-            return None;
+        State::Gone
+    } else if Path::new("/proc/self/stat").exists() {
+        proc_state(pid)
+    } else {
+        match ps(pid) {
+            Some(o) => ps_state(o.status.success(), &o.stdout, &o.stderr),
+            None => State::Unknown,
         }
-        let mut line = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
-        line.iter_mut().filter(|c| **c == 0).for_each(|c| *c = b' ');
-        return Some(Look {
-            start: f.get(19)?.to_string(),
-            pgid: f.get(2)?.parse().ok()?,
-            line: String::from_utf8_lossy(&line).into_owned(),
-        });
     }
-    let o = Command::new("ps")
+}
+
+fn proc_state(pid: i32) -> State {
+    let read = |name: &str| {
+        std::fs::read(format!("/proc/{pid}/{name}")).map_err(|e| {
+            // ESRCH (3): the process ended between the open and the read
+            if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(3) {
+                State::Gone
+            } else {
+                State::Unknown
+            }
+        })
+    };
+    let both = read("stat").and_then(|s| read("cmdline").map(|l| (s, l)));
+    let (stat, mut line) = match both {
+        Ok(both) => both,
+        Err(state) => return state,
+    };
+    line.iter_mut().filter(|c| **c == 0).for_each(|c| *c = b' ');
+    let stat = String::from_utf8_lossy(&stat);
+    // "pid (name) state ppid pgrp ...": the name may hold anything, a `)` too; starttime is the 20th
+    // field after it
+    let f: Vec<&str> = match stat.rsplit_once(')') {
+        Some((_, rest)) => rest.split_whitespace().collect(),
+        None => return State::Unknown,
+    };
+    match (f.first(), f.get(19), f.get(2).and_then(|g| g.parse().ok())) {
+        (Some(&("Z" | "X")), ..) => State::Gone,
+        (Some(_), Some(start), Some(pgid)) => State::Runs(Look {
+            start: start.to_string(),
+            pgid,
+            line: String::from_utf8_lossy(&line).into_owned(),
+        }),
+        _ => State::Unknown,
+    }
+}
+
+/// macOS's ps on one process, for 5 s at most; None when it does not start or end.
+fn ps(pid: i32) -> Option<Output> {
+    let mut c = Command::new("/bin/ps")
         .args(["-ww", "-o", "stat=,pgid=,lstart=,command=", "-p"])
         .arg(pid.to_string())
         .env("LC_ALL", "C")
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .ok()?;
-    let line = String::from_utf8_lossy(&o.stdout).into_owned();
-    let f: Vec<&str> = line.split_whitespace().collect();
-    if f.len() < 7 || f[0].starts_with('Z') {
-        return None;
+    let t0 = Instant::now();
+    loop {
+        match c.try_wait() {
+            Ok(Some(_)) => return c.wait_with_output().ok(),
+            Ok(None) if t0.elapsed() < Duration::from_secs(5) => {}
+            _ => {
+                let _ = c.kill();
+                let _ = c.wait();
+                return None;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(5));
     }
-    // `lstart` is five words: Tue Oct 20 14:05:12 2026
-    Some(Look {
-        start: f[2..7].join(" "),
-        pgid: f[1].parse().ok()?,
-        line,
-    })
+}
+
+/// ps's answer: it fails without a word when no process has the number.
+pub fn ps_state(ok: bool, out: &[u8], err: &[u8]) -> State {
+    if !ok && out.is_empty() && err.is_empty() {
+        return State::Gone;
+    }
+    let line = String::from_utf8_lossy(out).into_owned();
+    let f: Vec<&str> = line.split_whitespace().collect();
+    match (ok && f.len() >= 7, f.get(1).and_then(|g| g.parse().ok())) {
+        (true, _) if f[0].starts_with('Z') => State::Gone,
+        // `lstart` is five words: Tue Oct 20 14:05:12 2026
+        (true, Some(pgid)) => State::Runs(Look {
+            start: f[2..7].join(" "),
+            pgid,
+            line,
+        }),
+        _ => State::Unknown,
+    }
+}
+
+/// Whether the process that started at `start` is seen ended within `limit`: gone, or its number
+/// another process's. A lookup that says nothing is asked again; with no better answer by then, no.
+pub fn seen_ended(limit: Duration, start: &str, look: impl Fn() -> State) -> bool {
+    let t0 = Instant::now();
+    loop {
+        match look() {
+            State::Gone => return true,
+            State::Runs(l) if l.start != start => return true,
+            _ if t0.elapsed() > limit => return false,
+            _ => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
 }
 
 /// A process this test started through another one, so not its child: it knows only the number the
@@ -89,39 +166,60 @@ pub struct Known {
 
 impl Known {
     /// None when no process of that number runs, or its command line has not the word (a program
-    /// that is being started may have none for a moment).
+    /// that is being started may have none for a moment). Panics when the system does not say.
     pub fn find(pid: i32, word: &str) -> Option<Known> {
         let t0 = Instant::now();
         loop {
-            let l = look(pid)?;
-            if l.line.contains(word) {
-                return Some(Known {
-                    pid,
-                    pgid: l.pgid,
-                    start: l.start,
-                    word: word.to_string(),
-                });
-            }
-            if t0.elapsed() > Duration::from_secs(5) {
-                return None;
+            let late = t0.elapsed() > Duration::from_secs(5);
+            match look(pid) {
+                State::Gone => return None,
+                State::Runs(l) if l.line.contains(word) => {
+                    return Some(Known {
+                        pid,
+                        pgid: l.pgid,
+                        start: l.start,
+                        word: word.to_string(),
+                    });
+                }
+                State::Runs(_) if late => return None,
+                State::Unknown if late => panic!("the system does not say whether {pid} runs"),
+                _ => {}
             }
             std::thread::sleep(Duration::from_millis(5));
         }
     }
 
-    /// Whether that process still runs.
+    /// Whether that process still runs. Panics when the system does not say.
     pub fn runs(&self) -> bool {
-        look(self.pid).is_some_and(|l| l.start == self.start)
+        match self.now() {
+            State::Runs(l) => l.start == self.start,
+            State::Gone => false,
+            State::Unknown => panic!("the system does not say whether {} runs", self.pid),
+        }
     }
 
-    /// Whether it ends within `secs`.
+    /// The first answer within 5 s.
+    fn now(&self) -> State {
+        let t0 = Instant::now();
+        loop {
+            match look(self.pid) {
+                State::Unknown if t0.elapsed() < Duration::from_secs(5) => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                state => return state,
+            }
+        }
+    }
+
+    /// Whether it is seen ended within `secs`.
     pub fn ends_within(&self, secs: u64) -> bool {
-        wait_until(secs, || !self.runs())
+        seen_ended(Duration::from_secs(secs), &self.start, || look(self.pid))
     }
 
     /// KILL to it, if it is still there.
     pub fn end(&self) {
-        if look(self.pid).is_some_and(|l| l.start == self.start && l.line.contains(&self.word)) {
+        let State::Runs(l) = self.now() else { return };
+        if l.start == self.start && l.line.contains(&self.word) {
             // SAFETY: a signal to a process this test's own run started: number, start time and
             // command line are the ones it was found with.
             unsafe { libc::kill(self.pid as libc::pid_t, libc::SIGKILL) };

@@ -1100,8 +1100,12 @@ fn a_leftover_grandchild_outlives_a_normal_run() {
     let t = Tmp::new("grandchild");
     // the folder's path in the grandchild's command line: no other process has it
     let word = t.path("");
-    let script = format!("perl -e 'sleep 30' {word} >/dev/null 2>&1 & echo $!");
-    let input = long(&format!(r#"{{"argv":["sh","-c",{}]}}"#, q(&script)));
+    let script = "perl -e 'sleep 30' \"$1\" >/dev/null 2>&1 & echo $!";
+    let input = long(&format!(
+        r#"{{"argv":["sh","-c",{},"sh",{}]}}"#,
+        q(script),
+        q(&word)
+    ));
     let (n, p) = both(|side| {
         let a = answers(side, &[line("gc", &input)], PATH, &[]);
         let start = a[0].find(r#""out":""#).unwrap() + 7;
@@ -1193,13 +1197,14 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     let pidf = t.path("pid");
     let close = if closed { "exec >&-; " } else { "" };
     let script = format!(
-        "echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec perl -e 'sleep 30' {pidf}"
+        r#"echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {close}exec perl -e 'sleep 30' "$1""#
     );
     let input = line(
         "wait",
         &format!(
-            r#"{{"argv":["sh","-c",{}],"timeout_ms":60000}}"#,
-            q(&script)
+            r#"{{"argv":["sh","-c",{},"sh",{}],"timeout_ms":60000}}"#,
+            q(&script),
+            q(&pidf)
         ),
     );
     let mut c = command(side, PATH, &[]);

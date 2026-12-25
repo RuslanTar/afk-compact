@@ -656,7 +656,8 @@ fn group_left(pgid: i32) -> bool {
 
 /// The helper ended by TERM while `claude` runs takes the whole group of that child with it. The
 /// stub starts a process of its own, writes both ids and sends the TERM once the test has seen both
-/// (`seen`; after 30 s it goes out all the same, so the run ends): each in the group the stub leads,
+/// (`seen`; after 30 s it goes out all the same, so the run ends), to the parent it still has: a
+/// helper that ended before is not signalled by its number. Each is in the group the stub leads,
 /// and each held by more than its number. Whether one is left is asked of the two themselves, and of
 /// the group, not through what the helper waits on.
 #[test]
@@ -665,7 +666,7 @@ fn a_signal_while_a_child_runs_takes_its_group_along() {
     let does = r#"echo 1.1.1; [ "$2" != validate ] || {
 perl -e 'sleep 60' "$0" & echo $$ $! > "$STUB_LOG.ids.new"; mv "$STUB_LOG.ids.new" "$STUB_LOG.ids"
 n=0; while [ ! -e "$STUB_LOG.seen" ] && [ $n -lt 600 ]; do sleep 0.05; n=$((n + 1)); done
-kill -TERM $PPID; wait; }"#;
+exec perl -e 'kill TERM => $ARGV[0] if getppid() == $ARGV[0]; sleep 60' $PPID "$0"; }"#;
     w.exec("bin/cc", stub(does).as_bytes());
     let base = w.whole("bin/cc");
     // both command lines hold the stub's path

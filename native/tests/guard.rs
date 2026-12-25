@@ -300,6 +300,49 @@ fn a_signal_as_util_run_starts_its_child_leaves_no_child() {
     );
 }
 
+/// What `common::Known` goes by: a lookup that fails is not an end, and a process nobody could look
+/// at until the time was over does not count as ended.
+#[test]
+fn a_lookup_that_fails_is_no_end() {
+    use common::{Look, State, ps_state, seen_ended};
+    use std::cell::Cell;
+    let line = b"Ss    4242 Tue Oct 20 14:05:12 2026 sleep 30 /x\n";
+    let runs = |start: &str| {
+        State::Runs(Look {
+            start: start.into(),
+            pgid: 4242,
+            line: String::from_utf8_lossy(line).into_owned(),
+        })
+    };
+    let start = "Tue Oct 20 14:05:12 2026";
+    assert_eq!(ps_state(true, line, b""), runs(start));
+    assert_eq!(ps_state(false, b"", b""), State::Gone);
+    let zombie = b"Z     4242 Tue Oct 20 14:05:12 2026 <defunct>\n";
+    assert_eq!(ps_state(true, zombie, b""), State::Gone);
+    for (ok, out, err) in [
+        (false, &b""[..], &b"ps: fork: Resource temporarily unavailable\n"[..]),
+        (true, b"", b""),
+        (true, b"Ss 4242 Tue\n", b""),
+        (false, line, b""),
+    ] {
+        assert_eq!(ps_state(ok, out, err), State::Unknown, "{ok} {out:?}");
+    }
+    // the answers in turn, the last one from then on
+    let ended = |said: &[&dyn Fn() -> State]| {
+        let n = Cell::new(0);
+        seen_ended(Duration::from_millis(200), start, || {
+            n.set(n.get() + 1);
+            said[(n.get() - 1).min(said.len() - 1)]()
+        })
+    };
+    let (unknown, gone) = (|| State::Unknown, || State::Gone);
+    let (same, other) = (|| runs(start), || runs("Tue Oct 20 14:05:13 2026"));
+    assert!(!ended(&[&unknown]));
+    assert!(!ended(&[&unknown, &same]));
+    assert!(ended(&[&unknown, &gone]));
+    assert!(ended(&[&same, &unknown, &other]));
+}
+
 /// The seam's `eventmark=`: the first signal to reach the exit path writes its number, before
 /// the clean-ups (tools/native-console-check reads it from util::run's child on Windows).
 #[test]
