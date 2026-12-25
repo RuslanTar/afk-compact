@@ -5,6 +5,8 @@
 //! test names (`World::warns`) are left out; the native stderr is compared whole.
 #![cfg(unix)]
 
+mod common;
+
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
@@ -152,9 +154,7 @@ fn left(d: &Path, out: &mut Left) {
 
 impl World {
     fn new(tag: &str) -> World {
-        let dir = std::env::temp_dir().join(format!("store-cmdlog-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = common::fresh_dir(&format!("cmdlog-{tag}"));
         let w = World {
             dir: std::fs::canonicalize(&dir).unwrap(),
             warnings: Mutex::default(),

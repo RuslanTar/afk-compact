@@ -86,7 +86,7 @@ pub fn add_supported(rc: &RunCtx, cmd: &PStr) -> bool {
     let since = e
         .get("add_ts")
         .and_then(util::scalar)
-        .and_then(|t| timefmt::parse_iso(std::str::from_utf8(&t.b).ok()?))
+        .and_then(|t| super::cachestate::epoch(&t))
         .unwrap_or(0.0);
     if says(e.get("add"), "unsupported") && timefmt::now() - since <= CAPS_TTL_S {
         return false;

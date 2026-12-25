@@ -5,6 +5,8 @@
 //! `ms` is the one thing left out.
 #![cfg(unix)]
 
+mod common;
+
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -227,9 +229,7 @@ enum Side {
 
 impl Bench {
     fn new(tag: &str) -> Bench {
-        let p = std::env::temp_dir().join(format!("store-queue-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
+        let p = common::fresh_dir(&format!("queue-{tag}"));
         let dir = std::fs::canonicalize(&p).unwrap();
         let stage = dir.join("stage");
         std::fs::create_dir_all(&stage).unwrap();
@@ -1802,8 +1802,7 @@ fn notice_texts_match_for_any_spec_and_name() {
 /// these two answered here, every other call in Perl.
 #[test]
 fn the_suites_cases_pass_in_mixed_mode() {
-    let d = std::env::temp_dir().join(format!("store-queue-suite-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = common::fresh_dir("queue-suite");
     std::fs::create_dir_all(d.join("home")).unwrap();
     std::fs::create_dir_all(d.join("tmp")).unwrap();
     let d = std::fs::canonicalize(&d).unwrap();

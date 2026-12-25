@@ -52,9 +52,7 @@ fn body(argv: &[Vec<u8>]) -> Result<i32, Stop> {
         return Ok(0);
     }
     let Some(watch) = rc.watch() else {
-        let why = rc.root_reason("log_dir").unwrap_or("no-watch");
-        args::say(&format!("REFUSED: {why}"));
-        return Ok(3);
+        return Ok(super::no_watch(&rc));
     };
     match notice::claim(watch, id)? {
         Some(said) => {

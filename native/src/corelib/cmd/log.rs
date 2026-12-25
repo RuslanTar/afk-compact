@@ -27,7 +27,7 @@ fn refused(why: &str) -> Result<i32, Stop> {
 }
 
 fn no_folder(rc: &RunCtx) -> Result<i32, Stop> {
-    refused(rc.root_reason("log_dir").unwrap_or("no-watch"))
+    Ok(super::no_watch(rc))
 }
 
 /// All of stdin; None past [`BATCH_MAX`].
