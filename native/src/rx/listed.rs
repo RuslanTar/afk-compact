@@ -13,7 +13,8 @@
 //!   string, but not in a pattern with `(?i)`; `\t \n \r`, `\xHH` below 80, and a backslash before
 //!   ASCII punctuation or a space;
 //! - `.`, `\d \w \s \D \W \S`, and a class of these escapes, literals and ASCII ranges, where a
-//!   plain `-` is first or last and `[` and a first `]` have a backslash;
+//!   plain `-` is first or last and `[` and a first `]` have a backslash; a `[^..]` with `\D`, `\W` or
+//!   `\S` has no second escape of the six (Perl 5.34 dies on a counted class that takes no character);
 //! - `^ $ \A \z \Z \b \B`;
 //! - `(...)`, `(?:...)`, `|`, `(?ims:...)` with some of those letters, and `(?ims)` as the pattern's
 //!   start;
@@ -479,6 +480,8 @@ impl Reader<'_> {
         // the ASCII members in lower case, and whether there are others
         let mut ascii = 0u128;
         let mut other = false;
+        // the escapes that are sets, and whether one is an opposite
+        let (mut sets, mut opposite) = (0, false);
         loop {
             let first = self.i == from;
             let Some((c, cp)) = self.next() else {
@@ -495,6 +498,8 @@ impl Reader<'_> {
                     Item::Char(c) => c,
                     Item::Set(n) => {
                         size += n;
+                        sets += 1;
+                        opposite |= next.is_some_and(|c| c.is_ascii_uppercase());
                         other = true;
                         continue;
                     }
@@ -523,6 +528,9 @@ impl Reader<'_> {
             for x in a..=b {
                 ascii |= 1 << (x as u8).to_ascii_lowercase();
             }
+        }
+        if neg && opposite && sets > 1 {
+            return unlisted("a class that may take no character");
         }
         // Perl makes a literal of a class of one character
         if !neg && !other && ascii.count_ones() == 1 {

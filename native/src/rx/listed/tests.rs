@@ -75,6 +75,9 @@ fn what_is_known_to_differ_goes_to_perl() {
         "[]a]",
         "[a-c-e]",
         r"[\w-z]",
+        // no character is in it: Perl dies on the match, which withholds
+        r"[^\d\D]{2}",
+        r"[^\w\D]",
         r"\x{41}",
         r"\xe9",
         r"\x4",
@@ -324,10 +327,13 @@ while (my $l = <STDIN>) {
   for my $x (@t) {
     my ($t, $at) = @$x;
     my @m;
-    while ($t =~ /$re/g) {
-      push @m, join ',', map { defined $-[$_] ? "$at->[$-[$_]]:$at->[$+[$_]]" : '-' } 0 .. $#+;
-      last if @m > 40;
-    }
+    eval {
+      while ($t =~ /$re/g) {
+        push @m, join ',', map { defined $-[$_] ? "$at->[$-[$_]]:$at->[$+[$_]]" : '-' } 0 .. $#+;
+        last if @m > 40;
+      }
+      1;
+    } or @m = ('died');
     push @out, join '/', @m;
   }
   print join(' ', @out), "\n";
@@ -504,7 +510,7 @@ fn patterns_made_from_the_list_match_as_in_perl_or_go_there() {
 #[test]
 fn every_character_whose_fold_is_ascii_letters_holds_a_listed_pair() {
     let script = r#"no warnings; use feature 'fc';
-for my $c (0 .. 0xD7FF, 0xE000 .. 0x10FFFF) { my $f = fc(chr $c); print "$f\n" if length($f) > 1 && $f !~ /[^\x00-\x7f]/ }"#;
+for my $c (0 .. 0xD7FF, 0xE000 .. 0x10FFFF) { my $s = chr $c; utf8::upgrade($s); my $f = fc($s); print "$f\n" if length($f) > 1 && $f !~ /[^\x00-\x7f]/ }"#;
     let Some(out) = perl_run(script, &[], Vec::new()) else {
         return;
     };
@@ -556,7 +562,8 @@ fn runs_in(block: &[char], rxs: &[Rx]) -> Vec<Vec<String>> {
 fn every_code_point_reads_as_in_perl() {
     let mut sets: Vec<String> = ('a'..='z').map(|c| format!("(?i:{c})")).collect();
     for s in [
-        ".", "[^a]", r"\w", r"\W", r"\s", r"\S", r"\d", r"\D", r"[\w.-]", r"[^\W_]", r"[\d\s]",
+        ".", "[^a]", r"[\s\S]", r"\w", r"\W", r"\s", r"\S", r"\d", r"\D", r"[\w.-]", r"[^\W_]",
+        r"[\d\s]",
     ] {
         sets.push(s.into());
         sets.push(format!("(?i:{s})"));

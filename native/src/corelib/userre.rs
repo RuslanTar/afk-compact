@@ -187,7 +187,7 @@ pub struct Answer {
 impl Answer {
     /// How to read this answer's offsets in `text`, which holds the characters the answer was made
     /// from.
-    pub fn places(&self, text: &PStr) -> impl Fn(usize) -> usize + use<> {
+    pub fn places(&self, text: &PStr) -> impl Fn(usize) -> usize {
         // by an offset in the other form, the offset in `text`
         let table = (self.chars != text.utf8 && !text.b.is_ascii()).then(|| {
             let mut t = Vec::with_capacity(text.b.len() + 1);
