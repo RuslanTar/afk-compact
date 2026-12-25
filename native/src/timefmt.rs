@@ -1149,8 +1149,12 @@ mod tests {
             "0999"
         };
         assert_eq!(ymd_hms(&t, '-', 'T', ':'), format!("{y}-06-15T12:00:00"));
-        assert_eq!(day(-30_627_460_800.0), format!("{y}-06-15"));
-        assert!(stamp(-30_627_460_800.0).starts_with(&format!("{y}-06-15 ")));
+        // these two are in the machine's own zone, where it can be the day before or after
+        let t = local_or_utc(-30_627_460_800);
+        let local = format!("{y}-06-{}", t.mday);
+        assert!((14..=16).contains(&t.mday), "{local}");
+        assert_eq!(day(-30_627_460_800.0), local);
+        assert!(stamp(-30_627_460_800.0).starts_with(&format!("{local} ")));
     }
 
     #[test]

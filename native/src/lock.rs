@@ -969,8 +969,8 @@ mod sys {
     use super::Os;
     use std::fs::{File, OpenOptions};
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, GetLastError, HANDLE};
+    use std::os::windows::io::{AsRawHandle, IntoRawHandle};
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_LOCK_VIOLATION, GetLastError, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK,
         LOCKFILE_FAIL_IMMEDIATELY, LockFileEx, UnlockFileEx,
@@ -1036,9 +1036,15 @@ mod sys {
         iv > 0 && crate::proc::ident::alive(Some(iv), None)
     }
 
+    /// CloseHandle with its error, as Perl's `close($fh) or die`.
     pub fn close(f: File) -> std::io::Result<()> {
-        drop(f);
-        Ok(())
+        let h = f.into_raw_handle();
+        // SAFETY: the handle is this File's, released by into_raw_handle, closed once here.
+        if unsafe { CloseHandle(h as HANDLE) } != 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
     }
 
     /// The mode has no Windows form (W-FS-1's ACLs are RW's): nothing to set.

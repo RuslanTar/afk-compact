@@ -284,7 +284,8 @@ pub fn list_dir(dir: &[u8]) -> Vec<Vec<u8>> {
 /// util::write_atomic: the whole file by a temp name beside it (`<path>.tmp-<pid>-<4 hex>`) and a
 /// rename. Err: util.pm's die texts without the newline. A write the system reports only as the file
 /// is closed (a quota, a network folder) ends it before the rename, so the file there stays. The temp
-/// file goes on a failed write and on a signal too (exit.rs's clean-ups), where Perl leaves it.
+/// file goes when the rename fails, and stays after a write or a close that failed, as in Perl; on a
+/// signal it goes too (exit.rs's clean-ups), where Perl leaves it.
 pub fn write_atomic(path: &[u8], data: &[u8], mode: u32) -> Result<(), Died> {
     write_atomic_with(path, data, mode, crate::lock::close)
 }
@@ -317,11 +318,12 @@ fn write_atomic_with(
         .and_then(|()| {
             close(f).map_err(|e| Died::at("close", &tmp, &e))?;
             set_mode(&tp, mode);
-            std::fs::rename(&tp, fs::path(path)).map_err(|e| Died::at("rename", path, &e))
+            std::fs::rename(&tp, fs::path(path)).map_err(|e| {
+                let e = Died::at("rename", path, &e);
+                let _ = std::fs::remove_file(&tp);
+                e
+            })
         });
-    if done.is_err() {
-        let _ = std::fs::remove_file(&tp);
-    }
     let _ = crate::exit::unregister(token);
     done
 }
@@ -352,8 +354,7 @@ mod tests {
     /// stays whole, and the caller hears of it.
     #[test]
     fn a_close_that_fails_leaves_the_old_file() {
-        let d = std::env::temp_dir().join(format!("store-util-close-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
+        let d = crate::testkit::fresh_dir("util-close").unwrap();
         let f = d.join("state.json");
         let path = fs::os_text(f.as_os_str());
         write_atomic(&path, b"good\n", 0o600).unwrap();
@@ -364,7 +365,16 @@ mod tests {
         let e = write_atomic_with(&path, b"cut", 0o600, full).unwrap_err();
         assert!(e.to_string().starts_with("close "), "{e:?}");
         assert_eq!(std::fs::read(&f).unwrap(), b"good\n");
-        assert_eq!(list_dir(&fs::os_text(d.as_os_str())), [b"state.json"]);
+        // and what was written stays beside it, as Perl leaves it
+        let left = list_dir(&fs::os_text(d.as_os_str()));
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(left.iter().any(|n| n.starts_with(b"state.json.tmp-")));
+        // a rename that fails takes it away
+        std::fs::create_dir_all(d.join("dir/x")).unwrap();
+        let dir = fs::os_text(d.join("dir").as_os_str());
+        let e = write_atomic(&dir, b"no", 0o600).unwrap_err();
+        assert!(e.to_string().starts_with("rename "), "{e:?}");
+        assert_eq!(list_dir(&fs::os_text(d.as_os_str())).len(), 3);
         write_atomic(&path, b"new\n", 0o600).unwrap();
         assert_eq!(std::fs::read(&f).unwrap(), b"new\n");
         std::fs::remove_dir_all(&d).unwrap();
