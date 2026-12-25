@@ -373,6 +373,12 @@ jobs:
         run: |
           mkdir /tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
           echo "TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac" >> "$GITHUB_ENV"
+      # /usr/bin/git asks xcodebuild for the tool when Xcode is the developer folder, and keeps the
+      # answer in a file the write sandbox of the cases refuses: about a second more for every git call,
+      # which the short deadlines of some cases do not have. The command line tools need no such search.
+      - name: Take git from the command line tools, not from Xcode
+        if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Library/Developer/CommandLineTools
       - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
         run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
       - name: Watcher cases
