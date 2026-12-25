@@ -14,6 +14,8 @@ def load(name):
 
 
 R = load("release")
+# main reads the commit's own; the parts tested alone take the checkout's
+R.NB = load("native-build")
 ALL = [p for p, _, _ in R.NB.TARGETS]
 PAGE = """<h2 id="in-tree-files">In-tree files</h2>
 <p>
@@ -68,9 +70,10 @@ class EndToEnd(Case):
                 path = os.path.join(out, R.file_name(p))
                 with open(path, "wb") as f:
                     f.write(b"\x7fBIN\0\0" + body(p))
-                lines.append("\t".join([p, R.RUST_TARGET[p], R.file_name(p), str(os.path.getsize(path)), R.NB.sha256(path), "ld"]))
+                lines.append("\t".join([p, R.rust_target(p), R.file_name(p), str(os.path.getsize(path)), R.sha256(path), "ld"]))
             R.write(os.path.join(out, "BUILD.tsv"), "\n".join(lines) + "\n")
             return R.build_rows(os.path.join(out, "BUILD.tsv"), plans)
+        self.put("NB", R.NB)    # main sets it: back to the checkout's at the end
         self.put("build", build)
         self.put("make_notices", lambda src, plans: "notices\n")
         real = R.platform.system
@@ -106,6 +109,42 @@ class EndToEnd(Case):
         self.assertEqual(len({one, two, t1, t2}), 4)
         self.assertFalse(any(os.path.exists(x) for x in (one, two, t1, t2)))
 
+    def test_the_targets_and_the_gate_are_the_commits(self):
+        """The commit defines five targets, other Rust names and a smaller gate than the checkout's file:
+        the run builds, counts and gates what the commit says."""
+        clone = os.path.join(self.d, "clone")
+        git = lambda *a, **kw: subprocess.run(["git", "-C", clone, *a], check=True, stdout=subprocess.PIPE, text=True, **kw).stdout.strip()
+        subprocess.run(["git", "clone", "-q", "--no-checkout", R.REPO, clone], check=True, stderr=subprocess.DEVNULL)
+        with open(os.path.join(REPO, "tools", "native-build"), encoding="utf-8") as f:
+            theirs = f.read()
+        ours = theirs
+        for old, new in (('    ("windows-arm64", "aarch64-pc-windows-gnullvm", "zigbuild"),\n', ""),
+                         ('"x86_64-unknown-linux-musl"', '"x86_64-other-linux-musl"'), ("MAX_ONE = 10_000_000", "MAX_ONE = 3000")):
+            self.assertEqual(ours.count(old), 1, old)
+            ours = ours.replace(old, new)
+        git("read-tree", "HEAD")
+        blob = git("hash-object", "-w", "--stdin", input=ours)
+        git("update-index", "--cacheinfo", "100755,{},tools/native-build".format(blob))
+        git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "five")
+        os.makedirs(os.path.join(clone, "tools"))
+        with open(os.path.join(clone, "tools", "native-build"), "w", encoding="utf-8") as f:
+            f.write(theirs)
+        self.put("REPO", os.path.realpath(clone))
+        big = lambda p: b"x" * (4000 if p == "linux-arm64" else 10)
+        self.builds(big, big)
+        out = os.path.join(self.d, "out")
+        code, text = self.main("--out", out)
+        self.assertEqual(code, 1, text)
+        self.assertRegex(text, r"(?m)^FAIL size gate: store-linux-arm64: 4006 bytes, over 3000$")
+        self.assertRegex(text, r"(?m)^RELEASE: FAIL \(5 of 5 targets\) -> ")
+        with open(os.path.join(out, "BUILD.tsv"), encoding="utf-8") as f:
+            rows = dict(ln.split("\t")[:2] for ln in f)
+        self.assertEqual(rows["linux-amd64"], "x86_64-other-linux-musl")
+        self.assertNotIn("windows-arm64", rows)
+        code, text = self.main("--out", os.path.join(self.d, "other"), "--target", "windows-arm64")
+        self.assertEqual(code, 2, text)
+        self.assertIn("unknown target windows-arm64", text)
+
     def test_head_moves_during_the_build(self):
         """The commit the run began with is what the plugin checks read, whatever HEAD is by then."""
         clone = os.path.join(self.d, "clone")
@@ -136,8 +175,13 @@ class EndToEnd(Case):
         self.builds(lambda p: home if p == "linux-arm64" else b"x" * 4000 if p == "windows-arm64" else b"plain text",
                     lambda p: home if p == "linux-arm64" else b"x" * 4000 if p == "windows-arm64" else
                     b"other text" if p == "linux-amd64" else b"plain text")
-        self.addCleanup(setattr, R.NB, "MAX_ONE", R.NB.MAX_ONE)
-        R.NB.MAX_ONE = 3000
+        real = R.native_build_of
+
+        def small(commit):
+            mod = real(commit)
+            mod.MAX_ONE = 3000
+            return mod
+        self.put("native_build_of", small)
         code, text = self.main("--out", os.path.join(self.d, "out"), "--target", "linux-arm64", "--target", "linux-amd64",
                                "--target", "windows-arm64")
         self.assertEqual(code, 1, text)
@@ -168,7 +212,6 @@ class Arguments(Case):
         for argv, want in (([], "--out DIR is needed"), (["--out", full], "not an empty folder"),
                            (["--out", os.path.join(REPO, "plugin", "scripts", "native")], "lies in the checkout"),
                            (["--out", out, "--work", full], "not an empty folder"),
-                           (["--out", out, "--target", "linux-riscv"], "unknown target linux-riscv"),
                            (["--out", out, "--publish"], "unknown or unfinished argument --publish"),
                            (["--out", out, "--names", out], "no such file")):
             with self.subTest(argv=argv):
@@ -179,7 +222,18 @@ class Arguments(Case):
                 self.assertIn(want, text)
                 self.assertFalse(os.path.exists(out))
 
+    @unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
+    def test_an_unknown_target(self):
+        self.put("NB", R.NB)
+        out = os.path.join(self.d, "out")
+        code, text = self.main("--out", out, "--target", "linux-riscv")
+        self.assertEqual(code, 2, text)
+        self.assertIn("unknown target linux-riscv", text)
+        self.assertFalse(os.path.exists(out))
+
+    @unittest.skipUnless(R.own_tree(), "needs a checkout: a copy has no commit")
     def test_all_six_need_a_mac(self):
+        self.put("NB", R.NB)
         self.addCleanup(setattr, R.platform, "system", R.platform.system)
         R.platform.system = lambda: "Linux"
         code, text = self.main("--out", os.path.join(self.d, "out"))
@@ -227,7 +281,7 @@ class Notices(Case):
                 m = tarfile.TarInfo("{}-{}/{}".format(name, version, f))
                 m.size = len(text)
                 t.addfile(m, io.BytesIO(text.encode()))
-        return R.NB.sha256(path)
+        return R.sha256(path)
 
     def test_crate_texts(self):
         cache = os.path.join(self.d, "cache")
