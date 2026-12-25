@@ -286,6 +286,26 @@ fn trail_rx() -> &'static Rx {
     })
 }
 
+/// The items of the spec's `secret_rules`: a list, or an object with the list `rules`.
+fn rule_list(raw: &Val) -> Result<&[Val], String> {
+    match raw {
+        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
+            None | Some(Val::Null) => Ok(&[]),
+            Some(Val::Arr(a)) => Ok(a),
+            Some(_) => Err("spec: secret_rules.rules is not a list".into()),
+        },
+        Val::Arr(a) => Ok(a),
+        _ => Ok(&[]),
+    }
+}
+
+/// Whether a rule of the spec's `secret_rules` has a list or an object for an id. As text that is
+/// an address in Perl, whose length no other program knows: what counts a mark's bytes is Perl's.
+pub fn has_nameless_rule(raw: &Val) -> bool {
+    let nameless = |r: &Val| matches!(r.get("id"), Some(Val::Arr(_) | Val::Obj(_) | Val::Map(_)));
+    rule_list(raw).is_ok_and(|l| l.iter().any(nameless))
+}
+
 /// spec::secret_rules and deny_names / deny_except of a decoded spec document.
 pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
     if !matches!(spec, Val::Map(_) | Val::Obj(_)) {
@@ -294,17 +314,8 @@ pub fn rules_from_spec(spec: &Val) -> Result<Rules, String> {
     let raw = spec
         .get("secret_rules")
         .ok_or("spec: key secret_rules missing")?;
-    let list: &[Val] = match raw {
-        Val::Map(_) | Val::Obj(_) => match raw.get("rules") {
-            None | Some(Val::Null) => &[],
-            Some(Val::Arr(a)) => a,
-            Some(_) => return Err("spec: secret_rules.rules is not a list".into()),
-        },
-        Val::Arr(a) => a,
-        _ => &[],
-    };
     let mut rules = Vec::new();
-    for r in list {
+    for r in rule_list(raw)? {
         if !matches!(r, Val::Map(_) | Val::Obj(_)) {
             continue;
         }
