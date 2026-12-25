@@ -1118,6 +1118,7 @@ fn sigchld_ignored_at_start_changes_nothing() {
     let t = Tmp::new("chld");
     t.file("ns", "echo \"ns $1\"\n", 0o755);
     // a file the search of the PATH passes over: its interpreter is not there
+    std::fs::create_dir(t.0.join("bad")).unwrap();
     t.file("bad/ns", "#!/nonexistent/interpreter\n", 0o755);
     let dir = t.0.to_str().unwrap().to_string();
     let cases: Vec<(&str, String)> = vec![
