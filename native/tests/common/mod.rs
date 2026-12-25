@@ -126,7 +126,10 @@ pub fn ps_state(code: Option<i32>, out: &[u8], err: &[u8]) -> State {
     }
     let line = String::from_utf8_lossy(out).into_owned();
     let f: Vec<&str> = line.split_whitespace().collect();
-    match (code == Some(0) && f.len() >= 7, f.get(1).and_then(|g| g.parse().ok())) {
+    match (
+        code == Some(0) && f.len() >= 7,
+        f.get(1).and_then(|g| g.parse().ok()),
+    ) {
         (true, _) if f[0].starts_with('Z') => State::Gone,
         // `lstart` is five words: Tue Oct 20 14:05:12 2026
         (true, Some(pgid)) => State::Runs(Look {
