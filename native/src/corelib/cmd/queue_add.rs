@@ -17,7 +17,6 @@ use crate::plat::fs;
 use crate::proc::run;
 use crate::{secrets, sha, timefmt};
 use std::ffi::OsString;
-use std::io::Read;
 
 pub const RUN: Option<crate::Run> = Some(run_cmd);
 
@@ -393,7 +392,7 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
     };
     let raw = match opt.value("file") {
         Some(f) => fs::read_file(f, Some(queue::ADD_MAX + 1)),
-        None => Some(stdin_draft()),
+        None => Some(super::read_stdin(queue::ADD_MAX + 1)),
     };
     let Some(raw) = raw.filter(|r| r.len() <= queue::ADD_MAX) else {
         return Ok(End::naming("invalid", "draft-size"));
@@ -460,16 +459,6 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
         what: r.id.as_ref().and_then(util::plain),
         exit: Some(r.exit),
     })
-}
-
-/// The draft on stdin, one byte past the cap at most; empty when it cannot be read.
-fn stdin_draft() -> Vec<u8> {
-    let mut raw = Vec::new();
-    let max = queue::ADD_MAX as u64 + 1;
-    match std::io::stdin().lock().take(max).read_to_end(&mut raw) {
-        Ok(_) => raw,
-        Err(_) => Vec::new(),
-    }
 }
 
 /// The secret rules over every text: the id of the first HARD rule that hit (nothing may be sent),

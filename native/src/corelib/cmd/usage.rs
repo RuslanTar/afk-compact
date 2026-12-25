@@ -12,7 +12,7 @@ use crate::exit;
 use crate::jsonc::{self, Val};
 use crate::timefmt;
 use std::ffi::OsString;
-use std::io::{Read, Write};
+use std::io::Write;
 
 pub const RUN: Option<crate::Run> = Some(run);
 
@@ -41,10 +41,7 @@ fn run(argv: &[OsString]) -> i32 {
     let ctx = Ctx::of_process().unwrap_or_else(|| Ctx::load(b""));
     let mut all = None;
     if opt.truthy("stdin") {
-        let mut raw = Vec::new();
-        let most = STDIN_MAX as u64 + 1;
-        // what came before a failed read counts, as in Perl
-        let _ = std::io::stdin().lock().take(most).read_to_end(&mut raw);
+        let raw = super::read_stdin(STDIN_MAX + 1);
         let input = (1..=STDIN_MAX)
             .contains(&raw.len())
             .then(|| jsonc::decode(&raw).ok())

@@ -16,12 +16,24 @@ pub mod usage;
 
 use super::rc::RunCtx;
 use crate::args::{self, Parsed, Stop};
+use std::io::Read;
 
 /// The strict parse of an args subcommand's words (`verb`: argv's first, for one that has verbs).
 fn parse(sub: &str, verb: Option<&[u8]>, words: &[Vec<u8>]) -> Result<Parsed, Stop> {
     let spec = args::sub_spec(sub).expect("a subcommand");
     let opt = spec.parse_args_strict(verb, words);
     Ok(opt.expect("an args subcommand")?)
+}
+
+/// Perl's `read(STDIN, $raw, $max)`: at most `max` bytes of stdin. What came before a read error
+/// counts.
+fn read_stdin(max: usize) -> Vec<u8> {
+    let mut raw = Vec::new();
+    let _ = std::io::stdin()
+        .lock()
+        .take(max as u64)
+        .read_to_end(&mut raw);
+    raw
 }
 
 /// The answer of a command that needs the log folder and has none: `REFUSED: ` and why the
