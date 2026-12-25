@@ -287,6 +287,7 @@ fn a_pattern_new_to_the_spec_is_read_as_a_users() {
         PStr::bytes(&marker("plugin").b),
         PStr::ascii("PIN(?#comment)+"),
         PStr::ascii("^PIN(?#comment)+$"),
+        PStr::ascii(r"^\N{U+0045.004E.0044} ([0-9a-f]{8})$"),
         PStr::ascii(r"\bPIN[0-9]{4}"),
         // a shipped one, held as it never is
         PStr::chars(r"\bgh[pousr]_[A-Za-z0-9]{36,}"),
@@ -304,6 +305,17 @@ fn a_pattern_new_to_the_spec_is_read_as_a_users() {
         assert!(!Rx::left_to_perl(&p), "{p:?}");
         assert_eq!(Rx::of_spec(&p).is_ok(), ok, "{p:?}");
     }
+}
+
+/// Several characters by their numbers: Perl takes them, so the translation never calls them invalid.
+#[test]
+fn characters_by_number_are_no_syntax_error() {
+    for p in [r"\N{U+0045.004E.0044}", r"[\N{U+45.46}]", r"\N{U+4_5}"] {
+        let r = Rx::new(&PStr::ascii(p), Flags::default());
+        assert!(matches!(r, Err(RxErr::Unsupported(_))), "{p}");
+    }
+    let r = Rx::new(&PStr::ascii(r"\N{U+zz}"), Flags::default());
+    assert!(matches!(r, Err(RxErr::Compile(_))));
 }
 
 /// None of the shipped patterns has a construct the first review found.

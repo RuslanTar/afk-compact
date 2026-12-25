@@ -1734,6 +1734,10 @@ impl P<'_> {
                 let Some(h) = n.strip_prefix("U+") else {
                     return unsupported("\\N{NAME} is not supported");
                 };
+                // several characters (`U+45.4E`), or `_` between digits: Perl takes both
+                if h.contains(['.', '_']) {
+                    return unsupported("\\N{U+...} of this form is not supported");
+                }
                 self.force_uni = true;
                 u64::from_str_radix(h, 16).map_err(|_| {
                     RxErr::Compile("Invalid hexadecimal number in \\N{U+...}".into())

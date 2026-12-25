@@ -435,9 +435,14 @@ rc::cc_version (rc::note_dispatch, hooks too).
   `cc_version`, a `c9` part of another shape, a `start_re` that does not compile) or whose pattern
   only Perl takes is a call that belongs to Perl, like a user's pattern above: found before the root
   checks ask git, a child starts or anything is written. With no perl it is refused, never passed.
-- The children, and git in every command, get the environment of the Perl route: without the six
-  variables the launcher takes out before it starts perl (PERL5OPT, PERL5LIB, ...). queue_cmd's child keeps the whole environment
-  (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
+- The children, and git (with macOS's `xcode-select` probe) in every command, get the environment of
+  the Perl route (`proc::run::perl_route_env`): without the six variables the launcher takes out before
+  it starts perl (PERL5OPT, PERL5LIB, ...), with its PERL_BADLANG=0, and without STORE_PLUGIN_ROOT,
+  which the launcher sets for this helper alone and no child needs (a caller's own STORE_PLUGIN_ROOT,
+  which Perl's children would see, cannot be told from it). queue_cmd's child alone keeps the whole
+  environment (tests/contract/env.json), with the caller's own PERL5LIB and PERLLIB.
+- The baseline is read twice: before the root checks to see whose call it is, and after them, where
+  Perl reads it, to be judged.
 - Accepted: a `start_re` that runs into an engine's own limit ends the call (exit 70), where Perl
   has none. On Windows the declarations Claude Code writes have no known place, so C9 needs --types.
 - Copied: `--claude` with a `..` after a link that is no link itself is folded as text before it is

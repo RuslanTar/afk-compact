@@ -233,19 +233,23 @@ pub struct Outcome {
     pub started: bool,
 }
 
-/// `env` entries that take out what src/launcher.tmpl unsets before it runs perl (store_perl): the
-/// children of the Perl helper never see these, and one can be a script that runs a perl. For every
-/// child but queue_cmd's, which keeps the whole environment (tests/contract/env.json).
-pub fn no_perl_vars() -> Vec<(OsString, Option<OsString>)> {
+/// `env` entries that give a child the environment it has under the Perl helper: without what
+/// src/launcher.tmpl unsets before it runs perl (store_perl), as a child can be a script that runs
+/// a perl; with the PERL_BADLANG=0 it sets there; and without STORE_PLUGIN_ROOT, which it sets for
+/// this helper alone (store_native; no child needs it: a launcher that one starts finds its own).
+/// For every child but queue_cmd's, which keeps the whole environment (tests/contract/env.json).
+pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
     [
-        "PERL5OPT",
-        "PERL5LIB",
-        "PERLLIB",
-        "PERL5DB",
-        "PERL_UNICODE",
-        "PERLIO",
+        ("PERL5OPT", None),
+        ("PERL5LIB", None),
+        ("PERLLIB", None),
+        ("PERL5DB", None),
+        ("PERL_UNICODE", None),
+        ("PERLIO", None),
+        ("PERL_BADLANG", Some("0")),
+        ("STORE_PLUGIN_ROOT", None),
     ]
-    .map(|v| (v.into(), None))
+    .map(|(k, v)| (k.into(), v.map(OsString::from)))
     .into()
 }
 
