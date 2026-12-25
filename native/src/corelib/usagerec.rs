@@ -37,14 +37,12 @@ pub struct Entry {
     seen: Option<Num>,
 }
 
-/// Two resets by their exact values: whole numbers stay whole, as in Perl (`whole`: a float here
-/// is past every one of them).
+/// Two resets as Perl's `<=>` has them: whole numbers by their exact values, and as floats when
+/// one is a float. So a float can equal two whole numbers that differ: this is no total order.
 fn by_reset(a: Num, b: Num) -> Ordering {
     match (exact(a), exact(b)) {
         (Some(a), Some(b)) => a.cmp(&b),
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => float(a).total_cmp(&float(b)),
+        _ => float(a).total_cmp(&float(b)),
     }
 }
 
@@ -270,11 +268,17 @@ fn latest<'a>(now: f64, es: &[&'a Entry]) -> Option<&'a Entry> {
 /// usagerec::_deciding: per window the session and kind whose reading is the latest at `now`.
 fn deciding(all: &[Entry], now: f64) -> HashSet<(Vec<u8>, Vec<u8>)> {
     let dated = dated(all);
-    let mut es: Vec<(Vec<u8>, Num, &Entry)> = dated
-        .iter()
-        .filter_map(|e| Some((text(&e.kind), e.resets_at?, e)))
-        .collect();
-    es.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| by_reset(a.1, b.1)));
+    // each put after the last one that is no later: `sort_by` may panic without a total order
+    let mut es: Vec<(Vec<u8>, Num, &Entry)> = Vec::new();
+    for e in &dated {
+        let Some(reset) = e.resets_at else { continue };
+        let kind = text(&e.kind);
+        let later = |o: &(Vec<u8>, Num, &Entry)| {
+            o.0.cmp(&kind).then_with(|| by_reset(o.1, reset)).is_gt()
+        };
+        let at = es.iter().rposition(|o| !later(o)).map_or(0, |n| n + 1);
+        es.insert(at, (kind, reset, e));
+    }
     // a window: one kind, no reset far from its earliest
     let mut windows: Vec<Vec<&(Vec<u8>, Num, &Entry)>> = Vec::new();
     for e in &es {
