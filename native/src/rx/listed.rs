@@ -31,7 +31,9 @@
 //! `st`, `ff`, `fi`, `fl`, `ffi` and `ffl`, and Perl's compiler joins literals that stand apart in
 //! the text of a pattern (`s(?:s)`, `s[s]`). So such a pair may not stand anywhere one letter can
 //! come right after the other in a match, when either is under `(?i)`; and no literal beyond ASCII
-//! stands in a pattern with `(?i)`.
+//! stands in a pattern with `(?i)`. Nor does a `|` with anything under `(?i)` in its branches: Perl
+//! makes one table of the words they start with, and reads such a character there by halves
+//! (`(?i)xs|xt` matches `x` and U+00DF, which no `(?i)xs` does).
 //!
 //! **Groups.** Where the caller reads a group ([`Reads::Groups`]), no capture group may be under a
 //! quantifier: what is left in one after several rounds differs between Perl's own versions.
@@ -166,6 +168,8 @@ struct Piece {
     last: Letters,
     /// It holds a capture group.
     group: bool,
+    /// Something in it is under `(?i)`.
+    folds: bool,
 }
 
 impl Piece {
@@ -176,6 +180,7 @@ impl Piece {
         first: Letters(0),
         last: Letters(0),
         group: false,
+        folds: false,
     };
 
     fn one(c: u64, i: bool) -> Piece {
@@ -203,6 +208,7 @@ impl Piece {
             first: self.first.or(through(self.empty, b.first)),
             last: b.last.or(through(b.empty, self.last)),
             group: self.group || b.group,
+            folds: self.folds || b.folds,
         }
     }
 
@@ -213,6 +219,7 @@ impl Piece {
             first: self.first.or(b.first),
             last: self.last.or(b.last),
             group: self.group || b.group,
+            folds: self.folds || b.folds,
         }
     }
 }
@@ -285,6 +292,9 @@ impl Reader<'_> {
         let mut all = self.branch(i, depth)?;
         while self.eat('|') {
             all = all.or(self.branch(i, depth)?);
+            if all.folds {
+                return unlisted("branches under (?i)");
+            }
         }
         Ok(all)
     }
@@ -292,7 +302,8 @@ impl Reader<'_> {
     fn branch(&mut self, i: bool, depth: usize) -> Read<Piece> {
         let mut all = Piece::PLACE;
         while !matches!(self.peek(), None | Some('|' | ')')) {
-            let one = self.atom(i, depth)?;
+            let mut one = self.atom(i, depth)?;
+            one.folds |= i;
             let one = self.repeated(one)?;
             if all.last.joins(one.first) {
                 return unlisted("ss, st, ff, fi or fl under (?i)");

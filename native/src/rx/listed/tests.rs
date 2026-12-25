@@ -43,6 +43,10 @@ fn what_is_known_to_differ_goes_to_perl() {
         "(?i)(?:sa|s)+",
         "(?i:f)l",
         "s(?i:t)",
+        "(?i)xs|xt",
+        "(?i:sw)|si",
+        "(?i)a(?:b|c)",
+        "(?:x(?i:s)|y)",
         "(?i)caf\u{e9}",
         "\u{e9}(?i:a)",
         // a match of nothing: Perl's loop never leaves it
@@ -467,7 +471,7 @@ fn random_texts(q: &mut Seq) -> Vec<PStr> {
 #[test]
 fn patterns_made_from_the_list_match_as_in_perl_or_go_there() {
     let mut q = Seq(20_261_225);
-    let patterns = random_patterns(&mut q, 3000);
+    let patterns = random_patterns(&mut q, 12_000);
     let texts = random_texts(&mut q);
     let mut feed = String::new();
     for t in &texts {

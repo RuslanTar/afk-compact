@@ -332,8 +332,8 @@ For the commands built on these functions:
   opposites, classes of these and ASCII ranges, `^ $ \A \z \Z \b \B`, `(..)`, `(?:..)`, `|`,
   `(?ims:..)` and `(?ims)` as the start, and plain or lazy counts. Left to Perl besides every other
   construct: `/x`, possessive counts, lookarounds, named groups, backreferences, POSIX classes,
-  `\x{..}`; `(?i)` with a letter beyond ASCII or where `ss`, `st`, `ff`, `fi` or `fl` can follow each
-  other (`(?i)password`: Perl folds one character to two there); a pattern that can match nothing
+  `\x{..}`; `(?i)` with a letter beyond ASCII, with a `|`, or where the letters of `ss`, `st`, `ff`,
+  `fi` or `fl` can stand together (`(?i)password`): Perl folds one character to two there; a pattern that can match nothing
   (`a*`, `$`), whose endless loop in Perl takes time from the rules after it; a count on what can
   match nothing; a repeated group in ticket_pattern; and a pattern whose counts written out pass
   10,000 characters. `Unsupported` is never
