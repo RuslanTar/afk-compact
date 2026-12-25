@@ -134,12 +134,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The cases write under TMPDIR: not RUNNER_TEMP, as job port says, but on Linux as long as a
-      # Mac's own temp folder, as job suite says; a Mac keeps its own.
+      # Mac's own temp folder, as job suite says; a Mac keeps its own, by its real path (/var is a link
+      # there: the plugin prints /private/var, and the transcripts some cases write must hold the same).
       - name: Point TMPDIR at a folder outside the account's home
-        if: runner.os == 'Linux'
         run: |
-          mkdir /tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
-          echo "TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac" >> "$GITHUB_ENV"
+          d=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
+          if [ "$RUNNER_OS" = macOS ]; then d=$(cd "$TMPDIR" && pwd -P); else mkdir "$d"; fi
+          echo "TMPDIR=$d" >> "$GITHUB_ENV"
       # /usr/bin/git asks xcodebuild for the tool when Xcode is the developer folder, and keeps the
       # answer in a file the write sandbox of the cases refuses: about a second more for every git call,
       # which the short deadlines of some cases do not have. The command line tools need no such search.
