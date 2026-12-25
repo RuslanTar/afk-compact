@@ -206,7 +206,11 @@ impl World {
             if name.is_none() {
                 kept.extend(l);
             }
-            let to = if name.is_some() { &mut w.seen } else { &mut w.other };
+            let to = if name.is_some() {
+                &mut w.seen
+            } else {
+                &mut w.other
+            };
             let f = name.unwrap_or(f);
             if !to.contains(&f) {
                 to.push(f);
@@ -439,7 +443,8 @@ fn differs(s: &Scenario, n: &Ran, p: &Ran) -> Option<String> {
         let stdin: String = stdin.chars().take(300).collect();
         let (a, b) = (&n.0[i], &p.0[i]);
         let what = if a != b {
-            let show = |a: &Answer| format!("{} {} {}", a.0, a.1.escape_ascii(), a.2.escape_ascii());
+            let show =
+                |a: &Answer| format!("{} {} {}", a.0, a.1.escape_ascii(), a.2.escape_ascii());
             format!("\n    native {}\n    perl   {}", show(a), show(b))
         } else {
             files_differ(&n.1[i], &p.1[i])?
@@ -2382,16 +2387,18 @@ fn a_whole_reset_and_a_float_compare_as_floats() {
             )
         })
         .collect();
-    let new = format!(
-        "{{\"at\":{NOW_S},\"windows\":[{{\"kind\":\"x\",\"pct\":1,\"resets_at\":null}}]}}"
-    );
+    let new =
+        format!("{{\"at\":{NOW_S},\"windows\":[{{\"kind\":\"x\",\"pct\":1,\"resets_at\":null}}]}}");
     let mut s = scenario("floats", vec![usage(&["--sid", "s00", "--stdin"], &new)]);
     let (schema, old) = (format!("{}-usage/v1", w.brand()), old.join(","));
     let record = format!("{{\"schema\":\"{schema}\",\"readings\":[{old}]}}");
     s.files = vec![(own, record.into_bytes())];
     let p = w.same(std::slice::from_ref(&s));
     let kept = text(file(last(&p[0]), "usage.v1.json"));
-    assert!(kept.contains("\"s63\"") && !kept.contains("\"s64\""), "{kept}");
+    assert!(
+        kept.contains("\"s63\"") && !kept.contains("\"s64\""),
+        "{kept}"
+    );
 }
 
 /// Many windows under one long `at` that is no time: none is a reading, no copy of it is made for

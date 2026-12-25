@@ -273,9 +273,8 @@ fn deciding(all: &[Entry], now: f64) -> HashSet<(Vec<u8>, Vec<u8>)> {
     for e in &dated {
         let Some(reset) = e.resets_at else { continue };
         let kind = text(&e.kind);
-        let later = |o: &(Vec<u8>, Num, &Entry)| {
-            o.0.cmp(&kind).then_with(|| by_reset(o.1, reset)).is_gt()
-        };
+        let later =
+            |o: &(Vec<u8>, Num, &Entry)| o.0.cmp(&kind).then_with(|| by_reset(o.1, reset)).is_gt();
         let at = es.iter().rposition(|o| !later(o)).map_or(0, |n| n + 1);
         es.insert(at, (kind, reset, e));
     }
