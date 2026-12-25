@@ -488,40 +488,170 @@ fn number_end(b: &[u8], mut i: usize) -> Option<(usize, bool)> {
     Some((i, integer))
 }
 
-/// `inf`, `infinity` or `nan` (any case) at `i`: its end and value.
-fn special_at(b: &[u8], i: usize) -> Option<(usize, f64)> {
-    let low: Vec<u8> = b[i..].iter().take(8).map(u8::to_ascii_lowercase).collect();
-    if low.starts_with(b"infinity") {
-        Some((i + 8, f64::INFINITY))
-    } else if low.starts_with(b"inf") {
-        Some((i + 3, f64::INFINITY))
-    } else if low.starts_with(b"nan") {
-        Some((i + 3, f64::NAN))
-    } else {
-        None
+fn blanks(b: &[u8], i: usize) -> usize {
+    i + b[i..].iter().take_while(|&&c| is_space(c)).count()
+}
+
+/// The place after a sign at `i`, and whether it is a minus.
+fn sign_at(b: &[u8], i: usize) -> (usize, Option<bool>) {
+    match b.get(i) {
+        Some(b'-') => (i + 1, Some(true)),
+        Some(b'+') => (i + 1, Some(false)),
+        _ => (i, None),
     }
 }
 
-/// A string's numeric value as Perl's `==` reads it: leading white space, a sign, then the
-/// longest number (Inf and NaN by name); 0 when there is none.
-pub(crate) fn perl_numify(b: &[u8]) -> f64 {
-    let mut i = b.iter().take_while(|&&c| is_space(c)).count();
-    let start = i;
-    let neg = b.get(i) == Some(&b'-');
-    if matches!(b.get(i), Some(b'+' | b'-')) {
-        i += 1;
+/// One of Perl's special numbers in a text.
+struct Special {
+    value: f64,
+    /// Its end, where nothing but white space may follow in a text that looks like a number. None:
+    /// the text does not look like one, and has the value all the same.
+    end: Option<usize>,
+    /// Perl's reader moved past it, so it counts after a plus and a second sign too.
+    moved: bool,
+}
+
+/// What Perl's grok_infnan (numeric.c) takes at `i`, in any case: `inf`, `infinity`, `nan` with
+/// `q` or `s` on either side and a payload in parentheses, and Visual C's `1.#INF`, `1.#IND` and
+/// `1.#QNAN`, whose point may be missing. What follows does not matter, but for a payload that is
+/// a fraction. number_tests.rs has Perl's own answers.
+fn special_at(b: &[u8], i: usize) -> Option<Special> {
+    if !matches!(b.get(i)?.to_ascii_lowercase(), b'1' | b'i' | b'n' | b'q' | b's') {
+        return None;
     }
-    if let Some((_, v)) = special_at(b, i) {
-        return if neg { -v } else { v };
+    let low = b[i..].to_ascii_lowercase();
+    let at = |k: usize| low.get(k).copied();
+    let found = |value: f64, end: Option<usize>, moved: bool| {
+        let end = end.map(|e| i + e);
+        Some(Special { value, end, moved })
+    };
+    let zeros = |k: usize| k + low[k..].iter().take_while(|&&c| c == b'0').count();
+    let mut k = 0;
+    let hash = at(0) == Some(b'1');
+    if hash {
+        k = 1 + usize::from(at(1) == Some(b'.'));
+        if at(k) != Some(b'#') {
+            return None;
+        }
+        k += 1;
     }
-    match number_end(b, i) {
-        Some((end, _)) => std::str::from_utf8(&b[start..end])
-            .ok()
-            .and_then(|s| s.parse::<f64>().ok())
-            .unwrap_or(0.0),
-        None => 0.0,
+    let name = &low[k..];
+    if name.starts_with(b"infinity") {
+        return found(f64::INFINITY, Some(k + 8), true);
+    }
+    if name.starts_with(b"infi") {
+        return found(f64::INFINITY, None, false);
+    }
+    if name.starts_with(b"inf") {
+        let end = if hash { zeros(k + 3) } else { k + 3 };
+        return found(f64::INFINITY, Some(end), true);
+    }
+    if hash && name.starts_with(b"ind") {
+        let end = Some(zeros(k + 3)).filter(|e| *e == low.len());
+        return found(f64::NAN, end, true);
+    }
+    let marked = matches!(at(k), Some(b'q' | b's'));
+    k += usize::from(marked);
+    if !low[k..].starts_with(b"nan") {
+        return None;
+    }
+    k += 3;
+    k += usize::from(matches!(at(k), Some(b'q' | b's')));
+    match at(k) {
+        None => found(f64::NAN, Some(k), false),
+        Some(b'(') => {
+            // the payload has one character at least
+            let close = (k + 2..low.len()).find(|&n| low[n] == b')');
+            let Some(close) = close else {
+                return found(f64::NAN, None, false);
+            };
+            match payload(&low[k + 1..close]) {
+                Some(clean) => found(f64::NAN, clean.then_some(low.len()), true),
+                // the C library still reads a plain `nan`
+                None if hash || marked => None,
+                None => found(f64::NAN, None, false),
+            }
+        }
+        Some(_) => found(f64::NAN, Some(k), true),
     }
 }
+
+/// The text between the parentheses of a `nan(...)`, in lower case: None where grok_infnan gives
+/// up (a fraction, a number past a UV in `0x` or `0b` form, a blank or a sign alone, a word like
+/// another special number), else whether it is a whole number and nothing more.
+fn payload(p: &[u8]) -> Option<bool> {
+    let radix = |mark: &[u8], most: usize, digit: fn(&u8) -> bool| {
+        let d = p.strip_prefix(mark)?;
+        let n = d.iter().take_while(|c| digit(c)).count();
+        let zeros = d[..n].iter().take_while(|&&c| c == b'0').count();
+        (n > 0).then_some((n - zeros <= most, n == d.len()))
+    };
+    let hex = radix(b"0x", 16, u8::is_ascii_hexdigit);
+    if let Some((fits, all)) = hex.or_else(|| radix(b"0b", 64, |c| matches!(c, b'0' | b'1'))) {
+        return fits.then_some(all);
+    }
+    let (start, sign) = sign_at(p, blanks(p, 0));
+    let digits = p[start..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let mut end = start + digits;
+    match p.get(end) {
+        None if digits == 0 => return None,
+        Some(b'.') => return None,
+        Some(b'e') if digits > 0 => {
+            let (e, _) = sign_at(p, end + 1);
+            let power = p.get(e).is_some_and(u8::is_ascii_digit);
+            return (!power).then_some(false);
+        }
+        None => return Some(start == 0),
+        Some(_) => {}
+    }
+    end = blanks(p, end);
+    if end == p.len() {
+        return (digits > 0 || sign == Some(true)).then_some(false);
+    }
+    let special = matches!(p[end], b'i' | b'n' | b'q' | b's' | b'#');
+    (!special || p.len() - end < 3).then_some(false)
+}
+
+/// The decimal number at `i`, without a sign.
+fn decimal_at(b: &[u8], i: usize) -> Option<f64> {
+    let (end, _) = number_end(b, i)?;
+    std::str::from_utf8(&b[i..end]).ok()?.parse().ok()
+}
+
+/// A string's numeric value as Perl's `==` reads it: leading white space, a sign, then the
+/// longest number (`special_at`'s too); 0 when there is none. After a sign with no number right
+/// behind it Perl asks the C library, which takes white space and a sign of its own (`--5` is 5);
+/// the one form of the library's not read here is a `0x` number there.
+pub(crate) fn perl_numify(b: &[u8]) -> f64 {
+    let signed = |v: f64, minus: bool| if minus { -v } else { v };
+    let (i, first) = sign_at(b, blanks(b, 0));
+    let minus = first == Some(true);
+    if let Some(v) = special_at(b, i).map(|s| s.value).or_else(|| decimal_at(b, i)) {
+        return signed(v, minus);
+    }
+    if first.is_none() {
+        return 0.0;
+    }
+    if !minus
+        && let (j, Some(second)) = sign_at(b, i)
+        && let Some(s) = special_at(b, j).filter(|s| s.moved)
+    {
+        return signed(s.value, second);
+    }
+    let (j, second) = sign_at(b, blanks(b, i));
+    let word = |w: &[u8]| b[j..].len() >= 3 && b[j..j + 3].eq_ignore_ascii_case(w);
+    let v = if word(b"inf") {
+        f64::INFINITY
+    } else if word(b"nan") {
+        f64::NAN
+    } else {
+        decimal_at(b, j).unwrap_or(0.0)
+    };
+    signed(v, minus != (second == Some(true)))
+}
+
+#[cfg(test)]
+mod number_tests;
 
 /// Perl's I_V: an NV to an IV as `SvIV` casts it.
 fn perl_i_v(n: f64) -> i64 {
@@ -553,7 +683,7 @@ fn grok_iv(b: &[u8]) -> Option<i64> {
     let body = i;
     let signed = |v: f64| if neg { -v } else { v };
     let (end, special, integer) = match special_at(b, i) {
-        Some((end, v)) => (end, Some(v), false),
+        Some(s) => (s.end?, Some(s.value), false),
         None => {
             let (end, integer) = number_end(b, i)?;
             (end, None, integer)
