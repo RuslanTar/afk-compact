@@ -35,7 +35,7 @@ sub run {
         $line .= sprintf('; orphans finished=%d kept=%d left=%d', $o->{finished}, $o->{kept}, $o->{left});
         $err = $o->{lock_error};
     }
-    args::out($line);
+    { local $| = 1; args::out($line) }    # out before the error, also when both go to one place
     die $err if defined $err;
     return 0;
 }

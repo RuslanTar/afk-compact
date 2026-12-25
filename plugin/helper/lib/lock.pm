@@ -91,7 +91,10 @@ sub _cut_native {
         }
         elsif ($impl) { return 0 }
         elsif ($raw =~ /\G[\[{]/gc) { return 1 }    # ours holds no list or object
-        else { $raw =~ /\G[-+.0-9A-Za-z]+/gc or return 0 }
+        else {
+            $raw =~ /\G([-+.0-9A-Za-z]+)/gc or return 0;
+            $ours = 0 if $key eq 'pid' && $1 =~ /[^0-9]/;    # null, false: ours is always a number
+        }
         $ours = 0 if $raw =~ /\G\s+/gc;
         return !$ours if $raw =~ /\G\z/gc;
         $raw =~ /\G,/gc or return 0;
@@ -99,14 +102,16 @@ sub _cut_native {
 }
 
 # _fields(bytes that do not decode) -> the fields in front of the cut that are whole: a string with
-# its closing quote, a number with the comma after it
+# its closing quote, a number with the comma after it (a whole list or object is passed over)
 sub _fields {
     my ($raw) = @_;
     my $str = qr/"((?:[^"\\]++|\\.)*+)"/s;
+    my $box = qr/([\[{](?:[^\[\]{}"]++|"(?:[^"\\]++|\\.)*+"|(?-1))*+[\]}])/s;
     my %f;
     $raw =~ /\G\s*\{/gc or return \%f;
-    while ($raw =~ /\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,)/gc) {
+    while ($raw =~ /\G\s*$str\s*:\s*(?:$str\s*(?:,|\z)|([-+.0-9A-Za-z]+)\s*,|$box\s*,)/gc) {
         my ($k, $s, $n) = ($1, $2, $3);
+        next if defined $4;
         $f{ _text($k) } = defined $s ? _text($s) : $n eq 'null' ? undef : $n;
     }
     return \%f;
@@ -235,6 +240,7 @@ sub _pause {
 sub _take {
     my ($path, $t0, $wait) = @_;
     while (1) {
+        util::mkdir_p(util::dirname($path));    # a prune may have removed the folder too
         sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
         return ($fh, 1) if flock($fh, LOCK_EX | LOCK_NB);
         return ($fh, 0) if !$!{EWOULDBLOCK} && !$!{EAGAIN};    # no flock here: records only
@@ -248,7 +254,6 @@ sub _take {
 sub with {
     my ($path, $owner, $fn, %o) = @_;
     my $wait = $o{wait_ms} // 5000;
-    util::mkdir_p(util::dirname($path));
     my $t0 = util::clock_ms();
     my ($fh, $have_flock) = _take($path, $t0, $wait);
     my $me = { sid => $owner->{sid}, actor => $owner->{actor} // 'unknown', pid => $$,

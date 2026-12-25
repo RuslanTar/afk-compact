@@ -5,7 +5,7 @@
 # cleared: another writer's half-written one that starts as ours does stays, and so does a native
 # one in the file that the call holds open when a new file has taken over the name.
 # A record cut short is a native one by its impl field, never by the text native-win in another
-# field, or when its keys, their order, its spaces or a pid in quotes show that this helper cannot
+# field, or when its keys, their order, its spaces or a pid that is no number show that this helper cannot
 # have written it; an impl that only starts with native-win counts, whole records too;
 # any other one is taken over, so that a crash of this helper never blocks a lock for good.
 # Controls: our own record is cleared after the code, also when it dies, and a stale record with no
@@ -18,7 +18,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
 my @HELD = (
     '{"impl":"native-win","pid":42', '{"impl":"native-wi', '{"impl":"', '{"impl"', '{"impl":', '{"impl":"native\u002dwin","pid":9', '{"impl":"native\u00',
     '{"actor":"main","host":"h","impl":"native-win","pi', '{"actor":"main","host":"h","im', '{"sid":"n","pid":42', '{ "actor":"main"', '{"actor":"main","pid":4',
-    '{"actor":"main","host":"h","pid":"4242",', '{"actor":"main","host":"h","pid":"42', '{"impl":"native-win2","pid":9', '{"impl":"native-win2","pid":999999999}',
+    '{"actor":"main","host":"h","pid":"4242",', '{"actor":"main","host":"h","pid":"42', '{"actor":"main","host":"h","pid":null,', '{"actor":"main","host":"h","pid":false,', '{"impl":"native-win2","pid":9', '{"impl":"native-win2","pid":999999999}',
 );
 my @TAKEN = (
     '{', '{"', '{"act', '{"actor":"main","host":"native-win-dev","pid":9', '{"actor":"native-win","ho', '{"actor":"main","host":"h",', '{"actor":"main","host":"h","p',

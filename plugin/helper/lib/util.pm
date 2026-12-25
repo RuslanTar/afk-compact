@@ -48,6 +48,17 @@ sub now {
 # Monotonic-ish elapsed milliseconds for budgets (never the test clock).
 sub clock_ms { return int((_hires() ? Time::HiRes::time() : time()) * 1000) }
 
+# elapsed_ms() -> milliseconds for the length of a wait, on a clock of its own (not the time of day
+# without Time::HiRes): there clock_ms counts whole seconds, and POSIX::times counts ticks of 10 ms.
+# $TICK_MS is what one reading may be off by.
+my $HZ;
+our $TICK_MS = 10;
+sub elapsed_ms {
+    return clock_ms() if _hires();
+    $HZ ||= POSIX::sysconf(POSIX::_SC_CLK_TCK()) || 100;
+    return int((POSIX::times())[0] * 1000 / $HZ);
+}
+
 # sleep_ms(ms) -> 1 when it slept to its end, 0 when a signal cut it short
 sub sleep_ms {
     my ($ms) = @_;
@@ -59,18 +70,16 @@ sub sleep_ms {
 # is up it ends without another look: a caller that wants one takes it. A step of the clock back
 # counts as no time, and the sleeps that ran to their end are added up too, so a clock set back does
 # not make the wait longer; a sleep that a signal cut short counts only by the clock. Without
-# Time::HiRes the clock counts whole seconds, and only a second tick past ms proves that ms have
-# passed: with sleeps that a busy system stretches, 300 ms can then take about 2 s (never less than
-# 300 ms).
+# Time::HiRes one tick is added (elapsed_ms), so the wait is never shorter than ms.
 sub poll {
     my ($ms, $step, $code) = @_;
-    my ($last, $passed, $slept) = (clock_ms(), 0, 0);
-    my $end = $ms + (_hires() ? 0 : 1000);
+    my ($last, $passed, $slept) = (elapsed_ms(), 0, 0);
+    my $end = $ms + (_hires() ? 0 : $TICK_MS);
     while ($slept < $ms && $passed < $end) {
         my $v = $code->();
         return $v if $v;
         $slept += $step if sleep_ms($step);
-        my $now = clock_ms();
+        my $now = elapsed_ms();
         $passed += $now - $last if $now > $last;
         $last = $now;
     }
@@ -609,9 +618,9 @@ sub which {
 # of the group still runs.
 sub run {
     my ($argv, %o) = @_;
-    my $timeout = $o{timeout_ms} // 5000;
+    my $timeout = ($o{timeout_ms} // 5000) + (_hires() ? 0 : $TICK_MS);    # never stopped before its limit
     my $max = $o{max_out} // 4 * 1024 * 1024;
-    my $t0 = clock_ms();
+    my $t0 = elapsed_ms();
     my ($out_r, $out_w, $in_r, $in_w);
     pipe($out_r, $out_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 };
     my $stdin = $o{stdin};
@@ -662,7 +671,7 @@ sub run {
     while (1) {
         if ($in_w && $off >= length $data) { close $in_w; undef $in_w }
         last unless $reading || $in_w;
-        my $left = $timeout - (clock_ms() - $t0);
+        my $left = $timeout - (elapsed_ms() - $t0);
         if ($left <= 0) { $timed_out = 1; last }
         my ($rin, $win) = ('', '');
         vec($rin, fileno($out_r), 1) = 1 if $reading;
@@ -689,7 +698,7 @@ sub run {
         return $ended;
     };
     # (the last look: a command that ended in the wait's last sleep ended in time)
-    $timed_out = 1 if !$timed_out && !$end->() && !poll($timeout - (clock_ms() - $t0), 2, $end) && !$end->();
+    $timed_out = 1 if !$timed_out && !$end->() && !poll($timeout - (elapsed_ms() - $t0), 2, $end) && !$end->();
     if ($timed_out) {
         kill 'TERM', -$pid;
         kill 'TERM', $pid unless $ended;
@@ -700,10 +709,10 @@ sub run {
             kill 'KILL', -$pid;
             if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
         }
-        return { exit => -1, out => $out, timed_out => 1, ms => clock_ms() - $t0, started => 1 };
+        return { exit => -1, out => $out, timed_out => 1, ms => elapsed_ms() - $t0, started => 1 };
     }
     my $exit = ($st & 127) ? 128 + ($st & 127) : ($st >> 8);
-    return { exit => $exit, out => $out, timed_out => 0, ms => clock_ms() - $t0, started => ($exit == 127 ? 0 : 1) };
+    return { exit => $exit, out => $out, timed_out => 0, ms => elapsed_ms() - $t0, started => ($exit == 127 ? 0 : 1) };
 }
 
 # ---------------------------------------------------------------- test trace

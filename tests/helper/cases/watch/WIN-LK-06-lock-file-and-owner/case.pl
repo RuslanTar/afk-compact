@@ -2,6 +2,7 @@
 #   gone: the lock's name is removed after the call opened it (a prune): the call opens the lock
 #     again, so the caller's code runs with our record under the name others look at.
 #   gone-no-wait: the same with wait_ms 0: there is no second try.
+#   gone-folder: its folder is removed too: made again.
 #   gone-late: it is removed after the last look, right before our record is written: the same, so
 #     that the next caller cannot run beside this one on a new file.
 #   swapped: another process holds the open file's flock while a new file takes its name: the wait
@@ -47,6 +48,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
               my $gone = sub { unlink $_[0] };
               $try->('gone', '', $gone);
               $try->('gone-no-wait', '', $gone, 0);
+              $try->('gone-folder', '', sub { unlink $_[0]; rmdir util::dirname($_[0]) or die "rmdir: $!" });
               {
                   my ($write, $n) = (\&lock::_write_record, 0);
                   local *lock::_write_record = sub { unlink "$dir/gone-late/a.lock" unless $n++; return $write->(@_) };
@@ -81,7 +83,8 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
               my $p = "$dir/state.lock";
               my $advice = sub { $put->($p, $_[0]); (my $s = lock::blocker($p) // 'none') =~ s/\Q$p\E/PATH/; return $s =~ s/\Q$h\E/HERE/r };
               $got{advice} = [ map { $advice->($_) } '{"host":"REMOTE","pid":4242,"impl":"native-win"}', '{"host":"REMOTE","pid":4242,"impl":"native-win","ts":"2',
-                               '{"pid":4242,"impl":"native-win","actor":"ma', '{"pid":"4242","impl":"native-win","actor":"ma', '{"impl":"native-win","pid":4242' ];
+                               '{"pid":4242,"impl":"native-win","actor":"ma', '{"pid":"4242","impl":"native-win","actor":"ma', '{"impl":"native-win","pid":4242',
+                               '{"pid":4242,"impl":"native-win","extra":{"a":[1,"}"]},"host":"REMOTE",' ];
               my $state = sub { $put->($p, $_[0]); return defined &lock::state ? lock::state($p) : 'none' };
               $got{state} = join ',', $state->($rec->("$h-b", $st)), $state->($rec->($h, $old)), $state->(''), $state->('{not json');
               {
@@ -101,6 +104,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
         my $g = sub { join(',', @{ $got{ $_[0] } }{qw(err ran held rows)}) };
         $E->is($g->('gone'), ',1,1,', 'a lock file removed after the open: opened again, our record under its name');
         $E->is($g->('gone-no-wait'), "lock-timeout\n,0,0,", 'the same with no wait: gives up at once');
+        $E->is($g->('gone-folder'), ',1,1,', 'its folder removed too: made again');
         $E->is($g->('gone-late'), ',1,1,', 'removed right before our record is written: our record under its name all the same');
         $E->is($g->('swapped'), ',1,1,', "a new file under the name while another holds the old one's flock: the new one is taken");
         my $far = 'the lock PATH was taken on a computer named REMOTE, by Windows pid 4242; this one is named HERE: if REMOTE is an old name of this'
@@ -108,7 +112,7 @@ my $put = sub { open(my $w, '>:raw', $_[0]) or die "$_[0]: $!"; print {$w} $_[1]
         my $near = 'the lock PATH is held by a native Windows helper, Windows pid 4242: if Task Manager shows no helper of this plugin under that pid,'
                  . ' delete that file';
         my $no_pid = 'the lock PATH was left by a native Windows helper and names no pid: close every session that uses this plugin, then delete that file';
-        my @want = ($far, $far, $near, $near, $no_pid);
+        my @want = ($far, $far, $near, $near, $no_pid, $far);
         $E->is($got{advice}[$_], $want[$_], "advice $_") for 0 .. $#want;
         $E->is($g->('always-gone'), "lock-timeout\n,0,0,", 'removed after each open: gives up');
         $E->is($g->('no-stat'), "lock-timeout\n,0,0,", 'a name that cannot be looked up: gives up');

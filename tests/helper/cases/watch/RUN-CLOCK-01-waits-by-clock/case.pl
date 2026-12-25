@@ -14,8 +14,10 @@
 #     limit; one that answers while it reads gets all of it.
 #   cut, back: poll with sleeps that a signal cuts to 5 ms each, and with a clock set back in each
 #     sleep; signal: sleep_ms says whether a signal cut it.
-#   coarse-<phase>-<ms>: without Time::HiRes, the clock counting whole seconds and starting at that
-#     part of one: never sooner than 300 ms, and no later than the sleep that passes 2 s.
+#   coarse-<phase>-<ms>: without Time::HiRes, the time of day counting whole seconds and starting at
+#     that part of one: KILL never sooner than 300 ms, and at most at the sleep that passes 310.
+#   coarse-end: the same clock, 50 ms before a full second: a command with 500 ms that closes its
+#     stdout after 90 ms and ends right after gives its exit code.
 #   claim-<ms>: resumeblock::claim on a nonce whose winner wrote no channel yet: 500 ms, the same
 #     way; claim-late: a channel written in the last sleep is still read.
 use File::Temp ();
@@ -45,6 +47,8 @@ my ($step, $hook, $coarse) = (0);
     no warnings 'once';
     *util::_hires = sub { return $coarse ? 0 : 1 };
     *util::clock_ms = sub { return $coarse ? 1000 * int($T / 1000) : $T };
+    *POSIX::times = sub { return int($T / 10) };
+    *POSIX::sysconf = sub { return 100 };
     *util::sleep_ms = sub { $hook->() if $hook; $T += $_[0] < $step ? $step : $_[0]; return 1 };
     *rc::sid_dir = sub { return $dir };
 }
@@ -62,9 +66,9 @@ for my $s (0, 100, 700) { $step = $s; $stop->("term-$s", $deaf) }
 # held(file) -> 1 while the process that took the file's flock runs
 my $held = sub { open(my $f, '+<', $_[0]) or die "$_[0]: $!"; return flock($f, 2 | 4) ? 0 : 1 };
 my $nap = sub { select(undef, undef, undef, $_[0]) };
-for my $c (['group', 300, 'exit 0 if -e $go;'], ['group-early', 0, '$SIG{TERM} = "DEFAULT";']) {
-    my ($name, $end);
-    ($name, $step, $end) = @$c;
+for my $c (['group', 300, '', 'exit 0 if -e $go;'], ['group-early', 0, '$SIG{TERM} = "DEFAULT";', '']) {
+    my ($name, $ready, $end);    # ready: before it says that it is up
+    ($name, $step, $ready, $end) = @$c;
     my ($go, $lead, $desc) = map { "$dir/$name.$_" } qw(go lead desc);
     # in the first sleep the command ends (it stays a zombie until the helper reaps it)
     $hook = sub {
@@ -74,14 +78,13 @@ for my $c (['group', 300, 'exit 0 if -e $go;'], ['group-early', 0, '$SIG{TERM} =
         $nap->(0.1);
         undef $hook;
     };
-    $stop->($name, "my (\$go, \$lead, \$desc) = ('$go', '$lead', '$desc');" . <<'KID' . "for (1 .. 1200) { $end select(undef, undef, undef, 0.05) }");
+    $stop->($name, "my (\$go, \$lead, \$desc) = ('$go', '$lead', '$desc');" . <<'KID' . "$ready syswrite(STDOUT, 'up'); for (1 .. 1200) { $end select(undef, undef, undef, 0.05) }");
 $SIG{TERM} = "IGNORE";
 sub mine { open(my $f, '>', $_[0]) or die; flock($f, 2) or die; return $f }
 my $p = fork();
 if (!$p) { my $f = mine($desc); open(my $u, '>', "$desc.up"); close $u; sleep 1 for 1 .. 60; exit 0 }
 my $f = mine($lead);
 select(undef, undef, undef, 0.02) until -e "$desc.up";
-syswrite(STDOUT, 'up');
 KID
     my $left = 1;
     for (1 .. 400) { $left = $held->($desc); last unless $left; $nap->(0.05) }
@@ -120,6 +123,23 @@ for my $c ([0, 0], [950, 0], [0, 1000], [950, 1000], [950, 100]) {
     $T = 1000 * int($T / 1000) + $c->[0];
     $stop->("coarse-$c->[0]-$c->[1]", $deaf);
 }
+{
+    ($step, $JUMP) = (0, 90);
+    $T = 1000 * int($T / 1000) + 950;
+    my ($go, $lead) = ("$dir/end.go", "$dir/end.lead");
+    $hook = sub {
+        open(my $w, '>', $go) or die "go: $!";
+        close $w;
+        for (1 .. 1200) { last unless $held->($lead); $nap->(0.05) }
+        $nap->(0.1);
+        undef $hook;
+    };
+    my $r = util::run([$^X, '-e', "open(my \$f, '>', '$lead') or die; flock(\$f, 2) or die; syswrite(STDOUT, 'up'); close STDOUT;"
+                                  . " for (1 .. 1200) { exit 3 if -e '$go'; select(undef, undef, undef, 0.05) }"], timeout_ms => 500);
+    print "coarse-end=$r->{timed_out},$r->{exit},$r->{out}\n";
+    undef $hook;
+    $JUMP = 100_000;
+}
 $coarse = 0;
 mkdir "$dir/resume-claimed" or die "mkdir: $!";
 my $claim = sub {
@@ -150,8 +170,8 @@ PERL
                     'group-early' => '1,up,300', 'group-early-descendant' => 'ended', clean => '1,up,no KILL',
                     closed => '1,-1,0,stopped', 'closed-3' => '0,3,0,stopped', stdin => '1,-1,2,stopped', 'stdin-cat' => '0,0,1048576,own end',
                     cut => '60,300', back => '15,-15000', signal => '0,1',
-                    'coarse-0-0' => '1,up,300', 'coarse-950-0' => '1,up,300', 'coarse-0-1000' => '1,up,2000', 'coarse-950-1000' => '1,up,2000',
-                    'coarse-950-100' => '1,up,1100',
+                    'coarse-0-0' => '1,up,300', 'coarse-950-0' => '1,up,300', 'coarse-0-1000' => '1,up,1000', 'coarse-950-1000' => '1,up,1000',
+                    'coarse-950-100' => '1,up,400', 'coarse-end' => '0,3,up',
                     'claim-0' => 'TAKEN,unknown,500', 'claim-100' => 'TAKEN,unknown,500', 'claim-700' => 'TAKEN,unknown,700', 'claim-late' => 'TAKEN,sessionstart,700');
         $E->is($got{$_}, $want{$_}, $_) for sort keys %want;
     },

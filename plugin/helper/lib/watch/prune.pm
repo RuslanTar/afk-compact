@@ -41,15 +41,16 @@ sub _walk {
     return (1, $newest, \@files, \@dirs, $bytes);
 }
 
-# _hold(cut, lock files) -> their open handles, each with its flock, or undef when one is held (by
-# flock, or by its record: lib/lock.pm) or was written since the cut. A caller of lock::with that
+# _hold(cut, lock files) -> their open handles, each with its flock, or undef when one flock cannot be
+# had (another holds it, or there is none on this file system), its name leads to another file by
+# then, its record holds it (lib/lock.pm) or it was written since the cut. A caller of lock::with that
 # waits for one then finds its name gone, and starts again on a new file.
 sub _hold {
     my ($cut, @locks) = @_;
     my @h;
     for my $f (@locks) {
         open(my $fh, '+<', $f) or return undef;
-        return undef if !flock($fh, LOCK_EX | LOCK_NB) && ($!{EWOULDBLOCK} || $!{EAGAIN});
+        return undef unless flock($fh, LOCK_EX | LOCK_NB) && lock::_named($fh, $f);
         return undef if (stat $fh)[9] >= $cut || lock::state($f) eq 'held';
         push @h, $fh;
     }

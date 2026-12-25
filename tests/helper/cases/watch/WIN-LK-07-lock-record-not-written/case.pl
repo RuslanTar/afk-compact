@@ -67,7 +67,7 @@ my $ended = 'aaaaaaaa-1111-4111-8111-111111111111';
         my $line = 'reconciled late=0 unresolved=0 precompute_not_reused=0 order_anomaly=0 undelivered=0';
         my $err = 'error: lock write PATH: ' . do { local $! = 28; "$!" };
         $E->is($got{own}, "70:$err\n", 'own: an error, no counts');
-        $E->ok($got{ended} =~ /\A70:/ && index($got{ended}, "$line; orphans finished=0 kept=0 left=0\n") > 0 && index($got{ended}, "$err\n") > 0,
+        $E->ok($got{ended} =~ /\A70:/ && index($got{ended}, "$line; orphans finished=0 kept=0 left=0\n$err\n") > 0,
                "ended: this session's line, then the error: $got{ended}");
         $E->is($got{'ended-stash'}, 1, 'ended: its stash stays');
         $E->ok($got{none} =~ /\A0:\Q$line\E; orphans finished=1 /, "none: $got{none}");
