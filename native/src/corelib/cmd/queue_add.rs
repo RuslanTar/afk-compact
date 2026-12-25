@@ -472,9 +472,9 @@ fn stdin_draft() -> Vec<u8> {
     }
 }
 
-/// The secret rules over every text: the first HARD rule that hit (nothing may be sent), else None
-/// with every WARN hit replaced. A rule that gave no answer is a hit of its class.
-fn clean(rc: &mut RunCtx, d: &mut Draft) -> Result<Option<String>, Stop> {
+/// The secret rules over every text: the id of the first HARD rule that hit (nothing may be sent),
+/// else None with every WARN hit replaced. A rule that gave no answer is a hit of its class.
+fn clean(rc: &mut RunCtx, d: &mut Draft) -> Result<Option<Val>, Stop> {
     let mut hard = None;
     for t in d.texts() {
         let hits = rc.scan(&text(t))?;
