@@ -443,10 +443,15 @@ fn random_patterns(q: &mut Seq, n: usize) -> Vec<PStr> {
 }
 
 fn random_texts(q: &mut Seq) -> Vec<PStr> {
+    // short ones: Perl's time over loops in loops grows with a power of the length
     let mut words: Vec<String> = [
-        "stra\u{df}e STRASSE Stra\u{1e9e}e",
-        "o\u{fb03}ce o\u{fb01}ce \u{fb02}at \u{fb00} \u{fb05} \u{fb06}",
-        "\u{17f}\u{17f} \u{17f}t \u{212a}a k \u{130}i \u{149}",
+        "stra\u{df}e x\u{df}",
+        "STRASSE",
+        "Stra\u{1e9e}e",
+        "o\u{fb03}ce o\u{fb01}ce",
+        "\u{fb02}at \u{fb00} \u{fb05}\u{fb06}",
+        "\u{17f}\u{17f} \u{17f}t \u{212a}a",
+        "k \u{130}i \u{149}x\u{1e97}",
         "sst\nfi\n",
         "a-b_1 s=t/x#",
         "\n\ns\n",
