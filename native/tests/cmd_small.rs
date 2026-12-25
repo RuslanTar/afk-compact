@@ -90,7 +90,8 @@ struct Case {
     options: Vec<(&'static str, String)>,
     /// `<exit> <the start of stdout, or of stderr when stdout is empty>`.
     want: String,
-    /// The Perl helper warns about a damaged file on stderr, which the native one does not.
+    /// Perl warns on stderr that a text is no number (`numeric_warning`), which the native helper
+    /// does not: at least one such line must come, and no other difference is taken.
     warns: bool,
     /// The native helper hands the call to Perl. Any other case sets STORE_HELPER=perl on the native
     /// side, which refuses a hand-over: Perl never answers for it unseen.
@@ -323,24 +324,48 @@ struct Seen {
     left: Vec<String>,
 }
 
+/// Perl's `Argument "2\x{664}" isn't numeric in multiplication (*) at <a file of the helper> line
+/// 123.`, whole.
+fn numeric_warning(line: &[u8]) -> bool {
+    let l = String::from_utf8_lossy(line);
+    let at = |l: &str| {
+        let (_, at) = l
+            .strip_prefix("Argument \"")?
+            .split_once("\" isn't numeric in ")?;
+        let (file, n) = at.strip_suffix(".\n")?.rsplit_once(" line ")?;
+        let digits = !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit());
+        (digits && file.ends_with(".pm") && file.contains("/helper/")).then_some(())
+    };
+    at(&l).is_some()
+}
+
 fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
     lay(stage, dir, c);
     let o = command(stage, dir, c, side).output().unwrap();
     Seen {
         code: o.status.code(),
         out: o.stdout,
-        err: if c.warns { Vec::new() } else { o.stderr },
+        err: o.stderr,
         left: left(dir, c.env.iter().any(|(k, _)| *k == "STORE_TEST_MODE")),
     }
 }
 
 /// What differs between the two sides of a case, or what is not the answer it names.
 fn differs(stage: &Stage, dir: &Path, c: &Case) -> Option<String> {
-    let perl = run(stage, dir, c, Side::Perl);
+    let mut perl = run(stage, dir, c, Side::Perl);
     let native = run(stage, dir, c, Side::Native);
     let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
     let args: Vec<String> = c.args.iter().map(|a| text(a)).collect();
     let mut why = Vec::new();
+    if c.warns {
+        let all = perl.err.split_inclusive(|&b| b == b'\n');
+        let kept = all.filter(|l| !numeric_warning(l)).collect::<Vec<_>>();
+        let kept = kept.concat();
+        if kept == perl.err {
+            why.push("the case names a warning of Perl's, which gives none".to_string());
+        }
+        perl.err = kept;
+    }
     for (what, n, p) in [
         (
             "exit",
@@ -462,17 +487,24 @@ fn sent(sid: &str, ago: i64, more: &str) -> String {
     )
 }
 
-/// `ident` whose session has a record of this process with that start time.
-fn recorded(lstart: &str) -> Case {
+/// `ident` whose session has a record, under the log folder `watch`, of this process with that
+/// start time. The answer must be the recorded one: a record that is not found, or not taken, gives
+/// the time the system names.
+fn recorded(watch: &str, lstart: &str) -> Case {
     let me = std::process::id();
-    call("0 {\"pid\":", "ident")
+    let want = format!("0 {{\"pid\":{me},\"pid_lstart\":{lstart},");
+    let c = call(&want, "ident")
         .env("STORE_TEST_CLAUDE_PID", "")
         .env("CLAUDE_PID", me.to_string())
         .env("STORE_TEST_PPID", me.to_string())
         .file(
-            format!("{WATCH}/{SID}/classic-alive.json"),
+            format!("{watch}/{SID}/classic-alive.json"),
             format!("{{\"pid\":{me},\"pid_lstart\":{lstart}}}"),
-        )
+        );
+    if watch == WATCH {
+        return c;
+    }
+    c.arg("--log-dir").arg(format!("@D/{watch}"))
 }
 
 #[test]
@@ -502,11 +534,11 @@ fn ident_matches_perl() {
         ident().env("CLAUDE_CODE_EXECPATH", "/x/claude"),
         // a recorded start time keeps its kind: a number, bytes, characters (then the whole line is
         // characters, the watch folder's bytes among them)
-        recorded("17").arg("--log-dir").arg("@D/caf\u{e9}"),
-        recorded("\"17\""),
-        recorded("\"Mi M\u{e4}r 4 11:12:13 2026\"")
-            .arg("--log-dir")
-            .arg("@D/caf\u{e9}"),
+        recorded(WATCH, "17"),
+        recorded("caf\u{e9}", "17"),
+        recorded(WATCH, "\"17\""),
+        recorded(WATCH, "\"Mi M\u{e4}r 4 11:12:13 2026\""),
+        recorded("caf\u{e9}", "\"Mi M\u{e4}r 4 11:12:13 2026\""),
         call("0 {\"pid\":7,\"pid_lstart\":\"\",", "ident").env("STORE_TEST_CLAUDE_PID", "7:"),
         // the watch folder: given, refused, not ASCII
         ident().arg("--log-dir").arg("@D/l"),
@@ -1724,12 +1756,12 @@ fn a_copys_date_in_other_digits_counts_as_in_perl() {
         ),
     ] {
         for (other, newest) in [(before, 1), (after, 2)] {
-            cases.push(
-                prev(&format!("0 @D/{c}/{}\n", name(newest)))
-                    .file(format!("{c}/{}", name(1)), front(&format!("date: {date}")))
-                    .file(format!("{c}/{}", name(2)), front(&format!("date: {other}")))
-                    .warns(),
-            );
+            let c = prev(&format!("0 @D/{c}/{}\n", name(newest)))
+                .file(format!("{c}/{}", name(1)), front(&format!("date: {date}")))
+                .file(format!("{c}/{}", name(2)), front(&format!("date: {other}")));
+            // a text that is no date is refused before Perl makes a number of it
+            let no_date = before.starts_with("1969");
+            cases.push(if no_date { c } else { c.warns() });
         }
     }
     same(&stage, &cases);
@@ -1750,6 +1782,21 @@ fn a_difference_is_seen() {
     let why = differs(&stage, &dir, &claimed("0 TAKEN")).unwrap();
     assert!(why.contains("the case wants"), "{why}");
     assert_eq!(differs(&stage, &dir, &claimed("0 CLAIMED\n")), None);
+    // a warning that is named and does not come; the one kind of line that is left out
+    let why = differs(&stage, &dir, &claimed("0 CLAIMED\n").warns()).unwrap();
+    assert!(why.contains("a warning of Perl's"), "{why}");
+    let warning =
+        "Argument \"2\\x{664}\" isn't numeric in addition (+) at /x/helper/lib/util.pm line 12.\n";
+    assert!(numeric_warning(warning.as_bytes()));
+    for other in [
+        &warning[1..],
+        warning.trim_end(),
+        warning.replace(".pm", ".rs").as_str(),
+        warning.replace("isn't numeric", "isn't here").as_str(),
+        "Use of uninitialized value in addition (+) at /x/helper/lib/util.pm line 12.\n",
+    ] {
+        assert!(!numeric_warning(other.as_bytes()), "{other}");
+    }
 }
 
 /// The comparison sees a call that Perl would answer for the native helper.

@@ -649,37 +649,67 @@ fn group_left(pgid: i32) -> bool {
 }
 
 /// The helper ended by TERM while `claude` runs takes the whole group of that child with it. The
-/// stub starts a process of its own, writes both ids and only then sends the TERM, so the ids say
-/// that both had started; the group is looked for itself, not through what the helper waits on.
+/// stub starts a process of its own, writes both ids and sends the TERM once the test has seen both
+/// (`seen`; after 30 s it goes out all the same, so the run ends): each in the group the stub leads,
+/// and each held by more than its number. Whether one is left is asked of the two themselves, and of
+/// the group, not through what the helper waits on.
 #[test]
 fn a_signal_while_a_child_runs_takes_its_group_along() {
     let w = World::new("term");
     let does = r#"echo 1.1.1; [ "$2" != validate ] || {
-sleep 60 & echo $$ $! > "$STUB_LOG.ids.new"; mv "$STUB_LOG.ids.new" "$STUB_LOG.ids"
+perl -e 'sleep 60' "$0" & echo $$ $! > "$STUB_LOG.ids.new"; mv "$STUB_LOG.ids.new" "$STUB_LOG.ids"
+n=0; while [ ! -e "$STUB_LOG.seen" ] && [ $n -lt 600 ]; do sleep 0.05; n=$((n + 1)); done
 kill -TERM $PPID; wait; }"#;
     w.exec("bin/cc", stub(does).as_bytes());
     let base = w.whole("bin/cc");
-    let ids = w.0.join("log.ids");
+    // both command lines hold the stub's path
+    let word = String::from_utf8(w.at("bin/cc")).unwrap();
+    let (ids, seen) = (w.0.join("log.ids"), w.0.join("log.seen"));
+    let look = || {
+        common::wait_until(30, || ids.exists());
+        let said = std::fs::read_to_string(&ids).unwrap_or_default();
+        let found: Vec<Option<common::Known>> = said
+            .split_whitespace()
+            .map(|p| common::Known::find(p.parse().unwrap(), &word))
+            .collect();
+        std::fs::write(&seen, b"").unwrap();
+        (said, found, std::time::Instant::now())
+    };
     let side = |native: bool| {
-        let t0 = std::time::Instant::now();
-        let a = w.run(native, &words(&base), &[], &|| {});
-        let took = t0.elapsed();
-        let said = std::fs::read_to_string(&ids).expect("the child never started");
-        std::fs::remove_file(&ids).unwrap();
-        let pids: Vec<i32> = said.split(' ').map(|p| p.trim().parse().unwrap()).collect();
-        // the child leads its group (proc::run, util::run: its own process group)
-        let t0 = std::time::Instant::now();
-        while group_left(pids[0]) && t0.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(20));
+        let (a, end, (said, found, sent)) = std::thread::scope(|s| {
+            let look = s.spawn(look);
+            let a = w.run(native, &words(&base), &[], &|| {});
+            let end = std::time::Instant::now();
+            (a, end, look.join().unwrap())
+        });
+        for f in [&ids, &seen] {
+            let _ = std::fs::remove_file(f);
         }
-        let left = group_left(pids[0]);
-        for pid in &pids {
-            if common::runs(*pid, "sleep 60") || common::runs(*pid, "bin/cc") {
-                // SAFETY: KILL to a process this test's stub started (its command line says so).
-                unsafe { libc::kill(*pid as libc::pid_t, libc::SIGKILL) };
-            }
-        }
-        assert!(!left, "native {native}: {pids:?} outlived the helper");
+        let (Some(Some(leader)), Some(Some(sleeper)), 2) =
+            (found.first(), found.get(1), found.len())
+        else {
+            panic!("native {native}: not both seen running: {said:?}");
+        };
+        let group = leader.pid;
+        assert_eq!(
+            (leader.pgid, sleeper.pgid),
+            (group, group),
+            "native {native}: the child does not lead its group"
+        );
+        let left: Vec<i32> = [leader, sleeper]
+            .iter()
+            .filter(|k| !k.ends_within(10))
+            .map(|k| k.pid)
+            .collect();
+        assert!(
+            left.is_empty(),
+            "native {native}: {left:?} of {said:?} outlived the helper"
+        );
+        assert!(
+            common::wait_until(10, || !group_left(group)),
+            "native {native}: the group {group} is left"
+        );
+        let took = end.saturating_duration_since(sent);
         assert!(took < Duration::from_secs(25), "native {native}: {took:?}");
         a
     };
@@ -695,34 +725,30 @@ kill -TERM $PPID; wait; }"#;
     assert!(!t.contains("smoke_"), "{t}");
 }
 
-/// What the test above looks at does see a child that outlives its parent: the same group, whose
-/// parent ends without a signal to it.
+/// What the test above looks at does see a process that outlives the child: the same two, of which
+/// the leader alone is ended.
 #[test]
 fn a_group_that_is_left_is_seen() {
     let dir = common::fresh_dir("smoke-left");
     let ids = dir.join("ids");
-    let child = "sleep 60 & echo $$ > \"$1.new\"; mv \"$1.new\" \"$1\"; wait";
-    let st = Command::new("perl")
-        .arg("-e")
-        .arg("my $p = fork; if (!$p) { setpgrp(0, 0); exec '/bin/sh', '-c', @ARGV } select undef, undef, undef, 0.05 until -e $ARGV[2]")
-        .args([child, "left"])
-        .arg(&ids)
-        .stdout(Stdio::null())
-        .status()
-        .unwrap();
-    assert!(st.success());
+    let child = r#"perl -e 'sleep 60' "$1" & echo $! > "$1.new"; mv "$1.new" "$1"; wait"#;
+    let mut led = common::Led::start(
+        Command::new("/bin/sh")
+            .args(["-c", child, "left"])
+            .arg(&ids)
+            .stdout(Stdio::null()),
+    );
+    assert!(common::wait_until(30, || ids.exists()), "no {ids:?}");
     let said = std::fs::read_to_string(&ids).unwrap();
-    let pgid: i32 = said.trim().parse().unwrap();
-    let seen = group_left(pgid);
-    if common::runs(pgid, "sleep 60") {
-        // SAFETY: KILL to the group of the shell this test started (its command line says so).
-        unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
-    }
-    let t0 = std::time::Instant::now();
-    while group_left(pgid) && t0.elapsed() < Duration::from_secs(10) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(seen && !group_left(pgid), "{pgid}: seen {seen}");
+    let sleeper = common::Known::find(said.trim().parse().unwrap(), ids.to_str().unwrap());
+    let sleeper = sleeper.expect("the sleeper does not run");
+    let group = led.id();
+    assert_eq!(sleeper.pgid, group);
+    led.end_leader();
+    let seen = (sleeper.runs(), group_left(group));
+    sleeper.end();
+    let gone = sleeper.ends_within(10) && common::wait_until(10, || !group_left(group));
+    assert!(seen == (true, true) && gone, "seen {seen:?}, gone {gone}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

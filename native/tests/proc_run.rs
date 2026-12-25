@@ -4,7 +4,7 @@
 //! the PATH search (the child's PATH after `env`), exits 126 and 127 and their `started`, a
 //! death by signal, -1 on a timeout (and KILL 300 ms after an ignored TERM), the output cap,
 //! stdin (also to a child that never reads it), env set and unset, util::which. Then TERM, INT
-//! and HUP to a `store __test proc_run` (and to the Perl driver) waiting on `sleep 30` exit
+//! and HUP to a `store __test proc_run` (and to the Perl driver) waiting on a sleeper exit
 //! 143 with the sleeper's process group gone, while it reads the child's stdout and in the
 //! final wait after the child closed it; INT ignored at the start of the process too. After a
 //! finished line the signals are the process's own again: TERM kills it, an INT ignored at
@@ -1086,28 +1086,23 @@ fn a_leftover_grandchild_outlives_a_normal_run() {
     // util::run's clean-up is only for a run that is cut short: after a normal end the
     // helper's exit does not signal the child's (now empty of its leader) group, so a
     // grandchild that left the pipe lives on (Perl has no clean-up list at all).
+    let t = Tmp::new("grandchild");
+    // the folder's path in the grandchild's command line: no other process has it
+    let word = t.path("");
+    let script = format!("perl -e 'sleep 30' {word} >/dev/null 2>&1 & echo $!");
+    let input = long(&format!(r#"{{"argv":["sh","-c",{}]}}"#, q(&script)));
     let (n, p) = both(|side| {
-        let lines = vec![line(
-            "gc",
-            &long(r#"{"argv":["sh","-c","sleep 30 >/dev/null 2>&1 & echo $!"]}"#),
-        )];
-        let a = answers(side, &lines, PATH, &[]);
+        let a = answers(side, &[line("gc", &input)], PATH, &[]);
         let start = a[0].find(r#""out":""#).unwrap() + 7;
         let end = a[0][start..].find('\\').unwrap() + start;
-        a[0][start..end].parse::<i32>().unwrap()
+        common::Known::find(a[0][start..end].parse().unwrap(), &word)
     });
     std::thread::sleep(Duration::from_millis(300));
-    let (na, pa) = (alive(n), alive(p));
-    for pid in [n, p] {
-        if common::runs(pid, "sleep 30") {
-            // SAFETY: KILL to the grandchild this test started (its pid from its own echo).
-            unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
-        }
-    }
-    assert!(pa, "Perl: the grandchild {p} was stopped");
+    let runs = |k: &Option<common::Known>| k.as_ref().is_some_and(|k| k.runs());
+    assert!(runs(&p), "Perl: the grandchild was stopped");
     assert!(
-        na,
-        "native: the grandchild {n} was stopped at the helper's exit"
+        runs(&n),
+        "native: the grandchild was stopped at the helper's exit"
     );
 }
 
@@ -1178,7 +1173,7 @@ fn sigchld_ignored_at_start_changes_nothing() {
     }
 }
 
-/// `store __test proc_run` (or the Perl driver) waiting on `sleep 30` in its own group: the
+/// `store __test proc_run` (or the Perl driver) waiting on a 30 s sleeper in its own group: the
 /// signal gives exit 143 and no process of the group is left. `closed`: the child closes its
 /// stdout first, so the signal lands in util::run's final wait (after the read loop's EOF)
 /// rather than in the read.
@@ -1186,7 +1181,7 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     let t = Tmp::new(&format!("sig-{side:?}-{sig}-{ignore_int}-{closed}"));
     let pidf = t.path("pid");
     let close = if closed { "exec >&-; " } else { "" };
-    let script = format!("echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec sleep 30");
+    let script = format!("echo $$ > {pidf}.tmp; mv {pidf}.tmp {pidf}; {close}exec perl -e 'sleep 30' {pidf}");
     let input = line(
         "wait",
         &format!(
@@ -1214,12 +1209,23 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(child_pid.len(), 1, "{side:?}: no child pid in 30 s");
-    let pgid = child_pid[0];
-    assert!(
-        group_alive(pgid),
-        "{side:?}: the child's group (pid = pgid)"
-    );
+    // held by its number, its start time and the pid file's path in its command line; ended with
+    // this function, whichever way that goes
+    let sleeper = match child_pid[..] {
+        [pid] => common::Known::find(pid, &pidf),
+        _ => None,
+    };
+    let Some(sleeper) = sleeper else {
+        let _ = ch.kill();
+        let _ = ch.wait();
+        panic!("{side:?}: no child seen running in 30 s: {child_pid:?}");
+    };
+    let pgid = sleeper.pid;
+    if sleeper.pgid != pgid {
+        let _ = ch.kill();
+        let _ = ch.wait();
+        panic!("{side:?}: the child {pgid} is in the group {}", sleeper.pgid);
+    }
     if closed {
         // Time for the child's `exec >&-` and the helper's EOF. Signalled earlier, the case
         // is the read one above; the answer is the same either way.
@@ -1234,11 +1240,6 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     }
     if ch.try_wait().unwrap().is_none() {
         let _ = ch.kill();
-        if common::runs(pgid, "sleep 30") {
-            // SAFETY: the group's leader is still the sleeper this test's process started; KILL
-            // ends what is left of its group.
-            unsafe { libc::kill(-(pgid as libc::pid_t), libc::SIGKILL) };
-        }
     }
     drop(i);
     let o = ch.wait_with_output().unwrap();
@@ -1250,7 +1251,7 @@ fn signal_while_waiting(side: Side, sig: libc::c_int, ignore_int: bool, closed: 
     );
     assert_eq!(String::from_utf8_lossy(&o.stderr), "", "{side:?}");
     assert!(
-        wait_gone(|| group_alive(pgid), 10000),
+        sleeper.ends_within(10) && wait_gone(|| group_alive(pgid), 10000),
         "{side:?} signal {sig}: the group {pgid} is still there 10 s later"
     );
 }

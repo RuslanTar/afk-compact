@@ -240,6 +240,9 @@ libc	src/plat/unix.rs	_exit	the exit routine's last resort (a clean-up that pani
 ## tests/common/mod.rs (shared by the test files)
 
 ## tests/guard.rs
+libc	tests/common/mod.rs	kill	KILL to a process a test started and still knows for its own (Known, Led)
+libc	tests/common/mod.rs	pid_t	the same calls
+libc	tests/common/mod.rs	SIGKILL	the same calls
 libc	tests/guard.rs	signal	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/guard.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/guard.rs	SIGTERM	TERM, INT and HUP back at their defaults in the child (pre_exec)
@@ -268,7 +271,6 @@ libc	tests/proc_run.rs	SIGHUP	HUP to the store process under test
 libc	tests/proc_run.rs	SIG_IGN	INT ignored at the start of the store process (pre_exec)
 libc	tests/proc_run.rs	SIG_DFL	TERM, INT and HUP back at their defaults in the child (pre_exec)
 libc	tests/proc_run.rs	signal	signal dispositions in the child (pre_exec)
-libc	tests/proc_run.rs	SIGKILL	a store process that outlives the signal: KILL to it and the child's group, so the test ends
 libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_exec)
 
 ## tests/cmd_queue.rs (R1: queue-add, notice)
@@ -278,9 +280,8 @@ libc	tests/proc_run.rs	SIGCHLD	SIGCHLD ignored at the start of both sides (pre_e
 ## tests/cmd_small.rs (R1: slice A's small commands)
 
 ## tests/cmd_smoke.rs (R1: src/corelib/cmd/smoke.rs)
-libc	tests/cmd_smoke.rs	kill	whether a process group is left (kill 0); KILL to a stub the helper left behind
+libc	tests/cmd_smoke.rs	kill	whether a process group is left (kill 0)
 libc	tests/cmd_smoke.rs	pid_t	the same calls
-libc	tests/cmd_smoke.rs	SIGKILL	KILL to a stub the helper left behind
 
 ## tests/rx.rs (step 8: rx and secrets)
 

@@ -33,7 +33,8 @@
 //!   sleep=SECS     sleep (a decimal number of seconds)
 //!   child=SECS[;ACTION...]
 //!                  run this binary again through proc::run (util::run's runner: a process
-//!                  group of its own, a Job Object on Windows) as `store status` with
+//!                  group of its own, a Job Object on Windows) as `store status SECS;ACTION...`
+//!                  (so its command line says whose it is) with
 //!                  STORE_TEST_NATIVE_DO=ACTION,...,sleep=SECS,exit=0 (the `;`-separated
 //!                  actions first), and wait for it: TERM, INT or HUP (a console event on
 //!                  Windows) then stops the group and exits 143
@@ -329,7 +330,8 @@ fn child(arg: &str) {
         ],
         ..Default::default()
     };
-    let r = crate::proc::run::run(&[me.into_os_string(), "status".into()], &o);
+    let argv = [me.into_os_string(), "status".into(), arg.into()];
+    let r = crate::proc::run::run(&argv, &o);
     if !r.started {
         panic!("STORE_TEST_NATIVE_DO: child={arg}: cannot start this binary again");
     }
