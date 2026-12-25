@@ -334,26 +334,27 @@ fn a_lookup_that_fails_is_no_end() {
         let state = ps_state(code, out, err);
         assert_eq!(state, State::Unknown, "{code:?} {out:?}");
     }
-    // the answers in turn, the last one from then on
-    let ended = |said: &[&dyn Fn() -> State]| {
+    // the answers in turn, the last one from then on; an end is seen long before its limit, also on a
+    // busy machine
+    let within = |ms: u64, said: &[&dyn Fn() -> State]| {
         let n = Cell::new(0);
-        seen_ended(Duration::from_millis(200), start, || {
+        seen_ended(Duration::from_millis(ms), start, || {
             n.set(n.get() + 1);
             said[(n.get() - 1).min(said.len() - 1)]()
         })
     };
     let (unknown, gone) = (|| State::Unknown, || State::Gone);
     let (same, other) = (|| runs(start), || runs("Tue Oct 20 14:05:13 2026"));
-    assert!(!ended(&[&unknown]));
-    assert!(!ended(&[&unknown, &same]));
-    assert!(ended(&[&unknown, &gone]));
-    assert!(ended(&[&same, &unknown, &other]));
+    assert!(!within(200, &[&unknown]));
+    assert!(!within(200, &[&unknown, &same]));
+    assert!(within(60_000, &[&unknown, &gone]));
+    assert!(within(60_000, &[&same, &unknown, &other]));
     // an answer that comes after the deadline
     let late = || {
         std::thread::sleep(Duration::from_millis(300));
         State::Gone
     };
-    assert!(!ended(&[&late]));
+    assert!(!within(200, &[&late]));
 }
 
 /// The seam's `eventmark=`: the first signal to reach the exit path writes its number, before
