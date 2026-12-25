@@ -15,9 +15,8 @@ use crate::corelib::{bucket, nonce, queue, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use crate::proc::run;
-use crate::{sha, timefmt};
+use crate::{secrets, sha, timefmt};
 use std::ffi::OsString;
-use std::io::Read;
 
 pub const RUN: Option<crate::Run> = Some(run_cmd);
 
@@ -393,7 +392,7 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
     };
     let raw = match opt.value("file") {
         Some(f) => fs::read_file(f, Some(queue::ADD_MAX + 1)),
-        None => Some(stdin_draft()),
+        None => Some(super::read_stdin(queue::ADD_MAX + 1)),
     };
     let Some(raw) = raw.filter(|r| r.len() <= queue::ADD_MAX) else {
         return Ok(End::naming("invalid", "draft-size"));
@@ -403,7 +402,10 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
         Err(rule) => return Ok(End::naming("invalid", rule)),
     };
     if let Some(rule) = clean(rc, &mut d)? {
-        return Ok(End::naming("secret", &rule));
+        return Ok(End {
+            what: Some(secrets::name_of(&rule)),
+            ..End::of("secret")
+        });
     }
     // the caps hold for the draft the program receives
     if let Err(rule) = d.caps() {
@@ -459,24 +461,14 @@ fn add(rc: &mut RunCtx, opt: &args::Parsed) -> Result<End, Stop> {
     })
 }
 
-/// The draft on stdin, one byte past the cap at most; empty when it cannot be read.
-fn stdin_draft() -> Vec<u8> {
-    let mut raw = Vec::new();
-    let max = queue::ADD_MAX as u64 + 1;
-    match std::io::stdin().lock().take(max).read_to_end(&mut raw) {
-        Ok(_) => raw,
-        Err(_) => Vec::new(),
-    }
-}
-
-/// The secret rules over every text: the first HARD rule that hit (nothing may be sent), else None
-/// with every WARN hit replaced. A rule that gave no answer is a hit of its class.
-fn clean(rc: &mut RunCtx, d: &mut Draft) -> Result<Option<String>, Stop> {
+/// The secret rules over every text: the id of the first HARD rule that hit (nothing may be sent),
+/// else None with every WARN hit replaced. A rule that gave no answer is a hit of its class.
+fn clean(rc: &mut RunCtx, d: &mut Draft) -> Result<Option<Val>, Stop> {
     let mut hard = None;
     for t in d.texts() {
         let hits = rc.scan(&text(t))?;
         let first = hits.into_iter().find(|h| h.class == "HARD");
-        hard = hard.or(first.map(|h| h.rule));
+        hard = hard.or(first.map(|h| h.id));
     }
     if hard.is_some() {
         return Ok(hard);

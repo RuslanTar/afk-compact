@@ -353,6 +353,10 @@ For the commands built on these functions:
   A rule that can match nothing at the text's end (`a*`, `$`, `\b` after a word) is such a rule:
   Perl's loop over the matches never leaves that place, so Perl stops it at its limit on every such
   text. The answer, its row and its marker are copied (`userre::Fail::Endless`), the wait is not.
+- **A damaged spec's secret rules** (`secrets::rules_from_spec`): a rule holds whatever its `id` is, and
+  the id is written as it came. Two differences from Perl: a HARD rule with no `id` (or null) holds too,
+  named `no-id`, where Perl leaves it out and lets the text pass; where an id that is a list or an object
+  is printed as text it is `ARRAY(0x0)` or `HASH(0x0)`, where Perl prints an address.
 - **The consent folder** is the account's home by the user database, never HOME
   (`plat::fs::account_home`, getpwuid_r). The Linux builds are musl, which reads /etc/passwd and nscd
   but not the other name services a glibc perl asks (LDAP, sssd without nscd): there the native
@@ -460,9 +464,18 @@ stdout, stderr, the exit code and every file left with its mode; also Perl and n
 same time in one file. The suite cases that call the two run there too, these natively and every
 other call in Perl.
 
-Accepted differences: Perl's own warnings (`isn't numeric`, `uninitialized`) on damaged files are not on
-stderr; on Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its
-output path is never confirmed and such a job asks before a relaunch.
+Accepted differences:
+
+- Perl's own warnings are not on stderr: `isn't numeric` and `uninitialized` on damaged files and rows, and
+  `Deep recursion on subroutine "jsonc::_value"` on a valid row or file nested past 100 levels. The tests
+  name each warning they leave out (`World::warns`); any other line of stderr is compared.
+- A number text with a second sign or a blank after its sign (`--5`, `+ 5`) reads as 0, where Perl's C
+  library may read 5. A live record with such a pid is refused.
+- On Windows a job has no layout candidate (Perl under MSYS names a `/tmp` folder there), so its output
+  path is never confirmed and such a job asks before a relaunch.
+- A year below 1000 is written as a Perl on macOS (`0999`) or on a glibc Linux (`999`) writes it, by the
+  system this helper is built for; a Perl on another C library may differ. 29 February of year 0 is
+  1 March in Perl (its strftime's own calendar), and stays 29 February here.
 
 ## Decisions taken in the skeleton (R0b step 1)
 

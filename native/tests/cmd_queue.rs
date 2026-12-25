@@ -10,7 +10,9 @@ use std::io::Write;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 const STORE: &str = env!("CARGO_BIN_EXE_store");
 const SID: &str = "0b5e7a10-1111-4222-8333-444455556666";
@@ -82,10 +84,16 @@ impl Drop for Bench {
 
 type Before = Box<dyn Fn(&Path)>;
 
+/// Reads fail once the pipe is empty, for the program that takes this one's place.
+const TORN: &str = "use Fcntl; my $r = ''; vec($r, 0, 1) = 1; select $r, undef, undef, undef; \
+                    fcntl(STDIN, F_SETFL, O_NONBLOCK) or die; exec @ARGV or die";
+
 /// One call, and what is done to the folder before it.
 struct Call {
     args: Vec<Vec<u8>>,
     stdin: Vec<u8>,
+    /// After the bytes of `stdin` comes a read error (EAGAIN), not the end.
+    torn: bool,
     env: Vec<(&'static str, OsString)>,
     before: Option<Before>,
 }
@@ -94,6 +102,7 @@ fn call(args: &[&str]) -> Call {
     Call {
         args: args.iter().map(|a| a.as_bytes().to_vec()).collect(),
         stdin: Vec::new(),
+        torn: false,
         env: Vec::new(),
         before: None,
     }
@@ -203,6 +212,13 @@ fn files(dir: &Path, top: &Path, out: &mut Vec<(String, u32, Vec<u8>)>) {
     out.sort();
 }
 
+/// The child's output from another thread, so that a wait for it can end.
+fn output_of(child: Child) -> mpsc::Receiver<Output> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || tx.send(child.wait_with_output().unwrap()));
+    rx
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Side {
     Perl,
@@ -277,14 +293,15 @@ impl Bench {
 
     fn command(&self, side: Side, c: &Call) -> Command {
         let w = self.dir.join("w");
-        let mut cmd = match side {
-            Side::Native => Command::new(STORE),
-            Side::Perl => {
-                let mut p = Command::new("perl");
-                p.arg(&self.perl);
-                p
-            }
+        let mut words: Vec<OsString> = match side {
+            Side::Native => vec![STORE.into()],
+            Side::Perl => vec!["perl".into(), self.perl.clone().into()],
         };
+        if c.torn {
+            words.splice(0..0, ["perl", "-e", TORN, "--"].map(OsString::from));
+        }
+        let mut cmd = Command::new(&words[0]);
+        cmd.args(&words[1..]);
         for a in &c.args {
             // ROOT and LOG stand for folders of `w`
             let word = match (a.strip_prefix(b"ROOT"), a.as_slice()) {
@@ -320,11 +337,35 @@ impl Bench {
         }
         let mut child = self.command(side, c).spawn().unwrap();
         let mut pipe = child.stdin.take().unwrap();
-        let stdin = c.stdin.clone();
+        let (stdin, torn) = (c.stdin.clone(), c.torn);
         // a call that ends without reading it closes the pipe
-        let t = std::thread::spawn(move || drop(pipe.write_all(&stdin)));
+        let t = std::thread::spawn(move || {
+            let _ = pipe.write_all(&stdin);
+            torn.then_some(pipe)
+        });
         let o = child.wait_with_output().unwrap();
-        t.join().unwrap();
+        drop(t.join().unwrap());
+        self.left(o)
+    }
+
+    /// The call with an open stdin that gives nothing: what it left when it ended within `limit`
+    /// seconds all the same. Else the bytes come then, and it is None.
+    fn unread(&self, side: Side, c: &Call, limit: u64) -> Option<Left> {
+        let mut child = self.command(side, c).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        let done = output_of(child);
+        let o = done.recv_timeout(Duration::from_secs(limit)).ok();
+        if o.is_none() {
+            let _ = pipe.write_all(&c.stdin);
+            drop(pipe);
+            done.recv_timeout(Duration::from_secs(120))
+                .expect("it ends with its stdin");
+        }
+        o.map(|o| self.left(o))
+    }
+
+    fn left(&self, o: Output) -> Left {
+        let w = self.dir.join("w");
         let mut left = Vec::new();
         files(&w, &w, &mut left);
         Left {
@@ -854,6 +895,78 @@ fn a_secret_never_leaves_the_draft() {
     assert!(sent.contains("[redacted:key-value]?"), "{sent}");
 }
 
+/// The shipped spec on the stage, with these rules before its own.
+fn spec_with(b: &Bench, rules: &str) {
+    let spec = std::fs::read_to_string(repo().join("plugin/assets/handoff-spec.json")).unwrap();
+    let key = "\"secret_rules\": [";
+    assert_eq!(spec.matches(key).count(), 1);
+    let f = b.stage().join("assets/handoff-spec.json");
+    put(&f, spec.replace(key, &format!("{key}{rules},")));
+}
+
+/// A rule of a damaged spec holds for a draft whatever its id is.
+#[test]
+fn a_rule_holds_whatever_its_id_is() {
+    let b = Bench::new("ids");
+    let ids = [
+        "true",
+        "false",
+        "5",
+        "1.50",
+        "0",
+        "\"\"",
+        "\"\u{e9}\"",
+        "\"\\u00e9\"",
+        "\"\\u2603\"",
+    ];
+    let rule = |id: &str, class: &str, re: &str| {
+        format!("{{\"id\":{id},\"class\":\"{class}\",\"re\":\"{re}\"}}")
+    };
+    let rules: Vec<String> = ids
+        .iter()
+        .enumerate()
+        .flat_map(|(i, id)| {
+            let hard = rule(id, "HARD", &format!("zebra{i}"));
+            [hard, rule(id, "WARN", &format!("okapi{i}"))]
+        })
+        .collect();
+    spec_with(&b, &rules.join(","));
+    let asks = |x: &str| add(open(&format!("Is \u{e9} {x} it?"))).says(QUEUED, 0);
+    let calls: Vec<Call> = (0..ids.len())
+        .flat_map(|i| [asks(&format!("zebra{i}")), asks(&format!("okapi{i}"))])
+        .collect();
+    let n = b.same(&calls, &none);
+    for l in &n {
+        assert!(!l.holds("zebra") && !l.holds("okapi"), "{l:?}");
+    }
+    assert_eq!(
+        n[0].out(),
+        "NOT QUEUED (secret): true; keep it in Questions\n"
+    );
+    // Perl prints a reference's address, and leaves a rule with no id out: a HARD rule never is
+    for (id, name) in [
+        ("[]", "ARRAY(0x0)"),
+        ("{\"a\":1}", "HASH(0x0)"),
+        ("null", "no-id"),
+    ] {
+        let rules = [rule(id, "HARD", "zebra"), rule(id, "WARN", "okapi")];
+        spec_with(&b, &rules.join(","));
+        let n = b.all(Side::Native, &[asks("zebra"), asks("okapi")], &none);
+        assert!(!n[1].holds("zebra") && n[0].file("sent").is_none());
+        assert_eq!(
+            n[0].out(),
+            format!("NOT QUEUED (secret): {name}; keep it in Questions\n")
+        );
+        let sent = n[1].file("sent").unwrap();
+        // a WARN rule without an id is no rule, as in Perl
+        assert_eq!(
+            sent.contains(&format!("[redacted:{name}]")),
+            id != "null",
+            "{sent}"
+        );
+    }
+}
+
 /// The user's own rules: a hit of each class, a rule that never answers, a number as a text.
 #[test]
 fn the_users_secret_rules_hold_for_a_draft() {
@@ -1199,17 +1312,24 @@ fn the_caps_cache_reads_as_in_perl() {
             .all(|l| l.files.iter().all(|f| !f.0.contains(".tmp-")))
     );
 
-    // a null among the commands: one answer, and a warning of Perl's own on its stderr
+    // a null among the commands: one answer, and this one warning of Perl's own on its stderr
     let null = r#"{"listed":true,"commands":[null]}"#;
-    let (bad, _) = b.compare(&[ask(), ask().before(entry(null))], &none);
-    assert_eq!(bad.len(), 1, "{bad:?}");
-    assert!(bad[0].contains("Use of uninitialized value"));
-    assert!(
-        !["stdout", "exit native", "alone"]
-            .iter()
-            .any(|w| bad[0].contains(w)),
-        "{bad:?}"
+    let null = [ask(), ask().before(entry(null))];
+    let [mut p, n] = [Side::Perl, Side::Native].map(|side| b.all(side, &null, &none));
+    let err = String::from_utf8(std::mem::take(&mut p[1].err)).unwrap();
+    let lib = b.stage().join("helper/lib/queue.pm");
+    let warning = format!(
+        "Use of uninitialized value $_ in string eq at {} line ",
+        lib.display()
     );
+    let line = err
+        .strip_prefix(&warning)
+        .and_then(|l| l.strip_suffix(".\n"));
+    assert!(
+        line.is_some_and(|l| l.bytes().all(|c| c.is_ascii_digit())),
+        "{err}"
+    );
+    assert_eq!(n, p);
 
     // a path with a byte past 0x7f never finds its own entry
     b.program("\u{e9}", PROGRAM, 0o755);
@@ -1378,7 +1498,7 @@ fn a_call_with_a_pattern_only_perl_takes_is_perls() {
     );
     assert_eq!(n[1].out(), "QUEUED p/01\n");
     assert_eq!(n[3].out(), "show\n");
-    // without the hand-over the same calls are refused, nothing read, sent or written
+    // without the hand-over the same calls are refused, nothing sent or written
     b.hand_over = false;
     b.fresh();
     tree(&b);
@@ -1386,6 +1506,69 @@ fn a_call_with_a_pattern_only_perl_takes_is_perls() {
         let l = b.run(Side::Native, c);
         assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
         assert!(l.file("calls").is_none() && !b.dir.join("w/h").exists());
+    }
+}
+
+/// A draft that came before a read error is the draft, as in Perl.
+#[test]
+fn a_draft_before_a_read_error_is_kept() {
+    let b = Bench::new("torn");
+    let torn = |draft: &str| {
+        let mut c = add(draft).says(QUEUED, 0);
+        c.torn = true;
+        c
+    };
+    let whole = open("Whole?");
+    let calls = [torn(&whole), torn(&whole[..whole.len() - 1]), torn(" ")];
+    let n = b.same(&calls, &none);
+    assert_eq!(n[0].out(), "QUEUED p/01\n");
+    let refused = "NOT QUEUED (invalid): not-an-object; keep it in Questions\n";
+    assert_eq!((n[1].out(), n[2].out()), (refused.into(), refused.into()));
+}
+
+/// Calls that are refused, or need no stdin, end while it is open and gives nothing.
+#[test]
+fn a_refused_call_does_not_wait_for_its_stdin() {
+    let b = Bench::new("unread");
+    let off = |b: &Bench| b.options(&[]);
+    let perls = |b: &Bench| b.with_q(&[("secret_extra_rules", r#""HARD:a\\Kb""#)]);
+    let filed = |b: &Bench| put(&b.dir.join("w/draft.json"), open("From a file?"));
+    let from = add("").says(QUEUED, 0).more(&[b"--file", b"draft.json"]);
+    type Case<'a> = (&'a str, Call, &'a dyn Fn(&Bench));
+    let cases: [Case; 6] = [
+        ("NOT QUEUED (invalid): usage", call(&["queue-add"]), &none),
+        ("NOT QUEUED (off)", add(""), &off),
+        ("QUEUED p/01", from, &filed),
+        (
+            "show",
+            call(&["notice", "claim", "--id", "a", "--root", "ROOT"]),
+            &none,
+        ),
+        ("", call(&["notice", "claim"]), &none),
+        ("REFUSED: helper-runtime", add(""), &perls),
+    ];
+    for (i, (want, c, tree)) in cases.iter().enumerate() {
+        let ask = |side| {
+            b.fresh();
+            tree(&b);
+            let l = b.unread(side, c, 60);
+            l.unwrap_or_else(|| panic!("{side:?} waits: call {i}"))
+        };
+        let n = ask(Side::Native);
+        assert!(n.out().starts_with(want), "{}", n.out());
+        // the last one is Perl's own call where there is one
+        if i < 5 {
+            assert_eq!(n, ask(Side::Perl), "call {i}");
+        }
+    }
+    // the wait tells: a call that needs its draft does not end before it comes
+    for side in [Side::Perl, Side::Native] {
+        b.fresh();
+        assert!(
+            b.unread(side, &add(open("Q?")).says(QUEUED, 0), 2)
+                .is_none()
+        );
+        assert!(b.dir.join("w/calls").exists(), "{side:?}");
     }
 }
 

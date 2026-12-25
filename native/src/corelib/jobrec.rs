@@ -11,6 +11,7 @@
 //! and heal-check). $OUTPUT_PATH_SOURCE is its shipped value, `result-text`, alone; `none` and
 //! `layout` are switches of the Perl source that nothing sets.
 
+use super::cachestate;
 use super::log;
 use super::rc::{Emit, RunCtx};
 use super::sessions;
@@ -73,6 +74,24 @@ fn says(j: &Val, key: &str, text: &[u8]) -> bool {
     }
 }
 
+/// The live records of a session, the last by name first; `list`: the folder's names. Listed twice
+/// as Perl does, the ended twins first, so that a record made in between is found.
+fn live_records(sid8: &[u8], mut list: impl FnMut() -> Vec<Vec<u8>>) -> Vec<Vec<u8>> {
+    let first = list();
+    let ended: HashSet<(&[u8], &[u8])> = first
+        .iter()
+        .filter_map(|n| record_name(n, "ended"))
+        .filter(|(_, _, s)| !s.is_empty() && !s.contains(&b'.'))
+        .map(|(who, _, s)| (who, s))
+        .collect();
+    let mut live = list();
+    live.retain(|n| {
+        record_name(n, "live").is_some_and(|(who, _, s)| s == sid8 && !ended.contains(&(who, s)))
+    });
+    live.reverse();
+    live
+}
+
 /// jobrec::owner: the live record of this session for the Claude Code process this helper runs
 /// under; the last by name. A record with an `ended-` twin does not count.
 pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
@@ -80,22 +99,12 @@ pub fn owner(rc: &mut RunCtx) -> Option<Owner> {
     let c = rc.claude().clone();
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let sid8 = &sid[..sid.len().min(8)];
-    let names = util::list_dir(&dir);
-    let ended: HashSet<(&[u8], &[u8])> = names
-        .iter()
-        .filter_map(|n| record_name(n, "ended"))
-        .filter(|(_, _, s)| !s.is_empty() && !s.contains(&b'.'))
-        .map(|(who, _, s)| (who, s))
-        .collect();
-    for n in names.iter().rev() {
-        let Some((who, pid, s)) = record_name(n, "live") else {
-            continue;
-        };
-        let pid: Option<i64> = std::str::from_utf8(pid).ok().and_then(|p| p.parse().ok());
-        if s != sid8 || ended.contains(&(who, s)) || pid != Some(c.pid) {
+    for n in live_records(sid8, || util::list_dir(&dir)) {
+        let pid = record_name(&n, "live").and_then(|(_, pid, _)| std::str::from_utf8(pid).ok());
+        if pid.and_then(|p| p.parse().ok()) != Some(c.pid) {
             continue;
         }
-        let raw = fs::read_file(&util::join(&[&dir, b"/", n]), None).unwrap_or_default();
+        let raw = fs::read_file(&util::join(&[&dir, b"/", &n]), None).unwrap_or_default();
         let Some(j) = jsonc::decode(&raw).ok().filter(util::is_hash) else {
             continue;
         };
@@ -283,8 +292,13 @@ fn read_rows(f: &[u8]) -> Vec<Val> {
         .collect()
 }
 
-/// A task id and a command's sha256, as the characters of `"$task\t$sha"`.
-pub type Claim = (Vec<u8>, Vec<u8>);
+/// `"$task\t$sha"`, a task id and a command's sha256: one text, so a tab in either part of a
+/// damaged row moves the border between them, as in Perl.
+pub type Claim = Vec<u8>;
+
+fn claim(task: &[u8], sha: &[u8]) -> Claim {
+    util::join(&[task, b"\t", sha])
+}
 
 /// `$row->{key} // ''`; None for a list or an object, which equals nothing.
 fn word(row: &Val, key: &str) -> Option<Vec<u8>> {
@@ -304,28 +318,37 @@ fn match_pending(sid_dir: &[u8], sha: &str, claimed: &HashSet<Claim>) -> Option<
     let done: HashSet<Claim> = read_rows(&jobs_path(sid_dir))
         .iter()
         .filter(|r| says(r, "ev", b"job"))
-        .filter_map(|r| Some((word(r, "relaunch_of")?, word(r, "command_sha256")?)))
+        .filter_map(|r| Some(claim(&word(r, "relaunch_of")?, &word(r, "command_sha256")?)))
         .collect();
     pending.into_iter().rev().find(|p| {
         says(p, "sha256", sha.as_bytes())
             && word(p, "task_id").is_none_or(|t| {
-                let c = (t, sha.as_bytes().to_vec());
+                let c = claim(&t, sha.as_bytes());
                 !done.contains(&c) && !claimed.contains(&c)
             })
     })
 }
 
 /// The relaunch's epoch: the pending row's and one more; 2 when that is no whole number. Without
-/// one Perl adds 1 to an undef (and says so on stderr, which is not copied).
+/// one Perl adds 1 to an undef (and says so on stderr, which is not copied). `\d` takes every
+/// script's digits, the sum only the ASCII ones it starts with.
 fn next_epoch(p: &Val) -> Num {
     let Some(v) = p.get("epoch").filter(|v| **v != Val::Null) else {
         return Num::Iv(1);
     };
-    let text = util::scalar(v).filter(|t| digits(end(&t.b)));
-    let Some(text) = text else {
+    static DIGITS: OnceLock<Rx> = OnceLock::new();
+    let whole = |t: &PStr| {
+        rx(&DIGITS, r"^\d+$")
+            .is_match(&Hay::new(t))
+            .unwrap_or(false)
+    };
+    let Some(text) = util::scalar(v).filter(whole) else {
         return Num::Iv(2);
     };
-    let n = String::from_utf8_lossy(end(&text.b)).into_owned();
+    let own = text.b.iter().take_while(|c| c.is_ascii_digit());
+    let n: String = std::iter::once('0')
+        .chain(own.map(|&c| char::from(c)))
+        .collect();
     match n.parse::<u64>().ok().and_then(|n| n.checked_add(1)) {
         Some(n) => i64::try_from(n).map_or(Num::Uv(n), Num::Iv),
         None => Num::Nv(n.parse::<f64>().unwrap_or(f64::INFINITY) + 1.0),
@@ -378,11 +401,12 @@ pub fn complete(
         return refused("command missing");
     };
     let sha = sha::hex256(&cmd.b);
+    // each rule once, by its id's text; a list or an object is like no other
     let mut hard: Vec<Val> = Vec::new();
-    for h in rc.scan(&cmd)?.iter().filter(|h| h.class == "HARD") {
-        let id = Val::Str(util::text(h.rule.as_bytes()));
-        if !hard.contains(&id) {
-            hard.push(id);
+    let mut seen = HashSet::new();
+    for h in rc.scan(&cmd)?.into_iter().filter(|h| h.class == "HARD") {
+        if util::scalar(&h.id).is_none_or(|t| seen.insert(t.key_form().into_owned())) {
+            hard.push(h.id);
         }
     }
     let cwd = rooted(j, "cwd");
@@ -393,13 +417,13 @@ pub fn complete(
         .unwrap_or("other");
     let launched = util::plain_at(j, "launched_at")
         .filter(|l| util::length(l) <= LAUNCHED_MAX)
-        .filter(|l| std::str::from_utf8(&l.b).is_ok_and(|l| timefmt::parse_iso(l).is_some()))
+        .filter(|l| cachestate::epoch(l).is_some())
         .unwrap_or_else(|| PStr::ascii(&timefmt::iso(timefmt::now(), false)));
     let sid = rc.sid().unwrap_or(b"").to_vec();
     let out = output_path(j, &sid, &task, cwd.as_ref(), owner.cwd.as_ref());
     let pending = rc.sid_dir().and_then(|d| match_pending(&d, &sha, claimed));
     if let Some(t) = pending.as_ref().and_then(|p| word(p, "task_id")) {
-        claimed.insert((t, sha.as_bytes().to_vec()));
+        claimed.insert(claim(&t, sha.as_bytes()));
     }
     let epoch = pending.as_ref().map_or(Num::Iv(1), next_epoch);
     let relaunch_of = pending
@@ -498,6 +522,23 @@ mod tests {
     }
 
     #[test]
+    fn a_record_made_after_the_first_listing_is_found() {
+        let names =
+            |l: &[&str]| -> Vec<Vec<u8>> { l.iter().map(|n| n.as_bytes().into()).collect() };
+        let run = |first: &[&str], then: &[&str]| {
+            let mut lists = vec![names(then), names(first)];
+            live_records(b"abcd1234", || lists.pop().unwrap())
+        };
+        let (a, b) = ("7-1.live-abcd1234.json", "7-2.live-abcd1234.json");
+        let ended = "7-2.ended-abcd1234.json";
+        assert_eq!(run(&[], &[a, b]), names(&[b, a]));
+        assert_eq!(run(&[ended], &[a, b]), names(&[a]));
+        // ended in between: still live, as Perl has read the ended ones already
+        assert_eq!(run(&[b], &[b, ended]), names(&[b]));
+        assert_eq!(run(&[a], &["7-1.live-other123.json"]), names(&[]));
+    }
+
+    #[test]
     fn an_epoch_counts_on_as_perl_counts() {
         let e = |v: &str| {
             let j = jsonc::decode(format!("{{\"epoch\":{v}}}").as_bytes()).unwrap();
@@ -511,7 +552,12 @@ mod tests {
             ("-1", "2"),
             ("1.5", "2"),
             ("\"x\"", "2"),
+            ("\"\"", "2"),
             ("[]", "2"),
+            ("\"\\u0663\"", "1"),
+            ("\"12\\u0663\\n\"", "13"),
+            ("\"1x\"", "2"),
+            ("\"\\u00b2\"", "2"),
             ("9223372036854775807", "9223372036854775808"),
             ("18446744073709551615", "1.84467440737096e+19"),
         ];

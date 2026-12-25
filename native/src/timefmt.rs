@@ -24,8 +24,9 @@
 //!   offset there; copying Perl cannot be exact (glibc's pick depends on earlier calls, and
 //!   musl's mktime picks differently). tests/timefmt.rs checks these instants against `date`.
 //!
-//! Year formatting is `{:04}` (macOS's `%Y`; glibc does not pad years below 1000). Nothing in
-//! the helper writes such years.
+//! The year is `%Y` of the C library Perl uses (`year`): macOS's has 4 digits, glibc's no zeros
+//! before a year below 1000 (the shipped musl binary writes glibc's). `log` writes such a year
+//! when a row's own time has one.
 //!
 //! Linux: the shipped binary links musl statically, while Perl uses the system's glibc. They
 //! agree on every format above for the zones tests/timefmt.rs runs, except for the %z case
@@ -255,10 +256,24 @@ fn int_epoch(epoch: f64) -> i64 {
     epoch.trunc() as i64
 }
 
+/// strftime's `%Y` (the module text).
+fn year(t: &Tm) -> String {
+    if cfg!(target_os = "linux") {
+        t.year.to_string()
+    } else {
+        format!("{:04}", t.year)
+    }
+}
+
 fn ymd_hms(t: &Tm, date_sep: char, mid: char, time_sep: char) -> String {
     format!(
-        "{:04}{date_sep}{:02}{date_sep}{:02}{mid}{:02}{time_sep}{:02}{time_sep}{:02}",
-        t.year, t.mon, t.mday, t.hour, t.min, t.sec
+        "{}{date_sep}{:02}{date_sep}{:02}{mid}{:02}{time_sep}{:02}{time_sep}{:02}",
+        year(t),
+        t.mon,
+        t.mday,
+        t.hour,
+        t.min,
+        t.sec
     )
 }
 
@@ -287,15 +302,20 @@ pub fn file_stamp(epoch: f64) -> String {
 pub fn stamp(epoch: f64) -> String {
     let t = local_or_utc(int_epoch(epoch));
     format!(
-        "{:04}-{:02}-{:02} {:02}:{:02} {}",
-        t.year, t.mon, t.mday, t.hour, t.min, t.z
+        "{}-{:02}-{:02} {:02}:{:02} {}",
+        year(&t),
+        t.mon,
+        t.mday,
+        t.hour,
+        t.min,
+        t.z
     )
 }
 
 /// util::day: `2026-10-21`.
 pub fn day(epoch: f64) -> String {
     let t = local_or_utc(int_epoch(epoch));
-    format!("{:04}-{:02}-{:02}", t.year, t.mon, t.mday)
+    format!("{}-{:02}-{:02}", year(&t), t.mon, t.mday)
 }
 
 /// util::hhmm: `14:05`.
@@ -332,25 +352,29 @@ pub fn filetime_to_epoch(ft: u64) -> i64 {
 
 /// util::parse_iso: `2026-10-21T14:05:12+03:00`, `...12.345Z`, `...12` (local) to epoch
 /// seconds. util.pm's pattern, `$` included (a trailing newline matches); its digits are ASCII
-/// here (Perl's `\d` also takes other Unicode digits in a character string, which numify to
-/// garbage there). A local time goes through mktime (isdst -1): in a skipped or repeated hour
-/// the C library picks, as for Perl.
+/// here, as Perl's `\d` has them in a byte string ([`parse_iso_by`] for the others). A local time
+/// goes through mktime (isdst -1): in a skipped or repeated hour the C library picks, as for Perl.
 pub fn parse_iso(s: &str) -> Option<f64> {
+    parse_iso_by(s, &|c| c.is_ascii_digit())
+}
+
+/// `parse_iso` with the digits `digit` takes. Perl's `\d` takes every script's in a character
+/// string, and a field's number is then that of the ASCII digits it starts with, 0 with none.
+pub fn parse_iso_by(s: &str, digit: &dyn Fn(char) -> bool) -> Option<f64> {
     let s = s.strip_suffix('\n').unwrap_or(s);
-    let b = s.as_bytes();
-    let digits = |from: usize, n: usize| -> Option<i64> {
-        let part = b.get(from..from + n)?;
-        if !part.iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        std::str::from_utf8(part).ok()?.parse().ok()
+    let b: Vec<char> = s.chars().collect();
+    let number = |part: &[char]| -> Option<i64> {
+        let ascii = part.iter().map_while(|c| c.to_digit(10));
+        let n = ascii.fold(0, |n, d| n * 10 + i64::from(d));
+        part.iter().all(|&c| digit(c)).then_some(n)
     };
+    let digits = |from: usize, n: usize| number(b.get(from..from + n)?);
     if b.len() < 19
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || !matches!(b[10], b'T' | b' ')
-        || b[13] != b':'
-        || b[16] != b':'
+        || b[4] != '-'
+        || b[7] != '-'
+        || !matches!(b[10], 'T' | ' ')
+        || b[13] != ':'
+        || b[16] != ':'
     {
         return None;
     }
@@ -358,34 +382,31 @@ pub fn parse_iso(s: &str) -> Option<f64> {
     let (h, mi, se) = (digits(11, 2)?, digits(14, 2)?, digits(17, 2)?);
     let mut i = 19;
     let mut frac = 0.0;
-    if b.get(i) == Some(&b'.') {
-        let start = i;
-        i += 1;
-        while b.get(i).is_some_and(u8::is_ascii_digit) {
-            i += 1;
-        }
-        if i == start + 1 {
+    if b.get(i) == Some(&'.') {
+        let own: Vec<char> = b[i + 1..]
+            .iter()
+            .copied()
+            .take_while(|&c| digit(c))
+            .collect();
+        if own.is_empty() {
             return None;
         }
-        frac = s[start..i].parse::<f64>().ok()?;
+        i += 1 + own.len();
+        let ascii: String = own.iter().take_while(|c| c.is_ascii_digit()).collect();
+        frac = format!("0.{ascii}").parse::<f64>().ok()?;
     }
     let rest = &b[i..];
     let off = match rest {
         [] => None,
-        [b'Z'] => Some(0),
-        [sign @ (b'+' | b'-'), ..] => {
-            let r = &rest[1..];
+        ['Z'] => Some(0),
+        [sign @ ('+' | '-'), r @ ..] => {
             let (hh, mm) = match r.len() {
                 4 => (&r[0..2], &r[2..4]),
-                5 if r[2] == b':' => (&r[0..2], &r[3..5]),
+                5 if r[2] == ':' => (&r[0..2], &r[3..5]),
                 _ => return None,
             };
-            if !hh.iter().chain(mm).all(u8::is_ascii_digit) {
-                return None;
-            }
-            let n = |x: &[u8]| i64::from(x[0] - b'0') * 10 + i64::from(x[1] - b'0');
-            let o = n(hh) * 3600 + n(mm) * 60;
-            Some(if *sign == b'+' { o } else { -o })
+            let o = number(hh)? * 3600 + number(mm)? * 60;
+            Some(if *sign == '+' { o } else { -o })
         }
         _ => return None,
     };
@@ -1098,6 +1119,38 @@ mod tests {
         ] {
             assert_eq!(parse_iso(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn another_scripts_digits_end_a_fields_number() {
+        let any = |s: &str| parse_iso_by(s, &|c| c.is_numeric());
+        let t = 1_767_225_600.0; // 2026-01-01T00:00:00Z
+        for (s, want) in [
+            ("2026-01-01T00:00:0\u{661}Z", Some(t)),
+            ("2026-01-01T00:00:1\u{661}Z", Some(t + 1.0)),
+            ("2026-01-01T00:00:\u{661}5Z", Some(t)),
+            ("2026-01-01T00:00:00.5\u{661}Z", Some(t + 0.5)),
+            ("2026-01-01T00:00:00.\u{661}Z", Some(t)),
+            ("2026-01-01T00:00:00+0\u{663}:30", Some(t - 1800.0)),
+            ("2026-01-01T00:00:0xZ", None),
+        ] {
+            assert_eq!(any(s), want, "{s}");
+            assert_eq!(parse_iso(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn a_year_below_1000_is_the_c_librarys() {
+        let t = utc(-30_627_460_800); // 999-06-15T12:00:00Z
+        assert_eq!((t.year, t.mon, t.mday), (999, 6, 15));
+        let y = if cfg!(target_os = "linux") {
+            "999"
+        } else {
+            "0999"
+        };
+        assert_eq!(ymd_hms(&t, '-', 'T', ':'), format!("{y}-06-15T12:00:00"));
+        assert_eq!(day(-30_627_460_800.0), format!("{y}-06-15"));
+        assert!(stamp(-30_627_460_800.0).starts_with(&format!("{y}-06-15 ")));
     }
 
     #[test]

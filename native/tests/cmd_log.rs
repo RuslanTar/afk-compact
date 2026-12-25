@@ -1,7 +1,8 @@
 //! `log` and `usage` against their Perl twins, whole calls through each helper's main: the same
 //! arguments, stdin, files and environment on a test stage (a plugin copy with the marker, so both
 //! sides have the same clock and Claude Code process), then stdout, stderr, the exit code and every
-//! file left, with its mode, must be the same.
+//! file left, with its mode, must be the same after each call. Of Perl's stderr only the warnings a
+//! test names (`World::warns`) are left out; the native stderr is compared whole.
 #![cfg(unix)]
 
 use std::ffi::{OsStr, OsString};
@@ -9,8 +10,12 @@ use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{Mutex, mpsc};
+use std::time::Duration;
 
+/// A call that takes longer is stopped, and is a difference.
+const LIMIT: Duration = Duration::from_secs(120);
 const NOW: &str = "2026-10-21T14:05:12.345+03:00";
 /// NOW in epoch seconds.
 const NOW_S: i64 = 1_792_580_712;
@@ -48,15 +53,60 @@ struct Scenario {
 type Answer = (i32, String, String);
 /// Path, mode, bytes (none for a folder).
 type Left = Vec<(PathBuf, u32, Option<Vec<u8>>)>;
+/// Each call's answer, and the files after each.
+type Ran = (Vec<Answer>, Vec<Left>);
+
+/// The files after the last call.
+fn last(r: &Ran) -> &Left {
+    r.1.last().unwrap()
+}
+
+/// What a call finds on its stdin.
+#[derive(Clone, Copy, PartialEq)]
+enum Stdin {
+    Whole,
+    /// The bytes, then a read error (EAGAIN), the pipe still open.
+    Torn,
+}
+
+/// Reads fail once the pipe is empty, for the program that takes this one's place.
+const TORN: &str = "use Fcntl; my $r = ''; vec($r, 0, 1) = 1; select $r, undef, undef, undef; \
+                    fcntl(STDIN, F_SETFL, O_NONBLOCK) or die; exec @ARGV or die";
+
+/// The child's output from another thread, so that a wait for it can end.
+fn output_of(child: Child) -> mpsc::Receiver<Output> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || tx.send(child.wait_with_output().unwrap()));
+    rx
+}
+
+fn kill(pid: u32) {
+    let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+}
+
+/// Perl's warnings that a test leaves out, and those that came.
+#[derive(Default)]
+struct Warnings {
+    named: Vec<&'static str>,
+    seen: Vec<String>,
+    other: Vec<String>,
+}
 
 /// A temp folder with the test stage, a home and a handoff root `w`; removed at the end.
 struct World {
     dir: PathBuf,
+    warnings: Mutex<Warnings>,
 }
 
 impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
+        if !std::thread::panicking() {
+            let w = self.warnings.lock().unwrap();
+            let gone = |n: &&&str| !w.seen.iter().any(|s| s == **n);
+            let gone: Vec<_> = w.named.iter().filter(gone).collect();
+            assert!(gone.is_empty(), "warnings that never came: {gone:?}");
+        }
     }
 }
 
@@ -100,14 +150,6 @@ fn left(d: &Path, out: &mut Left) {
     }
 }
 
-/// Stderr without Perl's own warnings (a number expected and a text found), which are not copied.
-fn no_warnings(err: &[u8]) -> String {
-    let warning = |l: &&str| l.contains(" at /") && l.contains(" line ") && l.ends_with('.');
-    let text = String::from_utf8_lossy(err).into_owned();
-    let kept: Vec<&str> = text.lines().filter(|l| !warning(l)).collect();
-    kept.iter().map(|l| format!("{l}\n")).collect()
-}
-
 impl World {
     fn new(tag: &str) -> World {
         let dir = std::env::temp_dir().join(format!("store-cmdlog-{tag}-{}", std::process::id()));
@@ -115,12 +157,49 @@ impl World {
         std::fs::create_dir_all(&dir).unwrap();
         let w = World {
             dir: std::fs::canonicalize(&dir).unwrap(),
+            warnings: Mutex::default(),
         };
         copy(&repo().join("plugin"), &w.stage());
         for mark in [".store-test-stage", ".test-consent-home"] {
             put(&w.stage().join(mark), b"");
         }
         w
+    }
+
+    /// Perl's warnings that are no difference here, each as `<text> at <file under helper/>`, this
+    /// process's id written PID. Each must come; any other line of Perl's stderr is compared.
+    fn warns(self, named: &[&'static str]) -> World {
+        self.warnings.lock().unwrap().named = named.to_vec();
+        self
+    }
+
+    /// Perl's stderr without the lines that `warns` names.
+    fn without_warnings(&self, err: &str) -> String {
+        let from = format!(" at {}/helper/", self.stage().display());
+        let form = |l: &str| {
+            let (text, at) = l.trim_end_matches('\n').rsplit_once(from.as_str())?;
+            let (file, line) = at.strip_suffix('.')?.split_once(" line ")?;
+            let digits = !line.is_empty() && line.bytes().all(|c| c.is_ascii_digit());
+            let text = text.replace(&std::process::id().to_string(), "PID");
+            digits.then(|| format!("{text} at {file}"))
+        };
+        let mut w = self.warnings.lock().unwrap();
+        let mut kept = String::new();
+        for l in err.split_inclusive('\n') {
+            let Some(f) = form(l) else {
+                kept += l;
+                continue;
+            };
+            let named = w.named.iter().any(|n| *n == f);
+            if !named {
+                kept += l;
+            }
+            let to = if named { &mut w.seen } else { &mut w.other };
+            if !to.contains(&f) {
+                to.push(f);
+            }
+        }
+        kept
     }
 
     fn stage(&self) -> PathBuf {
@@ -148,21 +227,18 @@ impl World {
         )
     }
 
-    fn call(&self, who: Who, (args, stdin): &Step, env: &Env) -> Answer {
-        let mut c = match who {
-            // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
-            Who::Native => {
-                let mut c = Command::new(env!("CARGO_BIN_EXE_store"));
-                c.env_clear().env("STORE_HELPER", "perl");
-                c
-            }
-            Who::Perl => {
-                let mut c = Command::new("perl");
-                c.env_clear().arg(self.stage().join("helper/main.pl"));
-                c
-            }
+    fn spawn(&self, who: Who, args: &[Vec<u8>], env: &Env, stdin: Stdin) -> Child {
+        let mut words: Vec<OsString> = match who {
+            Who::Native => vec![env!("CARGO_BIN_EXE_store").into()],
+            Who::Perl => vec!["perl".into(), self.stage().join("helper/main.pl").into()],
         };
-        c.args(args.iter().map(|a| OsStr::from_bytes(a)))
+        if stdin == Stdin::Torn {
+            words.splice(0..0, ["perl", "-e", TORN, "--"].map(OsString::from));
+        }
+        let mut c = Command::new(&words[0]);
+        c.args(&words[1..])
+            .args(args.iter().map(|a| OsStr::from_bytes(a)))
+            .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.dir.join("home"))
             .env("TZ", "Europe/Berlin")
@@ -173,6 +249,8 @@ impl World {
                 "STORE_TEST_CLAUDE_PID",
                 format!("{}:{STARTED}", std::process::id()),
             )
+            // with STORE_HELPER=perl a hand-over to Perl is refused, so it shows as a difference
+            .envs((who == Who::Native).then_some(("STORE_HELPER", "perl")))
             .envs(env.iter().map(|(k, v)| (k, v)))
             .current_dir(&self.dir)
             .stdin(Stdio::piped())
@@ -181,22 +259,84 @@ impl World {
         for (k, _) in env.iter().filter(|(_, v)| v == "-unset-") {
             c.env_remove(k);
         }
-        let mut child = c.spawn().unwrap();
-        let mut pipe = child.stdin.take().unwrap();
-        let stdin = stdin.clone();
-        // a child that ends without reading it closes the pipe
-        let t = std::thread::spawn(move || drop(pipe.write_all(&stdin)));
-        let o = child.wait_with_output().unwrap();
-        t.join().unwrap();
+        c.spawn().unwrap()
+    }
+
+    fn answer(&self, who: Who, o: &Output) -> Answer {
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
         (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),
-            no_warnings(&o.stderr),
+            match who {
+                Who::Perl => self.without_warnings(&err),
+                Who::Native => err,
+            },
         )
     }
 
-    /// The scenario on one side, on a clean home and root.
-    fn run(&self, who: Who, s: &Scenario) -> (Vec<Answer>, Left) {
+    fn call(&self, who: Who, step: &Step, env: &Env) -> Answer {
+        self.call_with(who, step, env, Stdin::Whole)
+    }
+
+    fn call_with(&self, who: Who, (args, stdin): &Step, env: &Env, how: Stdin) -> Answer {
+        let mut child = self.spawn(who, args, env, how);
+        let (mut pipe, pid) = (child.stdin.take().unwrap(), child.id());
+        let stdin = stdin.clone();
+        // a child that ends without reading it closes the pipe
+        let t = std::thread::spawn(move || {
+            let _ = pipe.write_all(&stdin);
+            (how == Stdin::Torn).then_some(pipe)
+        });
+        let o = output_of(child).recv_timeout(LIMIT);
+        if o.is_err() {
+            kill(pid);
+        }
+        drop(t.join().unwrap());
+        match o {
+            Ok(o) => self.answer(who, &o),
+            Err(_) => (-2, String::new(), format!("stopped after {LIMIT:?}")),
+        }
+    }
+
+    /// The call with an open stdin that gives nothing: whether it ended within `limit` all the
+    /// same, and its answer; else the bytes come then, and the answer to them.
+    fn unread(&self, who: Who, (args, stdin): &Step, env: &Env, limit: u64) -> (bool, Answer) {
+        let mut child = self.spawn(who, args, env, Stdin::Whole);
+        let (mut pipe, pid) = (child.stdin.take().unwrap(), child.id());
+        let done = output_of(child);
+        if let Ok(o) = done.recv_timeout(Duration::from_secs(limit)) {
+            return (true, self.answer(who, &o));
+        }
+        let _ = pipe.write_all(stdin);
+        drop(pipe);
+        let o = done.recv_timeout(LIMIT);
+        if o.is_err() {
+            kill(pid);
+        }
+        (false, self.answer(who, &o.expect("it ends with its stdin")))
+    }
+
+    /// The scenario on one side.
+    fn run(&self, who: Who, s: &Scenario) -> Ran {
+        self.run_with(who, s, Stdin::Whole)
+    }
+
+    fn run_with(&self, who: Who, s: &Scenario, how: Stdin) -> Ran {
+        self.start(s);
+        let one = |x: &Step| (self.call_with(who, x, &s.env, how), self.files());
+        s.steps.iter().map(one).unzip()
+    }
+
+    fn files(&self) -> Left {
+        let mut files = Vec::new();
+        for d in ["home", "w", "x"] {
+            left(&self.dir.join(d), &mut files);
+        }
+        files
+    }
+
+    /// A clean home and root with the scenario's files.
+    fn start(&self, s: &Scenario) {
         for d in ["home", "w", "x"] {
             remove(&self.dir.join(d));
         }
@@ -213,16 +353,10 @@ impl World {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::os::unix::fs::symlink(self.dir.join(to), p).unwrap();
         }
-        let answers = s.steps.iter().map(|x| self.call(who, x, &s.env)).collect();
-        let mut files = Vec::new();
-        for d in ["home", "w", "x"] {
-            left(&self.dir.join(d), &mut files);
-        }
-        (answers, files)
     }
 
     /// The Perl answers and files, and where the native ones differ.
-    fn compare(&self, s: &Scenario) -> ((Vec<Answer>, Left), Option<String>) {
+    fn compare(&self, s: &Scenario) -> (Ran, Option<String>) {
         let p = self.run(Who::Perl, s);
         let n = self.run(Who::Native, s);
         let d = differs(s, &n, &p);
@@ -230,7 +364,7 @@ impl World {
     }
 
     /// Every scenario must be the same on both sides; the Perl answers and files of each.
-    fn same(&self, all: &[Scenario]) -> Vec<(Vec<Answer>, Left)> {
+    fn same(&self, all: &[Scenario]) -> Vec<Ran> {
         let mut bad = Vec::new();
         let mut out = Vec::new();
         for s in all {
@@ -240,10 +374,11 @@ impl World {
         }
         assert!(
             bad.is_empty(),
-            "{} of {} scenarios differ\n{}",
+            "{} of {} scenarios differ\n{}\nPerl's warnings not named: {:#?}",
             bad.len(),
             all.len(),
-            bad[..bad.len().min(12)].join("\n")
+            bad[..bad.len().min(12)].join("\n"),
+            self.warnings.lock().unwrap().other
         );
         out
     }
@@ -258,37 +393,40 @@ fn around(n: &[u8], p: &[u8]) -> String {
     format!("\n    native ..{:?}\n    perl   ..{:?}", cut(n), cut(p))
 }
 
-fn differs(s: &Scenario, n: &(Vec<Answer>, Left), p: &(Vec<Answer>, Left)) -> Option<String> {
-    for (i, (a, b)) in n.0.iter().zip(&p.0).enumerate() {
-        if a != b {
-            let args = s.steps[i].0.iter().skip(5);
-            let args: Vec<_> = args.map(|a| String::from_utf8_lossy(a)).collect();
-            let stdin = String::from_utf8_lossy(&s.steps[i].1);
-            let stdin: String = stdin.chars().take(300).collect();
-            return Some(format!(
-                "{} step {i} {args:?} {stdin:?}\n    native {a:?}\n    perl   {b:?}",
-                s.name
-            ));
-        }
-    }
+/// The first call that is not the same: its answer, else the files after it.
+fn differs(s: &Scenario, n: &Ran, p: &Ran) -> Option<String> {
+    (0..s.steps.len()).find_map(|i| {
+        let args = s.steps[i].0.iter().skip(5);
+        let args: Vec<_> = args.map(|a| String::from_utf8_lossy(a)).collect();
+        let stdin = String::from_utf8_lossy(&s.steps[i].1);
+        let stdin: String = stdin.chars().take(300).collect();
+        let (a, b) = (&n.0[i], &p.0[i]);
+        let what = if a != b {
+            format!("\n    native {a:?}\n    perl   {b:?}")
+        } else {
+            files_differ(&n.1[i], &p.1[i])?
+        };
+        Some(format!("{} step {i} {args:?} {stdin:?}{what}", s.name))
+    })
+}
+
+fn files_differ(n: &Left, p: &Left) -> Option<String> {
     let names =
         |l: &Left| -> Vec<(PathBuf, u32)> { l.iter().map(|(p, m, _)| (p.clone(), *m)).collect() };
-    if names(&n.1) != names(&p.1) {
-        let (a, b) = (names(&n.1), names(&p.1));
+    if names(n) != names(p) {
+        let (a, b) = (names(n), names(p));
         let only = |x: &[(PathBuf, u32)], y: &[(PathBuf, u32)]| -> Vec<(PathBuf, u32)> {
             x.iter().filter(|e| !y.contains(e)).cloned().collect()
         };
         return Some(format!(
-            "{} files\n    native only {:?}\n    perl only   {:?}",
-            s.name,
+            " files\n    native only {:?}\n    perl only   {:?}",
             only(&a, &b),
             only(&b, &a)
         ));
     }
-    let bad = n.1.iter().zip(&p.1).find(|(a, b)| a.2 != b.2)?;
+    let bad = n.iter().zip(p).find(|(a, b)| a.2 != b.2)?;
     Some(format!(
-        "{} {}{}",
-        s.name,
+        " {}{}",
         bad.0.0.display(),
         around(
             bad.0.2.as_deref().unwrap_or(b""),
@@ -339,7 +477,7 @@ fn a_difference_is_found() {
     let (a, b) = (row("{\"a\":1}"), row("{\"a\":2}"));
     let (p, d) = w.compare(&a);
     assert_eq!(d, None);
-    assert_eq!(file(&p.1, &format!("{SID}.jsonl")), b"{\"a\":1}\n");
+    assert_eq!(file(last(&p), &format!("{SID}.jsonl")), b"{\"a\":1}\n");
     let n = w.run(Who::Native, &b);
     assert!(differs(&a, &n, &p).unwrap().contains("jsonl"));
     // an answer, a mode and a missing file too
@@ -350,10 +488,25 @@ fn a_difference_is_found() {
             .contains("step 0")
     );
     let mut n = w.run(Who::Native, &a);
-    n.1[0].1 ^= 1;
+    n.1[0][0].1 ^= 1;
     assert!(differs(&a, &n, &p).unwrap().contains("files"));
-    n.1.remove(0);
+    n.1[0].remove(0);
     assert!(differs(&a, &n, &p).unwrap().contains("files"));
+    // a file that the next call puts right
+    let two = |x: &str| {
+        let (x, y) = (w.log(&["--json", x], ""), w.log(&["--json", "{}"], ""));
+        scenario("self", vec![x, y])
+    };
+    let (n, p) = (
+        w.run(Who::Native, &two("{\"a\":2}")),
+        w.run(Who::Perl, &two("{\"a\":1}")),
+    );
+    let fixed = |r: &Ran| (r.0.clone(), vec![r.1[0].clone(), last(&p).clone()]);
+    assert!(
+        differs(&two("x"), &fixed(&n), &p)
+            .unwrap()
+            .contains("step 0")
+    );
 }
 
 #[test]
@@ -471,7 +624,7 @@ fn arguments_and_refusals_match_perl() {
         }
     }
     let p = w.same(&all);
-    let codes: Vec<i32> = p.iter().map(|(a, _)| a[0].0).collect();
+    let codes: Vec<i32> = p.iter().map(|r| r.0[0].0).collect();
     for code in [0, 3, 64, 70] {
         assert!(codes.contains(&code), "no exit {code}: {codes:?}");
     }
@@ -496,7 +649,9 @@ fn an_argument_that_ends_with_a_newline_is_refused() {
 
 #[test]
 fn batches_match_perl() {
-    let w = World::new("batch");
+    // a row nested past 100 levels is valid, and Perl says this of its own reader
+    let w = World::new("batch")
+        .warns(&["Deep recursion on subroutine \"jsonc::_value\" at lib/jsonc.pm"]);
     let std = |name: &str, stdin: Vec<u8>| scenario(name, vec![w.log(&["--stdin"], stdin)]);
     let pad = |n: usize| [b"{\"a\":\"", &vec![b'x'; n - 8][..], b"\"}"].concat();
     let mut all = vec![
@@ -523,6 +678,12 @@ fn batches_match_perl() {
         std(
             "deep",
             ["{\"a\":", &"[".repeat(511), &"]".repeat(511), "}\n"]
+                .concat()
+                .into(),
+        ),
+        std(
+            "deep enough for a warning of Perl's",
+            ["{\"a\":", &"[".repeat(105), &"]".repeat(105), "}\n"]
                 .concat()
                 .into(),
         ),
@@ -590,6 +751,12 @@ fn stamps_match_perl() {
         "1969-12-31T23:59:59Z",
         "1900-01-01T00:00:00Z",
         "1000-06-01T00:00:00Z",
+        "0999-12-31T12:00:00Z",
+        "0999-12-31T12:00:00.345Z",
+        "0012-01-15T00:00:00.345Z",
+        "0001-01-01T00:00:00Z",
+        "0001-01-01T00:00:00.345Z",
+        "0000-06-01T00:00:00Z",
         "9998-12-31T23:59:59-05:00",
         "2026-10-21T14:05:12+99:99",
         "2026-10-21T14:05:12.3Z",
@@ -634,8 +801,16 @@ fn stamps_match_perl() {
         s.env = vec![("TZ", tz.into())];
         all.push(s);
     }
+    // the size is the written row's: a C library that prints year 1 as `1` leaves room
+    for n in 4088..=4096 {
+        let ts = "{\"ts\":\"0001-01-01T00:00:00Z\",\"a\":\"";
+        let row = format!("{ts}{}\"}}\n", "x".repeat(n - ts.len() - 2));
+        let mut s = scenario(&format!("year 1 in {n}"), vec![w.log(&["--stdin"], row)]);
+        s.env = vec![("TZ", "UTC".into())];
+        all.push(s);
+    }
     let p = w.same(&all);
-    let berlin = String::from_utf8_lossy(file(&p[0].1, &format!("{SID}.jsonl"))).into_owned();
+    let berlin = String::from_utf8_lossy(file(last(&p[0]), &format!("{SID}.jsonl"))).into_owned();
     assert!(berlin.contains("\"ts\":\"2026-10-21T13:05:12.345+02:00\""));
 }
 
@@ -645,7 +820,8 @@ fn stamps_match_perl() {
 /// another session's.
 #[test]
 fn the_cache_state_matches_perl() {
-    let w = World::new("cache");
+    let w = World::new("cache")
+        .warns(&["Argument \"x1\" isn't numeric in subtraction (-) at lib/cachestate.pm"]);
     let b = w.brand();
     let state = |body: &str| {
         format!("{{\"schema\":\"{b}-cache-state/v1\",\"sid\":\"{SID}\"{body}}}\n").into_bytes()
@@ -829,27 +1005,110 @@ fn the_cache_state_matches_perl() {
         all.push(s);
     }
     let p = w.same(&all);
-    let made = p.iter().filter(|(_, l)| !file(l, "v1.json").is_empty());
+    let made = p.iter().filter(|r| !file(last(r), "v1.json").is_empty());
     assert!(made.count() > 60);
+}
+
+/// Texts that Perl reads as numbers: ASCII blanks and digits count, other ones end the number.
+#[test]
+fn odd_numbers_in_the_cache_state_match_perl() {
+    let w = World::new("numbers").warns(&["Argument \"\\x{2003}1792577712\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{2003}1792577712\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"\\x{a0}1792577712\\x{2003}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{a0}1792577712\\x{2003}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"1792577712\\x{661}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"1792577712\\x{661}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"+1792577712.9x\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"+1792577712.9x\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"\\x{661}\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"\\x{661}\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"nanx\" isn't numeric in subtraction (-) at lib/cachestate.pm", "Argument \"nanx\" isn't numeric in numeric eq (==) at lib/cachestate.pm", "Argument \"0\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"1\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"2\\x{660}\\x{662}\\x{666}\" isn't numeric in subtraction (-) at lib/util.pm", "Argument \".\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \".5\\x{661}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"0\\x{663}\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"\\x{660}3\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"\\x{663}0\" isn't numeric in multiplication (*) at lib/util.pm", "Argument \"0\\x{ff11}\" isn't numeric in addition (+) at lib/util.pm", "Argument \"0\\x{661}\" isn't numeric in subroutine entry at lib/util.pm"]);
+    let (b, g) = (w.brand(), NOW_S - 3000);
+    let path = format!("home/.local/state/{b}/cache/{SID}.v1.json");
+    let row = |ev: &str, more: &str| {
+        format!("{{\"ts\":\"2026-10-21T11:05:12Z\",\"ev\":\"{ev}\",\"gap_s\":3000{more}}}")
+    };
+    let state = |kw: &str| {
+        let head = format!("\"schema\":\"{b}-cache-state/v1\",\"sid\":\"{SID}\"");
+        format!("{{{head},\"keep_warm\":{{{kw}}}}}\n").into_bytes()
+    };
+    let nines = "9".repeat(400);
+    let mut all = Vec::new();
+    for v in [
+        format!("\\u2003{g}"),
+        format!("\u{a0}{g}\u{2003}"),
+        format!(" \\t\\n\\u000b\\f\\r{g}"),
+        format!("{g}\u{661}"),
+        format!("+{g}.9x"),
+        "\\u0661".into(),
+        "nanx".into(),
+        "-Infinity".into(),
+        nines.clone(),
+    ] {
+        let mut s = scenario(
+            &format!("gap_start {v}"),
+            vec![w.log(&["--stdin"], row("keep_warm_send", ""))],
+        );
+        s.files = vec![(path.clone(), state(&format!("\"gap_start\":\"{v}\"")))];
+        all.push(s);
+        // a gap refused before any ping: its count is 0
+        let why = row("keep_warm_stop", ",\"why\":\"no-idle-path\"");
+        let mut s = scenario(&format!("n {v}"), vec![w.log(&["--stdin"], why)]);
+        let kw = format!("\"gap_start\":{g},\"warm_ping\":[1,2],\"n\":\"{v}\"");
+        s.files = vec![(path.clone(), state(&kw))];
+        all.push(s);
+    }
+    for gap in [&nines, "-1", "1e2"] {
+        let r = row("keep_warm_start", ",\"ping_s\":\"10000000000000000.0\"")
+            .replace("3000", &format!("\"{gap}\""));
+        all.push(scenario(
+            &format!("gap_s {gap}"),
+            vec![w.log(&["--stdin"], r)],
+        ));
+    }
+    // a row's own time, its digits of any script; a text of bytes has ASCII ones alone
+    let ts = |ts: &str| row("compacted", "").replace("2026-10-21T11:05:12Z", ts);
+    for v in [
+        "2026-01-01T00:00:0\\u0661Z",
+        "2026-01-01T00:00:1\u{661}Z",
+        "2\u{660}\u{662}\u{666}-01-01T00:00:00Z",
+        "2026-01-01T00:00:00.\u{661}Z",
+        "2026-01-01T00:00:00.5\u{661}Z",
+        "2026-01-01T00:00:00+0\u{663}:30",
+        "2026-01-01T00:00:00-\u{660}3\u{663}0",
+        "2026-01-01T00:00:0\u{ff11}Z\\n",
+        "2026-01-01T00:00:0\u{661}",
+        "2026-01-01T00:00:0\u{b2}Z",
+        "2026-01-01T00:00:0\u{2160}Z",
+        "2026-01-01T00:00:0\u{2003}Z",
+    ] {
+        all.push(scenario(
+            &format!("ts {v}"),
+            vec![w.log(&["--stdin"], ts(v))],
+        ));
+    }
+    let mut bytes = ts("2026-01-01T00:00:0\u{661}Z").into_bytes();
+    bytes.splice(1..1, *b"\"x\":\"\xff\",");
+    all.push(scenario("ts in bytes", vec![w.log(&["--stdin"], bytes)]));
+    w.same(&all);
 }
 
 #[test]
 fn where_the_cache_state_goes_matches_perl() {
     let w = World::new("place");
-    let row = "{\"ts\":\"2026-10-21T11:05:12Z\",\"ev\":\"compacted\",\"actor\":\"main\"}";
+    let at = |s: u8| {
+        format!("{{\"ts\":\"2026-10-21T11:05:{s:02}Z\",\"ev\":\"compacted\",\"actor\":\"main\"}}")
+    };
+    let refused = w.at("x/.planning/w");
     let one = |name: &str, env: Env, files: &[(&str, &str)], links: &[(&str, &str)]| {
         let mut s = scenario(
             name,
             vec![
-                w.log(&["--stdin"], row),
-                w.log(&["--stream", "paths", "--stdin"], row),
-                // a refused log folder does not stop it
-                w.log(&["--log-dir", "rel", "--root", "rel", "--stdin"], row),
+                w.log(&["--stdin"], at(12)),
+                // the other stream does not reach it
+                w.log(&["--stream", "paths", "--stdin"], at(13)),
+                // nor does a refused log folder stop it (refused in the last scenario alone: else
+                // the rows go to the default root)
+                w.log(
+                    &["--log-dir", &refused, "--root", &refused, "--stdin"],
+                    at(14),
+                ),
             ],
         );
         s.env = env;
         s.files = files
             .iter()
+            .chain(&[("x/.planning/w/a", "")])
             .map(|(p, d)| (p.to_string(), d.as_bytes().to_vec()))
             .collect();
         s.links = links
@@ -863,6 +1122,7 @@ fn where_the_cache_state_goes_matches_perl() {
     let own = format!("home/.local/state/{b}");
     let cache = format!("{own}/cache");
     let state = format!("{own}/cache/{SID}.v1.json");
+    let handoffs = format!("{own}/handoffs");
     let all = [
         one("home", vec![], &[], &[]),
         one("xdg", xdg(w.at("x/st/../state/")), &[], &[]),
@@ -893,13 +1153,138 @@ fn where_the_cache_state_goes_matches_perl() {
             &[("x/real", "")],
             &[(&state, "x/real")],
         ),
+        one(
+            "a refused log folder",
+            vec![],
+            &[],
+            &[(&handoffs, "x/.planning/w")],
+        ),
     ];
     let p = w.same(&all);
-    assert!(!file(&p[0].1, "v1.json").is_empty());
-    assert!(file(&p[5].1, "v1.json").is_empty());
+    // NOW_S is 11:05:12Z
+    for (step, s) in [(0, 0), (1, 0), (2, 2)] {
+        let state =
+            String::from_utf8_lossy(file(&p.last().unwrap().1[step], "v1.json")).into_owned();
+        let want = format!("\"compacted_at\":{},", NOW_S + s);
+        assert!(state.contains(&want), "step {step}: {state}");
+    }
+    assert!(!file(last(&p[0]), "v1.json").is_empty());
+    let said = &p.last().unwrap().0[2];
+    assert!(
+        said.0 == 3 && said.1 == "REFUSED: root-in-planning\n",
+        "{said:?}"
+    );
+    assert!(file(last(&p[5]), "v1.json").is_empty());
+}
+
+/// A name outside ASCII joined to a state folder outside ASCII: Perl writes the folder's bytes as
+/// characters, so its name is encoded twice.
+#[test]
+fn a_state_folder_and_name_outside_ascii_match_perl() {
+    let w = World::new("names");
+    let manifest = w.stage().join(".claude-plugin/plugin.json");
+    let row = "{\"ts\":\"2026-10-21T11:05:12Z\",\"ev\":\"compacted\"}";
+    let note = format!(
+        "{{\"at\":{NOW_S},\"windows\":[{{\"kind\":\"seven_day\",\"pct\":7,\"resets_at\":null}}]}}"
+    );
+    let mut seen = Vec::new();
+    for name in ["\u{3a3}x", "caf\\u00e9", "plain"] {
+        put(
+            &manifest,
+            format!("{{\"name\":\"{name}\",\"version\":\"1.0.0\"}}").as_bytes(),
+        );
+        for (k, dir) in [
+            ("XDG_STATE_HOME", "x/caf\u{e9}"),
+            ("XDG_STATE_HOME", "x/st"),
+            ("HOME", "home/caf\u{e9}"),
+        ] {
+            let steps = vec![
+                w.log(&["--stdin"], row),
+                usage(&["--sid", SID, "--stdin"], &note),
+                usage(&[], ""),
+            ];
+            let mut s = scenario(&format!("{name} in {dir}"), steps);
+            s.env = vec![(k, w.at(dir).into())];
+            let p = w.same(std::slice::from_ref(&s));
+            let f = last(&p[0])
+                .iter()
+                .find(|(f, ..)| f.ends_with("usage.v1.json"));
+            seen.extend(f.map(|(f, ..)| f.display().to_string()));
+        }
+    }
+    let twice = |f: &String| f.contains("caf\u{c3}\u{a9}/");
+    assert_eq!(seen.iter().filter(|f| twice(f)).count(), 2, "{seen:?}");
 }
 
 // ------------------------------------------------------------------ log: jobs
+
+/// Calls that are refused, or need no stdin, end while it is open and gives nothing.
+#[test]
+fn a_refused_call_does_not_wait_for_its_stdin() {
+    let w = World::new("unread");
+    let job = "{\"task_id\":\"b1\",\"command\":\"ls\"}\n";
+    let jobs = w.log(&["--stream", "jobs", "--stdin"], job);
+    let refused = w.at("x/.planning/w");
+    let words = [
+        "--log-dir",
+        &refused,
+        "--root",
+        &refused,
+        "--stream",
+        "jobs",
+        "--stdin",
+    ];
+    let mut in_planning = scenario("jobs, a refused log folder", vec![w.log(&words, job)]);
+    in_planning.files = vec![("x/.planning/w/a".into(), Vec::new())];
+    let handoffs = format!("home/.local/state/{}/handoffs", w.brand());
+    in_planning.links = vec![(handoffs, "x/.planning/w".into())];
+    let mut perls = scenario("Perl's, and no Perl", vec![w.log(&["--stdin"], "{}\n")]);
+    perls.files = vec![options(&w, "\"secret_extra_rules\":\"HARD:a\\\\Kb\"")];
+    let one = |name: &str, step: Step| scenario(name, vec![step]);
+    let all = [
+        one("jobs, no live record", jobs.clone()),
+        in_planning,
+        one("two sources", w.log(&["--json", "{}", "--stdin"], "")),
+        one(
+            "an unknown stream",
+            w.log(&["--stream", "x", "--stdin"], ""),
+        ),
+        one("--json", w.log(&["--json", "{}"], "")),
+        one("usage", usage(&["--sid", SID], "")),
+        one("usage, a wrong word", usage(&["--stdin", "x"], "")),
+        perls,
+    ];
+    let codes = all.iter().map(|s| {
+        let ask = |who| {
+            w.start(s);
+            let (ended, a) = w.unread(who, &s.steps[0], &s.env, 60);
+            assert!(ended, "{who:?} waits: {}", s.name);
+            (a, w.files())
+        };
+        let n = ask(Who::Native);
+        if s.name.starts_with("jobs, a refused") {
+            assert_eq!(n.0.1, "REFUSED: root-in-planning\n");
+        }
+        if s.name.starts_with("Perl's") {
+            assert_eq!(n.0.1, "REFUSED: helper-runtime\n");
+        } else {
+            let p = ask(Who::Perl);
+            assert_eq!(n.0, p.0, "{}", s.name);
+            assert_eq!(files_differ(&n.1, &p.1), None, "{}", s.name);
+        }
+        n.0.0
+    });
+    assert_eq!(codes.collect::<Vec<_>>(), [3, 3, 64, 64, 0, 0, 0, 3]);
+    // the wait tells: an accepted caller's call does not end before its stdin comes
+    let mut s = one("accepted", jobs);
+    s.files = vec![live(SID, "")];
+    for who in [Who::Perl, Who::Native] {
+        w.start(&s);
+        let (ended, a) = w.unread(who, &s.steps[0], &s.env, 2);
+        assert_eq!((ended, a.0), (false, 0), "{who:?} {a:?}");
+        assert!(!file(&w.files(), "jobs.jsonl").is_empty());
+    }
+}
 
 /// The live record of this session for the test's own process.
 fn live(sid: &str, more: &str) -> (String, Vec<u8>) {
@@ -913,7 +1298,12 @@ fn live(sid: &str, more: &str) -> (String, Vec<u8>) {
 
 #[test]
 fn the_jobs_caller_check_matches_perl() {
-    let w = World::new("caller");
+    let w = World::new("caller").warns(&[
+        "Argument \" PIDx\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{2003}PID\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{a0}PID\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Use of uninitialized value in addition (+) at lib/jobrec.pm",
+    ]);
     let job = "{\"task_id\":\"b1\",\"command\":\"ls\"}\n";
     let pid = std::process::id();
     let (name, good) = live(SID, ",\"cwd\":\"/w\"");
@@ -944,6 +1334,27 @@ fn the_jobs_caller_check_matches_perl() {
         (
             "pid as text",
             vec![(name.clone(), other(&pids, &format!("\"pid\":\" {pid}x\"")))],
+        ),
+        (
+            "pid after ASCII blanks",
+            vec![(
+                name.clone(),
+                other(&pids, &format!("\"pid\":\"\\t\\n\\u000b\\f\\r +{pid}.0\"")),
+            )],
+        ),
+        (
+            "pid after an em space",
+            vec![(
+                name.clone(),
+                other(&pids, &format!("\"pid\":\"\\u2003{pid}\"")),
+            )],
+        ),
+        (
+            "pid after a no-break space",
+            vec![(
+                name.clone(),
+                other(&pids, &format!("\"pid\":\"\u{a0}{pid}\"")),
+            )],
         ),
         ("pid", vec![(name.clone(), other(&pids, "\"pid\":1"))]),
         ("no pid", vec![(name.clone(), other("\"pid\"", "\"x\""))]),
@@ -978,7 +1389,7 @@ fn the_jobs_caller_check_matches_perl() {
             let stdin = "{\"task_id\":\"b1\",\"command\":\"ls\",\"cwd\":\"/z\"}\nx\n";
             let steps = vec![
                 w.log(&["--stream", "jobs", "--stdin"], job),
-                // a refused caller's stdin is not read
+                // a refusal comes before the batch is checked
                 w.log(&["--stream", "jobs", "--stdin"], stdin),
             ];
             let mut s = scenario(&format!("caller {n}"), steps);
@@ -1025,6 +1436,9 @@ fn the_jobs_caller_check_matches_perl() {
         ("caller none", 3),
         ("caller good", 0),
         ("caller ended", 3),
+        ("caller pid after ASCII blanks", 0),
+        ("caller pid after an em space", 3),
+        ("caller pid after a no-break space", 3),
         ("caller parent", 3),
         ("caller read", 0),
         ("caller read, another", 3),
@@ -1035,7 +1449,8 @@ fn the_jobs_caller_check_matches_perl() {
 
 #[test]
 fn job_rows_match_perl() {
-    let w = World::new("jobs");
+    let w = World::new("jobs")
+        .warns(&["Argument \"0\\x{661}\" isn't numeric in addition (+) at lib/util.pm"]);
     let uid = std::fs::metadata(&w.dir).unwrap().uid();
     let base = if cfg!(target_os = "macos") {
         "/private/tmp"
@@ -1060,6 +1475,8 @@ fn job_rows_match_perl() {
         ",\"launched_at\":\"2026-10-21 14:05:00\"".into(),
         ",\"launched_at\":\"2026-10-21T14:05:00Z\\n\"".into(),
         ",\"launched_at\":\"yesterday\"".into(),
+        ",\"launched_at\":\"2026-10-21T14:05:0\u{661}Z\"".into(),
+        ",\"launched_at\":\"2026-10-21T14:05:0\u{b2}Z\"".into(),
         ",\"launched_at\":17".into(),
         format!(",\"launched_at\":\"2026-10-21T14:05:00.{}Z\"", "1".repeat(43)),
         format!(",\"launched_at\":\"2026-10-21T14:05:00.{}Z\"", "1".repeat(44)),
@@ -1182,9 +1599,9 @@ fn job_rows_match_perl() {
     s.files[0] = live(SID, "");
     all.push(s);
     let p = w.same(&all);
-    let rows = String::from_utf8_lossy(file(&p[0].1, "jobs.jsonl")).into_owned();
+    let rows = String::from_utf8_lossy(file(last(&p[0]), "jobs.jsonl")).into_owned();
     assert_eq!(rows.lines().count(), lines.len() + 1);
-    let rows = rows + &String::from_utf8_lossy(file(&p.last().unwrap().1, "jobs.jsonl"));
+    let rows = rows + &String::from_utf8_lossy(file(last(p.last().unwrap()), "jobs.jsonl"));
     for part in [
         "\"output_path_check\":\"agrees\"",
         "\"output_path_check\":\"differs\"",
@@ -1202,14 +1619,18 @@ fn job_rows_match_perl() {
 /// Relaunches that wait, and those that a job row fulfilled already.
 #[test]
 fn pending_relaunches_match_perl() {
-    let w = World::new("pending");
+    let w = World::new("pending").warns(&[
+        "Use of uninitialized value in addition (+) at lib/jobrec.pm",
+        "Argument \"\\x{663}\" isn't numeric in addition (+) at lib/jobrec.pm",
+        "Argument \"12\\x{663}\\x{a}\" isn't numeric in addition (+) at lib/jobrec.pm",
+    ]);
     // printf 'make lint' | shasum -a 256, read from a first run's row
     let job = |t: &str| format!("{{\"task_id\":\"{t}\",\"command\":\"make lint\"}}\n");
     let step = |s: String| w.log(&["--stream", "jobs", "--stdin"], s);
     let mut first = scenario("first", vec![step(job("a"))]);
     first.files = vec![live(SID, "")];
     let p = w.same(std::slice::from_ref(&first));
-    let row = String::from_utf8_lossy(file(&p[0].1, "jobs.jsonl")).into_owned();
+    let row = String::from_utf8_lossy(file(last(&p[0]), "jobs.jsonl")).into_owned();
     let sha = row.split("\"command_sha256\":\"").nth(1).unwrap()[..64].to_string();
     let pend = |more: &str| format!("{{\"ev\":\"relaunch_pending\",\"sha256\":\"{sha}\"{more}}}\n");
     let done = |of: &str| {
@@ -1240,6 +1661,18 @@ fn pending_relaunches_match_perl() {
             done("\"true\"").replace("job", "stop"),
         ),
         (pend(",\"epoch\":18446744073709551615"), "x\n[]\n\n".into()),
+        (pend(",\"epoch\":\"\\u0663\""), String::new()),
+        (pend(",\"epoch\":\"12\u{663}\\n\""), String::new()),
+        (pend(",\"epoch\":\"\u{b2}\""), String::new()),
+        // the two parts are compared joined by a tab, wherever it came from
+        (
+            pend(",\"task_id\":\"a\\tb\",\"epoch\":3"),
+            done("\"a\"").replace(&sha, &format!("b\\t{sha}")),
+        ),
+        (
+            pend(",\"task_id\":\"\\u00e9\\tb\",\"epoch\":3"),
+            done("\"\u{e9}\"").replace(&sha, &format!("b\\t{sha}")),
+        ),
         ("x\n[]\n{\"sha256\":null}\n".into(), String::new()),
         (String::new(), done("\"p1\"")),
         (pend("").replace(&sha, "0"), String::new()),
@@ -1258,7 +1691,7 @@ fn pending_relaunches_match_perl() {
         all.push(s);
     }
     let p = w.same(&all);
-    let rows = String::from_utf8_lossy(file(&p[3].1, "jobs.jsonl")).into_owned();
+    let rows = String::from_utf8_lossy(file(last(&p[3]), "jobs.jsonl")).into_owned();
     assert!(
         rows.contains("\"relaunch_of\":\"p2\",\"epoch\":8"),
         "{rows}"
@@ -1313,15 +1746,126 @@ fn secrets_in_a_command_are_withheld_as_in_perl() {
     }
     let p = w.same(&all);
     let n = w.run(Who::Native, &all[1]);
-    for (secret, left) in [(token.as_str(), &p[1].1), (&token, &n.1), ("zebra42", &n.1)] {
+    let (theirs, ours) = (last(&p[1]), last(&n));
+    for (secret, left) in [(token.as_str(), theirs), (&token, ours), ("zebra42", ours)] {
         let held = |b: &Vec<u8>| b.windows(secret.len()).any(|x| x == secret.as_bytes());
         let l = left
             .iter()
             .filter(|(p, _, _)| p.to_str().unwrap().contains(".watch"));
         assert!(!l.filter_map(|(_, _, b)| b.as_ref()).any(held), "{secret}");
     }
-    let rows = String::from_utf8_lossy(file(&n.1, "jobs.jsonl")).into_owned();
+    let rows = String::from_utf8_lossy(file(last(&n), "jobs.jsonl")).into_owned();
     assert_eq!(rows.matches("\"command\":null").count(), 5, "{rows}");
+}
+
+/// The shipped spec on the stage, with these rules before its own.
+fn spec_with(w: &World, rules: &str) {
+    let f = w.stage().join("assets/handoff-spec.json");
+    let spec = std::fs::read_to_string(repo().join("plugin/assets/handoff-spec.json")).unwrap();
+    let key = "\"secret_rules\": [";
+    assert_eq!(spec.matches(key).count(), 1);
+    put(&f, spec.replace(key, &format!("{key}{rules},")).as_bytes());
+}
+
+/// A rule of a damaged spec holds whatever its id is.
+#[test]
+fn a_rule_holds_whatever_its_id_is() {
+    let w = World::new("ids")
+        .warns(&["Argument \"\\x{2003}9\" isn't numeric in numeric lt (<) at lib/secrets.pm"]);
+    let ids = [
+        "[]",
+        "[]",
+        "[1,[\"\u{e9}\"]]",
+        "{}",
+        "{\"b\":null,\"a\":1}",
+        "true",
+        "false",
+        "\"true\"",
+        "5",
+        "\"5\"",
+        "1.50",
+        "0",
+        "\"\"",
+        "\"\u{e9}\"",
+        "\"\\u00e9\"",
+        "\"\\u2603\"",
+        "1e400",
+    ];
+    let mut rules: Vec<String> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            format!("{{\"id\":{id},\"class\":\"hard\",\"re\":\"zebra{i}(?![0-9])|quagga\"}}")
+        })
+        .collect();
+    // the em space ends the number before it starts: no entropy is asked for
+    rules.push(
+        "{\"id\":\"e\",\"class\":\"HARD\",\"re\":\"okapi+\",\"min_entropy\":\"\\u20039\"}".into(),
+    );
+    // Perl leaves a WARN rule without an id out
+    rules.push("{\"class\":\"WARN\",\"re\":\"gnu\"}".into());
+    spec_with(&w, &rules.join(","));
+    let words = (0..ids.len()).map(|i| format!("zebra{i}"));
+    let words: Vec<String> = words
+        .chain(["quagga", "okapi", "gnu"].map(String::from))
+        .collect();
+    let jobs: String = words
+        .iter()
+        .enumerate()
+        .map(|(i, x)| format!("{{\"task_id\":\"b{i}\",\"command\":\"echo {x}\"}}\n"))
+        .collect();
+    let mut s = scenario("ids", vec![w.log(&["--stream", "jobs", "--stdin"], jobs)]);
+    s.files = vec![live(SID, "")];
+    w.same(std::slice::from_ref(&s));
+    let n = w.run(Who::Native, &s);
+    let rows = String::from_utf8_lossy(file(last(&n), "jobs.jsonl")).into_owned();
+    assert_eq!(
+        rows.matches("\"command\":null").count(),
+        words.len() - 1,
+        "{rows}"
+    );
+    assert!(rows.contains("\"command_withheld\":[[]]"), "{rows}");
+
+    // stricter than Perl, which leaves this rule out too: a HARD rule is never dropped
+    for id in ["", "\"id\":null,"] {
+        spec_with(&w, &format!("{{{id}\"class\":\"HARD\",\"re\":\"zebra\"}}"));
+        let n = w.run(Who::Native, &s);
+        let rows = String::from_utf8_lossy(file(last(&n), "jobs.jsonl")).into_owned();
+        assert!(!rows.contains("zebra"), "{rows}");
+        assert!(rows.contains("\"command_withheld\":[\"no-id\"]"), "{rows}");
+    }
+}
+
+/// What came before a failed read counts, for each command that reads its stdin.
+#[test]
+fn a_read_error_keeps_what_came_before_it() {
+    let w = World::new("torn");
+    let plain = format!(
+        "{{\"at\":{NOW_S},\"windows\":[{{\"kind\":\"seven_day\",\"pct\":7,\"resets_at\":null}}]}}"
+    );
+    for (name, step, end) in [
+        ("log", w.log(&["--stdin"], "{\"a\":1}\n{\"b\":2}"), "jsonl"),
+        (
+            "jobs",
+            w.log(
+                &["--stream", "jobs", "--stdin"],
+                "{\"task_id\":\"b1\",\"command\":\"ls\"}",
+            ),
+            "jobs.jsonl",
+        ),
+        (
+            "usage",
+            usage(&["--sid", SID, "--stdin"], &plain),
+            "usage.v1.json",
+        ),
+    ] {
+        let mut s = scenario(name, vec![step]);
+        s.files = vec![live(SID, "")];
+        let [p, n] = [Who::Perl, Who::Native].map(|who| w.run_with(who, &s, Stdin::Torn));
+        assert_eq!(differs(&s, &n, &p), None);
+        assert_eq!(p.0[0].0, 0, "{:?}", p.0);
+        assert!(!file(last(&p), end).is_empty(), "{name}");
+    }
 }
 
 /// A HARD rule that gives no answer: the command is withheld, with the rule's row.
@@ -1338,8 +1882,8 @@ fn a_stopped_rule_withholds_the_command() {
         options(&w, "\"secret_extra_rules\":\"HARD:a*\""),
     ];
     w.same(std::slice::from_ref(&s));
-    let (_, l) = w.run(Who::Native, &s);
-    let text = |end: &str| String::from_utf8_lossy(file(&l, end)).into_owned();
+    let n = w.run(Who::Native, &s);
+    let text = |end: &str| String::from_utf8_lossy(file(last(&n), end)).into_owned();
     let want = "\"command_withheld\":[\"regex-timeout\"]";
     let rows = text("jobs.jsonl");
     assert!(rows.contains(want) && !rows.contains("plain"), "{rows}");
@@ -1555,6 +2099,36 @@ fn usage_matches_perl() {
         format!("{plain}{}", " ".repeat(65536 - plain.len())),
         format!("{plain}{}", " ".repeat(65537 - plain.len())),
     ];
+    // resets past every number, more windows than the record holds
+    let mut inputs = inputs;
+    let ends = |l: &[&str]| -> String {
+        let l: Vec<String> = (0..65)
+            .map(|i| {
+                win(
+                    &format!("\"k{i}\""),
+                    "1",
+                    l.get(i).copied().unwrap_or("null"),
+                )
+            })
+            .collect();
+        stdin(&now, &format!("[{}]", l.join(",")))
+    };
+    let nines = format!("\"{}\"", "9".repeat(400));
+    inputs.push(ends(&["\"1e400\""]));
+    inputs.push(ends(&["\"1e400\"", &nines, "\"-1e400\"", "1e400"]));
+    // a whole number with a point stays a whole number
+    inputs.push(ends(&[
+        "10000000000000000.0",
+        "9007199254740993.0",
+        "4503599627370497.5",
+        "18446744073709549568.0",
+        "18446744073709551615.0",
+        "18446744073709551616.0",
+        "15e18",
+        "\"10000000000000000.0\"",
+        "\"1e16\"",
+        "10000000000000000",
+    ]));
     for (i, input) in inputs.iter().enumerate() {
         let name = format!("input {i}");
         all.push(scenario(&name, vec![usage(&add, input), usage(&[], "")]));
@@ -1601,12 +2175,25 @@ fn usage_matches_perl() {
             entry(&format!("s{i:07}"), "plugin", t - i, &r)
         })
         .collect();
+    // one window whose reset never comes, of more sessions than the record holds
+    let endless: Vec<String> = (0..80)
+        .map(|i| {
+            let e = entry(
+                &format!("s{i:07}"),
+                "plugin",
+                t - i,
+                ",\"resets_at\":\"1e400\"",
+            );
+            e.replace("five_hour", "spend_limit")
+        })
+        .collect();
     let mut found = vec![
         record(&schema, &kept),
         record(&schema, &kept[..2]),
         record("other/v1", &kept),
         record(&schema, &full),
         record(&schema, &[&full[..], &full[..10]].concat()),
+        record(&schema, &endless),
         "{\"schema\":".into(),
         "[]".into(),
         String::new(),
@@ -1643,7 +2230,7 @@ fn usage_matches_perl() {
     }
     let p = w.same(&all);
     // it writes nothing but its record
-    let l = &p[all.iter().position(|s| s.name == "input 11").unwrap()].1;
+    let l = last(&p[all.iter().position(|s| s.name == "input 11").unwrap()]);
     let files: Vec<_> = l.iter().filter(|(_, _, b)| b.is_some()).collect();
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].1, 0o600);

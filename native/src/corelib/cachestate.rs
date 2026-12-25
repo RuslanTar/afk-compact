@@ -12,8 +12,10 @@ use super::ctx::Ctx;
 use super::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
+use crate::rx::{Flags, Hay, Rx};
 use crate::{args, secrets, sha, timefmt};
 use std::io::Write;
+use std::sync::OnceLock;
 
 /// $MAX_BYTES: a larger state file is not read.
 const MAX_BYTES: usize = 65536;
@@ -37,7 +39,9 @@ pub fn base(ctx: &Ctx) -> Option<Vec<u8>> {
             util::is_abs(&h).then(|| util::join(&[&h, b"/.local/state"]))?
         }
     };
-    fs::clean_path(&util::join(&[&root, b"/", &ctx.brand.b]), None)
+    // Perl's join: a name outside ASCII makes the folder's bytes characters
+    let dir = util::cat(&[&PStr::bytes(&root), &PStr::ascii("/"), &ctx.brand]);
+    fs::clean_path(&dir.b, None)
 }
 
 /// cachestate::sid_ok: a session id that is no placeholder.
@@ -87,6 +91,27 @@ pub(super) fn float(n: Num) -> f64 {
         Num::Iv(i) => i as f64,
         Num::Uv(u) => u as f64,
         Num::Nv(f) => f,
+    }
+}
+
+/// util::parse_iso of a text; in a character string every script's digits are digits.
+pub(super) fn epoch(t: &PStr) -> Option<f64> {
+    static DIGIT: OnceLock<Rx> = OnceLock::new();
+    let digit = |c: char| {
+        let rx = || Rx::new(&PStr::ascii(r"\d"), Flags::default()).expect("a class");
+        let one = PStr::chars(c.encode_utf8(&mut [0; 4]));
+        c.is_ascii_digit()
+            || !c.is_ascii()
+                && DIGIT
+                    .get_or_init(rx)
+                    .is_match(&Hay::new(&one))
+                    .unwrap_or(false)
+    };
+    let s = std::str::from_utf8(&t.b).ok()?;
+    if t.utf8 {
+        timefmt::parse_iso_by(s, &digit)
+    } else {
+        timefmt::parse_iso(s)
     }
 }
 
@@ -284,8 +309,7 @@ fn token(r: &Val, key: &str, digits: bool, default: &str) -> Val {
 /// cachestate::_apply: one row into the state; true when it changed.
 fn apply(s: &mut Val, r: &Val) -> bool {
     let ts = util::plain_at(r, "ts").unwrap_or_else(|| PStr::ascii(""));
-    let t = std::str::from_utf8(&ts.b).ok().and_then(timefmt::parse_iso);
-    let Some(t) = t else { return false };
+    let Some(t) = epoch(&ts) else { return false };
     let mut ch = false;
     // a row after the session's end: it runs again
     if stamp(s, "ended_at").is_some_and(|end| t > end) {
@@ -453,10 +477,13 @@ fn stop(kw: &mut Option<Val>, r: &Val, t: f64, gs: f64, same: bool) {
     *kw = Some(k);
 }
 
-/// Perl's `int`.
+/// Perl's `int`: an integer wherever one holds the value.
 pub(super) fn whole(n: Num) -> Num {
+    const IV_END: f64 = 9_223_372_036_854_775_808.0;
     match n {
-        Num::Nv(f) => jsonc::nv_add_zero(f.trunc()),
+        Num::Nv(f) if f > -IV_END && f < IV_END => Num::Iv(f as i64),
+        Num::Nv(f) if (IV_END..2.0 * IV_END).contains(&f) => Num::Uv(f as u64),
+        Num::Nv(f) => Num::Nv(f.trunc()),
         n => n,
     }
 }
@@ -490,6 +517,25 @@ mod tests {
         ] {
             assert_eq!(d(json, false).as_deref(), plain, "{json}");
             assert_eq!(d(json, true).as_deref(), exp, "{json} exp");
+        }
+    }
+
+    #[test]
+    fn a_whole_number_is_an_integer_as_far_as_one_goes() {
+        let w = |f: f64| jsonc::fmt_num(whole(Num::Nv(f)));
+        for (f, want) in [
+            (0.9, "0"),
+            (-0.9, "0"),
+            (-1.5, "-1"),
+            (1e16, "10000000000000000"),
+            (-1e16, "-10000000000000000"),
+            (9.3e18, "9300000000000000000"),
+            (1.5e19, "15000000000000000000"),
+            (1.9e19, "1.9e+19"),
+            (-9.3e18, "-9.3e+18"),
+            (f64::INFINITY, "Inf"),
+        ] {
+            assert_eq!(w(f), want);
         }
     }
 

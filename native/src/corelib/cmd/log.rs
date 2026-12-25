@@ -14,7 +14,6 @@ use crate::jsonc::{self, Val};
 use crate::{lock, timefmt};
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::io::Read;
 
 pub const RUN: Option<crate::Run> = Some(run);
 
@@ -31,12 +30,9 @@ fn no_folder(rc: &RunCtx) -> Result<i32, Stop> {
     refused(rc.root_reason("log_dir").unwrap_or("no-watch"))
 }
 
-/// All of stdin; None past [`BATCH_MAX`]. What came before a failed read counts, as in Perl.
-fn read_stdin() -> Option<Vec<u8>> {
-    let mut raw = Vec::new();
-    let most = BATCH_MAX as u64 + 1;
-    let _ = std::io::stdin().lock().take(most).read_to_end(&mut raw);
-    (raw.len() <= BATCH_MAX).then_some(raw)
+/// All of stdin; None past [`BATCH_MAX`].
+fn batch() -> Option<Vec<u8>> {
+    Some(super::read_stdin(BATCH_MAX + 1)).filter(|raw| raw.len() <= BATCH_MAX)
 }
 
 /// The lines that hold something, with their number (blank ones count).
@@ -104,7 +100,8 @@ fn restamp(row: &[u8], j: &Val) -> Vec<u8> {
     let new = ts.as_deref().and_then(|ts| {
         let (base, ms, off) = stamp(ts)?;
         let iso = timefmt::iso(timefmt::parse_iso(&format!("{base}{off}"))?, false);
-        let (base, off) = iso.split_at_checked(19)?;
+        // cut at the 19th character as Perl cuts it, with a shorter year too
+        let (base, off) = iso.split_at_checked(19.min(iso.len()))?;
         Some(format!("{base}{ms}{off}"))
     });
     let (Some(ts), Some(new)) = (ts, new) else {
@@ -192,7 +189,7 @@ fn run(argv: &[OsString]) -> i32 {
             Err(Bad::Usage(e)) => Err(Stop::die(&e)),
         };
         if stdin {
-            let Some(raw) = read_stdin() else {
+            let Some(raw) = batch() else {
                 return refused("batch-too-large");
             };
             for (k, line) in lines(&raw) {
@@ -234,7 +231,7 @@ fn jobs(rc: &mut RunCtx) -> Result<i32, Stop> {
             return refused("jobs-caller");
         }
     };
-    let Some(raw) = read_stdin() else {
+    let Some(raw) = batch() else {
         return refused("batch-too-large");
     };
     let mut rows = Vec::new();
