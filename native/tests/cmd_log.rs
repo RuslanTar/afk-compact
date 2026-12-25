@@ -823,8 +823,7 @@ fn stamps_match_perl() {
         "caf\u{e9}",
     ] {
         let plain = format!("{{\"v\":1,\"ts\":\"{ts}\",\"ev\":\"x\"}}");
-        let twice =
-            format!("{{\"a\":{{\"ts\" : \"{ts}\"}},\"ts\"\t:\"{ts}\",\"ts\":\"{ts}\"}}");
+        let twice = format!("{{\"a\":{{\"ts\" : \"{ts}\"}},\"ts\"\t:\"{ts}\",\"ts\":\"{ts}\"}}");
         stamped.push((ts, [plain, twice]));
     }
     let z = "2026-10-21T11:05:12Z";
