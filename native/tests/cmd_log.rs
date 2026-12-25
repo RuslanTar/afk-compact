@@ -52,8 +52,8 @@ struct Scenario {
     steps: Vec<Step>,
 }
 
-/// Exit code, stdout, stderr (`text`).
-type Answer = (i32, String, String);
+/// Exit code, stdout, stderr.
+type Answer = (i32, Vec<u8>, Vec<u8>);
 /// Path, mode, bytes (none for a folder).
 type Left = Vec<(PathBuf, u32, Option<Vec<u8>>)>;
 /// Each call's answer, and the files after each.
@@ -64,27 +64,21 @@ fn last(r: &Ran) -> &Left {
     r.1.last().unwrap()
 }
 
-/// A call's output with nothing lost: a byte that is no UTF-8 is a character of its own, of the
-/// last private plane.
 fn text(b: &[u8]) -> String {
-    let own = |c: char| u32::from(c) >= 0x10_ff00;
-    let mut out = String::new();
-    for part in b.utf8_chunks() {
-        assert!(!part.valid().contains(own));
-        out += part.valid();
-        let lone = part.invalid().iter();
-        out.extend(lone.map(|&x| char::from_u32(0x10_ff00 + u32::from(x)).unwrap()));
-    }
-    out
+    String::from_utf8_lossy(b).into_owned()
 }
 
-/// What a call finds on its stdin.
+/// What a call finds on its stdin, and what it may take.
 #[derive(Clone, Copy, PartialEq)]
 enum Stdin {
     Whole,
     /// The bytes, then a read error (EAGAIN), the pipe still open.
     Torn,
+    /// The bytes, and 512 MB of address space where the system can limit it (not macOS).
+    Small,
 }
+
+const SMALL: &str = "ulimit -v 524288 2>/dev/null; exec \"$@\"";
 
 /// Reads fail once the pipe is empty, for the program that takes this one's place.
 const TORN: &str = "use Fcntl; my $r = ''; vec($r, 0, 1) = 1; select $r, undef, undef, undef; \
@@ -181,35 +175,39 @@ impl World {
         w
     }
 
-    /// Perl's warnings that are no difference here, each as `<text> at <file under helper/>`, this
-    /// process's id written PID. Each must come; any other line of Perl's stderr is compared.
+    /// Perl's warnings that are no difference here, each as `<text> at <file under helper/>`, with
+    /// PID for this process's id. Each must come; any other line of Perl's stderr is compared.
     fn warns(self, named: &[&'static str]) -> World {
         self.warnings.lock().unwrap().named = named.to_vec();
         self
     }
 
     /// Perl's stderr without the lines that `warns` names.
-    fn without_warnings(&self, err: &str) -> String {
+    fn without_warnings(&self, err: &[u8]) -> Vec<u8> {
         let from = format!(" at {}/helper/", self.stage().display());
-        let form = |l: &str| {
+        let form = |l: &[u8]| {
+            let l = std::str::from_utf8(l).ok()?;
             let (text, at) = l.trim_end_matches('\n').rsplit_once(from.as_str())?;
             let (file, line) = at.strip_suffix('.')?.split_once(" line ")?;
             let digits = !line.is_empty() && line.bytes().all(|c| c.is_ascii_digit());
-            let text = text.replace(&std::process::id().to_string(), "PID");
             digits.then(|| format!("{text} at {file}"))
         };
         let mut w = self.warnings.lock().unwrap();
-        let mut kept = String::new();
-        for l in err.split_inclusive('\n') {
+        let pid = std::process::id().to_string();
+        let mut kept = Vec::new();
+        for l in err.split_inclusive(|c| *c == b'\n') {
             let Some(f) = form(l) else {
-                kept += l;
+                kept.extend(l);
                 continue;
             };
-            let named = w.named.iter().any(|n| *n == f);
-            if !named {
-                kept += l;
+            // the id goes into the names that ask for it: another number can hold its digits
+            let name = w.named.iter().find(|n| n.replace("PID", &pid) == f);
+            let name = name.map(|n| n.to_string());
+            if name.is_none() {
+                kept.extend(l);
             }
-            let to = if named { &mut w.seen } else { &mut w.other };
+            let to = if name.is_some() { &mut w.seen } else { &mut w.other };
+            let f = name.unwrap_or(f);
             if !to.contains(&f) {
                 to.push(f);
             }
@@ -254,6 +252,9 @@ impl World {
         if stdin == Stdin::Torn {
             words.splice(0..0, ["perl", "-e", TORN, "--"].map(OsString::from));
         }
+        if stdin == Stdin::Small {
+            words.splice(0..0, ["/bin/sh", "-c", SMALL, "sh"].map(OsString::from));
+        }
         let mut c = Command::new(&words[0]);
         c.args(&words[1..])
             .args(args.iter().map(|a| OsStr::from_bytes(a)))
@@ -282,13 +283,12 @@ impl World {
     }
 
     fn answer(&self, who: Who, o: &Output) -> Answer {
-        let err = text(&o.stderr);
         (
             o.status.code().unwrap_or(-1),
-            text(&o.stdout),
+            o.stdout.clone(),
             match who {
-                Who::Perl => self.without_warnings(&err),
-                Who::Native => err,
+                Who::Perl => self.without_warnings(&o.stderr),
+                Who::Native => o.stderr.clone(),
             },
         )
     }
@@ -439,7 +439,8 @@ fn differs(s: &Scenario, n: &Ran, p: &Ran) -> Option<String> {
         let stdin: String = stdin.chars().take(300).collect();
         let (a, b) = (&n.0[i], &p.0[i]);
         let what = if a != b {
-            format!("\n    native {a:?}\n    perl   {b:?}")
+            let show = |a: &Answer| format!("{} {} {}", a.0, a.1.escape_ascii(), a.2.escape_ascii());
+            format!("\n    native {}\n    perl   {}", show(a), show(b))
         } else {
             files_differ(&n.1[i], &p.1[i])?
         };
@@ -530,8 +531,10 @@ fn a_difference_is_found() {
     n.1[0].remove(0);
     assert!(differs(&a, &n, &p).unwrap().contains("files"));
     // and a byte that is no UTF-8
-    assert_ne!(text(b"a\xffb"), text(b"a\xfeb"));
-    assert_eq!(text("caf\u{e9}\n".as_bytes()), "caf\u{e9}\n");
+    let (mut x, mut y) = (p.clone(), p.clone());
+    x.0[0].2 = b"a\xffb".to_vec();
+    y.0[0].2 = b"a\xfeb".to_vec();
+    assert!(differs(&a, &x, &y).unwrap().contains("xff"));
     // a file that the next call puts right
     let two = |x: &str| {
         let (x, y) = (w.log(&["--json", x], ""), w.log(&["--json", "{}"], ""));
@@ -677,12 +680,12 @@ fn an_argument_that_ends_with_a_newline_is_refused() {
     let one = |more: &[&str]| w.call(Who::Native, &w.log(more, ""), &Vec::new());
     let newline = (
         64,
-        String::new(),
-        "usage: an argument ends with a newline\n".into(),
+        Vec::new(),
+        b"usage: an argument ends with a newline\n".to_vec(),
     );
     assert_eq!(one(&["--json", "{\"a\":1}\n"]), newline);
     assert_eq!(one(&["--stream", "mod\n", "--json", "{}"]), newline);
-    let word = (64, String::new(), "usage: unexpected argument x\n".into());
+    let word = (64, Vec::new(), b"usage: unexpected argument x\n".to_vec());
     assert_eq!(one(&["--json", "{}", "x"]), word);
     assert!(!w.dir.join("w").exists());
 }
@@ -1230,7 +1233,7 @@ fn where_the_cache_state_goes_matches_perl() {
     assert!(!file(last(&p[0]), "v1.json").is_empty());
     let said = &p.last().unwrap().0[2];
     assert!(
-        said.0 == 3 && said.1 == "REFUSED: root-in-planning\n",
+        said.0 == 3 && said.1 == b"REFUSED: root-in-planning\n",
         "{said:?}"
     );
     assert!(file(last(&p[5]), "v1.json").is_empty());
@@ -1322,10 +1325,10 @@ fn a_refused_call_does_not_wait_for_its_stdin() {
         };
         let n = ask(Who::Native);
         if s.name.starts_with("jobs, a refused") {
-            assert_eq!(n.0.1, "REFUSED: root-in-planning\n");
+            assert_eq!(n.0.1, b"REFUSED: root-in-planning\n");
         }
         if s.name.starts_with("Perl's") {
-            assert_eq!(n.0.1, "REFUSED: helper-runtime\n");
+            assert_eq!(n.0.1, b"REFUSED: helper-runtime\n");
         } else {
             let p = ask(Who::Perl);
             assert_eq!(n.0, p.0, "{}", s.name);
@@ -2001,7 +2004,7 @@ fn a_call_that_belongs_to_perl_keeps_its_stdin() {
         s.files = vec![live(SID, ""), options(&w, kv)];
         let p = w.run(Who::Perl, &s);
         // refused where STORE_HELPER=perl is there already
-        assert_eq!(w.run(Who::Native, &s).0[0].1, "REFUSED: helper-runtime\n");
+        assert_eq!(w.run(Who::Native, &s).0[0].1, b"REFUSED: helper-runtime\n");
         s.env = vec![
             ("STORE_RECORD_NOTE", note.clone().into()),
             ("STORE_HELPER", "-unset-".into()),
@@ -2044,7 +2047,7 @@ fn batches_of_both_helpers_at_once_stay_whole() {
                 for c in 0..CALLS {
                     let rows: Vec<String> = (0..ROWS).map(|i| row(name, c, i)).collect();
                     let a = w.call(who, &w.log(&["--stdin"], rows.join("\n")), &Vec::new());
-                    assert_eq!(a, (0, String::new(), String::new()));
+                    assert_eq!(a, (0, Vec::new(), Vec::new()));
                 }
             });
         }
@@ -2327,8 +2330,8 @@ fn usage_matches_perl() {
         a,
         (
             0,
-            String::new(),
-            "usage: usage [--sid <id>] [--stdin]\n".into()
+            Vec::new(),
+            b"usage: usage [--sid <id>] [--stdin]\n".to_vec()
         )
     );
 }
@@ -2361,6 +2364,36 @@ fn a_window_told_apart_by_whole_resets_keeps_its_reading() {
     assert!(!kept.contains("\"s63\""), "{kept}");
 }
 
+/// A whole reset and the float one past it are equal in Perl: one window, which keeps the reading that
+/// comes first.
+#[test]
+fn a_whole_reset_and_a_float_compare_as_floats() {
+    let w = World::new("floats");
+    let own = format!("home/.local/state/{}/usage.v1.json", w.brand());
+    let old: Vec<String> = (1..=64)
+        .map(|i| {
+            let (at, reset) = match i {
+                63 => (NOW_S - 100, "\"18446744073709551616\""),
+                64 => (NOW_S - 100, "\"18446744073709551615\""),
+                i => (NOW_S - i, "null"),
+            };
+            format!(
+                "{{\"kind\":\"x\",\"pct\":1,\"at\":{at},\"src\":\"plugin\",\"sid8\":\"s{i:02}\",\"resets_at\":{reset}}}"
+            )
+        })
+        .collect();
+    let new = format!(
+        "{{\"at\":{NOW_S},\"windows\":[{{\"kind\":\"x\",\"pct\":1,\"resets_at\":null}}]}}"
+    );
+    let mut s = scenario("floats", vec![usage(&["--sid", "s00", "--stdin"], &new)]);
+    let (schema, old) = (format!("{}-usage/v1", w.brand()), old.join(","));
+    let record = format!("{{\"schema\":\"{schema}\",\"readings\":[{old}]}}");
+    s.files = vec![(own, record.into_bytes())];
+    let p = w.same(std::slice::from_ref(&s));
+    let kept = text(file(last(&p[0]), "usage.v1.json"));
+    assert!(kept.contains("\"s63\"") && !kept.contains("\"s64\""), "{kept}");
+}
+
 /// Many windows under one long `at` that is no time: none is a reading, no copy of it is made for
 /// each, and what no longer counts still goes.
 #[test]
@@ -2386,6 +2419,9 @@ fn a_long_time_is_read_once_for_many_windows() {
         kept.contains("\"new\"") && !kept.contains("\"old\""),
         "{kept}"
     );
+    // a copy for each window would take gigabytes
+    let small = w.run_with(Who::Native, &s, Stdin::Small);
+    assert_eq!(differs(&s, &small, &p[0]), None);
 }
 
 /// usagerec::note over many random merges, status-line entries included, into a full record.
