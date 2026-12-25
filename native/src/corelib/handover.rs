@@ -4,8 +4,8 @@
 //! When: the settings hold a pattern that Perl may take and this helper does not support
 //! (rc.rs `NeedsPerl`), or `smoke` a baseline of that kind (cmd/smoke.rs). `RunCtx::init` finds that
 //! before stdin is read and before anything is written or printed, as smoke does, so the second run
-//! is the whole call: the same arguments byte for byte, the same environment, folder and stdin, and
-//! its exit code is the call's.
+//! is the whole call: the same arguments byte for byte, the same environment (but for `ROOT`),
+//! folder and stdin, and its exit code is the call's.
 //!
 //! No loop: STORE_HELPER=perl never routes to this helper (src/launcher.tmpl), and a call that has
 //! it already is refused here. Without a perl the launcher answers `REFUSED: helper-runtime`, exit
@@ -27,6 +27,9 @@ use std::path::Path;
 
 const SWITCH: &str = "STORE_HELPER";
 const PERL: &str = "perl";
+/// What src/launcher.tmpl sets for this helper alone (store_native). The launcher finds its root
+/// itself and the Perl helper never reads this, so on the Perl route no child sees it.
+const ROOT: &str = "STORE_PLUGIN_ROOT";
 
 /// Runs this call in Perl; on unix it returns only when that cannot start. The exit code.
 pub fn to_perl() -> i32 {
@@ -68,7 +71,12 @@ fn launcher(ctx: &Ctx) -> Vec<u8> {
 fn start(launcher: &Path, argv: &[OsString]) -> Option<i32> {
     use std::os::unix::process::CommandExt;
     let mut c = std::process::Command::new("/bin/sh");
-    let _ = c.arg(launcher).args(argv).env(SWITCH, PERL).exec();
+    let _ = c
+        .arg(launcher)
+        .args(argv)
+        .env(SWITCH, PERL)
+        .env_remove(ROOT)
+        .exec();
     None
 }
 
@@ -82,7 +90,7 @@ fn start(launcher: &Path, argv: &[OsString]) -> Option<i32> {
     for a in argv {
         c.raw_arg(quoted(a));
     }
-    let st = c.env(SWITCH, PERL).status().ok()?;
+    let st = c.env(SWITCH, PERL).env_remove(ROOT).status().ok()?;
     Some(st.code().unwrap_or(crate::NOT_PORTED_EXIT))
 }
 

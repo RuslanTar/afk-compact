@@ -357,7 +357,9 @@ For the commands built on these functions:
   names. It has
   read the settings and the spec by then, nothing else: no stdin, no file written, nothing printed.
   `args::main` then runs the launcher in the helper's place with STORE_HELPER=perl added, so the
-  Perl helper gets the same arguments, environment and stdin and its exit code is the call's. No
+  Perl helper gets the same arguments, environment and stdin and its exit code is the call's
+  (STORE_PLUGIN_ROOT, which the launcher sets for the native helper alone, is taken out: Perl never
+  reads it, and its children do not see it on the Perl route). No
   loop: that value never routes here, and a call that has it already is refused. In test mode the
   call first makes the file STORE_TEST_HANDOVER_OUT names, by which the case runner's modes count it
   as Perl's; the variable leaves the environment at the start, so no child of a call can make that

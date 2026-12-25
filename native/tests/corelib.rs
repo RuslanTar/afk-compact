@@ -3061,7 +3061,8 @@ fn launcher_of(root: &Path, name: &str) -> PathBuf {
 }
 
 /// The hand-over with a launcher that shows what it got: every argument and stdin byte for byte,
-/// the environment and one variable more, and its exit code.
+/// the environment with STORE_HELPER=perl and without STORE_PLUGIN_ROOT, as on the Perl route, and
+/// its exit code.
 #[test]
 fn a_call_handed_to_perl_arrives_unchanged() {
     let t = Tmp::new("handover");
@@ -3102,7 +3103,9 @@ fn a_call_handed_to_perl_arrives_unchanged() {
     let mut env = env;
     env.push(("STORE_HELPER", OsStr::new("perl")));
     std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let (code2, out2, err2) = whole(&launcher, &args, &stdin, &env, &t.0);
+    // the first is STORE_PLUGIN_ROOT
+    assert_eq!(env[0].0, "STORE_PLUGIN_ROOT");
+    let (code2, out2, err2) = whole(&launcher, &args, &stdin, &env[1..], &t.0);
     assert_eq!((code, code2), (7, 7));
     assert_eq!(err, err2);
     // `_` and PWD are the shell's own
