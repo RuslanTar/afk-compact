@@ -772,10 +772,25 @@ fn batches_match_perl() {
     w.same(&all);
 }
 
+/// Whether the two sides may write another offset for this instant. macOS's strftime, and so Perl,
+/// prints a zone's offset of today for one from before the zone's last change; the bundled zone
+/// database prints the instant's own (src/timefmt.rs, "macOS's `%z` for an instant before a zone
+/// changed its rules"). Only a macOS build with `tzdb-host` has both, and none is shipped.
+fn other_offset(tz: &str, ts: &str) -> bool {
+    let changed = match tz {
+        "Europe/Berlin" => "1893-04-01",
+        "Asia/Kathmandu" => "1986-01-01",
+        "Pacific/Apia" => "2011-12-30",
+        _ => return false,
+    };
+    let both = cfg!(all(target_os = "macos", feature = "tzdb-host"));
+    both && ts.starts_with(|c: char| c.is_ascii_digit()) && ts < changed
+}
+
 #[test]
 fn stamps_match_perl() {
     let w = World::new("stamps");
-    let mut rows = Vec::new();
+    let mut stamped = Vec::new();
     for ts in [
         "2026-10-21T14:05:12.345+03:00",
         "2026-10-21T14:05:12+03:00",
@@ -807,13 +822,13 @@ fn stamps_match_perl() {
         "",
         "caf\u{e9}",
     ] {
-        rows.push(format!("{{\"v\":1,\"ts\":\"{ts}\",\"ev\":\"x\"}}"));
-        rows.push(format!(
-            "{{\"a\":{{\"ts\" : \"{ts}\"}},\"ts\"\t:\"{ts}\",\"ts\":\"{ts}\"}}"
-        ));
+        let plain = format!("{{\"v\":1,\"ts\":\"{ts}\",\"ev\":\"x\"}}");
+        let twice =
+            format!("{{\"a\":{{\"ts\" : \"{ts}\"}},\"ts\"\t:\"{ts}\",\"ts\":\"{ts}\"}}");
+        stamped.push((ts, [plain, twice]));
     }
     let z = "2026-10-21T11:05:12Z";
-    rows.extend([
+    let rows = [
         format!("{{\"ts\":\"{z}\",\"b\":\"caf\u{e9}\"}}"),
         "{\"ts\":\"2026-10-21T11:05:12\\u005a\"}".to_string(),
         format!("{{\"a\":\"\\\"ts\\\":\\\"{z}\\\"\",\"ts\":\"{z}\"}}"),
@@ -823,8 +838,7 @@ fn stamps_match_perl() {
         "{\"ts\":1792580712}".to_string(),
         "{\"ts\":null}".to_string(),
         format!("{{\"\\u0074s\":\"{z}\"}}"),
-    ]);
-    let stdin = rows.join("\n") + "\n";
+    ];
     let mut all = Vec::new();
     for tz in [
         "Europe/Berlin",
@@ -837,7 +851,11 @@ fn stamps_match_perl() {
         "",
         "-unset-",
     ] {
-        let mut s = scenario(&format!("TZ {tz}"), vec![w.log(&["--stdin"], &stdin)]);
+        let same = stamped.iter().filter(|(ts, _)| !other_offset(tz, ts));
+        let mut lines: Vec<&str> = same.flat_map(|(_, l)| l).map(String::as_str).collect();
+        lines.extend(rows.iter().map(String::as_str));
+        let stdin = lines.join("\n") + "\n";
+        let mut s = scenario(&format!("TZ {tz}"), vec![w.log(&["--stdin"], stdin)]);
         s.env = vec![("TZ", tz.into())];
         all.push(s);
     }
