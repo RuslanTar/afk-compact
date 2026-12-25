@@ -474,7 +474,8 @@ network file system) is not left behind, and the answer is `REFUSED: marker-unwr
 the marker by then, answers `seen`, and the notice is never shown. A number of a draft that is whole and
 from 2^53 to 2^62 but written with a point (`"blocks":10000000000000000.0`) is sent as a string (`"1e+16"`);
 Perl 5.34 and 5.36 send the first such number of a process as a number and later ones as strings, 5.40
-sends numbers alone (`jsonc::nv_output`, which every command's JSON goes through).
+sends numbers alone (`jsonc::nv_output`, which every command's JSON goes through: the epoch of a job
+row, read from a damaged pending row such as `"9007199254740991\u0663"`, is one more such number).
 On Windows queue_cmd follows W-PROC-4 (`proc::run::configured`), not `-f` and `-x`; not run there yet.
 
 ## `log` and `usage` (R1)

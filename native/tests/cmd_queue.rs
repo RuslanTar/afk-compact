@@ -215,6 +215,20 @@ fn files(dir: &Path, top: &Path, out: &mut Vec<(String, u32, Vec<u8>)>) {
     out.sort();
 }
 
+fn git_init(dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    let ok = Command::new("git")
+        .args(["init", "-q", "-b", "main"])
+        .current_dir(dir)
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .status()
+        .unwrap();
+    assert!(ok.success());
+}
+
 /// The child's output from another thread, so that a wait for it can end.
 fn output_of(child: Child) -> mpsc::Receiver<Output> {
     let (tx, rx) = mpsc::channel();
@@ -979,29 +993,46 @@ fn a_rule_holds_whatever_its_id_is() {
 fn a_rule_with_no_text_for_an_id_makes_the_call_perls() {
     let mut b = Bench::new("nameless");
     let long = |word: &str| add(open(&format!("{} {word}?", "a".repeat(577)))).says(QUEUED, 0);
+    let big = "NOT QUEUED (invalid): question-size; keep it in Questions\n";
     for id in ["[]", "{\"a\":1}"] {
-        let rule = |class: &str, re: &str| {
-            format!("{{\"id\":{id},\"class\":\"{class}\",\"re\":\"{re}\"}}")
-        };
-        spec_with(&b, &[rule("WARN", "x"), rule("HARD", "zebra")].join(","));
-        let calls = [long("x"), long("y"), long("zebra")];
-        b.hand_over = false;
-        for l in b.all(Side::Native, &calls, &none) {
-            assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
-            assert!(l.file("calls").is_none() && l.file(ROWS).is_none());
+        // each class alone: either one is enough
+        for (class, re, word) in [("WARN", "x", "x"), ("HARD", "zebra", "zebra")] {
+            let rule = format!("{{\"id\":{id},\"class\":\"{class}\",\"re\":\"{re}\"}}");
+            spec_with(&b, &rule);
+            let calls = [long(word), long("y")];
+            b.hand_over = false;
+            for l in b.all(Side::Native, &calls, &none) {
+                assert_eq!((l.exit, l.out()), (3, "REFUSED: helper-runtime\n".into()));
+                assert!(l.file("calls").is_none() && l.file(ROWS).is_none());
+            }
+            b.hand_over = true;
+            let n = b.all(Side::Native, &calls, &none);
+            let out = n[0].out();
+            if class == "WARN" {
+                assert_eq!(out, big);
+            } else {
+                assert!(out.starts_with("NOT QUEUED (secret): "), "{out}");
+                assert!(!out.contains("(0x0)"), "{out}");
+            }
+            assert!(n[0].file("calls").is_none());
+            assert_eq!(n[1].out(), "QUEUED p/01\n");
         }
-        b.hand_over = true;
-        let n = b.all(Side::Native, &calls, &none);
-        assert_eq!(
-            n[0].out(),
-            "NOT QUEUED (invalid): question-size; keep it in Questions\n"
-        );
-        assert!(n[0].file("calls").is_none());
-        assert_eq!(n[1].out(), "QUEUED p/01\n");
-        assert!(n[2].out().starts_with("NOT QUEUED (secret): "));
-        assert!(!n[2].out().contains("(0x0)"), "{}", n[2].out());
-        assert_eq!(n[2].file("calls").unwrap().matches("<add>").count(), 1);
     }
+    // the call is handed over before the roots are checked: git is asked once, by Perl
+    spec_with(&b, r#"{"id":[],"class":"WARN","re":"zebra"}"#);
+    let logs = b.dir.join("w/g/logs");
+    let tree = |b: &Bench| {
+        git_init(&b.dir.join("w/g"));
+        put(&b.dir.join("w/g/.gitignore"), "logs/\n");
+        std::fs::create_dir_all(b.dir.join("w/g/logs")).unwrap();
+    };
+    let ask = add(open("Q?")).says(QUEUED, 0);
+    let n = b.same(
+        &[ask.more(&[b"--log-dir", logs.as_os_str().as_bytes()])],
+        &tree,
+    );
+    assert_eq!(n[0].out(), "QUEUED p/01\n");
+    assert!(n[0].file("trace").unwrap().contains("git"));
 }
 
 /// A threshold that is no number, in any of Perl's spellings, asks for no entropy.
@@ -1390,19 +1421,6 @@ fn the_caps_cache_reads_as_in_perl() {
 #[test]
 fn unsafe_roots_match() {
     let b = Bench::new("roots");
-    let git = |dir: &Path| {
-        std::fs::create_dir_all(dir).unwrap();
-        let ok = Command::new("git")
-            .args(["init", "-q", "-b", "main"])
-            .current_dir(dir)
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .env("HOME", dir)
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .status()
-            .unwrap();
-        assert!(ok.success());
-    };
     let pin = format!("h/.sessions/{SID}.json");
     let calls = || {
         [
@@ -1417,14 +1435,14 @@ fn unsafe_roots_match() {
         ]
     };
     let store = |b: &Bench| {
-        git(&b.dir.join("w/h"));
+        git_init(&b.dir.join("w/h"));
         put(&b.dir.join("w").join(&pin), r#"{"bucket":"r/topic"}"#);
     };
     let n = b.same(&calls(), &store);
     assert_eq!(n[1].out(), "EXISTS p/01\n");
     assert!(!n[1].file("calls").unwrap().contains("--lane-name"));
     assert_eq!(n[2].out(), "show\n");
-    let n = b.same(&calls(), &|b| git(&b.dir.join("w")));
+    let n = b.same(&calls(), &|b| git_init(&b.dir.join("w")));
     assert_eq!(
         (n[2].exit, n[2].out()),
         (3, "REFUSED: root-in-git\n".into())

@@ -522,7 +522,10 @@ fn special_at(b: &[u8], i: usize) -> Option<Special> {
     ) {
         return None;
     }
-    let low = b[i..].to_ascii_lowercase();
+    // to Perl's reader a NUL is the end here
+    let mut low = b[i..].to_ascii_lowercase();
+    let nul = low.iter().position(|&c| c == 0);
+    low.truncate(nul.unwrap_or(low.len()));
     let at = |k: usize| low.get(k).copied();
     let found = |value: f64, end: Option<usize>, moved: bool| {
         let end = end.map(|e| i + e);
@@ -585,9 +588,18 @@ fn special_at(b: &[u8], i: usize) -> Option<Special> {
 fn payload(p: &[u8]) -> Option<bool> {
     let radix = |mark: &[u8], most: usize, digit: fn(&u8) -> bool| {
         let d = p.strip_prefix(mark)?;
-        let n = d.iter().take_while(|c| digit(c)).count();
-        let zeros = d[..n].iter().take_while(|&&c| c == b'0').count();
-        (n > 0).then_some((n - zeros <= most, n == d.len()))
+        // the place after the last digit, and the digits from the first that is not 0; one `_` may
+        // stand between two
+        let (mut n, mut count) = (0, 0);
+        loop {
+            let k = n + usize::from(n > 0 && d.get(n) == Some(&b'_'));
+            if !d.get(k).is_some_and(digit) {
+                break;
+            }
+            count += usize::from(count > 0 || d[k] != b'0');
+            n = k + 1;
+        }
+        (n > 0).then_some((count <= most, n == d.len()))
     };
     let hex = radix(b"0x", 16, u8::is_ascii_hexdigit);
     if let Some((fits, all)) = hex.or_else(|| radix(b"0b", 64, |c| matches!(c, b'0' | b'1'))) {
@@ -688,18 +700,13 @@ fn grok_iv(b: &[u8]) -> Option<i64> {
     }
     let body = i;
     let signed = |v: f64| if neg { -v } else { v };
-    let (end, special, integer) = match special_at(b, i) {
-        Some(s) => (s.end?, Some(s.value), false),
-        None => {
-            let (end, integer) = number_end(b, i)?;
-            (end, None, integer)
-        }
-    };
-    if !b[end..].iter().all(|&c| is_space(c)) {
-        return None;
+    if let Some(s) = special_at(b, i) {
+        let rest = b.get(blanks(b, s.end?));
+        return matches!(rest, None | Some(0)).then(|| perl_i_v(signed(s.value)));
     }
-    if let Some(v) = special {
-        return Some(perl_i_v(signed(v)));
+    let (end, integer) = number_end(b, i)?;
+    if blanks(b, end) < b.len() {
+        return None;
     }
     let text = std::str::from_utf8(&b[body..end]).ok()?;
     if integer {
