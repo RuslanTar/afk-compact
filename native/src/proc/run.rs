@@ -23,15 +23,28 @@
 //!   effective ids, so an ACL counts as it does for chdir) is 126, started true; any other
 //!   start failure 127, started false; EMFILE, ENFILE, EAGAIN and ENOMEM, Perl's pipe or fork
 //!   failing, -1 with started false.
-//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them for
-//!   Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS; musl's
-//!   execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE ARGS...`.
-//!   A name with no `/` is searched here from the start, once: each file of the child's PATH is
-//!   started in turn (`begin`, `walk`), the errors glibc passes over are passed over (ESTALE,
-//!   ENODEV and ETIMEDOUT too, where musl ends the search), and the file that gave ENOEXEC is the
-//!   one /bin/sh gets. An empty part is the current folder, a relative one is relative to `cwd`;
-//!   argv[0] is kept. With the child's PATH unset the search is glibc's default "/bin:/usr/bin"
-//!   (musl's adds /usr/local/bin first). On macOS the system's own search does all of this.
+//! - execvp details the static Linux (musl) build does itself, as glibc's execvp does them
+//!   for Perl: a file with no `#!` line (ENOEXEC) runs through /bin/sh (glibc, macOS;
+//!   musl's execvp does not), so after ENOEXEC the child is started again as `/bin/sh FILE
+//!   ARGS...`. A name with no `/` is searched here from the start, once: each file of the
+//!   child's PATH is started in turn (`begin`, `walk`), the errors glibc passes over are
+//!   passed over (ESTALE, ENODEV and ETIMEDOUT too, where musl ends the search), and the
+//!   file that gave ENOEXEC is the one /bin/sh gets. An empty part is the current folder, a
+//!   relative one is relative to `cwd`; argv[0] is kept. A file of an empty part is started
+//!   as `./name`, where glibc starts the bare name, so a script with a `#!` line reads
+//!   `./name` as its `$0`: std searches the PATH for a name with no `/`, and an execve of
+//!   our own is refused by the no-network gate (accepted). A part of 4,096 bytes or more is
+//!   passed over. (glibc then also tries the current folder, as if an empty part came next,
+//!   when another part follows: not copied, since that starts a program from a folder the
+//!   PATH does not name.) With the child's PATH unset the search is glibc's default
+//!   "/bin:/usr/bin" (musl's adds /usr/local/bin first). On macOS the system's own search
+//!   does all of this.
+//! - The deadline and the search: once `timeout_ms` has passed, no further file is started and the
+//!   answer is the timeout's. Perl's child does the searching, so its parent ends the search itself
+//!   at the deadline. Here one start is one call that cannot be left: when a single file's start
+//!   blocks (a dead network mount) and then succeeds, the program has begun after the deadline. It
+//!   gets no stdin and TERM at once, but it can have run for a moment, and the call lasts as long as
+//!   that start; in Perl the program never runs and the call ends at the deadline.
 //! - C strings: Perl's exec, %ENV and chdir cut an argument after argv[0], an env name, an env
 //!   value and `cwd` at the first NUL; so does this file (std refuses a NUL). Only a NUL in
 //!   argv[0] fails the start on both sides (127).
@@ -273,6 +286,7 @@ pub fn run(argv: &[OsString], o: &Opts) -> Outcome {
 fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let t0 = Instant::now();
     let ms = |t0: Instant| t0.elapsed().as_millis() as u64;
+    let late = || t0.elapsed() >= Duration::from_millis(o.timeout_ms);
     // Perl's fork writes what waits for stdout first; before the spawn guard, which an exit needs
     crate::exit::flush_out();
     let Some(prog) = argv.first() else {
@@ -308,8 +322,18 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     // for it, so the child it may have started is stopped; once an exit has begun, this thread
     // parks here and starts nothing.
     let guard = crate::exit::spawn_guard();
-    let mut child = match begin(prog, &args, o, std_start) {
+    let mut child = match begin(prog, &args, o, std_start, &late) {
         Ok(ch) => ch,
+        // the search ended for the deadline, or failed after it: Perl's parent has given up by then
+        Err(_) if late() => {
+            return Outcome {
+                exit: -1,
+                out: Vec::new(),
+                timed_out: true,
+                ms: ms(t0),
+                started: true,
+            };
+        }
         Err(e) => return failed(e),
     };
     let Some(group) = sys::Group::start(&child) else {
@@ -330,7 +354,10 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     drop(guard);
     let catch = crate::exit::child_wait();
 
-    if let (Some(data), Some(w)) = (o.stdin.clone(), child.take_stdin()) {
+    // a program whose start took all the time gets nothing to act on (module text)
+    if !late()
+        && let (Some(data), Some(w)) = (o.stdin.clone(), child.take_stdin())
+    {
         sys::write_stdin(w, data);
     }
     let (out, timed_out) = match child.take_stdout() {
@@ -567,12 +594,14 @@ fn start(
 /// is run by /bin/sh, and a name with no `/` is searched on the child's PATH. musl's exec family
 /// has not the first and ends the second at errors glibc passes over, so the static Linux build
 /// walks the PATH itself, as Perl on a glibc system does. Elsewhere the system searches, and the
-/// walk is there only for a file it could not run.
+/// walk is there only for a file it could not run. `late`: the deadline has passed; nothing more is
+/// started then, and the error is no answer.
 fn begin(
     prog: &std::ffi::OsStr,
     args: &[OsString],
     o: &Opts,
     std_start: bool,
+    late: &dyn Fn() -> bool,
 ) -> std::io::Result<Kid> {
     let by_sh = |file: OsString| {
         let mut rest = vec![file];
@@ -583,26 +612,28 @@ fn begin(
     let files = sys::on_path(prog, o);
     if !cfg!(target_os = "linux") || files.is_none() {
         match start(prog, prog, args, o, std_start) {
-            Err(e) if sys::no_format(&e) => {}
+            Err(e) if sys::no_format(&e) && !late() => {}
             r => return r,
         }
     }
     match files {
-        Some(files) => walk(files, |f| start(f, prog, args, o, std_start), by_sh),
+        Some(files) => walk(files, |f| start(f, prog, args, o, std_start), by_sh, late),
         None => by_sh(prog.to_os_string()),
     }
 }
 
 /// execvp's search, once over `files` (`sys::on_path`): the first that starts, the first the kernel
-/// cannot run given to `by_sh`, or the first error that ends the search.
+/// cannot run given to `by_sh`, or the first error that ends the search: any one once it is `late`.
 fn walk<T>(
     files: Vec<(OsString, OsString)>,
     mut start: impl FnMut(&std::ffi::OsStr) -> std::io::Result<T>,
     by_sh: impl FnOnce(OsString) -> std::io::Result<T>,
+    late: &dyn Fn() -> bool,
 ) -> std::io::Result<T> {
     let mut last = std::io::Error::from(std::io::ErrorKind::NotFound);
     for (file, written) in files {
         match start(&file) {
+            Err(e) if late() => return Err(e),
             Err(e) if sys::no_format(&e) => return by_sh(written),
             Err(e) if sys::search_goes_on(&e) => last = e,
             r => return r,
@@ -792,6 +823,8 @@ mod sys {
 
     /// glibc's execvp search path when PATH is unset (Perl on Linux).
     const GLIBC_DEFAULT_PATH: &[u8] = b"/bin:/usr/bin";
+    /// Linux's, the NUL counted.
+    const PATH_MAX: usize = 4096;
 
     /// The child's own group: its pgid is its pid (`process_group(0)`).
     pub struct Group(i32);
@@ -854,8 +887,9 @@ mod sys {
 
     /// The files execvp tries for `prog`, in order: `d/prog` for each part `d` of the child's PATH
     /// (after `env`; glibc's "/bin:/usr/bin" when it is unset), `prog` alone for an empty part (the
-    /// current folder). Each as it is started and as execvp hands it to /bin/sh. None for a name
-    /// with a `/`, which is not searched.
+    /// current folder); a part of PATH_MAX bytes or more is left out, as glibc does. Each as it is
+    /// started (`./prog` for an empty part: std would search for a bare name) and as execvp hands it to
+    /// /bin/sh. None for a name with a `/`, which is not searched.
     pub fn on_path(prog: &OsStr, o: &super::Opts) -> Option<Vec<(OsString, OsString)>> {
         if prog.as_bytes().contains(&b'/') {
             return None;
@@ -871,7 +905,8 @@ mod sys {
                 d => (at(d), at(d)),
             }
         };
-        Some(path.split(|b| *b == b':').map(file).collect())
+        let parts = path.split(|b| *b == b':').filter(|d| d.len() < PATH_MAX);
+        Some(parts.map(file).collect())
     }
 
     /// The kernel's own answer to "may this process run (a file) or search (a folder) `p`"
@@ -3042,6 +3077,10 @@ mod tests {
                 (os("/x/ns"), os("/x/ns")),
             ])
         );
+        // a part too long for any path is left out
+        let long = |n| sys::on_path(prog, &with(Some(&format!("{}:/x", "y".repeat(n))), None));
+        assert_eq!(long(4096), Some(vec![(os("/x/ns"), os("/x/ns"))]));
+        assert_eq!(long(4095).unwrap().len(), 2);
         let unset = sys::on_path(prog, &with(None, None)).unwrap();
         assert_eq!(unset[1].0, os("/usr/bin/ns"));
         // a name with a `/` is not searched
@@ -3099,6 +3138,7 @@ mod tests {
                     }
                 },
                 |f| Ok(os(&format!("sh {}", f.to_str().unwrap()))),
+                &|| false,
             );
             (r.map_err(|e| e.raw_os_error()), tried.len())
         };
@@ -3118,6 +3158,42 @@ mod tests {
         for e in [libc::EMFILE, libc::ENOMEM, libc::EAGAIN] {
             assert_eq!(go(&[e, 0]), (Err(Some(e)), 1), "{e}");
         }
+    }
+
+    /// A file whose start used the time up is the last one: neither the next file nor /bin/sh is
+    /// started after the deadline.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_ends_at_the_deadline() {
+        use std::cell::Cell;
+        // each start takes 3 s of a clock of 5 s
+        let go = |errors: &[i32]| {
+            let clock = Cell::new(0);
+            let mut tried = 0;
+            let mut shell = false;
+            let r = walk(
+                vec![(OsString::from("f"), OsString::from("f")); errors.len()],
+                |_| {
+                    clock.set(clock.get() + 3);
+                    tried += 1;
+                    match errors[tried - 1] {
+                        0 => Ok(()),
+                        e => Err(std::io::Error::from_raw_os_error(e)),
+                    }
+                },
+                |_| {
+                    shell = true;
+                    Ok(())
+                },
+                &|| clock.get() >= 5,
+            );
+            (r.is_ok(), tried, shell)
+        };
+        let (gone, text) = (libc::ETIMEDOUT, libc::ENOEXEC);
+        assert_eq!(go(&[gone, 0]), (true, 2, false));
+        assert_eq!(go(&[gone, gone, 0]), (false, 2, false));
+        assert_eq!(go(&[text, 0]), (true, 1, true));
+        assert_eq!(go(&[gone, text, 0]), (false, 2, false));
     }
 
     /// With no PATH: "/bin:/usr/bin", and argv[0] stays the name.

@@ -1483,9 +1483,13 @@ fn the_children_get_the_environment_of_the_perl_route() {
 #[test]
 fn the_baseline_after_the_root_checks_counts() {
     let w = World::new("late-baseline");
-    let at = |rel: &str| w.0.join(rel).to_str().unwrap().to_string();
+    // a shell's word, whatever the temp folder is called
+    let at = |rel: &str| {
+        let p = w.0.join(rel).to_str().unwrap().replace('\'', r"'\''");
+        format!("'{p}'")
+    };
     let path = w.git_that(&format!(
-        "[ ! -f '{0}' ] || mv '{0}' '{1}'\n",
+        "[ ! -f {0} ] || mv {0} {1}\n",
         at("next.json"),
         at("p/assets/canary-baseline.json")
     ));
