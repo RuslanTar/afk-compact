@@ -347,13 +347,16 @@ fn next_epoch(p: &Val) -> Num {
     let Some(text) = util::scalar(v).filter(whole) else {
         return Num::Iv(2);
     };
+    // another script's digit ends the number, and what is left is a float in Perl
+    let ascii = end(&text.b).iter().all(u8::is_ascii_digit);
     let own = text.b.iter().take_while(|c| c.is_ascii_digit());
     let n: String = std::iter::once('0')
         .chain(own.map(|&c| char::from(c)))
         .collect();
-    match n.parse::<u64>().ok().and_then(|n| n.checked_add(1)) {
+    let next = n.parse::<u64>().ok().and_then(|n| n.checked_add(1));
+    match next.filter(|_| ascii) {
         Some(n) => i64::try_from(n).map_or(Num::Uv(n), Num::Iv),
-        None => Num::Nv(n.parse::<f64>().unwrap_or(f64::INFINITY) + 1.0),
+        None => jsonc::nv_add_zero(n.parse::<f64>().unwrap_or(f64::INFINITY) + 1.0),
     }
 }
 
@@ -562,6 +565,13 @@ mod tests {
             ("\"\\u00b2\"", "2"),
             ("9223372036854775807", "9223372036854775808"),
             ("18446744073709551615", "1.84467440737096e+19"),
+            ("\"18446744073709551614\\n\"", "18446744073709551615"),
+            (
+                "\"18446744073709551614\\u0663\"",
+                "1.84467440737096e+19",
+            ),
+            ("\"9007199254740993\\u0663\\n\"", "9.00719925474099e+15"),
+            ("\"00000000000000000000012\\u0663\"", "13"),
         ];
         for (v, n) in want {
             assert_eq!(e(v), n, "{v}");
