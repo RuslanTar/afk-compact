@@ -3,8 +3,8 @@
 //! argv dispatch over the 47 subcommands of tests/contract/cli.json (`hook` included), the
 //! test-mode `__test` surface (testcmd.rs), and the hook-mode guard (exit.rs). The order follows
 //! plugin/helper/main.pl:
-//! 1. umask 077 (unix). Before it, in test mode, STORE_TEST_HANDOVER_OUT leaves the environment
-//!    (seams.rs).
+//! 1. umask 077 (unix). Then, in test mode, STORE_TEST_ANSWER_OUT leaves the environment and its
+//!    file is made (seams.rs).
 //! 2. An unknown or missing subcommand, and `__test` outside test mode: `usage: <subcommand>
 //!    [args]` on stderr, exit 64 (main.pl:45).
 //! 3. `hook`: stderr to the null device, SIGPIPE ignored, the watchdog at the event's
@@ -271,8 +271,8 @@ pub fn plugin_root() -> Option<std::path::PathBuf> {
 }
 
 fn main() {
-    seams::take_handover_out();
     plat::set_umask_077();
+    seams::take_answer_out();
     let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
     let Some(first) = argv.first() else { usage() };
     let name = first.as_encoded_bytes();

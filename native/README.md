@@ -361,9 +361,9 @@ For the commands built on these functions:
   (STORE_PLUGIN_ROOT, which the launcher sets for the native helper alone, is taken out: Perl never
   reads it, and its children do not see it on the Perl route). No
   loop: that value never routes here, and a call that has it already is refused. In test mode the
-  call first makes the file STORE_TEST_HANDOVER_OUT names, by which the case runner's modes count it
-  as Perl's; the variable leaves the environment at the start, so no child of a call can make that
-  file. With no perl, or no
+  helper says in the file STORE_TEST_ANSWER_OUT names who answers, `native` at its start and
+  `to perl` before a hand-over; the case runner's modes count a native call only by that. The variable
+  leaves the environment at the start, so no child of a call can write there. With no perl, or no
   launcher to run, the answer is the launcher's `REFUSED: helper-runtime`, exit 3. On Windows the
   launcher is a child (the `sh` on PATH, every argument quoted); that half compiles and has not run:
   RW must run it before Windows is routed.

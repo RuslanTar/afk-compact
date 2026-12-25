@@ -16,8 +16,9 @@
 //! Windows: a child of the `sh` on PATH (Git Bash's, which started this helper) with this process's
 //! streams, waited for. That half has not run on Windows (native/README.md).
 //!
-//! In test mode the call says so first, in the file STORE_TEST_HANDOVER_OUT names (`note`): the
-//! launcher's own note names the helper it picked, which was this one.
+//! In test mode the call says so first, in the file STORE_TEST_ANSWER_OUT names, and the launcher gets
+//! a STORE_RECORD_NOTE of its own (seams.rs `answer_to_perl`): the first launcher's note names the
+//! helper it picked, which was this one.
 
 use super::ctx::{Ctx, LAUNCHER_DIR};
 use super::util;
@@ -35,14 +36,14 @@ const ROOT: &str = "STORE_PLUGIN_ROOT";
 pub fn to_perl() -> i32 {
     crate::exit::flush_out();
     let again = util::env(SWITCH).is_some_and(|v| v == PERL.as_bytes());
-    note();
     let started = Ctx::of_process().filter(|_| !again).and_then(|ctx| {
         let file = launcher(&ctx);
         let file = fs::path(&file);
         // a shell that cannot read its script ends with 127
         std::fs::File::open(&file).ok()?;
+        let note = crate::seams::answer_to_perl().ok()?;
         let argv: Vec<OsString> = std::env::args_os().skip(1).collect();
-        start(&file, &argv)
+        start(&file, &argv, note)
     });
     started.unwrap_or_else(|| {
         crate::args::say("REFUSED: helper-runtime");
@@ -50,13 +51,11 @@ pub fn to_perl() -> i32 {
     })
 }
 
-/// The new file STORE_TEST_HANDOVER_OUT names (test mode only; seams.rs `take_handover_out`).
-fn note() {
-    if let Some(f) = crate::seams::handover_out() {
-        let _ = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(f);
+/// What the launcher gets: this call's environment, Perl picked, without `ROOT`.
+fn environment(c: &mut std::process::Command, note: Option<OsString>) {
+    c.env(SWITCH, PERL).env_remove(ROOT);
+    if let Some(note) = note {
+        c.env("STORE_RECORD_NOTE", note);
     }
 }
 
@@ -68,20 +67,17 @@ fn launcher(ctx: &Ctx) -> Vec<u8> {
 }
 
 #[cfg(unix)]
-fn start(launcher: &Path, argv: &[OsString]) -> Option<i32> {
+fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i32> {
     use std::os::unix::process::CommandExt;
     let mut c = std::process::Command::new("/bin/sh");
-    let _ = c
-        .arg(launcher)
-        .args(argv)
-        .env(SWITCH, PERL)
-        .env_remove(ROOT)
-        .exec();
+    c.arg(launcher).args(argv);
+    environment(&mut c, note);
+    let _ = c.exec();
     None
 }
 
 #[cfg(windows)]
-fn start(launcher: &Path, argv: &[OsString]) -> Option<i32> {
+fn start(launcher: &Path, argv: &[OsString], note: Option<OsString>) -> Option<i32> {
     use std::os::windows::process::CommandExt;
     let sh = crate::proc::run::which("sh")?;
     let mut c = std::process::Command::new(sh);
@@ -90,7 +86,8 @@ fn start(launcher: &Path, argv: &[OsString]) -> Option<i32> {
     for a in argv {
         c.raw_arg(quoted(a));
     }
-    let st = c.env(SWITCH, PERL).env_remove(ROOT).status().ok()?;
+    environment(&mut c, note);
+    let st = c.status().ok()?;
     Some(st.code().unwrap_or(crate::NOT_PORTED_EXIT))
 }
 

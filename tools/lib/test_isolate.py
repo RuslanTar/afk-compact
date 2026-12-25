@@ -669,6 +669,7 @@ class Problems(unittest.TestCase):
         self.assertEqual(tuple("CLAUDE_PLUGIN_OPTION_" + k.upper() for k in ISO.OPTION_ROOT_KEYS) + tuple(m.group(1).split()),
                          ISO.WRITE_ROOT_KEYS)
         self.assertIn("STORE_RECORD_NOTE", ISO.WRITE_ROOT_KEYS)    # the launcher makes its file in test mode
+        self.assertIn("STORE_TEST_ANSWER_OUT", ISO.WRITE_ROOT_KEYS)    # and the native helper this one
 
     def test_git_finds_no_repository_outside(self):
         """The review: a gitfile in allowed (`gitdir: <a repo outside>`) sent git's writes

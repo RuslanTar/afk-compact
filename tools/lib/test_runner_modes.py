@@ -19,6 +19,8 @@ STUB_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r"^stu
 PERL_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r'^\{.*"pid"'}}
 # the case's own trace of the modules Perl loaded
 TRACE = {"STORE_TEST_PERL_INC_OUT": "$TMP/modules.txt"}
+# what a native helper says first (native/src/seams.rs): it answers the call
+SAYS = 'a=$STORE_TEST_ANSWER_OUT\nunset STORE_TEST_ANSWER_OUT\necho native >"$a"\n'
 PERL_STATUS = {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
 
 
@@ -161,8 +163,8 @@ class Modes(unittest.TestCase):
         """The native helper hands the call to Perl (native/src/corelib/handover.rs) and says so, as that
         one does; Perl answers as expected. The launcher's note still says native, and the case fails
         all the same, one that has a trace of Perl's modules of its own too."""
-        hand = self.native("hand-over", ': >"$STORE_TEST_HANDOVER_OUT"\nunset STORE_TEST_HANDOVER_OUT\nSTORE_HELPER=perl\n'
-                           'export STORE_HELPER\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
+        hand = self.native("hand-over", '' + SAYS + 'echo "to perl" >>"$a"\nSTORE_RECORD_NOTE=$a.launcher\nSTORE_HELPER=perl\n'
+                           'export STORE_HELPER STORE_RECORD_NOTE\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
         for mode, more in (("mixed", {}), ("native", {}), ("mixed", {"env": TRACE})):
             with self.subTest(mode, **more):
                 shutil.rmtree(self.cases)
@@ -172,9 +174,36 @@ class Modes(unittest.TestCase):
                 self.assertRegex(out, r"(?m)^#   --mode {}: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$".format(mode))
                 self.assertRegex(out, r"(?m)^# mode {}: 0 helper calls ran natively, 1 in Perl$".format(mode))
 
+    def test_a_call_with_no_word_of_who_answered_fails(self):
+        """The launcher's note says native: a build that knows no STORE_TEST_ANSWER_OUT and hands over, one
+        that answers, one that says something else, and a hand-over after which Perl never ran. None
+        counts, for either helper, and a call outside the slice fails as well."""
+        again = 'STORE_HELPER=perl exec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n'
+        silent = r"the helper did not say who answered \(STORE_TEST_ANSWER_OUT\): .*"
+        for name, text, want in (("old-hands-over", again, silent), ("old-answers", "echo x\n", silent),
+                                 ("other-words", SAYS + 'echo more >>"$a"\necho x\n', silent),
+                                 ("no-perl", SAYS + 'echo "to perl" >>"$a"\necho x\nexit 3\n', "handed to Perl, which did not run")):
+            for sub, args in (("ident", []), ("status", ["--native-subs", "status"])):
+                with self.subTest(name, sub=sub):
+                    shutil.rmtree(self.cases)
+                    self.case("a", {"argv": [sub] + SID, "expect": {}})
+                    code, out = self.run_pl("--mode", "mixed", "--native-bin", self.native(name, text), *args)
+                    self.assertEqual(code, 1, out)
+                    self.assertRegex(out, r"(?m)^#   --mode mixed: `" + sub + r"` did not run natively \(helper=native target=\S+, " + want + r"\)$")
+                    self.assertRegex(out, r"(?m)^# mode mixed: 0 helper calls ran natively, 0 in Perl$")
+
+    def test_a_case_cannot_name_the_evidence(self):
+        for name in ("STORE_RECORD_NOTE", "STORE_TEST_ANSWER_OUT"):
+            with self.subTest(name):
+                shutil.rmtree(self.cases)
+                self.case("a", STUB_IDENT, dict(STUB_IDENT, env={name: "$TMP/mine"}))
+                code, out = self.run_pl("--mode", "mixed", "--native-bin", STUB)
+                self.assertEqual(code, 1, out)
+                self.assertIn("step 2 names {} itself: --mode mixed tells by it which helper answered the call".format(name), out)
+
     def test_a_perl_child_is_no_hand_over(self):
         """A native call that starts the Perl helper stays native, whether or not the case traces that one."""
-        parent = self.native("parent", 'unset STORE_TEST_HANDOVER_OUT\nSTORE_HELPER=perl /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store '
+        parent = self.native("parent", SAYS + 'STORE_HELPER=perl /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store '
                              'status --sid x >/dev/null 2>&1\necho mine\n')
         self.case("a", dict(PERL_IDENT, expect={"exit": 0, "stdout": "mine\n"}))
         self.case("b", dict(PERL_IDENT, env=TRACE, expect={"exit": 0, "stdout": "mine\n", "files": [{"path": "$TMP/modules.txt"}]}))

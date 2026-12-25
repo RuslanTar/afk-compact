@@ -3130,6 +3130,52 @@ fn a_call_handed_to_perl_arrives_unchanged() {
     assert_eq!(whole(Path::new(STORE), &args, b"", &env, &t.0), refused);
 }
 
+/// STORE_TEST_ANSWER_OUT: who answered, in a new file; its name reaches no child, and a call that
+/// cannot say that Perl answers is not handed over.
+#[test]
+fn the_helper_says_who_answers() {
+    let t = Tmp::new("answer");
+    let root = t.0.join("p");
+    put(
+        &join(&root, b".claude-plugin/plugin.json"),
+        br#"{"name":"x","version":"1"}"#,
+    );
+    put(
+        launcher_of(&root, "x").as_os_str().as_bytes(),
+        b"echo \"note=$STORE_RECORD_NOTE out=${STORE_TEST_ANSWER_OUT-unset}\"\n",
+    );
+    let out = t.0.join("out");
+    let run = |arg: &str, native_do: &str, mode: &str| {
+        let env = [
+            ("STORE_PLUGIN_ROOT", root.as_os_str()),
+            ("STORE_TEST_MODE", OsStr::new(mode)),
+            ("STORE_TEST_NATIVE_DO", OsStr::new(native_do)),
+            ("STORE_TEST_ANSWER_OUT", out.as_os_str()),
+        ];
+        let (code, said, _) = whole(Path::new(STORE), &[arg.as_bytes()], b"", &env, &t.0);
+        let answer = std::fs::read_to_string(&out).ok();
+        let _ = std::fs::remove_file(&out);
+        (code, String::from_utf8(said).unwrap(), answer)
+    };
+    let text = |s: &str| Some(s.to_string());
+    assert_eq!(
+        run("status", "exit=5", "1"),
+        (5, String::new(), text("native\n"))
+    );
+    assert_eq!(run("nosuch", "", "1"), (64, String::new(), text("native\n")));
+    let handed = format!("note={}.launcher out=unset\n", out.display());
+    assert_eq!(
+        run("status", "perl", "1"),
+        (0, handed, text("native\nto perl\n"))
+    );
+    // a file that is there is another call's
+    std::fs::write(&out, "mine\n").unwrap();
+    let refused = "REFUSED: helper-runtime\n".to_string();
+    assert_eq!(run("status", "perl", "1"), (3, refused, text("mine\n")));
+    // outside test mode: no file
+    assert_eq!(run("nosuch", "", "0"), (64, String::new(), None));
+}
+
 /// The same with this plugin's launcher and Perl helper: the answer, the files and the exit code
 /// are the Perl call's; with no Perl helper to run, the launcher's refusal.
 #[test]

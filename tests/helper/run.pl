@@ -330,7 +330,8 @@
 #   write_roots: the helper's dir options as CLAUDE_PLUGIN_OPTION_<KEY>, as any flag spelling,
 #   `--f v` or `--f=v`, in the settings file and as the manifest's default, its file options there
 #   held by the real-home rule;
-#   CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_RECORD_NOTE (a file the launcher
+#   CLAUDE_PLUGIN_DATA, STORE_RECORD_DIR, STORE_TEST_TRACE, STORE_TEST_ANSWER_OUT (a file
+#   the native helper makes), STORE_RECORD_NOTE (a file the launcher
 #   makes in test mode), STORE_RECORD_FAULT (one the recorder makes), GIT_DIR, GIT_WORK_TREE and
 #   git's other repository places; --to, --out, --dir); when its cwd lies in a repository whose
 #   gitfile, commondir, core.worktree or include.path leads out of them; when any other env value
@@ -3421,22 +3422,30 @@ sub not_the_slices {
 # native_note(file, argv): --mode mixed and native: which helper the launcher picked for a call,
 # from its note (STORE_RECORD_NOTE, a new file in the case folder). The note is the first launcher's:
 # a native helper that hands the call to Perl (native/README.md, a call that belongs to Perl) starts
-# the launcher again, which leaves that note as it is. So that helper says so itself, in the file
-# STORE_TEST_HANDOVER_OUT names ($to_perl): with it, Perl answered. The helper takes the name out of
-# its environment at its start, so no child of the call writes there, and what a Perl child loads or
-# a case traces (STORE_TEST_PERL_INC_OUT) counts for nothing. A slice call not run natively is an
-# error of the case in flight. -> 1 when the call ran natively
+# the launcher again, which leaves that note as it is. So a native call counts only by what the
+# helper itself says, in the new file STORE_TEST_ANSWER_OUT names (native/src/seams.rs): `native` at
+# its start, and `to perl` before a hand-over, which it does not make when it cannot say so. The
+# launcher of that hand-over gets a note of its own (<that file>.launcher): with it, Perl ran. The
+# helper takes the name out of its environment, so no child of the call writes there, and what a Perl
+# child loads or a case traces (STORE_TEST_PERL_INC_OUT) counts for nothing. An error of the case in
+# flight: a slice call not run natively, and any native call that does not say who answered (a build
+# older than this, a file that could not be written). -> 1 when the call ran natively
 sub native_note {
-    my ($f, $to_perl, $argv) = @_;
-    my $note = -f $f && !-l $f ? util::read_file($f, 4096) // '' : '';
-    my $handed = $note =~ /\Ahelper=native / && (-l $to_perl || -e _);
-    unlink $f, $to_perl;
-    $note =~ s/\s*\z/, handed to Perl/ if $handed;
-    my $native = !$handed && $note =~ /\Ahelper=native /;
-    if ($native) { $RAN_NATIVE++ } elsif ($note ne '') { $RAN_PERL++ }
-    return $native ? 1 : 0 if $native || !in_slice(@$argv);
-    $note =~ s/\s+\z//;
-    push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` did not run natively (" . ($note ne '' ? $note : 'the launcher left no note') . ')';
+    my ($f, $answer, $argv) = @_;
+    my @files = ($f, $answer, "$answer.launcher");
+    my ($note, $said, $second) = map { -f $_ && !-l $_ ? util::read_file($_, 4096) // '' : '' } @files;
+    unlink @files;
+    s/\s+\z// for $note, $second;
+    my $odd;
+    if ($note =~ /\Ahelper=native /) {
+        if ($said eq "native\n") { $RAN_NATIVE++; return 1 }
+        if ($said ne "native\nto perl\n") { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
+        elsif ($second =~ /\Ahelper=perl /) { $RAN_PERL++; $note .= ', handed to Perl' }
+        else { $odd = 'handed to Perl, which did not run' }
+        $note .= ", $odd" if defined $odd;
+    } elsif ($note ne '') { $RAN_PERL++ }
+    push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` did not run natively (" . ($note ne '' ? $note : 'the launcher left no note') . ')'
+        if defined $odd || in_slice(@$argv);
     return 0;
 }
 
@@ -3529,15 +3538,18 @@ sub invoke {
         # a case that runs outside a test stage). A call the step kills may leave no note, and a case
         # that names the switches itself tests the routing: neither is held to the mode. The name is
         # one a recording skips (STORE_RECORD_SKIP)
-        my ($note, $to_perl);
-        if (defined $MODE && $MODE ne 'perl' && $is_call && !defined $st->{kill_after_ms} && !exists $e{STORE_RECORD_NOTE}
+        my ($note, $answer);
+        if (defined $MODE && $MODE ne 'perl' && $is_call && !defined $st->{kill_after_ms}
             && !(exists $case->{test_stage} && !$case->{test_stage}) && ($e{STORE_TEST_MODE} // '') eq '1'
             && !grep { ref $_ eq 'HASH' && (exists $_->{STORE_HELPER} || exists $_->{STORE_NATIVE_SUBS}) } $case->{env}, $st->{env}) {
-            $note = "$V->{TMP}/err-$i-$kk.helper";
-            $to_perl = "$V->{TMP}/err-$i-$kk.to-perl";
-            for my $x ($note, $to_perl) { unlink $x if -l $x || -e _ }
+            for my $k (grep { exists $e{$_} } qw(STORE_RECORD_NOTE STORE_TEST_ANSWER_OUT)) {
+                die "step $i names $k itself: --mode $MODE tells by it which helper answered the call\n";
+            }
+            # a name no other call or step can write: it is in this call's environment alone
+            $note = "$V->{TMP}/err-$i-$kk-" . util::rand_hex(8) . '.helper';
+            $answer = "$note.answer";
             $e{STORE_RECORD_NOTE} = $note;
-            $e{STORE_TEST_HANDOVER_OUT} = $to_perl;
+            $e{STORE_TEST_ANSWER_OUT} = $answer;
         }
         my $runs_helper = $outside[$kk - 1];
         my $sbx = !$runs_helper || ($HELPER_SANDBOXED && !$st->{outlives_step}) ? 1 : 0;
@@ -3545,7 +3557,7 @@ sub invoke {
         # blobs), wherever its launcher lies (a case's stage_overlay copy too); no other run may
         push @procs, { pid => spawn($pp->[0], \%e, $pp->[1], $pp->[2], $pp->[3], $cwd, sandbox => $sbx, record => defined $rec_tag),
                        outf => $pp->[2], errf => $pp->[3], t0 => $t0, sandboxed => $sbx, rec_tag => $rec_tag, rec_fault => $rec_fault,
-                       outside => $runs_helper, note => $note, to_perl => $to_perl, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]] };
+                       outside => $runs_helper, note => $note, answer => $answer, call => [@{ $pp->[0] }[1 .. $#{ $pp->[0] }]] };
     }
     if (defined $st->{kill_after_ms}) {
         util::sleep_ms($st->{kill_after_ms});
@@ -3570,7 +3582,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
-    $_->{native} = native_note($_->{note}, $_->{to_perl}, $_->{call}) for grep { defined $_->{note} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 
@@ -4627,8 +4639,10 @@ sub guard_form_plants {
             push @e, "child_guard let $t->[0] pass" . ($died ? ", or refused it for another reason: $@" : '') unless $died && $@ =~ /\Arun\.pl: refused to start a test child.*$t->[4]/;
         }
     }
-    push @e, "child_guard let STORE_RECORD_NOTE outside the work dirs pass"
-        unless $guard->({ STORE_RECORD_NOTE => "$out/planted-note" }) && $@ =~ /write root STORE_RECORD_NOTE .*outside this run's work dirs/;
+    for my $k (qw(STORE_RECORD_NOTE STORE_TEST_ANSWER_OUT)) {
+        push @e, "child_guard let $k outside the work dirs pass"
+            unless $guard->({ $k => "$out/planted-note" }) && $@ =~ /write root $k .*outside this run's work dirs/;
+    }
     push @e, "child_guard refused STORE_RECORD_NOTE in the case folder: $@"
         unless eval { child_guard(with_profile({ HOME => "$tmp/home", STORE_RECORD_NOTE => "note", TZ => 'Etc/GMT-3' }), 'a test child', undef, $tmp); 1 };
     util::mkdir_p("$tmp/cfg-home/.claude");

@@ -58,10 +58,11 @@
 //!   perl           hand the call over to Perl now (corelib::handover)
 //! An unknown action is an internal error (exit 70; hook mode: exit 0).
 //!
-//! A second one: STORE_TEST_HANDOVER_OUT, a file this process makes when it hands its call to Perl
-//! (corelib::handover), so that a runner can tell who answered. `take_handover_out` takes the
-//! variable out of the environment at the start: the file is about this call alone, and no child of
-//! it, whichever helper that is, can make it.
+//! A second one: STORE_TEST_ANSWER_OUT, a new file in which this process says who answers the call,
+//! for a runner that must not take Perl's answer for this helper's: `native` at the start, then
+//! `to perl` before a hand-over (corelib::handover), which is refused when that cannot be written.
+//! `take_answer_out` takes the variable out of the environment: the file is about this call alone,
+//! and no child of it, whichever helper that is, can write there.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -136,24 +137,39 @@ pub fn get(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
 
-static HANDOVER_OUT: std::sync::OnceLock<Option<OsString>> = std::sync::OnceLock::new();
+/// STORE_TEST_ANSWER_OUT's path, and its file once `native` is in it.
+static ANSWER: std::sync::OnceLock<(OsString, Option<std::fs::File>)> = std::sync::OnceLock::new();
 
-/// Keeps STORE_TEST_HANDOVER_OUT's value and removes it from this process's environment, so from
-/// every child's. Outside test mode nothing is read or removed. `main` calls it first of all, while
-/// the process has one thread.
-pub fn take_handover_out() {
-    const NAME: &str = "STORE_TEST_HANDOVER_OUT";
-    let v = get(NAME);
-    if v.is_some() {
-        // SAFETY: main's first step; no other thread exists yet that could read the environment.
-        unsafe { std::env::remove_var(NAME) };
-    }
-    let _ = HANDOVER_OUT.set(v);
+/// Makes STORE_TEST_ANSWER_OUT's file and removes the variable from this process's environment, so
+/// from every child's. A file that is there, or cannot be written, is left alone: the runner then
+/// finds no answer. Outside test mode nothing is read, removed or made. `main` calls it while the
+/// process has one thread.
+pub fn take_answer_out() {
+    const NAME: &str = "STORE_TEST_ANSWER_OUT";
+    let Some(path) = get(NAME) else { return };
+    // SAFETY: at main's start; no other thread exists yet that could read the environment.
+    unsafe { std::env::remove_var(NAME) };
+    let new = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path);
+    let file = new.and_then(|mut f| f.write_all(b"native\n").map(|()| f));
+    let _ = ANSWER.set((path, file.ok()));
 }
 
-/// What `take_handover_out` kept.
-pub fn handover_out() -> Option<&'static OsString> {
-    HANDOVER_OUT.get()?.as_ref()
+/// Says that Perl answers this call. The name of the note the launcher then leaves when it starts
+/// Perl; None when nobody asked. An error: it could not be said.
+pub fn answer_to_perl() -> std::io::Result<Option<OsString>> {
+    let Some((path, file)) = ANSWER.get() else {
+        return Ok(None);
+    };
+    let mut file = file
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("no answer file"))?;
+    file.write_all(b"to perl\n")?;
+    let mut note = path.clone();
+    note.push(".launcher");
+    Ok(Some(note))
 }
 
 /// Any other environment variable (HOME, TZ, STORE_PLUGIN_ROOT, ...): clippy.toml refuses
