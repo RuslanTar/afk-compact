@@ -4523,8 +4523,9 @@ sub record_root_plants {
     mkdir $od or return ("mkdir $od: $!");
     my $w = "$tmp/rr";
     util::mkdir_p($w);
-    # the stand-in: the folder from STORE_RECORD_DIR (a recorded call's) or its second word
-    write_text("$w/launcher", "#!/bin/sh\nd=\${STORE_RECORD_DIR:-\$2}\nif : > \"\$d/by-\$1\" 2>/dev/null; then echo wrote; else echo denied; fi\n", '0755');
+    # the stand-in: the folder from STORE_RECORD_DIR (a recorded call's) or its second word. The
+    # write is a subshell's: dash (Linux's sh) ends a script whose `:` has a redirection that fails
+    write_text("$w/launcher", "#!/bin/sh\nd=\${STORE_RECORD_DIR:-\$2}\nif (: > \"\$d/by-\$1\") 2>/dev/null; then echo wrote; else echo denied; fi\n", '0755');
     my %V = (%$V0, STORE => "$w/launcher");
     my %got;
     {
@@ -7455,7 +7456,14 @@ PL
             # os-sandbox counts as met. A step that runs it without that need fails on such a host.
             return (@e, 'AT-RN-07 plants sandboxed children: its step needs "os-sandbox", which this host lacks') if missing_needs(['os-sandbox']);
             if ($SANDBOX eq 'none') { case_note "#   AT-RN-07: no OS write sandbox on this host: its plants were not run\n"; return @e }
-            for my $t (['a', 'a TERM a sandboxed child sends'], ['b', 'a TERM from outside']) {
+            my @t = (['a', 'a TERM a sandboxed child sends'], ['b', 'a TERM from outside']);
+            # bwrap gives the child a pid namespace of its own (Isolate::sandbox_argv, --unshare-pid):
+            # it cannot name this runner's pid, so there is no such TERM to test
+            if ($SANDBOX eq 'bwrap') {
+                shift @t;
+                case_note "#   AT-RN-07: a TERM a sandboxed child sends was not run: under bwrap the child has a pid namespace of its own, so no signal of its reaches the runner\n";
+            }
+            for my $t (@t) {
                 my ($sub, $what) = @$t;
                 my $sd = "$root/standin/.claude";
                 util::mkdir_p($sd);
@@ -8510,15 +8518,18 @@ PL
         for my $i (0 .. $#want) { push @e, "$os: $what[$i]: $g[$i], want $want[$i]" unless $g[$i] eq $want[$i] }
         # the spies' pid with no MSYS /proc entry: a child's that ran and was reaped (dead, below the
         # pids the spies get on a host that hands them out in rising order) and that no stand-in /proc
-        # entry of the child above keys: the reaped K the child above printed, else (reused since) a
-        # perl's run here for it; a fixed number (3999009) could be the spy's own pid, or a stand-in key,
+        # entry of the child above keys: the reaped K the child above printed, else (reused since, or
+        # under bwrap, where K is a number of the sandbox's own pid namespace) that of a child this
+        # runner forks itself and reaps; a fixed number (3999009) could be the spy's own pid, or a stand-in key,
         # on a Linux host whose pid_max reaches it
         my $free = sub { my ($p) = @_; return defined $p && $p =~ /\A[1-9][0-9]*\z/ && $p != $$ && !-e "$d/$p" && !pid_alive($p) };
-        my $q = $free->($reaped) ? $reaped : undef;
+        my $q = $SANDBOX ne 'bwrap' && $free->($reaped) ? $reaped : undef;
         for (1 .. 5) {
             last if defined $q;
-            my $r = run_cmd([$^X, '-e', 'print $$'], timeout_ms => 10000, cwd => $cwd);
-            my $p = ($r->{out} // '') =~ /\A([1-9][0-9]*)\z/ ? $1 : next;
+            my $p = fork();
+            return (@e, "$os: fork: $!") unless defined $p;
+            POSIX::_exit(0) if $p == 0;
+            waitpid($p, 0);
             $q = $p if $free->($p);
         }
         return (@e, "$os: no reaped child's pid free of the stand-in /proc for the spies") unless defined $q;
