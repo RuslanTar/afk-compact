@@ -268,6 +268,11 @@
 #   one ran the step's calls; every other check of the step counts, and a `not checked` line names
 #   each one left out of a native call. Without such a note (every other run) the calls count as
 #   Perl's.
+# Step "hands_over": <why>: the native helper leaves this call to Perl by design (a user's pattern
+#   not on its list, native/README.md). Under --mode mixed and native a call of the slice must then
+#   have been handed over and answered by Perl, and fails when the native helper answered it; with
+#   no such field a hand-over fails. In every other run, and for a call Perl gets anyway, it says
+#   nothing. The step's checks are Perl's.
 # Expected file modes (expect files mode): under a Windows Perl whose chmod does not set the
 #   mode stat reads back (Git for Windows' noacl mounts), only the owner write bit is compared,
 #   and the run ends with a `# modes compared by the owner write bit only` count
@@ -3429,18 +3434,28 @@ sub not_the_slices {
 # helper takes the name out of its environment, so no child of the call writes there, and what a Perl
 # child loads or a case traces (STORE_TEST_PERL_INC_OUT) counts for nothing. An error of the case in
 # flight: a slice call not run natively, and any native call that does not say who answered (a build
-# older than this, a file that could not be written). -> 1 when the call ran natively
+# older than this, a file that could not be written). A step's "hands_over" ($by_design) turns the
+# first round: its slice call must have been handed over. -> 1 when the call ran natively
 sub native_note {
-    my ($f, $answer, $argv) = @_;
+    my ($f, $answer, $argv, $by_design) = @_;
+    $by_design = undef unless in_slice(@$argv);
     my @files = ($f, $answer, "$answer.launcher");
     my ($note, $said, $second) = map { -f $_ && !-l $_ ? util::read_file($_, 4096) // '' : '' } @files;
     unlink @files;
     s/\s+\z// for $note, $second;
     my $odd;
     if ($note =~ /\Ahelper=native /) {
-        if ($said eq "native\n") { $RAN_NATIVE++; return 1 }
+        if ($said eq "native\n") {
+            $RAN_NATIVE++;
+            push @NOT_NATIVE, "--mode $MODE: `$argv->[0]` ran natively, but the step says it is handed to Perl: $by_design" if defined $by_design;
+            return 1;
+        }
         if ($said ne "native\nto perl\n") { $odd = 'the helper did not say who answered (STORE_TEST_ANSWER_OUT): an older build, or its file could not be written' }
-        elsif ($second =~ /\Ahelper=perl /) { $RAN_PERL++; $note .= ', handed to Perl' }
+        elsif ($second =~ /\Ahelper=perl /) {
+            $RAN_PERL++;
+            return 0 if defined $by_design;
+            $note .= ', handed to Perl';
+        }
         else { $odd = 'handed to Perl, which did not run' }
         $note .= ", $odd" if defined $odd;
     } elsif ($note ne '') { $RAN_PERL++ }
@@ -3539,6 +3554,7 @@ sub invoke {
         # that names the switches itself tests the routing: neither is held to the mode. The name is
         # one a recording skips (STORE_RECORD_SKIP)
         my ($note, $answer);
+        die "step $i: \"hands_over\" wants a text that says why\n" if exists $st->{hands_over} && (ref $st->{hands_over} || ($st->{hands_over} // '') !~ /\S/);
         if (defined $MODE && $MODE ne 'perl' && $is_call && !defined $st->{kill_after_ms}
             && !(exists $case->{test_stage} && !$case->{test_stage}) && ($e{STORE_TEST_MODE} // '') eq '1'
             && !grep { ref $_ eq 'HASH' && (exists $_->{STORE_HELPER} || exists $_->{STORE_NATIVE_SUBS}) } $case->{env}, $st->{env}) {
@@ -3582,7 +3598,7 @@ sub invoke {
     # every process of this run's sandbox, one that left its session too, ends with the step
     reap_marked() if grep { $_->{sandboxed} } @procs;
     take_record_note($_->{rec_tag}, $_->{rec_fault}) for grep { defined $_->{rec_tag} } @procs;
-    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}) for grep { defined $_->{note} } @procs;
+    $_->{native} = native_note($_->{note}, $_->{answer}, $_->{call}, $st->{hands_over}) for grep { defined $_->{note} } @procs;
     return \@procs;
 }
 

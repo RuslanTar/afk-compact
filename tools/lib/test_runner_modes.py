@@ -21,6 +21,9 @@ PERL_IDENT = {"argv": ["ident"] + SID, "expect": {"exit": 0, "stdout_re": r'^\{.
 TRACE = {"STORE_TEST_PERL_INC_OUT": "$TMP/modules.txt"}
 # what a native helper says first (native/src/seams.rs): it answers the call
 SAYS = 'a=$STORE_TEST_ANSWER_OUT\nunset STORE_TEST_ANSWER_OUT\necho native >"$a"\n'
+# and one that leaves the call to Perl
+HANDS_OVER = (SAYS + 'echo "to perl" >>"$a"\nSTORE_RECORD_NOTE=$a.launcher\nSTORE_HELPER=perl\n'
+              'export STORE_HELPER STORE_RECORD_NOTE\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
 PERL_STATUS = {"argv": ["status"] + SID, "expect": {"exit": 0, "stdout_lacks": ["^stub "]}}
 
 
@@ -163,8 +166,7 @@ class Modes(unittest.TestCase):
         """The native helper hands the call to Perl (native/src/corelib/handover.rs) and says so, as that
         one does; Perl answers as expected. The launcher's note still says native, and the case fails
         all the same, one that has a trace of Perl's modules of its own too."""
-        hand = self.native("hand-over", '' + SAYS + 'echo "to perl" >>"$a"\nSTORE_RECORD_NOTE=$a.launcher\nSTORE_HELPER=perl\n'
-                           'export STORE_HELPER STORE_RECORD_NOTE\nexec /bin/sh "$STORE_PLUGIN_ROOT"/scripts/*-store "$@"\n')
+        hand = self.native("hand-over", HANDS_OVER)
         for mode, more in (("mixed", {}), ("native", {}), ("mixed", {"env": TRACE})):
             with self.subTest(mode, **more):
                 shutil.rmtree(self.cases)
@@ -173,6 +175,38 @@ class Modes(unittest.TestCase):
                 self.assertEqual(code, 1, out)
                 self.assertRegex(out, r"(?m)^#   --mode {}: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$".format(mode))
                 self.assertRegex(out, r"(?m)^# mode {}: 0 helper calls ran natively, 1 in Perl$".format(mode))
+
+    def test_a_step_that_says_it_is_handed_over(self):
+        """"hands_over": the call must have gone to Perl, whose checks then hold; one the native helper
+        answered fails. In Perl mode, and for a call outside the slice, the field says nothing."""
+        hand = self.native("hand-over", HANDS_OVER)
+        ident = lambda want, **more: dict({"argv": ["ident"] + SID, "hands_over": "a reason", "expect": want}, **more)
+        good = PERL_IDENT["expect"]
+        gone = dict(good, files=[{"path": "$TMP/none", "helper": "perl", "why": "Perl alone writes it"}])
+        mixed = lambda binary, *more: ["--mode", "mixed", "--native-bin", binary] + list(more)
+        for name, step, args, code, line in (
+                ("handed", ident(good), mixed(hand), 1, r"^# mode mixed: 0 helper calls ran natively, 1 in Perl$"),
+                ("Perl's checks hold", ident(gone), mixed(hand), 1, r"^#   .*/none: missing$"),
+                ("answered", ident({"exit": 0}), mixed(STUB), 1,
+                 r"^#   --mode mixed: `ident` ran natively, but the step says it is handed to Perl: a reason$"),
+                ("another helper picked", ident(good, env={"STORE_TEST_UNAME": "SunOS 5.11 sparc"}), mixed(hand), 1,
+                 r"^#   --mode mixed: `ident` did not run natively \(helper=perl reason=platform\)$"),
+                ("Perl mode", ident(good), ["--mode", "perl"], 0, r"^# passed 1, failed 0, "),
+                ("no mode", ident(good), [], 0, r"^# passed 1, failed 0, "),
+                ("no reason", ident(good, hands_over=" "), [], 1, r'"hands_over" wants a text that says why$')):
+            with self.subTest(name):
+                shutil.rmtree(self.cases)
+                self.case("a", step)
+                got, out = self.run_pl(*args)
+                self.assertEqual(got, code, out)
+                self.assertRegex(out, "(?m)" + line)
+                if name == "handed":    # the case passes; the run fails for want of any native call
+                    self.assertRegex(out, r"(?m)^ok 1 - a$")
+        # outside the slice, beside a native call
+        shutil.rmtree(self.cases)
+        self.case("a", dict(PERL_STATUS, hands_over="a reason"), STUB_IDENT)
+        code, out = self.run_pl(*mixed(STUB))
+        self.assertEqual(code, 0, out)
 
     def test_a_call_with_no_word_of_who_answered_fails(self):
         """The launcher's note says native: a build that knows no STORE_TEST_ANSWER_OUT and hands over, one
@@ -265,6 +299,13 @@ class Modes(unittest.TestCase):
                 self.assertEqual(code, 1, out)
                 self.assertRegex(out, r"(?m)^#   --mode mixed: `ident` did not run natively \(helper=native target=\S+, handed to Perl\)$")
                 self.assertRegex(out, r"(?m)^# mode mixed: 0 helper calls ran natively, 1 in Perl$")
+        shutil.rmtree(self.cases)
+        self.case("a", dict(PERL_IDENT, options={"ticket_pattern": "x\\K[A-Z]+"}, hands_over="\\K is Perl's"))
+        self.case("b", dict(PERL_IDENT, hands_over="it is not"))
+        code, out = self.run_pl("--mode", "mixed", "--native-bin", os.environ["STORE_NATIVE_BIN"])
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^ok 1 - a$")
+        self.assertRegex(out, r"(?m)^not ok 2 - b\n#   --mode mixed: `ident` ran natively, but the step says it is handed to Perl: it is not$")
 
 
 if __name__ == "__main__":
