@@ -7,36 +7,48 @@
 //! these primitives (README "Each step's check").
 //!
 //! **with** (lock.pm `with`), in Perl's order:
-//! 1. util::mkdir_p(dirname(path)), then the lock file opened read-write, created 0600 (the
-//!    umask applies: 077 from main.rs).
-//! 2. The OS lock, without blocking, tried every 10 ms; past `wait_ms` after the first try:
-//!    lock-timeout. unix: flock(LOCK_EX | LOCK_NB), the call Perl's flock makes on Linux and
+//! 1. `take`: util::mkdir_p(dirname(path)), the lock file opened read-write, created 0600 (the
+//!    umask applies: 077 from main.rs), the OS lock tried without blocking. While another holds it
+//!    the file is closed, and after 10 ms all of this is done again: a prune may have removed the
+//!    file or its folder, and the file under the name may be a new one. The wait (`Wait`): a new
+//!    try starts only while less than `wait_ms` have passed since the call began, on the monotonic
+//!    clock, and the sleep before it is cut to what is left; then lock-timeout. `wait_ms` 0 is one
+//!    try. The OS lock on unix: flock(LOCK_EX | LOCK_NB), the call Perl's flock makes on Linux and
 //!    macOS, so Perl and native callers keep each other out (tests/lock.rs, mixed). An error
 //!    other than EWOULDBLOCK or EAGAIN means a file system without flock: records only, as
-//!    lock.pm:44. Windows (W-LOCK-1; ran once on Windows, not R0b's proof: "Windows reachability"):
+//!    lock.pm `_take`. Windows (W-LOCK-1; ran once on Windows, not R0b's proof: "Windows reachability"):
 //!    the file opened with read, write and delete sharing, LockFileEx(EXCLUSIVE |
 //!    FAIL_IMMEDIATELY) on one byte at 2^62, so the record from offset 0 stays readable;
 //!    ERROR_LOCK_VIOLATION is busy, any other error records only. std's File::try_lock is not
 //!    used there, so W-LOCK-1's open point (whether it locks from offset 0) does not arise.
-//! 3. The owner record, made before the record loop as lock.pm:48 makes `$me` (so `ts` is the
+//! 2. The owner record, made before the record loop as lock.pm makes `$me` (so `ts` is the
 //!    time before any wait on a live record): a hash {sid, actor, pid, pid_lstart, host, ts},
 //!    one jsonc::encode_bytes line (keys sorted) and `\n`; pid this process's,
 //!    pid_lstart proc::ident::start_time (null when none), host proc::ident::host, ts
 //!    timefmt::iso(now) in whole seconds; under Windows rules also `impl` (W-LOCK-4 (b)).
-//! 4. The record loop, every 20 ms, against the same `wait_ms` from the first try (at its end
-//!    the OS lock is let go: lock-timeout). The file is read from offset 0:
-//!    - ASCII white space only (Perl's `\S` on bytes): no record, go on;
-//!    - not a JSON object, or an object whose `corrupt` is true (lock.pm's marker hash):
-//!      stale, reason `corrupt`;
-//!    - Windows rules only: no `"impl":"native-win"`: never stale, wait (W-LOCK-4 (c), below);
-//!    - a `host` that is not this host's (compared as Perl strings, by characters): never
-//!      stale, wait (lock.pm:55);
-//!    - else stale unless identity::alive(pid, pid_lstart) (proc::ident::alive);
-//!    - not stale and naming this pid (Perl's `==`): go on, no row;
-//!    - stale: `on_stale(reason)` once (lock.pm's rc::emit), reason `corrupt`, else
-//!      `start-time` when kill(pid, 0) succeeds or fails with EPERM, else `dead`;
-//!    - otherwise wait (a live holder's record is never broken).
-//! 5. The record written (truncate, write), `f` run, the file truncated to empty, the OS lock
+//! 3. The record loop, every 20 ms within the same wait (at its end the OS lock is let go:
+//!    lock-timeout). The file is read from offset 0 and judged (`judge`):
+//!    - it cannot be read: held, wait;
+//!    - ASCII white space only (Perl's `\S` on bytes): no record, free;
+//!    - not a JSON object: a native Windows helper's record cut short (`cut_native`) is held, wait
+//!      (Windows rules: below); anything else is stale, reason `corrupt`;
+//!    - unix rules: an `impl` that starts with `native-win`: a Windows pid, never broken, wait;
+//!    - Windows rules: an `impl` that is not `native-win`, or none: wait (W-LOCK-4 (c), below);
+//!    - a `host` that is not this host's (compared as Perl strings, by characters): wait;
+//!    - this host's, this process's pid, and its start time or one that cannot be compared: our
+//!      own, free, no row;
+//!    - identity::alive_own(pid, pid_lstart) (proc::ident::alive): wait (a live holder's record is
+//!      never broken);
+//!    - else stale, reason `start-time` when the pid is digits alone and kill(pid, 0) succeeds or
+//!      fails with EPERM, else `dead`.
+//! 4. Free or stale: judging takes time (a `ps` call), so the lock's name must still lead to the open
+//!    file and the file hold the bytes that were judged. Then our record is written (truncate,
+//!    write), and the name looked at once more. Only then `on_stale(reason)` (lock.pm's rc::emit)
+//!    and `f`. A name that leads elsewhere by then: our record cleared, the wait, and the name
+//!    opened again (1.). A name that cannot be looked up is not opened again: the wait, then
+//!    lock-timeout. A record that cannot be written: the file is emptied when it holds a first part
+//!    of our bytes, and only then, and the answer is `lock write <path>: <reason>`.
+//! 5. After `f` the file is emptied if it holds exactly our record, the OS lock
 //!    let go, the file closed. A panic in `f` (dev and test builds unwind) clears the record as
 //!    Perl's die does. An exit inside `f` (exit::exit, a signal) leaves the record and the
 //!    kernel lets the flock go, as Perl's exit and _exit do. The flock goes at exit, before the
@@ -47,31 +59,25 @@
 //!    rows; a shipped build aborts on a panic (exit.rs), which leaves the record too, where
 //!    Perl's die clears it.
 //!
+//! What no call here can do is compare and write in one step: a record another implementation (no
+//! common OS lock) writes between the last read and our write is overwritten, as in Perl.
+//!
+//! lock.pm's `peek`, `state` and `blocker` (what begin, pin and publish say about a lock) come with
+//! those commands; `parse`, `judge` and `cut_fields` are what they need.
+//!
 //! Record values are read as Perl scalars (lock.pm decodes with jsonc and tests them):
-//! - pid, for alive: its Perl text (a number's %.15g form, a string's characters) must be
-//!   ASCII digits alone (`/^\d+$/ && $pid > 0`, then 0.1.17's identity::liveness, `\A\d+\z`:
-//!   `123\n` passes the first test and is `gone` by the second), else not alive; then
-//!   proc::ident::alive for a pid up to i32::MAX. Above i32::MAX identity.pm's steps are copied here, since ident::alive answers false
+//! - pid: its Perl text (a number's %.15g form, a string's characters). "Our own" compares that
+//!   text with this pid's. alive_own wants ASCII digits alone (identity::liveness, `\A\d+\z`), else
+//!   the pid is gone; then proc::ident::alive for a pid up to i32::MAX. Above i32::MAX
+//!   identity.pm's steps are copied here, since ident::alive answers false
 //!   there: kill(0) on Perl's IV cut to a pid_t (4294967297 is pid 1; past the UV range it is
 //!   -1, every process), then alive, pid_lstart or not (start_time of such a pid is undef,
 //!   alive-unknown). The STORE_TEST_CLAUDE_PID seam is not asked about these two forms.
-//! - pid, for "this pid": Perl's `==`: a string's leading number (`1234abc` is 1234), true
-//!   equals (jsonc::Bool overloads `==`: 1 against a true `$$`), false does not, a list or
-//!   object never.
-//! - pid, for the reason: Perl's kill(0, IV), IV as Perl casts it (1.9 is 1, NaN 0, past the
-//!   UV range -1, -Inf IV_MIN), cut to a pid_t: so 0, -1, NaN and 1e20 give `start-time` (the
-//!   caller's group, every process).
+//! - pid, for the reason: digits alone, then Perl's kill(0, IV) cut to a pid_t: so 0 gives
+//!   `start-time` (the caller's group); anything else, -1 and 1e20 included, gives `dead`.
 //! - pid_lstart and host: Perl's string forms (`true`/`false` for booleans, %.15g numbers).
-//! - corrupt: Perl's truth (the empty string, `0`, 0, false and null are false; `0.0` and
-//!   `[]` are true).
 //!
 //! Accepted differences (none in a record either helper writes):
-//! - A same-host record whose pid is not a number (true, false, a list, an object, `abc`,
-//!   the empty string, `0x10`, `12abc`): Perl's kill dies there (`Can't kill a non-numeric
-//!   process ID at .../lock.pm line 61.`), so lock::with dies for every caller until the file
-//!   is emptied (probed: the record stays, and each later call dies the same way); here the
-//!   record is stale, reason `dead`.
-//! - Perl warns on stderr (`isn't numeric`) about such a pid in its `==`; nothing here.
 //! - The owner: `sid` is bytes here, where Perl writes null for an undefined sid (files.json
 //!   allows string or null); the caller passes `unknown` as the actor where Perl's is undef.
 //! - A same-host record whose pid has leading zeros (`"0123"`) and a pid_lstart, on Linux:
@@ -90,18 +96,16 @@
 //!   `"impl":"native-win"`, and a record without that `impl` is another implementation's (an
 //!   MSYS Perl's: an MSYS pid, no start time), so the record loop waits on it as on another
 //!   host's (then lock-timeout, no stale), even when its pid equals this one's (another pid
-//!   space). A native record is judged as on unix, so a crashed native holder's record is
-//!   still taken over. Empty and corrupt records go as on unix. Rule (c)'s foreign-age
+//!   space). A native record is judged by its pid as a record of this helper's is on unix, so a
+//!   crashed native holder's record is still taken over; one cut short (`cut_native`) by its whole
+//!   fields: it waits while its pid is whole and runs, else it is stale, `corrupt`. Empty, corrupt
+//!   and unreadable files go as on unix. Rule (c)'s foreign-age
 //!   exception (such a record whose `ts` is over 15 minutes old is stale, `foreign-age`)
 //!   waits for RW's security and correctness review; until then a crashed MSYS Perl holder's
 //!   record blocks native callers on Windows (Windows routing is off until RW, rule (a)).
 //!   The unit test `w_lock_4_record_rules` and tests/lock.rs run both rule sets on every OS.
-//! - For RW / W-LOCK-4 (Windows; compile only, inferred, not run): a failed read of the record
-//!   is "no record" here (read_record), as Perl's `<$fh>` giving undef on unix. On Windows
-//!   ReadFile fails with ERROR_LOCK_VIOLATION while another process holds a byte-range lock
-//!   over offset 0 (std's File::lock, perhaps an MSYS Perl's flock emulation), and this code
-//!   would take over from that live holder. Two native callers are safe (their lock byte is
-//!   at 2^62). There a read error should mean "cannot check: wait", as another host's record.
+//! - Unlike a native Windows Perl, which has no file identities, the look at the lock's name uses
+//!   dev_ino's ids on Windows too (`sys::named`; compile only until the next run there).
 //! - Windows reachability: every Windows path into this module goes through plat::fs::path
 //!   (W-ENC's byte-path form, plat/fs.rs), so the release store.exe links the lock code.
 //!   tests/lock.rs is unix only; on Windows the kit's `native-test` step checks W-LOCK-1 to
@@ -184,7 +188,7 @@
 //!   as another open would (`record`), `seq` (a path) is a counter: its leading digits (none:
 //!   0) plus 1, written back after `hold_ms`; without `seq` it sleeps `hold_ms` (0). Answer
 //!   `{"acquired_after_ms", "stale": [reasons], "record"?, "seq"?}`; error `lock-timeout`, or
-//!   Perl's die text (`mkdir ...`, `lock open ...`).
+//!   Perl's die text (`mkdir ...`, `lock open ...`, `lock write ...`).
 //! - `record`: the owner record lock::with writes, written into `path` with no OS lock, then
 //!   `ready`, then `hold_ms`: lock-record-live's holder that let go of its lock. Answer
 //!   `{"record"}`.
@@ -199,8 +203,11 @@
 //!   after the last (a writer kept waiting on the log's lock shows it; `ready` lets a test
 //!   time the wait from when the writer began, not from its process start).
 //! - `claim`: resumeblock::claim's file part: write_excl(`path`, `data`, `mode` (384, 0600));
-//!   when it exists, the first `\S+` of the file, read up to 50 times 10 ms apart until there
-//!   is one. Answer `{"created": true}` or `{"created": false, "who": text or null}`.
+//!   when it exists, the first `\S+` of the file, waited for up to 500 ms (resumeblock's
+//!   claimed_by). Answer `{"created": true}` or `{"created": false, "who": text or null}`.
+//! - `parse`: what a lock file that holds `data` is (`path` is not read): `{"kind"}`, `empty`,
+//!   `corrupt`, `record` or `cut` (a native Windows helper's record cut short), and for the last
+//!   `fields`, its whole fields as JSON.
 //!
 //! The signatures of Owner, LockErr and with are the skeleton's cross-module API (the R1
 //! slices call them); a change is a change for every slice that calls them. append, write_excl, os_lock, os_unlock,
@@ -214,6 +221,7 @@ use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
+use std::time::{Duration, Instant};
 
 /// lock::with's owner (`{sid, actor}`; Perl's actor defaults to `unknown`).
 #[derive(Clone, Debug)]
@@ -222,13 +230,15 @@ pub struct Owner {
     pub actor: Vec<u8>,
 }
 
-/// Why lock::with gave up: `lock-timeout` (a live holder past `wait_ms`), or the lock file
-/// could not be opened (`lock open <path>: <reason>`, Perl's die text; also mkdir_p's
-/// `mkdir <dir>: <reason>`, which Perl dies with first).
+/// Why lock::with gave up, `f` not run: `lock-timeout` (a live holder past `wait_ms`), the lock
+/// file could not be opened (`lock open <path>: <reason>`, Perl's die text; also mkdir_p's
+/// `mkdir <dir>: <reason>`, which Perl dies with first), or our record could not be written
+/// (`lock write <path>: <reason>`; watchcall.pm's error_class counts it as `io`, as `lock open`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LockErr {
     Timeout,
     Open(Died),
+    Write(Died),
 }
 
 /// What the OS lock answered.
@@ -272,7 +282,7 @@ fn open_rw(path: &[u8]) -> std::io::Result<File> {
     o.open(fs::path(path))
 }
 
-/// The owner record lock::with writes (lock.pm:48-49): a hash, so its keys print sorted.
+/// The owner record lock::with writes (lock.pm `with`): a hash, so its keys print sorted.
 /// Under Windows rules it also carries `"impl":"native-win"` (W-LOCK-4 (b)).
 pub fn owner_record(owner: &Owner) -> Val {
     owner_record_for(owner, OsKind::HOST)
@@ -301,115 +311,390 @@ fn owner_record_for(owner: &Owner, os: OsKind) -> Val {
 /// W-LOCK-4 (b): the `impl` value of a native Windows record.
 const NATIVE_WIN: &str = "native-win";
 
-/// What the lock file holds (lock.pm `_read_record`).
+/// What the lock file holds (lock.pm `_parse`).
 #[derive(Debug)]
 enum Rec {
-    /// Empty or white space only (or unreadable: Perl's `<$fh>` gives undef).
+    /// Empty or white space only.
     Empty,
-    /// Not a JSON object.
+    /// The file could not be read: held, as nothing can be judged.
+    Unreadable,
+    /// No record: not a JSON object, and no native one cut short.
     Corrupt,
+    /// A native Windows helper's record cut short (`cut_native`): its whole fields (a Val::Map).
+    Cut(Val),
     /// A decoded object (Val::Map).
     Obj(Val),
 }
 
-fn read_record(f: &mut File) -> Rec {
+/// lock.pm `_raw`: the lock file's bytes from offset 0, or None when they cannot be read.
+fn read_raw(f: &mut File) -> Option<Vec<u8>> {
     let mut raw = Vec::new();
-    if f.seek(SeekFrom::Start(0)).is_err() || f.read_to_end(&mut raw).is_err() {
-        return Rec::Empty;
-    }
+    f.seek(SeekFrom::Start(0)).ok()?;
+    f.read_to_end(&mut raw).ok()?;
+    Some(raw)
+}
+
+/// lock.pm `_parse`.
+fn parse(raw: Option<&[u8]>) -> Rec {
+    let Some(raw) = raw else {
+        return Rec::Unreadable;
+    };
     // `$raw =~ /\S/` on bytes: ASCII white space only, \v included (Perl 5.18 on).
-    if raw
-        .iter()
-        .all(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c))
-    {
+    if raw.iter().all(|&b| is_space(b)) {
         return Rec::Empty;
     }
-    match jsonc::decode(&raw) {
+    match jsonc::decode(raw) {
         Ok(v @ Val::Map(_)) => Rec::Obj(v),
+        _ if cut_native(raw) => Rec::Cut(cut_fields(raw)),
         _ => Rec::Corrupt,
     }
 }
 
-/// lock.pm `_write_record`: from offset 0, truncated, then the line (none: left empty).
-fn write_record(f: &mut File, rec: Option<&Val>) {
-    let _ = f.seek(SeekFrom::Start(0));
-    let _ = f.set_len(0);
-    if let Some(r) = rec {
-        let mut line = jsonc::encode_bytes(r);
-        line.push(b'\n');
-        let _ = f.write_all(&line);
+/// A cursor over the bytes of a record that does not decode.
+struct Cur<'a> {
+    b: &'a [u8],
+    i: usize,
+}
+
+impl<'a> Cur<'a> {
+    /// `\G\s+`: whether there was any white space.
+    fn ws(&mut self) -> bool {
+        let from = self.i;
+        self.i = blanks(self.b, self.i);
+        self.i > from
+    }
+
+    fn end(&self) -> bool {
+        self.i >= self.b.len()
+    }
+
+    fn eat(&mut self, c: u8) -> bool {
+        let hit = self.b.get(self.i) == Some(&c);
+        self.i += usize::from(hit);
+        hit
+    }
+
+    /// A JSON string from its opening quote: the bytes inside, and whether its closing quote is
+    /// there (else the text ends in it). None when no string starts here.
+    fn string(&mut self) -> Option<(&'a [u8], bool)> {
+        if !self.eat(b'"') {
+            return None;
+        }
+        let from = self.i;
+        while let Some(&c) = self.b.get(self.i) {
+            match c {
+                b'"' => {
+                    self.i += 1;
+                    return Some((&self.b[from..self.i - 1], true));
+                }
+                b'\\' if self.i + 1 < self.b.len() => self.i += 2,
+                // a lone backslash at the very end is no part of the text
+                b'\\' => {
+                    self.i += 1;
+                    return Some((&self.b[from..self.i - 1], false));
+                }
+                _ => self.i += 1,
+            }
+        }
+        Some((&self.b[from..], false))
+    }
+
+    /// `[-+.0-9A-Za-z]+`: a number or a bare word; empty when there is none.
+    fn word(&mut self) -> &'a [u8] {
+        let from = self.i;
+        let more = |c: &&u8| matches!(c, b'-' | b'+' | b'.') || c.is_ascii_alphanumeric();
+        self.i += self.b[from..].iter().take_while(more).count();
+        &self.b[from..self.i]
+    }
+
+    /// A whole list or object, whatever it holds: any closing mark ends any opening one.
+    fn boxed(&mut self) -> bool {
+        let from = self.i;
+        let mut depth = 0usize;
+        while let Some(&c) = self.b.get(self.i) {
+            match c {
+                b'"' => {
+                    if !self.string().is_some_and(|(_, whole)| whole) {
+                        break;
+                    }
+                    continue;
+                }
+                b'[' | b'{' => depth += 1,
+                b']' | b'}' => depth -= 1,
+                _ => {}
+            }
+            self.i += 1;
+            if depth == 0 {
+                return true;
+            }
+        }
+        self.i = from;
+        false
+    }
+}
+
+/// lock.pm `_text`: the inside of a JSON string, maybe cut short, as its text; an escape that was
+/// cut is left out.
+fn cut_text(s: &[u8]) -> PStr {
+    let mut n = 0;
+    while n < s.len() {
+        n += match (s[n], s.get(n + 1)) {
+            (b'\\', None) => break,
+            (b'\\', Some(b'u')) => {
+                let hex = s.get(n + 2..n + 6);
+                if !hex.is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit)) {
+                    break;
+                }
+                6
+            }
+            (b'\\', Some(_)) => 2,
+            _ => 1,
+        };
+    }
+    let s = &s[..n];
+    let text = match jsonc::decode(&[&b"[\""[..], s, &b"\"]"[..]].concat()) {
+        Ok(Val::Arr(a)) => a.first().and_then(perl_str),
+        _ => None,
+    };
+    text.unwrap_or_else(|| PStr::bytes(s))
+}
+
+/// The keys of a record as Perl's helper writes them, in its order.
+const OURS: [&[u8]; 6] = [b"actor", b"host", b"pid", b"pid_lstart", b"sid", b"ts"];
+
+/// lock.pm `_cut_native`: the bytes, which do not decode, are a native Windows helper's record cut
+/// short: by its `impl` field, or an object cut short that Perl's helper cannot have written (its
+/// keys in the order of OURS, no white space, the pid a number) and whose `impl` is not there to
+/// read.
+fn cut_native(raw: &[u8]) -> bool {
+    let mut c = Cur { b: raw, i: 0 };
+    let mut ours = !c.ws();
+    if !c.eat(b'{') {
+        return false;
+    }
+    let native = NATIVE_WIN.as_bytes();
+    for k in 0.. {
+        ours &= !c.ws();
+        if c.end() {
+            return !ours;
+        }
+        // no string here: no object, nobody's record
+        let Some((key, whole)) = c.string() else {
+            return false;
+        };
+        let key = cut_text(key).b;
+        let want = OURS.get(k).copied().unwrap_or_default();
+        ours &= if whole {
+            key == want
+        } else {
+            !want.is_empty() && want.starts_with(&key)
+        };
+        if !whole {
+            return !ours;
+        }
+        let is_impl = key == b"impl";
+        let is_pid = key == b"pid";
+        ours &= !c.ws();
+        if c.end() {
+            return is_impl || !ours;
+        }
+        if !c.eat(b':') {
+            return false;
+        }
+        ours &= !c.ws();
+        if c.end() {
+            return is_impl || !ours;
+        }
+        if let Some((v, whole)) = c.string() {
+            if is_impl {
+                let v = cut_text(v).b;
+                return v.starts_with(native) || (!whole && native.starts_with(&v));
+            }
+            ours &= !is_pid;
+            if !whole {
+                return !ours;
+            }
+        } else if is_impl {
+            return false;
+        } else if matches!(c.b.get(c.i), Some(b'[' | b'{')) {
+            return true; // Perl's helper writes no list or object
+        } else {
+            let w = c.word();
+            if w.is_empty() {
+                return false;
+            }
+            // null, false: Perl's helper always writes a number
+            ours &= !(is_pid && w.iter().any(|b| !b.is_ascii_digit()));
+        }
+        ours &= !c.ws();
+        if c.end() {
+            return !ours;
+        }
+        if !c.eat(b',') {
+            return false;
+        }
+    }
+    false
+}
+
+/// lock.pm `_fields`: the fields in front of the cut that are whole, a string with its closing
+/// quote, a number with the comma after it (its text; null is none); a whole list or object is
+/// passed over.
+fn cut_fields(raw: &[u8]) -> Val {
+    let mut c = Cur { b: raw, i: 0 };
+    let mut out: Vec<(PStr, Val)> = Vec::new();
+    c.ws();
+    if c.eat(b'{') {
+        while let Some((k, v)) = cut_field(&mut c) {
+            let Some(v) = v else { continue };
+            let k = cut_text(k);
+            out.retain(|(o, _)| o.key_form() != k.key_form());
+            out.push((k, v));
+        }
+    }
+    Val::Map(out)
+}
+
+/// One field of `cut_fields` with the comma behind it: its key, and None for a list or object.
+fn cut_field<'a>(c: &mut Cur<'a>) -> Option<(&'a [u8], Option<Val>)> {
+    c.ws();
+    let (key, true) = c.string()? else {
+        return None;
+    };
+    c.ws();
+    if !c.eat(b':') {
+        return None;
+    }
+    c.ws();
+    if let Some((v, whole)) = c.string() {
+        c.ws();
+        return (whole && (c.eat(b',') || c.end())).then(|| (key, Some(Val::Str(cut_text(v)))));
+    }
+    let v = if matches!(c.b.get(c.i), Some(b'[' | b'{')) {
+        if !c.boxed() {
+            return None;
+        }
+        None
+    } else {
+        match c.word() {
+            b"" => return None,
+            b"null" => Some(Val::Null),
+            w => Some(Val::Str(PStr::bytes(w))),
+        }
+    };
+    c.ws();
+    c.eat(b',').then_some((key, v))
+}
+
+/// lock.pm `_write_record`: the file emptied, then the whole of `line` written into it.
+fn write_record(f: &mut File, line: &[u8]) -> std::io::Result<()> {
+    f.seek(SeekFrom::Start(0))?;
+    f.set_len(0)?;
+    let mut off = 0;
+    while off < line.len() {
+        match f.write(&line[off..]) {
+            Ok(0) => return Err(sys::no_space()),
+            Ok(n) => off += n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// lock.pm `_clear`: the file emptied when it holds exactly `line`, our own record.
+fn clear(f: &mut File, line: &[u8]) {
+    if read_raw(f).is_some_and(|left| left == line) {
+        let _ = write_record(f, b"");
     }
 }
 
 /// The record loop's answer for one read.
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
-    /// No record, or a live one of this pid: take the lock, no row.
+    /// No record, or this process's own: take the lock, no row.
     Go,
     /// Take it over with one lock_stale row.
     Stale(&'static str),
-    /// A live holder's record (or another host's): wait.
+    /// A live holder's record, or one that cannot be checked here: wait.
     Wait,
 }
 
-/// lock.pm:51-62 for one read of the record, under `os`'s rules. Windows (W-LOCK-4 (c)): a
-/// record without `"impl":"native-win"` is another implementation's (an MSYS Perl's, whose pid
-/// is an MSYS pid and whose start time is absent): cannot check, so wait, whatever its pid,
-/// as for another host's record; a native record is judged as on unix. Empty and corrupt
-/// records go as on unix. The foreign-age exception (a foreign record whose `ts` is over 15
-/// minutes old is stale) waits for RW's review.
+/// lock.pm `_judge` for one read of the record, under `os`'s rules.
+///
+/// Unix: a native Windows helper's record (its `impl` starts with `native-win`, or it is one cut
+/// short) is never broken: its pid is a Windows pid, which says nothing here.
+/// Windows (W-LOCK-4 (c)): a record whose `impl` is not `native-win` is another implementation's
+/// (an MSYS Perl's, whose pid is an MSYS pid and whose start time is absent): cannot check, so
+/// wait, whatever its pid, as for another host's record. A native one is judged by its pid as a
+/// record of this helper's is on unix, one cut short by the fields that are whole. The foreign-age
+/// exception (a foreign record whose `ts` is over 15 minutes old is stale) waits for RW's review.
+/// Empty, corrupt and unreadable files are the same under both.
 fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
+    let windows = os == OsKind::Windows;
     let r = match rec {
         Rec::Empty => return Verdict::Go,
+        Rec::Unreadable => return Verdict::Wait,
         Rec::Corrupt => return Verdict::Stale("corrupt"),
+        Rec::Cut(v) => {
+            return match windows.then(|| judge_pid(v, me_pid, me_host)) {
+                None | Some(Verdict::Wait) => Verdict::Wait,
+                Some(_) => Verdict::Stale("corrupt"),
+            };
+        }
         Rec::Obj(v) => v,
     };
-    if r.get("corrupt").is_some_and(perl_true) {
-        return Verdict::Stale("corrupt");
-    }
-    if os == OsKind::Windows
-        && r.get("impl")
-            .and_then(perl_str)
-            .is_none_or(|i| i.b != NATIVE_WIN.as_bytes())
-    {
+    let imp = r.get("impl").and_then(perl_str).map(|i| i.b);
+    let native = NATIVE_WIN.as_bytes();
+    let unchecked = match &imp {
+        Some(i) if windows => i != native,
+        Some(i) => i.starts_with(native),
+        None => windows,
+    };
+    if unchecked {
         return Verdict::Wait;
     }
-    let pid = r.get("pid").filter(|v| !matches!(v, Val::Null));
-    let foreign = r
-        .get("host")
-        .and_then(perl_str)
-        .is_some_and(|h| h.key_form() != me_host.key_form());
-    let stale = !foreign && {
-        let lstart = r.get("pid_lstart").and_then(perl_str).map(|p| lossy(&p.b));
-        !alive(pid, lstart.as_deref())
-    };
-    if !stale && pid.is_some_and(|p| num_eq(p, me_pid)) {
-        return Verdict::Go;
-    }
-    if stale {
-        let runs = pid.and_then(kill_iv).is_some_and(sys::kill0);
-        return Verdict::Stale(if runs { "start-time" } else { "dead" });
-    }
-    Verdict::Wait
+    judge_pid(r, me_pid, me_host)
 }
 
-/// identity::alive($rec->{pid}, $rec->{pid_lstart}) on the record's values (module text).
-fn alive(pid: Option<&Val>, lstart: Option<&str>) -> bool {
-    let Some(text) = pid.and_then(perl_str) else {
-        return false;
-    };
-    // identity::liveness (0.1.17): `\A\d+\z`, so a pid with a trailing newline is gone
-    let d = &text.b[..];
-    if d.is_empty() || !d.iter().all(u8::is_ascii_digit) {
-        return false;
+/// `_judge`'s answer for a record whose pid is one of this system's.
+fn judge_pid(r: &Val, me_pid: u32, me_host: &PStr) -> Verdict {
+    let host = r.get("host").and_then(perl_str);
+    if host
+        .as_ref()
+        .is_some_and(|h| h.key_form() != me_host.key_form())
+    {
+        return Verdict::Wait; // another host's pid: cannot check
     }
-    match std::str::from_utf8(d)
+    let pid = r.get("pid").and_then(perl_str).map(|p| p.b);
+    let lstart = r.get("pid_lstart").and_then(perl_str).map(|p| lossy(&p.b));
+    // our own record: the pid alone does not say so (another host has the same numbers)
+    if host.is_some() && pid.as_deref() == Some(me_pid.to_string().as_bytes()) {
+        let start = lstart.as_deref().zip(ident::start_time(me_pid));
+        if start.is_none_or(|(rec, now)| rec == now) {
+            return Verdict::Go;
+        }
+    }
+    let Some(pid) = pid.filter(|p| !p.is_empty() && p.iter().all(u8::is_ascii_digit)) else {
+        return Verdict::Stale("dead");
+    };
+    if alive(&pid, lstart.as_deref()) {
+        return Verdict::Wait;
+    }
+    let runs = grok_iv(&pid).is_some_and(sys::kill0);
+    Verdict::Stale(if runs { "start-time" } else { "dead" })
+}
+
+/// identity::alive_own($pid, $ps) for a pid of ASCII digits alone (identity::liveness: `\A\d+\z`,
+/// so any other text is `gone`; module text).
+fn alive(pid: &[u8], lstart: Option<&str>) -> bool {
+    match std::str::from_utf8(pid)
         .ok()
         .and_then(|s| s.parse::<i64>().ok())
     {
         Some(n) if n <= i64::from(i32::MAX) => ident::alive(Some(n), lstart),
         // Past a pid_t: Perl's kill on the cut IV, then undef start times (module text).
-        _ => grok_iv(&text.b).is_some_and(sys::kill0),
+        _ => grok_iv(pid).is_some_and(sys::kill0),
     }
 }
 
@@ -437,19 +722,6 @@ pub(crate) fn perl_true(v: &Val) -> bool {
         Val::Num(Num::Nv(f)) => *f != 0.0,
         Val::Str(p) | Val::NumStr(p) => !(p.b.is_empty() || p.b == b"0"),
         Val::Arr(_) | Val::Obj(_) | Val::Map(_) => true,
-    }
-}
-
-/// `$rec->{pid} == $$`.
-fn num_eq(v: &Val, me: u32) -> bool {
-    match v {
-        Val::Null => false,
-        Val::Bool(b) => *b,
-        Val::Num(Num::Iv(i)) => *i == i64::from(me),
-        Val::Num(Num::Uv(u)) => *u == u64::from(me),
-        Val::Num(Num::Nv(f)) => *f == f64::from(me),
-        Val::Str(p) | Val::NumStr(p) => perl_numify(&p.b) == f64::from(me),
-        Val::Arr(_) | Val::Obj(_) | Val::Map(_) => false,
     }
 }
 
@@ -720,35 +992,89 @@ fn grok_iv(b: &[u8]) -> Option<i64> {
     Some(perl_i_v(signed(text.parse::<f64>().ok()?)))
 }
 
-/// kill(0, $rec->{pid})'s IV; None where Perl's kill dies (not a number).
-fn kill_iv(v: &Val) -> Option<i64> {
-    match v {
-        Val::Num(Num::Iv(i)) => Some(*i),
-        Val::Num(Num::Uv(u)) => Some(*u as i64),
-        Val::Num(Num::Nv(f)) => Some(perl_i_v(*f)),
-        Val::Str(p) | Val::NumStr(p) => grok_iv(&p.b),
-        _ => None,
-    }
-}
-
-/// While held: the record is cleared and the OS lock let go when this drops (normal end, or a
-/// panic unwinding out of `f`, as Perl's eval clears it on a die).
-struct Held {
+/// The open lock file, the OS lock on it let go when this drops.
+struct Taken {
     fh: File,
     have_os: bool,
 }
 
-impl Drop for Held {
+impl Drop for Taken {
     fn drop(&mut self) {
-        write_record(&mut self.fh, None);
         if self.have_os {
             os_unlock(&self.fh);
         }
     }
 }
 
+/// While held: our record is cleared, then the OS lock let go, when this drops (normal end, or a
+/// panic unwinding out of `f`, as Perl's eval clears it on a die). A record that cannot be read or
+/// cleared stays: once this process has ended, its pid shows that it is stale.
+struct Held {
+    lock: Taken,
+    line: Vec<u8>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        clear(&mut self.lock.fh, &self.line);
+    }
+}
+
+/// One call's wait: a limit on when a new try may start, on the monotonic clock.
+struct Wait {
+    t0: Instant,
+    ms: u64,
+}
+
+impl Wait {
+    /// lock.pm `_pause`: how long to sleep before the next try, `ms` or what is left of the wait;
+    /// None when it is over (with a wait of 0 there is no second try).
+    fn next(&self, now: Duration, ms: u64) -> Option<Duration> {
+        let left = Duration::from_millis(self.ms).saturating_sub(now);
+        (!left.is_zero()).then(|| left.min(Duration::from_millis(ms)))
+    }
+
+    /// false when the wait is over, else true after the sleep.
+    fn pause(&self, ms: u64) -> bool {
+        let next = self.next(self.t0.elapsed(), ms);
+        next.inspect(|d| std::thread::sleep(*d)).is_some()
+    }
+}
+
+/// lock.pm `_take`: the lock file open and the OS lock had (`have_os` false: none here, records
+/// only). Each try makes the folder and opens the name again: a prune may have removed them, and the
+/// file under the name may be a new one.
+fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
+    loop {
+        fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
+        let fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
+        match os_lock(&fh, false) {
+            Os::Locked => return Ok(Taken { fh, have_os: true }),
+            Os::Unsupported => return Ok(Taken { fh, have_os: false }),
+            Os::Busy => drop(fh),
+        }
+        if !wait.pause(10) {
+            return Err(LockErr::Timeout);
+        }
+    }
+}
+
+/// Where `with_steps` is in a call: its tests change the lock file there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// The lock file is open and the OS lock had.
+    Taken,
+    /// The record was judged, and may be taken over.
+    Judged,
+    /// All was looked at again: our record is written next.
+    Write,
+    /// Our record is written; the name is looked at again next.
+    Written,
+}
+
 /// lock::with(path, owner, fn, wait_ms => 5000): runs `f` holding the lock and the owner
-/// record, and returns its value. `on_stale(reason)` is called once when a stale record is
+/// record, and returns its value. `wait_ms` limits when a new try may start: 0 is one try.
+/// `on_stale(reason)` is called once when a stale record is
 /// taken over, reason `corrupt`, `start-time` or `dead`: it stands in for lock.pm's
 /// `rc::emit('lock_stale', [lock => basename(path), reason => $why])`, which needs the rc
 /// module of the core slice (R1). A caller with Perl's `log => 0` passes a closure that does
@@ -770,53 +1096,83 @@ fn with_rules<T>(
     owner: &Owner,
     wait_ms: u64,
     os: OsKind,
+    on_stale: impl FnMut(&str),
+    f: impl FnOnce() -> T,
+) -> Result<T, LockErr> {
+    with_steps(path, owner, wait_ms, os, |_| {}, on_stale, f)
+}
+
+/// `with_rules`, telling `step` where the call is (tests).
+fn with_steps<T>(
+    path: &[u8],
+    owner: &Owner,
+    wait_ms: u64,
+    os: OsKind,
+    mut step: impl FnMut(Step),
     mut on_stale: impl FnMut(&str),
     f: impl FnOnce() -> T,
 ) -> Result<T, LockErr> {
-    fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
-    let mut fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
-    let wait = i64::try_from(wait_ms).unwrap_or(i64::MAX);
-    let t0 = timefmt::clock_ms();
-    let over = || timefmt::clock_ms().saturating_sub(t0) > wait;
-    let have_os = loop {
-        match os_lock(&fh, false) {
-            Os::Locked => break true,
-            Os::Unsupported => break false,
-            Os::Busy => {}
-        }
-        if over() {
-            return Err(LockErr::Timeout);
-        }
-        timefmt::sleep_ms(10);
-    };
+    let t0 = Instant::now();
+    let wait = Wait { t0, ms: wait_ms };
+    let mut lock = take(path, &wait)?;
     let me = owner_record_for(owner, os);
     let me_pid = std::process::id();
     let me_host = match me.get("host") {
         Some(Val::Str(h)) => h.clone(),
         _ => PStr::ascii("unknown"),
     };
+    let mut line = jsonc::encode_bytes(&me);
+    line.push(b'\n');
+    step(Step::Taken);
     loop {
-        match judge(&read_record(&mut fh), me_pid, &me_host, os) {
-            Verdict::Go => break,
-            Verdict::Stale(why) => {
-                on_stale(why);
+        let raw = read_raw(&mut lock.fh);
+        let verdict = judge(&parse(raw.as_deref()), me_pid, &me_host, os);
+        step(Step::Judged);
+        // the last look before the write: the same file, and the bytes that were judged
+        let mut named = sys::named(&lock.fh, path);
+        if named == Some(true)
+            && verdict != Verdict::Wait
+            && raw.is_some()
+            && read_raw(&mut lock.fh) == raw
+        {
+            step(Step::Write);
+            if let Err(e) = write_record(&mut lock.fh, &line) {
+                drop_first_part(&mut lock.fh, &line);
+                return Err(LockErr::Write(Died::at("lock write", path, &e)));
+            }
+            step(Step::Written);
+            named = sys::named(&lock.fh, path);
+            if named == Some(true) {
+                if let Verdict::Stale(why) = verdict {
+                    on_stale(why);
+                }
                 break;
             }
-            Verdict::Wait => {}
+            // the name was taken away meanwhile: the next caller locks another file
+            clear(&mut lock.fh, &line);
         }
-        if over() {
-            if have_os {
-                os_unlock(&fh);
-            }
+        // a live holder without the OS lock, or one that cannot be checked: never broken
+        if !wait.pause(20) {
             return Err(LockErr::Timeout);
         }
-        timefmt::sleep_ms(20);
+        if named == Some(false) {
+            drop(lock);
+            lock = take(path, &wait)?;
+        }
     }
-    let mut held = Held { fh, have_os };
-    write_record(&mut held.fh, Some(&me));
+    let held = Held { lock, line };
     let r = f();
     drop(held);
     Ok(r)
+}
+
+/// After a write of our record that failed: the file emptied when it holds a first part of `line`
+/// (a full disk still takes that; should it stay, a later call takes it over). Anything else is
+/// another writer's.
+fn drop_first_part(f: &mut File, line: &[u8]) {
+    if read_raw(f).is_some_and(|left| !left.is_empty() && line.starts_with(&left)) {
+        let _ = f.set_len(0);
+    }
 }
 
 /// util::_write_all: syswrite until the whole buffer is written.
@@ -1016,6 +1372,26 @@ mod sys {
         unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_UN) };
     }
 
+    /// Perl's `$! = ENOSPC` for a write that takes nothing.
+    pub fn no_space() -> std::io::Error {
+        std::io::Error::from_raw_os_error(libc::ENOSPC)
+    }
+
+    /// lock.pm `_named`: whether the lock's name leads to the open file; Some(false) when it is
+    /// gone or leads to another one, None when that cannot be told.
+    pub fn named(f: &File, path: &[u8]) -> Option<bool> {
+        use std::os::unix::fs::MetadataExt;
+        match std::fs::metadata(crate::plat::fs::path(path)) {
+            Err(e) if e.raw_os_error() == Some(libc::ENOENT) => Some(false),
+            Err(_) => None,
+            Ok(p) if p.ino() == 0 => Some(true), // no file identities here
+            Ok(p) => {
+                let f = f.metadata().ok()?;
+                Some(p.dev() == f.dev() && p.ino() == f.ino())
+            }
+        }
+    }
+
     /// Perl's `kill(0, $iv) || $!{EPERM}`: the IV cut to a pid_t as Perl's Pid_t cast does.
     pub fn kill0(iv: i64) -> bool {
         let pid = iv as libc::pid_t;
@@ -1113,7 +1489,9 @@ mod sys {
     use std::fs::{File, OpenOptions};
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::{AsRawHandle, IntoRawHandle};
-    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_LOCK_VIOLATION, GetLastError, HANDLE};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_DISK_FULL, ERROR_LOCK_VIOLATION, GetLastError, HANDLE,
+    };
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK,
         LOCKFILE_FAIL_IMMEDIATELY, LockFileEx, UnlockFileEx,
@@ -1172,6 +1550,25 @@ mod sys {
         let mut ov = at();
         // SAFETY: as in lock.
         unsafe { UnlockFileEx(f.as_raw_handle() as HANDLE, 0, 1, 0, &mut ov) };
+    }
+
+    /// Perl's `$! = ENOSPC` for a write that takes nothing.
+    pub fn no_space() -> std::io::Error {
+        std::io::Error::from_raw_os_error(ERROR_DISK_FULL as i32)
+    }
+
+    /// lock.pm `_named`: whether the lock's name leads to the open file, by the ids of dev_ino
+    /// (where a file has none, only a missing name shows, as in Perl); None when that cannot be told
+    /// (a file whose removal waits for its last handle refuses the look).
+    pub fn named(f: &File, path: &[u8]) -> Option<bool> {
+        match std::fs::metadata(crate::plat::fs::path(path)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+            Err(_) => None,
+            Ok(_) => {
+                let ids = crate::plat::fs::dev_ino(path).zip(crate::plat::fs::dev_ino_of(f));
+                Some(ids.is_none_or(|(name, open)| name == open))
+            }
+        }
     }
 
     /// Windows has no kill(0): a pid that runs (proc::ident::alive with no start time, W-PROC-3).
@@ -1394,20 +1791,23 @@ fn lock_with_builtin(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
                 ("elapsed_ms", Tv::num(t0.elapsed().as_millis())),
             ]))
         }
+        "parse" => {
+            let (kind, fields) = match parse(Some(&l.data)) {
+                Rec::Empty => ("empty", None),
+                Rec::Unreadable => ("unreadable", None),
+                Rec::Corrupt => ("corrupt", None),
+                Rec::Cut(v) => ("cut", Some(jsonc::encode_bytes(&v))),
+                Rec::Obj(_) => ("record", None),
+            };
+            let mut out = vec![("kind", Tv::Str(kind.into()))];
+            out.extend(fields.map(|f| ("fields", Tv::text(&f))));
+            Ok(obj(out))
+        }
         "claim" => {
             if write_excl(&l.path, &l.data, l.mode)? {
                 return Ok(obj(vec![("created", Tv::Bool(true))]));
             }
-            let mut who = None;
-            for _ in 0..50 {
-                let raw = fs::read_file(&l.path, None).unwrap_or_default();
-                let n = raw.iter().take_while(|&&b| !is_space(b)).count();
-                if n > 0 {
-                    who = Some(raw[..n].to_vec());
-                    break;
-                }
-                timefmt::sleep_ms(10);
-            }
+            let who = crate::corelib::resumeblock::claimed_by(&l.path);
             Ok(obj(vec![
                 ("created", Tv::Bool(false)),
                 ("who", who.map_or(Tv::Null, |w| Tv::text(&w))),
@@ -1464,7 +1864,7 @@ fn op_with(l: &Line, owner: &Owner) -> Result<Tv, String> {
     );
     let Inside { after, record, seq } = match r {
         Err(LockErr::Timeout) => return Err("lock-timeout".into()),
-        Err(LockErr::Open(e)) => return Err(e.into()),
+        Err(LockErr::Open(e) | LockErr::Write(e)) => return Err(e.into()),
         Ok(inner) => inner?,
     };
     let mut out = vec![
@@ -1561,10 +1961,6 @@ mod tests {
         assert_eq!(perl_i_v(f64::NAN), 0);
         assert_eq!(perl_i_v(-1e30), i64::MIN);
         assert_eq!(perl_i_v(1e19), (1e19 as u64) as i64);
-        assert_eq!(kill_iv(&Val::Bool(true)), None);
-        assert_eq!(kill_iv(&Val::Arr(vec![])), None);
-        assert_eq!(kill_iv(&Val::Num(Num::Nv(12.5))), Some(12));
-        assert_eq!(kill_iv(&Val::Num(Num::Uv(u64::MAX))), Some(-1));
     }
 
     #[test]
@@ -1598,10 +1994,7 @@ mod tests {
     }
 
     fn rec(text: &str) -> Rec {
-        match jsonc::decode(text.as_bytes()) {
-            Ok(v @ Val::Map(_)) => Rec::Obj(v),
-            _ => Rec::Corrupt,
-        }
+        parse(Some(text.as_bytes()))
     }
 
     #[test]
@@ -1610,85 +2003,78 @@ mod tests {
         let host = PStr::bytes(ident::host().as_bytes());
         let h = ident::host();
         assert_eq!(judge_u(&Rec::Empty, me, &host), Verdict::Go);
+        assert_eq!(judge_u(&Rec::Unreadable, me, &host), Verdict::Wait);
         assert_eq!(judge_u(&Rec::Corrupt, me, &host), Verdict::Stale("corrupt"));
-        assert_eq!(
-            judge_u(&rec(r#"{"corrupt":"0.0","pid":1}"#), me, &host),
-            Verdict::Stale("corrupt")
-        );
-        // this pid, same host, no start time: alive and ours
-        assert_eq!(
-            judge_u(&rec(&format!(r#"{{"pid":{me}}}"#)), me, &host),
-            Verdict::Go
-        );
-        assert_eq!(
-            judge_u(
-                &rec(&format!(
-                    r#"{{"pid":"{me}abc","host":"elsewhere.invalid"}}"#
-                )),
-                me,
-                &host
+        let start = ident::start_time(me).unwrap_or_default();
+        for (text, want) in [
+            // this host and pid, with this start time or none: ours
+            (format!(r#"{{"pid":{me},"host":"{h}"}}"#), Verdict::Go),
+            (format!(r#"{{"pid":"{me}","host":"{h}"}}"#), Verdict::Go),
+            (
+                format!(r#"{{"pid":{me},"pid_lstart":"{start}","host":"{h}"}}"#),
+                Verdict::Go,
             ),
-            Verdict::Go
-        );
-        assert_eq!(
-            judge_u(
-                &rec(r#"{"pid":true,"host":"elsewhere.invalid"}"#),
-                me,
-                &host
+            // the pid alone does not say so: it runs, so it is held
+            (format!(r#"{{"pid":{me}}}"#), Verdict::Wait),
+            // another host has the same numbers
+            (
+                format!(r#"{{"pid":{me},"host":"elsewhere.invalid"}}"#),
+                Verdict::Wait,
             ),
-            Verdict::Go
-        );
-        assert_eq!(
-            judge_u(
-                &rec(r#"{"pid":false,"host":"elsewhere.invalid"}"#),
-                me,
-                &host
+            (
+                r#"{"pid":true,"host":"elsewhere.invalid"}"#.into(),
+                Verdict::Wait,
             ),
-            Verdict::Wait
-        );
-        // this pid with another start time
-        assert_eq!(
-            judge_u(
-                &rec(&format!(r#"{{"pid":{me},"pid_lstart":"x","host":"{h}"}}"#)),
-                me,
-                &host
+            // this pid with another start time: a former process
+            (
+                format!(r#"{{"pid":{me},"pid_lstart":"x","host":"{h}"}}"#),
+                Verdict::Stale("start-time"),
             ),
-            Verdict::Stale("start-time")
-        );
+            // a key `corrupt` says nothing
+            (
+                format!(r#"{{"corrupt":1,"pid":{me},"host":"{h}"}}"#),
+                Verdict::Go,
+            ),
+        ] {
+            assert_eq!(judge_u(&rec(&text), me, &host), want, "{text}");
+        }
         // no pid at all: not alive, and no pid to kill
         assert_eq!(judge_u(&rec("{}"), me, &host), Verdict::Stale("dead"));
-        // pid 0 and -1: Perl's kill(0, 0) and kill(0, -1) succeed. kill(0, -1) signals every
-        // process this one may signal but itself and init, so it fails with ESRCH where there
-        // is none (a container whose only other process is init); a child of this test held
-        // across the check makes it succeed everywhere.
-        #[cfg(unix)]
-        {
-            assert_eq!(
-                judge_u(&rec(r#"{"pid":0}"#), me, &host),
-                Verdict::Stale("start-time")
-            );
-            let mut child = std::process::Command::new("sleep")
-                .arg("30")
-                .spawn()
-                .expect("spawn sleep");
-            let v = judge_u(&rec(r#"{"pid":-1}"#), me, &host);
-            let _ = child.kill();
-            let _ = child.wait();
-            assert_eq!(v, Verdict::Stale("start-time"));
-        }
-        // Windows has no kill(0): a pid of 0 or below is not a running process (`kill0`)
-        #[cfg(windows)]
-        for pid in ["0", "-1"] {
-            assert_eq!(
-                judge_u(&rec(&format!(r#"{{"pid":{pid}}}"#)), me, &host),
-                Verdict::Stale("dead")
-            );
-        }
-        // a non-numeric pid: Perl dies, here dead (module text)
+        // pid 0: Perl's kill(0, 0) succeeds. Windows has no kill(0): no running process (`kill0`)
+        let zero = if cfg!(windows) { "dead" } else { "start-time" };
         assert_eq!(
-            judge_u(&rec(r#"{"pid":"abc"}"#), me, &host),
-            Verdict::Stale("dead")
+            judge_u(&rec(r#"{"pid":0}"#), me, &host),
+            Verdict::Stale(zero)
         );
+        // anything but digits is no pid
+        for pid in ["-1", "1e20", "1.5", "true", "\"abc\"", "\" 1\"", "[1]"] {
+            let text = format!(r#"{{"pid":{pid}}}"#);
+            assert_eq!(
+                judge_u(&rec(&text), me, &host),
+                Verdict::Stale("dead"),
+                "{pid}"
+            );
+        }
+        // a native Windows helper's record, whatever its pid: never broken under unix rules
+        for text in [
+            r#"{"impl":"native-win","pid":999999999}"#,
+            r#"{"impl":"native-win","pid":null,"corrupt":true}"#,
+            r#"{"impl":"native-win-2"}"#,
+            r#"{"impl":"native-win"#,
+            r#"{"actor":"a","impl":"nat"#,
+            r#"{"actor":"a","host":"h","pid":null,"#,
+        ] {
+            assert_eq!(judge_u(&rec(text), me, &host), Verdict::Wait, "{text}");
+        }
+        for text in [
+            r#"{"impl":"native"}"#,
+            r#"{"impl":"native","pid":999999999"#,
+        ] {
+            assert!(
+                matches!(judge_u(&rec(text), me, &host), Verdict::Stale(_)),
+                "{text}"
+            );
+        }
     }
 
     /// W-LOCK-4 (c) on every OS: platform.json's fixture record (no impl, no start time, an
@@ -1738,21 +2124,47 @@ mod tests {
         );
         assert_eq!(
             judge(
-                &rec(&format!(r#"{{"pid":{me},"impl":"native-win"}}"#)),
+                &rec(&format!(
+                    r#"{{"pid":{me},"host":"{h}","impl":"native-win"}}"#
+                )),
                 me,
                 &host,
                 OsKind::Windows
             ),
             Verdict::Go
         );
+        // a native record cut short: by its pid when that is whole and runs, else stale
+        for (text, want) in [
+            (
+                format!(r#"{{"impl":"native-win","pid":{me},"ts":"2"#),
+                Verdict::Wait,
+            ),
+            (
+                r#"{"host":"elsewhere.invalid","impl":"native-win","ts":"2"#.to_string(),
+                Verdict::Wait,
+            ),
+            (
+                format!(r#"{{"impl":"native-win","pid":{ended},"ts":"2"#),
+                Verdict::Stale("corrupt"),
+            ),
+            (
+                format!(r#"{{"impl":"native-win","pid":{me}"#),
+                Verdict::Stale("corrupt"),
+            ),
+        ] {
+            let r = rec(&text);
+            assert!(matches!(r, Rec::Cut(_)), "{text}: {r:?}");
+            assert_eq!(judge(&r, me, &host, OsKind::Windows), want, "{text}");
+            assert_eq!(judge(&r, me, &host, OsKind::Unix), Verdict::Wait, "{text}");
+        }
+        assert_eq!(
+            judge(&Rec::Unreadable, me, &host, OsKind::Windows),
+            Verdict::Wait
+        );
         // empty and corrupt go as on unix
         assert_eq!(judge(&Rec::Empty, me, &host, OsKind::Windows), Verdict::Go);
         assert_eq!(
             judge(&Rec::Corrupt, me, &host, OsKind::Windows),
-            Verdict::Stale("corrupt")
-        );
-        assert_eq!(
-            judge(&rec(r#"{"corrupt":true}"#), me, &host, OsKind::Windows),
             Verdict::Stale("corrupt")
         );
         // the record each rule set writes
@@ -1851,13 +2263,227 @@ mod tests {
             sid: b"s".to_vec(),
             actor: b"a".to_vec(),
         };
-        // with's own clock (the wall clock, util::clock_ms).
-        let t = timefmt::clock_ms();
+        let t = Instant::now();
         let r = with(&bytes(&p), &owner, 60, |_| {}, || ());
         assert_eq!(r, Err(LockErr::Timeout));
-        assert!(timefmt::clock_ms() - t >= 60);
+        assert!(t.elapsed() >= Duration::from_millis(60));
+        // no wait: one try
+        let r = with(&bytes(&p), &owner, 0, |_| {}, || ());
+        assert_eq!(r, Err(LockErr::Timeout));
         os_unlock(&holder);
         assert_eq!(with(&bytes(&p), &owner, 60, |_| {}, || 7), Ok(7));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_wait_limits_the_start_of_a_try() {
+        let ms = Duration::from_millis;
+        let w = |ms| Wait {
+            t0: Instant::now(),
+            ms,
+        };
+        assert_eq!(w(50).next(ms(0), 20), Some(ms(20)));
+        assert_eq!(w(50).next(ms(45), 20), Some(ms(5)));
+        assert_eq!(w(50).next(ms(50), 20), None);
+        assert_eq!(w(50).next(ms(700), 20), None);
+        assert_eq!(w(0).next(ms(0), 20), None);
+    }
+
+    /// The lock file changed at one step of a call: what `with_steps` answers, the file's text while
+    /// `f` ran, and the reasons of its lock_stale rows.
+    #[cfg(unix)]
+    struct Changed {
+        d: std::path::PathBuf,
+        answer: Result<Vec<u8>, LockErr>,
+        stale: Vec<String>,
+    }
+
+    #[cfg(unix)]
+    impl Changed {
+        /// `change(n, lock file)` runs the n-th time (from 0) that the call comes to `at`.
+        fn run(
+            name: &str,
+            first: &[u8],
+            wait_ms: u64,
+            at: Step,
+            change: impl Fn(usize, &std::path::Path),
+        ) -> Changed {
+            let d = scratch(name);
+            let p = d.join("in/a.lock");
+            std::fs::create_dir(d.join("in")).unwrap();
+            std::fs::write(&p, first).unwrap();
+            let owner = Owner {
+                sid: b"s".to_vec(),
+                actor: b"a".to_vec(),
+            };
+            let (mut n, mut stale) = (0, Vec::new());
+            let answer = with_steps(
+                &bytes(&p),
+                &owner,
+                wait_ms,
+                OsKind::Unix,
+                |s| {
+                    if s == at {
+                        change(n, &p);
+                        n += 1;
+                    }
+                },
+                |w| stale.push(w.to_string()),
+                || std::fs::read(&p).unwrap_or_default(),
+            );
+            Changed { d, answer, stale }
+        }
+
+        /// `f` ran, our record under the lock's name, and the lock is free after it.
+        fn held(mut self) -> Vec<String> {
+            let mine = format!("\"pid\":{},", std::process::id());
+            let text = String::from_utf8(self.answer.clone().unwrap()).unwrap();
+            assert!(text.contains(&mine), "{text}");
+            assert_eq!(self.left(), b"");
+            std::mem::take(&mut self.stale)
+        }
+
+        fn left(&self) -> Vec<u8> {
+            std::fs::read(self.d.join("in/a.lock")).unwrap()
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Changed {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.d);
+        }
+    }
+
+    #[cfg(unix)]
+    const LONG: u64 = 60_000;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_file_that_goes_away_is_opened_again() {
+        let first = |n: usize, p: &std::path::Path| {
+            if n == 0 {
+                std::fs::remove_file(p).unwrap();
+            }
+        };
+        // after the open, after the last look before the write, and after the write
+        for at in [Step::Taken, Step::Judged, Step::Write, Step::Written] {
+            let c = Changed::run(&format!("gone-{at:?}"), b"", LONG, at, first);
+            assert_eq!(c.held(), [""; 0], "{at:?}");
+        }
+        // a stale record in the file that went away is not ours to report
+        let c = Changed::run("gone-stale", b"{oops", LONG, Step::Written, first);
+        assert_eq!(c.held(), [""; 0]);
+        // its folder too
+        let c = Changed::run("gone-folder", b"", LONG, Step::Taken, |n, p| {
+            if n == 0 {
+                std::fs::remove_dir_all(p.parent().unwrap()).unwrap();
+            }
+        });
+        assert_eq!(c.held(), [""; 0]);
+        // no wait: no second try
+        let c = Changed::run("gone-no-wait", b"", 0, Step::Taken, first);
+        assert_eq!(c.answer, Err(LockErr::Timeout));
+        // each time: the call gives up at the end of its wait
+        let c = Changed::run("always-gone", b"", 100, Step::Judged, |_, p| {
+            std::fs::remove_file(p).unwrap();
+        });
+        assert_eq!(c.answer, Err(LockErr::Timeout));
+        // a name that cannot be looked up is not the lock
+        let c = Changed::run("no-stat", b"", 100, Step::Taken, |_, p| {
+            let d = p.parent().unwrap();
+            std::fs::rename(d, d.with_extension("was")).unwrap();
+            std::fs::write(d, b"a file").unwrap();
+        });
+        assert_eq!(c.answer, Err(LockErr::Timeout));
+        assert_eq!(std::fs::read(c.d.join("in.was/a.lock")).unwrap(), b"");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_record_that_appears_before_the_write_is_kept() {
+        let native = br#"{"impl":"native-win","pid":4242}"#;
+        let c = Changed::run("appears", b"", 100, Step::Judged, |_, p| {
+            std::fs::write(p, native).unwrap();
+        });
+        assert_eq!(c.answer, Err(LockErr::Timeout));
+        assert_eq!(c.left(), native);
+        // over a stale one: the same, and no row
+        let c = Changed::run("appears-stale", b"{oops", 100, Step::Judged, |_, p| {
+            std::fs::write(p, native).unwrap();
+        });
+        assert_eq!(
+            (c.answer.clone(), c.stale.len()),
+            (Err(LockErr::Timeout), 0)
+        );
+        assert_eq!(c.left(), native);
+        // one that another stale record took over is judged anew: one row, by the last
+        let c = Changed::run("appears-dead", b"{oops", LONG, Step::Judged, |n, p| {
+            if n == 0 {
+                std::fs::write(p, b"{}").unwrap();
+            }
+        });
+        assert_eq!(c.held(), ["dead"]);
+    }
+
+    #[test]
+    fn only_our_own_record_is_cleared() {
+        let d = scratch("clear");
+        let p = d.join("a.lock");
+        let owner = Owner {
+            sid: b"s".to_vec(),
+            actor: b"a".to_vec(),
+        };
+        let other = br#"{"impl":"native-win","pid":4242}"#;
+        let put = || std::fs::write(&p, other).unwrap();
+        assert_eq!(with(&bytes(&p), &owner, 100, |_| {}, put), Ok(()));
+        assert_eq!(std::fs::read(&p).unwrap(), other);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Another process holds the open file's OS lock while a new file takes its name: the wait goes on
+    /// with the new file.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_file_under_the_name_is_found_while_waiting() {
+        let d = scratch("swapped");
+        let p = d.join("a.lock");
+        let holder = open_rw(&bytes(&p)).unwrap();
+        assert_eq!(os_lock(&holder, false), Os::Locked);
+        let owner = Owner {
+            sid: b"s".to_vec(),
+            actor: b"a".to_vec(),
+        };
+        let r = std::thread::scope(|s| {
+            let call = s.spawn(|| with(&bytes(&p), &owner, LONG, |_| {}, || 7));
+            std::thread::sleep(Duration::from_millis(60));
+            std::fs::write(d.join("new"), b"").unwrap();
+            std::fs::rename(d.join("new"), &p).unwrap();
+            call.join().unwrap()
+        });
+        assert_eq!(r, Ok(7));
+        os_unlock(&holder);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_failed_write_takes_back_only_our_first_part() {
+        let d = scratch("part");
+        let p = d.join("a.lock");
+        let cases: [(&[u8], &[u8]); 5] = [
+            (b"{\"act", b""),
+            (b"", b""),
+            (b"{\"actor\":\"a\"}\n", b""),
+            (b"{\"impl", b"{\"impl"),
+            (b"{\"actor\":\"a\"}\nx", b"{\"actor\":\"a\"}\nx"),
+        ];
+        for (left, want) in cases {
+            std::fs::write(&p, left).unwrap();
+            drop_first_part(&mut open_rw(&bytes(&p)).unwrap(), b"{\"actor\":\"a\"}\n");
+            assert_eq!(std::fs::read(&p).unwrap(), want, "{left:?}");
+        }
+        let mut ro = File::open(&p).unwrap();
+        assert!(write_record(&mut ro, b"x").is_err());
         let _ = std::fs::remove_dir_all(&d);
     }
 

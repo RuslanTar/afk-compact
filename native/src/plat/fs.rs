@@ -180,6 +180,13 @@ pub fn dev_ino(p: &[u8]) -> Option<String> {
     }
 }
 
+/// dev_ino's key of an open file (Windows; unix compares the device and inode themselves).
+#[cfg(windows)]
+pub fn dev_ino_of(f: &std::fs::File) -> Option<String> {
+    let (serial, file_id, index) = win_open_id(f)?;
+    Some(win_key(serial, file_id, index))
+}
+
 /// dev_ino's Windows key from its numbers (pure, so unix tests run it): the volume serial, then
 /// the 128-bit FileId in decimal when it fits 64 bits, else `x` and 32 lowercase hex digits;
 /// with no FileId (FileIdInfo refused) the 64-bit file index in decimal.
@@ -199,12 +206,9 @@ fn win_key(serial: u32, file_id: Option<u128>, index: u64) -> String {
 #[cfg(windows)]
 fn win_file_id(p: &std::path::Path) -> Option<(u32, Option<u128>, u64)> {
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_INFO, FILE_READ_ATTRIBUTES,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdInfo,
-        GetFileInformationByHandle, GetFileInformationByHandleEx,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
     };
     let f = std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
@@ -212,6 +216,18 @@ fn win_file_id(p: &std::path::Path) -> Option<(u32, Option<u128>, u64)> {
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         .open(p)
         .ok()?;
+    win_open_id(&f)
+}
+
+/// `win_file_id` of an open file.
+#[cfg(windows)]
+fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ID_INFO, FileIdInfo, GetFileInformationByHandle,
+        GetFileInformationByHandleEx,
+    };
     let h = f.as_raw_handle() as HANDLE;
     // SAFETY: plain data, filled by the call.
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };

@@ -697,7 +697,8 @@ Rulings the R0b modules carry (each module's header has the detail):
   `git_children_refuse_another_optional_locks_value`, and tests/proc_run.rs (a fake `git` on PATH); scenario pf-git-optional-locks waits for R3
   (begin, locate, evidence native), so PORT-DEBT.md's PF-1 row stays pending until then.
 - **W-LOCK-4** (ROOT 28): rule (b) and rule (c)'s wait half are in
-  lock.rs (module text); the foreign-age exception waits for RW's review.
+  lock.rs (module text); the foreign-age exception waits for RW's review. Under unix rules a native
+  Windows record, whole or cut short, is never broken, as lock.pm has it since PR #7.
 - **W-LOCK-1's busy code** (lock.rs:19's held-code list: ERROR_LOCK_VIOLATION is busy, any
   other error records only). Evidence: P-W7: a second handle on a byte held at 2^62
   got an IOException (HRESULT 0x80131501) whose inner HRESULT is 0x80070021 =
@@ -730,7 +731,7 @@ Rulings the R0b modules carry (each module's header has the detail):
 Open items for R1:
 
 - **No-flock test seam** (ROOT 5, deferred): a test-mode seam that makes native `os_lock`
-  report "no flock here" (and the Perl driver's twin) to drive lock.pm:44's records-only path
+  report "no flock here" (and the Perl driver's twin) to drive lock.pm `_take`'s records-only path
   for every caller and catch "unsupported read as busy". It lands with the port of
   watch/io.pm's `open_locked`, the first caller that needs it; until then only `op:record`
   holders reach that path in tests/lock.rs. The seam is a change to tests/contract/env.json.
