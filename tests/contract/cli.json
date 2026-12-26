@@ -520,7 +520,7 @@
       "ruling": "small flaw 5; today's Perl helper fixes it in 0.1.1",
       "native": "begin's `ownership.pin_lock` reads the pin lock record's start time from `pid_lstart`, the key the skills lock writes (files.json): a live holder whose start time matches is `held`, a record whose process ended or runs with another start time is `stale`, no record or no pid is `free`.",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) begin._pin_lock reads `pid_lstart`, as `native` says. Before it, it read `$d->{lstart}`, which the record never holds, so a live holder was always `stale`.",
-      "src": "plugin/helper/lib/skills/begin.pm:404",
+      "src": "plugin/helper/lib/skills/begin.pm:406",
       "anchor": "return skills::ctx::pid_matches($d->{pid}, $d->{pid_lstart}) ? 'held' : 'stale';",
       "subcommands": ["begin"],
       "scenarios": ["pf-begin-pin-lock-held"]
@@ -3586,7 +3586,7 @@
             "ownership.repin.result": {"values": ["ok", "refused"], "values_src": ["plugin/helper/lib/skills/begin.pm:96", "plugin/helper/lib/skills/begin.pm:98"]},
             "ownership.pin_lock": {
               "values": ["free", "held", "stale"],
-              "values_src": ["plugin/helper/lib/skills/begin.pm:401", "plugin/helper/lib/skills/begin.pm:404"]
+              "values_src": ["plugin/helper/lib/skills/begin.pm:401", "plugin/helper/lib/skills/begin.pm:406"]
             },
             "queue.mode": {
               "values": ["off", "on", "degraded"],
@@ -3604,7 +3604,7 @@
           },
           "conditional": {
             "ownership.live_peers[]": "a live peer needs another live claude process recorded for the worktree",
-            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:426)",
+            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:428)",
             "in_progress[]": "only while a merge, rebase, cherry-pick or revert is in progress (gitfacts.pm:73-76: merge, rebase, cherry-pick, revert)",
             "ownership.foreign_commits.hashes[]": "a commit after the chain's git_commit that no chain handoff names; a vector cannot name a commit hash ahead of the run (rev_ok takes hex or HEAD only)"
           },
@@ -3644,7 +3644,7 @@
               "at": "plugin/helper/lib/skills/begin.pm:310-315",
               "has": ["# The printed store paths, relative to store_root (the stage", "$out{store_root} = $ctx->{root};"]
             },
-            {"at": "plugin/helper/lib/skills/begin.pm:426", "has": ["return { measured => \\0 } unless $cs;"]},
+            {"at": "plugin/helper/lib/skills/begin.pm:428", "has": ["return { measured => \\0 } unless $cs;"]},
             {"at": "plugin/helper/lib/skills/begin.pm:96", "has": ["$repin = { result => 'refused', held_by => $holder };"]},
             {"at": "plugin/helper/lib/skills/begin.pm:98", "has": ["$repin = { result => 'ok', from =>"]},
             {

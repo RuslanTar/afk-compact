@@ -57,7 +57,7 @@ plugin/helper/lib/identity.pm:310	start_epochs	code	kill 0	W-PROC-3		if (!(kill(
 plugin/helper/lib/identity.pm:502	claude_pid	code	getppid	W-PROC-2		my $first = util::test_mode() && ($ENV{STORE_TEST_PPID} // '') =~ /\A[0-9]+\z/ ? 0 + $ENV{STORE_TEST_PPID} : getppid();
 plugin/helper/lib/identity.pm:576	alive_own	code	kill 0	W-PROC-3		return 0 unless kill(0, $pid) || $!{EPERM};
 plugin/helper/lib/jobrec.pm:80	caller_ok	code	getppid	W-PROC-2		my $pp = getppid();
-plugin/helper/lib/lock.pm:62	with	code	kill 0	W-PROC-3		my $why = $rec->{corrupt} ? 'corrupt' : (defined $rec->{pid} && (kill(0, $rec->{pid}) || $!{EPERM})) ? 'start-time' : 'dead';
+plugin/helper/lib/lock.pm:66	with	code	kill 0	W-PROC-3		my $why = $rec->{corrupt} ? 'corrupt' : (defined $rec->{pid} && (kill(0, $rec->{pid}) || $!{EPERM})) ? 'start-time' : 'dead';
 plugin/helper/lib/rc.pm:123	_cc	string	-	-		elsif (defined(my $e = exec_version())) { ($v, $src) = ($e, 'exec') }
 plugin/helper/lib/restart.pm:79	-	string	-	-		--managed-settings --client-data-url --system-prompt --system-prompt-file --append-system-prompt
 plugin/helper/lib/restart.pm:80	-	string	-	-		--append-system-prompt-file --system-prompt-snapshot --append-subagent-system-prompt

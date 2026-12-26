@@ -55,7 +55,7 @@ plugin/helper/lib/handoff_turn.pm:94	mark_published	code	-	0600		return (1, $pat
 plugin/helper/lib/handoff_turn.pm:105	close_ht	code	-	0600		return util::write_excl(_f($sid_dir, $ht, 'closed'), "$why\n", 0600);
 plugin/helper/lib/handoff_turn.pm:114	supersede	code	-	0600		return util::write_excl(_f($sid_dir, $ht, 'superseded'), "$nonce\n", 0600);
 plugin/helper/lib/keyset.pm:39	check	code	-	0600		my $first = eval { util::write_excl("$w/keyset/$tag", '', 0600) };
-plugin/helper/lib/lock.pm:41	with	code	sysopen	0600		sysopen($fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
+plugin/helper/lib/lock.pm:43	with	code	sysopen	0600		sysopen($fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
 plugin/helper/lib/notice.pm:46	claim	code	chmod	0700		chmod 0700, "$watch/notice";
 plugin/helper/lib/notice.pm:47	claim	code	-	0600		my $ok = eval { util::write_excl(marker($watch, $id), '', 0600) };
 plugin/helper/lib/orphans.pm:30	mark	code	-	0600		return eval { util::write_excl("$d/$sid", '', 0600); 1 } ? 1 : 0;

@@ -233,7 +233,7 @@ plugin/helper/lib/skills/approvals.pm:1569	S1	origins_of	1	match	-	-	-	-	-	-	-	l
 plugin/helper/lib/skills/approvals.pm:1752	S1	handoff_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $d->{body} // '';
 plugin/helper/lib/skills/approvals.pm:1819	S1	summary_lines	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text // '') {
 plugin/helper/lib/skills/begin.pm:298	S1	run	1	match	-	-	-	-	-	-	-	linear	-	/\A_/		settings => { map { $_ => $ctx->{settings}{$_} } grep { !/\A_/ } keys %{ $ctx->{settings} } },
-plugin/helper/lib/skills/begin.pm:526	S1	_tmp_candidates	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (reverse split /\n/, $t) {
+plugin/helper/lib/skills/begin.pm:528	S1	_tmp_candidates	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (reverse split /\n/, $t) {
 plugin/helper/lib/skills/cli.pm:27	S1	opts	1	subst	r	-	\s	-	-	-	/r	linear	-	s/\s+\z//r		die usage(join(' ', map { s/\s+\z//r } @err) || 'bad option') unless $ok;
 plugin/helper/lib/skills/core.pm:219	S1	former_names	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z0-9][a-z0-9-]{0,63}\z/		return grep { defined && !ref && /\A[a-z0-9][a-z0-9-]{0,63}\z/ && $_ ne $brand } @settings::FORMER_NAMES;
 plugin/helper/lib/skills/core.pm:532	S1	settings_notes	1	match	-	-	-	-	-	-	-	linear	-	/\A([a-z_]+):/		return map { skills::util::text($_) } grep { /\A([a-z_]+):/ && $want{$1} } @n;

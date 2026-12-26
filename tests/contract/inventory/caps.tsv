@@ -430,10 +430,10 @@ plugin/helper/lib/ledger.pm:398	S1	_ord	code	measure	length	-	-	-	-		return (len
 plugin/helper/lib/ledger.pm:407	S1	carry	code	measure	length	-	-	-	-		for my $sec (grep { defined && length } $o{user}, $o{decisions}) {
 plugin/helper/lib/ledger.pm:420	S1	_heading_at	code	measure	length	-	-	-	-		for my $i (0 .. $#$secs) { return $i if length $hs && $secs->[$i] eq $hs }
 plugin/helper/lib/ledger.pm:489	S1	_entry_kind	code	measure	substr	-	-	-	-		return substr($li->{first}, 0, 1);
-plugin/helper/lib/lock.pm:19	S1	_read_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
-plugin/helper/lib/lock.pm:29	S1	_write_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
-plugin/helper/lib/lock.pm:30	S1	_write_record	code	measure	truncate	-	-	-	-		truncate($fh, 0);
-plugin/helper/lib/lock.pm:32	S1	_write_record	code	measure	syswrite,length	-	-	-	-		syswrite($fh, $line) if length $line;
+plugin/helper/lib/lock.pm:21	S1	_read_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
+plugin/helper/lib/lock.pm:31	S1	_write_record	code	measure	seek	-	-	-	-		seek($fh, 0, SEEK_SET);
+plugin/helper/lib/lock.pm:32	S1	_write_record	code	measure	truncate	-	-	-	-		truncate($fh, 0);
+plugin/helper/lib/lock.pm:34	S1	_write_record	code	measure	syswrite,length	-	-	-	-		syswrite($fh, $line) if length $line;
 plugin/helper/lib/log.pm:11	S1	-	code	named	-	MAX	-	4096	-		our $MAX = 4096;
 plugin/helper/lib/log.pm:40	S1	append	code	measure,named	length	MAX	-	-	-		die "row-too-large\n" if length($line) + 1 > $MAX;
 plugin/helper/lib/log.pm:41	S1	append	code	measure	index	-	-	-	-		die "row-not-one-line\n" if index($line, "\n") >= 0;
@@ -1074,20 +1074,20 @@ plugin/helper/lib/skills/begin.pm:199	S1	run	code	named	-	nf_max	-	-	-		my @newe
 plugin/helper/lib/skills/begin.pm:276	S1	run	code	named	-	max_calls	-	-	-		$out{handoff_turn} = { ht => $ht->{ht}, max_calls => $ht->{max_calls} };
 plugin/helper/lib/skills/begin.pm:346	S3	_stage_meta	code	reader	-	-	read_file:262144	262144	-		my $d = eval { skills::util::json_decode(skills::util::read_file("$stage/settings.json", 262144)) };
 plugin/helper/lib/skills/begin.pm:402	S3	_pin_lock	code	reader	-	-	read_file:4096	4096	-		my $d = eval { skills::util::json_decode(skills::util::read_file($l, 4096)) };
-plugin/helper/lib/skills/begin.pm:430	S1	_foreign_commits	code	measure	index,substr	-	-	-	-		!(index($named, substr($c->{hash}, 0, 7)) >= 0)
-plugin/helper/lib/skills/begin.pm:432	S1	_foreign_commits	code	measure	substr	-	-	-	-		return { count => scalar @foreign, since => substr($prev->{fm}{git_commit}, 0, 12),
-plugin/helper/lib/skills/begin.pm:503	S1	_tmp_candidates	code	named	-	PATHS_READ_MAX	-	-	-		my $max = $PATHS_READ_MAX;
-plugin/helper/lib/skills/begin.pm:504	S1	_tmp_candidates	code	named	-	STORE_TEST_PATHS_MAX	-	-	-		$max = 0 + $ENV{STORE_TEST_PATHS_MAX}
-plugin/helper/lib/skills/begin.pm:505	S1	_tmp_candidates	code	named	-	STORE_TEST_PATHS_MAX	-	-	-		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
-plugin/helper/lib/skills/begin.pm:510	S1	_tmp_candidates	code	measure	seek	-	-	-	-		seek($fh, $size - $max, 0);
-plugin/helper/lib/skills/begin.pm:513	S1	_tmp_candidates	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
-plugin/helper/lib/skills/begin.pm:515	S1	_tmp_candidates	code	measure,compare	read	-	$left < 1048576	1048576	bytes		my $got = read($fh, my $buf, $left < 1048576 ? $left : 1048576) or last;
-plugin/helper/lib/skills/begin.pm:519	S1	_tmp_candidates	code	measure	read	-	-	-	bytes		read($fh, $t, $max);
-plugin/helper/lib/skills/begin.pm:671	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		my $fits = skills::util::blen($encode->()) <= $MAX_BYTES;
-plugin/helper/lib/skills/begin.pm:678	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		while (skills::util::blen($j) > $MAX_BYTES && $t->()) { $j = $encode->() }
-plugin/helper/lib/skills/begin.pm:679	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		last if skills::util::blen($j) <= $MAX_BYTES;
-plugin/helper/lib/skills/begin.pm:682	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		if (skills::util::blen($j) <= $MAX_BYTES) {
-plugin/helper/lib/skills/begin.pm:688	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		next if skills::util::blen($encode->()) <= $MAX_BYTES;
+plugin/helper/lib/skills/begin.pm:432	S1	_foreign_commits	code	measure	index,substr	-	-	-	-		!(index($named, substr($c->{hash}, 0, 7)) >= 0)
+plugin/helper/lib/skills/begin.pm:434	S1	_foreign_commits	code	measure	substr	-	-	-	-		return { count => scalar @foreign, since => substr($prev->{fm}{git_commit}, 0, 12),
+plugin/helper/lib/skills/begin.pm:505	S1	_tmp_candidates	code	named	-	PATHS_READ_MAX	-	-	-		my $max = $PATHS_READ_MAX;
+plugin/helper/lib/skills/begin.pm:506	S1	_tmp_candidates	code	named	-	STORE_TEST_PATHS_MAX	-	-	-		$max = 0 + $ENV{STORE_TEST_PATHS_MAX}
+plugin/helper/lib/skills/begin.pm:507	S1	_tmp_candidates	code	named	-	STORE_TEST_PATHS_MAX	-	-	-		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
+plugin/helper/lib/skills/begin.pm:512	S1	_tmp_candidates	code	measure	seek	-	-	-	-		seek($fh, $size - $max, 0);
+plugin/helper/lib/skills/begin.pm:515	S1	_tmp_candidates	code	measure	seek	-	-	-	-		seek($fh, 0, 0);
+plugin/helper/lib/skills/begin.pm:517	S1	_tmp_candidates	code	measure,compare	read	-	$left < 1048576	1048576	bytes		my $got = read($fh, my $buf, $left < 1048576 ? $left : 1048576) or last;
+plugin/helper/lib/skills/begin.pm:521	S1	_tmp_candidates	code	measure	read	-	-	-	bytes		read($fh, $t, $max);
+plugin/helper/lib/skills/begin.pm:673	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		my $fits = skills::util::blen($encode->()) <= $MAX_BYTES;
+plugin/helper/lib/skills/begin.pm:680	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		while (skills::util::blen($j) > $MAX_BYTES && $t->()) { $j = $encode->() }
+plugin/helper/lib/skills/begin.pm:681	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		last if skills::util::blen($j) <= $MAX_BYTES;
+plugin/helper/lib/skills/begin.pm:684	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		if (skills::util::blen($j) <= $MAX_BYTES) {
+plugin/helper/lib/skills/begin.pm:690	S1	_fit	code	measure,named	blen	MAX_BYTES	-	-	-		next if skills::util::blen($encode->()) <= $MAX_BYTES;
 plugin/helper/lib/skills/core.pm:334	S1	gsd_state	code	measure	length,substr	-	-	-	-		my $cut = sub { my ($v, $n) = @_; $v =~ s/\s+/ /g; return length($v) > $n ? substr($v, 0, $n - 1) . '…' : $v };
 plugin/helper/lib/skills/core.pm:343	S1	gsd_state	code	named	-	LINE_MAX	-	400	-		my $cap = $gsd::LINE_MAX // 400;
 plugin/helper/lib/skills/core.pm:344	S1	gsd_state	code	measure	length	-	-	-	-		if (length $l > $cap && defined $s->{stopped_at}) {

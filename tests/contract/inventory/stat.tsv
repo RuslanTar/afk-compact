@@ -404,9 +404,9 @@ plugin/helper/lib/skills/begin.pm:123	S1	run	code	-e	yes	expr	-		last unless -e 
 plugin/helper/lib/skills/begin.pm:292	S1	run	code	-f	yes	expr	-		gsd_state => ($gs && defined $gs->{state} && -f $gs->{state} ? $gs->{state} : undef),
 plugin/helper/lib/skills/begin.pm:345	S1	_stage_meta	code	-d	yes	expr	-		return undef unless defined $stage && -d $stage;
 plugin/helper/lib/skills/begin.pm:401	S1	_pin_lock	code	-e	yes	expr	-		return 'free' unless -e $l;
-plugin/helper/lib/skills/begin.pm:461	S1	_inflight	code	-e	yes	expr	-		$r{exists} = -e $t->{output} ? \1 : \0;
-plugin/helper/lib/skills/begin.pm:506	S1	_tmp_candidates	code	-s	yes	expr	-		my $size = -s $f;
-plugin/helper/lib/skills/begin.pm:532	S1	_tmp_candidates	code	stat	yes	-	-		my @st = stat $p;
+plugin/helper/lib/skills/begin.pm:463	S1	_inflight	code	-e	yes	expr	-		$r{exists} = -e $t->{output} ? \1 : \0;
+plugin/helper/lib/skills/begin.pm:508	S1	_tmp_candidates	code	-s	yes	expr	-		my $size = -s $f;
+plugin/helper/lib/skills/begin.pm:534	S1	_tmp_candidates	code	stat	yes	-	-		my @st = stat $p;
 plugin/helper/lib/skills/core.pm:307	S1	evidence_copy	code	-f	yes	expr	-		$r->{sha256} //= sha::hex256_file($src) if $r->{status} eq 'withheld' && -f $src;
 plugin/helper/lib/skills/core.pm:320	S1	gsd	code	-d	yes	expr	-		my $r = eval { gsd::session(%a, cache_dir => (defined $d && -d $d ? $d : undef)) };
 plugin/helper/lib/skills/core.pm:329	S1	gsd_state	code	-f	yes	expr	-		return skills::util::text("$p missing") unless -f $p;

@@ -509,8 +509,8 @@ plugin/helper/lib/skills/begin.pm:346	_stage_meta	string	interp	-		my $d = eval 
 plugin/helper/lib/skills/begin.pm:383	_bucket_holder	string	interp	-		for my $f (map { skills::util::list_dir("$_/.sessions") } skills::ctx::read_roots($ctx)) {
 plugin/helper/lib/skills/begin.pm:389	_bucket_holder	string	interp	$pin->{bucket_path},$pin->{bucket}		my $bp = skills::ctx::follow($ctx, $pin->{bucket_path} // ($pin->{bucket} ? "$ctx->{root}/$pin->{bucket}" : ''));
 plugin/helper/lib/skills/begin.pm:391	_bucket_holder	string	interp	$bucket,$pin->{bucket}		return skills::ctx::sid8($other) if $bp eq $bucket || (defined $pin->{bucket} && !ref $pin->{bucket} && "$ctx->{root}/$pin->{bucket}" eq $bucket);
-plugin/helper/lib/skills/begin.pm:454	_inflight	string	interp	-		my ($d, $path) = skills::core::sidecar_newest("$ctx->{watch}/$sid");
-plugin/helper/lib/skills/begin.pm:502	_tmp_candidates	string	interp	-		my $f = "$ctx->{watch}/$sid/paths.jsonl";
+plugin/helper/lib/skills/begin.pm:456	_inflight	string	interp	-		my ($d, $path) = skills::core::sidecar_newest("$ctx->{watch}/$sid");
+plugin/helper/lib/skills/begin.pm:504	_tmp_candidates	string	interp	-		my $f = "$ctx->{watch}/$sid/paths.jsonl";
 plugin/helper/lib/skills/core.pm:129	log_event	string	interp	-		my $file = "$ctx->{watch}/$sid.classic.jsonl";
 plugin/helper/lib/skills/core.pm:489	sidecar_newest	string	interp	-		return () unless defined $sid_dir && -d "$sid_dir/bg";
 plugin/helper/lib/skills/core.pm:491	sidecar_newest	string	interp	-		for my $f (skills::util::list_dir("$sid_dir/bg")) {

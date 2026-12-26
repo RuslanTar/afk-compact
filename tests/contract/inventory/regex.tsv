@@ -716,7 +716,7 @@ plugin/helper/lib/ledger.pm:453	_insert	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my
 plugin/helper/lib/ledger.pm:456	_insert	1	subst	g	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?|\s+\z//g		(my $v = $lines->[ $body[0] ]) =~ s/\A\s*(?:[-*]\s+)?|\s+\z//g;
 plugin/helper/lib/ledger.pm:457	_insert	1	dyn =~	-	?	?	?	?	?	-	dynamic	$_	$_		if (grep { $v =~ $_ } @{ $o->{none_res} || [] }) {
 plugin/helper/lib/ledger.pm:467	_insert	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @b = grep { $lines->[$_] =~ /\S/ } $start + 1 .. $end - 1;
-plugin/helper/lib/lock.pm:22	_read_record	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return undef unless defined $raw && $raw =~ /\S/;
+plugin/helper/lib/lock.pm:24	_read_record	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return undef unless defined $raw && $raw =~ /\S/;
 plugin/helper/lib/log.pm:38	append	1	subst	-	-	-	-	-	-	-	linear	-	s/\n+\z//		$line =~ s/\n+\z//;
 plugin/helper/lib/measure.pm:68	evidence_lines	1	match	-	$	-	-	-	-	-	linear	-	/^(copied|redacted|dup|ref-only)$/		my @r = grep { $_->{status} =~ /^(copied|redacted|dup|ref-only)$/ } @{ $rows || [] };
 plugin/helper/lib/measure.pm:124	_label	1	match	-	-	\s	-	-	-	-	linear	-	/\A([A-Za-z][A-Za-z0-9 \/_.-]{0,40}?)\s*[:(]/		sub _label { my ($l) = @_; return $l =~ /\A([A-Za-z][A-Za-z0-9 \/_.-]{0,40}?)\s*[:(]/ ? $1 : undef }
@@ -1801,18 +1801,18 @@ plugin/helper/lib/skills/begin.pm:61	slug	1	subst	-	-	-	-	-	-	-	linear	-	s/-+\z/
 plugin/helper/lib/skills/begin.pm:363	next_ids	1	match	g	-	-	-	-	-	-	fancy:lookbehind,lookahead	-	/(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g		while ($t =~ /(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])/g) { $max{$1} = $2 if $2 > $max{$1} }
 plugin/helper/lib/skills/begin.pm:374	_rel	1	subst	r	-	-	-	-	-	/r	linear	\Q$r	s/\A\Q$r\E\///r		return $p =~ s/\A\Q$r\E\///r;
 plugin/helper/lib/skills/begin.pm:384	_bucket_holder	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A(.+)\.json\z/ ; /\.lineage\.json\z/		next unless $f =~ /\A(.+)\.json\z/ && $f !~ /\.lineage\.json\z/;
-plugin/helper/lib/skills/begin.pm:413	_inflight_line	1	match	-	-	-	-	-	-	-	linear	-	/\AIn flight/		if ($h->{name} =~ /\AIn flight/) { $lit = $h->{literal}; last }
-plugin/helper/lib/skills/begin.pm:444	_queue	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		my $lane = defined $l->{lane} && $l->{lane} =~ $LANE_RE ? $l->{lane} : undef;
-plugin/helper/lib/skills/begin.pm:486	sidecar_tasks	1	match	-	-	-	-	-	-	-	linear	-	/cron/		kind   => $t->{kind} // $t->{type} // ($key =~ /cron/ ? 'cron' : 'shell'),
-plugin/helper/lib/skills/begin.pm:505	_tmp_candidates	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
-plugin/helper/lib/skills/begin.pm:516	_tmp_candidates	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		$unread += ($buf =~ tr/\n//);
-plugin/helper/lib/skills/begin.pm:543	cut_prefix	1	match	s	-	-	-	-	-	-	linear	-	m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s		return $p =~ m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s ? $1 : $p;
-plugin/helper/lib/skills/begin.pm:558	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return 1 unless defined $p && $p =~ m{\A/};
-plugin/helper/lib/skills/begin.pm:559	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/\$(?:[A-Za-z_{(\$]|\z)/		return 1 if $p =~ /\$(?:[A-Za-z_{(\$]|\z)/;
-plugin/helper/lib/skills/begin.pm:560	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/[*\[\]{}\\]/		return 1 if $p =~ /[*\[\]{}\\]/;
-plugin/helper/lib/skills/begin.pm:561	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.\.(?:/|\z)}		return 1 if $p =~ m{(?:\A|/)\.\.\.(?:/|\z)};
-plugin/helper/lib/skills/begin.pm:562	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/-\z/		return 1 if $p =~ /-\z/;
-plugin/helper/lib/skills/begin.pm:563	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/		return 1 if $p =~ /%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/;
+plugin/helper/lib/skills/begin.pm:415	_inflight_line	1	match	-	-	-	-	-	-	-	linear	-	/\AIn flight/		if ($h->{name} =~ /\AIn flight/) { $lit = $h->{literal}; last }
+plugin/helper/lib/skills/begin.pm:446	_queue	1	dyn =~	-	?	?	?	?	?	-	dynamic	$LANE_RE	$LANE_RE		my $lane = defined $l->{lane} && $l->{lane} =~ $LANE_RE ? $l->{lane} : undef;
+plugin/helper/lib/skills/begin.pm:488	sidecar_tasks	1	match	-	-	-	-	-	-	-	linear	-	/cron/		kind   => $t->{kind} // $t->{type} // ($key =~ /cron/ ? 'cron' : 'shell'),
+plugin/helper/lib/skills/begin.pm:507	_tmp_candidates	1	match	-	-	-	-	-	-	-	linear	-	/\A[1-9][0-9]{0,9}\z/		if skills::util::test_mode() && ($ENV{STORE_TEST_PATHS_MAX} // '') =~ /\A[1-9][0-9]{0,9}\z/;
+plugin/helper/lib/skills/begin.pm:518	_tmp_candidates	1	tr	-	-	-	-	-	-	-	tr	-	\n -> 		$unread += ($buf =~ tr/\n//);
+plugin/helper/lib/skills/begin.pm:545	cut_prefix	1	match	s	-	-	-	-	-	-	linear	-	m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s		return $p =~ m{\A[A-Za-z_][A-Za-z0-9_-]*[=:](/.*)\z}s ? $1 : $p;
+plugin/helper/lib/skills/begin.pm:560	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return 1 unless defined $p && $p =~ m{\A/};
+plugin/helper/lib/skills/begin.pm:561	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/\$(?:[A-Za-z_{(\$]|\z)/		return 1 if $p =~ /\$(?:[A-Za-z_{(\$]|\z)/;
+plugin/helper/lib/skills/begin.pm:562	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/[*\[\]{}\\]/		return 1 if $p =~ /[*\[\]{}\\]/;
+plugin/helper/lib/skills/begin.pm:563	junk_path	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.\.(?:/|\z)}		return 1 if $p =~ m{(?:\A|/)\.\.\.(?:/|\z)};
+plugin/helper/lib/skills/begin.pm:564	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/-\z/		return 1 if $p =~ /-\z/;
+plugin/helper/lib/skills/begin.pm:565	junk_path	1	match	-	-	-	-	-	-	-	linear	-	/%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/		return 1 if $p =~ /%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdifxXcu]/;
 plugin/helper/lib/skills/cli.pm:50	main	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$e =~ s/\s+\z//;
 plugin/helper/lib/skills/cli.pm:51	main	1	subst	g	-	-	-	-	-	-	linear	-	s/\n/ /g		$e =~ s/\n/ /g;
 plugin/helper/lib/skills/core.pm:120	roots_check	1	subst	-	-	\s	-	-	-	-	linear	-	s/\AREFUSED:\s*//		$r =~ s/\AREFUSED:\s*//;
