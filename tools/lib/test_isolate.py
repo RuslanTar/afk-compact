@@ -1215,7 +1215,7 @@ class WorkBase(unittest.TestCase):
 
     def twins(self, forms):
         env = dict(os.environ, HOME=self.h, USERPROFILE=self.h)
-        py = subprocess.run([sys.executable, "-I", "-c", self.CODE_PY, LIB] + forms, env=env, capture_output=True, timeout=60)
+        py = subprocess.run([sys.executable, "-I", "-B", "-c", self.CODE_PY, LIB] + forms, env=env, capture_output=True, timeout=60)
         self.assertEqual(py.returncode, 0, py.stderr)
         pl = subprocess.run(["/usr/bin/perl", "-I", os.path.join(REPO, "tests", "helper"), "-MIsolate", "-e", self.CODE_PL] + forms,
                             env=env, capture_output=True, timeout=60)
@@ -2997,7 +2997,7 @@ class SpacedHome(unittest.TestCase):
     def twins(self, forms):
         env = dict(os.environ, HOME=self.h, USERPROFILE=self.h)
         env.pop("ISOLATE_REAL_PROFILE", None)
-        py = subprocess.run([sys.executable, "-I", "-c", self.CODE_PY, LIB, self.work] + forms, env=env, capture_output=True, timeout=60)
+        py = subprocess.run([sys.executable, "-I", "-B", "-c", self.CODE_PY, LIB, self.work] + forms, env=env, capture_output=True, timeout=60)
         self.assertEqual(py.returncode, 0, py.stderr)
         pl = subprocess.run(["/usr/bin/perl", "-I", os.path.join(REPO, "tests", "helper"), "-MIsolate", "-e", self.CODE_PL, self.work] + forms,
                             env=env, capture_output=True, timeout=60)
@@ -3036,7 +3036,7 @@ class SpacedHome(unittest.TestCase):
         ''')
         env = dict(os.environ, HOME=h, USERPROFILE=h)
         env.pop("ISOLATE_REAL_PROFILE", None)
-        r = subprocess.run([sys.executable, "-I", "-c", CODE, LIB, self.work, h], env=env, capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", CODE, LIB, self.work, h], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         import json
         for why in json.loads(r.stdout):

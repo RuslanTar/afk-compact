@@ -38,7 +38,7 @@ def lines_of(stem):
 
 def tracked_files():
     """The checkout's tracked files (git ls-files), or, without git, every file under REPO but
-    .git, tmp and node_modules."""
+    .git, tmp and node_modules, and Python's __pycache__ folders (ignored, so never tracked)."""
     try:
         r = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], capture_output=True)
         if r.returncode == 0 and r.stdout:
@@ -47,8 +47,8 @@ def tracked_files():
         pass
     out = []
     for d, subs, files in os.walk(REPO):
-        if d == REPO:
-            subs[:] = [s for s in subs if s not in (".git", "tmp", "node_modules")]
+        subs[:] = [s for s in subs if s != "__pycache__"
+                   and not (d == REPO and s in (".git", "tmp", "node_modules"))]
         out += [os.path.relpath(os.path.join(d, f), REPO).replace(os.sep, "/") for f in files]
     return out
 
