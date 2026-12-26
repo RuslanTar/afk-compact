@@ -393,17 +393,12 @@ sub _bucket_holder {
     return undef;
 }
 
-# _pin_lock(ctx, sid) -> held | stale | free. The lock record (lock::with) keeps the
-# holder's start time as `pid_lstart` (PF-9: reading `lstart` made every holder stale).
+# _pin_lock(ctx, sid) -> held | stale | free, judged as lock::with judges the lock (lock::state), so
+# a lock that call would refuse never reads as free or stale here (PF-9: this read `lstart`, not
+# the record's `pid_lstart`, and made every holder stale).
 sub _pin_lock {
     my ($ctx, $sid) = @_;
-    my $l = skills::ctx::pin_path($ctx, $sid) . '.lock';
-    return 'free' unless -e $l;
-    my $d = eval { skills::util::json_decode(skills::util::read_file($l, 4096)) };
-    return 'free' unless ref $d eq 'HASH';
-    return 'held' if ($d->{impl} // '') eq 'native-win';    # lock::with never breaks it (a Windows pid)
-    return 'free' unless $d->{pid};
-    return skills::ctx::pid_matches($d->{pid}, $d->{pid_lstart}) ? 'held' : 'stale';
+    return lock::state(skills::ctx::pin_path($ctx, $sid) . '.lock');
 }
 
 sub _inflight_line {
