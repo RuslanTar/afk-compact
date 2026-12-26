@@ -614,6 +614,11 @@ fn same_answers_as_perl() {
                 q(&format!("{}:{bin}:/bin", "x".repeat(4096)))
             ),
         ),
+        // More stdin than a pipe holds to a child that answers while it reads.
+        (
+            "stdin-large",
+            r#"{"argv":["cat"],"stdin":{"$file":"tests/vectors/detect_tsv.jsonl"}}"#.into(),
+        ),
         // The child closes stdout and runs on: the answer waits for its exit (within 60 s).
         (
             "stdout-closed-child-runs-on",
@@ -686,6 +691,9 @@ fn same_answers_as_perl() {
     has("env-set-unset", r#""out":"one|kept|unset\n""#);
     has("stdin-bytes", r#""out":{"$b64":"/wABAn8="}"#);
     has("stdin-never-read", r#""exit":0"#);
+    has("stdin-large", r#""exit":0"#);
+    let sent = std::fs::metadata(repo().join("tests/vectors/detect_tsv.jsonl")).unwrap();
+    assert!(get("stdin-large").len() as u64 > sent.len(), "stdin-large");
     has("max-out-0", r#""out":"","#);
     has("max-out-1", r#""out":"hello\n""#);
     has(
@@ -951,8 +959,7 @@ fn an_ignored_term_gets_kill_after_300_ms() {
     // the KILL to the group ends them. Each side is a session that answered a line already,
     // so the time from writing the line to its answer is the timeout, the TERM-to-KILL wait
     // and little else: at least timeout + 300 ms always; more than timeout + 900 ms in each of
-    // three runs only when the wait is longer than 300 ms. That upper bound is the native side's
-    // alone: util::run counts sleeps, not time (run.rs, REAP_WAIT_MS). While the session waits
+    // three runs only when the wait is longer than 300 ms. While the session waits
     // on its stdin after the answer, the timed-out leader is reaped (no zombie) and the
     // sleeper is gone.
     let t = Tmp::new("kill");
@@ -998,7 +1005,7 @@ fn an_ignored_term_gets_kill_after_300_ms() {
             assert!(in_time && st.success(), "{side:?}: {st:?}");
             let ms = took.as_millis() as u64;
             assert!(ms >= timeout + 290, "{side:?}: {ms} ms");
-            if matches!(side, Side::Native) && ms > timeout + 900 {
+            if ms > timeout + 900 {
                 return Err(Miss::Late(format!(
                     "{side:?}: {ms} ms for a {timeout} ms timeout"
                 )));
@@ -1054,42 +1061,67 @@ fn a_timeout_sends_term_before_kill() {
     });
 }
 
+/// A child that writes its pid file and `x`, then does `then` for 30 s, is stopped at the deadline
+/// on both sides: the first line kept, the answer long before 30 s, the group gone.
+fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
+    let t = Tmp::new(name);
+    timed(name, |scale| {
+        let r = both(|side| {
+            let pf = t.path(&format!("pid-{side:?}-{scale}"));
+            let script = format!("echo $$ > {pf}.tmp; mv {pf}.tmp {pf}; echo x; {then}");
+            let lines = vec![line(
+                name,
+                &format!(
+                    r#"{{"argv":["sh","-c",{}],{more}"timeout_ms":{}}}"#,
+                    q(&script),
+                    1500 * scale
+                ),
+            )];
+            let t0 = Instant::now();
+            let a = answers(side, &lines, PATH, &[]);
+            assert!(
+                a[0].contains(r#""exit":-1,"#)
+                    && a[0].contains(r#""timed_out":true,"started":true"#),
+                "{side:?}: {}",
+                a[0]
+            );
+            assert!(t0.elapsed() < Duration::from_secs(25), "{side:?}");
+            let pid = read_pids(&pf);
+            if out_of(&a[0]) != r#""x\n""# || pid.len() != 1 {
+                return Err(format!("{side:?}: {}", a[0]));
+            }
+            assert!(
+                wait_gone(|| group_alive(pid[0]), 10000),
+                "{side:?}: the group {pid:?} is left"
+            );
+            Ok(())
+        });
+        match r {
+            (Ok(()), Ok(())) => Ok(()),
+            (a, b) => Err(Miss::NotGoing(format!("{a:?} {b:?}"))),
+        }
+    });
+}
+
 #[test]
 fn the_deadline_holds_while_stdin_is_unread() {
-    // Native only (run.rs "Differences left"): more stdin than a pipe holds, to a child that
-    // never reads it and sleeps 30 s. Perl's write has no timeout, so it waits for the child's
-    // end; here the writer is a thread of its own and the read keeps to the deadline: the
-    // first line kept, the answer long before 30 s, the group gone.
-    let t = Tmp::new("stdin-deadline");
-    timed("stdin deadline", |scale| {
-        let pf = t.path(&format!("pid-{scale}"));
-        let script = format!("echo $$ > {pf}.tmp; mv {pf}.tmp {pf}; echo x; sleep 30");
-        let lines = vec![line(
-            "deadline",
-            &format!(
-                r#"{{"argv":["sh","-c",{}],"stdin":{{"$file":"tests/vectors/json_roundtrip.jsonl"}},"timeout_ms":{}}}"#,
-                q(&script),
-                1500 * scale
-            ),
-        )];
-        let t0 = Instant::now();
-        let a = answers(Side::Native, &lines, PATH, &[]);
-        assert!(
-            a[0].contains(r#""exit":-1,"#) && a[0].contains(r#""timed_out":true,"started":true"#),
-            "{}",
-            a[0]
-        );
-        assert!(t0.elapsed() < Duration::from_secs(25), "{:?}", t0.elapsed());
-        let pid = read_pids(&pf);
-        if out_of(&a[0]) != r#""x\n""# || pid.len() != 1 {
-            return Err(Miss::NotGoing(a[0].clone()));
-        }
-        assert!(
-            wait_gone(|| group_alive(pid[0]), 10000),
-            "the group {pid:?} is left"
-        );
-        Ok(())
-    });
+    // more stdin than a pipe holds, to a child that never reads it
+    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
+    stopped_at_the_deadline("stdin-deadline", "sleep 30", stdin);
+}
+
+#[test]
+fn the_deadline_holds_after_stdout_is_closed() {
+    stopped_at_the_deadline("closed-deadline", "exec >&-; sleep 30", "");
+}
+
+#[test]
+fn the_deadline_holds_for_stdin_after_the_child_has_ended() {
+    // a process the child leaves behind holds the stdin pipe open and never reads it: writing it is
+    // part of the run, so the run lasts until the deadline
+    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
+    let then = "exec 3<&0; sleep 30 <&3 >/dev/null 2>&1 & exit 0";
+    stopped_at_the_deadline("stdin-left", then, stdin);
 }
 
 #[test]

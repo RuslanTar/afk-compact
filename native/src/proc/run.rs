@@ -62,17 +62,11 @@
 //!   while this one runs on, so the spawn and the registration sit inside exit.rs's spawn
 //!   guard: an exit that begins there waits for the registration and stops the child, and none
 //!   starts once an exit has begun (Perl, with no handler set yet, dies by the signal there).
-//! - stdin: Perl writes all of it (SIGPIPE ignored, a short write ends it) before it reads any
-//!   output. Here a thread writes it, with SIGPIPE blocked in that thread only, while this
-//!   thread reads.
+//! - stdin: Perl writes it, without blocking and with SIGPIPE ignored, while it reads the output
+//!   (one select over both). Here a thread writes it, with SIGPIPE blocked in that thread only,
+//!   while this thread reads; both end at the deadline.
 //! - Differences left (to accept or refuse; none is reached by today's callers
 //!   unless said):
-//!   - More stdin than a pipe holds, to a child that does not read it: Perl's write has no
-//!     timeout, so a child that writes more than a pipe holds first deadlocks Perl and finishes
-//!     here; and a child that only runs on past the deadline makes Perl wait for its end, then
-//!     report timed_out with no output, where this file keeps to the deadline, keeps the output
-//!     read so far and stops the group (the one caller with stdin, queue::add, sends at most
-//!     4096 bytes: queue.pm ADD_MAX).
 //!   - std reports an exec-time ENOMEM or EAGAIN as it reports a fork failure, so that is -1
 //!     here where Perl's child exits 127.
 //!   - The child's environment when `env` is given (every git, ps and queue_cmd call): std
@@ -93,11 +87,15 @@
 //!   so timeout_ms 0 always times out), 65536-byte reads, a chunk kept whole while what is
 //!   kept is under `max_out` (so `out` can pass the cap by up to one read), read on to EOF.
 //!   Here the same loop with poll(2) on the pipe.
-//! - On a timeout: TERM to the group and to the child, up to 300 ms in 20 ms steps for it to
-//!   end, then KILL to both and a blocking wait; exit -1, timed_out, started true.
-//! - Otherwise a blocking wait (also when the child closed stdout early and runs on, as Perl):
-//!   exit = 128 + N for a death by signal N, else the code; started is false for 127.
-//! - `ms` is measured on the monotonic clock (Perl: the wall clock, Time::HiRes).
+//! - After the output's end: the wait for stdin to be written and for the child's end, looked for
+//!   every 2 ms, within the same `timeout_ms` (a child that closes stdout and runs on is stopped at
+//!   the deadline). In time: exit = 128 + N for a death by signal N, else the code; started is
+//!   false for 127.
+//! - On a timeout, wherever it falls: TERM to the group and to the child, up to 300 ms in 20 ms
+//!   steps until the child and its whole group are gone, then KILL to the group (and to the child
+//!   when it still runs) and a blocking wait; exit -1, timed_out, started true, the output so far.
+//! - Every wait is measured on the monotonic clock, so Perl's guards for a clock that is set back or
+//!   counts whole seconds (util::poll, util::elapsed_ms) have no twin here.
 //!
 //! Windows (built, not run; W-PROC-4): the child is started suspended and in a
 //! console process group of its own (CREATE_NEW_PROCESS_GROUP, as setpgrp), put in
@@ -268,11 +266,12 @@ pub fn perl_route_env() -> Vec<(OsString, Option<OsString>)> {
 
 /// Perl's sysread size in util::run.
 const READ_CHUNK: usize = 65536;
-/// After a timeout's TERM: how long the child gets, polled every `REAP_STEP_MS`, before KILL.
-/// Held to the clock. util::run counts its 20 ms sleeps instead, so where the system stretches
-/// a short sleep (seen on macOS runners) its 300 ms grow to more than a second.
+/// After a timeout's TERM: how long the child's whole group gets, polled every `REAP_STEP_MS`,
+/// before KILL.
 const REAP_WAIT_MS: u64 = 300;
 const REAP_STEP_MS: u64 = 20;
+/// How often the child's end is looked for once its output has ended.
+const END_STEP_MS: u64 = 2;
 
 /// util::run: runs `argv` with no shell. argv[0] without a `/` is searched on PATH (Perl's
 /// `exec { $argv->[0] } @$argv` is execvp; the PATH is the child's, after `env`); with a `/`
@@ -355,26 +354,37 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let catch = crate::exit::child_wait();
 
     // a program whose start took all the time gets nothing to act on (module text)
-    if !late()
-        && let (Some(data), Some(w)) = (o.stdin.clone(), child.take_stdin())
-    {
-        sys::write_stdin(w, data);
-    }
-    let (out, timed_out) = match child.take_stdout() {
+    let written = match (o.stdin.clone(), child.take_stdin()) {
+        (Some(data), Some(w)) if !late() => Some(sys::write_stdin(w, data)),
+        _ => None,
+    };
+    let (out, cut) = match child.take_stdout() {
         Some(r) => sys::read_out(r, t0, o.timeout_ms, o.max_out),
         None => (Vec::new(), false),
     };
-
-    let exit = if timed_out {
+    // one limit for all of it: the output's end, stdin written (or read by nobody any more), and
+    // the child's own end
+    let left = || Duration::from_millis(o.timeout_ms).saturating_sub(t0.elapsed());
+    let cut = cut
+        || written.is_some_and(|w| {
+            matches!(
+                w.recv_timeout(left()),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            )
+        });
+    let ended = if cut {
+        None
+    } else {
+        let left = u64::try_from(left().as_millis()).unwrap_or(u64::MAX);
+        // the last look: a child that ended in the wait's last sleep ended in time
+        crate::timefmt::poll(left, END_STEP_MS, || child.ended()).or_else(|| child.ended())
+    };
+    let timed_out = ended.is_none();
+    let exit = ended.unwrap_or_else(|| {
         let begun = Instant::now();
         stop(&group, &mut child, || begun.elapsed(), std::thread::sleep);
         -1
-    } else {
-        match child.wait() {
-            Ok(st) => status_code(st),
-            Err(_) => -1,
-        }
-    };
+    });
     // Windows: a console event that ended the child first is this process's too; let its
     // handler read the catch before it goes (plat::console_wait_more; a no-op on unix).
     crate::plat::await_console_event(exit);
@@ -396,10 +406,10 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     }
 }
 
-/// A timed-out child's end: TERM to its group, then KILL to the group unless the child is found
-/// ended within `REAP_WAIT_MS`. Once that time is over the child is not asked for again, on
-/// purpose: a leader that ended in the last sleep says nothing of a descendant that ignores TERM,
-/// and only the KILL ends that one.
+/// A timed-out child's end: TERM to its group, then KILL to the group unless all of it is found
+/// ended within `REAP_WAIT_MS`: a process the child started may ignore TERM, also when the child
+/// itself has ended. Once that time is over nobody is looked for again, on purpose: a child that
+/// ended in the last sleep says nothing of the rest, and only the KILL ends that.
 fn stop(
     group: &sys::Group,
     child: &mut Kid,
@@ -407,14 +417,17 @@ fn stop(
     sleep: impl Fn(Duration),
 ) {
     group.term(child);
-    while elapsed() < Duration::from_millis(REAP_WAIT_MS) {
-        if matches!(child.try_wait(), Ok(Some(_))) {
-            return;
+    let mut ended = false;
+    let gone = crate::timefmt::poll_on(REAP_WAIT_MS, REAP_STEP_MS, elapsed, sleep, || {
+        ended = ended || child.ended().is_some();
+        (ended && !group.any_left()).then_some(())
+    });
+    if gone.is_none() {
+        group.kill(child, ended);
+        if !ended {
+            let _ = child.wait();
         }
-        sleep(Duration::from_millis(REAP_STEP_MS));
     }
-    group.kill(child);
-    let _ = child.wait();
 }
 
 /// PF-1 (tests/contract/cli.json port_fixes): every git child the native helper runs
@@ -525,6 +538,15 @@ impl Kid {
             Kid::Std(c) => c.try_wait(),
             #[cfg(windows)]
             Kid::Own(c) => c.wait_ms(0),
+        }
+    }
+
+    /// The child's exit code once it has ended (`status_code`; -1 when its status is lost), else
+    /// None.
+    fn ended(&mut self) -> Option<i32> {
+        match self.try_wait() {
+            Ok(st) => st.map(status_code),
+            Err(_) => Some(-1),
         }
     }
 
@@ -719,6 +741,7 @@ mod sys {
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{ChildStdin, ChildStdout, Command};
+    use std::sync::mpsc;
     use std::time::Instant;
 
     /// The parent's end of a child's stdin (unix: every child is std's).
@@ -844,13 +867,21 @@ mod sys {
             crate::plat::term_group(self.0);
         }
 
-        /// KILL to the group, then to the child.
-        pub fn kill(&self, _child: &mut super::Kid) {
+        /// A process of the group that may be signalled is left (`kill(0, -$pid)`).
+        pub fn any_left(&self) -> bool {
+            // SAFETY: signal 0 only checks that the group has such a process.
+            self.0 > 1 && unsafe { libc::kill(-(self.0 as libc::pid_t), 0) } == 0
+        }
+
+        /// KILL to the group, then to the child unless it has `ended` (its pid may be another's).
+        pub fn kill(&self, _child: &mut super::Kid, ended: bool) {
             if self.0 > 1 {
                 // SAFETY: sends signals; a group or process that is gone gives ESRCH, ignored.
                 unsafe {
                     libc::kill(-(self.0 as libc::pid_t), libc::SIGKILL);
-                    libc::kill(self.0 as libc::pid_t, libc::SIGKILL);
+                    if !ended {
+                        libc::kill(self.0 as libc::pid_t, libc::SIGKILL);
+                    }
                 }
             }
         }
@@ -926,7 +957,9 @@ mod sys {
     /// where it is blocked and stays pending until the thread ends; macOS sends it to the
     /// process (probed: blocking it in the thread still ended the process with 141), so there
     /// the pipe is marked F_SETNOSIGPIPE first.
-    pub fn write_stdin(mut w: ChildStdin, data: Vec<u8>) {
+    /// The answer hears from the thread's end: nothing is sent, the channel closes.
+    pub fn write_stdin(mut w: ChildStdin, data: Vec<u8>) -> mpsc::Receiver<()> {
+        let (done, written) = mpsc::channel();
         #[cfg(target_vendor = "apple")]
         // SAFETY: sets one flag on the pipe's write end, which `w` owns.
         unsafe {
@@ -937,9 +970,12 @@ mod sys {
             .spawn(move || {
                 block_sigpipe();
                 let _ = w.write_all(&data);
+                drop(w);
+                drop::<mpsc::Sender<()>>(done);
             });
         // No thread (resources): the child gets an empty stdin, as when Perl's write fails.
         drop(spawned);
+        written
     }
 
     fn block_sigpipe() {
@@ -1673,9 +1709,16 @@ mod sys {
             }
         }
 
-        pub fn kill(&self, child: &mut super::Kid) {
+        /// `term` has ended the whole job already.
+        pub fn any_left(&self) -> bool {
+            false
+        }
+
+        pub fn kill(&self, child: &mut super::Kid, ended: bool) {
             self.term(child);
-            child.kill();
+            if !ended {
+                child.kill();
+            }
         }
 
         /// After the child ended: kill-on-close cleared, then the handle closed, so a
@@ -1745,13 +1788,17 @@ mod sys {
     }
 
     /// Writes all of `data` to the child's stdin (std's pipe or the own start's) on a thread of
-    /// its own.
-    pub fn write_stdin(mut w: Stdin, data: Vec<u8>) {
+    /// its own. The answer hears from the thread's end: nothing is sent, the channel closes.
+    pub fn write_stdin(mut w: Stdin, data: Vec<u8>) -> mpsc::Receiver<()> {
+        let (done, written) = mpsc::channel();
         let _ = std::thread::Builder::new()
             .name("run-stdin".into())
             .spawn(move || {
                 let _ = w.write_all(&data);
+                drop(w);
+                drop::<mpsc::Sender<()>>(done);
             });
+        written
     }
 
     /// A reader thread and a channel stand in for select on the pipe (std's or the own
@@ -2774,9 +2821,10 @@ mod tests {
     // `exit::child_wait()`, and exit.rs's own test of the catch list runs in this process.
     use super::*;
 
-    /// The leader ends after the TERM, in the last sleep before the time is over, so it is not
-    /// reaped yet; its descendant ignores TERM. Both helpers then KILL the group. The leader ends
-    /// only when the test's sleep says so (`go`), so no timing decides.
+    /// The leader ends after the TERM, in the first sleep of the 300 ms (it is reaped then) or in the
+    /// last (it is not reaped yet); its descendant ignores TERM. Both helpers go on to the end of the
+    /// time and then KILL the group. The leader ends only when the test's sleep says so (`go`), so no
+    /// timing decides.
     ///
     /// Both hold the write end of a pipe (`held`): it reads to its end once none of them is left, so
     /// no process is looked for, or signalled, by its number. Whatever fails, nothing stays and
@@ -2796,15 +2844,16 @@ mod tests {
             : > ready\n\
             while more; do sleep 0.05; done\n";
         // util::run with a clock that passes the timeout once the leader is ready, and the leader's
-        // end in the last of its 15 sleeps
+        // end in the sleep of that number (15 are 300 ms)
         const PERL: &str = r#"alarm 120; require 'util.pm'; no warnings; my $d = $ARGV[0]; my $n = 0; my $t0 = time;
             *util::clock_ms = sub { -e "$d/ready" || time - $t0 > 30 ? 1000 : 0 };
             *util::sleep_ms = sub {
-                return if ++$n != 15;
+                return 1 if ++$n != $ARGV[1];
                 open(my $f, '>', "$d/go"); close $f;
                 my $t = time;
                 select(undef, undef, undef, 0.02) until -e "$d/done" || time - $t > 30;
                 select(undef, undef, undef, 0.2);
+                return 1;
             };
             my $r = util::run(['sh', "$d/leader", $d], timeout_ms => 100);
             print "$r->{exit} $r->{timed_out} $n";"#;
@@ -2823,7 +2872,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
-        for native in [true, false] {
+        for (native, end) in [(true, 1), (true, 15), (false, 1), (false, 15)] {
             let t = Tmp::new("deaf");
             let d = &t.0;
             std::fs::write(d.join("leader"), LEADER).unwrap();
@@ -2843,24 +2892,28 @@ mod tests {
                 let mut child = Mine(Kid::Std(c.spawn().unwrap()));
                 let group = sys::Group::start(&child.0).unwrap();
                 wait_for(&d.join("ready"));
-                let clock = std::cell::Cell::new(0);
+                let sleeps = std::cell::Cell::new(0);
                 stop(
                     &group,
                     &mut child.0,
-                    || Duration::from_millis(clock.get()),
+                    || Duration::from_millis(sleeps.get() * REAP_STEP_MS),
                     |_| {
-                        std::fs::write(d.join("go"), b"").unwrap();
-                        wait_for(&d.join("done"));
-                        std::thread::sleep(Duration::from_millis(200));
-                        clock.set(REAP_WAIT_MS);
+                        sleeps.set(sleeps.get() + 1);
+                        if sleeps.get() == end {
+                            std::fs::write(d.join("go"), b"").unwrap();
+                            wait_for(&d.join("done"));
+                            std::thread::sleep(Duration::from_millis(200));
+                        }
                     },
                 );
+                assert_eq!(sleeps.get(), 15, "KILL at the end of the time");
             } else {
                 let o = Command::new("perl")
                     .arg("-I")
                     .arg(crate::testkit::repo_dir().join("plugin/helper/lib"))
                     .args(["-e", PERL])
                     .arg(d)
+                    .arg(end.to_string())
                     .output()
                     .unwrap();
                 assert_eq!(String::from_utf8_lossy(&o.stdout), "-1 1 15", "{o:?}");
@@ -2873,8 +2926,33 @@ mod tests {
                 let _ = tx.send(read.read_to_end(&mut b).is_ok());
             });
             let ended = rx.recv_timeout(Duration::from_secs(10));
-            assert_eq!(ended, Ok(true), "native {native}: the descendant is left");
+            assert_eq!(
+                ended,
+                Ok(true),
+                "native {native}, {end}: the descendant is left"
+            );
         }
+    }
+
+    /// A group that ends on TERM is not waited for longer, and gets no KILL.
+    #[cfg(unix)]
+    #[test]
+    fn a_group_that_ends_on_term_is_let_go() {
+        use std::os::unix::process::CommandExt;
+        let mut c = Command::new("sleep");
+        c.arg("60").process_group(0);
+        let mut child = Kid::Std(c.spawn().unwrap());
+        let group = sys::Group::start(&child).unwrap();
+        let looks = std::cell::Cell::new(0);
+        // the clock moves only here, so the 300 ms never pass
+        let nap = |_| {
+            looks.set(looks.get() + 1);
+            assert!(looks.get() < 3000, "the ended group is still waited for");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        stop(&group, &mut child, || Duration::ZERO, nap);
+        assert!(!group.any_left());
+        assert_eq!(child.ended(), Some(143));
     }
 
     #[cfg(unix)]

@@ -32,8 +32,6 @@ fn first_word(raw: &[u8]) -> Option<Vec<u8>> {
 /// resumeblock::claim: makes `<watch>/<sid>/resume-claimed/<nonce>` exclusively, holding the
 /// channel; the one call that makes it writes the row `resume_inject`.
 ///
-/// The Perl helper makes the file, then writes its channel: a call that loses against it can find
-/// the file empty, so it waits for the text, about half a second at most.
 pub fn claim(rc: &mut RunCtx, nonce: &[u8], channel: &[u8]) -> Result<Claim, Died> {
     let Some(dir) = rc.sid_dir() else {
         return Ok(Claim::NoWatch);
@@ -49,11 +47,14 @@ pub fn claim(rc: &mut RunCtx, nonce: &[u8], channel: &[u8]) -> Result<Claim, Die
         rc.emit("resume_inject", row);
         return Ok(Claim::Claimed);
     }
-    for _ in 0..50 {
-        if let Some(who) = fs::read_file(&file, None).and_then(|raw| first_word(&raw)) {
-            return Ok(Claim::Taken(who));
-        }
-        timefmt::sleep_ms(10);
-    }
-    Ok(Claim::Taken(b"unknown".to_vec()))
+    let who = claimed_by(&file);
+    Ok(Claim::Taken(who.unwrap_or_else(|| b"unknown".to_vec())))
+}
+
+/// The channel a claim file names. The Perl helper makes the file, then writes its channel: a call
+/// that loses against it can find the file empty, so this waits for the text, 500 ms by the clock,
+/// and looks once more when they are over.
+pub(crate) fn claimed_by(file: &[u8]) -> Option<Vec<u8>> {
+    let read = || fs::read_file(file, None).and_then(|raw| first_word(&raw));
+    timefmt::poll(500, 10, read).or_else(read)
 }
