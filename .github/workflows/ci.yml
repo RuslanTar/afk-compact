@@ -133,9 +133,10 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The cases write under TMPDIR: not RUNNER_TEMP, as job port says, but on Linux as long as a
-      # Mac's own temp folder, as job suite says; a Mac keeps its own, by its real path (/var is a link
-      # there: the plugin prints /private/var, and the transcripts some cases write must hold the same).
+      # The cases write under TMPDIR: not RUNNER_TEMP, which lies in the account's home (the runner
+      # refuses that), but on Linux a folder with a path as long as a Mac's own temp folder; a Mac
+      # keeps its own, by its real path (/var is a link there: the plugin prints /private/var, and
+      # the transcripts some cases write must hold the same).
       - name: Point TMPDIR at a folder outside the account's home
         run: |
           d=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
