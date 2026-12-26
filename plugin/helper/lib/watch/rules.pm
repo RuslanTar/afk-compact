@@ -891,7 +891,8 @@ sub _a01 {
 # that compaction (ctx copy_waits, cmd/hook.pl), when it is still there; else undef. A stash
 # reconcile did not reach is named by its file only: a marked summary's is the nonce's first 6.
 # 0.1.4: when this run's reconcile could not take the session's reconcile lock (ctx
-# reconcile_busy: a `reconcile` call or another session's finish held it, so it left no waits),
+# reconcile_busy: a `reconcile` call or another session's finish held it, or the lock's record could
+# not be written, so it left no waits),
 # any stash of that compaction still in pending/ (<nonce>.mod.md, <id6 or the nonce's first 6>.post.md)
 # is waited on: the lock holder works on it.
 sub _stash_waits {

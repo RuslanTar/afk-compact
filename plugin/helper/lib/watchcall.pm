@@ -21,7 +21,7 @@ sub error_class {
     return 'json' if $e =~ /^json:/;
     return 'assets' if $e =~ /^assemble:/;
     return 'lock-timeout' if $e =~ /lock-timeout/;
-    return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open)\b/;
+    return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open|lock write)\b/;
     return 'internal';
 }
 

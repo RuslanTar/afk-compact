@@ -405,7 +405,7 @@ class Planted(unittest.TestCase):
             doc["vars"]["CDPATH"]["implicit"] = []
         self.edit_doc(f)
         self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
-                        r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:58 is a local-time conversion",
+                        r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:91 is a local-time conversion",
                         r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:%d is the shim's date; "
                         % line_of("src/launcher.tmpl", "ts=$(date '+%Y-%m-%dT%H:%M:%S%z'"),
                         r"^IMPLICIT MISSING CDPATH: in the implicit list",
@@ -532,15 +532,15 @@ class Planted(unittest.TestCase):
 
     def test_guard_on_an_alias_definition(self):
         self.edit_doc(lambda doc: doc["vars"]["STORE_TEST_PUBLISH_NOLINK"].__setitem__("guards", [
-            {"site": "plugin/helper/lib/skills/publish.pm:546", "src": "plugin/helper/lib/skills/publish.pm:545",
+            {"site": "plugin/helper/lib/skills/publish.pm:549", "src": "plugin/helper/lib/skills/publish.pm:548",
              "anchor": "test_mode()"}]))
-        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:546: line 545 "
+        self.fails_with(r"^GUARD BAD STORE_TEST_PUBLISH_NOLINK guard for plugin/helper/lib/skills/publish\.pm:549: line 548 "
                         r"defines a test-mode alias; use the alias on the read's line instead$")
 
     def test_alias_dropped_from_the_read_line(self):
         self.edit("plugin/helper/lib/skills/publish.pm", "if $tm && ($ENV{STORE_TEST_PUBLISH_FAIL}",
                   "if ($ENV{STORE_TEST_PUBLISH_FAIL}")
-        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:562 ")
+        self.fails_with(r"^UNGUARDED STORE_TEST_PUBLISH_FAIL: the test-only read at plugin/helper/lib/skills/publish\.pm:565 ")
 
     def test_perl_read_moved_out_of_its_if_block(self):
         # same line numbers: skills/util.pm:276 now closes its block, so the read on 277 is outside
@@ -983,8 +983,8 @@ class Planted(unittest.TestCase):
                 self.fails_with(*want)
         self.setUp()
         self.edit_doc(lambda d: d["vars"]["PATH"].update(implicit=[x for x in d["vars"]["PATH"]["implicit"]
-                                                                   if x.get("src") != "plugin/helper/lib/util.pm:613"]))
-        self.fails_with(r"^IMPLICIT MISSING PATH: plugin/helper/lib/util\.pm:613 ")
+                                                                   if x.get("src") != "plugin/helper/lib/util.pm:649"]))
+        self.fails_with(r"^IMPLICIT MISSING PATH: plugin/helper/lib/util\.pm:649 ")
         self.setUp()
         self.edit_doc(lambda d: d["vars"].pop("PERL_BADLANG"))
         self.fails_with(r"^VAR GONE PERL_BADLANG: in the implicit list")

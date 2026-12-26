@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
+- When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
+- `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
+
+### Fixed
+
+- A lock file that cannot be read now counts as held; it counted as free.
+- The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
+- Two calls can no longer work under the same lock when its file is removed while the first one takes it.
+- The time limit of a command that the plugin runs now also covers a command that closes its output and runs on, or that does not read its input; the plugin waited for it without a limit.
+- When the plugin stops a command at its time limit, processes that the command started and that ignore the stop signal are now killed too, also when the command itself ends first.
+- The 0.3 seconds between the stop signal and the forced kill are now measured by the clock, so many short delays on a busy machine no longer add up to 1.5 seconds. One long delay can still stretch them.
+
 ## [0.1.24] - 2026-12-23
 
 afk-compact 0.1.24 fixes the smoke check, which always failed on newer Claude Code versions, and corrects several pages about what has been tested. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.

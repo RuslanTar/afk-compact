@@ -10,9 +10,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 mode calls and octal modes: 190
+#   S1 mode calls and octal modes: 191
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 190
+# Rows: 191
 site	sub	in	kind	modes	decision	code
 plugin/helper/cmd/hook.pl:350	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
 plugin/helper/cmd/hook.pl:363	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
@@ -55,12 +55,13 @@ plugin/helper/lib/handoff_turn.pm:94	mark_published	code	-	0600		return (1, $pat
 plugin/helper/lib/handoff_turn.pm:105	close_ht	code	-	0600		return util::write_excl(_f($sid_dir, $ht, 'closed'), "$why\n", 0600);
 plugin/helper/lib/handoff_turn.pm:114	supersede	code	-	0600		return util::write_excl(_f($sid_dir, $ht, 'superseded'), "$nonce\n", 0600);
 plugin/helper/lib/keyset.pm:39	check	code	-	0600		my $first = eval { util::write_excl("$w/keyset/$tag", '', 0600) };
-plugin/helper/lib/lock.pm:41	with	code	sysopen	0600		sysopen($fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
+plugin/helper/lib/lock.pm:157	peek	code	sysopen	-		sysopen(my $fh, $path, O_RDWR) or return $!{ENOENT} ? undef : _parse(undef);
+plugin/helper/lib/lock.pm:244	_take	code	sysopen	0600		sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600) or die "lock open $path: $!\n";
 plugin/helper/lib/notice.pm:46	claim	code	chmod	0700		chmod 0700, "$watch/notice";
 plugin/helper/lib/notice.pm:47	claim	code	-	0600		my $ok = eval { util::write_excl(marker($watch, $id), '', 0600) };
 plugin/helper/lib/orphans.pm:30	mark	code	-	0600		return eval { util::write_excl("$d/$sid", '', 0600); 1 } ? 1 : 0;
 plugin/helper/lib/orphans.pm:57	_test_gap	code	-	0600		util::copy_file($src, $dst, mode => 0600);
-plugin/helper/lib/orphans.pm:201	_write_cursor	code	-	0600		done => jsonc::bool($done), after => $after)) . "\n", 0600);
+plugin/helper/lib/orphans.pm:205	_write_cursor	code	-	0600		done => jsonc::bool($done), after => $after)) . "\n", 0600);
 plugin/helper/lib/plugver.pm:235	note_load	code	-	0600		return util::write_excl(dir() . '/' . int($now) . "_${key}_${v}_$sc->{tag}.json", jsonc::encode_bytes($rec) . "\n", 0600) ? 1 : 0;
 plugin/helper/lib/plugver.pm:255	_locked	code	-	0600		if (!util::write_excl($lock, "$$\n", 0600)) {
 plugin/helper/lib/plugver.pm:296	_prune_locked	code	-	0600		util::write_atomic("$d/.pruned", "\n", 0600);
@@ -80,7 +81,7 @@ plugin/helper/lib/restart.pm:968	respawn	code	-	0600		lstart => identity::start_
 plugin/helper/lib/restart.pm:1010	_grandchild	code	-	0600		eval { util::write_atomic(out_path($d), $out, 0600) };
 plugin/helper/lib/restart.pm:1013	_grandchild	code	-	0600		at => now_ms())) . "\n", 0600);
 plugin/helper/lib/resumeblock.pm:140	claim	code	-	0600		if (util::write_excl($f, "$channel\n", 0600)) {
-plugin/helper/lib/resumeblock.pm:201	settle_armed	code	-	0600		resume => $resume, ts => util::iso(util::now()))) . "\n", 0600);
+plugin/helper/lib/resumeblock.pm:196	settle_armed	code	-	0600		resume => $resume, ts => util::iso(util::now()))) . "\n", 0600);
 plugin/helper/lib/rulings.pm:2170	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes(jsonc::obj(v => 1, parent => undef, own => jsonc::bool(1), at => $at)) . "\n", 0600) } if $w;
 plugin/helper/lib/rulings.pm:2186	fork_parent	code	-	0600		eval { util::write_atomic($p, jsonc::encode_bytes($rec) . "\n", 0600) } if defined $rec && $w;
 plugin/helper/lib/rulings.pm:2756	copied_uncovered	code	-	0600		end => jsonc::bool($end ? 1 : 0), open => $k, at => util::iso(util::now()))) . "\n", 0600) };
@@ -132,14 +133,14 @@ plugin/helper/lib/skills/publish.pm:339	run	string	-	-		mode => '0600', scan => 
 plugin/helper/lib/skills/publish.pm:344	run	code	-	0600		skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
 plugin/helper/lib/skills/publish.pm:388	run	code	-	0600		skills::util::write_excl($tmp, $content, 0600) or die "publish tmp exists: $tmp\n";
 plugin/helper/lib/skills/publish.pm:407	run	code	-	0600		skills::util::write_excl("$dir/published", "$path\n", 0600);
-plugin/helper/lib/skills/publish.pm:554	_place	code	sysopen	0600		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {
-plugin/helper/lib/skills/publish.pm:572	_place	code	chmod	0600		chmod 0600, $path;
+plugin/helper/lib/skills/publish.pm:557	_place	code	sysopen	0600		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, 0600)) {
+plugin/helper/lib/skills/publish.pm:575	_place	code	chmod	0600		chmod 0600, $path;
 plugin/helper/lib/skills/restore.pm:72	restore	code	-	0600		my $res = skills::util::copy_file($src, $dest, 0600);
 plugin/helper/lib/skills/restore.pm:106	stash	code	-	0600		skills::util::write_excl($dest, $red, 0600) or die "stash: exists\n";
 plugin/helper/lib/skills/restore.pm:113	stash	code	-	0600		skills::util::write_excl($dest, $raw, 0600) or die "stash: exists\n";
 plugin/helper/lib/skills/risk.pm:78	-	string	-	-		our %WRITE_CMD = map { $_ => 1 } qw(cp mv ln tee install touch mkdir rsync dd truncate);
-plugin/helper/lib/skills/session_cmds.pm:189	link_resume	code	-	0600		: eval { skills::util::mkdir_p($sdir); skills::util::write_excl($claim, $json, 0600) };
-plugin/helper/lib/skills/session_cmds.pm:197	link_resume	code	-	0600		my $w = eval { skills::util::write_excl("$ctx->{root}/.sessions/$sid.lineage.json", $lin, 0600) };
+plugin/helper/lib/skills/session_cmds.pm:193	link_resume	code	-	0600		: eval { skills::util::mkdir_p($sdir); skills::util::write_excl($claim, $json, 0600) };
+plugin/helper/lib/skills/session_cmds.pm:201	link_resume	code	-	0600		my $w = eval { skills::util::write_excl("$ctx->{root}/.sessions/$sid.lineage.json", $lin, 0600) };
 plugin/helper/lib/skills/util.pm:380	mkdir_p	code	mkdir	0700		if (!mkdir($dir, 0700)) {
 plugin/helper/lib/skills/util.pm:382	mkdir_p	string	-	-		die "mkdir $dir: $!\n";
 plugin/helper/lib/skills/util.pm:384	mkdir_p	code	chmod	0700		chmod 0700, $dir;
@@ -157,23 +158,23 @@ plugin/helper/lib/sweep.pm:93	run	code	-	0600		my $claimed = eval { util::write_
 plugin/helper/lib/sweep.pm:131	run	code	chmod	0700		chmod 0700, util::dirname($dest), $dest if -d $dest;
 plugin/helper/lib/trial.pm:592	write_shadow	code	-	0600		return $p if util::write_excl($p, $text, 0600);
 plugin/helper/lib/usagerec.pm:177	note	code	-	0600		cachestate::_put($f, jsonc::encode_bytes({ schema => schema(), updated_at => _t($now), readings => \@keep }) . "\n", 0600) if defined $f;
-plugin/helper/lib/util.pm:69	iso	code	-	0005		$out .= sprintf('.%03d', int(($epoch - $s) * 1000 + 0.0005)) if $ms;
-plugin/helper/lib/util.pm:335	mkdir_p	code	mkdir	0700		if (!mkdir($dir, 0700)) {
-plugin/helper/lib/util.pm:337	mkdir_p	string	-	-		die "mkdir $dir: $!\n";
-plugin/helper/lib/util.pm:418	write_excl	code	-	0600		$mode //= 0600;
-plugin/helper/lib/util.pm:421	write_excl	code	sysopen	-		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, $mode)) {
-plugin/helper/lib/util.pm:427	write_excl	code	chmod	-		chmod $mode, $path;
-plugin/helper/lib/util.pm:434	write_atomic	code	-	0600		$mode //= 0600;
-plugin/helper/lib/util.pm:438	write_atomic	code	sysopen	-		sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or die "create $tmp: $!\n";
-plugin/helper/lib/util.pm:441	write_atomic	code	chmod	-		chmod $mode, $tmp;
-plugin/helper/lib/util.pm:451	append	code	sysopen	0600		sysopen($fh, $path, O_WRONLY | O_APPEND | O_CREAT, 0600) or die "open $path: $!\n";
-plugin/helper/lib/util.pm:468	copy_new	code	-	0600		my $mode = $o{mode} // 0600;
-plugin/helper/lib/util.pm:477	copy_new	code	sysopen	-		if (sysopen($out, $t, O_WRONLY | O_CREAT | O_EXCL, $mode)) { $tmp = $t; last }
-plugin/helper/lib/util.pm:502	copy_new	code	chmod	-		chmod $mode, $tmp;
-plugin/helper/lib/util.pm:503	copy_new	code	utime	-		utime($o{times}[0], $o{times}[1], $tmp) if ref $o{times} eq 'ARRAY';
-plugin/helper/lib/util.pm:520	copy_file	code	-	0600		my $mode = $o{mode} // 0600;
-plugin/helper/lib/util.pm:525	copy_file	code	sysopen	-		if (!sysopen($out, $dst, $flags, $mode)) {
-plugin/helper/lib/util.pm:539	copy_file	code	chmod	-		chmod $mode, $dst;
+plugin/helper/lib/util.pm:102	iso	code	-	0005		$out .= sprintf('.%03d', int(($epoch - $s) * 1000 + 0.0005)) if $ms;
+plugin/helper/lib/util.pm:368	mkdir_p	code	mkdir	0700		if (!mkdir($dir, 0700)) {
+plugin/helper/lib/util.pm:370	mkdir_p	string	-	-		die "mkdir $dir: $!\n";
+plugin/helper/lib/util.pm:451	write_excl	code	-	0600		$mode //= 0600;
+plugin/helper/lib/util.pm:454	write_excl	code	sysopen	-		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, $mode)) {
+plugin/helper/lib/util.pm:460	write_excl	code	chmod	-		chmod $mode, $path;
+plugin/helper/lib/util.pm:467	write_atomic	code	-	0600		$mode //= 0600;
+plugin/helper/lib/util.pm:471	write_atomic	code	sysopen	-		sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or die "create $tmp: $!\n";
+plugin/helper/lib/util.pm:474	write_atomic	code	chmod	-		chmod $mode, $tmp;
+plugin/helper/lib/util.pm:484	append	code	sysopen	0600		sysopen($fh, $path, O_WRONLY | O_APPEND | O_CREAT, 0600) or die "open $path: $!\n";
+plugin/helper/lib/util.pm:501	copy_new	code	-	0600		my $mode = $o{mode} // 0600;
+plugin/helper/lib/util.pm:510	copy_new	code	sysopen	-		if (sysopen($out, $t, O_WRONLY | O_CREAT | O_EXCL, $mode)) { $tmp = $t; last }
+plugin/helper/lib/util.pm:535	copy_new	code	chmod	-		chmod $mode, $tmp;
+plugin/helper/lib/util.pm:536	copy_new	code	utime	-		utime($o{times}[0], $o{times}[1], $tmp) if ref $o{times} eq 'ARRAY';
+plugin/helper/lib/util.pm:553	copy_file	code	-	0600		my $mode = $o{mode} // 0600;
+plugin/helper/lib/util.pm:558	copy_file	code	sysopen	-		if (!sysopen($out, $dst, $flags, $mode)) {
+plugin/helper/lib/util.pm:572	copy_file	code	chmod	-		chmod $mode, $dst;
 plugin/helper/lib/watch/cache.pm:198	save	code	umask	-		my $old = umask 077;
 plugin/helper/lib/watch/cache.pm:199	save	code	sysopen	0600		my $ok = sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600);
 plugin/helper/lib/watch/cache.pm:200	save	code	umask	-		umask $old;
@@ -202,5 +203,5 @@ plugin/helper/lib/watch/io.pm:190	write_atomic	code	umask	-		umask $old;
 plugin/helper/lib/watch/io.pm:251	open_locked	code	umask	-		my $old = umask 077;
 plugin/helper/lib/watch/io.pm:252	open_locked	code	sysopen	0600		my $ok = sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600);
 plugin/helper/lib/watch/io.pm:253	open_locked	code	umask	-		umask $old;
-plugin/helper/lib/watchcall.pm:24	error_class	regex	-	-		return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open)\b/;
+plugin/helper/lib/watchcall.pm:24	error_class	regex	-	-		return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open|lock write)\b/;
 plugin/helper/main.pl:63	-	code	umask	-		umask 077;

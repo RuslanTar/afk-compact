@@ -66,6 +66,20 @@ See [When sessions run different versions](installation.md#when-sessions-run-dif
 
 See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
 
+## pin-locked
+
+**You see:** `REFUSED: pin-locked` when a session resumes a handoff, or `ADVISORY pin-locked <file>` when it writes one (the handoff itself is written).
+
+- **Cause:** the plugin could not take the lock on this session's record of its handoff folder. Usually another helper call held it for a moment. When the message also has one of the four texts below about the lock file (`held by a native Windows helper`, `left by a native Windows helper`, `taken on a computer named`, `cannot be read and written`), the plugin does not take that lock over by itself: it cannot tell whether the holder still runs, or cannot read the file. If the same text comes again when you repeat the command, or with the session's next handoff, do what it says.
+- **After `ADVISORY pin-locked`:** the handoff is saved. Do not publish it again (the plugin refuses that as `already-published`). Clear the lock as below if the message has one of those texts; this session's next handoff then writes the record.
+- **After `REFUSED: pin-locked` and nothing more:** run the same command again. If it keeps coming back, check that the disk is not full and that your account may write in the folder of the handoffs.
+- **`held by a native Windows helper, Windows pid <n>`:** look that pid up in Task Manager (the Details tab). If no helper of this plugin runs under it, delete the lock file, only that one, then run the refused command again.
+- **`left by a native Windows helper and names no pid`:** there is nothing to look up. Close every session that uses this plugin, delete the lock file, then run the refused command again.
+- **`taken on a computer named <name>`:** the computer's name in the lock is not the one it has now. If it is an old name of this computer, check that nothing runs under the pid in the message (`ps -p <pid>`; for a `Windows pid`, Task Manager) and delete the lock file. If it is another computer that shares the folder, delete the lock file only when no session there uses the folder. Then run the refused command again.
+- **`cannot be read and written`:** give your account both permissions on the lock file (`chmod u+rw <lock file>`), or delete it when no session uses this plugin, then run the refused command again.
+
+See [What it writes](files-and-storage.md#what-it-writes-on-your-machine).
+
 ## queue: degraded
 
 **You see:** `queue: degraded (<reason>)` in `/afk-compact:status`, for example `queue: degraded (untagged)`, and no `Queued:` line in the handoff.

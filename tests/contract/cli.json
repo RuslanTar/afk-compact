@@ -240,7 +240,7 @@
     {
       "id": "util-run-143",
       "fact": "143 of util::run: a subcommand waiting there for a child (git in rc::init's roots check, ps for the lock owner's start time, the claude CLI in smoke, queue_cmd) exits 128 + 15 on TERM, HUP or INT, after it sends TERM to the child's process group (POSIX::_exit). This holds in every mode, `hook` included. Through the launcher the Perl hook path does not always exit 0: src/launcher.tmpl runs main.pl as `perl -e 'END { $? = 0 } ... do $main'`, and END does not run on POSIX::_exit or on a death by signal, so the hook exits 143 when util::run's reaper fires, and 128 + the signal when a signal kills perl; only a normal exit (`exit 70`, a die inside `do`) becomes 0 (probed with that exact wrapper). The native hook path (store_supervise) exits 0, so the two helpers differ here. Per-subcommand exits list this 143 only where a helper case expects it (checkpoint); `wait` lists its own 130 and 143. The getopt subcommands differ: skills::util::run (their git, ps and xcode-select children, skills/util.pm:529-590) sets no signal handler and no process group, so TERM, HUP or INT kills perl by the signal (128 + the signal through the launcher's shell, never this 143) and leaves the child running; a child killed by a signal reads as rc 0 there (`$? >> 8`). queue_call goes through util::run, which has the reaper.",
-      "src": "plugin/helper/lib/util.pm:620",
+      "src": "plugin/helper/lib/util.pm:656",
       "anchor": "POSIX::_exit(128 + 15)",
       "cites": [
         {
@@ -275,10 +275,10 @@
           "argv": ["receipt", "--relation", "other", "--tier", "T1", "--calls", "1", "--questions", "1", "--adopt", "bad!", "--bg", "x"],
           "exit": 64,
           "stderr": "receipt: usage: --bg status=count,…",
-          "note": "session_cmds.pm:266 (--bg) runs before :269 (--adopt)",
+          "note": "session_cmds.pm:270 (--bg) runs before :273 (--adopt)",
           "cites": [
-            {"at": "plugin/helper/lib/skills/session_cmds.pm:266", "has": ["die skills::cli::usage('--bg status=count,"]},
-            {"at": "plugin/helper/lib/skills/session_cmds.pm:269", "has": ["my ($adopt) = _tokens($o->{adopt});"]}
+            {"at": "plugin/helper/lib/skills/session_cmds.pm:270", "has": ["die skills::cli::usage('--bg status=count,"]},
+            {"at": "plugin/helper/lib/skills/session_cmds.pm:273", "has": ["my ($adopt) = _tokens($o->{adopt});"]}
           ]
         }
       ]
@@ -462,7 +462,7 @@
       "ruling": "fix 3 of the three (`receipt` accepting non-ASCII digits counts under it)",
       "native": "Every form pattern's `\\d` matches the ASCII digits 0-9 only, in every parser. The four forms whose `classes` is `unicode` (receipt --calls, --questions, --cmds-asked and --bg) refuse a non-ASCII digit with their own usage error (`receipt: usage: --calls N`, `--questions N`, `--cmds-asked N`, `--bg status=count,…`), exit 64, nothing logged.",
       "perl": "skills::cli decodes argv before the forms run, so `\\d` matches any Unicode decimal digit: `receipt --calls \\u0663` (ARABIC-INDIC DIGIT THREE) passes, Perl warns that it is not numeric and the receipt row logs calls 0 (rule digit-classes).",
-      "src": "plugin/helper/lib/skills/session_cmds.pm:243",
+      "src": "plugin/helper/lib/skills/session_cmds.pm:247",
       "anchor": "die skills::cli::usage(\"--$k N\") unless defined $o->{$k} && $o->{$k} =~ /\\A\\d{1,4}\\z/;",
       "subcommands": ["receipt"],
       "scenarios": ["pf-ascii-digits"]
@@ -474,7 +474,7 @@
       "ruling": "small flaw 1 (fix all six, each with a port-debt row and a test, as the three fixes); today's Perl helper fixes it in 0.1.1",
       "native": "`save-copy --from <folder>` is an unreadable source: `usage: --from cannot be read`, exit 64, and no copy, MANIFEST row or log row is written for it.",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) Perl refuses a folder as --from as `native` says (util.pm read_file). Before it, util::read_file opened a folder for reading without an error, read nothing and returned '', so save-copy saved an empty copy and exited 0.",
-      "src": "plugin/helper/lib/util.pm:348",
+      "src": "plugin/helper/lib/util.pm:381",
       "anchor": "open(my $fh, '<:raw', $path) or return undef;",
       "subcommands": ["save-copy"],
       "scenarios": ["pf-save-copy-folder"]
@@ -518,10 +518,10 @@
       "name": "begin-pin-lock-held",
       "perl_has": "640644a4",
       "ruling": "small flaw 5; today's Perl helper fixes it in 0.1.1",
-      "native": "begin's `ownership.pin_lock` reads the pin lock record's start time from `pid_lstart`, the key the skills lock writes (files.json): a live holder whose start time matches is `held`, a record whose process ended or runs with another start time is `stale`, no record or no pid is `free`.",
-      "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) begin._pin_lock reads `pid_lstart`, as `native` says. Before it, it read `$d->{lstart}`, which the record never holds, so a live holder was always `stale`.",
-      "src": "plugin/helper/lib/skills/begin.pm:404",
-      "anchor": "return skills::ctx::pid_matches($d->{pid}, $d->{pid_lstart}) ? 'held' : 'stale';",
+      "native": "begin's `ownership.pin_lock` reads the pin lock record's start time from `pid_lstart`, the key the skills lock writes (files.json): a live holder whose start time matches is `held`, a record whose process ended or runs with another start time is `stale`, no record or no pid is `free`. Since 0.1.24's lock fixes it answers as lock::with would judge the lock (lock::state): a native Windows helper's record, another host's and a lock file that cannot be read are `held` too, and a record that does not decode is `free`.",
+      "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) begin._pin_lock reads `pid_lstart`, as `native` says. Before it, it read `$d->{lstart}`, which the record never holds, so a live holder was always `stale`. It asks lock::state now, which reads the same key.",
+      "src": "plugin/helper/lib/skills/begin.pm:401",
+      "anchor": "return lock::state(skills::ctx::pin_path($ctx, $sid) . '.lock');",
       "subcommands": ["begin"],
       "scenarios": ["pf-begin-pin-lock-held"]
     },
@@ -647,7 +647,7 @@
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
     "143": {
       "meaning": "SIGTERM: `wait` exits 128 + 15 with no stdout line; any subcommand waiting in util::run for a child (git, ps, queue_cmd) on TERM, HUP or INT sends TERM to the child's process group and exits 128 + 15; not the getopt subcommands' skills::util::run, which has no reaper (rules #16)",
-      "src": "plugin/helper/lib/util.pm:620",
+      "src": "plugin/helper/lib/util.pm:656",
       "anchor": "128 + 15"
     }
   },
@@ -1504,7 +1504,7 @@
         },
         "143": {
           "meaning": "TERM, HUP or INT while waiting for git, GSD or queue_cmd in util::run: the child's group is terminated",
-          "src": "plugin/helper/lib/util.pm:620",
+          "src": "plugin/helper/lib/util.pm:656",
           "anchor": "128 + 15"
         }
       },
@@ -1575,7 +1575,7 @@
           "form": {
             "src": "plugin/helper/cmd/save-copy.pl:29",
             "anchor": "die \"usage: --from cannot be read\\n\" unless defined $text;",
-            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:346-349; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
+            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:379-382; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
             "invalid": "usage error `usage: --from cannot be read`, exit 64",
             "invalid_exit": 64,
             "derived": [
@@ -1599,7 +1599,7 @@
                 "stdout": ""
               }
             ],
-            "cites": [{"at": "plugin/helper/lib/util.pm:346-349", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}]
+            "cites": [{"at": "plugin/helper/lib/util.pm:379-382", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}]
           },
           "src": "plugin/helper/cmd/save-copy.pl:14"
         },
@@ -2498,12 +2498,12 @@
           "takes": "value",
           "repeatable": false,
           "required": true,
-          "required_src": "plugin/helper/cmd/reconcile.pl:22",
+          "required_src": "plugin/helper/cmd/reconcile.pl:25",
           "required_anchor": "my $sid = args::init_sid($opt);",
           "form": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
             "pattern_src": "plugin/helper/lib/args.pm:81",
-            "src": "plugin/helper/cmd/reconcile.pl:22",
+            "src": "plugin/helper/cmd/reconcile.pl:25",
             "anchor": "args::init_sid($opt",
             "invalid": "usage error `usage: --sid is not a session id` (args.pm:69), exit 64",
             "invalid_exit": 64,
@@ -2519,16 +2519,16 @@
             ],
             "cites": [{"at": "plugin/helper/lib/args.pm:69", "has": ["die \"usage: --sid is not a session id\\n\" unless"]}]
           },
-          "src": "plugin/helper/cmd/reconcile.pl:21"
+          "src": "plugin/helper/cmd/reconcile.pl:24"
         },
-        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "disposable-root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "final", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "orphans", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"},
-        {"name": "full", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:21"}
+        {"name": "transcript", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "cwd", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "log-dir", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "disposable-root", "takes": "value", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "final", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "orphans", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"},
+        {"name": "full", "takes": "bool", "repeatable": false, "required": false, "src": "plugin/helper/cmd/reconcile.pl:24"}
       ],
       "stdin": {"read": false},
       "replies": [
@@ -2537,29 +2537,29 @@
           "form": "line",
           "pattern": "^reconciled late=[0-9]+ unresolved=[0-9]+ precompute_not_reused=[0-9]+ order_anomaly=[0-9]+ undelivered=[0-9]+(; orphans finished=[0-9]+ kept=[0-9]+ left=[0-9]+)?$",
           "note": "with --orphans the orphan counts follow on the same line",
-          "src": "plugin/helper/lib/reconcile.pm:861",
+          "src": "plugin/helper/lib/reconcile.pm:864",
           "anchor": "reconciled late=%d unresolved=%d precompute_not_reused=%d order_anomaly=%d undelivered=%d",
-          "sites": ["plugin/helper/cmd/reconcile.pl:32"]
+          "sites": ["plugin/helper/cmd/reconcile.pl:38"]
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/reconcile.pl:33"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/cmd/reconcile.pl:40"},
         "64": {
           "meaning": "usage error: a bad or unknown flag, a missing required flag or a bad value; one `usage: ...` line on stderr; nothing is written when the parser or the --sid check refuses (see writes_before for the later checks)",
           "src": "plugin/helper/lib/args.pm:49",
           "writes_before": {
-            "src": "plugin/helper/cmd/reconcile.pl:22",
+            "src": "plugin/helper/cmd/reconcile.pl:25",
             "anchor": "args::init_sid(",
             "what": "args::init_sid has already run rc::init and rc::preamble, so the session's once rows (config_note and the rest) and their once-markers may be written before this exit (rules: the init_sid order)"
           }
         },
         "70": {
-          "meaning": "internal error: one `error: ...` line on stderr",
+          "meaning": "internal error: one `error: ...` line on stderr; also `error: lock write <path>: <why>` when a lock's record cannot be written (a full disk): with no `reconciled` line when it is this session's lock, after the line when it is an ended session's (--orphans)",
           "src": "plugin/helper/lib/args.pm:51",
           "untested": "an internal error (a die outside the usage checks); no case forces one"
         }
       },
-      "constraints": [{"rule": "needs", "flags": ["full", "orphans"], "src": "plugin/helper/cmd/reconcile.pl:23", "anchor": "--full needs --orphans"}],
+      "constraints": [{"rule": "needs", "flags": ["full", "orphans"], "src": "plugin/helper/cmd/reconcile.pl:26", "anchor": "--full needs --orphans"}],
       "positionals_extra": "ignored"
     },
     "status": {
@@ -3586,7 +3586,7 @@
             "ownership.repin.result": {"values": ["ok", "refused"], "values_src": ["plugin/helper/lib/skills/begin.pm:96", "plugin/helper/lib/skills/begin.pm:98"]},
             "ownership.pin_lock": {
               "values": ["free", "held", "stale"],
-              "values_src": ["plugin/helper/lib/skills/begin.pm:401", "plugin/helper/lib/skills/begin.pm:404"]
+              "values_src": ["plugin/helper/lib/lock.pm:139", "plugin/helper/lib/lock.pm:140", "plugin/helper/lib/lock.pm:141"]
             },
             "queue.mode": {
               "values": ["off", "on", "degraded"],
@@ -3604,7 +3604,7 @@
           },
           "conditional": {
             "ownership.live_peers[]": "a live peer needs another live claude process recorded for the worktree",
-            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:426)",
+            "ownership.foreign_commits.measured": "printed (false) only when git log of <commit>..HEAD fails (begin.pm:423)",
             "in_progress[]": "only while a merge, rebase, cherry-pick or revert is in progress (gitfacts.pm:73-76: merge, rebase, cherry-pick, revert)",
             "ownership.foreign_commits.hashes[]": "a commit after the chain's git_commit that no chain handoff names; a vector cannot name a commit hash ahead of the run (rev_ok takes hex or HEAD only)"
           },
@@ -3644,7 +3644,7 @@
               "at": "plugin/helper/lib/skills/begin.pm:310-315",
               "has": ["# The printed store paths, relative to store_root (the stage", "$out{store_root} = $ctx->{root};"]
             },
-            {"at": "plugin/helper/lib/skills/begin.pm:426", "has": ["return { measured => \\0 } unless $cs;"]},
+            {"at": "plugin/helper/lib/skills/begin.pm:423", "has": ["return { measured => \\0 } unless $cs;"]},
             {"at": "plugin/helper/lib/skills/begin.pm:96", "has": ["$repin = { result => 'refused', held_by => $holder };"]},
             {"at": "plugin/helper/lib/skills/begin.pm:98", "has": ["$repin = { result => 'ok', from =>"]},
             {
@@ -4105,7 +4105,7 @@
           "sites": [
             "plugin/helper/lib/skills/publish.pm:249",
             "plugin/helper/lib/skills/publish.pm:275",
-            "plugin/helper/lib/skills/publish.pm:435",
+            "plugin/helper/lib/skills/publish.pm:438",
             "plugin/helper/lib/skills/publish.pm:261",
             "plugin/helper/lib/skills/publish.pm:264",
             "plugin/helper/lib/skills/publish.pm:270",
@@ -4119,28 +4119,28 @@
           "form": "line",
           "pattern": "^Wrote handoff to: .+$",
           "note": "the receipt",
-          "src": "plugin/helper/lib/skills/publish.pm:449",
+          "src": "plugin/helper/lib/skills/publish.pm:452",
           "anchor": "skills::cli::say(\"Wrote handoff to: $path\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Exported to repository: .+ \\(untracked; review and commit it yourself\\)$",
-          "src": "plugin/helper/lib/skills/publish.pm:458",
+          "src": "plugin/helper/lib/skills/publish.pm:461",
           "anchor": "skills::cli::say(\"Exported to repository: $x->{rel} (untracked; review and commit it yourself)\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Export refused: .+$",
-          "src": "plugin/helper/lib/skills/publish.pm:462",
+          "src": "plugin/helper/lib/skills/publish.pm:465",
           "anchor": "skills::cli::say(\"Export refused: $why\");"
         },
         {
           "exit": 0,
           "form": "line",
           "pattern": "^Not exported: repository asks for repo mode; accept it by adding .+ to repo_roots in /config$",
-          "src": "plugin/helper/lib/skills/publish.pm:467",
+          "src": "plugin/helper/lib/skills/publish.pm:470",
           "anchor": "skills::cli::say(\"Not exported: repository asks for repo mode;"
         },
         {
@@ -4154,12 +4154,12 @@
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:469"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/publish.pm:472"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43",
           "writes_before": {
-            "src": "plugin/helper/lib/skills/publish.pm:619",
+            "src": "plugin/helper/lib/skills/publish.pm:622",
             "anchor": "$ctx->log('handoff_publish', $row);",
             "what": "a refusal after _attempt has appended a line to the bucket's attempts.log, and _refuse logs a handoff_publish row with result REFUSED:<class> before it dies; the lint refusal (publish.pm:280) logs a handoff_publish row with result REFUSED:lint the same way",
             "cites": [{"at": "plugin/helper/lib/skills/publish.pm:280", "has": ["die skills::cli::refuse(sprintf('lint (%d blocking); draft kept"]}]
@@ -4991,7 +4991,7 @@
           "exit": 0,
           "form": "line",
           "pattern": "^pinned .+$",
-          "src": "plugin/helper/lib/skills/session_cmds.pm:104",
+          "src": "plugin/helper/lib/skills/session_cmds.pm:108",
           "anchor": "skills::cli::say(\"pinned $rel\");",
           "note": "the path relative to the root; built from the raw repository folder name, so it may hold spaces"
         },
@@ -5000,36 +5000,36 @@
           "form": "line",
           "pattern": ["^relation: successor \\(handoff-resume\\)$", "^relation: other \\(not linked: .+\\)$"],
           "note": "after `pinned`: successor when the pin links this session to an ended predecessor's newest handoff (link_resume linked), other with the reason when it does not; nothing when the handoff is already own",
-          "src": "plugin/helper/lib/skills/session_cmds.pm:111",
+          "src": "plugin/helper/lib/skills/session_cmds.pm:115",
           "anchor": "skills::cli::say('relation: successor (handoff-resume)');",
-          "sites": ["plugin/helper/lib/skills/session_cmds.pm:117"]
+          "sites": ["plugin/helper/lib/skills/session_cmds.pm:121"]
         },
         {
           "exit": 0,
           "form": "lines",
           "pattern": "^.+$",
           "note": "after `relation: successor`: the approvals that now carry, skills::approvals::handoff_lines (`Approvals (checked): ...` and its lines)",
-          "src": "plugin/helper/lib/skills/session_cmds.pm:115",
+          "src": "plugin/helper/lib/skills/session_cmds.pm:119",
           "anchor": "skills::cli::say($_) for @{ $lines || [] };"
         },
         {
           "exit": 3,
           "form": "line",
           "pattern": "^REFUSED: \\S.*$",
-          "note": "no-session, a roots_check reason, not-found, not-under-root, lane-id, pin-locked (in that order, session_cmds.pm:76-103)",
+          "note": "no-session, a roots_check reason, not-found, not-under-root, lane-id, pin-locked (in that order, session_cmds.pm:76-106)",
           "src": "plugin/helper/lib/skills/cli.pm:42",
           "anchor": "\"REFUSED: $e->{why}\\n\"",
           "loose": "one pattern for every refusal of the code: the reasons are the texts of the skills::cli::refuse() calls and REFUSED prints at their lines; a port prints those texts, which this pattern only bounds",
           "cites": [
             {
-              "at": "plugin/helper/lib/skills/session_cmds.pm:76-103",
-              "has": ["die skills::cli::refuse('no-session') if ($id->{degraded} //", "die skills::cli::refuse('pin-locked') unless $ok;"]
+              "at": "plugin/helper/lib/skills/session_cmds.pm:76-106",
+              "has": ["die skills::cli::refuse('no-session') if ($id->{degraded} //", "die skills::cli::refuse('pin-locked', defined $b"]
             }
           ]
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/session_cmds.pm:119"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/session_cmds.pm:123"},
         "3": {
           "meaning": "refused: the result so far, then `REFUSED: <reason>` and any lines after it",
           "src": "plugin/helper/lib/skills/cli.pm:43"
@@ -5060,7 +5060,7 @@
           "repeatable": false,
           "getopt_spec": "handoff=s",
           "required": false,
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "relation",
@@ -5068,17 +5068,17 @@
           "repeatable": false,
           "getopt_spec": "relation=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/session_cmds.pm:240",
+          "required_src": "plugin/helper/lib/skills/session_cmds.pm:244",
           "required_anchor": "die skills::cli::usage('--relation same-session|successor|other|unselected') unless defined $o->{relation} && $RELATION{ $o->{relation} };",
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:240",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:244",
             "anchor": "$RELATION{ $o->{relation} }",
             "values": ["same-session", "successor", "other", "unselected"],
-            "values_src": "plugin/helper/lib/skills/session_cmds.pm:232",
+            "values_src": "plugin/helper/lib/skills/session_cmds.pm:236",
             "invalid": "usage error (--relation same-session|successor|other|unselected), exit 64",
             "invalid_exit": 64
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "tier",
@@ -5086,18 +5086,18 @@
           "repeatable": false,
           "getopt_spec": "tier=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/session_cmds.pm:241",
+          "required_src": "plugin/helper/lib/skills/session_cmds.pm:245",
           "required_anchor": "die skills::cli::usage('--tier T1|T2|T3') unless defined $o->{tier} && $o->{tier} =~ /\\AT[123]\\z/;",
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:241",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:245",
             "anchor": "/\\AT[123]\\z/",
             "pattern": "^T[123]$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:241",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:245",
             "end": "\\z",
             "invalid": "usage error (--tier T1|T2|T3), exit 64",
             "invalid_exit": 64
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "calls",
@@ -5105,13 +5105,13 @@
           "repeatable": false,
           "getopt_spec": "calls=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/session_cmds.pm:242",
+          "required_src": "plugin/helper/lib/skills/session_cmds.pm:246",
           "required_anchor": "for my $k (qw(calls questions)) {",
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:243",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:247",
             "anchor": "/\\A\\d{1,4}\\z/",
             "pattern": "^\\d{1,4}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:243",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:247",
             "end": "\\z",
             "invalid": "usage error (--calls N), exit 64",
             "invalid_exit": 64,
@@ -5119,7 +5119,7 @@
             "note": "\\d takes any Unicode decimal digit here (argv is decoded first): `--calls` U+0663 passes, Perl warns `Argument \"\\x{663}\" isn't numeric` and stores 0",
             "port_fix": "PF-4"
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "drift",
@@ -5128,36 +5128,36 @@
           "getopt_spec": "drift=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:299",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:303",
             "anchor": "/\\A[a-z0-9][a-z0-9_:-]{0,31}\\z/i",
             "pattern": "^[a-z0-9][a-z0-9_:-]{0,31}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:299",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:303",
             "end": "\\z",
             "flags": "i",
             "derived": [
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:296",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:300",
                 "anchor": "for my $x (split /,/, $v) {",
                 "what": "split on commas; each piece is checked on its own"
               },
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:297",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:301",
                 "anchor": "$x =~ s/\\A\\s+|\\s+\\z//g;",
                 "what": "white space at either end of a piece removed"
               }
             ],
             "invalid": "usage error `receipt: usage: bad token '<piece>'`, exit 64; nothing is logged",
             "invalid_exit": 64,
-            "note": "a comma-separated list; empty pieces, `none` and `-` are skipped (session_cmds.pm:298); /i makes the letters case-insensitive; every token is kept, lowercased. The checks run in source order: --relation, --tier, --calls and --questions, --cmds-asked, --drift, --bg, then --adopt (session_cmds.pm:240-269)",
+            "note": "a comma-separated list; empty pieces, `none` and `-` are skipped (session_cmds.pm:302); /i makes the letters case-insensitive; every token is kept, lowercased. The checks run in source order: --relation, --tier, --calls and --questions, --cmds-asked, --drift, --bg, then --adopt (session_cmds.pm:244-273)",
             "cites": [
               {
-                "at": "plugin/helper/lib/skills/session_cmds.pm:240-269",
+                "at": "plugin/helper/lib/skills/session_cmds.pm:244-273",
                 "has": ["die skills::cli::usage('--relation", "my ($adopt) = _tokens($o->{adopt});"]
               },
-              {"at": "plugin/helper/lib/skills/session_cmds.pm:298", "has": ["next if $x eq '' || $x =~ /\\A(?:none|-)\\z/;"]}
+              {"at": "plugin/helper/lib/skills/session_cmds.pm:302", "has": ["next if $x eq '' || $x =~ /\\A(?:none|-)\\z/;"]}
             ]
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "bg",
@@ -5166,26 +5166,26 @@
           "getopt_spec": "bg=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:266",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:270",
             "anchor": "/\\A([A-Za-z-]{1,24})=(\\d{1,4})\\z/",
             "pattern": "^([A-Za-z-]{1,24})=(\\d{1,4})$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:266",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:270",
             "end": "\\z",
             "invalid": "usage error (--bg status=count,…), exit 64",
             "invalid_exit": 64,
-            "note": "a comma-separated list of status=count; empty items, none and - are skipped (session_cmds.pm:265); \\d takes any Unicode decimal digit here (argv is decoded first): `--calls` U+0663 passes, Perl warns `Argument \"\\x{663}\" isn't numeric` and stores 0",
+            "note": "a comma-separated list of status=count; empty items, none and - are skipped (session_cmds.pm:269); \\d takes any Unicode decimal digit here (argv is decoded first): `--calls` U+0663 passes, Perl warns `Argument \"\\x{663}\" isn't numeric` and stores 0",
             "derived": [
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:264",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:268",
                 "anchor": "for my $kv (split /,/, ($o->{bg} // '')) {",
                 "what": "split on commas; each item is checked on its own"
               }
             ],
             "classes": "unicode",
             "port_fix": "PF-4",
-            "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:265", "has": ["next if $kv eq '' || $kv =~ /\\A(?:none|-)\\z/;"]}]
+            "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:269", "has": ["next if $kv eq '' || $kv =~ /\\A(?:none|-)\\z/;"]}]
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:237"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:241"
         },
         {
           "name": "questions",
@@ -5193,13 +5193,13 @@
           "repeatable": false,
           "getopt_spec": "questions=s",
           "required": true,
-          "required_src": "plugin/helper/lib/skills/session_cmds.pm:242",
+          "required_src": "plugin/helper/lib/skills/session_cmds.pm:246",
           "required_anchor": "for my $k (qw(calls questions)) {",
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:243",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:247",
             "anchor": "/\\A\\d{1,4}\\z/",
             "pattern": "^\\d{1,4}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:243",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:247",
             "end": "\\z",
             "invalid": "usage error (--questions N), exit 64",
             "invalid_exit": 64,
@@ -5207,7 +5207,7 @@
             "note": "\\d takes any Unicode decimal digit here (argv is decoded first): `--calls` U+0663 passes, Perl warns `Argument \"\\x{663}\" isn't numeric` and stores 0",
             "port_fix": "PF-4"
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:238"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:242"
         },
         {
           "name": "adopt",
@@ -5216,36 +5216,36 @@
           "getopt_spec": "adopt=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:299",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:303",
             "anchor": "/\\A[a-z0-9][a-z0-9_:-]{0,31}\\z/i",
             "pattern": "^[a-z0-9][a-z0-9_:-]{0,31}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:299",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:303",
             "end": "\\z",
             "flags": "i",
             "derived": [
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:296",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:300",
                 "anchor": "for my $x (split /,/, $v) {",
                 "what": "split on commas; each piece is checked on its own"
               },
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:297",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:301",
                 "anchor": "$x =~ s/\\A\\s+|\\s+\\z//g;",
                 "what": "white space at either end of a piece removed"
               }
             ],
             "invalid": "usage error `receipt: usage: bad token '<piece>'`, exit 64; nothing is logged",
             "invalid_exit": 64,
-            "note": "a comma-separated list; empty pieces, `none` and `-` are skipped (session_cmds.pm:298); /i makes the letters case-insensitive; only the first token is kept, lowercased (absent: none). The checks run in source order: --relation, --tier, --calls and --questions, --cmds-asked, --drift, --bg, then --adopt (session_cmds.pm:240-269)",
+            "note": "a comma-separated list; empty pieces, `none` and `-` are skipped (session_cmds.pm:302); /i makes the letters case-insensitive; only the first token is kept, lowercased (absent: none). The checks run in source order: --relation, --tier, --calls and --questions, --cmds-asked, --drift, --bg, then --adopt (session_cmds.pm:244-273)",
             "cites": [
               {
-                "at": "plugin/helper/lib/skills/session_cmds.pm:240-269",
+                "at": "plugin/helper/lib/skills/session_cmds.pm:244-273",
                 "has": ["die skills::cli::usage('--relation", "my ($adopt) = _tokens($o->{adopt});"]
               },
-              {"at": "plugin/helper/lib/skills/session_cmds.pm:298", "has": ["next if $x eq '' || $x =~ /\\A(?:none|-)\\z/;"]}
+              {"at": "plugin/helper/lib/skills/session_cmds.pm:302", "has": ["next if $x eq '' || $x =~ /\\A(?:none|-)\\z/;"]}
             ]
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:238"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:242"
         },
         {
           "name": "cmds-asked",
@@ -5254,17 +5254,17 @@
           "getopt_spec": "cmds-asked=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:246",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:250",
             "anchor": "!~ /\\A\\d{1,4}\\z/",
             "pattern": "^\\d{1,4}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:246",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:250",
             "end": "\\z",
             "invalid": "usage error (--cmds-asked N), exit 64",
             "invalid_exit": 64,
             "classes": "unicode",
             "port_fix": "PF-4"
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:238"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:242"
         },
         {
           "name": "cmds-run",
@@ -5273,10 +5273,10 @@
           "getopt_spec": "cmds-run=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:248",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:252",
             "anchor": "$o->{'cmds-run'} !~ /\\A\\d{1,4}\\z/",
             "pattern": "^\\d{1,4}$",
-            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:248",
+            "pattern_src": "plugin/helper/lib/skills/session_cmds.pm:252",
             "end": "\\z",
             "invalid": "usage error (--cmds-run N), exit 64",
             "invalid_exit": 64,
@@ -5284,7 +5284,7 @@
             "port_fix": "PF-4",
             "note": "handoff commands run without asking (0.1.11); absent: not counted"
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:238"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:242"
         },
         {
           "name": "approvals",
@@ -5293,9 +5293,9 @@
           "getopt_spec": "approvals=s",
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/skills/session_cmds.pm:254",
+            "src": "plugin/helper/lib/skills/session_cmds.pm:258",
             "anchor": "die skills::cli::usage('--approvals carried=n,used=n,asked=n')",
-            "test": "a comma-separated list of carried=N, used=N and asked=N (N one to four digits, each key at most once); `none`, `-` or an empty value counts as not given (session_cmds.pm:252)",
+            "test": "a comma-separated list of carried=N, used=N and asked=N (N one to four digits, each key at most once); `none`, `-` or an empty value counts as not given (session_cmds.pm:256)",
             "invalid": "usage error (--approvals carried=n,used=n,asked=n), exit 64",
             "invalid_exit": 64,
             "classes": "unicode",
@@ -5303,15 +5303,15 @@
             "note": "the scoped carry's approvals, as counts only (0.1.11); absent: null fields",
             "derived": [
               {
-                "src": "plugin/helper/lib/skills/session_cmds.pm:253",
+                "src": "plugin/helper/lib/skills/session_cmds.pm:257",
                 "anchor": "for my $kv (split /,/, $o->{approvals}) {",
-                "what": "split on commas, each item checked in turn (after `none`, `-` and empty were taken as not given, session_cmds.pm:252)",
-                "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:252", "has": ["if (defined $o->{approvals} && $o->{approvals} !~"]}]
+                "what": "split on commas, each item checked in turn (after `none`, `-` and empty were taken as not given, session_cmds.pm:256)",
+                "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:256", "has": ["if (defined $o->{approvals} && $o->{approvals} !~"]}]
               }
             ],
-            "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:252", "has": ["if (defined $o->{approvals} && $o->{approvals} !~"]}]
+            "cites": [{"at": "plugin/helper/lib/skills/session_cmds.pm:256", "has": ["if (defined $o->{approvals} && $o->{approvals} !~"]}]
           },
-          "src": "plugin/helper/lib/skills/session_cmds.pm:238"
+          "src": "plugin/helper/lib/skills/session_cmds.pm:242"
         }
       ],
       "stdin": {"read": false},
@@ -5320,12 +5320,12 @@
           "exit": 0,
           "form": "none",
           "note": "nothing; writes one resume_receipt row",
-          "src": "plugin/helper/lib/skills/session_cmds.pm:235",
+          "src": "plugin/helper/lib/skills/session_cmds.pm:239",
           "anchor": "sub receipt {"
         }
       ],
       "exits": {
-        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/session_cmds.pm:288"},
+        "0": {"meaning": "the documented result was printed", "src": "plugin/helper/lib/skills/session_cmds.pm:292"},
         "64": {
           "meaning": "usage error: `<sub>: usage: ...` on stderr (Getopt rejects an unknown flag, a missing value or a stray argument; or a flag's value fails its form: --relation, --tier, --calls, --questions, --cmds-asked, --drift, --bg, --adopt); nothing logged",
           "src": "plugin/helper/lib/skills/cli.pm:47"

@@ -1121,12 +1121,13 @@ def code_reach(c, starts, depth=None):
     """{file: [(first, last)]}: the code the spans `starts` [(file, first, last)] run: the spans
     themselves and, through each call on their lines (PERL_CALL: a package's sub in its own
     file, a same-file sub, a code reference handed on), the body of each sub called, then the
-    calls on its lines, `depth` calls deep at most (None: all)."""
+    calls on its lines, `depth` calls deep at most (None: all). Nearest calls first, so a sub that a
+    long and a short way lead to counts at its short one."""
     reach = {}
     todo = [(f, a, b, 0) for f, a, b in starts]
     seen = set()
     while todo:
-        f, a, b, d = todo.pop()
+        f, a, b, d = todo.pop(0)
         if (f, a, b) in seen:
             continue
         seen.add((f, a, b))

@@ -255,7 +255,7 @@ class Planted(unittest.TestCase):
                 f.pop(k)
         self.contract(drop)
         out = self.fails(r"^REQUIRED receipt --calls: the source requires it "
-                         r"\(plugin/helper/lib/skills/session_cmds\.pm:243\), cli\.json does not$")
+                         r"\(plugin/helper/lib/skills/session_cmds\.pm:247\), cli\.json does not$")
         self.assertNotRegex(out, r"(?m)^REQUIRED receipt --questions")
 
     def test_required_in_a_callee(self):
@@ -272,7 +272,7 @@ class Planted(unittest.TestCase):
         self.edit("plugin/helper/lib/skills/session_cmds.pm",
                   "    die skills::cli::usage('--cmds-asked N') if defined $o->{'cmds-asked'}",
                   "    die skills::cli::usage('--adopt X') unless defined $o->{adopt}; die skills::cli::usage('--cmds-asked N') if defined $o->{'cmds-asked'}")
-        self.fails(r"^REQUIRED receipt --adopt: the source requires it \(plugin/helper/lib/skills/session_cmds\.pm:246\)")
+        self.fails(r"^REQUIRED receipt --adopt: the source requires it \(plugin/helper/lib/skills/session_cmds\.pm:250\)")
 
     def test_manual_required_for_a_verb(self):
         self.contract(lambda d: self.flag(d, "report", "zip").update(required=False) or
@@ -600,7 +600,7 @@ class Planted(unittest.TestCase):
 
     def test_util_run_143_is_a_rule(self):
         self.contract(lambda d: d["subcommands"]["ident"]["exits"].update(
-            {"143": {"meaning": "TERM in util::run", "src": "plugin/helper/lib/util.pm:507", "anchor": "128 + 15"}}))
+            {"143": {"meaning": "TERM in util::run", "src": "plugin/helper/lib/util.pm:540", "anchor": "128 + 15"}}))
         self.fails(r"^EXIT ident exit 143: the 143 of util::run is process-wide ")
 
     def test_exit_a_case_expects_is_listed(self):
@@ -2163,10 +2163,10 @@ class LooseAndShapeFixes(unittest.TestCase):
     def test_bare_citations_are_read(self):
         def derived(d):
             return Planted.flag(d, "receipt", "approvals")["form"]["derived"][0]
-        old = "taken as not given, session_cmds.pm:252)"
-        for new, want in (("taken as not given, session_cmds.pm:252, then :999)",
+        old = "taken as not given, session_cmds.pm:256)"
+        for new, want in (("taken as not given, session_cmds.pm:256, then :999)",
                            r"^CITE subcommands\.receipt flags\[\d+\]\.form\.derived\[0\]\.what: :999 \(read as "
-                           r"session_cmds\.pm:999, after session_cmds\.pm:252\) is held by no"),
+                           r"session_cmds\.pm:999, after session_cmds\.pm:256\) is held by no"),
                           ("taken as not given, :252)",
                            r"^CITE BARE subcommands\.receipt flags\[\d+\]\.form\.derived\[0\]\.what: :252 follows no file "
                            r"citation")):

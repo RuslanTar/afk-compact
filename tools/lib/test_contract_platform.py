@@ -55,10 +55,10 @@ PLAN_RULES = {
                 "same polling; open with read, write and delete sharing, so other processes can still read the record "
                 "and rename or delete files. A failed lock call means held only when another process holds the byte: "
                 "keep polling up to wait_ms, then lock-timeout; any other failure switches to records-only mode, where "
-                "the record loop alone keeps callers apart, as lock.pm:47 does today",
+                "the record loop alone keeps callers apart, as lock.pm:246 does today",
     "W-LOCK-2": "open for read+append, lock as in W-LOCK-1 except that the lock call blocks with no timeout "
                 "(LockFileEx without LOCKFILE_FAIL_IMMEDIATELY), as flock does today, and the row is written without "
-                "the lock when locking fails, as util.pm:452-454 does; one write per row",
+                "the lock when locking fails, as util.pm:485-487 does; one write per row",
     "W-LOCK-3": "keep the pid plus start-time stale check on the record; never assume immediate release",
     "W-LOCK-4": "(a) Windows routing is all-or-nothing, never per slice. (b) Each native Windows record carries "
                 "\"impl\":\"native-win\"; a Perl change, shipped with R1 through the ledger and so at least one "
@@ -293,7 +293,7 @@ PROBE_SESSION_RULES = {
                 "native lock do not exclude each other in either order (the P-W7 row of PROBES.md), so no "
                 "clause alone keeps a mixed install apart, and a hold that has no record yet is covered by none of "
                 "them (lock-held-no-record stays an expected failure under MSYS Perl). A record that a Perl helper "
-                "wrote under MSYS holds an MSYS pid (lock.pm:51) and no start time (P-W7), so the native helper never"
+                "wrote under MSYS holds an MSYS pid (lock.pm:259) and no start time (P-W7), so the native helper never"
                 " reads that pid as a Windows pid: (c) treats the record as cannot-check",
     "W-PROC-2": "; on Windows the walk finds claude.exe 1, 2 or 3 parents above the hook form's own program (exec, "
                 "powershell and mod forms: its direct parent; a powershell form that starts powershell: two; a shell "
@@ -704,11 +704,11 @@ class Planted(unittest.TestCase):
         d = self.doc()
         self.item(d, "W-MOD-2")["src"] = [{"at": "plugin/hooks/lib/helper.ts:1", "has": ["startsWith('/')"]}]
         self.item(d, "W-PROC-1")["src"] = [{"at": "plugin/helper/lib/identity.pm:1-6,201", "has": ["field 22", "$ticks", "nowhere"]}]
-        self.item(d, "W-PROC-4")["src"] = [{"at": "plugin/helper/lib/util.pm:601,1", "has": ["setpgrp"]}]
+        self.item(d, "W-PROC-4")["src"] = [{"at": "plugin/helper/lib/util.pm:637,1", "has": ["setpgrp"]}]
         self.save(d)
         self.fails(r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:1: lines 1 hold none of \[\"startsWith\('/'\)\"\]$",
                    r"^SRC W-PROC-1 plugin/helper/lib/identity\.pm:1-6,201: \['nowhere'\] not in the lines cited$",
-                   r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:601,1: lines 1 hold none of \['setpgrp'\]$")
+                   r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:637,1: lines 1 hold none of \['setpgrp'\]$")
         self.reset()
         with open(self.path("plugin/hooks/lib/helper.ts"), encoding="utf-8") as f:
             t = f.read()
@@ -775,13 +775,13 @@ class Planted(unittest.TestCase):
         it = self.item(d, "W-PROC-4")
         # a stale line (the reaper moved from :419-424 to :620-623), a bare lib name, a skills
         # name, a cmd file, an ` and :N` and a `, :N` continuation, and a text outside today
-        it["today"] += " (util.pm:419-424)"
+        it["today"] += " (util.pm:452-457)"
         it["also"][0] += "; wait.pm:73-74; smoke.pl:182; queue.pm:28 and :215; settings.pm:195, :31"
         it["origin"]["today"] += " (lock.pm:44)"
         # a commit's possessive is no version (a review): write the version
         it["rule"] += " (651c10b1's util.pm:9)"
         self.save(d)
-        out = self.fails(r"^CITE W-PROC-4 today: util\.pm:419-424 is no range of the item's src for "
+        out = self.fails(r"^CITE W-PROC-4 today: util\.pm:452-457 is no range of the item's src for "
                          r"plugin/helper/lib/util\.pm ",
                          r"^CITE W-PROC-4 also\[0\]: wait\.pm:73-74 is no range .* for plugin/helper/lib/skills/wait\.pm ",
                          r"^CITE W-PROC-4 also\[0\]: smoke\.pl:182 is no range .* for plugin/helper/cmd/smoke\.pl ",
@@ -789,8 +789,8 @@ class Planted(unittest.TestCase):
                          r"^CITE W-PROC-4 also\[0\]: settings\.pm:31 is no range ",
                          r"^CITE W-PROC-4 origin\.today: lock\.pm:44 is no range .* for plugin/helper/lib/lock\.pm ",
                          r"^CITE W-PROC-4 rule: util\.pm:9 is no range ")
-        # the ranges the item's src gives pass: util.pm:620-623, queue.pm:28, settings.pm:195
-        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:620|queue\.pm:28 |settings\.pm:195 )")
+        # the ranges the item's src gives pass: util.pm:656-659, queue.pm:28, settings.pm:195
+        self.assertNotRegex(out, r"CITE W-PROC-4 \S+: (util\.pm:656|queue\.pm:28 |settings\.pm:195 )")
         self.reset()
         # another version's lines are not read; a .pl name that is no helper file fails (CITE
         # NOFILE), and the same file named with its folder is read (and held to the item's src)
@@ -813,10 +813,10 @@ class Planted(unittest.TestCase):
         self.reset()
         d = self.doc()
         it = self.item(d, "W-PROC-4")
-        it["today"] += " (util.pm:612)"
-        it["src"].append({"at": "plugin/helper/lib/util.pm:612", "has": ["exec { $argv->[0] } @$argv;"]})
+        it["today"] += " (util.pm:648)"
+        it["src"].append({"at": "plugin/helper/lib/util.pm:648", "has": ["exec { $argv->[0] } @$argv;"]})
         self.save(d)
-        self.fails(r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:612: lines 612 hold none of ")
+        self.fails(r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:648: lines 648 hold none of ")
         # an ambiguous file name (lib/sweep.pm is first, watch/sweep.pm is not read for `sweep.pm`)
         self.assertEqual(CP.helper_file(self.root, "sweep.pm"), "plugin/helper/lib/sweep.pm")
         self.assertEqual(CP.helper_file(self.root, "wait.pm"), "plugin/helper/lib/skills/wait.pm")
@@ -880,27 +880,27 @@ class Planted(unittest.TestCase):
         """a citation in about is held by the contract's top-level `cites` list, one in a probe's
         question by the probe's own `cites`, not by the top-level list (a review)"""
         d = self.doc()
-        d["about"] += " (lock.pm:47)"
+        d["about"] += " (lock.pm:246)"
         self.save(d)
-        self.fails(r"^CITE about: lock\.pm:47 is held by no \{src, anchor\} pair, checked citation or `cites` entry of "
+        self.fails(r"^CITE about: lock\.pm:246 is held by no \{src, anchor\} pair, checked citation or `cites` entry of "
                    r"the contract ")
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:47", "has": ["flock"]}]
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:246", "has": ["flock"]}]
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:47", "has": ["no such text"]}]
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:246", "has": ["no such text"]}]
         self.save(d)
-        self.fails(r"^CITE the contract cites plugin/helper/lib/lock\.pm:47: lines 47 hold none of ")
+        self.fails(r"^CITE the contract cites plugin/helper/lib/lock\.pm:246: lines 246 hold none of ")
         self.reset()
         d = self.doc()
-        d["probes"][0]["question"] += " (lock.pm:47)"
-        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:47", "has": ["flock"]}]
+        d["probes"][0]["question"] += " (lock.pm:246)"
+        d["cites"] = [{"at": "plugin/helper/lib/lock.pm:246", "has": ["flock"]}]
         self.save(d)
-        self.fails(r"^CITE probes\[0\] question: lock\.pm:47 is held by no \{src, anchor\} pair, checked citation or "
+        self.fails(r"^CITE probes\[0\] question: lock\.pm:246 is held by no \{src, anchor\} pair, checked citation or "
                    r"`cites` entry of probes\[0\] ",
-                   r"^CITE UNUSED the contract cites plugin/helper/lib/lock\.pm:47: ")
+                   r"^CITE UNUSED the contract cites plugin/helper/lib/lock\.pm:246: ")
         del d["cites"]
-        d["probes"][0]["cites"] = [{"at": "plugin/helper/lib/lock.pm:47", "has": ["flock"]}]
+        d["probes"][0]["cites"] = [{"at": "plugin/helper/lib/lock.pm:246", "has": ["flock"]}]
         self.save(d)
         code, out = run(["--check"], self.root)
         self.assertEqual(code, 0, out)
@@ -1106,8 +1106,8 @@ class Planted(unittest.TestCase):
             with open(self.path(rel), "w", encoding="utf-8") as f:
                 f.write(t.replace(old, new, 1))
         self.fails(r"^SRC W-PROC-4 plugin/helper/lib/skills/wait\.pm:67-68: \[.*POSIX::_exit\(128 \+ 2\).*\] not in the lines",
-                   r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:601,620-623: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
-                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:547,554: ",
+                   r"^SRC W-PROC-4 plugin/helper/lib/util\.pm:637,656-659: \['POSIX::_exit\(128 \+ 15\)'\] not in the lines",
+                   r"^SRC W-FS-3 plugin/helper/lib/skills/publish\.pm:550,557: ",
                    r"^SRC W-HOOK-3 src/hooks\.json:7,14,22,28-30,37,44,51,58,65,72: lines 7 hold none of ",
                    r"^SRC W-HOOK-1 src/launcher\.tmpl:176-187: \['END \{ \$\? = 0 \}'\] not in the lines cited$")
 

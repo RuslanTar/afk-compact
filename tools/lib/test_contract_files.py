@@ -1001,10 +1001,10 @@ class Planted(unittest.TestCase):
         d = self.doc()
         wb = [x for x in d["entries"] if x["id"] == "disp.evidence.file"][0]["writes_by"][0]
         for c in wb["cites"]:
-            if c["at"] == "plugin/helper/lib/util.pm:466-515":
+            if c["at"] == "plugin/helper/lib/util.pm:499-548":
                 c["has"] = ["sub copy_old {", c["has"][-1]]
         self.put(d)
-        self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:466-515: "
+        self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:499-548: "
                    r"line 466 does not hold its first text 'sub copy_old \{'")
 
     def test_a_citation_is_held_by_its_own_entry(self):
@@ -1013,16 +1013,16 @@ class Planted(unittest.TestCase):
         now fails, and so does a range end moved in both the prose and its cites entry"""
         d = json.loads(read(REPO, CF.CONTRACT))
         e = [x for x in d["entries"] if x["id"] == "disp.day"][0]
-        e["note"] = e["note"].replace("(sweep.pm:131)", "(sweep.pm:131, util.pm:466-515)")
+        e["note"] = e["note"].replace("(sweep.pm:131)", "(sweep.pm:131, util.pm:499-548)")
         self.put(d)
-        self.fails(r"(?m)^CITE entries\[disp\.day\] note: util\.pm:466-515 is held by no \{src, anchor\} pair, "
+        self.fails(r"(?m)^CITE entries\[disp\.day\] note: util\.pm:499-548 is held by no \{src, anchor\} pair, "
                    r"checked citation or `cites` entry of entries\[disp\.day\] ")
         for new in ("466-560", "466-470"):
             d = json.loads(read(REPO, CF.CONTRACT))
             wb = [x for x in d["entries"] if x["id"] == "disp.evidence.file"][0]["writes_by"][0]
-            wb["why"] = wb["why"].replace("util.pm:466-515", "util.pm:" + new)
+            wb["why"] = wb["why"].replace("util.pm:499-548", "util.pm:" + new)
             for c in wb["cites"]:
-                if c["at"] == "plugin/helper/lib/util.pm:466-515":
+                if c["at"] == "plugin/helper/lib/util.pm:499-548":
                     c["at"] = "plugin/helper/lib/util.pm:" + new
             self.put(d)
             self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:"
@@ -1069,14 +1069,27 @@ class Planted(unittest.TestCase):
         self.fails(r"(?m)^ENTRY entry config\.settings: mode keep needs mode_src",
                    r"(?m)^ENTRY entry disp\.stash: removers_src prune at plugin/helper/lib/skills/prune\.pm:353 removes no file")
 
+    def test_code_reach_counts_a_sub_at_its_shortest_way(self):
+        """a sub that a long way (one -> two -> near) and a short one (near) lead to is followed from
+        the short one: depth 3 reaches far whichever call the line names last"""
+        for call in ("near(); one();", "one(); near();"):
+            text = ["sub start {", "    " + call, "}", "sub one {", "    two();", "}", "sub two {", "    near();", "}",
+                    "sub near {", "    mid();", "}", "sub mid {", "    far();", "}", "sub far {", "    1;", "}"]
+            with tempfile.TemporaryDirectory() as root:
+                with open(os.path.join(root, "x.pm"), "w", encoding="utf-8") as f:
+                    f.write("\n".join(text) + "\n")
+                c = CF.Checker(root, [])
+                reach = CF.code_reach(c, [("x.pm", 2, 2)], depth=3)
+            self.assertIn((16, 18), reach["x.pm"], call)
+
     def test_every_mode_and_remover_is_held(self):
         """Review: every helper entry with a mode has mode_src (or mode_from) and every remover
         a removers_src; a mode_src line is tied to the entry's own code (its pinned lines, their
         subs, the subs they call or that call them) and a removal to the code its remover runs, so
         a remover renamed in both places, a mode_src moved to another write, a dropped pin and a
         changed mode each fail"""
-        WF81 = {"src": "plugin/helper/lib/watch/prune.pm:81", "anchor": "rmdir $d;"}
-        LOCK = {"src": "plugin/helper/lib/lock.pm:41", "anchor": "sysopen($fh, $path, O_RDWR | O_CREAT, 0600)"}
+        WF81 = {"src": "plugin/helper/lib/watch/prune.pm:101", "anchor": "rmdir $d;"}
+        LOCK = {"src": "plugin/helper/lib/lock.pm:244", "anchor": "sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600)"}
 
         def rename_remover(e):
             e["removers"] = ["sweep"]
@@ -1084,10 +1097,10 @@ class Planted(unittest.TestCase):
 
         plants = [
             ("disp.day", rename_remover, r"removers_src sweep at plugin/helper/lib/skills/prune\.pm:752 is not in the code sweep runs"),
-            ("disp.evidence.dir", lambda e: e["removers_src"].update(prune=WF81), r"removers_src prune at .*watch/prune\.pm:81 is not in the code prune runs"),
-            ("watch.classic", lambda e: e["removers_src"].update(watch=WF81), r"removers_src watch at .*:81 removes no file"),
+            ("disp.evidence.dir", lambda e: e["removers_src"].update(prune=WF81), r"removers_src prune at .*watch/prune\.pm:101 is not in the code prune runs"),
+            ("watch.classic", lambda e: e["removers_src"].update(watch=WF81), r"removers_src watch at .*:101 removes no file"),
             ("watch.classic", lambda e: e.pop("removers_src"), r"removers \['watch'\] need removers_src"),
-            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:41 is none of the entry's pinned lines"),
+            ("disp.stash", lambda e: e.update(mode_src=LOCK), r"mode_src plugin/helper/lib/lock\.pm:244 is none of the entry's pinned lines"),
             ("disp.stash", lambda e: e.pop("mode_src"), r"mode 0600 needs mode_src"),
             ("disp.stash", lambda e: e.update(mode="0644"), r"mode 0644, but mode_src .* gives no 0644"),
             ("disp.evidence.dir", lambda e: e.update(mode="0755"), r"mode 0755, but mode_src .* gives no 0755"),
@@ -1109,7 +1122,7 @@ class Planted(unittest.TestCase):
         rows = "plugin/helper/lib/"
         for eid, line in (("disp.stash", "skills/prune.pm:735"), ("disp.day", "skills/prune.pm:752"),
                           ("disp.evidence.dir", "skills/prune.pm:752"), ("root.evidence.handoff", "skills/prune.pm:752"),
-                          ("watch.classic", "watch/prune.pm:77"), ("root.sessions.loads", "plugver.pm:284")):
+                          ("watch.classic", "watch/prune.pm:97"), ("root.sessions.loads", "plugver.pm:284")):
             with self.subTest(entry=eid):
                 d = json.loads(read(REPO, CF.CONTRACT))
                 e = [x for x in d["entries"] if x["id"] == eid][0]
@@ -1124,8 +1137,8 @@ class Planted(unittest.TestCase):
             # Review: `none` classified a real removal away (`unlink @stale`); no row has that kind
             (lambda d: d["removals"].update({rows + "orphans.pm:45": {"anchor": "unlink", "why": "x", "none": True}}),
              r"(?m)^REMOVAL plugin/helper/lib/orphans\.pm:45: unknown key none$"),
-            (lambda d: d["removals"][rows + "watch/prune.pm:81"].update({"except": {"watch.classic": "x"}}),
-             r"(?m)^REMOVAL plugin/helper/lib/watch/prune\.pm:81: except watch\.classic is an entry its reach does not hold"),
+            (lambda d: d["removals"][rows + "watch/prune.pm:101"].update({"except": {"watch.classic": "x"}}),
+             r"(?m)^REMOVAL plugin/helper/lib/watch/prune\.pm:101: except watch\.classic is an entry its reach does not hold"),
             (lambda d: [x for x in d["entries"] if x["id"] == "root.sessions.loads_drop.lock"][0]["removers_src"].update(
                 {"hook SessionStart": {"src": rows + "plugver.pm:261", "anchor": "unlink $lock;"}}),
              r"(?m)^ENTRY entry root\.sessions\.loads_drop\.lock: removers_src hook SessionStart cites "
@@ -1133,8 +1146,8 @@ class Planted(unittest.TestCase):
             (lambda d: [x for x in d["entries"] if x["id"] == "launch_runtime.refusal"][0]["removers_src"].update(
                 {"restart": [x for x in d["entries"] if x["id"] == "launch_runtime.refusal"][0]["removers_src"]["restart"][::-1]}),
              r"(?m)^ENTRY entry launch_runtime\.refusal: removers_src is "),
-            (lambda d: d["removals"][rows + "util.pm:442"].update(own=["watch.sid.halt"]),
-             r"(?m)^REMOVAL plugin/helper/lib/util\.pm:442: own watch\.sid\.halt, but none of its writers"),
+            (lambda d: d["removals"][rows + "util.pm:475"].update(own=["watch.sid.halt"]),
+             r"(?m)^REMOVAL plugin/helper/lib/util\.pm:475: own watch\.sid\.halt, but none of its writers"),
         ]
         for fn, want in plants:
             with self.subTest(want=want):
@@ -1147,7 +1160,7 @@ class Planted(unittest.TestCase):
         self.put(d)
         edit(self.d, "plugin/helper/lib/watch/prune.pm", "        $res{bytes} += $bytes;\n",
              "        unlink \"$watch/$sid.extra\";\n        $res{bytes} += $bytes;\n")
-        self.fails(r"(?m)^REMOVAL plugin/helper/lib/watch/prune\.pm:83: the helper's line 'unlink \"\$watch/\$sid\.extra\";' "
+        self.fails(r"(?m)^REMOVAL plugin/helper/lib/watch/prune\.pm:103: the helper's line 'unlink \"\$watch/\$sid\.extra\";' "
                    r"holds a removal \(unlink\) no `removals` row classifies")
 
     def test_an_own_row_or_an_except_cannot_classify_a_removal_away(self):
@@ -1182,7 +1195,7 @@ class Planted(unittest.TestCase):
                         drop(d, "disp.stash")),
              r"(?m)^REMOVAL plugin/helper/lib/skills/prune\.pm:735: except disp\.stash: a reason alone is for a path"),
             (lambda d: d["removals"][rows + "skills/prune.pm:735"]["except"].update({"disp.stash": {
-                "why": "kept", "keep": {"src": rows + "watch/prune.pm:72", "anchor": "$ok = 0"}}}),
+                "why": "kept", "keep": {"src": rows + "watch/prune.pm:90", "anchor": "$ok = 0"}}}),
              r"(?m)^REMOVAL plugin/helper/lib/skills/prune\.pm:735: except disp\.stash: keep plugin/helper/lib/watch/"
              r"prune\.pm:72 is not run by prune"),
         ]
@@ -1197,12 +1210,12 @@ class Planted(unittest.TestCase):
         """Review: a keep line was checked for its anchor and its subcommands only, so
         the MANIFEST keep (prune.pm:233) kept disp.stash, disp.day, disp.evidence.dir and
         root.evidence.handoff, the removal's own line kept disp.stash, and the pending/ keep
-        (watch/prune.pm:72) kept watch.sid.respawn_out; a keep line is another line than the
+        (watch/prune.pm:90) kept watch.sid.respawn_out; a keep line is another line than the
         removal, no removal itself, and names the deepest literal part of the entry's path"""
         rows = "plugin/helper/lib/"
-        r735, r752, r77 = rows + "skills/prune.pm:735", rows + "skills/prune.pm:752", rows + "watch/prune.pm:77"
+        r735, r752, r77 = rows + "skills/prune.pm:735", rows + "skills/prune.pm:752", rows + "watch/prune.pm:97"
         k233 = {"src": rows + "skills/prune.pm:233", "anchor": "if ($f->{rel} eq 'MANIFEST.tsv') { $f->{keep} = 'manifest' }"}
-        k72 = {"src": rows + "watch/prune.pm:72",
+        k72 = {"src": rows + "watch/prune.pm:90",
                "anchor": "$ok = 0 if $ok && grep { m{\\A\\Q$watch\\E/[^/]+/pending/} } @files;"}
 
         def ent(d, i):
@@ -1230,7 +1243,7 @@ class Planted(unittest.TestCase):
                                                     r"placeholder"),
             (r752, "root.evidence.handoff", k233, None, r"keep plugin/helper/lib/skills/prune\.pm:233 does not name "
                                                         r"'evidence'"),
-            (r77, "watch.sid.respawn_out", k72, "watch", r"keep plugin/helper/lib/watch/prune\.pm:72 does not name "
+            (r77, "watch.sid.respawn_out", k72, "watch", r"keep plugin/helper/lib/watch/prune\.pm:90 does not name "
                                                          r"'restart-respawn\.out'"),
             # Review: a line that names the part as a word, not where a path holds it
             (r752, "root.evidence.handoff", {"src": rows + "skills/prune.pm:234", "anchor": "$f->{keep} = 'ledger'"}, None,
@@ -1254,7 +1267,7 @@ class Planted(unittest.TestCase):
                 plant(d, src, eid, keep, remover)
                 self.put(d)
                 self.fails(r"(?m)^REMOVAL " + re.escape(src) + ": except " + re.escape(eid) + ": " + want)
-        # the real keeps pass: MANIFEST.tsv at prune.pm:233, <sid>/pending/ at watch/prune.pm:72
+        # the real keeps pass: MANIFEST.tsv at prune.pm:233, <sid>/pending/ at watch/prune.pm:90
         d = json.loads(read(REPO, CF.CONTRACT))
         self.assertEqual(d["removals"][r735]["except"]["root.evidence.manifest"]["keep"], k233)
         self.assertEqual(d["removals"][r735]["except"]["disp.evidence.manifest"]["keep"], k233)
@@ -1272,7 +1285,7 @@ class Planted(unittest.TestCase):
         `resumeblock.pm:0148` (a removal) skipped both; a src with a leading zero, an empty, `.` or
         `..` part or a `\\` is no <path>:<line>, so each fails as BAD SRC"""
         rows = "plugin/helper/lib/"
-        r735, r77 = rows + "skills/prune.pm:735", rows + "watch/prune.pm:77"
+        r735, r77 = rows + "skills/prune.pm:735", rows + "watch/prune.pm:97"
         cases = [
             (r735, "disp.stash", {"src": rows + "skills/prune.pm:0735", "anchor": "unlink $f->{path}"}),
             (r735, "disp.stash", {"src": rows + "skills/./prune.pm:735", "anchor": "unlink $f->{path}"}),
@@ -1540,7 +1553,7 @@ class Planted(unittest.TestCase):
         self.fails(r"(?m)^KEYS watch\.sid\.dispatch: plugin/helper/lib/dispatch\.pm:27 builds \[.*'\?%planted'.*\]")
         edit(self.d, "plugin/helper/lib/orphans.pm", "done => jsonc::bool($done), after => $after",
              "done => jsonc::bool($done), after => $after, ($x ? (planted => 1) : ())")
-        self.fails(r"(?m)^KEYS watch\.orphans\.fullscan: plugin/helper/lib/orphans\.pm:200 builds optional keys \['planted'\]")
+        self.fails(r"(?m)^KEYS watch\.orphans\.fullscan: plugin/helper/lib/orphans\.pm:204 builds optional keys \['planted'\]")
         edit(self.d, "plugin/helper/lib/lock.pm", "host => identity::host(),", "host => identity::host(), ($x ? (impl => 1) : ()),")
         self.fails(r"(?m)^LOCK RECORD: lock\.pm's owner record is \[.*'\?\(impl\)'.*\]")
 
@@ -1581,7 +1594,7 @@ class Planted(unittest.TestCase):
         ent["watch.sid.reconcile"]["lock"] = None
         ent["watch.sid.dispatch"]["write"] = "atomic"
         self.put(doc)
-        self.fails(r"(?m)^LOCK SITE watch\.sid\.reconcile_lock: plugin/helper/lib/reconcile\.pm:317 waits 900 ms with log True, "
+        self.fails(r"(?m)^LOCK SITE watch\.sid\.reconcile_lock: plugin/helper/lib/reconcile\.pm:318 waits 900 ms with log True, "
                    r"files\.json says 300 ms with log True$",
                    r"(?m)^ENTRY watch\.sid\.boundaries: lock_src plugin/helper/lib/scope\.pm:48 is not one of "
                    r"watch\.sid\.reconcile_lock's lock_sites$",
@@ -1744,7 +1757,7 @@ class WritersRootsAndSeams(unittest.TestCase):
                    r"(?m)^WRITER disp\.day: prune wrote \$DISP/2026-10-01 ")
 
     def test_writer_order_pin_sorted_session_start_listed(self):
-        """pin's lineage file is a sorted hash (session_cmds.pm:196), SessionStart's a listed
+        """pin's lineage file is a sorted hash (session_cmds.pm:200), SessionStart's a listed
         jsonc::obj: each is held to its own order."""
         srt = {"lineage_reason": "handoff-resume", "previous_session_id": "x"}
         lst = {"previous_session_id": "x", "lineage_reason": "fork"}
