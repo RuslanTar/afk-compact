@@ -28,7 +28,7 @@ Under `log_dir` (default `<handoff_root>/.watch/`):
 | File | Holds |
 |---|---|
 | `<session>.jsonl` | Mod events: dispatches, compaction results, nudges, continues, halts, resume deliveries, settings in effect |
-| `<session>.classic.jsonl` | Hook and helper events: shaped or fallback, copy results, verdicts, evidence counts, sweep counts, permission denials (tool name and class only), each Stop's timing |
+| `<session>.classic.jsonl` | Hook and helper events: shaped or fallback, copy results, verdicts, evidence counts, sweep counts, permission denials (tool name and class only), each Stop's timing; for a compaction in Claude Code's own form, the nonce of its record (`rec_nonce`) |
 | `<session>.alerts.jsonl` | Alerts raised for this session, and an `alert_closed` row for each one closed later |
 | `<session>/compactions.jsonl` | One summary row per compaction. On the plugin's own path, the sizes Claude Code reported (tokens before and after, duration) come in a separate `compaction_boundary` row that readers join by the compaction's nonce; the copy's frontmatter keeps what was known when it was saved |
 | `<session>/bg/slot-0.json` … `slot-19.json` | A fixed ring of 20 background-task snapshots (ids, kinds, status, output paths) |

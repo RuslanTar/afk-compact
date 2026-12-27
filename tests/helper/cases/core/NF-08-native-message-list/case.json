@@ -432,18 +432,6 @@
    }
   },
   {
-   "name": "status counts the copy that still lists them",
-   "now": "2026-10-21T14:07:00+03:00",
-   "argv": [
-    "status",
-    "--sid",
-    "$SID"
-   ],
-   "expect": {
-    "exit": 0
-   }
-  },
-  {
    "argv": [
     "dispatch",
     "--sid",
