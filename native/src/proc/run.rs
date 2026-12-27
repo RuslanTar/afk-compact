@@ -63,8 +63,9 @@
 //!   guard: an exit that begins there waits for the registration and stops the child, and none
 //!   starts once an exit has begun (Perl, with no handler set yet, dies by the signal there).
 //! - stdin: Perl writes it, without blocking and with SIGPIPE ignored, while it reads the output
-//!   (one select over both). Here a thread writes it, with SIGPIPE blocked in that thread only,
-//!   while this thread reads; both end at the deadline.
+//!   (one select over both). Here a thread writes it, without blocking too and with SIGPIPE blocked
+//!   in that thread only, while this thread reads; both end at the deadline, and the thread closes
+//!   the pipe then, also when a process outside the group still holds its other end.
 //! - Differences left (to accept or refuse; none is reached by today's callers
 //!   unless said):
 //!   - std reports an exec-time ENOMEM or EAGAIN as it reports a fork failure, so that is -1
@@ -355,7 +356,7 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
 
     // a program whose start took all the time gets nothing to act on (module text)
     let written = match (o.stdin.clone(), child.take_stdin()) {
-        (Some(data), Some(w)) if !late() => Some(sys::write_stdin(w, data)),
+        (Some(data), Some(w)) if !late() => Some(sys::write_stdin(w, data, t0, o.timeout_ms)),
         _ => None,
     };
     let (out, cut) = match child.take_stdout() {
@@ -369,7 +370,7 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         || written.is_some_and(|w| {
             matches!(
                 w.recv_timeout(left()),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                Ok(false) | Err(std::sync::mpsc::RecvTimeoutError::Timeout)
             )
         });
     let ended = if cut {
@@ -981,9 +982,24 @@ mod sys {
     /// where it is blocked and stays pending until the thread ends; macOS sends it to the
     /// process (probed: blocking it in the thread still ended the process with 141), so there
     /// the pipe is marked F_SETNOSIGPIPE first.
-    /// The answer hears from the thread's end: nothing is sent, the channel closes.
-    pub fn write_stdin(mut w: ChildStdin, data: Vec<u8>) -> mpsc::Receiver<()> {
+    /// The pipe's end is made non-blocking, as Perl's: at the deadline the thread closes it and ends.
+    /// The answer: true once all is written or nobody reads it any more, false at the deadline; the
+    /// channel closes with neither when there is no thread.
+    pub fn write_stdin(
+        w: ChildStdin,
+        data: Vec<u8>,
+        t0: Instant,
+        timeout_ms: u64,
+    ) -> mpsc::Receiver<bool> {
         let (done, written) = mpsc::channel();
+        // SAFETY: reads and sets the flags of the pipe's write end, which `w` owns (the child has
+        // the other end, with flags of its own).
+        unsafe {
+            let flags = libc::fcntl(w.as_raw_fd(), libc::F_GETFL);
+            if flags >= 0 {
+                libc::fcntl(w.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK);
+            }
+        }
         #[cfg(target_vendor = "apple")]
         // SAFETY: sets one flag on the pipe's write end, which `w` owns.
         unsafe {
@@ -993,13 +1009,58 @@ mod sys {
             .name("run-stdin".into())
             .spawn(move || {
                 block_sigpipe();
-                let _ = w.write_all(&data);
-                drop(w);
-                drop::<mpsc::Sender<()>>(done);
+                let _ = done.send(feed(w, &data, t0, timeout_ms));
             });
         // No thread (resources): the child gets an empty stdin, as when Perl's write fails.
         drop(spawned);
         written
+    }
+
+    /// `write_stdin`'s loop; the pipe's end is closed when it returns.
+    fn feed(mut w: ChildStdin, mut data: &[u8], t0: Instant, timeout_ms: u64) -> bool {
+        use std::io::ErrorKind::{Interrupted, WouldBlock};
+        while !data.is_empty() {
+            let left = left_ms(t0, timeout_ms);
+            if left <= 0 {
+                return false;
+            }
+            match ready(w.as_raw_fd(), libc::POLLOUT, left) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => return true,
+            }
+            match w.write(data) {
+                Ok(n) => data = &data[n..],
+                Err(e) if matches!(e.kind(), Interrupted | WouldBlock) => {}
+                Err(_) => return true,
+            }
+        }
+        true
+    }
+
+    /// What is left of the time limit, a part of a millisecond counted as one.
+    fn left_ms(t0: Instant, timeout_ms: u64) -> i128 {
+        i128::from(timeout_ms) - t0.elapsed().as_millis() as i128
+    }
+
+    /// poll(2) for `events` on `fd`, for `left` ms at most: whether there is something to do. A signal
+    /// ends the wait early.
+    fn ready(fd: libc::c_int, events: i16, left: i128) -> std::io::Result<bool> {
+        let mut p = libc::pollfd {
+            fd,
+            events,
+            revents: 0,
+        };
+        let wait = left.min(i32::MAX as i128) as libc::c_int;
+        // SAFETY: one pollfd on the stack, for an fd the caller has open.
+        let n = unsafe { libc::poll(&mut p, 1, wait) };
+        if n >= 0 {
+            return Ok(n > 0);
+        }
+        match std::io::Error::last_os_error() {
+            e if e.kind() == std::io::ErrorKind::Interrupted => Ok(false),
+            e => Err(e),
+        }
     }
 
     fn block_sigpipe() {
@@ -1024,26 +1085,14 @@ mod sys {
         let mut out = Vec::new();
         let mut buf = vec![0u8; super::READ_CHUNK];
         loop {
-            let left = timeout_ms as i128 - t0.elapsed().as_millis() as i128;
+            let left = left_ms(t0, timeout_ms);
             if left <= 0 {
                 return (out, true);
             }
-            let mut p = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            let wait = left.min(i32::MAX as i128) as libc::c_int;
-            // SAFETY: one pollfd on the stack for an fd this function owns.
-            let n = unsafe { libc::poll(&mut p, 1, wait) };
-            if n < 0 {
-                if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return (out, false);
-            }
-            if n == 0 {
-                continue;
+            match ready(fd, libc::POLLIN, left) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => return (out, false),
             }
             match r.read(&mut buf) {
                 Ok(0) => return (out, false),
@@ -1812,15 +1861,21 @@ mod sys {
     }
 
     /// Writes all of `data` to the child's stdin (std's pipe or the own start's) on a thread of
-    /// its own. The answer hears from the thread's end: nothing is sent, the channel closes.
-    pub fn write_stdin(mut w: Stdin, data: Vec<u8>) -> mpsc::Receiver<()> {
+    /// its own, which blocks in the write (module text). The answer: true once all is written or
+    /// nobody reads it any more; the channel closes without it when there is no thread.
+    pub fn write_stdin(
+        mut w: Stdin,
+        data: Vec<u8>,
+        _t0: Instant,
+        _timeout_ms: u64,
+    ) -> mpsc::Receiver<bool> {
         let (done, written) = mpsc::channel();
         let _ = std::thread::Builder::new()
             .name("run-stdin".into())
             .spawn(move || {
                 let _ = w.write_all(&data);
                 drop(w);
-                drop::<mpsc::Sender<()>>(done);
+                let _ = done.send(true);
             });
         written
     }

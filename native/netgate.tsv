@@ -150,10 +150,14 @@ libc	src/proc/run.rs	sigaddset	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	pthread_sigmask	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	SIG_BLOCK	SIGPIPE blocked in the stdin writer thread
 libc	src/proc/run.rs	SIGPIPE	SIGPIPE blocked in the stdin writer thread
-libc	src/proc/run.rs	fcntl	macOS: no SIGPIPE on the child's stdin pipe (F_SETNOSIGPIPE)
+libc	src/proc/run.rs	fcntl	the child's stdin pipe: its write end non-blocking; macOS: no SIGPIPE on it (F_SETNOSIGPIPE)
+libc	src/proc/run.rs	F_GETFL	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
+libc	src/proc/run.rs	F_SETFL	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
+libc	src/proc/run.rs	O_NONBLOCK	the write end of the child's stdin pipe non-blocking (util::run's fcntl)
 libc	src/proc/run.rs	F_SETNOSIGPIPE	macOS: no SIGPIPE on the child's stdin pipe
-libc	src/proc/run.rs	pollfd	util::run's select on the child's stdout, as poll
-libc	src/proc/run.rs	poll	util::run's select on the child's stdout, as poll
+libc	src/proc/run.rs	pollfd	util::run's select on the child's stdout and stdin, as poll
+libc	src/proc/run.rs	poll	util::run's select on the child's stdout and stdin, as poll
+libc	src/proc/run.rs	POLLOUT	util::run's select on the child's stdin, as poll
 libc	src/proc/run.rs	POLLIN	util::run's select on the child's stdout, as poll
 libc	src/proc/run.rs	c_int	poll's timeout; getgroups' count
 libc	src/proc/run.rs	geteuid	Perl's -x rule (cando with the effective ids) for which and the cwd check
