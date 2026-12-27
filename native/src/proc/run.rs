@@ -852,6 +852,13 @@ mod sys {
     /// The child's own group: its pgid is its pid (`process_group(0)`).
     pub struct Group(i32);
 
+    #[cfg(test)]
+    thread_local! {
+        /// How many times this thread has called `Group::kill`: a KILL to a group that is gone
+        /// leaves no other trace.
+        pub static KILLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
     impl Group {
         /// Always Some on unix (the child already runs in its group).
         pub fn start(child: &super::Kid) -> Option<Group> {
@@ -875,6 +882,8 @@ mod sys {
 
         /// KILL to the group, then to the child unless it has `ended` (its pid may be another's).
         pub fn kill(&self, _child: &mut super::Kid, ended: bool) {
+            #[cfg(test)]
+            KILLS.set(KILLS.get() + 1);
             if self.0 > 1 {
                 // SAFETY: sends signals; a group or process that is gone gives ESRCH, ignored.
                 unsafe {
@@ -2892,7 +2901,7 @@ mod tests {
                 let mut child = Mine(Kid::Std(c.spawn().unwrap()));
                 let group = sys::Group::start(&child.0).unwrap();
                 wait_for(&d.join("ready"));
-                let sleeps = std::cell::Cell::new(0);
+                let (sleeps, kills) = (std::cell::Cell::new(0), sys::KILLS.get());
                 stop(
                     &group,
                     &mut child.0,
@@ -2907,6 +2916,7 @@ mod tests {
                     },
                 );
                 assert_eq!(sleeps.get(), 15, "KILL at the end of the time");
+                assert_eq!(sys::KILLS.get(), kills + 1);
             } else {
                 let o = Command::new("perl")
                     .arg("-I")
@@ -2950,7 +2960,9 @@ mod tests {
             assert!(looks.get() < 3000, "the ended group is still waited for");
             std::thread::sleep(Duration::from_millis(10));
         };
+        let kills = sys::KILLS.get();
         stop(&group, &mut child, || Duration::ZERO, nap);
+        assert_eq!(sys::KILLS.get(), kills, "a KILL after the group's end");
         assert!(!group.any_left());
         assert_eq!(child.ended(), Some(143));
     }
