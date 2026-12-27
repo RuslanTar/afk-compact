@@ -515,6 +515,8 @@ fn qp(p: &Path) -> String {
 struct Call {
     side: Side,
     child: Child,
+    /// Writes the lines; it ends with them, or with the child.
+    feeder: std::thread::JoinHandle<()>,
 }
 
 struct Done {
@@ -561,10 +563,17 @@ fn start_by(by: &[&str], side: Side, ins: &[String], env: &[(&str, &str)]) -> Ca
     for (k, i) in ins.iter().enumerate() {
         text.push_str(&format!("{{\"id\":{},\"in\":{i}}}\n", k + 1));
     }
+    // beside the reading in `finish`: the child answers while it reads, so with both pipes full
+    // each side would wait for the other
     let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(text.as_bytes()).unwrap();
-    drop(stdin);
-    Call { side, child }
+    let feeder = std::thread::spawn(move || {
+        let _ = stdin.write_all(text.as_bytes());
+    });
+    Call {
+        side,
+        child,
+        feeder,
+    }
 }
 
 fn start(side: Side, ins: &[String]) -> Call {
@@ -573,6 +582,7 @@ fn start(side: Side, ins: &[String]) -> Call {
 
 fn finish(c: Call) -> Done {
     let out = c.child.wait_with_output().unwrap();
+    c.feeder.join().unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     let mut answers = Vec::new();
@@ -601,6 +611,7 @@ fn one(side: Side, i: String) -> Result<J, String> {
 fn kill(mut c: Call) {
     let _ = c.child.kill();
     let _ = c.child.wait();
+    let _ = c.feeder.join();
 }
 
 fn now_ms() -> i64 {

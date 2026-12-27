@@ -4394,21 +4394,9 @@ while (my $l = <STDIN>) {
                 hex(c.3)
             ));
         }
-        let mut child = std::process::Command::new("perl")
-            .args(["-e", script])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        use std::io::Write;
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(feed.as_bytes())
-            .unwrap();
-        let out = child.wait_with_output().unwrap();
-        let answers = String::from_utf8(out.stdout).unwrap();
+        // written beside the reading: perl answers while it reads
+        let out = perl_run(script, &[], feed.into_bytes()).expect("perl");
+        let answers = String::from_utf8(out).unwrap();
         let lines: Vec<&str> = answers.lines().collect();
         assert_eq!(lines.len(), cases.len());
         let mut bad = Vec::new();
