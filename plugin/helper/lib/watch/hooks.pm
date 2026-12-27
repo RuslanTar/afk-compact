@@ -66,7 +66,9 @@ sub _ci_nonce {
     return _nonce_ok($last) ? $last : undef;
 }
 
-# `precompact {trigger, ci_bytes, ci_has_nonce, ci_nonce, ci_foreign_header, keyset_hash}`.
+# `precompact {trigger, ci_bytes, ci_has_nonce, ci_nonce, ci_foreign_header, keyset_hash}`, and
+# `rec_nonce` when core named the dispatch record itself: a compaction that keeps Claude Code's own
+# form has no marker in its instructions to join by.
 sub pre_compact {
     my ($ctx) = @_;
     my $p = $ctx->{payload};
@@ -78,6 +80,7 @@ sub pre_compact {
         ci_has_nonce      => watch::ctx::B(defined $nonce),
         ci_nonce          => $nonce,
         ci_foreign_header => watch::ctx::B(foreign_header($ci, $ctx->{spec})),
+        (_nonce_ok($ctx->{rec_nonce}) ? (rec_nonce => $ctx->{rec_nonce}) : ()),
         keyset_hash       => _keyset_hash($ctx, $p),
     });
 }
@@ -243,7 +246,11 @@ sub post_compact {
     $det ||= {};
     my $body = defined $det->{normalized} ? $det->{normalized} : $text;
     my $nonce = _nonce_ok($det->{nonce}) ? $det->{nonce} : undef;
-    my $disp = ref $ctx->{dispatch} eq 'HASH' ? $ctx->{dispatch} : dispatch_record($ctx, $nonce);
+    # A summary in Claude Code's own form (the scan's `native`): its record's nonce comes from core, and
+    # nothing of the plugin's form is read in it (headings, ledger, check marks, a new shape).
+    my $native = $det->{native} ? 1 : 0;
+    my $rec_nonce = ref $ctx->{detect} eq 'HASH' && _nonce_ok($ctx->{detect}{rec_nonce}) ? $ctx->{detect}{rec_nonce} : undef;
+    my $disp = ref $ctx->{dispatch} eq 'HASH' ? $ctx->{dispatch} : dispatch_record($ctx, $rec_nonce // $nonce);
     my $scope = $det->{scope};
     my $is_main;
     if ($disp && defined $disp->{agent_id}) { $is_main = 0 }
@@ -259,12 +266,12 @@ sub post_compact {
         @stamps = watch::shape::measured_stamps($cp->{measured_block}, $ctx->{spec}) if ref $cp eq 'HASH';
     }
     my $rows = _copy_rows($ctx);
-    my ($prev, $src) = previous_summary($ctx, $is_main, $nonce, $body, $rows);
+    my ($prev, $src) = $native ? (undef, 'none') : previous_summary($ctx, $is_main, $nonce, $body, $rows);
     my $m = watch::shape::metrics(body => $body, spec => $ctx->{spec}, is_main => $is_main,
                                   measured => $measured, measured_stamps => \@stamps, prev => $prev, prev_src => $src);
     my $verdict = $det->{verdict};
     my ($fp, $fp_new);
-    if (!defined $nonce && (!defined $verdict || $verdict eq 'unshaped')) {
+    if (!$native && !defined $nonce && (!defined $verdict || $verdict eq 'unshaped')) {
         $fp = watch::shape::arm_fp($body, $ctx);
         $fp_new = $fp ? watch::io::excl_create($ctx->{watch} . "/fingerprints/$fp.seen", '') : 0;
     }
@@ -279,6 +286,7 @@ sub post_compact {
     watch::ctx::log_row($ctx, 'postcompact', {
         trigger                 => _enum($p->{trigger}, qw(manual auto)),
         nonce_found             => $nonce,
+        (defined $rec_nonce ? (rec_nonce => $rec_nonce) : ()),
         scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
         verdict                 => $verdict,
         marker_line             => $det->{marker_line},
@@ -286,10 +294,10 @@ sub post_compact {
         summary_chars           => $m->{summary_chars},
         size_band               => $m->{size_band},
         form                    => ($is_main ? 'main' : 'sub'),
-        main_headings           => _main_headings($body, $ctx->{spec}),
+        main_headings           => ($native ? 0 : _main_headings($body, $ctx->{spec})),
         section_chars           => $m->{section_chars},
         elements                => $m->{elements},
-        fabricated_check_tokens => $m->{fabricated_check_tokens},
+        fabricated_check_tokens => ($native ? 0 : $m->{fabricated_check_tokens}),
         measured                => watch::ctx::B($measured),
         measured_stamp          => $stamps[0],
         ledger                  => $m->{ledger},

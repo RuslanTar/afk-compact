@@ -1,0 +1,416 @@
+{
+ "id": "NF-02",
+ "tz": "Etc/GMT-3",
+ "note": "PreCompact and summary_form: with the mod's record of this compaction tagged native it prints nothing whatever this helper's setting says (also with a typed note, for a precomputed summary and for a subagent); with no such record its own setting decides: native prints nothing and leaves a classic record tagged native, handoff prints the form as ever. A record over 120 s old is another compaction's; rulings_pages on keeps the form.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "default, no record: the form",
+   "now": "2026-10-21T14:00:10+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "aaaa0001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "the mod's native record",
+   "now": "2026-10-21T14:01:00+03:00",
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "name": "its PreCompact, setting handoff: 0 bytes",
+   "now": "2026-10-21T14:01:02+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_shaped",
+      "count": 1,
+      "fields": {
+       "nonce": "aaaa0001"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact",
+      "count": 1,
+      "fields": {
+       "rec_nonce": "aaaa0001"
+      }
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_fallback",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "130 s later the record is another compaction's: the form",
+   "now": "2026-10-21T14:03:10+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "aaaa0002",
+    "--actor",
+    "main",
+    "--trigger",
+    "precompute",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a native record for a precomputed summary",
+   "now": "2026-10-21T14:04:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its PreCompact: 0 bytes",
+   "now": "2026-10-21T14:04:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "aaaa0003",
+    "--actor",
+    "a5c0ffee0a1b2c3d4",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "none",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a subagent's native record",
+   "now": "2026-10-21T14:05:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "aaaa0004",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "midturn",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "then a main record of the plugin's form",
+   "now": "2026-10-21T14:05:01+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "the subagent's PreCompact: 0 bytes",
+   "now": "2026-10-21T14:05:02+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a5c0ffee0a1b2c3d4"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "the main one's: the form",
+   "now": "2026-10-21T14:05:03+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   }
+  },
+  {
+   "name": "setting native, no record: 0 bytes, a classic record",
+   "now": "2026-10-21T14:09:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "manual",
+    "custom_instructions": "keep the SQL"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "precompact_fallback",
+      "count": 4
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "dispatch",
+      "fields": {
+       "channel": "classic",
+       "tags": [
+        "native"
+       ],
+       "instructions_bytes": 0
+      }
+     }
+    ]
+   },
+   "options": {
+    "summary_form": "native"
+   }
+  },
+  {
+   "name": "and with a subagent's payload: its agent on the record",
+   "now": "2026-10-21T14:09:30+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null,
+    "agent_id": "a5c0ffee0a1b2c3d4"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "dispatch",
+      "fields": {
+       "channel": "classic",
+       "tags": [
+        "native"
+       ],
+       "agent_id": "a5c0ffee0a1b2c3d4"
+      }
+     }
+    ]
+   },
+   "options": {
+    "summary_form": "native"
+   }
+  },
+  {
+   "name": "rulings_pages on: the form",
+   "now": "2026-10-21T14:12:00+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "plugin asks for this form"
+    ]
+   },
+   "options": {
+    "summary_form": "native",
+    "rulings_pages": true
+   }
+  }
+ ]
+}

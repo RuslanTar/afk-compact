@@ -122,8 +122,9 @@ sub own_boundary {
     return $b;
 }
 
+# run(payload, sub { the actor the payload names, as dispatch::of_actor reads it })
 sub run {
-    my ($p) = @_;
+    my ($p, $actor_of) = @_;
     my $sid = rc::sid();
     my $sid_dir = rc::sid_dir() // return;
     my $watch = rc::watch();
@@ -141,10 +142,25 @@ sub run {
     my ($resolved, $copy_rels) = _resolved($sid_dir, $classic_path);
     my $closed = _mod_closed();
 
+    # A compaction that kept Claude Code's own form (dispatch tag native) is known by its record, never
+    # by a marker its summary may repeat from an earlier one: the actor's open record, else the
+    # session's newest record or, with no record of this compaction at all, this helper's setting.
+    my $nset = settings::native_form(rc::settings());
+    my $nrec;
+    if ($nset || grep { dispatch::is_native($_) } @all) {
+        $nrec = dispatch::open_native(\@all, ($actor_of ? $actor_of->() : undef), done => $resolved, closed => $closed);
+        my $near = grep { !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} } && $_->{_epoch} >= $now - $LATE_WINDOW_S } @all;
+        if ($nrec || dispatch::is_native($all[-1]) || ($nset && !$near && !($rec && !$resolved->{ $rec->{nonce} }))) {
+            $s = detect::scan_native($text);
+            $s->{sha256} = sha::hex256($s->{normalized});
+            ($mn, $rec) = (undef, $nrec);
+        }
+    }
+
     # A stale marker counts as no marker for the name, the dispatch and the proof (F2-2).
     my $stale = stale_marker(nonce => $mn, sha => $s->{sha256}, sid => $sid, sid_dir => $sid_dir, cwd => $cwd,
                              dispatch => $rec, resolved => $resolved, copy_rels => $copy_rels);
-    my $emn = $stale ? undef : $mn;
+    my $emn = $stale ? undef : $nrec ? $nrec->{nonce} : $mn;
     my $erec = $stale ? undef : $rec;
     my $id6 = copies::id6($emn, $s->{sha256});
 
@@ -157,9 +173,10 @@ sub run {
     # 2. dispatch lookup; time join only for seat/channel/trigger, never as scope proof
     my ($tjoin) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                          && $_->{_epoch} >= $now - 120 && $_->{_epoch} <= $now + 5 } reverse @all;
+    $tjoin = undef if $s->{native};
     my $drec = $erec // $tjoin;
     rc::note_dispatch($drec) if $drec;
-    my $join = $erec ? 'nonce' : $tjoin ? 'time' : undef;
+    my $join = $nrec ? 'record' : $erec ? 'nonce' : $tjoin ? 'time' : undef;
 
     # Scope from the proofs a hook can use: P1 (the dispatch record) and P2 (s=sub). P3
     # (boundary rows) waits for the next Stop: the row is not written yet (S-21).
@@ -174,8 +191,12 @@ sub run {
     # dispatch <= $LATE_WINDOW_S old that can still get its after-step. The newest open dispatch
     # decides: a newer classic one (a PreCompact fallback) means this compaction is the
     # classic one; a dispatch the mod logged as rejected or skipped gets no after-step.
+    # A native summary goes to the after-step of its open mod record, whatever that one's age (none
+    # comes for a precomputed one: it is saved here).
     my $deferred;
-    if (!defined $emn) {
+    if ($s->{native}) {
+        $deferred = $nrec if $nrec && dispatch::is_mod($nrec) && ($nrec->{trigger} // '') ne 'precompute';
+    } elsif (!defined $emn) {
         my ($open) = grep { ($_->{trigger} // '') ne 'precompute' && !$resolved->{ $_->{nonce} } && !$closed->{ $_->{nonce} }
                             && $_->{_epoch} >= $now - $LATE_WINDOW_S } reverse @all;
         $deferred = $open if $open && dispatch::is_mod($open);
@@ -189,7 +210,7 @@ sub run {
             transcript => $tp, tokens => $tokens, precomputed => jsonc::bool($precomputed),
             ts => util::iso_ms($now), dispatch => ($drec ? $drec->{nonce} : undef), deferred => ($deferred ? $deferred->{nonce} : undef),
             scope_deferred => jsonc::bool($scope_deferred), stale => jsonc::bool($stale), marker => $mn,
-            join => $join)) . "\n", 0600);
+            join => $join, ($s->{native} ? (native => jsonc::true()) : ()))) . "\n", 0600);
     };
     my %vc = (precomputed => $precomputed, scope => $scope);
     if (defined $mn) {
@@ -254,7 +275,7 @@ sub run {
         channel => $channel, seat_state => $seat,
         verdict => $verdict, verdict_source => 'postcompact', marker_line => $s->{marker_line},
         sentinel_from_end => $s->{sentinel_from_end}, sentinel_place => $s->{sentinel_place},
-        fabricated_check_tokens => ($measured ? 0 : detect::fabricated_check_tokens($s->{normalized})),
+        fabricated_check_tokens => ($measured || $s->{native} ? 0 : detect::fabricated_check_tokens($s->{normalized})),
         instructions_bytes => ($drec ? $drec->{instructions_bytes} : undef), summary_chars => $s->{chars},
         shape_class => detect::shape_class($s), pre_tokens => ($boundary ? $boundary->{pre} : undef),
         post_tokens => ($boundary ? $boundary->{post} : undef), duration_ms => ($boundary ? $boundary->{duration_ms} : undef),
@@ -282,7 +303,7 @@ sub run {
         }
     }
     return { scan => $s, verdict => $verdict, scope => $scope, seat_state => $seat, id6 => $id6, channel => $channel,
-             scope_deferred => $scope_deferred };
+             scope_deferred => $scope_deferred, ($nrec ? (rec_nonce => $nrec->{nonce}) : ()) };
 }
 
 1;

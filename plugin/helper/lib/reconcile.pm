@@ -392,6 +392,14 @@ sub _run {
     my %disp = map { ($_->{nonce} => $_) } @disp;
     my $root_ok = rc::root_ok('handoff_root');
 
+    # A stash of a summary in Claude Code's own form: by its PostCompact meta, or its dispatch record.
+    my $native_of = sub {
+        my ($f) = @_;
+        return dispatch::is_native($disp{$1}) if $f =~ /\A([0-9a-f]{8})\.mod\.md\z/;
+        (my $side = $f) =~ s/\.md\z/.json/;
+        my $j = eval { jsonc::decode(util::read_file("$sid_dir/pending/$side") // '') };
+        return ref $j eq 'HASH' && $j->{native} ? 1 : 0;
+    };
     # A stash whose summary a copy already holds (same normalized body) is dropped (F2-7).
     # A copy row that said mismatch (rel '') leaves the stash to be settled once.
     my $drop_if_held = sub {
@@ -401,9 +409,22 @@ sub _run {
             my ($stem) = $f =~ /\A(.+)\.(?:post|mod)\.md\z/ or return;
             my $mrel = $st->{mism}{$stem} // $st->{mism}{ substr($stem, 0, 6) } // $st->{mism}{"n:$stem"};
             return unless defined $mrel;
-            my $s = detect::scan($text);
+            my $s = $native_of->($f) ? detect::scan_native($text) : detect::scan($text);
             _settle($n, "$sid_dir/pending/$f", { result => 'mismatch', path => rc::root() . "/$mrel", rel => $mrel,
                                                  verdict => detect::verdict($s) }, $s);
+            return;
+        }
+        # A native summary: this copy, or another of the session (two compactions that overlapped may
+        # have taken each other's record), holds it less the lines Claude Code adds; else it is settled
+        # as a mismatch, so no raw list of the user's messages stays behind.
+        if ($native_of->($f)) {
+            my $s = detect::scan_native($text);
+            my %seen;
+            my ($hold) = grep { !$seen{$_}++ && $_ ne '' && copies::native_held(rc::root() . "/$_", $s) } $rel, sort values %$copied;
+            my $h = $hold // $rel;
+            my %save = (rel => $h, path => rc::root() . "/$h", native => 1);
+            if (defined $hold) { copies::drop_stash("$sid_dir/pending/$f", 'exists', \%save) }
+            else { _settle($n, "$sid_dir/pending/$f", { %save, result => 'mismatch', verdict => detect::verdict($s) }, $s) }
             return;
         }
         my ($csha) = copies::copy_sha(rc::root() . "/$rel");
@@ -484,7 +505,7 @@ sub _run {
                 next;
             }
         }
-        my $s = detect::scan($text);
+        my $s = $native_of->($f) ? detect::scan_native($text) : detect::scan($text);
         my $mn = $nonce // $m{nonce} // ($m{stale} ? undef : $s->{nonce});
         # P1: the record of the nonce in the mod stash name or the summary marker
         my $p1 = defined $mn ? $disp{$mn} : undef;
@@ -789,7 +810,7 @@ sub _save_deferred {
     my ($it, $text, $scope, $agent, $proof, $args, $left, $copied, $f, $n) = @_;
     my $sid = rc::sid();
     my $sid_dir = rc::sid_dir();
-    my $s = detect::scan($text);
+    my $s = $it->{native} ? detect::scan_native($text) : detect::scan($text);
     my $mn = $it->{stale} ? undef : $it->{nonce};
     my $drec = defined $it->{dispatch} ? dispatch::read(rc::watch(), $sid, $it->{dispatch}) : undef;
     my $rec = defined $s->{nonce} ? dispatch::read(rc::watch(), $sid, $s->{nonce}) : undef;
@@ -836,7 +857,7 @@ sub _save_deferred {
         channel => $channel, seat_state => $seat,
         verdict => $verdict, verdict_source => 'postcompact', marker_line => $s->{marker_line},
         sentinel_from_end => $s->{sentinel_from_end}, sentinel_place => $s->{sentinel_place},
-        fabricated_check_tokens => ($measured ? 0 : detect::fabricated_check_tokens($s->{normalized})),
+        fabricated_check_tokens => ($measured || $s->{native} ? 0 : detect::fabricated_check_tokens($s->{normalized})),
         instructions_bytes => ($drec ? $drec->{instructions_bytes} : undef), summary_chars => $s->{chars},
         shape_class => detect::shape_class($s), pre_tokens => ($mb ? $mb->{pre} : undef),
         post_tokens => ($mb ? $mb->{post} : undef), duration_ms => ($mb ? $mb->{ms} : undef),

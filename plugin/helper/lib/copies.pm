@@ -15,6 +15,9 @@ package copies;
 # `ledger_carried` names them with the summary's own sha256, which copy_sha returns, so a second
 # save of the same summary still matches; a late save from a stash carries nothing (a newer copy may exist by then). The
 # `copy` row gains `ledger {carried, changed, reused}` (counts).
+# A summary in Claude Code's own form (summary_form native, the scan's `native`): its section that
+# lists all the user's messages is left out of the copy (native_text), no ledger line is carried into
+# it and no Status is read in it; frontmatter `user_messages` says so with the whole text's sha256.
 use strict;
 use warnings;
 use utf8;
@@ -54,9 +57,56 @@ sub copy_sha {
     if (defined $fm->{redacted} && $fm->{redacted} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
     # 0.1.5: a copy with carried ledger lines records the summary's own sha256 too
     if (defined $fm->{ledger_carried} && !ref $fm->{ledger_carried} && $fm->{ledger_carried} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
+    if (defined $fm->{user_messages} && !ref $fm->{user_messages} && $fm->{user_messages} =~ /sha256 ([0-9a-f]{64})/) { return ($1, $fm) }
     # The copy holds the normalized body (final \n); an empty body is written as one \n.
     $body = '' if $body eq "\n";
     return (sha::hex256($body), $fm);
+}
+
+# The section headings of Claude Code's own summary: the list of all user messages, and the ones its
+# prompt asks for after it, in that order.
+our $MESSAGES_HEAD = 'All user messages';
+our @AFTER_MESSAGES = ('Pending Tasks', 'Current Work', 'Optional Next Step');
+my $HEAD_LEAD = qr/[ \t]{0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:[0-9]+[.)][ \t]+)?(?:\*\*|__)?/;
+
+# native_text(normalized body) -> (the text a file may hold, 1 when the message list was left out).
+# The plugin never stores every message of the user, so the section that lists them goes: from its
+# heading to the last heading, written the same way, of the first section that follows it (a message
+# may itself quote a summary with these headings), or to the end when there is none. No such heading
+# (another Claude Code version): the text as it is.
+sub native_text {
+    my ($norm) = @_;
+    my @l = split /\n/, $norm, -1;
+    my ($from, $style);
+    for my $i (0 .. $#l) {
+        next unless $l[$i] =~ /\A($HEAD_LEAD)\Q$MESSAGES_HEAD\E\b/i;
+        ($from, $style) = ($i, $1);
+        last;
+    }
+    return ($norm, 0) unless defined $from;
+    $style = join '[0-9]+', map { quotemeta } split /[0-9]+/, $style, -1;
+    my $to;
+    for my $h (@AFTER_MESSAGES) {
+        ($to) = grep { $l[$_] =~ /\A$style\Q$h\E[ \t]*(?::|\*\*|__|\z)/i } reverse $from + 1 .. $#l;
+        last if defined $to;
+    }
+    my $out = join "\n", @l[0 .. $from - 1], (defined $to ? @l[$to .. $#l] : ());
+    $out =~ s/\n*\z//;
+    return ($out eq '' ? '' : "$out\n", 1);
+}
+
+# native_held(copy, scan) -> 1 when that copy holds this native summary: its file text and what a
+# copy of this one would be are the same, or one is the start of the other. Claude Code adds lines
+# after a summary it installs, which the text a PostCompact hook gets does not have.
+sub native_held {
+    my ($path, $s) = @_;
+    my (undef, $have) = frontmatter::read(util::read_file($path) // return 0);
+    my ($want) = native_text($s->{normalized});
+    ($want) = secrets::redact($want, ['HARD']) if secrets::has_hard(secrets::scan($want));
+    ($have, $want) = map { my $x = util::to_bytes($_ // ''); $x =~ s/\s*\z//; $x } ($have, $want);
+    return 0 if $have eq '' || $want eq '';
+    ($have, $want) = ($want, $have) if length $have > length $want;
+    return $want eq $have || index($want, "$have\n") == 0 ? 1 : 0;
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session
@@ -76,13 +126,14 @@ sub own_stash {
 # raw stash goes, so a HARD secret redacted in the copy does not stay beside it. Only our
 # stash files; an unsaved stash (refused, mismatch, deferred) stays for reconcile. The
 # content-free .post.json meta stays. Text after `</summary>` is in no copy: a stash that has some is
-# kept redacted first (_keep, why after-close), and stays when that fails.
+# kept redacted first (_keep, why after-close), and stays when that fails; not so for a native
+# summary (save's `native`), whose stash lists all the user's messages.
 sub drop_stash {
     my ($path, $result, $save) = @_;
     return 0 unless defined $result && $result =~ /\A(?:saved|unattributed|late|exists)\z/;
     return 0 unless own_stash($path);
     my $text = util::read_file($path);
-    return _keep($path, $text, 'after-close', $save) ? 1 : 0 if defined $text && _left_out($text);
+    return _keep($path, $text, 'after-close', $save) ? 1 : 0 if defined $text && !(ref $save eq 'HASH' && $save->{native}) && _left_out($text);
     return unlink($path) ? 1 : 0;
 }
 
@@ -150,7 +201,7 @@ sub _keep {
     my ($id6, $nonce, $stem, $kind) = _stash_ids($path, $save) or return undef;
     my $raw_sha = sha::hex256(($s || detect::scan($text))->{normalized});
     my ($csha) = defined $save->{path} ? copy_sha($save->{path}) : (undef);
-    my $chars = $text;
+    my $chars = $s && $s->{native} ? (native_text($s->{normalized}))[0] : $text;
     utf8::decode($chars) unless utf8::is_utf8($chars);
     my ($kept, $rh) = secrets::redact($chars, ['HARD']);
     my $n = 0;
@@ -623,7 +674,8 @@ sub save {
     my $verdict = $a{verdict} // detect::verdict($s, %vc);
     my $vline = detect::verdict_line($s, $verdict);
     my $id6 = id6($nonce, $s->{sha256});
-    my %ret = (verdict => $verdict, id6 => $id6, sha256 => $s->{sha256}, line1 => $vline, nonce => $nonce);
+    my %ret = (verdict => $verdict, id6 => $id6, sha256 => $s->{sha256}, line1 => $vline, nonce => $nonce,
+               ($s->{native} ? (native => 1) : ()));
 
     my $refuse = sub {
         my ($why) = @_;
@@ -642,6 +694,11 @@ sub save {
 
     # Secret scan of the summary before writing: a HARD hit -> redacted copy.
     my $body = $s->{normalized};
+    my $messages;
+    if ($s->{native}) {
+        ($body, my $cut) = native_text($body);
+        $messages = $cut ? "left out; sha256 $s->{sha256}" : 'section not found';
+    }
     my $redacted;
     my $hits = secrets::scan($body);
     if (secrets::has_hard($hits)) {
@@ -670,7 +727,7 @@ sub save {
                 # Same id6 from another session or another nonce (6 hex of 8 can repeat)
                 # is a true collision, never "already saved": suffix -2, -3, ...
                 my $same = ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq ($nonce // '');
-                if ($same && defined $esha && $esha eq $s->{sha256}) {
+                if ($same && defined $esha && ($esha eq $s->{sha256} || ($s->{native} && native_held($existing, $s)))) {
                     return { kind => 'exists', path => $existing, match => 1, fm => $efm, sha => $esha };
                 }
                 if (!$same || $cur =~ /^h/) { $cur = $id6 . '-' . ($try + 1); next }
@@ -678,7 +735,7 @@ sub save {
             }
             my $seq = $scope eq 'unknown' ? undef : _seq($dir, $sid8, $actor_tag);
             # a late save (reconcile, from a stash) may come after a newer copy: no carry then
-            my $lg = $a{late} || $scope ne 'main' ? undef
+            my $lg = $a{late} || $scope ne 'main' || $s->{native} ? undef
                    : _ledger($scope, $verdict, ledger_base($sid, $bk->{path}, $nonce, $s->{sha256}), $nonce, $s->{sha256}, $body);
             $body = $lg->{text} if $lg && defined $lg->{text};
             $ret{ledger} = $lg->{counts} if $lg && $lg->{counts};
@@ -705,7 +762,7 @@ sub save {
                 worktree            => $where->{toplevel},
                 branch              => $where->{branch},
                 git_commit          => $where->{head},
-                status              => copy_status($body),
+                status              => ($s->{native} ? 'in-progress' : copy_status($body)),
                 queue_lane          => $a{queue_lane},
                 previous_handoff    => (defined $prev ? util::abbrev($prev) : undef),
                 trigger             => $a{trigger} // ($rec ? $rec->{trigger} : undef),
@@ -717,6 +774,7 @@ sub save {
                 seat_state          => $a{seat_state},
                 evidence            => $a{evidence},
                 redacted            => $redacted,
+                (defined $messages ? (user_messages => $messages) : ()),
                 ledger_carried      => ($lg && $lg->{note}),
                 finished_by         => rc::finished_by(),
             ]);

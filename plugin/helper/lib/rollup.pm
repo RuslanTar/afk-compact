@@ -25,7 +25,8 @@ sub write {
 # resume_state(sid_dir, nonce, scope, channel) -> the rollup `resume` value.
 # The claim file <watch>/<sid>/resume-claimed/<nonce> decides first,
 # whatever the actor: present -> `delivered:<channel>` (on the classic path SessionStart
-# claims before PostCompact), or the claim's own `dropped:session-end`. No claim: a subagent
+# claims before PostCompact), `none-empty` for channel none (a facts block with nothing to say, not
+# sent), or the claim's own `dropped:session-end`. No claim: a subagent
 # on the classic path -> `undelivered` (its block would have come through SessionStart); a
 # subagent on the mod path -> `none-subagent` (no block is built); main -> `pending` (the
 # mod's logOutcome row settles it); scope unknown -> undef.
@@ -34,7 +35,7 @@ sub resume_state {
     my $claim = (defined $sid_dir && defined $nonce) ? util::read_file("$sid_dir/resume-claimed/$nonce") : undef;
     if (defined $claim && $claim =~ /^(\S+)/) {
         my $c = $1;
-        return $c eq 'dropped:session-end' ? $c : "delivered:$c";
+        return $c eq 'dropped:session-end' ? $c : $c eq 'none' ? 'none-empty' : "delivered:$c";
     }
     $scope //= 'unknown';
     return (($channel // '') eq 'classic' ? 'undelivered' : 'none-subagent') if $scope eq 'sub';

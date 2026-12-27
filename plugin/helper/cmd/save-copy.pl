@@ -4,6 +4,8 @@
 # `Saved copy: <path>` · `EXISTS: <path> sha-match` · `EXISTS: <path> sha-differs` ·
 # `EXISTS: <path> sha-differs-trailer` (the text is the copy plus lines after the copy's own
 # end: the copy is complete) · `REFUSED: <reason>` (exit 3).
+# --from -: the text the PostCompact hook left for this nonce's after-step (a native summary the mod
+# did not find among the messages); `REFUSED: no-stash` when it left none.
 use strict;
 use warnings;
 use utf8;
@@ -25,13 +27,20 @@ sub run {
         die "usage: --tokens B,A\n" unless $opt->{tokens} =~ /^(\d*),(\d*)$/;
         $tokens = [length $1 ? 0 + $1 : undef, length $2 ? 0 + $2 : undef];
     }
+    if ($opt->{from} eq '-') {
+        my $sd = rc::sid_dir();
+        my $f = defined $sd && defined $nonce ? "$sd/pending/" . substr($nonce, 0, 6) . '.post' : undef;
+        my $m = defined $f ? eval { jsonc::decode(util::read_file("$f.json") // '') } : undef;
+        if (!(ref $m eq 'HASH' && $m->{native} && ($m->{nonce} // '') eq $nonce && -f "$f.md")) { args::out('REFUSED: no-stash'); return 3 }
+        $opt->{from} = "$f.md";
+    }
     my $text = util::read_file($opt->{from});
     die "usage: --from cannot be read\n" unless defined $text;
     my $w = rc::watch();
     my $rec = defined $nonce && defined $w ? dispatch::read($w, $sid, $nonce) : undef;
     my $agent = $opt->{agent} // ($rec ? $rec->{agent_id} : undef);
     my $cwd = $opt->{cwd} // do { require Cwd; Cwd::getcwd() };
-    my $s = detect::scan($text);
+    my $s = $rec && dispatch::is_native($rec) ? detect::scan_native($text) : detect::scan($text);
     my %vc = (dispatch_nonce => $nonce);
     $vc{marker_has_record} = (defined $s->{nonce} && defined $w && -e dispatch::path($w, $sid, $s->{nonce})) ? 1 : 0 if defined $s->{nonce};
     my $r = copies::save(sid => $sid, text => $text, scan => $s, nonce => $nonce, writer => $opt->{writer}, scope => $opt->{scope},

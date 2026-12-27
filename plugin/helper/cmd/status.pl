@@ -126,7 +126,8 @@ sub run {
     # last 5 compactions
     my $rolls = _bytes_deep(rollup::rows($d));
     my @last = @$rolls > 5 ? @$rolls[-5 .. -1] : @$rolls;
-    my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^ok(?:-trailer|-unclosed)?$/ } @last;
+    my $nonok = grep { defined $_->{verdict} && $_->{verdict} !~ /^(?:ok(?:-trailer|-unclosed)?|native)$/ } @last;
+    push @out, summary_form_lines($sid, $rolls);
     # a kept rollup size that disagrees with the boundary row joined by nonce
     my $jc = grep { $_->{join_conflict} } @$rolls;
     push @out, sprintf('compactions: %d in this session; last %d (%d not ok)%s:', scalar @$rolls, scalar @last, $nonok,
@@ -174,6 +175,24 @@ sub run {
     push @out, watch_lines($sid);
     args::out(@out);
     return 0;
+}
+
+# Lines on summary_form native only: that it is on (or that rulings_pages keeps the plugin's own form),
+# and the saved native copies of this session that still hold the list of the user's messages, because
+# Claude Code's heading of it was not found.
+sub summary_form_lines {
+    my ($sid, $rolls) = @_;
+    my @l;
+    if ((rc::val('summary_form') // '') eq 'native') {
+        push @l, settings::native_form(rc::settings())
+            ? "summary form: native (Claude Code's own; the plugin adds nothing to a compaction request)"
+            : 'summary form: handoff (summary_form is native, but rulings_pages is on and needs the plugin\'s form)';
+    }
+    if (grep { ($_->{verdict} // '') eq 'native' } @$rolls) {
+        my $n = grep { ($_->{fm}{user_messages} // '') eq 'section not found' } @{ copies::session_copies($sid, 'main') };
+        push @l, "native copies that still list all your messages: $n (Claude Code's heading of that list was not found)" if $n;
+    }
+    return @l;
 }
 
 # version / smoke (machine-wide: <watch>/version.json)

@@ -1,0 +1,247 @@
+{
+ "id": "NF-04",
+ "tz": "Etc/GMT-3",
+ "note": "The mod did not find the summary among the messages (save-copy --from -): the text PostCompact left for this nonce is saved at once, and its stash goes; with none, REFUSED: no-stash. An empty native summary is unshaped.",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    },
+    {
+     "transcript": "$TMP/proj/$SID.jsonl",
+     "rows": [
+      {
+       "prompt": {
+        "ts": "2026-10-21T14:00:00+03:00"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cccc0001",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "record",
+   "now": "2026-10-21T14:01:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "PreCompact",
+   "now": "2026-10-21T14:01:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cccc0001",
+    "--from",
+    "-",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "name": "before PostCompact: no stash",
+   "now": "2026-10-21T14:01:02+03:00",
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: no-stash\n"
+   }
+  },
+  {
+   "name": "PostCompact",
+   "now": "2026-10-21T14:01:30+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n1. Primary Request and Intent:\n   Fix the retry worker.\n\n2. Key Technical Concepts:\n   - retries\n\n6. All user messages:\n   - \"MSG-ONE fix the retry worker\"\n   - \"MSG-TWO never push to main\"\n\n7. Pending Tasks:\n   - run the tests\n\n8. Current Work:\n   Editing retry.rb.\n\n9. Optional Next Step:\n   Run the tests.\n</summary>"
+   },
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "saved from the stash",
+   "now": "2026-10-21T14:01:31+03:00",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cccc0001",
+    "--from",
+    "-",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: .*_c1-cccc00\\.md$"
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_c1-cccc00.md",
+      "count": 1,
+      "lacks": [
+       "MSG-ONE"
+      ]
+     },
+     {
+      "path": "$WATCH/$SID/pending/*.post.md",
+      "count": 0
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "cccc0002",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "a second record",
+   "now": "2026-10-21T14:05:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "its PreCompact",
+   "now": "2026-10-21T14:05:01+03:00",
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PreCompact",
+    "trigger": "auto",
+    "custom_instructions": null
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "an empty summary: unshaped",
+   "now": "2026-10-21T14:05:30+03:00",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "$SID",
+    "transcript_path": "$TMP/proj/$SID.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "postcompact",
+      "fields": {
+       "verdict": "unshaped",
+       "arm_fp": null
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

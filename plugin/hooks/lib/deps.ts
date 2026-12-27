@@ -228,8 +228,8 @@ export interface Deps {
    * undefined when it cannot be read. Read only to record it: no call of the mod names a model.
    */
   model(): Promise<string | undefined>
-  /** `$.session.compact`; rejects while a turn runs, and always in a headless session. */
-  compact(instructions: string): Promise<SessionCompactResult>
+  /** `$.session.compact`, with no argument at all when there are no instructions; rejects while a turn runs, and always in a headless session. */
+  compact(instructions?: string): Promise<SessionCompactResult>
   /**
    * `$.command.run({ command: 'compact' })`, a bare `/compact` queued as if typed, run once the
    * session is idle: a headless session's way to compact (its compaction runs only as a
@@ -458,6 +458,8 @@ export type LoadState = {
   /** The session id whose resume records this load's first main turn end has closed (AT-RP-05); reset at session.end. */
   restoreClosed: string | undefined
   mainCompactions: number
+  /** The last main summary is in Claude Code's own form (undefined: none compacted in this load). */
+  nativeSummary?: boolean
   fourthToasted: boolean
   selfCallLoggedFor: Set<string>
   keysetLoggedFor: Set<string>
@@ -725,6 +727,8 @@ export type PendingResume = {
 export type OwedResume = {
   sid: string
   nonce: string
+  /** That compaction keeps Claude Code's own form (its record's tag): its instructions hold no marker. */
+  native: boolean
   /** `$.session.compact` resolved: a prompt.context call from now on is the compacted conversation's. */
   compacted: boolean
   /** That call compacted (Claude Code did not skip it): its after-step replaces a block still pending. */
@@ -955,7 +959,7 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
         return undefined
       }
     },
-    compact: instructions => $.session.compact({ instructions }),
+    compact: instructions => instructions === undefined ? $.session.compact() : $.session.compact({ instructions }),
     async compactCommand() {
       const r = await $.command.run({ command: 'compact' })
       return { text: typeof r.text === 'string' && r.text.trim() !== '' ? r.text : undefined }

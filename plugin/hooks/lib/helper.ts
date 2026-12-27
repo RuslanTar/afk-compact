@@ -292,7 +292,7 @@ export async function claim(d: Deps, sid: string, nonce: string, channel: 'promp
 }
 
 /** The claim and, for `TAKEN <channel>`, the channel that holds it (null when not given). */
-export async function claimBy(d: Deps, sid: string, nonce: string, channel: 'prompt.context' | 'prompt.submit'): Promise<{ result: ClaimResult; by: string | null }> {
+export async function claimBy(d: Deps, sid: string, nonce: string, channel: 'prompt.context' | 'prompt.submit' | 'none'): Promise<{ result: ClaimResult; by: string | null }> {
   const r = await call(d, ['claim', '--sid', sid, '--nonce', nonce, '--channel', channel])
   const s = r.stdout.trim()
   if (r.ok && s === 'CLAIMED') return { result: 'CLAIMED', by: channel }
@@ -318,5 +318,15 @@ export async function measure(d: Deps, sid: string, nonce?: string, timeoutMs = 
   const args = ['measure', '--sid', sid, '--compact', ...(nonce ? ['--nonce', nonce] : []), ...(copy !== undefined && copy !== '' ? ['--copy=' + copy] : []),
     ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])]
   const r = await call(d, args, timeoutMs)
+  return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
+}
+
+/**
+ * The facts lines after a compaction that kept Claude Code's own form (`measure --compact --facts`),
+ * '' when none applies, or undefined for a failed call. `budgetMs` as for `measure`.
+ */
+export async function measureFacts(d: Deps, sid: string, nonce?: string, timeoutMs = CHECKPOINT_MS, budgetMs?: number): Promise<string | undefined> {
+  const r = await call(d, ['measure', '--sid', sid, '--compact', '--facts', ...(nonce ? ['--nonce', nonce] : []),
+    ...(budgetMs !== undefined && budgetMs > 0 ? ['--budget-ms', String(Math.floor(budgetMs))] : [])], timeoutMs)
   return r.ok ? r.stdout.replace(/\s+$/, '') : undefined
 }

@@ -363,6 +363,8 @@ sub build_compactions {
         if ($P && defined $P->{nonce_found} && $S->{disp}{ $P->{nonce_found} }) {
             return ($S->{disp}{ $P->{nonce_found} }, 'nonce');
         }
+        # a compaction that kept Claude Code's own form: core named its record, however long it ran
+        return ($S->{disp}{ $P->{rec_nonce} }, 'record') if $P && defined $P->{rec_nonce} && !ref $P->{rec_nonce} && $S->{disp}{ $P->{rec_nonce} };
         if ($P && defined _t($P)) {
             for my $Q (reverse @pre) {
                 my $qt = _t($Q) // next;
@@ -509,7 +511,8 @@ sub _derive {
     $C->{channel} = $D ? $D->{channel} : ($P ? 'none' : undef);
     # Verdict, with what the sweep adds: precomputed and attribution.
     my $v = $P ? $P->{verdict} : undef;
-    if ($B && ${ $B->{precomputed} }) { $v = 'stale' }
+    if (($v // '') eq 'native') { }    # not the plugin's form: nothing in it to read again
+    elsif ($B && ${ $B->{precomputed} }) { $v = 'stale' }
     elsif ($P && $actor ne 'main' && $actor ne 'unattributed') {
         $v = 'scope-leak' if ($P->{scope_found} // '') eq 'main'
                           || (($P->{main_headings} // 0) > 0 && ($P->{scope_found} // '') ne 'sub');
@@ -770,7 +773,7 @@ sub evaluate {
             if (!@inj && _idle_dispatch($D) && _block_waits($ctx, $c->{nonce})) {
                 push @$held, $a23 unless grep { $_->{nonce} eq $c->{nonce} } @$held;
             } else {
-                _a23($R, $a23, \@inj, watch::spec::ok_verdicts($ctx->{spec}));
+                _a23($R, $a23, \@inj, watch::spec::healthy_verdicts($ctx->{spec}));
             }
         }
         if ($c->{main} && ($c->{mod_off} || ($P && ($c->{channel} // '') eq 'none'))) {
@@ -862,7 +865,7 @@ sub _a23_held {
         tick($ctx);
         my @inj = _injects($S, $h->{nonce});
         if (!@inj && _block_waits($ctx, $h->{nonce})) { push @keep, $h; next }
-        _a23($R, $h, \@inj, watch::spec::ok_verdicts($ctx->{spec}));
+        _a23($R, $h, \@inj, watch::spec::healthy_verdicts($ctx->{spec}));
     }
     return \@keep;
 }
@@ -1051,7 +1054,7 @@ sub idle_compaction {
 
 sub _event_rules {
     my ($ctx, $S, $ex, $sess, $events, $C) = @_;
-    my $okv = watch::spec::ok_verdicts($ctx->{spec});
+    my $okv = watch::spec::healthy_verdicts($ctx->{spec});
     my $R = sub { watch::alerts::raise($ctx, $ex, @_) };
     my $vh = $sess->{vh} || [];
     # A-12: an outward call after a boundary or a manual resume is consented
@@ -1273,7 +1276,7 @@ sub _session_rules {
         my $later = grep { $paired{$_} } ($i + 1 .. $#pre);
         next unless $later || $now - _t($pre[$i]) > 900;
         my $q = $pre[$i];
-        my $n = $q->{ci_nonce};
+        my $n = $q->{ci_nonce} // $q->{rec_nonce};
         my $d = defined $n ? $disp->{$n} : undef;
         my $counts = ($q->{trigger} // '') eq 'manual' || ($d && !$excluded->($d));
         if ($counts) {

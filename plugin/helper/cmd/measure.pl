@@ -2,6 +2,9 @@
 #   measure --sid S --compact [--cwd DIR] [--nonce N] [--copy FILE] [--transcript FILE] [--budget-ms MS]
 #                                                     -> the re-measure block <= 3,000 B
 #   measure --sid S --compact --brief [--cwd DIR]     -> one line <= 600 B (`[idle-return]`)
+#   measure --sid S --compact --facts [--cwd DIR] [--nonce N] [--transcript FILE] [--budget-ms MS]
+#                                                     -> the facts lines after a compaction that kept Claude
+#                                                        Code's own summary form; nothing when none applies
 #   measure <handoff> [...]                           -> lib/skills/measure_handoff (skill side)
 # --copy: the saved copy of this compaction's summary; its approvals are checked against this
 # session's transcript (--transcript, else <config dir>/projects/<slug of the cwd>/<sid>.jsonl) and
@@ -21,7 +24,7 @@ package cmd_measure;
 # (resume.ts REMEASURE_MS). Without it measure::compact keeps its own budget (7 s).
 sub run {
     my $t0 = util::clock_ms();
-    my ($opt, $rest) = args::parse(\@_, bools => ['compact', 'brief', 'all'],
+    my ($opt, $rest) = args::parse(\@_, bools => ['compact', 'brief', 'facts', 'all'],
                                    known => [qw(sid cwd nonce root log-dir queue-cmd disposable-root copy transcript budget-ms)]);
     if ($opt->{compact}) {
         my $sid = args::init_sid($opt);
@@ -35,6 +38,13 @@ sub run {
         }
         my %o;
         $o{transcript} = util::expand_tilde($opt->{transcript}) if defined $opt->{transcript} && $opt->{transcript} ne '';
+        if ($opt->{facts}) {
+            die "usage: --facts takes no --copy\n" if defined $opt->{copy};
+            $o{budget_ms} = $opt->{'budget-ms'} - (util::clock_ms() - $t0) if defined $opt->{'budget-ms'};
+            my $text = measure::facts($sid, $cwd, $opt->{nonce}, %o);
+            args::out($text) if $text ne '';
+            return 0;
+        }
         $o{approvals} = _approvals($sid, $cwd, util::expand_tilde($opt->{copy}), $o{transcript}) if defined $opt->{copy};
         $o{budget_ms} = $opt->{'budget-ms'} - (util::clock_ms() - $t0) if defined $opt->{'budget-ms'};
         # 0.1.20: --all prints every measured line, which a cut note in the resume block names
@@ -44,7 +54,7 @@ sub run {
         args::out(measure::compact($sid, $cwd, $opt->{nonce}, %o));
         return 0;
     }
-    die "usage: --copy, --brief and --all need --compact\n" if defined $opt->{copy} || $opt->{brief} || $opt->{all};
+    die "usage: --copy, --brief, --facts and --all need --compact\n" if defined $opt->{copy} || $opt->{brief} || $opt->{facts} || $opt->{all};
     die "usage: measure --sid S --compact | measure <handoff>\n" unless @$rest == 1;
     rc::init(sid => $opt->{sid}, writer => 'helper', flags => settings::flags_from($opt));
     require "skills/measure_handoff.pm";

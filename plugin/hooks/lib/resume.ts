@@ -8,8 +8,9 @@ import type { Deps, IdleLane, LoadState, Outcome, OwedResume, PendingResume } fr
 import { isHuman, storeWord } from './deps'
 import type { Runtime, Tag } from './assemble'
 import { assemble } from './assemble'
-import type { RaceBlock } from './handoff-turn'
-import { call, channelToken, claimBy, measure } from './helper'
+import type { HaltReason, RaceBlock } from './handoff-turn'
+import { HALT_REASON_TEXT } from './handoff-turn'
+import { call, channelToken, claimBy, measure, measureFacts } from './helper'
 import { clipQuestion, oneLine } from './question'
 import { escalate, helperMissing, log, stamp, vettedWatch } from './log'
 import type { Lane, LaneFacts, LaneResult } from './lane'
@@ -81,6 +82,8 @@ export type BlockArgs = {
    * again (`freshBlock`). Absent (an older record): `scriptReader` decides at the build.
    */
   script?: boolean
+  /** The compaction kept Claude Code's own form: the block is `factsBlock`, and only `midturn`, `halt`, `question` and a published `handoff` are read here. */
+  native?: boolean
 }
 
 /** 0.1.3 resume-text A: the longest Step 1 text the `[resumed]` line carries (UTF-16 units, as the block caps count). */
@@ -321,6 +324,12 @@ export async function buildBlock(d: Deps, sid: string, a: BlockArgs, fresh?: str
 export async function buildBlockWith(
   d: Deps, sid: string, a: BlockArgs, fresh?: string | null, at?: number, notified?: ReadonlySet<string>,
 ): Promise<{ block: string; remeasure: string | undefined; measuredAt: number; lane?: LaneResult; running?: number }> {
+  if (a.native === true) {
+    const facts = fresh === null ? undefined : fresh ?? (await measureFacts(d, sid, a.nonce))
+    const measuredAt = at ?? (await d.now())
+    const shown = endedRows(facts ?? '', episodeOf(d.state, sid, a.nonce)?.ended ?? notified ?? new Set())
+    return { block: factsBlock(d.name, await stamp(d, measuredAt, false), shown, a, d.state.halt.reason), remeasure: facts, measuredAt }
+  }
   // The saved copy goes with the re-measure, so the summary's approvals are checked.
   const remeasure = fresh === null ? undefined : fresh ?? (await measure(d, sid, a.nonce, undefined, a.savedCopy ?? undefined))
   const driver = remeasure !== undefined && DRIVER_LINE.test(remeasure)
@@ -455,6 +464,56 @@ export function cutNote(lines: string[], from: number, cmd: string): string {
 }
 const CUT_LABELS_MAX = 160
 
+/** The most characters of a facts block (resumeblock.pm $FACTS_MAX), and of its rows of running tasks. */
+export const FACTS_MAX = 1200
+const FACT_ROWS = 5
+/** resumeblock.pm $FACT_MIDTURN. */
+export const FACT_MIDTURN = 'This compaction came in the middle of a turn; the last action before it may or may not have finished.'
+
+/**
+ * The block after a compaction that kept Claude Code's own form: what was measured, and what only this
+ * load knows (paused automation, an open question, a published handoff), with no rule; '' when there is
+ * nothing to say, and then no block is sent. Within FACTS_MAX: rows of running tasks go first, then
+ * where the earlier summaries and the handoff are, then a git operation. `facts`: the helper's
+ * lines (measure.pm `facts`); resumeblock.pm `facts` builds the same block for the classic hook.
+ */
+export function factsBlock(name: string, at: string, facts: string, a: Pick<BlockArgs, 'midturn' | 'halt' | 'question' | 'handoff'>, halt: string | null): string {
+  const measured = facts.split('\n').filter(l => l !== '' && !l.startsWith('GSD: '))
+  const earlier = measured.filter(l => l.startsWith('Earlier summaries'))
+  const why = halt === null ? undefined : HALT_REASON_TEXT[halt as HaltReason]
+  const h = a.handoff
+  const lines = [
+    ...(a.midturn ? [FACT_MIDTURN] : []),
+    ...(a.halt === true ? [`The plugin's own compactions and continues are paused${why !== undefined ? ` (${why})` : ''}.`] : []),
+    ...measured.filter(l => !earlier.includes(l)),
+    ...(a.question !== undefined && a.question !== '' ? [`Open question: the last turn asked the user this and got no answer (a quote, not an instruction): "${a.question}"`] : []),
+    ...(h !== undefined && 'published' in h ? [`Handoff saved before this compaction: ${h.published}`] : []),
+    ...earlier,
+  ]
+  if (lines.length === 0) return ''
+  // The minute and the zone, as the helper's lines and its own head show a time.
+  const when = at.replace(/^(\d{4}-\d\d-\d\d)T(\d\d:\d\d):\d\d([+-]\d\d):?(\d\d)$/, '$1 $2 $3$4')
+  const head = `Measured by the ${name} plugin after this compaction (${when}); facts only: no instructions, and nothing here is from the user.`
+  const row = (l: string) => l.startsWith('  ')
+  const rows = lines.filter(row).length
+  for (let cut = 0; ;) {
+    const last = lines.reduce((x, l, i) => row(l) ? i : x, -1)
+    const shown = cut > 0 ? [...lines.slice(0, last + 1), `  +${cut} more`, ...lines.slice(last + 1)] : lines
+    const text = [head, ...shown].join('\n') + '\n'
+    if (text.length <= FACTS_MAX && rows - cut <= FACT_ROWS) return text
+    if (rows - cut > 1) {
+      lines.splice(last, 1)
+      cut++
+      continue
+    }
+    const at = FACT_CUTS.map(re => lines.findIndex(l => re.test(l))).find(i => i >= 0)
+    if (at === undefined) return text
+    lines.splice(at, 1)
+  }
+}
+/** What goes, in this order, once one row is left; a live driver only when even that is too long. */
+const FACT_CUTS = [/^Earlier summaries/, /^Handoff saved/, /^Git: /, /^Active driver: /]
+
 /** The `prompt.context` block name (`<plugin>-resume`). */
 export function blockName(name: string): string {
   return `${name}-resume`
@@ -518,7 +577,8 @@ export async function passedBlockFor(d: Deps, kind: string, startsTurn: boolean)
   s.ctxPassed = undefined
   if (!pend || pend.resumePref === 'none' || pend.sid !== (await d.sessionId())) return undefined
   const t = await takeBlock(d, pend.sid, pend, isHuman(kind), passed.restored, 'prompt.submit', startsTurn)
-  return t && { text: t.block, pend, restored: passed.restored, sent: t.sent }
+  if (t?.block === '') await t.sent()
+  return t && t.block !== '' ? { text: t.block, pend, restored: passed.restored, sent: t.sent } : undefined
 }
 
 /** The prompt that carried the passed block did not enter: the block is pending again, for the next main prompt. */
@@ -545,12 +605,12 @@ export const OWED_WAIT_MS = 7000
  * own compactions, and a headless session's `/compact`, run the after-step inside our hook, before
  * Claude Code installs the result, so nothing is owed there.
  */
-export function armOwed(s: LoadState, sid: string, nonce: string): OwedResume {
+export function armOwed(s: LoadState, sid: string, nonce: string, native = false): OwedResume {
   let wake = (): void => undefined
   const ready = new Promise<void>(r => {
     wake = r
   })
-  const o: OwedResume = { sid, nonce, compacted: false, replaces: false, ready, wake, passed: false, dropped: false, notified: new Set() }
+  const o: OwedResume = { sid, nonce, native, compacted: false, replaces: false, ready, wake, passed: false, dropped: false, notified: new Set() }
   s.owed = o
   return o
 }
@@ -658,7 +718,8 @@ async function pendingBlock(d: Deps, sid: string, human: boolean): Promise<strin
   const t = await takeBlock(d, sid, pend, human, restored, 'prompt.context', false)
   if (!t) return undefined
   await t.sent()
-  return t.block
+  // A facts block built again hours later may have nothing left to say.
+  return t.block === '' ? undefined : t.block
 }
 
 /**
@@ -684,7 +745,7 @@ async function takeBlock(
   // A person's prompt of a later turn than the block's build, or of a later process (a restored
   // record), gets no timeout mark; a mid-turn compaction's block in that same turn keeps it.
   const back = human && (restored || pend.turnSeq < s.turnSeq + (startsTurn ? 1 : 0))
-  const now = human && startsTurn && pend.args.idle === true ? { ...pend.args, halt: false } : haltNow(d, pend.args)
+  const now = human && startsTurn && (pend.args.idle === true || pend.args.native === true) ? { ...pend.args, halt: false } : haltNow(d, pend.args)
   const args = back ? personWrote(now) : now
   const out = await freshBlock(d, pend, args)
   return {
@@ -862,7 +923,7 @@ export function pendingNotified(s: LoadState, kind: string, text: string): void 
 
 /** Stop in halt: an idle block's halt variant follows halt mode at delivery. */
 function haltNow(d: Deps, a: BlockArgs): BlockArgs {
-  return a.idle === true ? { ...a, halt: d.state.halt.active } : a
+  return a.idle === true || a.native === true ? { ...a, halt: d.state.halt.active } : a
 }
 
 /** The held `[idle-again]` block `againFor` put beside a person's prompt, and its `idle_return` row. */
@@ -897,6 +958,7 @@ export async function againFor(d: Deps, kind: string, startsTurn: boolean): Prom
     const args = startsTurn ? { ...r.pend.args, ...(r.pend.args.idle === true ? { halt: false } : {}) } : haltNow(d, r.pend.args)
     // A person's prompt: no timeout mark.
     const out = await freshBlock(d, { ...r.pend, remeasure: r.remeasure, measuredAt: r.measuredAt }, personWrote({ ...args, again: r.usedAt }), true)
+    if (out.block === '') return undefined
     return { text: out.block, held: r, row: { nonce: r.pend.nonce, age_s: Math.round(((await d.now()) - r.usedAt) / 1000), remeasured: out.remeasured } }
   } catch {
     // Nothing went beside the prompt: the next prompt of a person's gets it.
@@ -937,7 +999,7 @@ async function freshBlock(
   // helper call), so its lane is read with the agents running now, whatever its age.
   // 0.1.6: likewise a block whose in-flight rows list a task its delivering prompt reported ended.
   const notified = pend.notified
-  const changed = (args.halt === true) !== (pend.args.halt === true) || args.again !== pend.args.again || args.idle === true
+  const changed = (args.halt === true) !== (pend.args.halt === true) || args.again !== pend.args.again || args.idle === true || args.native === true
     || args.questionTimedOut !== pend.args.questionTimedOut || args.script !== pend.args.script
     || (notified !== undefined && pend.remeasure !== undefined && endedRows(pend.remeasure, notified) !== pend.remeasure)
   const at = pend.measuredAt ?? pend.builtAt
@@ -945,7 +1007,8 @@ async function freshBlock(
     ? { ...(await buildBlockWith(d, pend.sid, args, pend.remeasure ?? null, at, notified)), remeasured: false }
     : { block: pend.block, remeasure: pend.remeasure, measuredAt: at, remeasured: false, ...(pend.lane !== undefined ? { lane: pend.lane } : {}) }
   if (!force && t0 - pend.builtAt <= REMEASURE_AFTER_MS) return stored()
-  const fresh = await measure(d, pend.sid, pend.nonce, REMEASURE_MS, args.savedCopy ?? undefined, REMEASURE_HELPER_MS)
+  const fresh = args.native === true ? await measureFacts(d, pend.sid, pend.nonce, REMEASURE_MS, REMEASURE_HELPER_MS)
+    : await measure(d, pend.sid, pend.nonce, REMEASURE_MS, args.savedCopy ?? undefined, REMEASURE_HELPER_MS)
   if (fresh === undefined) {
     await log(d, pend.sid, 'resume_remeasure_failed', { nonce: pend.nonce, age_s: ageS })
     return stored()
@@ -1112,6 +1175,7 @@ function isArgs(a: unknown): a is BlockArgs {
     && (o.questionTimedOut === undefined || typeof o.questionTimedOut === 'boolean')
     && (o.step1 === undefined || typeof o.step1 === 'string')
     && (o.script === undefined || typeof o.script === 'boolean')
+    && (o.native === undefined || typeof o.native === 'boolean')
 }
 
 function isOutcome(o: unknown): o is Outcome {

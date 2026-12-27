@@ -228,6 +228,40 @@ sub cut_cmd {
     return defined ctx::store_cmd() ? "<store> measure --sid $sid --compact --all" : undef;
 }
 
+# facts(sid, cwd, nonce, %o{transcript => path, budget_ms => N}) -> the measured lines of the block
+# after a compaction that kept Claude Code's own form (`measure --compact --facts`), '' when none
+# applies: a git operation in progress, the running background tasks, a live driver skill (its line
+# with the command that starts it again; `GSD: not measured (timeout)` when the scan ran out of time)
+# and where the summaries before this one are. All rows: the block cuts them to its size.
+sub facts {
+    my ($sid, $cwd, $nonce, %o) = @_;
+    my $t0 = util::clock_ms();
+    my $deadline = $t0 + ($o{budget_ms} // $BUDGET_MS);
+    my $left = sub { my ($cap) = @_; my $l = $deadline - util::clock_ms(); return $l > $cap ? $cap : $l };
+    my $sid_dir = rc::sid_dir();
+    my @l;
+    my $g = $left->(2000) >= 200 ? git::measure($cwd, $left->(2000)) : { status => 'timeout' };
+    push @l, sprintf('Git: %s in progress on %s.', $g->{op}, $g->{branch} // 'a detached HEAD') if ($g->{status} // '') eq 'ok' && $g->{op};
+    my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;
+    my @run = grep { ($_->{status} // '') =~ /\A(?:running|pending)\z/i } @{ $slot ? $slot->{tasks} || [] : [] };
+    if (@run) {
+        push @l, 'Running when the last turn ended (' . util::stamp(util::parse_iso($slot->{ts} // '') // util::now()) . '):';
+        push @l, map { "  $_->{id} · $_->{type} · $_->{status}" . (defined $_->{output_path} ? " · output $_->{output_path}" : '') } @run;
+    }
+    push @l, grep { /^(?:Active driver|GSD: not measured)/ } gsd_lines(gsd_session($sid, $cwd, $g->{toplevel}, $o{transcript}, $left->($gsd::SCAN_MS)));
+    my @old = grep { !defined $nonce || ($_->{fm}{nonce} // '') ne $nonce } @{ copies::session_copies($sid, 'main') };
+    if (@old) {
+        my $dir = util::dirname($old[-1]{path});
+        my $n = grep { util::dirname($_->{path}) eq $dir } @old;
+        push @l, sprintf('Earlier summaries of this conversation (read-only, %d %s from before this one): %s/*_%s_c*.md',
+                         $n, ($n == 1 ? 'file' : 'files'), util::abbrev($dir), substr($sid, 0, 8));
+    }
+    my $text = join("\n", @l);
+    my $bytes = do { my $c = $text; utf8::encode($c) if utf8::is_utf8($c); length $c };
+    rc::emit('measure', [bytes => $bytes, ms => util::clock_ms() - $t0, facts => jsonc::true()]) unless $o{quiet};
+    return $text;
+}
+
 # brief(sid, cwd, %o{git => result}) -> one line <= $BRIEF_MAX bytes for the `[idle-return]`
 # context line: `git: <branch> @ <head>, dirty <n> · in flight: <n> running, <n> ended`. One git
 # call (2 s at most) and the newest sidecar slot; nothing else.
