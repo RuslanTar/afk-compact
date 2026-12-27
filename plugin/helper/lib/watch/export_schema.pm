@@ -425,7 +425,7 @@ our %SCHEMA = (
     lane_unknown => { why => 'word' },
     layers_missing => { id6 => 'id6', trigger => [enum => @TRIGGER] },
     lock_stale => { lock => 'word', reason => 'word' },
-    measure => { bytes => 'int', ms => 'num', brief => 'bool' },
+    measure => { bytes => 'int', ms => 'num', brief => 'bool', facts => 'bool' },
     # approvals a measure found checked (handoff or summary); counts and class ids only;
     # origins: the carried ones by the origin kind of the row
     # their quote was found in
