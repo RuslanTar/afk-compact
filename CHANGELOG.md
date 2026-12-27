@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
-## [0.1.25] - 2026-12-27
+## [0.1.25] - 2026-12-28
 
 afk-compact 0.1.25 no longer takes a complete summary for a cut-off one on newer Claude Code versions, which could pause auto-continue and the plugin's own compactions. Its file locks and the time limits of the commands it runs are also more reliable. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.
 
