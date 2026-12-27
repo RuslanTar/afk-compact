@@ -175,16 +175,32 @@ pub fn dev_ino(p: &[u8]) -> Option<String> {
     }
     #[cfg(windows)]
     {
-        let (serial, file_id, index) = win_file_id(&path(p))?;
-        Some(win_key(serial, file_id, index))
+        name_id(p).ok()
     }
 }
 
-/// dev_ino's key of an open file (Windows; unix compares the device and inode themselves).
+/// dev_ino's key with the error of a look-up that failed (Windows; unix compares the device and
+/// inode themselves).
 #[cfg(windows)]
-pub fn dev_ino_of(f: &std::fs::File) -> Option<String> {
+pub fn name_id(p: &[u8]) -> std::io::Result<String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
+    };
+    let f = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path(p))?;
+    open_id(&f)
+}
+
+/// `name_id` of an open file.
+#[cfg(windows)]
+pub fn open_id(f: &std::fs::File) -> std::io::Result<String> {
     let (serial, file_id, index) = win_open_id(f)?;
-    Some(win_key(serial, file_id, index))
+    Ok(win_key(serial, file_id, index))
 }
 
 /// dev_ino's Windows key from its numbers (pure, so unix tests run it): the volume serial, then
@@ -204,24 +220,7 @@ fn win_key(serial: u32, file_id: Option<u128>, index: u64) -> String {
 /// dev_ino's Windows numbers: (dwVolumeSerialNumber, FILE_ID_INFO's FileId when the file
 /// system gives one, nFileIndexHigh << 32 | nFileIndexLow).
 #[cfg(windows)]
-fn win_file_id(p: &std::path::Path) -> Option<(u32, Option<u128>, u64)> {
-    use std::os::windows::fs::OpenOptionsExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE,
-    };
-    let f = std::fs::OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(p)
-        .ok()?;
-    win_open_id(&f)
-}
-
-/// `win_file_id` of an open file.
-#[cfg(windows)]
-fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
+fn win_open_id(f: &std::fs::File) -> std::io::Result<(u32, Option<u128>, u64)> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -233,7 +232,7 @@ fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     // SAFETY: the handle is f's, open for the call; info lives across it.
     if unsafe { GetFileInformationByHandle(h, &mut info) } == 0 {
-        return None;
+        return Err(std::io::Error::last_os_error());
     }
     let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
     // SAFETY: plain data, filled by the call.
@@ -248,7 +247,7 @@ fn win_open_id(f: &std::fs::File) -> Option<(u32, Option<u128>, u64)> {
         )
     };
     let file_id = (got != 0).then(|| u128::from_le_bytes(id.FileId.Identifier));
-    Some((info.dwVolumeSerialNumber, file_id, index))
+    Ok((info.dwVolumeSerialNumber, file_id, index))
 }
 
 /// Whether the file at `p` itself (a last part that is a link is not followed) is owned by the

@@ -98,14 +98,17 @@
 //!   host's (then lock-timeout, no stale), even when its pid equals this one's (another pid
 //!   space). A native record is judged by its pid as a record of this helper's is on unix, so a
 //!   crashed native holder's record is still taken over; one cut short (`cut_native`) by its whole
-//!   fields: it waits while its pid is whole and runs, else it is stale, `corrupt`. Empty, corrupt
-//!   and unreadable files go as on unix. Rule (c)'s foreign-age
+//!   fields: it waits while its pid is whole and runs, else it is stale, `corrupt`. Any record cut
+//!   short whose `impl` is whole and another's waits, as its whole record does. Empty and
+//!   unreadable files, and other corrupt ones, go as on unix. Rule (c)'s foreign-age
 //!   exception (such a record whose `ts` is over 15 minutes old is stale, `foreign-age`)
 //!   waits for RW's security and correctness review; until then a crashed MSYS Perl holder's
 //!   record blocks native callers on Windows (Windows routing is off until RW, rule (a)).
 //!   The unit test `w_lock_4_record_rules` and tests/lock.rs run both rule sets on every OS.
 //! - Unlike a native Windows Perl, which has no file identities, the look at the lock's name uses
-//!   dev_ino's ids on Windows too (`sys::named`; compile only until the next run there).
+//!   dev_ino's ids on Windows too (`sys::named`, `same_file`; compile only until the next run
+//!   there). A file system with no ids shows only a missing name; an id that cannot be read for
+//!   another reason is no answer, so the wait goes on.
 //! - Windows reachability: every Windows path into this module goes through plat::fs::path
 //!   (W-ENC's byte-path form, plat/fs.rs), so the release store.exe links the lock code.
 //!   tests/lock.rs is unix only; on Windows the kit's `native-test` step checks W-LOCK-1 to
@@ -219,6 +222,8 @@ use crate::plat::{OsKind, fs};
 use crate::proc::ident;
 use crate::testkit::{Builtin, Ctx, Tv};
 use crate::timefmt;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::time::{Duration, Instant};
@@ -318,8 +323,8 @@ enum Rec {
     Empty,
     /// The file could not be read: held, as nothing can be judged.
     Unreadable,
-    /// No record: not a JSON object, and no native one cut short.
-    Corrupt,
+    /// No record: not a JSON object, and no native one cut short. What can be read of its fields.
+    Corrupt(Val),
     /// A native Windows helper's record cut short (`cut_native`): its whole fields (a Val::Map).
     Cut(Val),
     /// A decoded object (Val::Map).
@@ -346,7 +351,7 @@ fn parse(raw: Option<&[u8]>) -> Rec {
     match jsonc::decode(raw) {
         Ok(v @ Val::Map(_)) => Rec::Obj(v),
         _ if cut_native(raw) => Rec::Cut(cut_fields(raw)),
-        _ => Rec::Corrupt,
+        _ => Rec::Corrupt(cut_fields(raw)),
     }
 }
 
@@ -539,17 +544,24 @@ fn cut_native(raw: &[u8]) -> bool {
 
 /// lock.pm `_fields`: the fields in front of the cut that are whole, a string with its closing
 /// quote, a number with the comma after it (its text; null is none); a whole list or object is
-/// passed over.
+/// passed over. A key that comes again replaces its value, as in a Perl hash; each key's place is
+/// found through a hash (as jsonc does), so the time is linear in the text.
 fn cut_fields(raw: &[u8]) -> Val {
     let mut c = Cur { b: raw, i: 0 };
     let mut out: Vec<(PStr, Val)> = Vec::new();
+    let mut at: HashMap<Vec<u8>, usize> = HashMap::new();
     c.ws();
     if c.eat(b'{') {
         while let Some((k, v)) = cut_field(&mut c) {
             let Some(v) = v else { continue };
             let k = cut_text(k);
-            out.retain(|(o, _)| o.key_form() != k.key_form());
-            out.push((k, v));
+            match at.entry(k.key_form().into_owned()) {
+                Entry::Occupied(e) => out[*e.get()] = (k, v),
+                Entry::Vacant(e) => {
+                    e.insert(out.len());
+                    out.push((k, v));
+                }
+            }
         }
     }
     Val::Map(out)
@@ -627,15 +639,21 @@ enum Verdict {
 /// Windows (W-LOCK-4 (c)): a record whose `impl` is not `native-win` is another implementation's
 /// (an MSYS Perl's, whose pid is an MSYS pid and whose start time is absent): cannot check, so
 /// wait, whatever its pid, as for another host's record. A native one is judged by its pid as a
-/// record of this helper's is on unix, one cut short by the fields that are whole. The foreign-age
+/// record of this helper's is on unix, one cut short by the fields that are whole; a record cut
+/// short whose whole `impl` is another's waits as a whole one does. The foreign-age
 /// exception (a foreign record whose `ts` is over 15 minutes old is stale) waits for RW's review.
-/// Empty, corrupt and unreadable files are the same under both.
+/// Empty and unreadable files, and other corrupt ones, are the same under both.
 fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
     let windows = os == OsKind::Windows;
+    let native = NATIVE_WIN.as_bytes();
+    let imp = |v: &Val| v.get("impl").and_then(perl_str).map(|i| i.b);
     let r = match rec {
         Rec::Empty => return Verdict::Go,
         Rec::Unreadable => return Verdict::Wait,
-        Rec::Corrupt => return Verdict::Stale("corrupt"),
+        Rec::Cut(v) | Rec::Corrupt(v) if windows && imp(v).is_some_and(|i| i != native) => {
+            return Verdict::Wait;
+        }
+        Rec::Corrupt(_) => return Verdict::Stale("corrupt"),
         Rec::Cut(v) => {
             return match windows.then(|| judge_pid(v, me_pid, me_host)) {
                 None | Some(Verdict::Wait) => Verdict::Wait,
@@ -644,9 +662,7 @@ fn judge(rec: &Rec, me_pid: u32, me_host: &PStr, os: OsKind) -> Verdict {
         }
         Rec::Obj(v) => v,
     };
-    let imp = r.get("impl").and_then(perl_str).map(|i| i.b);
-    let native = NATIVE_WIN.as_bytes();
-    let unchecked = match &imp {
+    let unchecked = match imp(r) {
         Some(i) if windows => i != native,
         Some(i) => i.starts_with(native),
         None => windows,
@@ -1336,6 +1352,22 @@ fn write_excl_via(
     Ok(true)
 }
 
+/// `sys::named`'s answer on Windows, from the id of the file the name leads to and the open file's.
+/// A file system without ids refuses the question (ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED,
+/// ERROR_INVALID_PARAMETER, ERROR_CALL_NOT_IMPLEMENTED): Some(true), as only a missing name shows
+/// there. Any other error does not say which file it is: None. (Error numbers, not io::ErrorKind, so
+/// the unit test reads them on every OS.)
+#[cfg(any(windows, test))]
+fn same_file(name: std::io::Result<String>, open: std::io::Result<String>) -> Option<bool> {
+    let e = match (name, open) {
+        (Ok(name), Ok(open)) => return Some(name == open),
+        // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: gone since the look at its metadata
+        (Err(e), _) if matches!(e.raw_os_error(), Some(2 | 3)) => return Some(false),
+        (Err(e), _) | (_, Err(e)) => e,
+    };
+    matches!(e.raw_os_error(), Some(1 | 50 | 87 | 120)).then_some(true)
+}
+
 #[cfg(unix)]
 mod sys {
     use super::Os;
@@ -1561,16 +1593,13 @@ mod sys {
     }
 
     /// lock.pm `_named`: whether the lock's name leads to the open file, by the ids of dev_ino
-    /// (where a file has none, only a missing name shows, as in Perl); None when that cannot be told
-    /// (a file whose removal waits for its last handle refuses the look).
+    /// (`same_file`); None when that cannot be told (a file whose removal waits for its last handle
+    /// refuses the look).
     pub fn named(f: &File, path: &[u8]) -> Option<bool> {
         match std::fs::metadata(crate::plat::fs::path(path)) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
             Err(_) => None,
-            Ok(_) => {
-                let ids = crate::plat::fs::dev_ino(path).zip(crate::plat::fs::dev_ino_of(f));
-                Some(ids.is_none_or(|(name, open)| name == open))
-            }
+            Ok(_) => super::same_file(crate::plat::fs::name_id(path), crate::plat::fs::open_id(f)),
         }
     }
 
@@ -1798,7 +1827,7 @@ fn lock_with_builtin(ctx: &Ctx, input: &Tv) -> Result<Tv, String> {
             let (kind, fields) = match parse(Some(&l.data)) {
                 Rec::Empty => ("empty", None),
                 Rec::Unreadable => ("unreadable", None),
-                Rec::Corrupt => ("corrupt", None),
+                Rec::Corrupt(_) => ("corrupt", None),
                 Rec::Cut(v) => ("cut", Some(jsonc::encode_bytes(&v))),
                 Rec::Obj(_) => ("record", None),
             };
@@ -2007,7 +2036,7 @@ mod tests {
         let h = ident::host();
         assert_eq!(judge_u(&Rec::Empty, me, &host), Verdict::Go);
         assert_eq!(judge_u(&Rec::Unreadable, me, &host), Verdict::Wait);
-        assert_eq!(judge_u(&Rec::Corrupt, me, &host), Verdict::Stale("corrupt"));
+        assert_eq!(judge_u(&rec("{oops"), me, &host), Verdict::Stale("corrupt"));
         let start = ident::start_time(me).unwrap_or_default();
         for (text, want) in [
             // this host and pid, with this start time or none: ours
@@ -2160,6 +2189,35 @@ mod tests {
             assert_eq!(judge(&r, me, &host, OsKind::Windows), want, "{text}");
             assert_eq!(judge(&r, me, &host, OsKind::Unix), Verdict::Wait, "{text}");
         }
+        // cut short behind a whole `impl` that is another's: kept, as the whole record is
+        for (text, unix) in [
+            (
+                format!(r#"{{"impl":"native-win-2","pid":{ended},"#),
+                Verdict::Wait,
+            ),
+            (r#"{"pid":null,"impl":"native-win-2""#.into(), Verdict::Wait),
+            (
+                format!(r#"{{"impl":"perl","pid":{ended},"#),
+                Verdict::Stale("corrupt"),
+            ),
+        ] {
+            let r = rec(&text);
+            assert_eq!(
+                judge(&r, me, &host, OsKind::Windows),
+                Verdict::Wait,
+                "{text}"
+            );
+            assert_eq!(judge(&r, me, &host, OsKind::Unix), unix, "{text}");
+        }
+        // an `impl` that is itself cut says nothing
+        let r = rec(&format!(
+            r#"{{"pid":{ended},"host":"{h}","impl":"native-win-"#
+        ));
+        assert!(matches!(r, Rec::Cut(_)), "{r:?}");
+        assert_eq!(
+            judge(&r, me, &host, OsKind::Windows),
+            Verdict::Stale("corrupt")
+        );
         assert_eq!(
             judge(&Rec::Unreadable, me, &host, OsKind::Windows),
             Verdict::Wait
@@ -2167,7 +2225,7 @@ mod tests {
         // empty and corrupt go as on unix
         assert_eq!(judge(&Rec::Empty, me, &host, OsKind::Windows), Verdict::Go);
         assert_eq!(
-            judge(&Rec::Corrupt, me, &host, OsKind::Windows),
+            judge(&rec("{oops"), me, &host, OsKind::Windows),
             Verdict::Stale("corrupt")
         );
         // the record each rule set writes
@@ -2188,6 +2246,48 @@ mod tests {
                 .unwrap()
                 .contains("impl")
         );
+    }
+
+    /// Windows' look at the lock's name: a look-up that failed is no answer, a file system without ids
+    /// is one.
+    #[test]
+    fn a_failed_id_look_up_is_not_the_same_file() {
+        let id = |s: &str| Ok(s.to_string());
+        let err = |n| Err(std::io::Error::from_raw_os_error(n));
+        assert_eq!(same_file(id("1:2"), id("1:2")), Some(true));
+        assert_eq!(same_file(id("1:2"), id("1:3")), Some(false));
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_NETNAME_DELETED
+        for n in [5, 32, 64] {
+            assert_eq!(same_file(err(n), id("1:2")), None, "{n}");
+            assert_eq!(same_file(id("1:2"), err(n)), None, "{n}");
+        }
+        for n in [2, 3] {
+            assert_eq!(same_file(err(n), id("1:2")), Some(false), "{n}");
+        }
+        for n in [1, 50, 87, 120] {
+            assert_eq!(same_file(err(n), err(n)), Some(true), "{n}");
+        }
+    }
+
+    /// A long text of many keys is read in the time its length asks for (each key looked for among
+    /// all before it would be 450,000,000 comparisons, a minute or more).
+    #[test]
+    fn a_long_record_cut_short_is_read_in_linear_time() {
+        let mut text = String::from("{");
+        for k in 0..30_000 {
+            text.push_str(&format!("\"k{k}\":{k},"));
+        }
+        text.push_str(r#""k7":"last","impl":"native-win","#);
+        let t = Instant::now();
+        let Rec::Cut(v) = rec(&text) else {
+            panic!("no record cut short");
+        };
+        assert!(t.elapsed() < Duration::from_secs(15), "{:?}", t.elapsed());
+        let Val::Map(kv) = &v else { panic!("{v:?}") };
+        assert_eq!(kv.len(), 30_001);
+        let text = |k| v.get(k).and_then(perl_str).map(|p| p.b);
+        assert_eq!(text("k7").as_deref(), Some(&b"last"[..]));
+        assert_eq!(text("k29999").as_deref(), Some(&b"29999"[..]));
     }
 
     /// A pid that has ended: a child reaped.
