@@ -542,6 +542,13 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
         if (sr.kind === 'failed') await helperMissing(d, a.sid, 'save-copy')
       }
     }
+    // The hooks side read the summary itself; this step reads the installed message, with the lines
+    // Claude Code puts around it. When that copy is complete and the message holds all of it, what
+    // this step missed is only something around it: the hooks side's verdict stands.
+    if (main && (verdict === 'truncated' || verdict === 'unshaped')) {
+      const hooks = await hooksCopy(d, a.sid, a.nonce)
+      if (hooks !== undefined && isOk(hooks.verdict) && hooks.body.trim() !== '' && `\n${text}\n`.includes('\n' + hooks.body)) verdict = hooks.verdict
+    }
     if (main && p && !(await d.exists(`${p.watch}/${a.sid}/swept/${a.nonce.slice(0, 6)}`))) await sweep(d, a.sid, a.nonce)
   }
   if (!main) {

@@ -1499,7 +1499,7 @@ See [Platforms](#platforms).
 | Verdict | Meaning |
 |---|---|
 | `ok` | The summary is complete and in handoff form. |
-| `ok-trailer` | Complete and in handoff form, with text after the closing line. Counts as ok. |
+| `ok-trailer` | Complete and in handoff form, with text after the closing line, such as the notes Claude Code adds there. Counts as ok. |
 | `ok-unclosed` | A summary with every required section through its last one (Next steps) but no closing line. It counts as ok: no fallback note, and it never counts toward halt mode. |
 | `truncated` | A summary cut off inside its body. |
 | `unshaped` | The summary carries none of the plugin's marker: it is not in handoff form. |

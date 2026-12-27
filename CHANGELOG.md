@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The time limit of a command that the plugin runs now also covers a command that closes its output and runs on, or that does not read its input; the plugin waited for it without a limit.
 - When the plugin stops a command at its time limit, processes that the command started and that ignore the stop signal are now killed too, also when the command itself ends first.
 - The 0.3 seconds between the stop signal and the forced kill are now measured by the clock, so many short delays on a busy machine no longer add up to 1.5 seconds. One long delay can still stretch them.
+- On Claude Code 2.1.346 and later, complete summaries often read `truncated`, and two in a row paused auto-continue and plugin compactions. A summary now counts as complete at its own closing line, whatever Claude Code adds around it; one cut short still reads `truncated`.
+- A session that such a misread summary had paused resumes auto-continue and plugin compactions when the new version loads, if the copy saved at that compaction read as complete. Otherwise your next message ends the pause, as before.
 
 ## [0.1.24] - 2026-12-23
 

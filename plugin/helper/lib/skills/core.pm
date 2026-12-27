@@ -220,7 +220,7 @@ sub former_names {
 }
 
 # detect_former(text) -> {name, marker_line, sentinel_from_end, nonce, sentinel_nonce, scope} |
-# undef: the first former name whose marker (first 5 body lines) and sentinel (last 3) both
+# undef: the first former name whose marker (first 5 body lines) and closing line (detect::closing_line) both
 # match with one nonce (detect::alias_scan).
 sub detect_former {
     my ($text) = @_;

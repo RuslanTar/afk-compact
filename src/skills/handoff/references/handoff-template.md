@@ -31,7 +31,7 @@ Frontmatter keys, empty ones omitted: `kind: handoff`, `writer: handoff`, `nonce
 ⟪/{{plugin}} n=<nonce>⟫                  last line of the file
 ```
 
-The nonce is 8 lowercase hex from code and equals `nonce:`. Scope: `manual` (this skill) · `main` (main compaction summary) · `sub` (subagent compaction summary). Detection: `^⟪{{plugin}} v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$` within the first 5 body lines after wrapper lines are stripped, the sentinel within the last 3 non-blank lines; text after it is a trailer; other marker-like lines belong to someone else and are left untouched. No sentinel means possibly truncated: the resume continues read-only from the previous file in the chain.
+The nonce is 8 lowercase hex from code and equals `nonce:`. Scope: `manual` (this skill) · `main` (main compaction summary) · `sub` (subagent compaction summary). Detection: `^⟪{{plugin}} v1 n=([0-9a-f]{8}) s=(main|sub|manual)⟫$` within the first 5 body lines after wrapper lines are stripped, the sentinel, with the marker's nonce, after the last section; text after it is a trailer; other marker-like lines belong to someone else and are left untouched. No sentinel means possibly truncated: the resume continues read-only from the previous file in the chain.
 
 ## 4. Body
 

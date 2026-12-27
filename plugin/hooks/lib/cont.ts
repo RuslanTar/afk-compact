@@ -1,6 +1,8 @@
 // Auto-continue, the hourly cap, halt mode and the thrash rule.
 import type { Deps } from './deps'
 import { submitPending, submitSettled, userFirst } from './deps'
+import type { Verdict } from './detect'
+import { isOk } from './detect'
 import type { HaltReason } from './handoff-turn'
 import { claimBy } from './helper'
 import { escalate, helperMissing, log, stamp } from './log'
@@ -19,18 +21,51 @@ async function haltPath(d: Deps, sid: string): Promise<string | undefined> {
   return p ? `${p.watch}/${sid}/halt.json` : undefined
 }
 
-/** Reads `<watch>/<sid>/halt.json` into the load state (a reload keeps halt mode). */
+/** Reads `<watch>/<sid>/halt.json` into the load state (a reload keeps halt mode, but for one a misread summary caused). */
 export async function loadHalt(d: Deps, sid: string): Promise<void> {
   const path = await haltPath(d, sid)
   if (!path) return
   const t = await d.read(path)
   if (t === undefined) return
   try {
-    const j = JSON.parse(t) as { active?: unknown; reason?: unknown }
-    if (j.active === true) d.state.halt = { active: true, reason: typeof j.reason === 'string' ? j.reason : null }
+    const j = JSON.parse(t) as { active?: unknown; reason?: unknown; since?: unknown }
+    if (j.active !== true) return
+    if (j.reason === '2-nonok' && typeof j.since === 'string' && (await falseAlarm(d, `${path.slice(0, -'halt.json'.length)}compactions.jsonl`, Date.parse(j.since)))) {
+      await d.write(path, JSON.stringify({ active: false, reason: null, since: await stamp(d, await d.now(), false) }) + '\n')
+      await log(d, sid, 'halt', { reason: '2-nonok', active: false })
+      return
+    }
+    d.state.halt = { active: true, reason: typeof j.reason === 'string' ? j.reason : null }
   } catch {
     // an unreadable file leaves halt mode off
   }
+}
+
+/** How long before its halt the compaction that caused it may have ended. */
+const HALT_LAG_MS = 5 * 60000
+
+/**
+ * A `2-nonok` halt that rested on a misread summary: versions before 0.1.25 read a complete summary as
+ * `truncated` when Claude Code (2.1.346 and later) added more lines after it than they knew. The
+ * PostCompact hook read the summary without those lines, so its own verdict in the session's
+ * compaction rows tells: the halt's compaction (the last main row at the halt, at most HALT_LAG_MS
+ * before it) reads ok there. No such row, or any other verdict: the halt stands.
+ */
+async function falseAlarm(d: Deps, rows: string, since: number): Promise<boolean> {
+  const t = Number.isNaN(since) ? undefined : await d.read(rows)
+  let last: { verdict?: unknown; verdict_source?: unknown } | undefined
+  for (const line of (t ?? '').split('\n')) {
+    if (!line.includes('"compaction"')) continue
+    try {
+      const r = JSON.parse(line) as { ev?: unknown; actor?: unknown; ts?: unknown; verdict?: unknown; verdict_source?: unknown }
+      const at = typeof r.ts === 'string' ? Date.parse(r.ts) : NaN
+      // `since` has no milliseconds
+      if (r.ev === 'compaction' && r.actor === 'main' && at < since + 1000 && at >= since - HALT_LAG_MS) last = r
+    } catch {
+      // a cut row tells nothing
+    }
+  }
+  return last !== undefined && last.verdict_source === 'postcompact' && typeof last.verdict === 'string' && isOk(last.verdict as Verdict)
 }
 
 export async function enterHalt(d: Deps, sid: string, reason: '2-nonok' | 'thrash' | 'cap'): Promise<void> {

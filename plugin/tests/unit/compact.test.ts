@@ -173,6 +173,48 @@ test('AF-A4: the prefix past the start is taken only behind a header tag line; a
   expect(summaryText('<artifact-content-authored-by-others/>\nno summary here')).toBeUndefined()
 })
 
+// Claude Code 2.1.346 and later add more lines around an installed summary than the plugin knows.
+test('CC346-01: a complete summary with Claude Code\'s own lines around it reads ok: no fallback note, two in a row never halt; one cut in its body with the same lines still halts', async ($, on) => {
+  const w = new World().install(on)
+  w.summaryMode = 'cc346'
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'auto' })
+  expect(w.rowsOf('halt')).toEqual([])
+  expect(w.toasts.some(t => t.includes('not in handoff format'))).toBe(false)
+  const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
+  expect(block?.text).toBeDefined()
+  expect(block?.text).not.toContain('Summary not in handoff format')
+  w.summaryMode = 'cc346-cut'
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'auto' })
+  expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['2-nonok', true]])
+})
+
+test('CC346-02: head lines of an unknown form: the hooks side\'s ok verdict on its whole copy stands when the installed message holds that copy; a copy the message does not hold, or one not ok, changes nothing', async ($, on) => {
+  const w = new World().install(on)
+  w.summaryMode = 'head-text'
+  const saved = (verdict: string, extra = '') => {
+    w.atCompact = () => {
+      const n = markerNonce(w, w.compacts[w.compacts.length - 1]?.instructions) ?? ''
+      const rel = `/.claude/handoffs/r/LAB-42/compact/2026-10-21_14-05-12_5e55a001_c1-${n.slice(0, 6)}.md`
+      w.prevCopy = '~' + rel
+      w.files.set(HOME + rel, `---\nkind: compact-summary\nwriter: postcompact\nnonce: ${n}\nsession_id: ${SID_A}\nactor: main\nverdict: ${verdict}\n---\n${w.summaryBody(n, 'main')}${extra}`)
+    }
+  }
+  const notes = () => w.toasts.filter(t => t.includes('not in handoff format')).length
+  saved('ok')
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'auto' })
+  expect(notes()).toBe(0)
+  expect(w.rowsOf('halt')).toEqual([])
+  saved('ok', 'a line the installed message lost\n')
+  await raiseCompact($, { trigger: 'auto' })
+  expect(notes()).toBe(1)
+  saved('truncated')
+  await raiseCompact($, { trigger: 'auto' })
+  expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['2-nonok', true]])
+})
+
 /** The classic PostCompact hook's copy of the compaction now at the bottom, with this verdict (and nonce, by default its own).
  *  It says `writer: postcompact-fallback` on purpose: the old-copy case (copies before 0.1.3; the hooks write `postcompact` now,
  *  and readers take both). */

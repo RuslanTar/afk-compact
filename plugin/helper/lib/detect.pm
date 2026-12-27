@@ -6,7 +6,8 @@ package detect;
 # line, a <tools-used-before-summary>…</tools-used-before-summary> block, a closed
 # <analysis>…</analysis> block (a PostCompact compact_summary keeps it, 2.1.309), a
 # closed <system-reminder>…</system-reminder> block (the installed message wraps the
-# tools-used block in it, 2.1.311), a `Summary:` line, a `<summary>` tag, and blank
+# tools-used block in it, 2.1.311), in an installed message Claude Code's own notes before or after
+# its first line (_skip_notes), a `Summary:` line, a `<summary>` tag, and blank
 # lines between them), cut before the first `</summary>` when present, else cut installed-message trailers
 # (spec `copy_trailers`, canary-baseline `copy_trailers`), trim trailing blank
 # lines. Sentinel after the close tag: when the first non-blank
@@ -18,7 +19,8 @@ package detect;
 # (empty body: empty string), the reading of tests/fixtures/summaries/expected.tsv
 # and hooks/lib/normalize.ts. Marker: anchored grammar in the first 5 body lines (marker_re on any
 # of them first, else marker_scopeless_re: the marker without a valid s= field, MK-01).
-# Sentinel: the last 3 non-blank lines.
+# Sentinel: the summary's own closing line (the marker's nonce) wherever it stands (closing_line),
+# whatever follows it; without one, any other sentinel in the last 3 non-blank lines (reported only).
 use strict;
 use warnings;
 use utf8;
@@ -48,6 +50,32 @@ sub _chars {
     return $t;
 }
 
+# A self-closing tag alone on its line: how Claude Code opens a note of its own around a summary,
+# whatever the tag's name.
+our $NOTE_TAG = qr{^<[A-Za-z][A-Za-z0-9_-]*(?:[ \t][^<>]*)?/>[ \t]*$};
+
+# A line the head may go on with after a note: another head part, or the marker.
+sub _head_part {
+    my ($x) = @_;
+    return $x =~ /^This session is being continued/ || $x =~ /^\s*<(?:tools-used-before-summary|analysis|system-reminder)>/
+        || $x =~ /^\s*Summary:\s*$/ || $x =~ /^<summary>/ || $x =~ /^\x{27ea}/ ? 1 : 0;
+}
+
+# _skip_notes(lines, i) -> the index after the run of Claude Code's notes at i (each a tag line and the
+# one line of text under it, blank lines between them) when a head part or the marker follows it,
+# else i: a tag line the summary itself starts with stays body.
+sub _skip_notes {
+    my ($l, $i) = @_;
+    my $k = $i;
+    while (1) {
+        $k++ while $k < @$l && $l->[$k] =~ /^\s*$/;
+        return $i if $k >= @$l;
+        return ($k > $i && _head_part($l->[$k])) ? $k : $i if $l->[$k] !~ $NOTE_TAG;
+        $k++;
+        $k++ if $k < @$l && $l->[$k] =~ /\S/ && $l->[$k] !~ $NOTE_TAG && !_head_part($l->[$k]);
+    }
+}
+
 # normalize(text) -> (\@body_lines, $normalized, $moved): $moved = the body index of a sentinel
 # moved from after `</summary>`, else undef
 sub normalize {
@@ -55,11 +83,21 @@ sub normalize {
     $text = _chars($text);
     $text =~ s/\r\n?/\n/g;
     my @l = split /\n/, $text, -1;
-    my $i = 0;
+    # Notes are read as head parts only in an installed message, up to its `Summary:` line or
+    # `<summary>` tag: Claude Code writes none in the text a PostCompact hook gets.
+    my $i = _skip_notes(\@l, 0);
+    $i = 0 unless $i < @l && $l[$i] =~ /^This session is being continued/;
+    my $installed = 0;
     while ($i < @l) {
         my $x = $l[$i];
         if ($x =~ /^\s*$/) { $i++; next }
-        if ($x =~ /^This session is being continued/) { $i++; next }
+        if ($x =~ /^This session is being continued/) { $installed = 1; $i++; next }
+        if ($installed && $x =~ $NOTE_TAG) {
+            my $k = _skip_notes(\@l, $i);
+            last if $k == $i;
+            $i = $k;
+            next;
+        }
         if ($x =~ /^\s*<tools-used-before-summary>/) {
             while ($i < @l && $l[$i] !~ m{</tools-used-before-summary>}) { $i++ }
             $i++;
@@ -83,8 +121,9 @@ sub normalize {
             $i = $j + 1;
             next;
         }
-        if ($x =~ /^\s*Summary:\s*$/) { $i++; next }
+        if ($x =~ /^\s*Summary:\s*$/) { $installed = 0; $i++; next }
         if ($x =~ /^\s*<summary>(.*)$/) {
+            $installed = 0;
             my $rest = $1;
             if ($rest =~ /\S/) { $l[$i] = $rest; last }
             $i++;
@@ -164,13 +203,14 @@ sub scan {
             last;
         }
     }
+    my $at = defined $r{nonce} ? closing_line($b, $r{nonce}, $r{marker_line}, $sre) : undef;
     my $k = 0;
-    for (my $j = $#$b; $j >= 0 && $k < 3; $j--) {
+    for (my $j = $#$b; $j >= 0 && (defined $at || $k < 3); $j--) {
         next if $b->[$j] =~ /^\s*$/;
         $k++;
-        my $x = _rstrip($b->[$j]);
-        if ($x =~ $sre) {
-            @r{qw(sentinel_from_end sentinel_nonce)} = ($k, $1);
+        my $n = defined $at ? ($j == $at ? $r{nonce} : undef) : _rstrip($b->[$j]) =~ $sre ? $1 : undef;
+        if (defined $n && (defined $at || !defined $r{nonce} || $n ne $r{nonce})) {
+            @r{qw(sentinel_from_end sentinel_nonce)} = ($k, $n);
             $r{sentinel_place} = (defined $moved && $j == $moved) ? 'after-close' : 'inside';
             last;
         }
@@ -184,10 +224,31 @@ sub scan {
     return \%r;
 }
 
+# closing_line(lines, nonce, marker_line, sentinel_re) -> the index of the summary's own closing line,
+# or undef: the last line after the marker in the sentinel grammar with the marker's nonce that ends
+# the body. What follows it is not judged, so nothing Claude Code or the model adds there makes a
+# complete summary read as cut. A copy of the line quoted inside the body is not its end: a section
+# heading of the spec follows it, or it stands in a code fence that closes after it.
+sub closing_line {
+    my ($b, $nonce, $marker_line, $sre) = @_;
+    my $fence = qr/^[ \t]*(?:```|~~~)/;
+    my @heads = (spec::list('sections_main'), spec::list('sections_subagent'));
+    my $after = 0;
+    for (my $j = $#$b; $j >= $marker_line; $j--) {
+        my $x = $b->[$j];
+        return undef if grep { index($x, $_) == 0 } @heads;
+        $after = 1 if $x =~ $fence;
+        next unless _rstrip($x) =~ $sre && $1 eq $nonce;
+        my $n = grep { $_ =~ $fence } @$b[$marker_line .. $j - 1];
+        return $j if !$after || $n % 2 == 0;
+    }
+    return undef;
+}
+
 # unclosed(lines, scope, sentinel_re) -> 1 when no body line is in the sentinel grammar (any
 # nonce) and the body holds every section the spec's `unclosed_required` lists for the marker's
-# scope (sub, else main), in that order, with text under the last (or after a colon on its heading
-# line, as in `## Next steps: 1. ...`): a summary complete
+# scope (sub, else main), in that order, with text of its own under the last, not a line Claude Code
+# adds after a summary (or text after a colon on its heading line, as in `## Next steps: 1. ...`): a summary complete
 # but for its closing line (0.1.3: 3 of 77 saved summaries, each complete through Next steps);
 # else 0
 sub unclosed {
@@ -203,7 +264,9 @@ sub unclosed {
         $j++;
     }
     return 1 if substr($b->[$j - 1], length $heads->[-1]) =~ /:\s*\S/;
-    return (grep { /\S/ } @$b[$j .. $#$b]) ? 1 : 0;
+    my ($first) = grep { /\S/ } @$b[$j .. $#$b];
+    return 0 if !defined $first || $first =~ $NOTE_TAG;
+    return (grep { my $t = $_; $first =~ /$t/ } spec::list('copy_trailers')) ? 0 : 1;
 }
 
 # alias_scan(text, name) -> scan() with the marker and sentinel grammar written under a former

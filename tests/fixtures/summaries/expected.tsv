@@ -13,7 +13,7 @@ file	verdict	marker_line	sentinel_from_end	nonce	scope	normalized_sha256	dispatc
 12-text-after-sentinel.txt	ok-trailer	1	2	1a2b3c4d	main	6cdbafe121097120716805da4b0eeb8c0b41cfb08989633c1a506799d499ecb5		inside
 13-sentinel-missing.txt	ok-unclosed	1	-	1a2b3c4d	main	44a1c9d80d80137f54704794133068798b8aa687167a590cbaaab0feac725ce5		-
 14-sentinel-nonce-differs.txt	truncated	1	1	1a2b3c4d	main	dfb4c9a8f478ccf9b247b540953375e7cfd792053d9ace29284ba3f1a768d6b7		inside
-15-sentinel-fourth-from-end.txt	truncated	1	-	1a2b3c4d	main	493c7fb8742f5efad1ec7ecb4ac9c72b6121a46a8de4aec5287616c8b04b2411		-
+15-sentinel-fourth-from-end.txt	ok-trailer	1	4	1a2b3c4d	main	493c7fb8742f5efad1ec7ecb4ac9c72b6121a46a8de4aec5287616c8b04b2411		inside
 16-sentinel-third-from-end.txt	ok-trailer	1	3	1a2b3c4d	main	c4fce0057bdbc066499f7dc39e90500871eb82d87dc44577e5938a9357034f3a		inside
 17-post-sub-ok.txt	ok	1	1	5e6f7081	sub	a2aceeee613872e90de849369f56aaab479c9846403822ba671e4391eca4fb37		inside
 18-mod-wrapper-sub-ok.txt	ok	1	1	5e6f7081	sub	a2aceeee613872e90de849369f56aaab479c9846403822ba671e4391eca4fb37		inside

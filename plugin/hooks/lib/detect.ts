@@ -3,7 +3,7 @@
 // them for the run-time plugin name; otherwise (no block yet, or another name, as in tests) the
 // grammar is the marker grammar with the run-time name.
 import { SPEC } from './spec.gen'
-import { strip } from './normalize'
+import { isNoteTag, strip } from './normalize'
 import { sha256 } from './normalize'
 
 export type Verdict = 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
@@ -140,18 +140,20 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
       scopeMissing = true
     }
   }
+  // The summary's own closing line (the marker's nonce) counts wherever it stands: Claude Code adds
+  // lines after it, more of them with each version. Only without one is another sentinel looked
+  // for, in the last 3 non-blank lines (reported, never a complete summary).
+  const closedAt = nonce === null || markerLine === null ? null : closingLine(lines, nonce, markerLine, g.sentinel)
   let sentinelFromEnd: number | null = null
-  let sentinelNonce: string | null = null
   let sentinelAt: number | null = null
   let k = 0
-  for (let i = lines.length - 1; i >= 0 && k < 3; i--) {
+  for (let i = lines.length - 1; i >= 0 && (closedAt !== null || k < 3); i--) {
     const line = lines[i] ?? ''
     if (line.trim() === '') continue
     k++
-    const m = g.sentinel.exec(line)
-    if (m) {
+    const m = closedAt === null ? g.sentinel.exec(line.trimEnd()) : null
+    if (i === closedAt || (m && m[1] !== nonce)) {
       sentinelFromEnd = k
-      sentinelNonce = m[1] ?? null
       sentinelAt = i
       break
     }
@@ -177,8 +179,8 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
     if (ctx.scope === 'sub' && (scope === 'main' || hasResumeHeading())) return 'scope-leak'
     if (ctx.scope === 'main' && scope === 'sub') return 'scope-leak'
     if (nonce === null) return 'unshaped'
-    if (sentinelFromEnd === null || sentinelNonce !== nonce) return unclosed(lines, scope, g.sentinel) ? 'ok-unclosed' : 'truncated'
-    if (sentinelFromEnd > 1) return 'ok-trailer'
+    if (closedAt === null) return unclosed(lines, scope, g.sentinel) ? 'ok-unclosed' : 'truncated'
+    if (sentinelFromEnd !== 1) return 'ok-trailer'
     return 'ok'
   }
 
@@ -188,10 +190,34 @@ export function detectSummary(raw: string, plugin: string, ctx: DetectContext = 
   }
 }
 
+const FENCE = /^[ \t]*(?:```|~~~)/
+
+/**
+ * The index of the summary's own closing line, or null: the last line after the marker in the
+ * sentinel grammar with the marker's nonce that ends the body. What follows it is not judged, so
+ * nothing Claude Code or the model adds there makes a complete summary read as cut. A copy of the
+ * line quoted inside the body is not its end: a section heading of the spec follows it, or it stands
+ * in a code fence that closes after it. detect.pm `closing_line` and tools/fixtures-gen read the same.
+ */
+export function closingLine(lines: readonly string[], nonce: string, markerLine: number, sentinel: RegExp): number | null {
+  const heads = [...specStrings('sections_main'), ...specStrings('sections_subagent')]
+  let fenceAfter = false
+  for (let i = lines.length - 1; i >= markerLine; i--) {
+    const line = lines[i] ?? ''
+    if (heads.some(h => line.startsWith(h))) return null
+    if (FENCE.test(line)) fenceAfter = true
+    if (sentinel.exec(line.trimEnd())?.[1] !== nonce) continue
+    const fences = lines.slice(markerLine, i).filter(l => FENCE.test(l)).length
+    if (!fenceAfter || fences % 2 === 0) return i
+  }
+  return null
+}
+
 /**
  * 0.1.3: true when no body line is in the sentinel grammar (any nonce) and the body holds every
  * section the spec's `unclosed_required` lists for the marker's scope (sub, else main), in that
- * order, with text under the last (or after a colon on its heading line, `## Next steps: 1. ...`): a
+ * order, with text of its own under the last, not a line Claude Code adds after a summary (or text
+ * after a colon on its heading line, `## Next steps: 1. ...`): a
  * summary complete but for its closing line (3 of 77 saved summaries, each complete through Next
  * steps). detect.pm `unclosed` and tools/fixtures-gen read the same.
  */
@@ -208,7 +234,8 @@ export function unclosed(lines: readonly string[], scope: Scope | null, sentinel
     j++
   }
   if (/:\s*\S/.test((lines[j - 1] ?? '').slice((heads[heads.length - 1] as string).length))) return true
-  return lines.slice(j).some(l => l.trim() !== '')
+  const first = lines.slice(j).find(l => l.trim() !== '')
+  return first !== undefined && !isNoteTag(first) && !specStrings('copy_trailers').some(t => new RegExp(t).test(first))
 }
 
 /** A verdict readers treat as ok. */

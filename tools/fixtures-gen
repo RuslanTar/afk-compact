@@ -11,7 +11,7 @@ Usage:
   tools/fixtures-gen --check         fixture checks (below) plus drift: the five files on disk
                                      must equal a fresh render; exit 1 on any problem
   tools/fixtures-gen --clean         remove the five generated files (nothing else)
-  tools/fixtures-gen --print-expected [p5|acuity|idle|cc311|unclosed|scopeless]
+  tools/fixtures-gen --print-expected [p5|acuity|idle|cc311|unclosed|scopeless|cc346]
                                      print summaries/expected.tsv (or summaries/<table>/expected.tsv)
                                      as the reference detector computes it (authoring aid; never
                                      writes)
@@ -19,7 +19,7 @@ Usage:
 
 Checks run by --check (the WP-fix exit list):
   parse     every *.json under tests/fixtures parses; every *.jsonl line parses
-  expected  summaries/expected.tsv and each sub-table (p5/, acuity/, idle/, cc311/, unclosed/, scopeless/) equal
+  expected  summaries/expected.tsv and each sub-table (p5/, acuity/, idle/, cc311/, unclosed/, scopeless/, cc346/) equal
             the reference detector (with the sentinel-after-close rule) on every file
   secrets   no file under tests/fixtures, tools/fixtures-gen or the generated output holds a
             secret-shaped string; every secrets/corpus.json entry hits its declared class once
@@ -127,7 +127,11 @@ EXPECTED = os.path.join(SUMMARIES, "expected.tsv")
 # (24), and a body cut inside stays truncated (25 main, 26 sub); then one character after s= (27-33):
 # the value is an ASCII class (no ASCII space or control character), so U+FEFF, U+0085, U+00A0,
 # U+2028 and U+1F600 count and U+001C and U+007F do not, the same in the TS, Perl and Python readers.
-SUB_TABLES = ("p5", "acuity", "idle", "cc311", "unclosed", "scopeless")
+# cc346: what Claude Code 2.1.346 to 2.1.358 puts around a summary: notes (a tag line and its text)
+# before it and after its closing line, and one more closing sentence (01-04, the PostCompact form 05);
+# text of the model's own after the closing line (06); the closing line quoted in the body (07-10); a cut
+# body with those lines after it (11, 12), another nonce (13), tag lines that are the summary's own (14, 15).
+SUB_TABLES = ("p5", "acuity", "idle", "cc311", "unclosed", "scopeless", "cc346")
 PAYLOADS = os.path.join(FIX, "payloads")
 # 0.1.4 T-10: the junk-path table both path rules read (skills/begin.pm junk_path, nudge.ts junkPath)
 JUNK_PATHS = os.path.join(FIX, "paths", "junk-paths.json")
@@ -214,14 +218,42 @@ def cut_trailers(body, trailers, keep):
     return body
 
 
+# A self-closing tag alone on its line: how Claude Code opens a note of its own around a summary.
+NOTE_TAG = re.compile(r"^<[A-Za-z][A-Za-z0-9_-]*(?:[ \t][^<>]*)?/>[ \t]*$")
+
+
+def head_part(line):
+    """A line the head may go on with after a note: another head part, or the marker."""
+    s = line.strip()
+    return (line.startswith(("This session is being continued", "<summary>", "\u27ea")) or s == "Summary:"
+            or s.startswith(("<tools-used-before-summary>", "<analysis>", "<system-reminder>")))
+
+
+def skip_notes(lines, i):
+    """The index after the run of Claude Code's notes at i (each a tag line and the one line of text
+    under it, blank lines between them) when a head part or the marker follows it, else i."""
+    k = i
+    while True:
+        while k < len(lines) and not lines[k].strip():
+            k += 1
+        if k >= len(lines):
+            return i
+        if not NOTE_TAG.match(lines[k]):
+            return k if k > i and head_part(lines[k]) else i
+        k += 1
+        if k < len(lines) and lines[k].strip() and not NOTE_TAG.match(lines[k]) and not head_part(lines[k]):
+            k += 1
+
+
 def normalize(text, name=None, trailers=()):
     """Normalized body: wrapper parts stripped from the head, cut at </summary>, \\n line ends.
 
     Head (repeated until none applies, blank lines between parts dropped): a line starting
     `This session is being continued`; a `<tools-used-before-summary>` block through its closing
     tag; a closed `<analysis>` block (the PostCompact form keeps it, 2.1.309); a closed
-    `<system-reminder>` block (the installed form wraps the tools-used block in it, 2.1.311); a
-    `Summary:` line; a `<summary>` tag (text after the tag on the same line is body).
+    `<system-reminder>` block (the installed form wraps the tools-used block in it, 2.1.311); in an
+    installed message, up to its `Summary:` line or `<summary>` tag, Claude Code's own notes before or
+    after its first line (skip_notes); a `Summary:` line; a `<summary>` tag (text after the tag on the same line is body).
     Tail: the body ends before the first line holding `</summary>` (text before the tag on that
     line is body). Sentinel after the close tag (needs `name`): when
     the first non-blank text after `</summary>` (the rest of that line, else the next non-blank
@@ -234,13 +266,22 @@ def normalize(text, name=None, trailers=()):
     the body when it was moved, else None.
     """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    i = 0
+    i = skip_notes(lines, 0)
+    if not (i < len(lines) and lines[i].startswith("This session is being continued")):
+        i = 0
+    installed = False
     while i < len(lines):
         s = lines[i].strip()
         if s == "":
             i += 1
         elif lines[i].startswith("This session is being continued"):
+            installed = True
             i += 1
+        elif installed and NOTE_TAG.match(lines[i]):
+            k = skip_notes(lines, i)
+            if k == i:
+                break
+            i = k
         elif s.startswith("<tools-used-before-summary>"):
             while i < len(lines) and "</tools-used-before-summary>" not in lines[i]:
                 i += 1
@@ -264,8 +305,10 @@ def normalize(text, name=None, trailers=()):
                 break
             i = j + 1
         elif s == "Summary:":
+            installed = False
             i += 1
         elif lines[i].startswith("<summary>"):
+            installed = False
             rest = lines[i][len("<summary>"):]
             if rest.strip():
                 lines[i] = rest
@@ -305,11 +348,31 @@ def sentinel_grammar(name):
     return re.compile(r"^⟪/" + re.escape(name) + r" n=([0-9a-f]{8})⟫$")
 
 
+def closing_line(lines, nonce, marker_line, sentinel_re):
+    """The index of the summary's own closing line, or None: the last line after the marker in the
+    sentinel grammar with the marker's nonce that ends the body, whatever follows it. A copy quoted
+    inside the body is not its end: a section heading of the spec follows it, or it stands in a code
+    fence that closes after it."""
+    heads = tuple((literals().get("sections_main") or []) + (literals().get("sections_subagent") or []))
+    fence = re.compile(r"^[ \t]*(?:```|~~~)")
+    for i in range(len(lines) - 1, marker_line - 1, -1):
+        m = sentinel_re.match(lines[i].rstrip())
+        if not m or m.group(1) != nonce:
+            continue
+        if any(ln.startswith(heads) for ln in lines[i + 1:]):
+            continue
+        opened = sum(1 for ln in lines[marker_line:i] if fence.match(ln)) % 2 == 1
+        if opened and any(fence.match(ln) for ln in lines[i + 1:]):
+            continue
+        return i
+    return None
+
+
 def unclosed(lines, scope, sentinel_re):
     """0.1.3 ok-unclosed: no line in the sentinel grammar (any nonce), and every section the spec's
     unclosed_required lists for the marker's scope (sub, else main) is there, in order, with
-    text under the last (or after a colon on its heading line); a summary complete but for its
-    closing line."""
+    text of its own under the last, not a line Claude Code adds after a summary (or text after a colon
+    on its heading line); a summary complete but for its closing line."""
     if any(sentinel_re.match(ln.rstrip()) for ln in lines):
         return False
     heads = (literals().get("unclosed_required") or {}).get("sub" if scope == "sub" else "main") or []
@@ -324,7 +387,9 @@ def unclosed(lines, scope, sentinel_re):
         j += 1
     if re.search(r":\s*\S", lines[j - 1][len(heads[-1]):]):
         return True
-    return any(ln.strip() for ln in lines[j:])
+    first = next((ln for ln in lines[j:] if ln.strip()), None)
+    return (first is not None and not NOTE_TAG.match(first)
+            and not any(rx.search(first) for rx in compile_trailers(literals().get("copy_trailers") or [])))
 
 
 def detect(text, name, dispatch=None, trailers=()):
@@ -356,11 +421,13 @@ def detect(text, name, dispatch=None, trailers=()):
                 marker_line, nonce, scope_missing = idx + 1, m.group(1), True
                 break
     nonblank = [(ix, ln) for ix, ln in enumerate(lines) if ln.strip()]
-    sfe = s_nonce = place = None
-    for k in range(1, min(3, len(nonblank)) + 1):
-        m = sentinel_re.match(nonblank[-k][1])
-        if m:
-            sfe, s_nonce = k, m.group(1)
+    # The own closing line wherever it stands; without one, another sentinel in the last 3 lines.
+    closed = closing_line(lines, nonce, marker_line, sentinel_re) if nonce else None
+    sfe = place = None
+    for k in range(1, (len(nonblank) if closed is not None else min(3, len(nonblank))) + 1):
+        m = sentinel_re.match(nonblank[-k][1].rstrip())
+        if nonblank[-k][0] == closed if closed is not None else m and m.group(1) != nonce:
+            sfe = k
             place = "after-close" if nonblank[-k][0] == moved else "inside"
             break
     resume_heading = any(ln.startswith("## Resume here") for ln in lines)
@@ -385,7 +452,7 @@ def detect(text, name, dispatch=None, trailers=()):
     if verdict is None:
         if not nonce:
             verdict = "unshaped"
-        elif sfe is None or s_nonce != nonce:
+        elif closed is None:
             verdict = "ok-unclosed" if unclosed(lines, scope, sentinel_re) else "truncated"
         elif sfe > 1:
             verdict = "ok-trailer"
