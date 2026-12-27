@@ -1826,7 +1826,9 @@ fn a_record_that_cannot_be_written_is_an_error() {
             let e = d.answers[0].clone().expect_err("an error");
             let at = format!("lock write {}: ", lock.display());
             assert!(e.starts_with(&at), "{side:?}: {e} {}", d.stderr);
-            assert_eq!(read(&lock), "", "{side:?}");
+            // the file is there and can be read (`read` gives "" for one that is not)
+            let left = std::fs::read(&lock).unwrap_or_else(|e| panic!("{side:?}: {e}"));
+            assert_eq!(String::from_utf8_lossy(&left), "", "{side:?}");
             assert!(!ran.exists(), "{side:?}: the callback ran");
             e[at.len()..].to_string()
         })
