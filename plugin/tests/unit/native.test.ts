@@ -285,3 +285,49 @@ test('NF-U17: a facts block delivered 11 minutes later is measured again with --
   expect(b).not.toContain('bash_7')
   expect(w.callsOf('measure').every(c => c.args.includes('--facts'))).toBe(true)
 })
+
+test('NF-U18: native: the plugin\'s own idle compaction, in place of Claude Code\'s, calls $.session.compact with no argument too; its record is tagged; no digest and no submit', { options: { summary_form: 'native', idle_handoff_turn: 'true', idle_digest: 'submit' } }, async ($, on) => {
+  const w = world(on)
+  w.policy = { idleCompaction: false }
+  w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
+  await w.start($)
+  await w.userTurn($)
+  w.tokens = 260000
+  await w.turnEnd($, 'Done with that step.')
+  await w.advance(54 * 60000)
+  expect(w.rowsOf('idle_compact').length).toBe(1)
+  expect(w.compacts.map(c => [c.trigger, c.instructions])).toEqual([[undefined, undefined]])
+  expect(w.compactKeys[0]).not.toContain('instructions')
+  const d = w.callsOf('dispatch')
+  expect(d.map(c => [w.flag(c, '--channel'), w.flag(c, '--tags'), w.flag(c, '--instr-bytes'), c.args.includes('--idle=true')])).toEqual([['mod-self', 'native', '0', true]])
+  expect(w.callsOf('save-copy').map(c => w.flag(c, '--nonce'))).toEqual([w.flag(d[0], '--nonce')])
+  await w.advance(60000)
+  expect([w.submits, w.rowsOf('digest_submit'), w.rowsOf('halt')]).toEqual([[], [], []])
+})
+
+test('NF-U19: a native summary of 13,000 characters: no pop-up about four compactions at the first one', NATIVE, async ($, on) => {
+  const w = world(on)
+  const base = w.summaryMessages.bind(w)
+  w.summaryMessages = instr => base(instr).map(m => (m.role === 'user' ? { ...m, text: m.text + 'x'.repeat(13000) + '\n' } : m))
+  await raiseCompact($, { trigger: 'auto' })
+  expect(w.toasts).toEqual([])
+})
+
+test('NF-U20: a native compaction while the automation is paused: a job\'s result gets the paused line with its reason; a person\'s prompt, which ends the pause, does not', NATIVE, async ($, on) => {
+  const w = world(on)
+  await w.start($)
+  const pause = async (): Promise<void> => {
+    w.summaryMode = 'native-empty'
+    await raiseCompact($, { trigger: 'auto' })
+    await raiseCompact($, { trigger: 'auto' })
+    w.summaryMode = 'native'
+    await raiseCompact($, { trigger: 'auto' })
+  }
+  await pause()
+  await w.userTurn($, '<task-notification><task-id>bash_7</task-id><status>completed</status></task-notification>', 'task-notification')
+  expect(await blockOf($, w)).toContain('The plugin\'s own compactions and continues are paused (compaction failed twice in a row).')
+  await w.turnEnd($)
+  await pause()
+  await w.userTurn($, 'back')
+  expect(await blockOf($, w)).toBeUndefined()
+})
