@@ -76,6 +76,7 @@ export const SPEC = {
     "^The messages after this summary are the most recent messages from before compaction"
   ],
   "verdicts": [
+    "native",
     "stale",
     "scope-leak",
     "unshaped",
@@ -88,6 +89,12 @@ export const SPEC = {
     "ok",
     "ok-trailer",
     "ok-unclosed"
+  ],
+  "healthy_verdicts": [
+    "ok",
+    "ok-trailer",
+    "ok-unclosed",
+    "native"
   ],
   "unclosed_required": {
     "main": [

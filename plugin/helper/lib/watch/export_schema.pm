@@ -37,7 +37,7 @@ use utf8;
 
 our $VERSION = 1;
 
-my @VERDICT = qw(ok ok-trailer ok-unclosed unshaped truncated stale scope-leak none);
+my @VERDICT = qw(ok ok-trailer ok-unclosed native unshaped truncated stale scope-leak none);
 my @TRIGGER = qw(auto manual plugin precompute unknown);
 my @CHANNEL = qw(mod-hook mod-self classic none sessionstart prompt.context prompt.submit);
 my @SEAT = qw(mod-hook mod-self classic-only none);
@@ -105,7 +105,7 @@ our %SCHEMA = (
         fabricated_check_tokens => 'int', instructions_bytes => 'int', summary_chars => 'int', shape_class => 'word',
         pre_tokens => 'num', post_tokens => 'num', duration_ms => 'num', precomputed => 'bool',
         copy => [pre => [qw(saved exists late unattributed)], [qw(failed)]], copy_path => 'slot',
-        resume => [pre => [qw(undelivered none-subagent pending)], [qw(delivered dropped)]],
+        resume => [pre => [qw(undelivered none-subagent none-empty pending)], [qw(delivered dropped)]],
         checkpoint_ms => [counts => 'word'], evidence => [counts => 'word'], nudged => 'bool', continued => 'bool',
         halt => 'word', handoff_turn => [pre => [qw(none published race aborted)], [qw(failed skipped)]],
         handoff_ht => 'hash', handoff_tokens => 'num', handoff_calls => 'int', handoff_result_chars => 'int',
@@ -127,7 +127,7 @@ our %SCHEMA = (
     },
     precompact => {
         trigger => [enum => qw(auto manual)], ci_bytes => 'int', ci_has_nonce => 'bool', ci_nonce => 'nonce',
-        ci_foreign_header => 'bool', keyset_hash => 'hex8',
+        ci_foreign_header => 'bool', keyset_hash => 'hex8', rec_nonce => 'nonce',
     },
     # 0.1.7: a plugin compaction's plan-window shares before and after it, by window kind
     compacted => {
@@ -138,7 +138,7 @@ our %SCHEMA = (
         usage_src => [list => 'wsrc'], usage_age_s_before => [counts => 'word'], usage_age_s_after => [counts => 'word'],
     },
     postcompact => {
-        trigger => [enum => qw(auto manual)], nonce_found => 'nonce', scope_found => [enum => qw(main sub manual)],
+        trigger => [enum => qw(auto manual)], nonce_found => 'nonce', rec_nonce => 'nonce', scope_found => [enum => qw(main sub manual)],
         verdict => [enum => @VERDICT], marker_line => 'int', sentinel_from_end => 'int', summary_chars => 'int',
         size_band => 'word', form => [enum => qw(main sub)], main_headings => 'int',
         section_chars => [counts => 'heading'], elements => [counts => 'word'], fabricated_check_tokens => 'int',

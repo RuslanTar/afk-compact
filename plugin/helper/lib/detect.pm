@@ -228,6 +228,16 @@ sub scan {
     return \%r;
 }
 
+# scan_native(text) -> the scan of a summary in Claude Code's own form (summary_form native): the
+# normalized body and its size alone. No marker, closing line, section or Status of the plugin's is
+# read in it, whatever it repeats of an earlier summary. `native` travels with the scan: the verdict,
+# the saved copy and its stash go by it.
+sub scan_native {
+    my ($text) = @_;
+    my ($b, $norm) = normalize($text);
+    return { lines => $b, normalized => $norm, chars => length($norm), native => 1 };
+}
+
 # closing_line(lines, nonce, marker_line, sentinel_re) -> the index of the summary's own closing line,
 # or undef: the last line after the marker in the sentinel grammar with the marker's nonce that ends
 # the body. What follows it is not judged, so nothing Claude Code or the model adds there makes a
@@ -334,6 +344,7 @@ sub alias_scan {
 our $ACUITY_RE = '(?:^|· )Acuity: (stable|watch|unstable)\b';
 sub acuity {
     my ($s) = @_;
+    return '-' if $s->{native};
     my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do { my $x = $ACUITY_RE; qr/$x/ };
     for my $l (@{ $s->{lines} || [] }) { return $1 if $l =~ $re }
     return '-';
@@ -345,6 +356,7 @@ sub acuity {
 #        marker_earlier (1 = the marker's nonce belongs to an earlier dispatch)
 sub verdict {
     my ($s, %c) = @_;
+    return $s->{normalized} =~ /\S/ ? 'native' : 'unshaped' if $s->{native};
     my $m = defined $s->{nonce};
     return 'stale' if $c{precomputed};
     if ($m) {

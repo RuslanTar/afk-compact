@@ -6,7 +6,7 @@ import { SPEC } from './spec.gen'
 import { isNoteTag, strip } from './normalize'
 import { sha256 } from './normalize'
 
-export type Verdict = 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
+export type Verdict = 'native' | 'stale' | 'scope-leak' | 'unshaped' | 'ok-unclosed' | 'truncated' | 'ok-trailer' | 'ok'
 export type Scope = 'main' | 'sub' | 'manual'
 
 /** Reads one key of the spec-literals block, or undefined when the block or key is absent. */
@@ -90,6 +90,8 @@ export type DetectContext = {
   precomputed?: boolean
   /** PostCompact with no preceding dispatch at all. */
   noDispatch?: boolean
+  /** The compaction kept Claude Code's own form (`summary_form: native`): only whether there is text is read. */
+  native?: boolean
 }
 
 export type Detection = {
@@ -114,6 +116,12 @@ export type Detection = {
 export function detectSummary(raw: string, plugin: string, ctx: DetectContext = {}, extraTrailers: readonly string[] = []): Detection {
   const g = grammar(plugin)
   const { lines, body, movedSentinel } = strip(raw, [...specStrings('copy_trailers'), ...extraTrailers], g.sentinel)
+  if (ctx.native === true) {
+    return {
+      verdict: body.trim() !== '' ? 'native' : 'unshaped', marker_line: null, sentinel_from_end: null, sentinel_place: null,
+      nonce: null, scope: null, scope_missing: false, normalized: body, sha256: sha256(body),
+    }
+  }
   let markerLine: number | null = null
   let nonce: string | null = null
   let scope: Scope | null = null
@@ -275,6 +283,11 @@ function sectionsComplete(lines: readonly string[], scope: Scope | null): boolea
 /** A verdict readers treat as ok. */
 export function isOk(v: Verdict): boolean {
   return v === 'ok' || v === 'ok-trailer' || v === 'ok-unclosed'
+}
+
+/** A verdict nothing warns or pauses on: an ok one, or `native` (Claude Code's own form, not read). The spec's `healthy_verdicts`. */
+export function isHealthy(v: Verdict): boolean {
+  return v === 'native' || isOk(v)
 }
 
 export type InstrMarker = { nonce: string; scope: 'main' | 'sub' }

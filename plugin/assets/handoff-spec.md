@@ -43,7 +43,7 @@ Each heading of both forms has a fixed section id (`section_ids`, e.g. `main:nex
 
 ## 3. Verdicts
 
-First match wins: `stale` · `scope-leak` · `unshaped` · `ok-unclosed` · `truncated` · `ok-trailer` · `ok`. `ok-unclosed`: no line in the sentinel grammar, and every section `unclosed_required` lists for the marker's scope is there, in order, the last with text of its own under it, not a line Claude Code adds (a summary complete but for its closing line); a summary cut inside its body stays `truncated`. For readers, "ok" means `ok`, `ok-trailer` or `ok-unclosed`.
+First match wins: `stale` · `scope-leak` · `unshaped` · `ok-unclosed` · `truncated` · `ok-trailer` · `ok`. `ok-unclosed`: no line in the sentinel grammar, and every section `unclosed_required` lists for the marker's scope is there, in order, the last with text of its own under it, not a line Claude Code adds (a summary complete but for its closing line); a summary cut inside its body stays `truncated`. For readers, "ok" means `ok`, `ok-trailer` or `ok-unclosed`. `native` comes before all of these: with `summary_form: native` the summary is Claude Code's own and its form is not read, so the word says only that there is text; it is no `ok`, and nothing warns or pauses on it (`healthy_verdicts`).
 
 ## 4. Vocabularies
 
@@ -350,8 +350,9 @@ Patterns use the subset that both Perl and JavaScript read the same way: no flag
     "^Continue the conversation from where it left off without asking",
     "^The messages after this summary are the most recent messages from before compaction"
   ],
-  "verdicts": ["stale", "scope-leak", "unshaped", "ok-unclosed", "truncated", "ok-trailer", "ok"],
+  "verdicts": ["native", "stale", "scope-leak", "unshaped", "ok-unclosed", "truncated", "ok-trailer", "ok"],
   "ok_verdicts": ["ok", "ok-trailer", "ok-unclosed"],
+  "healthy_verdicts": ["ok", "ok-trailer", "ok-unclosed", "native"],
   "unclosed_required": {
     "main": ["## Resume here", "## User constraints", "## In flight", "## Live state", "## Open questions", "## Next steps"],
     "sub": ["## Task as assigned", "## Constraints from the parent", "## Report", "## Done", "## Findings", "## Produced but not yet delivered", "## Own background tasks", "## Next action"]
