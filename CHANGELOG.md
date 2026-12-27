@@ -6,24 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-27
+
+afk-compact 0.1.25 no longer takes a complete summary for a cut-off one on newer Claude Code versions, which could pause auto-continue and the plugin's own compactions. Its file locks and the time limits of the commands it runs are also more reliable. The one-line install needs 2.1.292 or newer. Requires Claude Code 2.1.287 or newer; tested against 2.1.357.
+
 ### Changed
 
-- The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
 - When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
-- `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
+- The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
 
 ### Fixed
 
-- A lock file that cannot be read now counts as held; it counted as free.
-- The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
-- Two calls can no longer work under the same lock when its file is removed while the first one takes it.
-- The time limit of a command that the plugin runs now also covers a command that closes its output and runs on, or that does not read its input; the plugin waited for it without a limit.
-- When the plugin stops a command at its time limit, processes that the command started and that ignore the stop signal are now killed too, also when the command itself ends first.
-- The 0.3 seconds between the stop signal and the forced kill are now measured by the clock, so many short delays on a busy machine no longer add up to 1.5 seconds. One long delay can still stretch them.
 - On Claude Code 2.1.346 and later, complete summaries often read `truncated`, and two in a row paused auto-continue and plugin compactions. A summary now counts as complete at its own closing line, whatever Claude Code adds around it; one cut short still reads `truncated`.
 - A session that such a misread summary had paused resumes auto-continue and plugin compactions when the new version loads, if the copy saved at that compaction read as complete. Otherwise your next message ends the pause, as before.
 - Text that the model writes after the end of its summary is no longer dropped without notice: the raw summary is kept, redacted, and `/afk-compact:status` lists it.
 - A correctly saved copy no longer raises a `copy-mismatch` notice when the model added text after the summary's closing line.
+- A lock file that cannot be read now counts as held; it counted as free.
+- The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
+- Two calls can no longer work under the same lock when its file is removed while the first one takes it.
+- `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
+- `watch prune` now keeps all watcher files of a session while one of its lock files is in use; it could delete a lock that another process held.
+- The time limit of a command that the plugin runs now also covers a command that closes its output and runs on, or that does not read its input; the plugin waited for it without a limit.
+- When the plugin stops a command at its time limit, processes that the command started and that ignore the stop signal are now killed too, also when the command itself ends first.
+- The 0.3 seconds between the stop signal and the forced kill are now measured by the clock, so many short delays on a busy machine no longer add up to 1.5 seconds. One long delay can still stretch them.
 
 ## [0.1.24] - 2026-12-23
 
@@ -734,7 +739,8 @@ The first release of afk-compact, a Claude Code plugin for long unattended sessi
 - The plugin needs Perl 5.28 or newer with only the modules that ship with it, already present on macOS, Debian and Ubuntu (on Alpine, run `apk add perl`). The git measurements need `git`.
 - Supported on macOS 13 or newer and Linux with glibc. Alpine/musl and WSL 2 are expected to work but not yet tested in a session, and native Windows is not supported yet.
 
-[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...HEAD
+[Unreleased]: https://github.com/RuslanTar/afk-compact/compare/v0.1.25...HEAD
+[0.1.25]: https://github.com/RuslanTar/afk-compact/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/RuslanTar/afk-compact/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/RuslanTar/afk-compact/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/RuslanTar/afk-compact/compare/v0.1.21...v0.1.22
