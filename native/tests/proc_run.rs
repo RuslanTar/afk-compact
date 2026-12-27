@@ -315,6 +315,33 @@ fn out_of(answer: &str) -> &str {
     &answer[start..end]
 }
 
+/// The text of a JSON string (`out_of`), as both sides write one (DRIVER's jstr).
+fn unquoted(json: &str) -> String {
+    let inside = json.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+    let mut s = inside.expect("a JSON string").chars();
+    let mut o = String::new();
+    while let Some(c) = s.next() {
+        o.push(match c {
+            '\\' => match s.next() {
+                Some('n') => '\n',
+                Some('r') => '\r',
+                Some('t') => '\t',
+                Some('u') => {
+                    let hex: String = s.by_ref().take(4).collect();
+                    u32::from_str_radix(&hex, 16)
+                        .ok()
+                        .and_then(char::from_u32)
+                        .unwrap_or_else(|| panic!("\\u{hex}"))
+                }
+                Some(c @ ('"' | '\\')) => c,
+                c => panic!("the escape {c:?}"),
+            },
+            c => c,
+        });
+    }
+    o
+}
+
 /// Why a timed attempt did not count: the child did not get going within its budget (the
 /// machine, not the helper), or the property's own time window was missed.
 enum Miss {
@@ -692,8 +719,15 @@ fn same_answers_as_perl() {
     has("stdin-bytes", r#""out":{"$b64":"/wABAn8="}"#);
     has("stdin-never-read", r#""exit":0"#);
     has("stdin-large", r#""exit":0"#);
-    let sent = std::fs::metadata(repo().join("tests/vectors/detect_tsv.jsonl")).unwrap();
-    assert!(get("stdin-large").len() as u64 > sent.len(), "stdin-large");
+    // more than a pipe holds, back to the last byte
+    let sent = std::fs::read_to_string(repo().join("tests/vectors/detect_tsv.jsonl")).unwrap();
+    let back = unquoted(out_of(&get("stdin-large")));
+    assert!(
+        back == sent,
+        "stdin-large: {} bytes of {}",
+        back.len(),
+        sent.len()
+    );
     has("max-out-0", r#""out":"","#);
     has("max-out-1", r#""out":"hello\n""#);
     has(
@@ -1061,44 +1095,119 @@ fn a_timeout_sends_term_before_kill() {
     });
 }
 
-/// A child that writes its pid file and `x`, then does `then` for 30 s, is stopped at the deadline
-/// on both sides: the first line kept, the answer long before 30 s, the group gone.
+/// A child that writes `x` and then its pid file, then does `then` for 30 s, is stopped at the
+/// deadline on both sides, and not before it: the first line kept, the answer long before 30 s, the
+/// group gone. The pid file says that `x` was written: an answer without it then is no slow start (it
+/// can come once, when the deadline falls between the two), and three of them fail the test.
 fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
     let t = Tmp::new(name);
     timed(name, |scale| {
         let r = both(|side| {
             let pf = t.path(&format!("pid-{side:?}-{scale}"));
-            let script = format!("echo $$ > {pf}.tmp; mv {pf}.tmp {pf}; echo x; {then}");
+            let script = format!("echo x; echo $$ > {pf}.tmp; mv {pf}.tmp {pf}; {then}");
+            let timeout = 1500 * scale;
             let lines = vec![line(
                 name,
                 &format!(
-                    r#"{{"argv":["sh","-c",{}],{more}"timeout_ms":{}}}"#,
-                    q(&script),
-                    1500 * scale
+                    r#"{{"argv":["sh","-c",{}],{more}"timeout_ms":{timeout}}}"#,
+                    q(&script)
                 ),
             )];
             let t0 = Instant::now();
             let a = answers(side, &lines, PATH, &[]);
+            let took = t0.elapsed();
             assert!(
                 a[0].contains(r#""exit":-1,"#)
                     && a[0].contains(r#""timed_out":true,"started":true"#),
                 "{side:?}: {}",
                 a[0]
             );
-            assert!(t0.elapsed() < Duration::from_secs(25), "{side:?}");
+            assert!(took < Duration::from_secs(25), "{side:?}");
+            assert!(
+                took >= Duration::from_millis(timeout),
+                "{side:?}: stopped after {took:?} of {timeout} ms"
+            );
             let pid = read_pids(&pf);
-            if out_of(&a[0]) != r#""x\n""# || pid.len() != 1 {
-                return Err(format!("{side:?}: {}", a[0]));
+            if pid.len() != 1 {
+                return Err(Miss::NotGoing(format!("{side:?}: {}", a[0])));
             }
             assert!(
                 wait_gone(|| group_alive(pid[0]), 10000),
                 "{side:?}: the group {pid:?} is left"
             );
+            if out_of(&a[0]) != r#""x\n""# {
+                return Err(Miss::Late(format!("{side:?}: x is lost: {}", a[0])));
+            }
             Ok(())
         });
         match r {
             (Ok(()), Ok(())) => Ok(()),
-            (a, b) => Err(Miss::NotGoing(format!("{a:?} {b:?}"))),
+            (Err(Miss::NotGoing(w)), _) | (_, Err(Miss::NotGoing(w))) => Err(Miss::NotGoing(w)),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        }
+    });
+}
+
+#[test]
+fn stdin_is_closed_at_the_deadline() {
+    // A process that left the group holds the stdin pipe and reads it only after the answer: it gets
+    // what the pipe held and then the end, not the rest of the bytes from a writer that still waits.
+    // Each side is a session, so the helper runs on meanwhile.
+    let t = Tmp::new("stdin-closed");
+    let file = "tests/vectors/json_roundtrip.jsonl";
+    let sent = std::fs::metadata(repo().join(file)).unwrap().len();
+    // (it ends by itself in 60 s, or with the test's folder)
+    let holder = r#"use POSIX (); POSIX::setsid(); my $d = $ARGV[0]; my $t = time;
+        my $put = sub { open(my $f, '>', "$d.tmp"); print $f $_[1]; close $f; rename("$d.tmp", "$d.$_[0]") };
+        $put->('ready', '');
+        until (-e "$d.go") { exit 1 if time - $t > 60 || !-e "$d.ready"; select(undef, undef, undef, 0.01) }
+        my ($n, $k, $b) = (0);
+        $n += $k while $k = sysread(STDIN, $b, 65536);
+        $put->('got', "$n\n");"#;
+    let script = r#"exec 3<&0; perl -e "$1" "$2" <&3 >/dev/null 2>&1 3<&- & exit 0"#;
+    timed("stdin closed at the deadline", |scale| {
+        let r = both(|side| {
+            let at = t.path(&format!("{side:?}-{scale}"));
+            let mut s = Session::start(side, false);
+            let (a, _) = s.ask(
+                "closed",
+                &format!(
+                    r#"{{"argv":["sh","-c",{},"sh",{},{}],"stdin":{{"$file":{}}},"timeout_ms":{}}}"#,
+                    q(script),
+                    q(holder),
+                    q(&at),
+                    q(file),
+                    1500 * scale
+                ),
+            );
+            let going = Path::new(&format!("{at}.ready")).exists();
+            std::fs::write(format!("{at}.go"), "").unwrap();
+            if !going {
+                drop(s.end(false, 30));
+                return Err(Miss::NotGoing(format!("{side:?}: {a}")));
+            }
+            assert!(
+                a.contains(r#""exit":-1,"out":"","timed_out":true,"started":true"#),
+                "{side:?}: {a}"
+            );
+            let got = format!("{at}.got");
+            assert!(
+                wait_gone(|| !Path::new(&got).exists(), 30_000),
+                "{side:?}: stdin has no end"
+            );
+            let got: u64 = std::fs::read_to_string(&got)
+                .unwrap()
+                .trim()
+                .parse()
+                .unwrap();
+            assert!(got > 0 && got < sent / 2, "{side:?}: {got} bytes of {sent}");
+            let (st, in_time, _) = s.end(false, 30);
+            assert!(in_time && st.success(), "{side:?}: {st:?}");
+            Ok(())
+        });
+        match r {
+            (Ok(()), Ok(())) => Ok(()),
+            (Err(e), _) | (_, Err(e)) => Err(e),
         }
     });
 }
