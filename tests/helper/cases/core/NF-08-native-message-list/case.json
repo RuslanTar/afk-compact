@@ -192,6 +192,91 @@
     "--sid",
     "$SID",
     "--nonce",
+    "f0000600",
+    "--actor",
+    "main",
+    "--trigger",
+    "auto",
+    "--channel",
+    "mod-hook",
+    "--resume-pref",
+    "prompt.context",
+    "--tags",
+    "native",
+    "--midturn",
+    "false",
+    "--instr-sha8",
+    "e3b0c442",
+    "--instr-bytes",
+    "0",
+    "--cc-version",
+    "2.1.357",
+    "--load-id",
+    "l1"
+   ],
+   "name": "headings Claude Code added words to: every section after the list stays: record",
+   "now": "2026-10-21T14:02:00+03:00",
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
+   "name": "headings Claude Code added words to: every section after the list stays",
+   "now": "2026-10-21T14:02:10+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/pending/f0000600.mod.md",
+     "text": "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. **Primary request and intent**\n   Fix the retry worker.\n\n6. **All user messages (since the last summary, constraints verbatim)**\n   - \"MSG-ONE fix the retry worker\"\n   1. \"MSG-TWO never push to main\"\n\n7. **Pending tasks (next session; not started)**\n   - KEPT-TASK run the tests\n\n8. **Current work**\n   Editing retry.rb.\n\n9. **Next step**\n   Run the tests.",
+     "mode": "0600"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f0000600",
+    "--from",
+    "$WATCH/$SID/pending/f0000600.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work",
+    "--transcript",
+    "$TMP/proj/$SID.jsonl"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "^VERDICT native ",
+     "^Saved copy: "
+    ],
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*-f00006.md",
+      "count": 1,
+      "has": [
+       "^user_messages: \"?left out; sha256 ",
+       "^7\\. \\*\\*Pending tasks \\(next session; not started\\)\\*\\*\\n   - KEPT-TASK",
+       "^1\\. \\*\\*Primary request",
+       "^9\\. \\*\\*Next step\\*\\*$"
+      ],
+      "lacks": [
+       "MSG-",
+       "All user messages"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "argv": [
+    "dispatch",
+    "--sid",
+    "$SID",
+    "--nonce",
     "f0000300",
     "--actor",
     "main",

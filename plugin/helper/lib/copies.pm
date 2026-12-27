@@ -72,7 +72,8 @@ my $HEAD_LEAD = qr/[ \t]{0,3}(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:[0-9]+[.)][ \t]+)?(
 # native_text(normalized body) -> (the text a file may hold, 1 when the message list was left out).
 # The plugin never stores every message of the user, so the section that lists them goes: from its
 # heading to the last heading, written the same way, of the first section that follows it (a message
-# may itself quote a summary with these headings), or to the end when there is none. No such heading
+# may itself quote a summary with these headings), or to the end when there is none. A heading is known
+# by its first words: Claude Code often adds to them (`7. Pending Tasks (not started):`). No such heading
 # (another Claude Code version): the text as it is.
 sub native_text {
     my ($norm) = @_;
@@ -87,7 +88,7 @@ sub native_text {
     $style = join '[0-9]+', map { quotemeta } split /[0-9]+/, $style, -1;
     my $to;
     for my $h (@AFTER_MESSAGES) {
-        ($to) = grep { $l[$_] =~ /\A$style\Q$h\E[ \t]*(?::|\*\*|__|\z)/i } reverse $from + 1 .. $#l;
+        ($to) = grep { $l[$_] =~ /\A$style\Q$h\E\b/i } reverse $from + 1 .. $#l;
         last if defined $to;
     }
     my $out = join "\n", @l[0 .. $from - 1], (defined $to ? @l[$to .. $#l] : ());
