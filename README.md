@@ -27,7 +27,7 @@ Then run `/reload-plugins` or open a new session, and work as usual. New here? S
 **What you get depends on the model's context window.** The three points above apply on every window. On about 329K tokens or more (1M-context models) the plugin also compacts earlier, at the end of a turn, compacts idle sessions and keeps the prompt cache warm while background jobs run. That makes extra requests, which count toward your usage limits; each can be [turned off](#limits-and-costs).
 
 > [!NOTE]
-> Early version (0.x) for macOS; Linux is beta, native Windows is not supported. A model still writes the summary, so it can leave something out. There are no benchmark results yet, and nothing on this page is a measurement unless it says so. See [Limits and costs](#limits-and-costs).
+> Early version (0.x) for macOS; Linux is beta, native Windows is not supported. A model still writes the summary, so it can leave something out. Nothing on this page is a measurement unless it says so. See [Limits and costs](#limits-and-costs).
 
 [Install](#install) · [How it works](#how-it-works-with-claude-code) · [Features](#features) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -100,7 +100,7 @@ flowchart LR
 
 *Illustrative, not measured; turn numbers illustrative. Without the plugin each summary is written from the one before it; with it, `U-`/`D-`/`X-` ledger lines are told to carry unchanged (with the experimental `rulings_pages` setting off; with it on, see [Limits](docs/limitations.md#rulings-pages-experimental)) and every summary is saved read-only, with dropped lines carried back into the saved copy. The live conversation still holds only what the summarizer wrote. More in [Compared with Claude Code alone](docs/comparison.md#why-context-fades-over-repeated-compactions).*
 
-**Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); there are no results yet; they will be published in [bench/](bench/README.md).
+**Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); results will be published in [bench/](bench/README.md).
 
 **From the author's own use (plugin on in every session; not a comparison)**, plugin 0.1.5 to 0.1.9, up to 2026-11-12, n = 51: Claude Code's summary, given afk-compact's instructions, left out at least one ledger line in 47 of 51 repeat compactions; the saved copy kept them on disk, and 7 of 277 restored lines reached the next live summary.
 
