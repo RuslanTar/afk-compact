@@ -44,6 +44,16 @@
       "description": "Optional: the path of a program of your own that collects the questions an unattended session needs to ask you, so they wait in one queue as well as in the handoff (the program must follow the contract in assets/queue-contract.md in the plugin folder; the README's \"Connect your own question queue\" shows a minimal one and how to test it). Empty (the default) turns this off and the plugin calls nothing; only your settings file counts for this option, flags and environment variables are ignored.",
       "default": ""
     },
+    "summary_form": {
+      "type": "string",
+      "title": "Compaction summary: whose form [default handoff]",
+      "description": "handoff (the default): the plugin asks for its own summary form at every compaction and checks what comes back. native: the plugin adds nothing to any compaction request, so the summary is Claude Code's own; it is still saved, without its list of all your messages, and afterwards the model gets a few measured facts instead of the resume rules. While rulings_pages is on, the form stays handoff.",
+      "options": [
+        "handoff",
+        "native"
+      ],
+      "default": "handoff"
+    },
     "triggers": {
       "type": "boolean",
       "title": "Plugin compactions",

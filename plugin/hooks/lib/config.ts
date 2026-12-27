@@ -9,6 +9,11 @@ export type Config = {
   handoff_root: string
   log_dir: string
   disposable_root: string
+  /**
+   * Whose form a compaction summary takes: `handoff` the plugin's, `native` Claude Code's own, with
+   * nothing added to its request. `nativeForm` says what a compaction goes by.
+   */
+  summary_form: 'handoff' | 'native'
   triggers: boolean
   compact_target_tokens: number
   compact_soft_max_tokens: number
@@ -86,6 +91,7 @@ export const DEFAULTS: Config = {
   handoff_root: '~/.local/state/<plugin>/handoffs',
   log_dir: '',
   disposable_root: '~/.local/state/<plugin>/disposable',
+  summary_form: 'handoff',
   triggers: true,
   compact_target_tokens: 400000,
   compact_soft_max_tokens: 600000,
@@ -292,6 +298,15 @@ function handoffTokens(o: PluginOptions, notes: Config['notes']): number {
   return c
 }
 
+/**
+ * The form of the compactions that start now: native only with `rulings_pages` off, whose pages find
+ * rulings by the `U-` lines of the plugin's own form (settings.pm native_form reads it the same way).
+ * Read once per compaction and kept as its dispatch record's tag `native`, which decides from there on.
+ */
+export function nativeForm(c: Pick<Config, 'summary_form' | 'rulings_pages'>): boolean {
+  return c.summary_form === 'native' && !c.rulings_pages
+}
+
 /** The token in DEFAULTS.handoff_root and DEFAULTS.disposable_root that stands for the plugin's name. */
 export const NAME_TOKEN = '<plugin>'
 
@@ -308,6 +323,7 @@ export function parseOptions(o: PluginOptions, name?: string): Config {
     handoff_root: str(o, 'handoff_root', root),
     log_dir: str(o, 'log_dir', DEFAULTS.log_dir),
     disposable_root: str(o, 'disposable_root', disposable),
+    summary_form: choice(o, 'summary_form', ['handoff', 'native'] as const, DEFAULTS.summary_form, DEFAULTS.summary_form, notes),
     triggers: bool(o, 'triggers', DEFAULTS.triggers),
     compact_target_tokens: num(o, 'compact_target_tokens', DEFAULTS.compact_target_tokens),
     compact_soft_max_tokens: num(o, 'compact_soft_max_tokens', DEFAULTS.compact_soft_max_tokens),

@@ -17,7 +17,7 @@ use warnings;
 use utf8;
 require "userre.pm";    # U-06: the time bound for the user's own patterns
 
-# The keys (47 with idle_digest, restart_on_update, idle_handoff_near_limit, keep_warm_hours, prune_protected_roots and rulings_pages): type; fallback (used only when the manifest lacks the key:
+# The keys (48 with summary_form, idle_digest, restart_on_update, idle_handoff_near_limit, keep_warm_hours, prune_protected_roots and rulings_pages): type; fallback (used only when the manifest lacks the key:
 # defaults and min/max come from plugin.json userConfig, one source; the config-defaults gate
 # holds the fallback equal to the manifest default); export class (AT-WB-08: num,
 # bool, enum, path, list or drop; export_view()).
@@ -28,6 +28,9 @@ our @KEYS = (
     [disposable_keep_days        => 'num',  0,                         'num'],
     [evidence_quota_mb           => 'num',  500,                       'num'],
     [queue_cmd                   => 'file', '',                        'path'],
+    # whose form a compaction summary takes: `handoff` = the plugin's, `native` = Claude Code's own,
+    # with nothing added to its request (native_form() below: what a compaction goes by)
+    [summary_form                => 'str',  'handoff',                 'enum'],
     [triggers                    => 'bool', 1,                         'bool'],
     [compact_target_tokens       => 'num',  400000,                    'num'],
     [compact_soft_max_tokens     => 'num',  600000,                    'num'],
@@ -113,6 +116,7 @@ our @SECTIONS = (
     [safety     => 'Safety'],
 );
 our %SECTION = (
+    summary_form                => [qw(compaction common)],
     triggers                    => [qw(compaction common)],
     compact_target_tokens       => [qw(compaction common)],
     native_window_tokens        => [qw(compaction common)],
@@ -173,7 +177,7 @@ our %HIDDEN = map { $_ => 1 } qw(otel_log_path);
 our %ENUM = (watcher => [qw(true false)], handoff_turn => [qw(true false)], relaunch_auto => [qw(on shadow off)],
              unattended_prod_reads => [qw(true false)], precompact_turn => [qw(true false)], idle_handoff_turn => [qw(true false)], idle_compact => [qw(true false)],
              idle_handoff_near_limit => [qw(run skip-spend skip)],
-             idle_digest => [qw(submit return off)],
+             idle_digest => [qw(submit return off)], summary_form => [qw(handoff native)],
              resume_proceed => [qw(true false)], restart_on_update => [qw(on shadow off)]);
 # 0.1.6: the seven on/off keys take "true" or "false" (shown with their
 # description), a userConfig string with those two
@@ -240,6 +244,15 @@ sub switch_form {
     my ($r) = switch_read($key, $v);
     return undef unless defined $r;
     return $r eq $SWITCH{$key}[0] ? 'true' : 'false';
+}
+
+# native_form(settings) -> 1 when a compaction that starts now keeps Claude Code's own summary form:
+# summary_form native and rulings_pages off, whose pages find rulings by the U- lines of the plugin's
+# form (config.ts nativeForm). Only for a compaction with no dispatch record: a record's tag decides.
+sub native_form {
+    my ($s) = @_;
+    my $v = ref $s eq 'HASH' ? $s->{values} : undef;
+    return ref $v eq 'HASH' && ($v->{summary_form} // '') eq 'native' && !$v->{rulings_pages} ? 1 : 0;
 }
 
 # Flag spellings: --<key with dashes>, plus the short forms the skills pass.
@@ -693,6 +706,14 @@ sub resolve {
         if ($x eq '') { $x = 'run'; $src{idle_handoff_near_limit} = 'default' }
         if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
         $val{idle_handoff_near_limit} = $x;
+    }
+    # summary_form (as config.ts reads it): trimmed and case-folded; handoff or native, else the
+    # default handoff with a note. A blank value is unset: the default.
+    {
+        my $x = trim(lc($val{summary_form} // 'handoff'));
+        if ($x eq '') { $x = 'handoff'; $src{summary_form} = 'default' }
+        if ($x !~ /\A(?:handoff|native)\z/) { push @notes, 'summary_form: not handoff or native, handoff used'; $x = 'handoff' }
+        $val{summary_form} = $x;
     }
     # restart_on_update: trimmed and case-folded; off, shadow or on, else
     # off with a note (never the value). A blank value is unset: the default.
