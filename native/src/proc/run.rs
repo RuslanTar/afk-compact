@@ -101,12 +101,18 @@
 //! Windows (built, not run; W-PROC-4): the child is started suspended and in a
 //! console process group of its own (CREATE_NEW_PROCESS_GROUP, as setpgrp), put in
 //! a Job Object with kill-on-close, then resumed (its threads through Toolhelp, as std keeps
-//! the main thread's handle; when none can be resumed the child is terminated and the run is
-//! -1, started false); a thread reads stdout; a timeout terminates the job; TERM-like exits
-//! come through a `Cleanup::Call` that terminates the job (with no job: the child, through a
-//! duplicated process handle); after a normal end the
+//! the main thread's handle); a thread reads stdout; a timeout terminates the job; TERM-like exits
+//! come through a `Cleanup::Call` that terminates the job; after a normal end the
 //! kill-on-close limit is cleared before the handle closes, so a leftover grandchild lives on
-//! as on unix. `which` splits PATH on `;` and tries PATHEXT for a name with no extension
+//! as on unix. A child that cannot be put in its job (none can be made, or this process runs in a
+//! job that allows no other inside it) or cannot be resumed is terminated and waited for, still
+//! suspended, so nothing of it has run: without the job a timeout would miss what the child
+//! starts. The answer is -1 with started false, Perl's for a fork that failed: the system refused
+//! the process, where 127 says that the program cannot be started (queue-add gives `error` for
+//! both, git's callers and smoke count both as failed). The stdin writer's thread blocks in its
+//! write there: it ends when the job's end closes the pipe's other end; one that a process outside
+//! the job holds keeps the thread until that process or the helper ends (accepted: std's pipe end
+//! has no write with a time limit). `which` splits PATH on `;` and tries PATHEXT for a name with no extension
 //! (a proposal for a Windows run).
 //!
 //! W-PROC-4's read-as-given clause on Windows (the file checked is the file started; std's
@@ -337,7 +343,8 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         Err(e) => return failed(e),
     };
     let Some(group) = sys::Group::start(&child) else {
-        // Windows: the suspended child could not be resumed; as a fork that failed.
+        // Windows: no job for the suspended child, or it could not be resumed: it never ran, as
+        // with a fork that failed.
         child.kill();
         let _ = child.wait();
         return Outcome {
@@ -1223,7 +1230,7 @@ mod sys {
         DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
         GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
         LPPROC_THREAD_ATTRIBUTE_LIST, OpenThread, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-        PROCESS_INFORMATION, PROCESS_TERMINATE, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+        PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
         THREAD_SUSPEND_RESUME, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
     };
 
@@ -1679,11 +1686,9 @@ mod sys {
         true
     }
 
-    /// The child's Job Object (0: none could be made; the child then runs on its own, and
-    /// `proc` is a duplicated handle of it for the exit clean-up).
+    /// The child's Job Object (its handle, as a number: the exit clean-up runs on another thread).
     pub struct Group {
         job: usize,
-        proc: usize,
     }
 
     fn set_kill_on_close(job: HANDLE, on: bool) -> bool {
@@ -1704,7 +1709,8 @@ mod sys {
 
     impl Group {
         /// Puts the suspended child into a new job with kill-on-close, then resumes it. None
-        /// when no thread of it could be resumed (the caller ends the child).
+        /// when there is no such job for it or no thread of it could be resumed: it has not run
+        /// then, and the caller ends it.
         pub fn start(child: &super::Kid) -> Option<Group> {
             let child_h = match child {
                 super::Kid::Std(c) => c.as_raw_handle() as HANDLE,
@@ -1712,74 +1718,35 @@ mod sys {
             };
             // SAFETY: a new unnamed job with default security; checked for null below.
             let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-            let mut kept = 0usize;
-            if !job.is_null() {
-                // SAFETY: the job handle is ours; the process handle is the child's, live.
-                let ok = set_kill_on_close(job, true)
-                    && unsafe { AssignProcessToJobObject(job, child_h) } != 0;
-                if ok {
-                    kept = job as usize;
-                } else {
-                    // SAFETY: closes the job this function made.
-                    unsafe { CloseHandle(job) };
-                }
+            if job.is_null() {
+                return None;
             }
-            let mut dup: HANDLE = std::ptr::null_mut();
-            if kept == 0 {
-                // SAFETY: duplicates the live child handle into this process, terminate right
-                // only; `dup` is checked and closed in `finish`.
-                let ok = unsafe {
-                    DuplicateHandle(
-                        GetCurrentProcess(),
-                        child_h,
-                        GetCurrentProcess(),
-                        &mut dup,
-                        PROCESS_TERMINATE,
-                        0,
-                        0,
-                    )
-                } != 0;
-                if !ok {
-                    dup = std::ptr::null_mut();
-                }
-            }
-            let g = Group {
-                job: kept,
-                proc: dup as usize,
-            };
-            if !resume_threads(child.id()) {
+            let g = Group { job: job as usize };
+            // SAFETY: the job handle is ours; the process handle is the child's, live.
+            let inside = set_kill_on_close(job, true)
+                && unsafe { AssignProcessToJobObject(job, child_h) } != 0;
+            if !inside || !resume_threads(child.id()) {
                 g.finish();
                 return None;
             }
             Some(g)
         }
 
-        /// The exit routine's clean-up (TERM-like exits, 143): terminate the job, or with no
-        /// job the child itself.
+        /// The exit routine's clean-up (TERM-like exits, 143): terminate the job.
         pub fn cleanup(&self) -> crate::exit::Cleanup {
-            let (job, proc) = (self.job, self.proc);
+            let job = self.job;
             crate::exit::Cleanup::Call(Box::new(move || {
-                // SAFETY: both handles stay open until `finish`, which proc::run calls only
+                // SAFETY: the handle stays open until `finish`, which proc::run calls only
                 // after `unregister` took this clean-up back; when an exit took it instead,
                 // proc::run parks and never calls `finish`.
-                unsafe {
-                    if job != 0 {
-                        TerminateJobObject(job as HANDLE, 143);
-                    } else if proc != 0 {
-                        TerminateProcess(proc as HANDLE, 143);
-                    }
-                }
+                unsafe { TerminateJobObject(job as HANDLE, 143) };
             }))
         }
 
         /// A timeout: the whole job ends (no TERM on Windows).
-        pub fn term(&self, child: &mut super::Kid) {
-            if self.job != 0 {
-                // SAFETY: the job handle stays open until `finish`.
-                unsafe { TerminateJobObject(self.job as HANDLE, 1) };
-            } else {
-                child.kill();
-            }
+        pub fn term(&self, _child: &mut super::Kid) {
+            // SAFETY: the job handle stays open until `finish`.
+            unsafe { TerminateJobObject(self.job as HANDLE, 1) };
         }
 
         /// `term` has ended the whole job already.
@@ -1797,16 +1764,10 @@ mod sys {
         /// After the child ended: kill-on-close cleared, then the handle closed, so a
         /// leftover grandchild lives on as one does on unix.
         pub fn finish(self) {
-            if self.job != 0 {
-                let job = self.job as HANDLE;
-                set_kill_on_close(job, false);
-                // SAFETY: closes the job handle `start` kept.
-                unsafe { CloseHandle(job) };
-            }
-            if self.proc != 0 {
-                // SAFETY: closes the duplicated handle `start` made.
-                unsafe { CloseHandle(self.proc as HANDLE) };
-            }
+            let job = self.job as HANDLE;
+            set_kill_on_close(job, false);
+            // SAFETY: closes the job handle `start` made.
+            unsafe { CloseHandle(job) };
         }
     }
 
