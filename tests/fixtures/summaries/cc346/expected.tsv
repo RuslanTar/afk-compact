@@ -14,3 +14,8 @@ file	verdict	marker_line	sentinel_from_end	nonce	scope	normalized_sha256	dispatc
 13-closing-line-other-nonce-then-notes.txt	truncated	1	-	1a2b3c4d	main	488cde6bf3dcea59eb7335f815c7cd4da2d8bcdc6e50e48e8d8a0b5e4e6ff647		-
 14-own-tag-line-first.txt	ok	3	1	1a2b3c4d	main	6c6dc71427a0d2a2b13047ea74f6c56a89107ba3c0f569131979badcbbac9483		inside
 15-installed-own-tag-line-first.txt	ok-trailer	3	5	1a2b3c4d	main	974091c20983a8268c19f8f55f14133e808050f05405ae5b7fcb521e6f57d44b		inside
+16-installed-own-closing-line-in-code-fence.txt	ok-trailer	1	6	1a2b3c4d	main	365e9965298636c1bba4b19a2922512067a64bcb11b8d1fc8b4ed3c3d46e3b83		inside
+17-sub-own-closing-line-in-code-fence.txt	ok-trailer	1	2	5e6f7081	sub	03b7fb1a32d63de60123faec97f6944631995c556d79f2c7b8b8130c99c33194		inside
+18-whole-summary-in-code-fence.txt	ok-trailer	1	2	1a2b3c4d	main	37e81c7cb0da23c3f8c26663f15e91bf72472a87ca2e221a57faee8686eb15aa		inside
+19-quoted-in-code-fence-then-cut-at-the-fence.txt	truncated	1	-	1a2b3c4d	main	d6ff7002d4ef95d6192d86ae9a9d9705bb61885f7fdf12c14a55c6bb12b1bdad		-
+20-quoted-form-in-code-fence-then-cut.txt	truncated	1	-	1a2b3c4d	main	ab62d91d0a4a552da17c15d7033324883658e04789dff58788e0ad5d26de77c4		-

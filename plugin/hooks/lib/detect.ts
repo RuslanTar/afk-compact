@@ -196,8 +196,9 @@ const FENCE = /^[ \t]*(?:```|~~~)/
  * The index of the summary's own closing line, or null: the last line after the marker in the
  * sentinel grammar with the marker's nonce that ends the body. What follows it is not judged, so
  * nothing Claude Code or the model adds there makes a complete summary read as cut. A copy of the
- * line quoted inside the body is not its end: a section heading of the spec follows it, or it stands
- * in a code fence that closes after it. detect.pm `closing_line` and tools/fixtures-gen read the same.
+ * line quoted inside the body is not its end: a section heading of the spec follows it, or it is a
+ * quote in a code fence that closes after it (quotedInFence). detect.pm `closing_line` and
+ * tools/fixtures-gen read the same.
  */
 export function closingLine(lines: readonly string[], nonce: string, markerLine: number, sentinel: RegExp): number | null {
   const heads = [...specStrings('sections_main'), ...specStrings('sections_subagent')]
@@ -208,9 +209,38 @@ export function closingLine(lines: readonly string[], nonce: string, markerLine:
     if (FENCE.test(line)) fenceAfter = true
     if (sentinel.exec(line.trimEnd())?.[1] !== nonce) continue
     const fences = lines.slice(markerLine, i).filter(l => FENCE.test(l)).length
-    if (!fenceAfter || fences % 2 === 0) return i
+    if (!fenceAfter || fences % 2 === 0 || !quotedInFence(lines, markerLine, i, heads)) return i
   }
   return null
+}
+
+/**
+ * True when the closing line at `at`, in a code fence that closes after it, is only a quote: text of
+ * the summary's own follows (past the fence's end; not a line Claude Code adds), or the sections
+ * `unclosed_required` lists, for neither form, are complete before it. A heading in a fence is quoted
+ * too and does not count; a fence opened before the first heading holds the whole summary, so its
+ * headings do. Otherwise the model put its own closing line in a fence.
+ */
+function quotedInFence(lines: readonly string[], markerLine: number, at: number, heads: readonly string[]): boolean {
+  const isHead = (l: string): boolean => heads.some(h => l.startsWith(h))
+  const after = lines.slice(at + 1).filter(l => l.trim() !== '')
+  const next = FENCE.test(after[0] ?? '') ? after[1] : after[0]
+  if (next !== undefined && !engineLine(next)) return true
+  const body = lines.slice(markerLine, at)
+  const first = body.findIndex(isHead)
+  if (first < 0) return true
+  let fenced = false
+  const own = body.slice(first).filter(l => {
+    if (!FENCE.test(l)) return !fenced || !isHead(l)
+    fenced = !fenced
+    return false
+  })
+  return !sectionsComplete(own, 'main') && !sectionsComplete(own, 'sub')
+}
+
+/** A line Claude Code adds after a summary: a note's tag line or a listed trailer. */
+function engineLine(line: string): boolean {
+  return isNoteTag(line) || specStrings('copy_trailers').some(t => new RegExp(t).test(line))
 }
 
 /**
@@ -222,7 +252,11 @@ export function closingLine(lines: readonly string[], nonce: string, markerLine:
  * steps). detect.pm `unclosed` and tools/fixtures-gen read the same.
  */
 export function unclosed(lines: readonly string[], scope: Scope | null, sentinel: RegExp): boolean {
-  if (lines.some(l => sentinel.test(l.trimEnd()))) return false
+  return !lines.some(l => sentinel.test(l.trimEnd())) && sectionsComplete(lines, scope)
+}
+
+/** The sections part of `unclosed`: every required one there, in order, with text of its own under the last. */
+function sectionsComplete(lines: readonly string[], scope: Scope | null): boolean {
   const req = specValue('unclosed_required') as Record<string, unknown> | undefined
   const heads = req !== undefined && req !== null && typeof req === 'object' ? req[scope === 'sub' ? 'sub' : 'main'] : undefined
   if (!Array.isArray(heads) || heads.length === 0) return false
@@ -235,7 +269,7 @@ export function unclosed(lines: readonly string[], scope: Scope | null, sentinel
   }
   if (/:\s*\S/.test((lines[j - 1] ?? '').slice((heads[heads.length - 1] as string).length))) return true
   const first = lines.slice(j).find(l => l.trim() !== '')
-  return first !== undefined && !isNoteTag(first) && !specStrings('copy_trailers').some(t => new RegExp(t).test(first))
+  return first !== undefined && !engineLine(first)
 }
 
 /** A verdict readers treat as ok. */

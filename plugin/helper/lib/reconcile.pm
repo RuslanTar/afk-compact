@@ -407,7 +407,7 @@ sub _run {
             return;
         }
         my ($csha) = copies::copy_sha(rc::root() . "/$rel");
-        copies::drop_stash("$sid_dir/pending/$f", 'exists')
+        copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $rel, path => rc::root() . "/$rel" })
             if defined $csha && $csha eq sha::hex256(detect::scan($text)->{normalized});
     };
     my $held = sub {
@@ -513,7 +513,7 @@ sub _run {
                                 dispatch => $drec, channel => ($drec ? $drec->{channel} : 'none'),
                                 precomputed => $m{precomputed}, late => 1,
                                 verdict_ctx => { dispatch_nonce => ($drec ? $drec->{nonce} : undef), ($m{stale} ? (marker_earlier => 1) : ()) });
-        copies::drop_stash("$sid_dir/pending/$f", $save->{result}) if $save->{exit} == 0;
+        copies::drop_stash("$sid_dir/pending/$f", $save->{result}, $save) if $save->{exit} == 0;
         _settle($n, "$sid_dir/pending/$f", $save, $s) if $save->{exit} == 0;
         next unless $save->{exit} == 0 && $save->{result} eq 'late';
         $n->{late}++;
@@ -808,7 +808,7 @@ sub _save_deferred {
                             trigger => $trigger, dispatch => ($mn && $rec ? $rec : undef), seat_state => $seat, channel => $channel,
                             precomputed => $precomputed, verdict => $verdict, proof => $proof);
     return unless $save->{exit} == 0;
-    copies::drop_stash("$sid_dir/pending/$f", $save->{result});
+    copies::drop_stash("$sid_dir/pending/$f", $save->{result}, $save);
     _settle($n, "$sid_dir/pending/$f", $save, $s) if $n;
     $n->{saved}++ if $n && $save->{result} =~ /\A(?:saved|unattributed|late)\z/;
     # Final mode saved it without the settle wait: the session ended first (AT-ST-03 b)

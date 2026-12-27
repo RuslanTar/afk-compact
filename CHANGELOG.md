@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The 0.3 seconds between the stop signal and the forced kill are now measured by the clock, so many short delays on a busy machine no longer add up to 1.5 seconds. One long delay can still stretch them.
 - On Claude Code 2.1.346 and later, complete summaries often read `truncated`, and two in a row paused auto-continue and plugin compactions. A summary now counts as complete at its own closing line, whatever Claude Code adds around it; one cut short still reads `truncated`.
 - A session that such a misread summary had paused resumes auto-continue and plugin compactions when the new version loads, if the copy saved at that compaction read as complete. Otherwise your next message ends the pause, as before.
+- Text that the model writes after the end of its summary is no longer dropped without notice: the raw summary is kept, redacted, and `/afk-compact:status` lists it.
+- A correctly saved copy no longer raises a `copy-mismatch` notice when the model added text after the summary's closing line.
 
 ## [0.1.24] - 2026-12-23
 

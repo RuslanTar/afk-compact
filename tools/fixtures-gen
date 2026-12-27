@@ -130,7 +130,9 @@ EXPECTED = os.path.join(SUMMARIES, "expected.tsv")
 # cc346: what Claude Code 2.1.346 to 2.1.358 puts around a summary: notes (a tag line and its text)
 # before it and after its closing line, and one more closing sentence (01-04, the PostCompact form 05);
 # text of the model's own after the closing line (06); the closing line quoted in the body (07-10); a cut
-# body with those lines after it (11, 12), another nonce (13), tag lines that are the summary's own (14, 15).
+# body with those lines after it (11, 12), another nonce (13), tag lines that are the summary's own (14, 15);
+# the summary's own closing line in a code fence (16 alone, 17 sub, 18 the whole summary in the fence), and
+# quotes in a fence with nothing after it before a section is there (19, 20 with the whole form quoted).
 SUB_TABLES = ("p5", "acuity", "idle", "cc311", "unclosed", "scopeless", "cc346")
 PAYLOADS = os.path.join(FIX, "payloads")
 # 0.1.4 T-10: the junk-path table both path rules read (skills/begin.pm junk_path, nudge.ts junkPath)
@@ -348,24 +350,55 @@ def sentinel_grammar(name):
     return re.compile(r"^⟪/" + re.escape(name) + r" n=([0-9a-f]{8})⟫$")
 
 
+FENCE = re.compile(r"^[ \t]*(?:```|~~~)")
+
+
 def closing_line(lines, nonce, marker_line, sentinel_re):
     """The index of the summary's own closing line, or None: the last line after the marker in the
     sentinel grammar with the marker's nonce that ends the body, whatever follows it. A copy quoted
-    inside the body is not its end: a section heading of the spec follows it, or it stands in a code
-    fence that closes after it."""
+    inside the body is not its end: a section heading of the spec follows it, or it is a quote in a
+    code fence that closes after it (quoted_in_fence)."""
     heads = tuple((literals().get("sections_main") or []) + (literals().get("sections_subagent") or []))
-    fence = re.compile(r"^[ \t]*(?:```|~~~)")
     for i in range(len(lines) - 1, marker_line - 1, -1):
         m = sentinel_re.match(lines[i].rstrip())
         if not m or m.group(1) != nonce:
             continue
         if any(ln.startswith(heads) for ln in lines[i + 1:]):
             continue
-        opened = sum(1 for ln in lines[marker_line:i] if fence.match(ln)) % 2 == 1
-        if opened and any(fence.match(ln) for ln in lines[i + 1:]):
+        opened = sum(1 for ln in lines[marker_line:i] if FENCE.match(ln)) % 2 == 1
+        if (opened and any(FENCE.match(ln) for ln in lines[i + 1:])
+                and quoted_in_fence(lines, marker_line, i, heads)):
             continue
         return i
     return None
+
+
+def quoted_in_fence(lines, marker_line, at, heads):
+    """Whether the closing line at `at`, in a code fence that closes after it, is only a quote: text of
+    the summary's own follows (past the fence's end; not a line Claude Code adds), or the sections
+    unclosed_required lists, for neither form, are complete before it. A heading in a fence is quoted
+    too and does not count; a fence opened before the first heading holds the whole summary, so its
+    headings do."""
+    after = [ln for ln in lines[at + 1:] if ln.strip()]
+    if after and FENCE.match(after[0]):
+        after.pop(0)
+    if after and not engine_line(after[0]):
+        return True
+    own, fenced, seen = [], False, False
+    for ln in lines[marker_line:at]:
+        head = ln.startswith(heads)
+        seen = seen or head
+        if seen and FENCE.match(ln):
+            fenced = not fenced
+        elif seen and not (fenced and head):
+            own.append(ln)
+    return not (sections_complete(own, "main") or sections_complete(own, "sub"))
+
+
+def engine_line(line):
+    """A line Claude Code adds after a summary: a note's tag line or a listed trailer."""
+    return bool(NOTE_TAG.match(line)
+                or any(rx.search(line) for rx in compile_trailers(literals().get("copy_trailers") or [])))
 
 
 def unclosed(lines, scope, sentinel_re):
@@ -375,6 +408,11 @@ def unclosed(lines, scope, sentinel_re):
     on its heading line); a summary complete but for its closing line."""
     if any(sentinel_re.match(ln.rstrip()) for ln in lines):
         return False
+    return sections_complete(lines, scope)
+
+
+def sections_complete(lines, scope):
+    """The sections part of unclosed()."""
     heads = (literals().get("unclosed_required") or {}).get("sub" if scope == "sub" else "main") or []
     if not heads:
         return False
@@ -388,8 +426,7 @@ def unclosed(lines, scope, sentinel_re):
     if re.search(r":\s*\S", lines[j - 1][len(heads[-1]):]):
         return True
     first = next((ln for ln in lines[j:] if ln.strip()), None)
-    return (first is not None and not NOTE_TAG.match(first)
-            and not any(rx.search(first) for rx in compile_trailers(literals().get("copy_trailers") or [])))
+    return first is not None and not engine_line(first)
 
 
 def detect(text, name, dispatch=None, trailers=()):

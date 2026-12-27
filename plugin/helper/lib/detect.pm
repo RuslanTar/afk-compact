@@ -76,8 +76,9 @@ sub _skip_notes {
     }
 }
 
-# normalize(text) -> (\@body_lines, $normalized, $moved): $moved = the body index of a sentinel
-# moved from after `</summary>`, else undef
+# normalize(text) -> (\@body_lines, $normalized, $moved, $left): $moved = the body index of a sentinel
+# moved from after `</summary>`, else undef; $left = 1 when text after `</summary>` stayed outside the
+# body (no copy holds it: copies::drop_stash), else 0
 sub normalize {
     my ($text) = @_;
     $text = _chars($text);
@@ -133,6 +134,7 @@ sub normalize {
     }
     my @b = @l[$i .. $#l];
     my ($cut, $moved);
+    my $left = 0;
     for (my $j = 0; $j <= $#b; $j++) {
         if ($b[$j] =~ m{^(.*?)</summary>(.*)$}) {
             my ($before, $tail) = ($1, $2);
@@ -145,6 +147,8 @@ sub normalize {
                 pop @b while @b && $b[-1] =~ /^\s*$/;
                 $moved = scalar @b;
                 push @b, @after;
+            } elsif (@after) {
+                $left = 1;
             }
             last;
         }
@@ -152,7 +156,7 @@ sub normalize {
     _cut_trailers(\@b, 0) if !$cut;
     _cut_trailers(\@b, $moved + 1) if defined $moved;
     pop @b while @b && $b[-1] =~ /^\s*$/;
-    return (\@b, @b ? join("\n", @b) . "\n" : '', $moved);
+    return (\@b, @b ? join("\n", @b) . "\n" : '', $moved, $left);
 }
 
 # Cut listed installed-message trailers from the end of the body, never at or above index keep.
@@ -228,21 +232,51 @@ sub scan {
 # or undef: the last line after the marker in the sentinel grammar with the marker's nonce that ends
 # the body. What follows it is not judged, so nothing Claude Code or the model adds there makes a
 # complete summary read as cut. A copy of the line quoted inside the body is not its end: a section
-# heading of the spec follows it, or it stands in a code fence that closes after it.
+# heading of the spec follows it, or it is a quote in a code fence that closes after it
+# (_quoted_in_fence).
+our $FENCE = qr/^[ \t]*(?:```|~~~)/;
 sub closing_line {
     my ($b, $nonce, $marker_line, $sre) = @_;
-    my $fence = qr/^[ \t]*(?:```|~~~)/;
     my @heads = (spec::list('sections_main'), spec::list('sections_subagent'));
     my $after = 0;
     for (my $j = $#$b; $j >= $marker_line; $j--) {
         my $x = $b->[$j];
         return undef if grep { index($x, $_) == 0 } @heads;
-        $after = 1 if $x =~ $fence;
+        $after = 1 if $x =~ $FENCE;
         next unless _rstrip($x) =~ $sre && $1 eq $nonce;
-        my $n = grep { $_ =~ $fence } @$b[$marker_line .. $j - 1];
-        return $j if !$after || $n % 2 == 0;
+        my $n = grep { $_ =~ $FENCE } @$b[$marker_line .. $j - 1];
+        return $j if !$after || $n % 2 == 0 || !_quoted_in_fence($b, $marker_line, $j, \@heads);
     }
     return undef;
+}
+
+# _quoted_in_fence(lines, marker_line, at, heads) -> 1 when the closing line at `at`, in a code fence
+# that closes after it, is only a quote: text of the summary's own follows (past the fence's end; not a
+# line Claude Code adds), or the sections `unclosed_required` lists, for neither form, are complete
+# before it. A heading in a fence is quoted too and does not count; a fence opened before the first
+# heading holds the whole summary, so its headings do. Else 0: the model put its own closing line in a
+# fence.
+sub _quoted_in_fence {
+    my ($b, $marker_line, $at, $heads) = @_;
+    my $is_head = sub { my $x = $_[0]; return (grep { index($x, $_) == 0 } @$heads) ? 1 : 0 };
+    my @after = grep { /\S/ } @$b[$at + 1 .. $#$b];
+    shift @after if @after && $after[0] =~ $FENCE;
+    return 1 if @after && !_engine_line($after[0]);
+    my ($seen, $fenced, @own) = (0, 0);
+    for my $x (@$b[$marker_line .. $at - 1]) {
+        $seen ||= $is_head->($x);
+        next unless $seen;
+        if ($x =~ $FENCE) { $fenced = !$fenced; next }
+        push @own, $x unless $fenced && $is_head->($x);
+    }
+    return (_sections_complete(\@own, 'main') || _sections_complete(\@own, 'sub')) ? 0 : 1;
+}
+
+# A line Claude Code adds after a summary: a note's tag line or a listed trailer.
+sub _engine_line {
+    my ($x) = @_;
+    return 1 if $x =~ $NOTE_TAG;
+    return (grep { my $t = $_; $x =~ /$t/ } spec::list('copy_trailers')) ? 1 : 0;
 }
 
 # unclosed(lines, scope, sentinel_re) -> 1 when no body line is in the sentinel grammar (any
@@ -254,6 +288,12 @@ sub closing_line {
 sub unclosed {
     my ($b, $scope, $sre) = @_;
     return 0 if grep { _rstrip($_) =~ $sre } @$b;
+    return _sections_complete($b, $scope);
+}
+
+# The sections part of unclosed(): every required one there, in order, with text of its own under the last.
+sub _sections_complete {
+    my ($b, $scope) = @_;
     my $req = spec::has('unclosed_required') ? spec::get('unclosed_required') : undef;
     my $heads = ref $req eq 'HASH' ? $req->{ ($scope // '') eq 'sub' ? 'sub' : 'main' } : undef;
     return 0 unless ref $heads eq 'ARRAY' && @$heads;
@@ -265,8 +305,7 @@ sub unclosed {
     }
     return 1 if substr($b->[$j - 1], length $heads->[-1]) =~ /:\s*\S/;
     my ($first) = grep { /\S/ } @$b[$j .. $#$b];
-    return 0 if !defined $first || $first =~ $NOTE_TAG;
-    return (grep { my $t = $_; $first =~ /$t/ } spec::list('copy_trailers')) ? 0 : 1;
+    return defined $first && !_engine_line($first) ? 1 : 0;
 }
 
 # alias_scan(text, name) -> scan() with the marker and sentinel grammar written under a former

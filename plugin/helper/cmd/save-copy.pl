@@ -2,8 +2,8 @@
 # --scope main|sub|unknown [--agent ID] [--tokens B,A] [--cwd DIR] [--transcript PATH]`
 # line 1 `VERDICT <v> marker_line=<n|-> sentinel_from_end=<k|->`; line 2 one of
 # `Saved copy: <path>` · `EXISTS: <path> sha-match` · `EXISTS: <path> sha-differs` ·
-# `EXISTS: <path> sha-differs-trailer` (the text differs only by Claude Code's trailer after the
-# sentinel: the copy is complete) · `REFUSED: <reason>` (exit 3).
+# `EXISTS: <path> sha-differs-trailer` (the text is the copy plus lines after the copy's own
+# end: the copy is complete) · `REFUSED: <reason>` (exit 3).
 use strict;
 use warnings;
 use utf8;
@@ -40,7 +40,7 @@ sub run {
                          seat_state => ($rec ? (postcompact::seat_state($rec, $opt->{transcript}))[0] : 'none'),
                          verdict_ctx => \%vc);
     # the mod's own stash (pending/<nonce>.mod.md) goes once the copy holds it (F2-7)
-    copies::drop_stash($opt->{from}, $r->{result});
+    copies::drop_stash($opt->{from}, $r->{result}, $r);
     # EXISTS sha-differs with --from inside this session's pending/: the stash is settled once:
     # dropped when redundant, else kept redacted
     copies::settle_mismatch(path => $opt->{from}, save => $r, scan => $s);
