@@ -375,9 +375,12 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
     let ended = if cut {
         None
     } else {
-        let left = u64::try_from(left().as_millis()).unwrap_or(u64::MAX);
-        // the last look: a child that ended in the wait's last sleep ended in time
-        crate::timefmt::poll(left, END_STEP_MS, || child.ended()).or_else(|| child.ended())
+        end_in_time(
+            o.timeout_ms,
+            || t0.elapsed(),
+            std::thread::sleep,
+            || child.ended(),
+        )
     };
     let timed_out = ended.is_none();
     let exit = ended.unwrap_or_else(|| {
@@ -404,6 +407,18 @@ fn run_as(argv: &[OsString], o: &Opts, std_start: bool) -> Outcome {
         ms: ms(t0),
         started: timed_out || exit != 127,
     }
+}
+
+/// The child's end, looked for until the run's `elapsed` time comes to `timeout_ms` (not rounded: a
+/// part of a millisecond left is time left), and once more then: a child that ended in the wait's
+/// last sleep ended in time.
+fn end_in_time<T>(
+    timeout_ms: u64,
+    elapsed: impl Fn() -> Duration,
+    sleep: impl Fn(Duration),
+    mut ended: impl FnMut() -> Option<T>,
+) -> Option<T> {
+    crate::timefmt::poll_on(timeout_ms, END_STEP_MS, elapsed, sleep, &mut ended).or_else(ended)
 }
 
 /// A timed-out child's end: TERM to its group, then KILL to the group unless all of it is found
@@ -2942,6 +2957,25 @@ mod tests {
                 "native {native}, {end}: the descendant is left"
             );
         }
+    }
+
+    /// A part of a millisecond left is time left: a child that ends within it ended in time.
+    #[test]
+    fn the_last_part_of_a_millisecond_counts() {
+        let now = std::cell::Cell::new(Duration::from_micros(99_300));
+        let sleep = |d| now.set(now.get() + d);
+        // the child ends 0.5 ms later
+        let ended = || (now.get() >= Duration::from_micros(99_800)).then_some(0);
+        assert_eq!(end_in_time(100, || now.get(), sleep, ended), Some(0));
+        // at the limit there is the last look and no wait
+        now.set(Duration::from_millis(100));
+        let looks = std::cell::Cell::new(0);
+        let look = || {
+            looks.set(looks.get() + 1);
+            None::<i32>
+        };
+        assert_eq!(end_in_time(100, || now.get(), sleep, look), None);
+        assert_eq!((looks.get(), now.get()), (1, Duration::from_millis(100)));
     }
 
     /// A group that ends on TERM is not waited for longer, and gets no KILL.
