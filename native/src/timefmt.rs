@@ -142,6 +142,31 @@ pub fn sleep_ms(ms: u64) {
     std::thread::sleep(std::time::Duration::from_millis(ms));
 }
 
+/// util::poll: the first Some `look` gives, or None once `ms` have passed on the monotonic clock: a
+/// busy system stretches each sleep, so a count of sleeps would not do. When the time is up it ends
+/// without another look; a caller that wants one takes it.
+pub fn poll<T>(ms: u64, step_ms: u64, look: impl FnMut() -> Option<T>) -> Option<T> {
+    let t0 = std::time::Instant::now();
+    poll_on(ms, step_ms, || t0.elapsed(), std::thread::sleep, look)
+}
+
+/// `poll` on a clock and a sleep of the caller's.
+pub fn poll_on<T>(
+    ms: u64,
+    step_ms: u64,
+    elapsed: impl Fn() -> std::time::Duration,
+    sleep: impl Fn(std::time::Duration),
+    mut look: impl FnMut() -> Option<T>,
+) -> Option<T> {
+    while elapsed() < std::time::Duration::from_millis(ms) {
+        if let Some(v) = look() {
+            return Some(v);
+        }
+        sleep(std::time::Duration::from_millis(step_ms));
+    }
+    None
+}
+
 /// A broken-down local time (POSIX::localtime's list, with the offset).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tm {
@@ -1015,6 +1040,23 @@ mod tests {
         let a = super::clock_ms();
         super::sleep_ms(5);
         assert!(super::clock_ms() >= a + 4);
+        // poll ends by the clock, whatever a sleep took, without a last look
+        for (step, looks) in [(20, 15), (100, 3), (700, 1)] {
+            let (t, n) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
+            let r: Option<()> = super::poll_on(
+                300,
+                20,
+                || std::time::Duration::from_millis(t.get()),
+                |_| t.set(t.get() + step),
+                || {
+                    n.set(n.get() + 1);
+                    None
+                },
+            );
+            assert_eq!((r, n.get()), (None, looks), "{step}");
+        }
+        assert_eq!(super::poll(60_000, 1, || Some(7)), Some(7));
+        assert_eq!(super::poll(0, 1, || Some(7)), None);
         assert!(a > 1_700_000_000_000);
     }
 
