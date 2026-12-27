@@ -40,9 +40,11 @@
 //!   `after: holder`), so it meets a dead pid.
 //! - lock-stale-start-time: a live pid's record with another start time: stale [start-time].
 //! - Record forms: planted records (corrupt forms, Perl's truth, numbers and strings as pids,
-//!   other hosts, this pid, duplicate keys) give the same answer on both sides; where
-//!   src/lock.rs names a difference (a non-numeric pid: Perl's kill dies) each side gives its
-//!   own documented answer.
+//!   other hosts, this pid, duplicate keys, a native Windows helper's) give the same answer on both
+//!   sides. Records cut short after each of their bytes are read alike too, with the same whole
+//!   fields.
+//! - A record that cannot be written whole (a file size limit): `lock write`, `f` not run, the file
+//!   left empty.
 //! - The record's bytes equal Perl's but for pid and pid_lstart (same STORE_TEST_NOW and TZ).
 //! - append-interleave: 8 writers, 12 rows of about 3.8 KB each: 96 whole lines, each (writer,
 //!   row) once, mode 0600. It shows the single O_APPEND write per row; it cannot show the
@@ -203,7 +205,7 @@ sub run_op {
         return $out . '}';
     }
     if ($op eq 'record') {
-        # lock.pm:48-49's record, written without the lock: a holder that let go of flock.
+        # lock.pm's record, written without the lock: a holder that let go of flock.
         my $me = { sid => $owner->{sid}, actor => $owner->{actor} // 'unknown', pid => $$,
                    pid_lstart => identity::start_time($$), host => identity::host(), ts => util::iso(util::now()) };
         my $line = jsonc::encode_bytes($me) . "\n";
@@ -248,15 +250,16 @@ sub run_op {
     if ($op eq 'claim') {
         my $mode = $in->{mode} // 0600;
         return '{"created":true}' if util::write_excl($path, bytes_of($in->{data}), $mode);
-        # resumeblock::claim's loser: the winner's first word, up to 50 x 10 ms.
-        my $who;
-        for my $try (1 .. 50) {
-            my $raw = util::read_file($path) // '';
-            ($who) = $raw =~ /^(\S+)/;
-            last if defined $who;
-            util::sleep_ms(10);
-        }
-        return '{"created":false,"who":' . (defined $who ? jstr($who) : 'null') . '}';
+        # resumeblock::claim's loser: the winner's first word, waited for 500 ms.
+        my $read = sub { (util::read_file($path) // '') =~ /^(\S+)/ ? [$1] : undef };
+        my $who = util::poll(500, 10, $read) || $read->();
+        return '{"created":false,"who":' . ($who ? jstr($who->[0]) : 'null') . '}';
+    }
+    if ($op eq 'parse') {
+        my $p = lock::_parse(bytes_of($in->{data}));
+        my $kind = !$p ? 'empty' : !$p->{corrupt} ? 'record' : $p->{native} ? 'cut' : 'corrupt';
+        my $f = $kind eq 'cut' ? ',"fields":' . jstr(jsonc::encode_bytes($p->{rec})) : '';
+        return '{"kind":"' . $kind . '"' . $f . '}';
     }
     if ($op eq 'start_time') { my $s = identity::start_time($in->{pid}); return '{"v":' . (defined $s ? jstr($s) : 'null') . '}' }
     if ($op eq 'host') { return '{"v":' . jstr(identity::host()) . '}' }
@@ -520,21 +523,25 @@ struct Done {
 }
 
 fn start_env(side: Side, ins: &[String], env: &[(&str, &str)]) -> Call {
-    let mut c = match side {
+    start_by(&[], side, ins, env)
+}
+
+/// `start_env` through the program and arguments of `by`, when there are any.
+fn start_by(by: &[&str], side: Side, ins: &[String], env: &[(&str, &str)]) -> Call {
+    let mut argv: Vec<std::ffi::OsString> = by.iter().map(Into::into).collect();
+    match side {
         Native => {
-            let mut c = Command::new(bin());
-            c.args(["__test", "lock_with", "--root"]).arg(repo());
-            c
+            argv.extend([bin().into(), "__test".into(), "lock_with".into()]);
+            argv.extend(["--root".into(), repo().into()]);
         }
         Perl => {
-            let mut c = Command::new("perl");
-            c.arg("-I")
-                .arg(repo().join("plugin/helper/lib"))
-                .arg("-e")
-                .arg(DRIVER);
-            c
+            let lib = repo().join("plugin/helper/lib");
+            argv.extend(["perl".into(), "-I".into(), lib.into()]);
+            argv.extend(["-e".into(), DRIVER.into()]);
         }
-    };
+    }
+    let mut c = Command::new(&argv[0]);
+    c.args(&argv[1..]);
     // LC_ALL=C: on Linux Perl's lstart takes the inherited locale's day and month names where
     // the native one writes C names (src/proc/ident.rs LINUX_LOCALE_NAMES; tests/timefmt.rs
     // checks that difference), so a localized host would fail the start time checks here.
@@ -1340,141 +1347,85 @@ fn a_reused_pid_is_stale_start_time() {
     let _ = s.wait();
 }
 
-/// Perl's answer to a planted record, against native's.
-#[derive(Clone, Copy)]
-enum Pw {
-    /// The same as native.
-    Same,
-    /// lock.pm's kill dies on a non-numeric pid (src/lock.rs, accepted differences).
-    Dies,
-}
-
-const DIES_TEXT: &str = "error: Can't kill a non-numeric process ID at ";
-
-/// Planted records, native's answer, and Perl's where src/lock.rs names a difference.
-fn record_forms() -> Vec<(&'static str, &'static str, &'static str, Pw)> {
-    const DIES: Pw = Pw::Dies;
+/// Planted records and the answer of both helpers.
+fn record_forms() -> Vec<(&'static str, &'static str, &'static str)> {
     let none = "stale=[]";
     let corrupt = "stale=[\"corrupt\"]";
     let dead = "stale=[\"dead\"]";
     let start = "stale=[\"start-time\"]";
     let wait = "error: lock-timeout";
     vec![
-        ("empty", "", none, Pw::Same),
-        ("white space", " \t\n\r\u{b}\u{c}", none, Pw::Same),
-        ("a high byte", "$B64:oA==", corrupt, Pw::Same),
-        ("not JSON", "{oops", corrupt, Pw::Same),
-        ("a list", "[1]", corrupt, Pw::Same),
-        ("a string", "\"s\"", corrupt, Pw::Same),
-        ("a number", "1", corrupt, Pw::Same),
-        ("null", "null", corrupt, Pw::Same),
-        ("an empty object", "{}", dead, Pw::Same),
-        (
-            "corrupt 1",
-            r#"{"corrupt":1,"pid":$LIVE}"#,
-            corrupt,
-            Pw::Same,
-        ),
-        ("corrupt 0", r#"{"corrupt":0,"pid":$DEAD}"#, dead, Pw::Same),
-        (
-            "corrupt \"0\"",
-            r#"{"corrupt":"0","pid":$LIVE}"#,
-            wait,
-            Pw::Same,
-        ),
-        (
-            "corrupt \"0.0\"",
-            r#"{"corrupt":"0.0","pid":$LIVE}"#,
-            corrupt,
-            Pw::Same,
-        ),
-        (
-            "corrupt \"\"",
-            r#"{"corrupt":"","pid":$DEAD}"#,
-            dead,
-            Pw::Same,
-        ),
-        (
-            "corrupt false",
-            r#"{"corrupt":false,"pid":$LIVE}"#,
-            wait,
-            Pw::Same,
-        ),
-        ("corrupt true", r#"{"corrupt":true}"#, corrupt, Pw::Same),
-        ("corrupt []", r#"{"corrupt":[]}"#, corrupt, Pw::Same),
-        (
-            "corrupt null",
-            r#"{"corrupt":null,"pid":$DEAD}"#,
-            dead,
-            Pw::Same,
-        ),
-        (
-            "corrupt 0.0",
-            r#"{"corrupt":0.0,"pid":$DEAD}"#,
-            dead,
-            Pw::Same,
-        ),
-        ("dead", r#"{"pid":$DEAD,"host":"$HOST"}"#, dead, Pw::Same),
-        ("dead, as a string", r#"{"pid":"$DEAD"}"#, dead, Pw::Same),
-        ("live", r#"{"pid":$LIVE}"#, wait, Pw::Same),
-        ("live, as a string", r#"{"pid":"$LIVE"}"#, wait, Pw::Same),
+        ("empty", "", none),
+        ("white space", " \t\n\r\u{b}\u{c}", none),
+        ("a high byte", "$B64:oA==", corrupt),
+        ("not JSON", "{oops", corrupt),
+        ("a list", "[1]", corrupt),
+        ("a string", "\"s\"", corrupt),
+        ("a number", "1", corrupt),
+        ("null", "null", corrupt),
+        ("an empty object", "{}", dead),
+        ("corrupt 1", r#"{"corrupt":1,"pid":$LIVE}"#, wait),
+        ("corrupt 0", r#"{"corrupt":0,"pid":$DEAD}"#, dead),
+        ("corrupt \"0\"", r#"{"corrupt":"0","pid":$LIVE}"#, wait),
+        ("corrupt \"0.0\"", r#"{"corrupt":"0.0","pid":$LIVE}"#, wait),
+        ("corrupt \"\"", r#"{"corrupt":"","pid":$DEAD}"#, dead),
+        ("corrupt false", r#"{"corrupt":false,"pid":$LIVE}"#, wait),
+        ("corrupt true", r#"{"corrupt":true}"#, dead),
+        ("corrupt []", r#"{"corrupt":[]}"#, dead),
+        ("corrupt null", r#"{"corrupt":null,"pid":$DEAD}"#, dead),
+        ("corrupt 0.0", r#"{"corrupt":0.0,"pid":$DEAD}"#, dead),
+        ("dead", r#"{"pid":$DEAD,"host":"$HOST"}"#, dead),
+        ("dead, as a string", r#"{"pid":"$DEAD"}"#, dead),
+        ("live", r#"{"pid":$LIVE}"#, wait),
+        ("live, as a string", r#"{"pid":"$LIVE"}"#, wait),
         (
             "live, its start",
             r#"{"pid":$LIVE,"pid_lstart":"$LSTART","host":"$HOST"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "live, empty start",
             r#"{"pid":$LIVE,"pid_lstart":""}"#,
             wait,
-            Pw::Same,
         ),
         (
             "live, null start",
             r#"{"pid":$LIVE,"pid_lstart":null}"#,
             wait,
-            Pw::Same,
         ),
         (
             "live, another start",
             r#"{"pid":$LIVE,"pid_lstart":"Tue Oct 21 08:00:00 2026"}"#,
             start,
-            Pw::Same,
         ),
         (
             "live, a number as start",
             r#"{"pid":$LIVE,"pid_lstart":5}"#,
             start,
-            Pw::Same,
         ),
         (
             "live, true as start",
             r#"{"pid":$LIVE,"pid_lstart":true}"#,
             start,
-            Pw::Same,
         ),
         (
             "live, a list as start",
             r#"{"pid":$LIVE,"pid_lstart":[]}"#,
             start,
-            Pw::Same,
         ),
         (
             // 0.1.17's identity::liveness reads `\A\d+\z`: `123\n` is gone, so the
             // record is stale (its pid runs: start-time)
             "live, a newline after",
             r#"{"pid":"$LIVE\n"}"#,
-            start,
-            Pw::Same,
+            dead,
         ),
         (
             // the same with a start time: liveness decides first (0.1.11's alive-unknown,
             // an undef start time for `123\n`, no longer counts)
             "live, a newline after, its start",
             r#"{"pid":"$LIVE\n","pid_lstart":"$LSTART"}"#,
-            start,
-            Pw::Same,
+            dead,
         ),
         // A leading zero: native reads /proc/123. Linux's procfs has no /proc/0123, so Perl's
         // identity::start_time asks `ps -o lstart= -p 0123`, and procps reads that pid list as
@@ -1487,166 +1438,167 @@ fn record_forms() -> Vec<(&'static str, &'static str, &'static str, Pw)> {
             "live, a leading zero, its start",
             r#"{"pid":"0$LIVE","pid_lstart":"$LSTART"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "live, two leading zeros, its start",
             r#"{"pid":"00$LIVE","pid_lstart":"$LSTART"}"#,
             wait,
-            Pw::Same,
         ),
-        (
-            "live, a leading zero",
-            r#"{"pid":"0$LIVE"}"#,
-            wait,
-            Pw::Same,
-        ),
-        (
-            "live, a space before",
-            r#"{"pid":" $LIVE"}"#,
-            start,
-            Pw::Same,
-        ),
-        (
-            "live, a plus before",
-            r#"{"pid":"+$LIVE"}"#,
-            start,
-            Pw::Same,
-        ),
-        ("live, .0", r#"{"pid":$LIVE.0}"#, wait, Pw::Same),
-        ("live, .5", r#"{"pid":$LIVE.5}"#, start, Pw::Same),
-        ("pid 0", r#"{"pid":0}"#, start, Pw::Same),
-        ("pid \"0\"", r#"{"pid":"0"}"#, start, Pw::Same),
-        ("pid -1", r#"{"pid":-1}"#, start, Pw::Same),
-        ("pid -99999999", r#"{"pid":-99999999}"#, dead, Pw::Same),
-        ("pid 1e20", r#"{"pid":1e20}"#, start, Pw::Same),
-        ("pid 99999999999", r#"{"pid":99999999999}"#, dead, Pw::Same),
-        ("pid 2^32+1", r#"{"pid":4294967297}"#, wait, Pw::Same),
+        ("live, a leading zero", r#"{"pid":"0$LIVE"}"#, wait),
+        ("live, a space before", r#"{"pid":" $LIVE"}"#, dead),
+        ("live, a plus before", r#"{"pid":"+$LIVE"}"#, dead),
+        ("live, .0", r#"{"pid":$LIVE.0}"#, wait),
+        ("live, .5", r#"{"pid":$LIVE.5}"#, dead),
+        ("pid 0", r#"{"pid":0}"#, start),
+        ("pid \"0\"", r#"{"pid":"0"}"#, start),
+        ("pid -1", r#"{"pid":-1}"#, dead),
+        ("pid -99999999", r#"{"pid":-99999999}"#, dead),
+        ("pid 1e20", r#"{"pid":1e20}"#, dead),
+        ("pid 99999999999", r#"{"pid":99999999999}"#, dead),
+        ("pid 2^32+1", r#"{"pid":4294967297}"#, wait),
         (
             // kill(0) on pid 1 (Perl's IV cut to a pid_t), then an undef start time: alive
             "pid 2^32+1, a start",
             r#"{"pid":4294967297,"pid_lstart":"x"}"#,
             wait,
-            Pw::Same,
         ),
-        (
-            "pid past i64",
-            r#"{"pid":"99999999999999999999"}"#,
-            wait,
-            Pw::Same,
-        ),
+        ("pid past i64", r#"{"pid":"99999999999999999999"}"#, wait),
         (
             // kill(0, -1), then an undef start time: alive (alive-unknown)
             "pid past i64, a start",
             r#"{"pid":"99999999999999999999","pid_lstart":"x"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "another host, dead",
             r#"{"pid":$DEAD,"host":"elsewhere.invalid"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "another host, live",
             r#"{"pid":$LIVE,"host":"elsewhere.invalid"}"#,
             wait,
-            Pw::Same,
         ),
-        (
-            "a number as host",
-            r#"{"pid":$DEAD,"host":5}"#,
-            wait,
-            Pw::Same,
-        ),
-        (
-            "an empty host",
-            r#"{"pid":$DEAD,"host":""}"#,
-            wait,
-            Pw::Same,
-        ),
-        (
-            "true as host",
-            r#"{"pid":$DEAD,"host":true}"#,
-            wait,
-            Pw::Same,
-        ),
-        (
-            "a null host",
-            r#"{"pid":$DEAD,"host":null}"#,
-            dead,
-            Pw::Same,
-        ),
-        (
-            "a non-ASCII host",
-            r#"{"pid":$DEAD,"host":"hé"}"#,
-            wait,
-            Pw::Same,
-        ),
-        ("this pid", r#"{"pid":$SELF}"#, none, Pw::Same),
-        (
-            "this pid, as a string",
-            r#"{"pid":"$SELF"}"#,
-            none,
-            Pw::Same,
-        ),
+        ("a number as host", r#"{"pid":$DEAD,"host":5}"#, wait),
+        ("an empty host", r#"{"pid":$DEAD,"host":""}"#, wait),
+        ("true as host", r#"{"pid":$DEAD,"host":true}"#, wait),
+        ("a null host", r#"{"pid":$DEAD,"host":null}"#, dead),
+        ("a non-ASCII host", r#"{"pid":$DEAD,"host":"hé"}"#, wait),
+        ("this pid", r#"{"pid":$SELF}"#, wait),
+        ("this pid, as a string", r#"{"pid":"$SELF"}"#, wait),
         (
             "this pid, another start",
             r#"{"pid":$SELF,"pid_lstart":"x"}"#,
             start,
-            Pw::Same,
         ),
         (
             "this pid, another host",
             r#"{"pid":$SELF,"host":"elsewhere.invalid"}"#,
-            none,
-            Pw::Same,
+            wait,
         ),
         (
             "this pid and text, another host",
             r#"{"pid":"$SELFabc","host":"elsewhere.invalid"}"#,
-            none,
-            Pw::Same,
+            wait,
         ),
         (
             "true, another host",
             r#"{"pid":true,"host":"elsewhere.invalid"}"#,
-            none,
-            Pw::Same,
+            wait,
         ),
         (
             "false, another host",
             r#"{"pid":false,"host":"elsewhere.invalid"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "a list, another host",
             r#"{"pid":[1],"host":"elsewhere.invalid"}"#,
             wait,
-            Pw::Same,
         ),
         (
             "two pids, the dead last",
             r#"{"pid":$LIVE,"pid":$DEAD}"#,
             dead,
-            Pw::Same,
         ),
         (
             "two pids, the live last",
             r#"{"pid":$DEAD,"pid":$LIVE}"#,
             wait,
-            Pw::Same,
         ),
-        ("pid abc", r#"{"pid":"abc"}"#, dead, DIES),
-        ("pid \"\"", r#"{"pid":""}"#, dead, DIES),
-        ("pid 12abc", r#"{"pid":"12abc"}"#, dead, DIES),
-        ("pid 0x10", r#"{"pid":"0x10"}"#, dead, DIES),
-        ("pid true", r#"{"pid":true}"#, dead, DIES),
-        ("pid false", r#"{"pid":false}"#, dead, DIES),
-        ("pid a list", r#"{"pid":[1]}"#, dead, DIES),
-        ("pid an object", r#"{"pid":{"a":1}}"#, dead, DIES),
+        (
+            "this pid, this host",
+            r#"{"pid":$SELF,"host":"$HOST"}"#,
+            none,
+        ),
+        (
+            "this pid as a string, this host",
+            r#"{"pid":"$SELF","host":"$HOST"}"#,
+            none,
+        ),
+        (
+            "this pid and host, null start",
+            r#"{"pid":$SELF,"pid_lstart":null,"host":"$HOST"}"#,
+            none,
+        ),
+        (
+            "this pid and host, empty start",
+            r#"{"pid":$SELF,"pid_lstart":"","host":"$HOST"}"#,
+            wait,
+        ),
+        (
+            "this pid and host, another start",
+            r#"{"pid":$SELF,"pid_lstart":"x","host":"$HOST"}"#,
+            start,
+        ),
+        (
+            "native, dead",
+            r#"{"pid":$DEAD,"host":"$HOST","impl":"native-win"}"#,
+            wait,
+        ),
+        (
+            "native, another start",
+            r#"{"pid":$LIVE,"pid_lstart":"x","impl":"native-win"}"#,
+            wait,
+        ),
+        ("native, no pid", r#"{"impl":"native-win"}"#, wait),
+        (
+            "native, corrupt",
+            r#"{"impl":"native-win","corrupt":true}"#,
+            wait,
+        ),
+        (
+            "native by its start",
+            r#"{"pid":$DEAD,"impl":"native-win-2"}"#,
+            wait,
+        ),
+        ("impl native", r#"{"pid":$DEAD,"impl":"native"}"#, dead),
+        ("impl null", r#"{"pid":$DEAD,"impl":null}"#, dead),
+        (
+            "impl a list",
+            r#"{"pid":$DEAD,"impl":["native-win"]}"#,
+            dead,
+        ),
+        ("native, cut", r#"{"impl":"native-win","pid":$DEAD"#, wait),
+        ("native, impl cut", r#"{"actor":"a","impl":"nat"#, wait),
+        (
+            "ours, cut",
+            r#"{"actor":"a","host":"$HOST","pid":$DEAD,"pid_lst"#,
+            corrupt,
+        ),
+        (
+            "pid null, cut",
+            r#"{"actor":"a","host":"$HOST","pid":null,"#,
+            wait,
+        ),
+        ("pid abc", r#"{"pid":"abc"}"#, dead),
+        ("pid \"\"", r#"{"pid":""}"#, dead),
+        ("pid 12abc", r#"{"pid":"12abc"}"#, dead),
+        ("pid 0x10", r#"{"pid":"0x10"}"#, dead),
+        ("pid true", r#"{"pid":true}"#, dead),
+        ("pid false", r#"{"pid":false}"#, dead),
+        ("pid a list", r#"{"pid":[1]}"#, dead),
+        ("pid an object", r#"{"pid":{"a":1}}"#, dead),
     ]
 }
 
@@ -1658,18 +1610,11 @@ fn record_forms_answer_as_perl() {
     let dead = dead_pid();
     let t = Tmp::new("forms");
     let forms = record_forms();
-    // the line of lock.pm's kill(0) on the record's pid, where Perl dies on a non-numeric pid
-    let pm = std::fs::read_to_string(repo().join("plugin/helper/lib/lock.pm")).unwrap();
-    let kill_line = 1 + pm
-        .lines()
-        .position(|l| l.contains("kill(0, $rec->{pid})"))
-        .expect("lock.pm's kill(0) on the record's pid");
-    let at_kill = format!("lock.pm line {kill_line}");
     let ins = |side: Side| -> Vec<String> {
         forms
             .iter()
             .enumerate()
-            .map(|(k, (_, tmpl, _, _))| {
+            .map(|(k, (_, tmpl, _))| {
                 let text = tmpl
                     .replace("$DEAD", &dead.to_string())
                     .replace("$LIVE", &live.id().to_string())
@@ -1693,19 +1638,10 @@ fn record_forms_answer_as_perl() {
     assert_eq!(p.answers.len(), forms.len(), "perl: {}", p.stderr);
     assert_eq!(n.stderr, "", "native stderr");
     let mut bad = Vec::new();
-    for (k, (name, _, want, perl_want)) in forms.iter().enumerate() {
+    for (k, (name, _, want)) in forms.iter().enumerate() {
         let (nv, pv) = (verdict(&n.answers[k]), verdict(&p.answers[k]));
-        let (perl_ok, perl_says) = match perl_want {
-            Pw::Dies => (
-                pv.starts_with(DIES_TEXT) && pv.contains(&at_kill),
-                format!(", perl {DIES_TEXT}..."),
-            ),
-            Pw::Same => (pv == *want, String::new()),
-        };
-        if nv != *want || !perl_ok {
-            bad.push(format!(
-                "{name}: native {nv}, perl {pv} (want {want}{perl_says})"
-            ));
+        if nv != *want || pv != *want {
+            bad.push(format!("{name}: native {nv}, perl {pv} (want {want})"));
         }
     }
     let _ = live.kill();
@@ -1717,6 +1653,119 @@ fn record_forms_answer_as_perl() {
         forms.len(),
         bad.join("\n")
     );
+}
+
+/// What each side makes of a text cut short: a native Windows helper's record or not, with the
+/// fields that are whole. Records of both helpers' forms, cut after each byte.
+#[test]
+fn records_cut_short_are_read_alike() {
+    let whole = [
+        r#"{"actor":"main","host":"h.lan","impl":"native-win","pid":4242,"pid_lstart":null,"sid":"s","ts":"t"}"#,
+        r#"{"actor":"main","host":"h.lan","pid":4242,"pid_lstart":"Wed Oct 21 08:00:00 2026","sid":"s","ts":"t"}"#,
+        r#"{"pid":4242,"impl":"native-win","extra":{"a":[1,"}\"]"]},"host":"h","b":[],"n":-1.5e3,"z":null,"pid":"77","#,
+        "{ \"actor\" : \"m\" , \"host\":\"h\",\t\"impl\" :\n\"native-win-2\" , \"pid\" : 5 ,",
+        r#"{"actor":"a","host":"h","pid":4242,"pid_lstart":"x","sid":"s","ts":"t","impl":"native-win","#,
+        r#"{"\u0069mpl":"nat\u0069ve-win","p\u00e9":"\u00e9\n\\","sid":"caf\u00e9","pid":4"#,
+        r#"{"actor":"a","host":"h","pid":false,"impl":native-win,"#,
+        r#"{"actor":"a","impl":["native-win"],"pid":4,"#,
+        r#"{"actor":"a","impl":"native","pid":4,"#,
+        "{\"actor\":\"caf\u{e9}\",\"host\":\"a\tb\",\"pid\":\"4\",\"x\":true,",
+        r#"{"a":1]"#,
+        r#"{"a" 1,"#,
+        r#"{,"#,
+        r#"["impl","native-win"#,
+        r#"x{"impl":"native-win""#,
+    ];
+    let mut texts: Vec<Vec<u8>> = Vec::new();
+    for w in whole {
+        texts.extend((1..=w.len()).map(|n| w.as_bytes()[..n].to_vec()));
+    }
+    let b64 = |b: &[u8]| {
+        const C: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut o = String::new();
+        for c in b.chunks(3) {
+            let v = (0..3).fold(0u32, |v, k| v << 8 | u32::from(*c.get(k).unwrap_or(&0)));
+            for k in 0..4 {
+                let at = (v >> (18 - 6 * k)) & 63;
+                o.push(if k <= c.len() {
+                    C[at as usize] as char
+                } else {
+                    '='
+                });
+            }
+        }
+        o
+    };
+    let ins: Vec<String> = texts
+        .iter()
+        .map(|t| {
+            format!(
+                r#"{{"op":"parse","path":"-","data":{{"$b64":"{}"}}}}"#,
+                b64(t)
+            )
+        })
+        .collect();
+    let (n, p) = (finish(start(Native, &ins)), finish(start(Perl, &ins)));
+    assert_eq!(n.answers.len(), texts.len(), "native: {}", n.stderr);
+    assert_eq!(p.answers.len(), texts.len(), "perl: {}", p.stderr);
+    let mut bad = Vec::new();
+    let mut cut = 0;
+    for (t, (a, b)) in texts.iter().zip(n.answers.iter().zip(&p.answers)) {
+        if a != b {
+            let t = String::from_utf8_lossy(t);
+            bad.push(format!("{t}\n  native {a:?}\n  perl   {b:?}"));
+        }
+        cut += usize::from(format!("{a:?}").contains("\"cut\""));
+    }
+    let first = bad[..bad.len().min(20)].join("\n");
+    assert!(bad.is_empty(), "{} of {}:\n{first}", bad.len(), texts.len());
+    assert!(
+        cut > 300,
+        "only {cut} texts were read as native records cut short"
+    );
+    // one whole answer, so a shared mistake does not pass
+    let fields = n.answers[whole[0].len() + whole[1].len() + whole[2].len() - 1]
+        .as_ref()
+        .unwrap();
+    assert_eq!(
+        fields.get("fields").and_then(J::s),
+        Some(r#"{"host":"h","impl":"native-win","n":"-1.5e3","pid":"77","z":null}"#)
+    );
+}
+
+/// A file size limit stops the write of a record longer than it: the first bytes are in the file,
+/// and are taken out again.
+#[test]
+fn a_record_that_cannot_be_written_is_an_error() {
+    let t = Tmp::new("limit");
+    // `ulimit -f` counts blocks of 512 or 1,024 bytes
+    let by = [
+        "/bin/sh",
+        "-c",
+        "trap '' XFSZ; ulimit -f 1; exec \"$@\"",
+        "sh",
+    ];
+    let says: Vec<String> = [Native, Perl]
+        .map(|side| {
+            let lock = t.p(&format!("{side:?}.lock"));
+            let ran = t.p(&format!("{side:?}.ran"));
+            let i = format!(
+                r#"{{"path":{},"sid":{},"ready":{},"wait_ms":60000}}"#,
+                qp(&lock),
+                q(&"s".repeat(5000)),
+                qp(&ran)
+            );
+            let d = finish(start_by(&by, side, &[i], &[]));
+            let e = d.answers[0].clone().expect_err("an error");
+            let at = format!("lock write {}: ", lock.display());
+            assert!(e.starts_with(&at), "{side:?}: {e} {}", d.stderr);
+            assert_eq!(read(&lock), "", "{side:?}");
+            assert!(!ran.exists(), "{side:?}: the callback ran");
+            e[at.len()..].to_string()
+        })
+        .into();
+    assert_eq!(says[0], says[1]);
+    assert!(!says[0].is_empty());
 }
 
 /// Linux: a pid written with leading zeros (`0123`) has no /proc entry (procfs refuses the
