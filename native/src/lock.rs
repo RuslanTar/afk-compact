@@ -1044,7 +1044,7 @@ impl Wait {
 /// lock.pm `_take`: the lock file open and the OS lock had (`have_os` false: none here, records
 /// only). Each try makes the folder and opens the name again: a prune may have removed them, and the
 /// file under the name may be a new one.
-fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
+fn take(path: &[u8], wait: &Wait, step: &mut impl FnMut(Step)) -> Result<Taken, LockErr> {
     loop {
         fs::mkdir_p(&fs::dirname(path)).map_err(LockErr::Open)?;
         let fh = open_rw(path).map_err(|e| LockErr::Open(Died::at("lock open", path, &e)))?;
@@ -1053,6 +1053,7 @@ fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
             Os::Unsupported => return Ok(Taken { fh, have_os: false }),
             Os::Busy => drop(fh),
         }
+        step(Step::Busy);
         if !wait.pause(10) {
             return Err(LockErr::Timeout);
         }
@@ -1062,6 +1063,8 @@ fn take(path: &[u8], wait: &Wait) -> Result<Taken, LockErr> {
 /// Where `with_steps` is in a call: its tests change the lock file there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
+    /// Another holds the OS lock of the file that was opened; it is closed, the wait comes next.
+    Busy,
     /// The lock file is open and the OS lock had.
     Taken,
     /// The record was judged, and may be taken over.
@@ -1114,7 +1117,7 @@ fn with_steps<T>(
 ) -> Result<T, LockErr> {
     let t0 = Instant::now();
     let wait = Wait { t0, ms: wait_ms };
-    let mut lock = take(path, &wait)?;
+    let mut lock = take(path, &wait, &mut step)?;
     let me = owner_record_for(owner, os);
     let me_pid = std::process::id();
     let me_host = match me.get("host") {
@@ -1157,7 +1160,7 @@ fn with_steps<T>(
         }
         if named == Some(false) {
             drop(lock);
-            lock = take(path, &wait)?;
+            lock = take(path, &wait, &mut step)?;
         }
     }
     let held = Held { lock, line };
@@ -2441,8 +2444,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Another process holds the open file's OS lock while a new file takes its name: the wait goes on
-    /// with the new file.
+    /// Another open file holds the OS lock of the file that was opened, then a new file takes its name:
+    /// the next try opens the new one.
     #[cfg(unix)]
     #[test]
     fn a_new_file_under_the_name_is_found_while_waiting() {
@@ -2454,14 +2457,18 @@ mod tests {
             sid: b"s".to_vec(),
             actor: b"a".to_vec(),
         };
-        let r = std::thread::scope(|s| {
-            let call = s.spawn(|| with(&bytes(&p), &owner, LONG, |_| {}, || 7));
-            std::thread::sleep(Duration::from_millis(60));
-            std::fs::write(d.join("new"), b"").unwrap();
-            std::fs::rename(d.join("new"), &p).unwrap();
-            call.join().unwrap()
-        });
-        assert_eq!(r, Ok(7));
+        let mut busy = 0;
+        let swap = |s| {
+            if s == Step::Busy {
+                busy += 1;
+                if busy == 1 {
+                    std::fs::write(d.join("new"), b"").unwrap();
+                    std::fs::rename(d.join("new"), &p).unwrap();
+                }
+            }
+        };
+        let r = with_steps(&bytes(&p), &owner, LONG, OsKind::Unix, swap, |_| {}, || 7);
+        assert_eq!((r, busy), (Ok(7), 1));
         os_unlock(&holder);
         let _ = std::fs::remove_dir_all(&d);
     }
