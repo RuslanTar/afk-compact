@@ -18,7 +18,7 @@ The names these pages use. Each links to the page that explains it in full.
 | **Saved copy** | A read-only copy of one compaction summary, with the session, branch, commit, trigger and verdict, written once and never edited. |
 | **Resume block** | The short block the first turn after a compaction gets: the saved copy's path, fresh git and background-work facts, and an unanswered question if there was one. |
 | **Ledger** | Numbered lines that every handoff is told to copy unchanged, and so is every summary with the experimental `rulings_pages` setting off (with it on, see [Limits](limitations.md#rulings-pages-experimental)): `U-` your constraints and asks, `D-` decisions, `X-` rejected options. `B-` lines list the work in flight. See [Usage](usage.md). |
-| **Verdict** | One word per compaction that says whether the summary came back complete and in handoff form: `ok`, `ok-trailer`, `ok-unclosed`, `truncated`, `unshaped`, `scope-leak` or `stale`. |
+| **Verdict** | One word per compaction that says whether the summary came back complete and in handoff form: `ok`, `ok-trailer`, `ok-unclosed`, `truncated`, `unshaped`, `scope-leak` or `stale`; with `summary_form: native`, `native`, which says only that there is a summary. |
 | **Marker and sentinel** | A one-time marker at the top of the summary and an end line at its bottom. The verdict is read from them. |
 | **Nudge** | One note added to a tool result in a long turn, past `compact_soft_max_tokens`, asking the model to reach a stopping point. See [Nudge, auto-continue and halt](#nudge-auto-continue-and-halt). |
 | **Last cycle** | A nudged cycle that will not be followed by an automatic continue: halt mode, the hourly cap, or auto-continue off. With `handoff_turn` on, the model writes a handoff first. See [Handoffs and resume](handoffs-and-resume.md). |
@@ -66,6 +66,15 @@ flowchart TD
 4. **Summary.** Claude Code's own summarizer writes the summary. The plugin never edits a summary and never blocks a compaction.
 5. **Copy and verdict.** The `PostCompact` hook saves the copy first; the mod saves it only if that did not happen. Both use the same file name, so there is one copy. The marker and sentinel give the verdict: `ok`, `ok-trailer`, `ok-unclosed`, `truncated`, `unshaped`, `scope-leak` or `stale`. `ok-unclosed` is a summary with every required section through its last one (Next steps) but no closing line. It counts as ok: no fallback note, and it never counts toward halt mode. The copy, the log and `/afk-compact:status` show the word. A summary cut off inside its body is still `truncated`.
 6. **Resume.** The first channel that claims the compaction delivers the resume block: the mod's prompt context, the classic `SessionStart` hook, or the auto-continue text. After a compaction the plugin started itself, a turn that starts before the block is ready (a background job's result, say) waits for it, up to 7 seconds; past that, the next prompt carries it. A turn-end check at `Stop` saves anything both savers missed and logs what is still open.
+
+## With Claude Code's own summary form
+
+With `summary_form: native` (the default is `handoff`) the plugin sends nothing with a compaction request, whoever starts it: your own `/compact` with a note goes through as you typed it, and the plugin's planned and idle compactions ask for a plain one. What changes around it:
+
+- **Copy.** Every summary is still saved. The plugin finds it by the record it writes just before the compaction, not by a marker in the text. The copy leaves out Claude Code's section that lists all your messages; the model still has that list, and so does Claude Code's transcript. When the section's heading is not found, the text is saved whole, the copy's header says so, and `/afk-compact:status` counts such copies.
+- **Verdict.** `native` means saved and not empty. It does not mean checked: nothing in the text is read. Only two empty summaries in a row pause the plugin.
+- **After the compaction** the model gets a short note of measured facts, at most 1,200 characters and without any instruction: that the compaction came in the middle of a turn, that the plugin's automation is paused, a merge or rebase in progress, background tasks still listed as running, a loop skill that is clearly live with the command that starts it again, a question of the last turn nobody answered, a handoff saved just before, and where earlier summaries are. With nothing to say there is no note.
+- **What goes away:** the resume rules, the `Resumed · step 1` line, the `U-`, `D-` and `X-` lines, checked approvals after a compaction, the handoff turn before a planned compaction, and the away digest. `/afk-compact:handoff` and `/afk-compact:resume` work as before.
 
 ## When the plugin acts beside Claude Code's compaction
 

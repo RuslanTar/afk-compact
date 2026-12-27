@@ -703,7 +703,7 @@ def render(bundles, installs, rows_in, rows_dup, rows_bad):
                 if c["channel"] in SHAPED:
                     v = word(c["verdict"])
                     pooled["verdicts"][v] = pooled["verdicts"].get(v, 0) + 1
-                    if v != "native":   # Claude Code's own form: no bar of the plugin's form
+                    if v != "native":   # not the plugin's own form, so not on its bar
                         pooled["shaped"] += 1
                         pooled["shaped_ok"] += 1 if c["verdict"] in OK_VERDICTS else 0
             for r in rs:

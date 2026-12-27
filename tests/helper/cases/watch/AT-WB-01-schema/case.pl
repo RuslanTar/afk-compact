@@ -83,9 +83,14 @@ sub _check {
         $E->is(join(' ', sort @watch::spec::OK_VERDICTS), $okv, "watch::spec's fallback list is the spec's ok_verdicts");
         $E->is(join(' ', sort keys %{ watch::spec::ok_verdicts({}) }), $okv, 'a spec without the list falls back to it');
         $E->is(join(' ', sort keys %{ watch::spec::ok_verdicts({ ok_verdicts => ['ok'] }) }), 'ok', "another spec's list is the one read");
-        for my $m (qw(rules report)) {
-            my $src = watch::io::slurp("$plugin/helper/lib/watch/$m.pm") // '';
-            $E->ok(($src !~ /%OKV\b/ && $src =~ /watch::spec::ok_verdicts\(/ ? 1 : 0), "watch/$m.pm reads the ok set from the spec");
+        # summary_form native: the healthy verdicts (what the alert rules go by) are the ok ones and native
+        my $hv = join ' ', sort @{ $spec->{healthy_verdicts} || [] };
+        $E->is($hv, join(' ', sort @{ $spec->{ok_verdicts} || [] }, 'native'), "the spec's healthy_verdicts: the ok ones and native");
+        $E->is(join(' ', sort keys %{ watch::spec::healthy_verdicts($_->[0]) }), $_->[1], $_->[2])
+            for [ $spec, $hv, "watch::spec::healthy_verdicts reads the spec's list" ], [ {}, $hv, 'a spec without the list falls back to it' ];
+        for my $m ([ rules => 'healthy' ], [ report => 'ok' ]) {
+            my $src = watch::io::slurp("$plugin/helper/lib/watch/$m->[0].pm") // '';
+            $E->ok(($src !~ /%OKV\b/ && $src =~ /watch::spec::$m->[1]_verdicts\(/ ? 1 : 0), "watch/$m->[0].pm reads the $m->[1] set from the spec");
         }
     },
 };

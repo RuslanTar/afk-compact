@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own; it is still saved, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
+- With `summary_form: native` a saved summary leaves out the section in which Claude Code lists all your messages. When the plugin cannot find that section, the copy holds the whole text and `/afk-compact:status` says how many such copies there are.
+
 ### Changed
 
 - The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
