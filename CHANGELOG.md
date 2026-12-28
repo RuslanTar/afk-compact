@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `/afk-compact:status` no longer says `triggers: off` after you turned `triggers` on again in the same session.
 - The smallest window that `/afk-compact:status` names now goes by the compaction point Claude Code reports; it could say that a window of 400,000 is below 329,000.
 - With `handoff_turn` off, the settings list and the report now mark a compaction target or nudge point that a `native_window_tokens` between 313,000 and 329,000 holds back.
+- After you delete a saved copy, a later summary that repeats its marker no longer stays as raw text in the plugin's `pending` folder; it is saved as a pointer.
 - A lock file that cannot be read now counts as held; it counted as free.
 - The plugin no longer changes a shared file when it cannot write its lock record first, as on a full disk; it went on without a working lock.
 - Two calls can no longer work under the same lock when its file is removed while the first one takes it.

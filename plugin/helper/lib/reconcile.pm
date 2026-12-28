@@ -411,16 +411,22 @@ sub _run {
     };
     # A native summary whose scope nothing in its hook proved (PostCompact meta `unsure`): when a file of this
     # session is of that very text, whatever record its hook took for it, the stash goes. -> 1 when it went.
+    # Not when both have a nonce of their own (`$own` the stash's) and these differ: two compactions.
     my $drop_if_saved = sub {
-        my ($f, $text) = @_;
+        my ($f, $text, $own) = @_;
         my $s = $scan_of->($f, $text);
         my %seen;
-        my ($h) = grep { $_ ne '' && !$seen{$_}++ && copies::holds(rc::root() . "/$_", $s->{sha256}) } sort values %$copied;
+        my ($h) = grep {
+            my ($sha, $fm) = $_ ne '' && !$seen{$_}++ ? copies::copy_sha(rc::root() . "/$_") : ();
+            defined $sha && $sha eq $s->{sha256} && !(defined $own && ($fm->{nonce} // $own) ne $own);
+        } sort values %$copied;
         return defined $h ? copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $h, path => rc::root() . "/$h", not_ours => 1 }) : 0;
     };
     # The nonce of the record an `unsure` summary belongs to once its boundary row (P3) proved the scope:
     # main's own open record, or the likeliest one when it is that very subagent's (one actor compacts once at
-    # a time); undef for none. A file under that nonce is of this compaction.
+    # a time); undef for none. A boundary row can be matched to the wrong hook, so the nonce is a guess: a file
+    # under it that is not of this very text ($drop_if_saved asked before) is another compaction's, and then
+    # the match proved no scope either.
     my $proven_nonce = sub {
         my ($m, $scope, $sb) = @_;
         my $g = defined $m->{deferred} ? $disp{ $m->{deferred} } : undef;
@@ -428,8 +434,8 @@ sub _run {
               : $scope eq 'sub' && $g && $sb && defined $g->{agent_id} && $g->{agent_id} eq ($sb->{a} // '') ? $g->{nonce} : undef;
         return $n;
     };
-    # A stash whose summary a copy already holds (same normalized body) is dropped (F2-7).
-    # A copy row that said mismatch (rel '') leaves the stash to be settled once.
+    # A stash whose summary a copy already holds (same normalized body) is dropped (F2-7); one that no file holds
+    # (the copy has another text, or is gone) is settled once: kept redacted at most, so no raw text stays.
     my $drop_if_held = sub {
         my ($f, $rel, $text) = @_;
         return unless defined $text;
@@ -442,15 +448,15 @@ sub _run {
         }
         if (!defined $rel || $rel eq '') {
             my ($stem) = $f =~ /\A(.+)\.(?:post|mod)\.md\z/ or return;
-            my $mrel = $st->{mism}{$stem} // $st->{mism}{ substr($stem, 0, 6) } // $st->{mism}{"n:$stem"};
-            return unless defined $mrel;
-            _settle($n, "$sid_dir/pending/$f", { result => 'mismatch', path => rc::root() . "/$mrel", rel => $mrel,
-                                                 verdict => detect::verdict($s) }, $s);
+            $rel = $st->{mism}{$stem} // $st->{mism}{ substr($stem, 0, 6) } // $st->{mism}{"n:$stem"};
+        }
+        my $path = defined $rel && $rel ne '' ? rc::root() . "/$rel" : undef;
+        my ($csha) = defined $path ? copies::copy_sha($path) : (undef);
+        if (defined $csha && $csha eq $s->{sha256}) {
+            copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $rel, path => $path });
             return;
         }
-        my ($csha) = copies::copy_sha(rc::root() . "/$rel");
-        copies::drop_stash("$sid_dir/pending/$f", 'exists', { rel => $rel, path => rc::root() . "/$rel" })
-            if defined $csha && $csha eq $s->{sha256};
+        _settle($n, "$sid_dir/pending/$f", { result => 'mismatch', path => $path, rel => $rel, verdict => detect::verdict($s) }, $s);
     };
     my $held = sub {
         my ($it) = @_;
@@ -487,7 +493,7 @@ sub _run {
         my $rel = $held->($it);
         if (defined $rel) { $drop_if_held->($f, $rel, $text); next }
         next unless defined $text;
-        next if $it->{native} && $drop_if_saved->($f, $text);
+        next if $it->{native} && $drop_if_saved->($f, $text, $it->{nonce});
         my ($scope, $agent, $proof);
         if (($it->{p3} // '') eq 'main') { ($scope, $proof) = ('main', 'p3-main') }
         # P3-sub: the agent only from P1 (the meta); a time match names no agent: the copy is
@@ -495,10 +501,13 @@ sub _run {
         elsif (($it->{p3} // '') eq 'sub') { ($scope, $agent, $proof) = ('sub', $it->{agent}, 'p3-sub') }
         elsif ($main_end && $subs_end && ($a{final} || $now - $it->{e} >= $SETTLE_S)) { ($scope, $proof) = ('unknown', 'none') }
         else { next }    # its boundary row may still come: the next Stop decides
+        my $pn = $it->{unsure} ? $proven_nonce->($it, $scope, $it->{sb}) : undef;
+        if (defined $pn && exists $copied->{"n:$pn"}) {
+            next unless $main_end && $subs_end && ($a{final} || $now - $it->{e} >= $SETTLE_S);
+            ($pn, $scope, $agent, $proof) = (undef, 'unknown', undef, 'none');
+        }
         next if $sweep_waits->($scope, $f, "i:$it->{id6}", map { defined $_ && !ref $_ ? "n:$_" : () } @$it{qw(nonce dispatch deferred)});
         if ($it->{unsure}) {
-            my $pn = $proven_nonce->($it, $scope, $it->{sb});
-            if (defined $pn && exists $copied->{"n:$pn"}) { $drop_if_held->($f, $copied->{"n:$pn"}, $text); next }
             @$it{qw(nonce dispatch join)} = ($pn, $pn, (defined $pn ? 'record' : undef));
         }
         _save_deferred($it, $text, $scan_of->($f, $text), $scope, $agent, $proof, \%a, $left, $copied, $f, $n);
@@ -526,7 +535,7 @@ sub _run {
             my $j = defined $raw ? eval { jsonc::decode($raw) } : undef;
             %m = %$j if ref $j eq 'HASH';
             next if $m{scope_deferred};    # step 0's: saved once P3 decides
-            next if $m{unsure} && $drop_if_saved->($f, $text);
+            next if $m{unsure} && $drop_if_saved->($f, $text, undef);
             # a deferred unmarked summary: the after-step's nonce, if it ever saved, is copied under it
             if (!$m{unsure} && !defined $m{nonce} && defined $m{deferred} && exists $copied->{"n:$m{deferred}"}) {
                 $drop_if_held->($f, $copied->{"n:$m{deferred}"}, $text);
@@ -534,7 +543,9 @@ sub _run {
             }
         }
         my $s = $scan_of->($f, $text);
-        $m{nonce} = $proven_nonce->(\%m, $p3{$id6}{p3}, $p3{$id6}{sb}) if $m{unsure} && $p3{$id6};
+        my $p3 = $p3{$id6};
+        $m{nonce} = $proven_nonce->(\%m, $p3->{p3}, $p3->{sb}) if $m{unsure} && $p3;
+        ($m{nonce}, $p3) = (undef, undef) if $m{unsure} && defined $m{nonce} && exists $copied->{"n:$m{nonce}"};
         my $mn = $nonce // $m{nonce} // ($m{stale} ? undef : $s->{nonce});
         # P1: the record of the nonce in the mod stash name or the summary marker
         my $p1 = defined $mn ? $disp{$mn} : undef;
@@ -544,8 +555,8 @@ sub _run {
         if (!defined $mn && $drec && dispatch::is_mod($drec)) { $mn = $drec->{nonce} }
         my $scope = $m{scope} // 'unknown';
         my $agent = $m{agent};
-        if ($scope eq 'unknown' && $p3{$id6}) {
-            $scope = $p3{$id6}{p3};
+        if ($scope eq 'unknown' && $p3) {
+            $scope = $p3->{p3};
         }
         if ($p1 && dispatch::is_mod($p1)) { $scope = defined $p1->{agent_id} ? 'sub' : 'main' }
         $agent //= $p1->{agent_id} if $p1;

@@ -77,8 +77,9 @@ sub _trigger {
 }
 
 # F2-2: does the summary repeat the marker of an earlier compaction of this
-# session? Yes when that marker's copy, or its unsaved stash, holds another body. Such a
-# summary is saved under a content name (h<sha5>), verdict stale, never lost.
+# session? Yes when that marker's copy, or its unsaved stash, holds another body, and when that
+# compaction has finished and no file of it is left (the user deleted the copy). Such a summary is
+# saved under a content name (h<sha5>), verdict stale, never lost.
 sub stale_marker {
     my (%a) = @_;
     my ($mn, $sha, $sid, $sid_dir) = @a{qw(nonce sha sid sid_dir)};
@@ -100,7 +101,7 @@ sub stale_marker {
         next unless defined $esha && ($efm->{session_id} // '') eq $sid && ($efm->{nonce} // '') eq $mn;
         return $esha ne $sha ? 1 : 0;
     }
-    return 0;
+    return 1;
 }
 
 # The boundary row of this compaction, when it is already written (S-21: usually not):

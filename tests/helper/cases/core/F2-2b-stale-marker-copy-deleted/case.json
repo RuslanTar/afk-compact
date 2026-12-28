@@ -1,0 +1,231 @@
+{
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "id": "F2-2b",
+ "note": "The marker of a finished compaction is stale also when the user deleted that compaction's copy, and no raw text stays in pending/ after the next Stop.",
+ "steps": [
+  {
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    }
+   ]
+  },
+  {
+   "name": "mod path: the first compaction",
+   "now": "2026-10-21T15:00:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "d1d1d1d1",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "session_id": "12222222-2222-4333-8444-555555555555"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "12222222-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/12222222-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=d1d1d1d1 s=main⟫\n# LAB-42 first\n## Resume here\nStatus: active\n⟪/{{plugin}} n=d1d1d1d1⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$ROOT/work/general/compact/*_12222222_c1-d1d1d1.md",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "the user deletes the copy",
+   "now": "2026-10-21T15:10:00+03:00",
+   "setup": [
+    {
+     "rename": "$ROOT/work",
+     "to": "$TMP/gone"
+    }
+   ]
+  },
+  {
+   "name": "a later summary repeats its marker: stale, only its measured facts on disk",
+   "now": "2026-10-21T15:20:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "d2d2d2d2",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "session_id": "12222222-2222-4333-8444-555555555555"
+     }
+    }
+   ],
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_json": {
+    "session_id": "12222222-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/12222222-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "PostCompact",
+    "trigger": "auto",
+    "compact_summary": "<summary>\n⟪{{plugin}} v1 n=d1d1d1d1 s=main⟫\n# LAB-42 second, other work\n## Resume here\nStatus: active\n⟪/{{plugin}} n=d1d1d1d1⟫\n</summary>"
+   },
+   "expect": {
+    "exit": 0,
+    "rows": [
+     {
+      "file": "$WATCH/12222222-2222-4333-8444-555555555555.classic.jsonl",
+      "ev": "verdict",
+      "count": 1,
+      "fields": {
+       "verdict": "stale"
+      }
+     }
+    ],
+    "files": [
+     {
+      "path": "$WATCH/12222222-2222-4333-8444-555555555555/pending/*.post.md",
+      "count": 1,
+      "lacks": [
+       "LAB-42 second"
+      ],
+      "has": [
+       "\"summary\":\"not saved\""
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "mod path: the after-step saves it under its own nonce",
+   "now": "2026-10-21T15:20:00+03:00",
+   "setup": [
+    {
+     "write": "$WATCH/12222222-2222-4333-8444-555555555555/pending/d2d2d2d2.mod.md",
+     "text": "This session is being continued from a previous conversation.\n\nSummary:\n<summary>\n⟪{{plugin}} v1 n=d1d1d1d1 s=main⟫\n# LAB-42 second, other work\n## Resume here\nStatus: active\n⟪/{{plugin}} n=d1d1d1d1⟫\n</summary>"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "12222222-2222-4333-8444-555555555555",
+    "--nonce",
+    "d2d2d2d2",
+    "--from",
+    "$WATCH/12222222-2222-4333-8444-555555555555/pending/d2d2d2d2.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "^VERDICT stale .*\\nSaved copy: .*_12222222_c1-d2d2d2\\.md\\nSummary text: not saved; transcript .+\\n$"
+   }
+  },
+  {
+   "name": "mod path: Stop drops the PostCompact stash the after-step saved",
+   "now": "2026-10-21T15:20:30+03:00",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "12222222-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/12222222-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/12222222-2222-4333-8444-555555555555/pending/*.md",
+      "count": 0
+     },
+     {
+      "path": "$ROOT/work/general/compact/*_12222222_*.md",
+      "count": 1,
+      "lacks": [
+       "LAB-42 second"
+      ],
+      "frontmatter": {
+       "nonce": "d2d2d2d2",
+       "verdict": "stale"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a raw stash an earlier version left beside a copy that is gone: kept redacted, never raw",
+   "now": "2026-10-21T15:40:00+03:00",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_json": {
+    "session_id": "12222222-2222-4333-8444-555555555555",
+    "transcript_path": "$TMP/proj/12222222-2222-4333-8444-555555555555.jsonl",
+    "cwd": "$TMP/work",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "background_tasks": [],
+    "session_crons": []
+   },
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$WATCH/12222222-2222-4333-8444-555555555555/pending/d1d1d1.post.md",
+      "count": 0
+     },
+     {
+      "path": "$WATCH/12222222-2222-4333-8444-555555555555/pending/*.mismatch.md",
+      "count": 1,
+      "lacks": [
+       "AKIAIOSFODNN7EXAMPLE"
+      ],
+      "has": [
+       "LAB-42 third"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/12222222-2222-4333-8444-555555555555.classic.jsonl",
+      "ev": "stash_kept",
+      "count": 1
+     }
+    ]
+   },
+   "setup": [
+    {
+     "write": "$WATCH/12222222-2222-4333-8444-555555555555/pending/d1d1d1.post.md",
+     "mode": "0600",
+     "text": "<summary>\n⟪{{plugin}} v1 n=d1d1d1d1 s=main⟫\n# LAB-42 third\nAKIAIOSFODNN7EXAMPLE\n⟪/{{plugin}} n=d1d1d1d1⟫\n</summary>"
+    }
+   ]
+  }
+ ]
+}
