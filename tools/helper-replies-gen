@@ -319,7 +319,7 @@ SCRIPTS = [
         ("pend", 0, M, dict(cont("c-5"), due="now", open=QUIET, left=None, early=1)), ("turn", 0, 10, {"open": TURN}),
         ("pend", 0, M, dict(cont("c-6"), due="now", open=QUIET, left="finished")), ("settle", 0, 10, {"id": "op"}),
         ("pend", 0, 2 * H, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("compacted", 1, 10, {"id": "c-6"}), ("compacted", 1, 10, {"id": "op"}),
-        ("compacted", 1, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("reserve", 0, 10, cont("c-6b")), ("compacted", 1, 10, {"id": "op"}), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
+        ("compacted", 1, 10, {"id": "op"}), ("pend", 0, 10, dict(cont("c-6b"), due="later", open=QUIET, left=None, early=1)), ("reserve", 0, 10, cont("c-6b")), ("compacted", 0, 10, {"id": "op"}), ("unsent", 3, 10, {"id": "c-6b", "token": "$", "drop": 1}),
         ("adopt", 3, 10, {"take": 1}), ("unsent", 0, 10, {"id": "c-6b", "token": "$", "drop": 1}), ("adopt", 0, 10, {"take": 1}), ("settle", 0, 10, {"id": "op"}),
         ("reserve", 0, 10, cont("c-7")), ("pend", 3, 10, dict(cont("c-7b"), due="now", open=QUIET, left=None)), ("authorise", 3, 10, dict(cont("h-2"), kind="handoff")),
         ("authorise", 0, 10, cont("c-7", token="$")), ("interrupt", 3, 10, {"how": "message", "own": 1, "at": "now"}),
