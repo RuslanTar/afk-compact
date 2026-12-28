@@ -1,0 +1,881 @@
+{
+ "id": "AT-CC-01",
+ "note": "continue-claim: one file per automatic submit, made exclusively under the next number, so processes on one session never send the same continue twice nor pass the hour's cap or the day's 3 resumes together",
+ "now": "2026-10-21T14:05:12+03:00",
+ "steps": [
+  {
+   "name": "8 loads, one continue: one sends it",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-1a2b3c4d",
+    "--owner",
+    "load0",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792580712000"
+   ],
+   "parallel_inputs": [
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load0",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load1",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load2",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load3",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load4",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load5",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load6",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-1a2b3c4d",
+      "--owner",
+      "load7",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580712000"
+     ]
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "parallel_stdout_count": {
+     "CLAIMED\n": 1,
+     "TAKEN\n": 7
+    }
+   }
+  },
+  {
+   "name": "asked again by another load",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-1a2b3c4d",
+    "--owner",
+    "late",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792580713000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "TAKEN\n"
+   }
+  },
+  {
+   "name": "8 loads, 8 continues, 5 places left in the hour: 5 are sent",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-00000000",
+    "--owner",
+    "load0",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792580714000"
+   ],
+   "parallel_inputs": [
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000000",
+      "--owner",
+      "load0",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000001",
+      "--owner",
+      "load1",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000002",
+      "--owner",
+      "load2",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000003",
+      "--owner",
+      "load3",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000004",
+      "--owner",
+      "load4",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000005",
+      "--owner",
+      "load5",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000006",
+      "--owner",
+      "load6",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "c-00000007",
+      "--owner",
+      "load7",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792580714000"
+     ]
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "parallel_stdout_count": {
+     "CLAIMED\n": 5,
+     "CAP 1792584312000\n": 3
+    }
+   }
+  },
+  {
+   "name": "the hour has room again once its oldest is an hour old",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-room",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792584312000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "a person's message in a pause clears the hour",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-person",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "1792584312000",
+    "--now-ms",
+    "1792584312001"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "two loads, two pauses each, with 3 resumes free in the day: never more than 3",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "p-0",
+    "--owner",
+    "load0",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792591512000",
+    "--resume"
+   ],
+   "parallel_inputs": [
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-0",
+      "--owner",
+      "load0",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-1",
+      "--owner",
+      "load1",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-2",
+      "--owner",
+      "load2",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-3",
+      "--owner",
+      "load3",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-4",
+      "--owner",
+      "load4",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    },
+    {
+     "argv": [
+      "continue-claim",
+      "take",
+      "--sid",
+      "$SID",
+      "--key",
+      "p-5",
+      "--owner",
+      "load5",
+      "--max",
+      "6",
+      "--since-ms",
+      "0",
+      "--now-ms",
+      "1792591512000",
+      "--resume"
+     ]
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "parallel_stdout_count": {
+     "CLAIMED\n": 3,
+     "BUDGET\n": 3
+    }
+   }
+  },
+  {
+   "name": "a later pause the same day, after a person's message too",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "p-later",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "1792652711999",
+    "--now-ms",
+    "1792652712000",
+    "--resume"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "BUDGET\n"
+   }
+  },
+  {
+   "name": "a continue after a compaction does not use the day's resumes",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-after",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792652712000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "a day after them a pause may resume again",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "p-day",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792677912000",
+    "--resume"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "taken",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-void",
+    "--owner",
+    "a",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796712000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "full",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-other",
+    "--owner",
+    "b",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796712001"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CAP 1792800312000\n"
+   }
+  },
+  {
+   "name": "void is the holder's only",
+   "argv": [
+    "continue-claim",
+    "void",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-void",
+    "--owner",
+    "b"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "name": "still full",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-other",
+    "--owner",
+    "b",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796712002"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CAP 1792800312000\n"
+   }
+  },
+  {
+   "name": "the holder sent nothing",
+   "argv": [
+    "continue-claim",
+    "void",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-void",
+    "--owner",
+    "a"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "name": "room",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-other",
+    "--owner",
+    "b",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796712003"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "the holder asks again (it did not hear the answer): its claim moves to now",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-other",
+    "--owner",
+    "b",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796772000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n"
+   }
+  },
+  {
+   "name": "and counts once, from then",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-third",
+    "--owner",
+    "b",
+    "--max",
+    "1",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796772001"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CAP 1792800372000\n"
+   }
+  },
+  {
+   "name": "0: none",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-zero",
+    "--owner",
+    "b",
+    "--max",
+    "0",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792829112000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CAP 1792832712000\n"
+   }
+  },
+  {
+   "name": "old claims go, the newest number stays",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "c-last",
+    "--owner",
+    "b",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1793156712000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "CLAIMED\n",
+    "files": [
+     {
+      "path": "$WATCH/$SID/continue-claims/*",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "a key is a plain word",
+   "argv": [
+    "continue-claim",
+    "take",
+    "--sid",
+    "$SID",
+    "--key",
+    "../x",
+    "--owner",
+    "a",
+    "--max",
+    "6",
+    "--since-ms",
+    "0",
+    "--now-ms",
+    "1792796712000"
+   ],
+   "expect": {
+    "exit": 64,
+    "stdout": ""
+   }
+  }
+ ]
+}
