@@ -122,8 +122,8 @@ sub where_full {
     }
     return ($p, "This file holds no summary text: the full summary is in Claude Code's transcript " . (defined $p ? util::text($p) : "of session $sid")
               . ($scope eq 'main' ? '' : ', or in a file of its subagents/ folder') . ', in the row marked isCompactSummary, until Claude Code deletes that file.' . "\n"
-              . 'summary_sha256 and summary_chars are of the text below its line "Summary:" and above "If you need specific details",'
-              . " without blank space at either end, plus one newline.\n");
+              . 'summary_sha256 and summary_chars are of the text below its opening lines (down to "Summary:") and above "If you need specific details",'
+              . " without blank lines at either end, plus one newline.\n");
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session

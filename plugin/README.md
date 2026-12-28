@@ -1151,17 +1151,19 @@ The plugin keeps the text of a summary only when it is provably in the plugin's 
 
 A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length in characters (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, and the transcript (`transcript_path`). The lines below the header say where the full summary is and what the two numbers are taken over.
 
-- **To check a pointer**, or to find its summary among several in one transcript, compare its checksum with this command's output. It takes each summary row's text below the line `Summary:` and above Claude Code's closing lines (`If you need specific details ...`), drops blank space at both ends, adds one newline, and prints the SHA-256, the length and the row's time. Put the pointer's `transcript_path` in place of `TRANSCRIPT`:
+- **To check a pointer**, or to find its summary among several in one transcript, compare its checksum with this command's output. It takes each summary row's text below Claude Code's opening lines (down to `Summary:`, when that line is there) and above its closing lines (`If you need specific details ...`), drops blank lines at both ends, ends it with one newline (an empty summary stays empty), and prints the SHA-256, the length and the row's time. Put the pointer's `transcript_path` in place of `TRANSCRIPT`:
 
   ```
   python3 -c '
-  import hashlib, json, sys
+  import hashlib, json, re, sys
+  opening = r"(?:[ \t]*\n|This session is being continued[^\n]*\n|<[\w-]+/>[ \t]*\n(?:[^\n<][^\n]*\n)?|<(system-reminder|tools-used-before-summary)>.*?</\1>[ \t]*\n|[ \t]*Summary:[ \t]*\n)*"
   for line in open(sys.argv[1], encoding="utf-8"):
       row = json.loads(line)
       if not row.get("isCompactSummary"): continue
       text = row["message"]["content"]
       if not isinstance(text, str): text = "".join(p.get("text", "") for p in text)
-      text = text.split("\nSummary:\n", 1)[-1].rsplit("\n\nIf you need specific details", 1)[0].strip() + "\n"
+      text = text.replace("\r\n", "\n").rsplit("\n\nIf you need specific details", 1)[0] + "\n"
+      text = re.sub(r"\n\s*\Z", "\n", re.sub(opening, "", text, count=1, flags=re.S))
       print(hashlib.sha256(text.encode()).hexdigest(), len(text), row.get("timestamp"))
   ' TRANSCRIPT
   ```
