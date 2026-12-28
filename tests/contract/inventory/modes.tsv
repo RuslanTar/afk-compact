@@ -10,9 +10,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 mode calls and octal modes: 191
+#   S1 mode calls and octal modes: 192
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:umask|chmod|mkdir|sysopen|make_path|mkpath|chown|utime)\b|\b0[0-7]{3}\b|\b0o[0-7]{3,4}\b|\bS_I[RWX]\w+\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 191
+# Rows: 192
 site	sub	in	kind	modes	decision	code
 plugin/helper/cmd/hook.pl:336	on_SessionStart	code	-	0600		jsonc::encode_bytes(jsonc::obj(pid => $c->{pid}, pid_lstart => $c->{lstart}, source => $src, ts => util::iso(util::now()))) . "\n", 0600);
 plugin/helper/cmd/hook.pl:349	on_SessionStart	code	-	0600		eval { util::write_atomic("$pd/last-version", "$ev\n", 0600) } if !defined $last || $last ne $ev;
@@ -203,5 +203,6 @@ plugin/helper/lib/watch/io.pm:190	write_atomic	code	umask	-		umask $old;
 plugin/helper/lib/watch/io.pm:251	open_locked	code	umask	-		my $old = umask 077;
 plugin/helper/lib/watch/io.pm:252	open_locked	code	sysopen	0600		my $ok = sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600);
 plugin/helper/lib/watch/io.pm:253	open_locked	code	umask	-		umask $old;
+plugin/helper/lib/watch/shape.pm:122	printed_time	string	-	-		if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
 plugin/helper/lib/watchcall.pm:24	error_class	regex	-	-		return 'io' if $e =~ /^(create|open|write|close|rename|mkdir|lock open|lock write)\b/;
 plugin/helper/main.pl:63	-	code	umask	-		umask 077;

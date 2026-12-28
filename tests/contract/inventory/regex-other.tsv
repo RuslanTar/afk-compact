@@ -10,13 +10,13 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 314
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 317
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 72
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 391
+# Rows: 394
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:390	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
@@ -373,7 +373,10 @@ plugin/helper/lib/watch/export.pm:647	S1	_fb_entropy	1	split	-	-	-	-	-	-	-	linea
 plugin/helper/lib/watch/export.pm:1462	S1	_section_id_problems	1	match	-	-	-	-	-	-	-	linear	-	m{\Arows/}		for my $n (sort grep { m{\Arows/} } keys %$data) {
 plugin/helper/lib/watch/export.pm:1464	S1	_section_id_problems	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $data->{$n}) {
 plugin/helper/lib/watch/hooks.pm:43	S1	foreign_header	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $text) {
-plugin/helper/lib/watch/hooks.pm:276	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
+plugin/helper/lib/watch/hooks.pm:243	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
+plugin/helper/lib/watch/hooks.pm:244	S1	printed_stamps	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+plugin/helper/lib/watch/hooks.pm:251	S1	printed_stamps	2	split ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\n/ ; /\t/		for my $l (split /\n/, $log) { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown }
+plugin/helper/lib/watch/hooks.pm:303	S1	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9_.:-]{1,40}\z/		$hits = [ grep { defined && !ref && /\A[A-Za-z0-9_.:-]{1,40}\z/ } @{ $hits || [] } ];
 plugin/helper/lib/watch/json.pm:15	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($s) = 0;
 plugin/helper/lib/watch/json.pm:19	S2	decode	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: trailing data at " . pos($s) . "\n" if pos($s) != length($s);
 plugin/helper/lib/watch/json.pm:39	S2	_value	0	pos	-	-	-	pos()	-	-	-	-	-	-		die "json: ',' or '}' expected at " . pos($$r) . "\n";
@@ -393,17 +396,17 @@ plugin/helper/lib/watch/shape.pm:43	S1	split_sections	1	split	-	-	-	-	-	-	-	line
 plugin/helper/lib/watch/shape.pm:76	S3	-	1	string	-	-	-	-	-	-	-	linear	-	'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}'		my $TIME_RE = '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}';
 plugin/helper/lib/watch/shape.pm:77	S3	-	1	string	-	-	-	-	-	-	-	linear	-	'(?:[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2}'		my $LEGACY_RE = '(?:[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2}';
 plugin/helper/lib/watch/shape.pm:99	S1	measured_stamps	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my ($head) = split /\n/, $block, 2;
-plugin/helper/lib/watch/shape.pm:134	S2	fabricated	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($body) = $at;
-plugin/helper/lib/watch/shape.pm:201	S1	_ledger	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $body) {
-plugin/helper/lib/watch/shape.pm:228	S1	_ledger	1	split	-	-	-	-	-	-	-	linear	-	/;|\xc2\xb7|\|/		for my $clause (split /;|\xc2\xb7|\|/, $s) {
-plugin/helper/lib/watch/shape.pm:271	S1	uncarried	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $body, -1) {
-plugin/helper/lib/watch/shape.pm:331	S2	clutter	0	pos	-	-	-	$+[..],$-[..]	-	-	-	-	-	-		my $len = $+[0] - $-[0];
-plugin/helper/lib/watch/shape.pm:345	S1	arm_fp	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^#{1,3} / ; /\n/		my @h = grep { /^#{1,3} / } split /\n/, $body;
-plugin/helper/lib/watch/shape.pm:346	S1	arm_fp	1	subst	g	-	-	-	-	-	-	linear	-	s/[0-9]+/N/g		s/[0-9]+/N/g for @h;
-plugin/helper/lib/watch/shape.pm:358	S1	elements	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $nonblank = sub { my $p = shift; return $p ? [ grep { /\S/ } @{ $p->{lines} } ] : [] };
-plugin/helper/lib/watch/shape.pm:366	S1	elements	1	match	-	-	-	-	-	-	-	linear	-	/^# /		my ($title) = grep { /^# / } @{ $parts->[0]{lines} };
-plugin/helper/lib/watch/shape.pm:374	S1	elements	1	match	-	$	\s	-	-	-	-	linear	-	/^\s*Step 1:\s*(.*)$/		my ($step1) = map { /^\s*Step 1:\s*(.*)$/ ? $1 : () } @$rh;
-plugin/helper/lib/watch/shape.pm:380	S1	elements	1	match	-	$	\s	-	-	-	-	linear	-	/^\s*1\.\s*(.*)$/		my ($first) = map { /^\s*1\.\s*(.*)$/ ? $1 : () } @{ $nonblank->($by{next_steps}) };
+plugin/helper/lib/watch/shape.pm:157	S2	fabricated	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($body) = $at;
+plugin/helper/lib/watch/shape.pm:226	S1	_ledger	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $body) {
+plugin/helper/lib/watch/shape.pm:253	S1	_ledger	1	split	-	-	-	-	-	-	-	linear	-	/;|\xc2\xb7|\|/		for my $clause (split /;|\xc2\xb7|\|/, $s) {
+plugin/helper/lib/watch/shape.pm:296	S1	uncarried	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $body, -1) {
+plugin/helper/lib/watch/shape.pm:356	S2	clutter	0	pos	-	-	-	$+[..],$-[..]	-	-	-	-	-	-		my $len = $+[0] - $-[0];
+plugin/helper/lib/watch/shape.pm:370	S1	arm_fp	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/^#{1,3} / ; /\n/		my @h = grep { /^#{1,3} / } split /\n/, $body;
+plugin/helper/lib/watch/shape.pm:371	S1	arm_fp	1	subst	g	-	-	-	-	-	-	linear	-	s/[0-9]+/N/g		s/[0-9]+/N/g for @h;
+plugin/helper/lib/watch/shape.pm:383	S1	elements	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my $nonblank = sub { my $p = shift; return $p ? [ grep { /\S/ } @{ $p->{lines} } ] : [] };
+plugin/helper/lib/watch/shape.pm:391	S1	elements	1	match	-	-	-	-	-	-	-	linear	-	/^# /		my ($title) = grep { /^# / } @{ $parts->[0]{lines} };
+plugin/helper/lib/watch/shape.pm:399	S1	elements	1	match	-	$	\s	-	-	-	-	linear	-	/^\s*Step 1:\s*(.*)$/		my ($step1) = map { /^\s*Step 1:\s*(.*)$/ ? $1 : () } @$rh;
+plugin/helper/lib/watch/shape.pm:405	S1	elements	1	match	-	$	\s	-	-	-	-	linear	-	/^\s*1\.\s*(.*)$/		my ($first) = map { /^\s*1\.\s*(.*)$/ ? $1 : () } @{ $nonblank->($by{next_steps}) };
 plugin/helper/lib/watch/spec.pm:89	S1	ok_verdicts	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z0-9-]{0,31}\z/		my @l = ref $v eq 'ARRAY' ? grep { defined && !ref && /\A[a-z][a-z0-9-]{0,31}\z/ } @$v : ();
 plugin/helper/lib/watch/status.pm:153	S1	stash_lines	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\.(?:post|mod)\.md\z/ ; /\.mismatch\.md\z/		my $open = grep { /\.(?:post|mod)\.md\z/ && !/\.mismatch\.md\z/ } watch::io::list_dir("$w/$sid/pending");
 plugin/helper/lib/watch/status.pm:223	S1	superseded_lines	1	split	-	-	-	-	-	-	-	linear	-	/\./		my $vk = sub { sprintf(q(%06d%06d%06d), split /\./, $_[0]) };

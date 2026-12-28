@@ -230,6 +230,31 @@ sub _detect {
     return \%m;
 }
 
+# printed_stamps(ctx) -> [the whole stamps the helper printed in this session for the model to copy]: `checked_at`
+# of each handoff stage of this very session (settings.json) and the times `begin` and `stamp` printed for it
+# later (stamps.log, `<ISO time>\t<stamp>`), in <root>/<repo>/<bucket>/.staging/<sid8>-<nonce>/. Only these files,
+# which the helper writes itself; never the transcript or the summary.
+sub printed_stamps {
+    my ($ctx) = @_;
+    my ($root, $sid) = ($ctx->{root}, $ctx->{sid});
+    return [] unless defined $root && defined $sid && length $sid >= 8;
+    my $pre = lc(substr($sid, 0, 8)) . '-';
+    my %t;
+    for my $repo (grep { !/\A\./ } watch::io::list_dir($root)) {
+        for my $b (grep { !/\A\./ } watch::io::list_dir("$root/$repo")) {
+            my $dir = "$root/$repo/$b/.staging";
+            for my $e (grep { index($_, $pre) == 0 } watch::io::list_dir($dir)) {
+                my $s = watch::io::read_json_file("$dir/$e/settings.json");
+                next unless ref $s eq 'HASH' && defined $s->{session_id} && $s->{session_id} eq $sid;
+                $t{ $s->{checked_at} } = 1 if defined $s->{checked_at} && !ref $s->{checked_at};
+                my $log = watch::io::slurp("$dir/$e/stamps.log", 1 << 20) // '';
+                for my $l (split /\n/, $log) { my (undef, $shown) = split /\t/, $l, 2; $t{$shown} = 1 if defined $shown }
+            }
+        }
+    }
+    return [ sort keys %t ];
+}
+
 # `postcompact` with the shape metrics of compact_summary.
 sub post_compact {
     my ($ctx) = @_;
@@ -258,10 +283,12 @@ sub post_compact {
         my $cp = watch::io::read_json_file(watch::ctx::sid_dir($ctx) . "/checkpoint/$nonce.json");
         @stamps = watch::shape::measured_stamps($cp->{measured_block}, $ctx->{spec}) if ref $cp eq 'HASH';
     }
+    my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
     my $rows = _copy_rows($ctx);
     my ($prev, $src) = previous_summary($ctx, $is_main, $nonce, $body, $rows);
     my $m = watch::shape::metrics(body => $body, spec => $ctx->{spec}, is_main => $is_main,
-                                  measured => $measured, measured_stamps => \@stamps, prev => $prev, prev_src => $src);
+                                  measured => $measured, measured_stamps => \@stamps, printed => $printed,
+                                  day => watch::io::local_date($ctx->{now}), prev => $prev, prev_src => $src);
     my $verdict = $det->{verdict};
     my ($fp, $fp_new);
     if (!defined $nonce && (!defined $verdict || $verdict eq 'unshaped')) {

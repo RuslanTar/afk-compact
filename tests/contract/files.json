@@ -74,7 +74,7 @@
       "src": "plugin/helper/lib/sessions.pm:35",
       "anchor": "return defined $e ? \"$c->{pid}-$e\" : \"$c->{pid}-0\";"
     },
-    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:269", "anchor": "\"/fingerprints/$fp.seen\""},
+    "hex": {"re": "[0-9a-f]+", "meaning": "lower-case hex", "src": "plugin/helper/lib/watch/hooks.pm:296", "anchor": "\"/fingerprints/$fp.seen\""},
     "event": {"re": "[A-Za-z]+", "meaning": "a hook event name", "src": "plugin/helper/lib/keyset.pm:38", "anchor": "(my $tag = \"$event-$ks8\")"},
     "item": {
       "re": "[A-Za-z0-9._:-]+",
@@ -3020,9 +3020,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:269",
+      "src": "plugin/helper/lib/watch/hooks.pm:296",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:269", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:296", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.fingerprints",
@@ -3037,9 +3037,9 @@
       "lock": null,
       "read_unlocked": false,
       "process": "helper",
-      "src": "plugin/helper/lib/watch/hooks.pm:269",
+      "src": "plugin/helper/lib/watch/hooks.pm:296",
       "anchor": "\"/fingerprints/$fp.seen\"",
-      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:269", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
+      "write_src": {"src": "plugin/helper/lib/watch/hooks.pm:296", "anchor": "watch::io::excl_create($ctx->{watch} . \"/fingerprints/$fp.seen\", '')"}
     },
     {
       "id": "watch.heal.dir",
@@ -3934,6 +3934,11 @@
           "who": "the stage reader (skills::stage) reads the stamps",
           "src": "plugin/helper/lib/skills/stage.pm:60",
           "anchor": "my $log = skills::util::read_text(\"$dir/stamps.log\")"
+        },
+        {
+          "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
+          "src": "plugin/helper/lib/watch/hooks.pm:250",
+          "anchor": "my $log = watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20)"
         }
       ],
       "process": "helper",
@@ -3963,6 +3968,11 @@
           "who": "the stage reader (skills::stage) reads the stamps",
           "src": "plugin/helper/lib/skills/stage.pm:60",
           "anchor": "my $log = skills::util::read_text(\"$dir/stamps.log\")"
+        },
+        {
+          "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
+          "src": "plugin/helper/lib/watch/hooks.pm:250",
+          "anchor": "my $log = watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20)"
         }
       ]
     },
@@ -7928,6 +7938,11 @@
             "who": "the stage reader (skills::stage) reads the stamps",
             "src": "plugin/helper/lib/skills/stage.pm:60",
             "anchor": "my $log = skills::util::read_text(\"$dir/stamps.log\")"
+          },
+          {
+            "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
+            "src": "plugin/helper/lib/watch/hooks.pm:250",
+            "anchor": "my $log = watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20)"
           }
         ]
       },
@@ -7939,6 +7954,11 @@
             "who": "the stage reader (skills::stage) reads the stamps",
             "src": "plugin/helper/lib/skills/stage.pm:60",
             "anchor": "my $log = skills::util::read_text(\"$dir/stamps.log\")"
+          },
+          {
+            "who": "the watcher (watch::hooks printed_stamps) reads the stamps of the session's stages at PostCompact",
+            "src": "plugin/helper/lib/watch/hooks.pm:250",
+            "anchor": "my $log = watch::io::slurp(\"$dir/$e/stamps.log\", 1 << 20)"
           }
         ]
       },

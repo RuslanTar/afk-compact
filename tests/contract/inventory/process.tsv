@@ -235,8 +235,8 @@ plugin/helper/lib/watch/export_schema.pm:267	-	string	-	-		keep_warm_stop => { w
 plugin/helper/lib/watch/export_schema.pm:268	-	string	-	-		near-limit cutoff off error held-elsewhere reload nothing-to-fork deadline
 plugin/helper/lib/watch/export_schema.pm:367	-	string	-	-		rulings_pages => { source => [enum => qw(startup resume clear compact fork)], gen => 'hex8', pages => 'int', ss => 'int', chars => 'int',
 plugin/helper/lib/watch/export_schema.pm:370	-	string	-	-		pages_delivered => { gen => 'hex8', source => [enum => qw(startup resume clear compact fork)], pages => 'int', ss => 'int', found => 'int',
-plugin/helper/lib/watch/hooks.pm:240	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
-plugin/helper/lib/watch/hooks.pm:273	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
+plugin/helper/lib/watch/hooks.pm:265	post_compact	code	$SIG{__DIE__}	perl hook		my $d = eval { local $SIG{__DIE__}; detect::summary($text, $ctx->{dispatch}) };
+plugin/helper/lib/watch/hooks.pm:300	post_compact	code	$SIG{__DIE__}	perl hook		my $s = eval { local $SIG{__DIE__}; secrets::scan($text) };
 plugin/helper/lib/watch/report.pm:233	-	string	-	-		my %KW_PING = (warm => 'hit', 'fork-miss' => 'missed', late => 'late');
 plugin/helper/lib/watch/report.pm:321	keep_warm	string	-	-		hit => $g->{res}{warm} // 0, late => $g->{res}{late} // 0, missed => $g->{res}{'fork-miss'} // 0,
 plugin/helper/lib/watch/rows.pm:44	person	code	$SIG{__DIE__}	perl hook		$PERSON //= eval { local $SIG{__DIE__}; require transcript; defined &transcript::person_input ? \&transcript::person_input : 0 } || 0;

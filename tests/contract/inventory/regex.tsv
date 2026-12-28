@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 2923
+#   S1 lines with =~, !~ or qr: 2931
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 2923
+# Rows: 2931
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/cache.pl:23	run	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:auto|always|never)\z/		if (!$opt || @$rest || (defined $opt->{color} && $opt->{color} !~ /\A(?:auto|always|never)\z/)) {
 plugin/helper/cmd/cache.pl:52	bar_opts	1	match	i	-	-	-	-	/i	-	linear	-	/utf-?8/i		my $ascii = $opt->{ascii} || (defined $loc && $loc !~ /utf-?8/i) || ($^O eq 'msys' && !defined $ENV{WT_SESSION}) ? 1 : 0;
@@ -2714,10 +2714,11 @@ plugin/helper/lib/watch/hooks.pm:144	previous_summary	1	match	-	-	-	-	-	-	-	line
 plugin/helper/lib/watch/hooks.pm:153	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{(?:\A|/)\.\.(?:/|\z)}		if (defined $rel && !ref $rel && $rel !~ m{(?:\A|/)\.\.(?:/|\z)}) {
 plugin/helper/lib/watch/hooks.pm:154	previous_summary	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $path = $rel =~ m{\A/} ? $rel : $ctx->{root} . '/' . $rel;
 plugin/helper/lib/watch/hooks.pm:213	mod_alive_this_turn	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:prompt|continue)\z/		my ($start) = map { $_->{ts} } grep { ($_->{kind} // '') =~ /\A(?:prompt|continue)\z/ && defined $_->{ts} } reverse @$rows;
-plugin/helper/lib/watch/hooks.pm:251	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
-plugin/helper/lib/watch/hooks.pm:282	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
-plugin/helper/lib/watch/hooks.pm:311	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
-plugin/helper/lib/watch/hooks.pm:319	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
+plugin/helper/lib/watch/hooks.pm:276	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|manual)\z/		elsif (defined $scope && $scope =~ /\A(?:main|manual)\z/) { $is_main = 1 }
+plugin/helper/lib/watch/hooks.pm:286	post_compact	1	match	-	-	-	-	\b	-	-	linear	-	/\bchecked |\[verified /		my $printed = $body =~ /\bchecked |\[verified / ? printed_stamps($ctx) : [];
+plugin/helper/lib/watch/hooks.pm:309	post_compact	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:main|sub|manual)\z/		scope_found             => (defined $scope && $scope =~ /\A(?:main|sub|manual)\z/ ? $scope : undef),
+plugin/helper/lib/watch/hooks.pm:338	_main_headings	1	match	m	-	-	-	-	-	-	linear	\Q$h	/^\Q$h\E/m		for my $h (@main) { $n++ if length $h && $body =~ /^\Q$h\E/m }
+plugin/helper/lib/watch/hooks.pm:346	_looks_main	1	match	m	-	-	-	-	-	-	linear	\Q$_	/^\Q$_\E/m		my $has = sub { my $h = shift; return grep { length $_ && $body =~ /^\Q$_\E/m } @$h };
 plugin/helper/lib/watch/hturn.pm:35	records	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9a-f]{8})\.json\z/		next unless $f =~ /\A([0-9a-f]{8})\.json\z/;
 plugin/helper/lib/watch/io.pm:53	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/		return undef unless $s =~ /\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?\z/;
 plugin/helper/lib/watch/io.pm:58	parse_iso	1	match	-	-	-	-	\d	-	-	linear	-	/([+-])(\d\d):?(\d\d)/		my ($sign, $hh, $mm) = $z =~ /([+-])(\d\d):?(\d\d)/;
@@ -2858,54 +2859,61 @@ plugin/helper/lib/watch/shape.pm:100	measured_stamps	1	match	-	-	-	-	-	-	-	dynam
 plugin/helper/lib/watch/shape.pm:101	measured_stamps	1	match	-	-	-	-	\b	-	-	linear	-	/\b([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2})(?::[0-9]{2}(?:\.[0-9]+)?)?([+-])([0-9]{2}):?([0-9]{2})\b/		elsif ($head =~ /\b([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2})(?::[0-9]{2}(?:\.[0-9]+)?)?([+-])([0-9]{2}):?([0-9]{2})\b/) {
 plugin/helper/lib/watch/shape.pm:104	measured_stamps	1	match	g	-	-	-	-	-	-	dynamic	$full	/($full)/g		while ($block =~ /($full)/g) { $add->($1) }
 plugin/helper/lib/watch/shape.pm:105	measured_stamps	1	match	-	-	-	-	\b	-	-	linear	-	/\b([0-9]{2}:[0-9]{2})\b/		unless (@out) { $add->($1) if $block =~ /\b([0-9]{2}:[0-9]{2})\b/ }
-plugin/helper/lib/watch/shape.pm:128	fabricated	1	match	g	-	-	-	\b	-	-	linear	-	/\bchecked /g		while ($body =~ /\bchecked /g) {
-plugin/helper/lib/watch/shape.pm:131	fabricated	3	match ; match ; match	gc ; gc ; gc	- ; - ; -	- ; - ; -	\G,/gc ; \G,/gc ; \G,/gc	- ; - ; -	- ; - ; -	- ; - ; -	dynamic+fancy:\G ; dynamic+fancy:\G ; dynamic+fancy:\G,lookahead	$full ; $NEAR_RE ; $legacy	/\G($full)/gc ; /\G($NEAR_RE)/gc ; /\G($legacy)(?![0-9])/gc		if ($body =~ /\G($full)/gc || $body =~ /\G($NEAR_RE)/gc || $body =~ /\G($legacy)(?![0-9])/gc) {
-plugin/helper/lib/watch/shape.pm:139	fabricated	1	match	g	-	-	-	-	-	-	linear	-	/\[verified /g		while ($body =~ /\[verified /g) {
-plugin/helper/lib/watch/shape.pm:141	fabricated	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$full	/\G($full)/gc		if ($body =~ /\G($full)/gc) {
-plugin/helper/lib/watch/shape.pm:144	fabricated	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G([^\]\n]{0,40})/gc		if ($body =~ /\G([^\]\n]{0,40})/gc) {
-plugin/helper/lib/watch/shape.pm:146	fabricated	1	match	-	-	-	-	\b	-	-	dynamic+fancy:lookahead	$legacy	/\b($legacy)(?![0-9])/		$t = $1 if $o =~ /\b($legacy)(?![0-9])/;
-plugin/helper/lib/watch/shape.pm:154	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b([UDX])-([0-9]+)\b/		my $ID_RE = qr/\b([UDX])-([0-9]+)\b/;
-plugin/helper/lib/watch/shape.pm:156	-	1	qr	-	-	\s	-	\b	-	-	linear	-	qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\xe2\x80\x93)/		my $LIST_SEP = qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\xe2\x80\x93)/;
-plugin/helper/lib/watch/shape.pm:163	-	1	qr	-	-	\s	-	\b	-	-	fancy:backref	-	qr/\b([UDX])-[0-9]+(?:\s*(?:\.\.|\xe2\x80\xa6)\s*(?:[UDX]-)?[0-9]+|\xe2\x80\x93(?:\g{-1}-)?[0-9]+|\s*\xe2\x80\x93\s*\g{-1}-[0-9]+|\s+(?:to|through)\s+\g{-1}-[0-9]+)\b/		|| qr/\b([UDX])-[0-9]+(?:\s*(?:\.\.|\xe2\x80\xa6)\s*(?:[UDX]-)?[0-9]+|\xe2\x80\x93(?:\g{-1}-)?[0-9]+|\s*\xe2\x80\x93\s*\g{-1}-[0-9]+|\s+(?:to|through)\s+\g{-1}-[0-9]+)\b/;
-plugin/helper/lib/watch/shape.pm:167	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i		my $POINTER = qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i;
-plugin/helper/lib/watch/shape.pm:170	_pointer_line	1	subst	-	-	\s	-	\b	-	-	dynamic	$LIST_SEP,$RANGE	s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|\xe2\x80\x94|\xe2\x80\x93|-)?\s*//		(my $rest = $t) =~ s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|\xe2\x80\x94|\xe2\x80\x93|-)?\s*//;
-plugin/helper/lib/watch/shape.pm:171	_pointer_line	3	match ; match ; match	i ; - ; i	- ; - ; -	- ; - ; -	- ; - ; -	\b ; - ; \b	/i ; - ; /i	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\A(?:approval|ask|rejected|refuted)\b/i ; /\A(?:"|\xe2\x80\x9c)/ ; /\bbecause\b/i		return 0 if $rest =~ /\A(?:approval|ask|rejected|refuted)\b/i || $rest =~ /\A(?:"|\xe2\x80\x9c)/ || $rest =~ /\bbecause\b/i;
-plugin/helper/lib/watch/shape.pm:172	_pointer_line	1	subst	g	-	-	-	-	-	-	linear	-	s/"[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d//g		(my $uq = $rest) =~ s/"[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d//g;
-plugin/helper/lib/watch/shape.pm:173	_pointer_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$POINTER	$POINTER		return $uq =~ $POINTER ? 1 : 0;
-plugin/helper/lib/watch/shape.pm:180	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/(?:\s|,|;|\xc2\xb7|\xe2\x80\x94|\xe2\x80\x93|-)*/		my $SEP = qr/(?:\s|,|;|\xc2\xb7|\xe2\x80\x94|\xe2\x80\x93|-)*/;
-plugin/helper/lib/watch/shape.pm:184	norm_entry	1	qr	-	-	-	-	-	-	-	dynamic	$full,$NEAR_RE,$legacy	qr/(?:$full|$NEAR_RE(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?|$legacy)/		my $stamp = qr/(?:$full|$NEAR_RE(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?|$legacy)/;
-plugin/helper/lib/watch/shape.pm:186	norm_entry	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?//		$t =~ s/\A\s*(?:[-*]\s+)?//;
-plugin/helper/lib/watch/shape.pm:187	norm_entry	1	subst	-	-	\s	-	\b	-	-	linear	-	s/\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|\xe2\x80\x94|-))?\s*//		$t =~ s/\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|\xe2\x80\x94|-))?\s*//;
-plugin/helper/lib/watch/shape.pm:188	norm_entry	1	subst	i	-	\s	-	-	/i	-	dynamic	$SEP,$stamp[^\],$stamp	s/$SEP(?:\[\s*verified\s+$stamp[^\]\n]{0,40}\]|\(\s*(?:checked\s+|verified\s+)?$stamp\s*\)|(?:checked|verified)\s+$stamp|$stamp)\s*\z//i		1 while $t =~ s/$SEP(?:\[\s*verified\s+$stamp[^\]\n]{0,40}\]|\(\s*(?:checked\s+|verified\s+)?$stamp\s*\)|(?:checked|verified)\s+$stamp|$stamp)\s*\z//i;
-plugin/helper/lib/watch/shape.pm:190	norm_entry	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$t =~ s/\s+/ /g;
-plugin/helper/lib/watch/shape.pm:191	norm_entry	1	subst	g	-	-	-	-	-	-	linear	-	s/\A | \z//g		$t =~ s/\A | \z//g;
-plugin/helper/lib/watch/shape.pm:203	_ledger	1	subst	-	-	\s	-	-	-	-	linear	-	s/^\s*(?:[-*]\s+)?//		$t =~ s/^\s*(?:[-*]\s+)?//;
-plugin/helper/lib/watch/shape.pm:204	_ledger	1	dyn =~	-	?	?	?	?	?	-	dynamic	$fold_rx	$fold_rx		my $is_fold = $fold_rx && $line =~ $fold_rx;
-plugin/helper/lib/watch/shape.pm:205	_ledger	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; \b	- ; -	- ; -	linear ; linear	- ; -	/\ASuperseded:/ ; /\bSuperseded:/		if ($t =~ /\ASuperseded:/ || $line =~ /\bSuperseded:/ || $is_fold) {
-plugin/helper/lib/watch/shape.pm:206	_ledger	1	subst	g	-	-	-	-	-	-	dynamic	$RANGE	s/$RANGE//g		(my $s = $line) =~ s/$RANGE//g;
-plugin/helper/lib/watch/shape.pm:207	_ledger	1	match	g	-	-	-	-	-	-	dynamic	$ID_RE	/$ID_RE/g		while ($s =~ /$ID_RE/g) {
-plugin/helper/lib/watch/shape.pm:214	_ledger	1	match	-	-	-	-	\b	-	-	linear	-	/\A([UDX])-([0-9]+)\b/		if ($t =~ /\A([UDX])-([0-9]+)\b/) {
-plugin/helper/lib/watch/shape.pm:221	_ledger	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/\A$RANGE/		my $ranged = $t =~ /\A$RANGE/ ? 1 : 0;
-plugin/helper/lib/watch/shape.pm:227	_ledger	1	subst	g	-	-	-	-	-	-	dynamic	$RANGE	s/$RANGE//g		(my $s = $t) =~ s/$RANGE//g;
-plugin/helper/lib/watch/shape.pm:229	_ledger	1	match	gc	-	-	\G,/gc	\b	-	-	dynamic+fancy:\G	$LIST_SEP	/\G$LIST_SEP*([UDX])-([0-9]+)\b/gc		while ($clause =~ /\G$LIST_SEP*([UDX])-([0-9]+)\b/gc) { $carried{"$1-$2"} = 1 }
-plugin/helper/lib/watch/shape.pm:235	_ledger	1	match	-	-	-	-	\b	-	-	linear	-	/\AQ-[0-9]+\b/		next if $t =~ /\AQ-[0-9]+\b/;
-plugin/helper/lib/watch/shape.pm:237	_ledger	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$o =~ s/^\s+|\s+$//g;
-plugin/helper/lib/watch/shape.pm:255	uncarried	1	subst	s	-	-	-	-	-	-	linear	-	s/sha256.*\z//s		(my $ids = $note) =~ s/sha256.*\z//s;
-plugin/helper/lib/watch/shape.pm:257	uncarried	1	match	g	-	-	-	\b	-	-	linear	-	/(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b/g		$c{ (defined $1 ? "$1:" : '') . "$2-" . ($3 + 0) } = 1 while $ids =~ /(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b/g;
-plugin/helper/lib/watch/shape.pm:268	uncarried	1	match	-	-	-	-	-	-	-	linear	-	/\Amain:(?:user-constraints|decisions)\z/		my @ledger = grep { ($sid->{$_} // '') =~ /\Amain:(?:user-constraints|decisions)\z/ } keys %$sid;
-plugin/helper/lib/watch/shape.pm:272	uncarried	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A##\s/ ; /\A###/		if (@ledger && $line =~ /\A##\s/ && $line !~ /\A###/) {
-plugin/helper/lib/watch/shape.pm:281	uncarried	1	match	-	-	\s	-	\b	-	-	linear	-	/\A\s*(?:[-*]\s+)?([UDX])-0*([0-9]+)\b/		: $c =~ /\A\s*(?:[-*]\s+)?([UDX])-0*([0-9]+)\b/ ? ("$1-" . ($2 + 0)) : ();
-plugin/helper/lib/watch/shape.pm:330	clutter	1	match	g	-	-	-	-	-	-	dynamic	$rx	/$rx/g		while ($body =~ /$rx/g) {
-plugin/helper/lib/watch/shape.pm:337	clutter	1	match	i	-	-	-	-	/i	-	linear	-	/tmp/i		$tmp = ($tmp // 0) + $hits if $id =~ /tmp/i;
-plugin/helper/lib/watch/shape.pm:369	elements	1	match	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	\Q$w	/(?<![A-Za-z-])\Q$w\E(?![A-Za-z-])/		for my $w (keys %words) { if ($title =~ /(?<![A-Za-z-])\Q$w\E(?![A-Za-z-])/) { $ok = 1; last } }
-plugin/helper/lib/watch/shape.pm:377	elements	1	subst	-	$	\s	-	-	-	-	linear	-	s/\s+\xe2\x80\x94\s+for\s.*$//		(my $cmd = $step1) =~ s/\s+\xe2\x80\x94\s+for\s.*$//;
-plugin/helper/lib/watch/shape.pm:378	elements	1	subst	-	$	\s	-	-	-	-	linear	-	s/\s+\|\s*proposed\s*$//		$cmd =~ s/\s+\|\s*proposed\s*$//;
-plugin/helper/lib/watch/shape.pm:379	elements	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$cmd =~ s/^\s+|\s+$//g;
-plugin/helper/lib/watch/shape.pm:409	elements	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		$max = undef unless defined $max && !ref $max && $max =~ /\A[0-9]+\z/;
-plugin/helper/lib/watch/shape.pm:412	elements	1	dyn =~	-	?	?	?	?	?	-	dynamic	$row_rx	$row_rx		$rows++ if $row_rx && $l =~ $row_rx;
-plugin/helper/lib/watch/shape.pm:413	elements	1	dyn =~	-	?	?	?	?	?	-	dynamic	$more_rx	$more_rx		$more = 1 if $more_rx && $l =~ $more_rx;
-plugin/helper/lib/watch/shape.pm:421	elements	2	match ; match	- ; -	- ; -	\s ; -	- ; -	\b ; \b	- ; -	- ; -	linear ; linear	- ; -	/^\s*(?:[-*]\s+)?D-[0-9]+\b/ ; /\bbecause\b/		$nob++ if $l =~ /^\s*(?:[-*]\s+)?D-[0-9]+\b/ && $l !~ /\bbecause\b/;
-plugin/helper/lib/watch/shape.pm:429	elements	1	match	-	-	-	-	\b	-	-	linear	-	/\bre-check\b/		$norc++ unless $l =~ /\bre-check\b/;
+plugin/helper/lib/watch/shape.pm:113	-	1	qr	-	-	-	-	-	-	-	fancy:lookahead	-	qr/Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])/		my $ZONE = qr/Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])/;
+plugin/helper/lib/watch/shape.pm:117	printed_time	1	match	-	-	-	-	-	-	-	dynamic+fancy:lookahead	$ZONE	/\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?($ZONE))?/		if ($t =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?($ZONE))?/) { ($y, $md, $hm, $z) = ($1, $2, $3, $4) }
+plugin/helper/lib/watch/shape.pm:118	printed_time	1	match	-	-	-	-	-	-	-	dynamic+fancy:lookahead	$ZONE	/\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])(?: ?($ZONE))?/		elsif ($t =~ /\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])(?: ?($ZONE))?/) { ($md, $hm, $z) = ($1, $2, $3) }
+plugin/helper/lib/watch/shape.pm:120	printed_time	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z/		($y, $md) = $day =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z/ if !defined $md && defined $day;
+plugin/helper/lib/watch/shape.pm:122	printed_time	1	tr	d	-	-	-	-	-	-	tr	-	: -> 		if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
+plugin/helper/lib/watch/shape.pm:124	printed_time	1	match	-	-	-	-	-	-	-	linear	-	/\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z/		my ($py, $pmd, $phm, $pz) = $p =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z/ or next;
+plugin/helper/lib/watch/shape.pm:151	fabricated	1	match	g	-	-	-	\b	-	-	linear	-	/\bchecked /g		while ($body =~ /\bchecked /g) {
+plugin/helper/lib/watch/shape.pm:154	fabricated	3	match ; match ; match	gc ; gc ; gc	- ; - ; -	- ; - ; -	\G,/gc ; \G,/gc ; \G,/gc	- ; - ; -	- ; - ; -	- ; - ; -	dynamic+fancy:\G ; dynamic+fancy:\G ; dynamic+fancy:\G,lookahead	$full ; $NEAR_RE ; $legacy	/\G($full)/gc ; /\G($NEAR_RE)/gc ; /\G($legacy)(?![0-9])/gc		if ($body =~ /\G($full)/gc || $body =~ /\G($NEAR_RE)/gc || $body =~ /\G($legacy)(?![0-9])/gc) {
+plugin/helper/lib/watch/shape.pm:162	fabricated	1	match	g	-	-	-	-	-	-	linear	-	/\[verified /g		while ($body =~ /\[verified /g) {
+plugin/helper/lib/watch/shape.pm:165	fabricated	1	match	gc	-	-	\G,/gc	-	-	-	dynamic+fancy:\G	$full	/\G($full)/gc		if ($body =~ /\G($full)/gc) {
+plugin/helper/lib/watch/shape.pm:168	fabricated	1	match	gc	-	-	\G,/gc	-	-	-	fancy:\G	-	/\G([^\]\n]{0,40})/gc		if ($body =~ /\G([^\]\n]{0,40})/gc) {
+plugin/helper/lib/watch/shape.pm:170	fabricated	1	match	-	-	-	-	\b	-	-	dynamic+fancy:lookahead	$legacy	/\b($legacy)(?![0-9])/		$t = $1 if $o =~ /\b($legacy)(?![0-9])/;
+plugin/helper/lib/watch/shape.pm:171	fabricated	1	match	-	-	-	$-[..]	\b	-	-	dynamic+fancy:lookahead	$NEAR_RE,$legacy	/\b(?:$NEAR_RE|$legacy)(?![0-9])/		$from = $at + $-[0] if $o =~ /\b(?:$NEAR_RE|$legacy)(?![0-9])/;
+plugin/helper/lib/watch/shape.pm:179	-	1	qr	-	-	-	-	\b	-	-	linear	-	qr/\b([UDX])-([0-9]+)\b/		my $ID_RE = qr/\b([UDX])-([0-9]+)\b/;
+plugin/helper/lib/watch/shape.pm:181	-	1	qr	-	-	\s	-	\b	-	-	linear	-	qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\xe2\x80\x93)/		my $LIST_SEP = qr/(?:\s|,|\/|&|\+|\b(?:and|or|to|through)\b|\xe2\x80\x93)/;
+plugin/helper/lib/watch/shape.pm:188	-	1	qr	-	-	\s	-	\b	-	-	fancy:backref	-	qr/\b([UDX])-[0-9]+(?:\s*(?:\.\.|\xe2\x80\xa6)\s*(?:[UDX]-)?[0-9]+|\xe2\x80\x93(?:\g{-1}-)?[0-9]+|\s*\xe2\x80\x93\s*\g{-1}-[0-9]+|\s+(?:to|through)\s+\g{-1}-[0-9]+)\b/		|| qr/\b([UDX])-[0-9]+(?:\s*(?:\.\.|\xe2\x80\xa6)\s*(?:[UDX]-)?[0-9]+|\xe2\x80\x93(?:\g{-1}-)?[0-9]+|\s*\xe2\x80\x93\s*\g{-1}-[0-9]+|\s+(?:to|through)\s+\g{-1}-[0-9]+)\b/;
+plugin/helper/lib/watch/shape.pm:192	-	1	qr	i	-	-	-	\b	/i	-	linear	-	qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i		my $POINTER = qr/\b(?:unchanged|full text in|see (?:the )?handoff)\b/i;
+plugin/helper/lib/watch/shape.pm:195	_pointer_line	1	subst	-	-	\s	-	\b	-	-	dynamic	$LIST_SEP,$RANGE	s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|\xe2\x80\x94|\xe2\x80\x93|-)?\s*//		(my $rest = $t) =~ s/\A(?:$LIST_SEP*(?:$RANGE|[UDX]-[0-9]+\b))+\s*(?::|\.|\)|\xe2\x80\x94|\xe2\x80\x93|-)?\s*//;
+plugin/helper/lib/watch/shape.pm:196	_pointer_line	3	match ; match ; match	i ; - ; i	- ; - ; -	- ; - ; -	- ; - ; -	\b ; - ; \b	/i ; - ; /i	- ; - ; -	linear ; linear ; linear	- ; - ; -	/\A(?:approval|ask|rejected|refuted)\b/i ; /\A(?:"|\xe2\x80\x9c)/ ; /\bbecause\b/i		return 0 if $rest =~ /\A(?:approval|ask|rejected|refuted)\b/i || $rest =~ /\A(?:"|\xe2\x80\x9c)/ || $rest =~ /\bbecause\b/i;
+plugin/helper/lib/watch/shape.pm:197	_pointer_line	1	subst	g	-	-	-	-	-	-	linear	-	s/"[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d//g		(my $uq = $rest) =~ s/"[^"]*"|\xe2\x80\x9c.*?\xe2\x80\x9d//g;
+plugin/helper/lib/watch/shape.pm:198	_pointer_line	1	dyn =~	-	?	?	?	?	?	-	dynamic	$POINTER	$POINTER		return $uq =~ $POINTER ? 1 : 0;
+plugin/helper/lib/watch/shape.pm:205	-	1	qr	-	-	\s	-	-	-	-	linear	-	qr/(?:\s|,|;|\xc2\xb7|\xe2\x80\x94|\xe2\x80\x93|-)*/		my $SEP = qr/(?:\s|,|;|\xc2\xb7|\xe2\x80\x94|\xe2\x80\x93|-)*/;
+plugin/helper/lib/watch/shape.pm:209	norm_entry	1	qr	-	-	-	-	-	-	-	dynamic	$full,$NEAR_RE,$legacy	qr/(?:$full|$NEAR_RE(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?|$legacy)/		my $stamp = qr/(?:$full|$NEAR_RE(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?|$legacy)/;
+plugin/helper/lib/watch/shape.pm:211	norm_entry	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s*(?:[-*]\s+)?//		$t =~ s/\A\s*(?:[-*]\s+)?//;
+plugin/helper/lib/watch/shape.pm:212	norm_entry	1	subst	-	-	\s	-	\b	-	-	linear	-	s/\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|\xe2\x80\x94|-))?\s*//		$t =~ s/\A[UDX]-[0-9]+\b(?:\s*(?::|\.|\)|\xe2\x80\x94|-))?\s*//;
+plugin/helper/lib/watch/shape.pm:213	norm_entry	1	subst	i	-	\s	-	-	/i	-	dynamic	$SEP,$stamp[^\],$stamp	s/$SEP(?:\[\s*verified\s+$stamp[^\]\n]{0,40}\]|\(\s*(?:checked\s+|verified\s+)?$stamp\s*\)|(?:checked|verified)\s+$stamp|$stamp)\s*\z//i		1 while $t =~ s/$SEP(?:\[\s*verified\s+$stamp[^\]\n]{0,40}\]|\(\s*(?:checked\s+|verified\s+)?$stamp\s*\)|(?:checked|verified)\s+$stamp|$stamp)\s*\z//i;
+plugin/helper/lib/watch/shape.pm:215	norm_entry	1	subst	g	-	\s	-	-	-	-	linear	-	s/\s+/ /g		$t =~ s/\s+/ /g;
+plugin/helper/lib/watch/shape.pm:216	norm_entry	1	subst	g	-	-	-	-	-	-	linear	-	s/\A | \z//g		$t =~ s/\A | \z//g;
+plugin/helper/lib/watch/shape.pm:228	_ledger	1	subst	-	-	\s	-	-	-	-	linear	-	s/^\s*(?:[-*]\s+)?//		$t =~ s/^\s*(?:[-*]\s+)?//;
+plugin/helper/lib/watch/shape.pm:229	_ledger	1	dyn =~	-	?	?	?	?	?	-	dynamic	$fold_rx	$fold_rx		my $is_fold = $fold_rx && $line =~ $fold_rx;
+plugin/helper/lib/watch/shape.pm:230	_ledger	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; \b	- ; -	- ; -	linear ; linear	- ; -	/\ASuperseded:/ ; /\bSuperseded:/		if ($t =~ /\ASuperseded:/ || $line =~ /\bSuperseded:/ || $is_fold) {
+plugin/helper/lib/watch/shape.pm:231	_ledger	1	subst	g	-	-	-	-	-	-	dynamic	$RANGE	s/$RANGE//g		(my $s = $line) =~ s/$RANGE//g;
+plugin/helper/lib/watch/shape.pm:232	_ledger	1	match	g	-	-	-	-	-	-	dynamic	$ID_RE	/$ID_RE/g		while ($s =~ /$ID_RE/g) {
+plugin/helper/lib/watch/shape.pm:239	_ledger	1	match	-	-	-	-	\b	-	-	linear	-	/\A([UDX])-([0-9]+)\b/		if ($t =~ /\A([UDX])-([0-9]+)\b/) {
+plugin/helper/lib/watch/shape.pm:246	_ledger	1	match	-	-	-	-	-	-	-	dynamic	$RANGE	/\A$RANGE/		my $ranged = $t =~ /\A$RANGE/ ? 1 : 0;
+plugin/helper/lib/watch/shape.pm:252	_ledger	1	subst	g	-	-	-	-	-	-	dynamic	$RANGE	s/$RANGE//g		(my $s = $t) =~ s/$RANGE//g;
+plugin/helper/lib/watch/shape.pm:254	_ledger	1	match	gc	-	-	\G,/gc	\b	-	-	dynamic+fancy:\G	$LIST_SEP	/\G$LIST_SEP*([UDX])-([0-9]+)\b/gc		while ($clause =~ /\G$LIST_SEP*([UDX])-([0-9]+)\b/gc) { $carried{"$1-$2"} = 1 }
+plugin/helper/lib/watch/shape.pm:260	_ledger	1	match	-	-	-	-	\b	-	-	linear	-	/\AQ-[0-9]+\b/		next if $t =~ /\AQ-[0-9]+\b/;
+plugin/helper/lib/watch/shape.pm:262	_ledger	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$o =~ s/^\s+|\s+$//g;
+plugin/helper/lib/watch/shape.pm:280	uncarried	1	subst	s	-	-	-	-	-	-	linear	-	s/sha256.*\z//s		(my $ids = $note) =~ s/sha256.*\z//s;
+plugin/helper/lib/watch/shape.pm:282	uncarried	1	match	g	-	-	-	\b	-	-	linear	-	/(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b/g		$c{ (defined $1 ? "$1:" : '') . "$2-" . ($3 + 0) } = 1 while $ids =~ /(?:\b([0-9a-f]{8}):)?\b([UDX])-0*([0-9]+)\b/g;
+plugin/helper/lib/watch/shape.pm:293	uncarried	1	match	-	-	-	-	-	-	-	linear	-	/\Amain:(?:user-constraints|decisions)\z/		my @ledger = grep { ($sid->{$_} // '') =~ /\Amain:(?:user-constraints|decisions)\z/ } keys %$sid;
+plugin/helper/lib/watch/shape.pm:297	uncarried	2	match ; match	- ; -	- ; -	\s ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A##\s/ ; /\A###/		if (@ledger && $line =~ /\A##\s/ && $line !~ /\A###/) {
+plugin/helper/lib/watch/shape.pm:306	uncarried	1	match	-	-	\s	-	\b	-	-	linear	-	/\A\s*(?:[-*]\s+)?([UDX])-0*([0-9]+)\b/		: $c =~ /\A\s*(?:[-*]\s+)?([UDX])-0*([0-9]+)\b/ ? ("$1-" . ($2 + 0)) : ();
+plugin/helper/lib/watch/shape.pm:355	clutter	1	match	g	-	-	-	-	-	-	dynamic	$rx	/$rx/g		while ($body =~ /$rx/g) {
+plugin/helper/lib/watch/shape.pm:362	clutter	1	match	i	-	-	-	-	/i	-	linear	-	/tmp/i		$tmp = ($tmp // 0) + $hits if $id =~ /tmp/i;
+plugin/helper/lib/watch/shape.pm:394	elements	1	match	-	-	-	-	-	-	-	fancy:lookbehind,lookahead	\Q$w	/(?<![A-Za-z-])\Q$w\E(?![A-Za-z-])/		for my $w (keys %words) { if ($title =~ /(?<![A-Za-z-])\Q$w\E(?![A-Za-z-])/) { $ok = 1; last } }
+plugin/helper/lib/watch/shape.pm:402	elements	1	subst	-	$	\s	-	-	-	-	linear	-	s/\s+\xe2\x80\x94\s+for\s.*$//		(my $cmd = $step1) =~ s/\s+\xe2\x80\x94\s+for\s.*$//;
+plugin/helper/lib/watch/shape.pm:403	elements	1	subst	-	$	\s	-	-	-	-	linear	-	s/\s+\|\s*proposed\s*$//		$cmd =~ s/\s+\|\s*proposed\s*$//;
+plugin/helper/lib/watch/shape.pm:404	elements	1	subst	g	$	\s	-	-	-	-	linear	-	s/^\s+|\s+$//g		$cmd =~ s/^\s+|\s+$//g;
+plugin/helper/lib/watch/shape.pm:434	elements	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		$max = undef unless defined $max && !ref $max && $max =~ /\A[0-9]+\z/;
+plugin/helper/lib/watch/shape.pm:437	elements	1	dyn =~	-	?	?	?	?	?	-	dynamic	$row_rx	$row_rx		$rows++ if $row_rx && $l =~ $row_rx;
+plugin/helper/lib/watch/shape.pm:438	elements	1	dyn =~	-	?	?	?	?	?	-	dynamic	$more_rx	$more_rx		$more = 1 if $more_rx && $l =~ $more_rx;
+plugin/helper/lib/watch/shape.pm:446	elements	2	match ; match	- ; -	- ; -	\s ; -	- ; -	\b ; \b	- ; -	- ; -	linear ; linear	- ; -	/^\s*(?:[-*]\s+)?D-[0-9]+\b/ ; /\bbecause\b/		$nob++ if $l =~ /^\s*(?:[-*]\s+)?D-[0-9]+\b/ && $l !~ /\bbecause\b/;
+plugin/helper/lib/watch/shape.pm:454	elements	1	match	-	-	-	-	\b	-	-	linear	-	/\bre-check\b/		$norc++ unless $l =~ /\bre-check\b/;
 plugin/helper/lib/watch/spec.pm:54	compile	2	qr ; qr	m ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	dynamic ; dynamic	$re ; $re	qr/$re/m ; qr/$re/		my $rx = eval { $flags eq 'm' ? qr/$re/m : qr/$re/ };
 plugin/helper/lib/watch/status.pm:31	lines	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		if (defined $ctx->{sid} && $ctx->{sid} =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/) {
 plugin/helper/lib/watch/status.pm:65	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A(?:saved|unattributed|late|exists)\z/		my $SAVED = qr/\A(?:saved|unattributed|late|exists)\z/;

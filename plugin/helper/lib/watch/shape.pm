@@ -106,17 +106,40 @@ sub measured_stamps {
     return @out;
 }
 
+# printed_time(text, printed, day) -> 1 when the text starts with a time the plugin's helper printed in this
+# session (`printed`: whole stamps, hooks.pm printed_stamps). A part the text leaves out is a slip of form,
+# not another time: with no year or zone any printed stamp of that day and minute fits; with no date at all
+# the minute must have been printed on `day`, the day of the summary (YYYY-MM-DD). A part it gives must agree.
+my $ZONE = qr/Z|[+-][0-9]{2}:?[0-9]{2}(?![0-9])/;
+sub printed_time {
+    my ($t, $printed, $day) = @_;
+    my ($y, $md, $hm, $z);
+    if ($t =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})(?![0-9])(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?($ZONE))?/) { ($y, $md, $hm, $z) = ($1, $2, $3, $4) }
+    elsif ($t =~ /\A(?:([0-9]{2}-[0-9]{2}) )?([0-9]{2}:[0-9]{2})(?![0-9])(?: ?($ZONE))?/) { ($md, $hm, $z) = ($1, $2, $3) }
+    else { return 0 }
+    ($y, $md) = $day =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2})\z/ if !defined $md && defined $day;
+    return 0 unless defined $md;
+    if (defined $z) { $z = '+0000' if $z eq 'Z'; $z =~ tr/://d }
+    for my $p (@$printed) {
+        my ($py, $pmd, $phm, $pz) = $p =~ /\A([0-9]{4})-([0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) ([+-][0-9]{4})\z/ or next;
+        return 1 if $phm eq $hm && $pmd eq $md && (!defined $y || $py eq $y) && (!defined $z || $pz eq $z);
+    }
+    return 0;
+}
+
 # Check times: `checked <stamp>` and `[verified <stamp>` tokens, in the stamp form and in the legacy
 # short forms. With a measured block, a token whose whole text equals one of the block's
-# stamps does not count (`$stamps`, from measured_stamps). `listed` never counts.
+# stamps does not count (`$stamps`, from measured_stamps); nor does, with a block or without, a time the
+# helper printed in this session (`$printed` and `$day`, see printed_time). `listed` never counts.
 sub fabricated {
-    my ($body, $measured, $stamps, $spec) = @_;
+    my ($body, $measured, $stamps, $spec, $printed, $day) = @_;
     my ($full, $legacy) = time_res($spec);
     my %ok = map { $_ => 1 } grep { defined } @{ ref $stamps eq 'ARRAY' ? $stamps : [] };
     my $n = 0;
     my $count = sub {
-        my $t = shift;
-        $n++ unless $measured && defined $t && $ok{$t};
+        my ($t, $from) = @_;
+        return if $measured && defined $t && $ok{$t};
+        $n++ unless defined $from && printed_time(substr($body, $from, 40), $printed || [], $day);
     };
     # A near-stamp (a date and a time with the zone dropped or in another form, e.g.
     # `2026-10-21 14:05`, `... +00:00`, `2026-10-21T14:05:12Z`) is a check time too and
@@ -134,19 +157,21 @@ sub fabricated {
             pos($body) = $at;
             next;
         }
-        $count->($t);
+        $count->($t, $at);
     }
     while ($body =~ /\[verified /g) {
-        my $t;
+        my $at = pos $body;
+        my ($t, $from);
         if ($body =~ /\G($full)/gc) {
-            $t = $1;
+            ($t, $from) = ($1, $at);
         } else {
             if ($body =~ /\G([^\]\n]{0,40})/gc) {
                 my $o = $1;
                 $t = $1 if $o =~ /\b($legacy)(?![0-9])/;
+                $from = $at + $-[0] if $o =~ /\b(?:$NEAR_RE|$legacy)(?![0-9])/;
             }
         }
-        $count->($t);
+        $count->($t, $from);
     }
     return $n;
 }
@@ -458,7 +483,7 @@ sub metrics {
         size_band               => size_band($total, $is_main),
         section_chars           => (@$headings ? \%sec : undef),
         elements                => ($is_main && $roles ? elements($parts, $spec) : undef),
-        fabricated_check_tokens => fabricated($body, $a{measured}, $a{measured_stamps}, $spec),
+        fabricated_check_tokens => fabricated($body, $a{measured}, $a{measured_stamps}, $spec, $a{printed}, $a{day}),
         ledger                  => ledger_diff($body, $a{prev}, $a{prev_src}, $spec),
         clutter                 => $clutter,
         tmp_paths               => $tmp,
