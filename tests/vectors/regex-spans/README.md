@@ -70,11 +70,11 @@ it; none: no helper code compiles it):
 | Patterns | core | skills | watch |
 |---|---|---|---|
 | `secret_rules.*` (18) | `spec.pm:61` (`secrets.pm:107`, also for skills through `skills::core::secrets_scan`; `trial.pm:532`) | - | `watch/export.pm:612` (no core rule set loaded) |
-| `marker_re` | `spec.pm:39` (`detect.pm:146`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
-| `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:149`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
-| `sentinel_re` | `spec.pm:39` (`detect.pm:105,147`, `handoff_turn.pm:163`, `copies.pm:551`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
-| `instr_marker_re` | `spec.pm:39` (`detect.pm:296`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
-| `fold_line_re` | `spec.pm:39` (`copies.pm:569`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:296`) |
+| `marker_re` | `spec.pm:39` (`detect.pm:189`) | `skills/spec.pm:151` (`skills/publish.pm:375`, `skills/lint.pm:138`, `skills/export.pm:160`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `marker_scopeless_re` (0.1.19) | `spec.pm:39` (`detect.pm:192`, also for skills through `skills::core::detect_summary`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `sentinel_re` | `spec.pm:39` (`detect.pm:146,190`, `handoff_turn.pm:163`, `copies.pm:573`) | `skills/spec.pm:151` (the same three as `marker_re`) | `watch/spec.pm:54` (`watch/hooks.pm:42`) |
+| `instr_marker_re` | `spec.pm:39` (`detect.pm:398`) | - | `watch/spec.pm:54` (`watch/hooks.pm:42,62`) |
+| `fold_line_re` | `spec.pm:39` (`copies.pm:591`) | `skills/spec.pm:151` (`skills/core.pm:600`) | `watch/spec.pm:54` (`watch/shape.pm:296`) |
 | `wait.exit_markers.*` (3) | - | `skills/wait.pm:80`, `skills/jobs.pm:311` | - |
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:451,463,466`) | all 7, `/m` (`watch/shape.pm:324`) |
 | `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:219`, `skills/approvals.pm:470,497,643`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:479`) |
@@ -82,10 +82,10 @@ it; none: no helper code compiles it):
 | `prod_classes.prod-token` | `settings.pm:1027` (`settings.pm:1024`) | `skills/core.pm:556` (`skills/core.pm:551`) | - |
 | `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:212`) | `watch/spec.pm:54` (`watch/shape.pm:83`) |
 | `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:84`) |
-| `acuity_re` | `spec.pm:39` (`detect.pm:235`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
+| `acuity_re` | `spec.pm:39` (`detect.pm:337`) | `skills/spec.pm:151` (`skills/lint.pm:439`) | - |
 | `claim_tags.verified_re` | - | `skills/spec.pm:166` (`skills/lint.pm:212`) | - |
 | `id_range_re` | - | `skills/spec.pm:151` (`skills/lint.pm:327,545`) | - |
-| `carry.tag_re` | `copies.pm:567` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
+| `carry.tag_re` | `copies.pm:589` | `skills/spec.pm:55` (`skills/lint.pm:249`, `skills/core.pm:600`) | - |
 | `inflight_compact_row_re`, `more_compaction_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:406,407`) |
 | `risk_classes.*` (3) | - | `skills/risk.pm:166` (`skills/risk.pm:164`) | - |
 | `readonly_cmd_re`, `test_build_re` | - | `skills/spec.pm:55` (`skills/risk.pm:171,172`, `skills/approvals.pm:815`) | - |
@@ -98,7 +98,7 @@ So no helper site compiles the 9 outward classes with no flags: their goldens he
 reading no call site uses. The written corpus has no upper-case command, so the `/i` reading
 (case folding) is not exercised either. Outside the helper, the TypeScript
 hooks compile `marker_re`, `sentinel_re` and `instr_marker_re` from their own copy
-(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:73,227`); that
+(`plugin/hooks/lib/spec.gen.ts`) with `new RegExp` (`plugin/hooks/lib/detect.ts:73,288`); that
 is a fourth reading, which these goldens do not pin either.
 
 What the other readings change, from the T12 review's probes (re-run for the fix; the core
@@ -298,17 +298,17 @@ A bare `:N` is read as a line of the file cited before it in its paragraph, and 
 no file citation in its paragraph fails (CITE BARE): write the file name.
 
 ```text
-copies.pm:551 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
-copies.pm:567 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
-copies.pm:569 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
-detect.pm:105 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
+copies.pm:573 $out->{text} = ledger::carry($body, $r, %o, end_re => (eval {
+copies.pm:589 my $tre = ref $tag eq 'HASH' && defined $tag->{tag_re} ? eval {
+copies.pm:591 fold_re => (eval { spec::re('fold_line_re') } || undef), tag_re
+detect.pm:146 if (@after && _rstrip($after[0]) =~ spec::re('sentinel_re')) {
 plugin/hooks/lib/detect.ts:73 return { marker: new RegExp(marker), scopeless: new RegExp(scopeless)
-plugin/hooks/lib/detect.ts:227 const re = new RegExp(grammar(plugin).instr, 'g')
-detect.pm:146 my $mre = $o{mre} // spec::re('marker_re');
-detect.pm:147 my $sre = $o{sre} // spec::re('sentinel_re');
-detect.pm:149 : (($o{scopeless} // 1) && spec::has('marker_scopeless_re')) ? spec::re('marker_scopeless_re') : undef;
-detect.pm:235 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
-detect.pm:296 my $re = spec::re('instr_marker_re');
+plugin/hooks/lib/detect.ts:288 const re = new RegExp(grammar(plugin).instr, 'g')
+detect.pm:189 my $mre = $o{mre} // spec::re('marker_re');
+detect.pm:190 my $sre = $o{sre} // spec::re('sentinel_re');
+detect.pm:192 : (($o{scopeless} // 1) && spec::has('marker_scopeless_re')) ? spec::re('marker_scopeless_re') : undef;
+detect.pm:337 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
+detect.pm:398 my $re = spec::re('instr_marker_re');
 handoff_turn.pm:163 my $sre = eval { spec::re('sentinel_re') } or return 1;
 secrets.pm:107 return [ @{ spec::secret_rules() }, @x ];
 settings.pm:1024 my @shipped = spec::has('prod_classes') ?

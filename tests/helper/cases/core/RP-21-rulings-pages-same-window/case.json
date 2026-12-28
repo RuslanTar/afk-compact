@@ -1,8 +1,16 @@
 {
  "id": "RP-21 (round 4 cost rule: a refresh page the window already holds goes as one line)",
- "note": "Forty owner-typed limit rulings fill pages 1 to 3 and part of page 4; three rows the transcript does not show follow on page 2. SessionStart(compact) renders before PostCompact, so a summary that changes the rows owes the next prompt a fresh render. C1: the summary adds an unchecked row (on the last page only), so page 1 of the refresh holds the rows the delivered page 1 held: the prompt carries one line saying it is unchanged since then, and the next prompt carries page 2 in full. C2: a status line adds a note to the newest limit (page 1 changes, page 2 does not): page 1 goes in full, page 2 as one line. C3: the same, but a new compaction starts before page 2 is carried: page 2 goes in full (nothing counts as delivered across a compaction).",
+ "note": "Forty owner-typed limit rulings fill pages 1 to 3 and part of page 4; three rows the transcript does not show follow on page 2. SessionStart(compact) renders before PostCompact, so a summary that changes the rows owes the next prompt a fresh render. C1: the summary adds an unchecked row (on the last page only), so page 1 of the refresh holds the rows the delivered page 1 held: the prompt carries one line saying it is unchanged since then, and the next prompt carries page 2 in full. C2: a status line adds a note to the newest limit (page 1 changes, page 2 does not): page 1 goes in full, page 2 as one line. C3: the same, but a new compaction starts before page 2 is carried: page 2 goes in full (nothing counts as delivered across a compaction). The case is about what the pages say, so its env widens the real-clock shares (the pages' deadline, the window checks, the Stop's delivery check): on a loaded host they ran out, and the pages went whole or late, as designed.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
+ "env": {
+  "STORE_TEST_RULINGS_DEADLINE_MS": "30000",
+  "STORE_TEST_RULINGS_START_MS": "30000",
+  "STORE_TEST_RULINGS_MARK_MS": "30000",
+  "STORE_TEST_RULINGS_CHECK_MS": "30000",
+  "STORE_TEST_RULINGS_STOP_MS": "30000",
+  "STORE_TEST_STOP_BUDGET_MS": "60000"
+ },
  "steps": [
   {
    "setup": [

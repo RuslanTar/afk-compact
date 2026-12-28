@@ -600,7 +600,7 @@ class Planted(unittest.TestCase):
 
     def test_util_run_143_is_a_rule(self):
         self.contract(lambda d: d["subcommands"]["ident"]["exits"].update(
-            {"143": {"meaning": "TERM in util::run", "src": "plugin/helper/lib/util.pm:656", "anchor": "128 + 15"}}))
+            {"143": {"meaning": "TERM in util::run", "src": "plugin/helper/lib/util.pm:664", "anchor": "128 + 15"}}))
         self.fails(r"^EXIT ident exit 143: the 143 of util::run is process-wide ")
 
     def test_exit_a_case_expects_is_listed(self):

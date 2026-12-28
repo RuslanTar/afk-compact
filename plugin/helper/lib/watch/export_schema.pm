@@ -160,7 +160,7 @@ our %SCHEMA = (
     copy_attribution_ambiguous => { id6 => 'id6', candidates => 'int' },
     copy_attribution_failed => { id6 => 'id6', why => 'word' },
     stash_dropped => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(redundant)], copy_rel => 'slot' },
-    stash_kept => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(mismatch)], redacted_n => 'int' },
+    stash_kept => { id6 => 'id6', nonce => 'nonce', why => [enum => qw(mismatch after-close)], redacted_n => 'int' },
     orphan_finished => { saved => 'int', kept => 'int', left => 'int' },
     # 0.1.20 (design §6.1): the measured lines the fit step cut
     resume_inject => { nonce => 'nonce', channel => [enum => @CHANNEL], bytes => 'int', nonok_note => 'bool', cut => 'int' },

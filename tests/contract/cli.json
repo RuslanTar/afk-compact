@@ -240,7 +240,7 @@
     {
       "id": "util-run-143",
       "fact": "143 of util::run: a subcommand waiting there for a child (git in rc::init's roots check, ps for the lock owner's start time, the claude CLI in smoke, queue_cmd) exits 128 + 15 on TERM, HUP or INT, after it sends TERM to the child's process group (POSIX::_exit). This holds in every mode, `hook` included. Through the launcher the Perl hook path does not always exit 0: src/launcher.tmpl runs main.pl as `perl -e 'END { $? = 0 } ... do $main'`, and END does not run on POSIX::_exit or on a death by signal, so the hook exits 143 when util::run's reaper fires, and 128 + the signal when a signal kills perl; only a normal exit (`exit 70`, a die inside `do`) becomes 0 (probed with that exact wrapper). The native hook path (store_supervise) exits 0, so the two helpers differ here. Per-subcommand exits list this 143 only where a helper case expects it (checkpoint); `wait` lists its own 130 and 143. The getopt subcommands differ: skills::util::run (their git, ps and xcode-select children, skills/util.pm:529-590) sets no signal handler and no process group, so TERM, HUP or INT kills perl by the signal (128 + the signal through the launcher's shell, never this 143) and leaves the child running; a child killed by a signal reads as rc 0 there (`$? >> 8`). queue_call goes through util::run, which has the reaper.",
-      "src": "plugin/helper/lib/util.pm:656",
+      "src": "plugin/helper/lib/util.pm:664",
       "anchor": "POSIX::_exit(128 + 15)",
       "cites": [
         {
@@ -474,7 +474,7 @@
       "ruling": "small flaw 1 (fix all six, each with a port-debt row and a test, as the three fixes); today's Perl helper fixes it in 0.1.1",
       "native": "`save-copy --from <folder>` is an unreadable source: `usage: --from cannot be read`, exit 64, and no copy, MANIFEST row or log row is written for it.",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) Perl refuses a folder as --from as `native` says (util.pm read_file). Before it, util::read_file opened a folder for reading without an error, read nothing and returned '', so save-copy saved an empty copy and exited 0.",
-      "src": "plugin/helper/lib/util.pm:381",
+      "src": "plugin/helper/lib/util.pm:389",
       "anchor": "open(my $fh, '<:raw', $path) or return undef;",
       "subcommands": ["save-copy"],
       "scenarios": ["pf-save-copy-folder"]
@@ -647,7 +647,7 @@
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
     "143": {
       "meaning": "SIGTERM: `wait` exits 128 + 15 with no stdout line; any subcommand waiting in util::run for a child (git, ps, queue_cmd) on TERM, HUP or INT sends TERM to the child's process group and exits 128 + 15; not the getopt subcommands' skills::util::run, which has no reaper (rules #16)",
-      "src": "plugin/helper/lib/util.pm:656",
+      "src": "plugin/helper/lib/util.pm:664",
       "anchor": "128 + 15"
     }
   },
@@ -1504,7 +1504,7 @@
         },
         "143": {
           "meaning": "TERM, HUP or INT while waiting for git, GSD or queue_cmd in util::run: the child's group is terminated",
-          "src": "plugin/helper/lib/util.pm:656",
+          "src": "plugin/helper/lib/util.pm:664",
           "anchor": "128 + 15"
         }
       },
@@ -1575,7 +1575,7 @@
           "form": {
             "src": "plugin/helper/cmd/save-copy.pl:29",
             "anchor": "die \"usage: --from cannot be read\\n\" unless defined $text;",
-            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:379-382; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
+            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:387-390; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
             "invalid": "usage error `usage: --from cannot be read`, exit 64",
             "invalid_exit": 64,
             "derived": [
@@ -1599,7 +1599,7 @@
                 "stdout": ""
               }
             ],
-            "cites": [{"at": "plugin/helper/lib/util.pm:379-382", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}]
+            "cites": [{"at": "plugin/helper/lib/util.pm:387-390", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}]
           },
           "src": "plugin/helper/cmd/save-copy.pl:14"
         },
@@ -1674,7 +1674,7 @@
           "line_no": 1,
           "pattern": "^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$",
           "note": "line 1; - for an absent number",
-          "src": "plugin/helper/lib/detect.pm:287",
+          "src": "plugin/helper/lib/detect.pm:389",
           "anchor": "VERDICT %s marker_line=%s sentinel_from_end=%s",
           "mod": "plugin/hooks/lib/helper.ts:265",
           "mod_anchor": "/^VERDICT (\\S+) marker_line=(\\S+) sentinel_from_end=(\\S+)$/",
@@ -1685,7 +1685,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^Saved copy: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:740",
+          "src": "plugin/helper/lib/copies.pm:762",
           "anchor": "line2 => 'Saved copy: '",
           "mod": "plugin/hooks/lib/helper.ts:273",
           "mod_anchor": "/^Saved copy: (.+)$/",
@@ -1696,7 +1696,8 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^EXISTS: (.+) sha-(match|differs-trailer|differs)$",
-          "src": "plugin/helper/lib/copies.pm:730",
+          "note": "sha-match: the copy holds this text; sha-differs-trailer: the text is ok-trailer and is the copy plus lines after the copy's own end (which may hold text of the model's own after the closing line), so the copy is complete; sha-differs: any other difference",
+          "src": "plugin/helper/lib/copies.pm:752",
           "anchor": "($out->{match} ? ' sha-match' : $trailer ? ' sha-differs-trailer' : ' sha-differs')",
           "mod": "plugin/hooks/lib/helper.ts:276",
           "mod_anchor": "/^EXISTS: (.+) sha-(match|differs-trailer|differs)$/",
@@ -1707,7 +1708,7 @@
           "form": "line",
           "line_no": 2,
           "pattern": "^REFUSED: (.+)$",
-          "src": "plugin/helper/lib/copies.pm:609",
+          "src": "plugin/helper/lib/copies.pm:631",
           "anchor": "line2 => \"REFUSED: $why\"",
           "mod": "plugin/hooks/lib/helper.ts:279",
           "mod_anchor": "/^REFUSED: (.+)$/"
@@ -1717,7 +1718,7 @@
         "0": {"meaning": "saved, or an existing copy (EXISTS)", "src": "plugin/helper/cmd/save-copy.pl:48", "anchor": "return $r->{exit};"},
         "3": {
           "meaning": "refused (line 2 says why)",
-          "src": "plugin/helper/lib/copies.pm:609",
+          "src": "plugin/helper/lib/copies.pm:631",
           "writes_before": {
             "src": "plugin/helper/cmd/save-copy.pl:15",
             "anchor": "args::init_sid(",
@@ -8455,10 +8456,10 @@
               "n": 1,
               "values": ["owed", "none", "missed", "older", "error"],
               "values_src": [
-                "plugin/helper/lib/rulingspages.pm:1313",
-                "plugin/helper/lib/rulingspages.pm:1314",
-                "plugin/helper/lib/rulingspages.pm:1331",
-                "plugin/helper/lib/rulingspages.pm:1332",
+                "plugin/helper/lib/rulingspages.pm:1315",
+                "plugin/helper/lib/rulingspages.pm:1316",
+                "plugin/helper/lib/rulingspages.pm:1333",
+                "plugin/helper/lib/rulingspages.pm:1334",
                 "plugin/helper/lib/rulings.pm:5241"
               ],
               "not_values": ["delivered", "undelivered"]
@@ -8684,7 +8685,7 @@
           "anchor": "$ARGV[0] eq 'pages'",
           "own_parse": {
             "flags": ["sid", "cwd", "root", "log-dir", "source", "transcript", "page", "page-max", "max-pages"],
-            "src": "plugin/helper/lib/rulingspages.pm:2289",
+            "src": "plugin/helper/lib/rulingspages.pm:2291",
             "anchor": "args::parse(\\@argv, known => [qw(sid cwd root log-dir source transcript page page-max max-pages)]);",
             "note": "cmd/rulings.pl drops the verb and hands the rest to rulingspages::cli, which has no verb word: its parse has these flags, the main parse the others"
           }
@@ -8711,18 +8712,18 @@
           "repeatable": false,
           "verbs": ["pages"],
           "required": true,
-          "required_src": "plugin/helper/lib/rulingspages.pm:2291",
+          "required_src": "plugin/helper/lib/rulingspages.pm:2293",
           "required_anchor": "die \"usage: --sid is required (this command reads one session's rulings)\\n\" if args::no_sid($opt->{sid});",
           "form": [
             {
-              "src": "plugin/helper/lib/rulingspages.pm:2291",
+              "src": "plugin/helper/lib/rulingspages.pm:2293",
               "anchor": "args::no_sid($opt->{sid})",
               "test": "args::no_sid: no value, an empty or spaces-only value, or an unsubstituted one (a value that starts with `$` after optional spaces, or a bare `CLAUDE_[A-Z0-9_]+` name) is no session id",
               "invalid": "usage error `usage: --sid is required (this command reads one session's rulings)`, exit 64",
               "invalid_exit": 64
             },
             {
-              "src": "plugin/helper/lib/rulingspages.pm:2292",
+              "src": "plugin/helper/lib/rulingspages.pm:2294",
               "anchor": "args::valid_sid($opt->{sid}) && !args::reserved_sid($opt->{sid})",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
               "pattern_src": "plugin/helper/lib/args.pm:81",
@@ -8733,7 +8734,7 @@
             }
           ],
           "note": "init_sid's checks run by hand: pages writes no cache, no delivery state and no log row; a fork whose parent is known may get its rulings/copied.json note, though (rulingspages::unknown_of passes `write` whenever the handoff root is accepted: the count of copied summaries no document holds, 0.1.23)",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "cwd",
@@ -8742,7 +8743,7 @@
           "verbs": ["pages"],
           "required": false,
           "note": "the folder whose bucket the other sessions' rulings are counted in (bucket::resolve); the current folder when not given",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "root",
@@ -8750,7 +8751,7 @@
           "repeatable": false,
           "verbs": ["pages"],
           "required": false,
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "log-dir",
@@ -8758,7 +8759,7 @@
           "repeatable": false,
           "verbs": ["pages"],
           "required": false,
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "source",
@@ -8767,16 +8768,16 @@
           "verbs": ["pages"],
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/rulingspages.pm:2294",
+            "src": "plugin/helper/lib/rulingspages.pm:2296",
             "anchor": "$src =~ /\\A(?:compact|resume|fork|startup|clear)\\z/",
             "pattern": "^(?:compact|resume|fork|startup|clear)$",
-            "pattern_src": "plugin/helper/lib/rulingspages.pm:2294",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:2296",
             "end": "\\z",
             "invalid": "usage error `usage: --source compact|resume|fork|startup|clear`, exit 64",
             "invalid_exit": 64
           },
           "note": "the SessionStart source the pages are rendered for; compact when not given",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "transcript",
@@ -8785,7 +8786,7 @@
           "verbs": ["pages"],
           "required": false,
           "note": "the transcript a fork's parent, the whole units of record and the summaries a fork copied are read from (index_of); without it they are not read, and the parent is the one a hook noted or the lineage names",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "page",
@@ -8794,16 +8795,16 @@
           "verbs": ["pages"],
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/rulingspages.pm:2296",
+            "src": "plugin/helper/lib/rulingspages.pm:2298",
             "anchor": "!($pg =~ /\\A[1-9]\\z/ && $pg <= $MAX_PAGES)",
             "pattern": "^[1-9]$",
-            "pattern_src": "plugin/helper/lib/rulingspages.pm:2296",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:2298",
             "end": "\\z",
             "invalid": "usage error `usage: --page 1 to 4`, exit 64, also for a digit above $MAX_PAGES (4)",
             "invalid_exit": 64
           },
           "note": "page N's text alone (nothing when there is no page N); without it one JSON line of what the pages hold",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "page-max",
@@ -8812,14 +8813,14 @@
           "verbs": ["pages"],
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/rulingspages.pm:2298",
+            "src": "plugin/helper/lib/rulingspages.pm:2300",
             "anchor": "$pm =~ /\\A[0-9]{3,4}\\z/ && $pm >= 200 && $pm <= $PAGE_MAX",
             "pattern": "^[0-9]{3,4}$",
-            "pattern_src": "plugin/helper/lib/rulingspages.pm:2298",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:2300",
             "end": "\\z",
             "derived": [
               {
-                "src": "plugin/helper/lib/rulingspages.pm:2297",
+                "src": "plugin/helper/lib/rulingspages.pm:2299",
                 "anchor": "my $pm = $opt->{'page-max'} // $PAGE_MAX;",
                 "what": "$PAGE_MAX (9500) when not given"
               }
@@ -8828,7 +8829,7 @@
             "invalid_exit": 64
           },
           "note": "renders with a smaller page budget (characters), to see the fit; 9500 when not given",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "max-pages",
@@ -8837,14 +8838,14 @@
           "verbs": ["pages"],
           "required": false,
           "form": {
-            "src": "plugin/helper/lib/rulingspages.pm:2300",
+            "src": "plugin/helper/lib/rulingspages.pm:2302",
             "anchor": "$mp =~ /\\A[1-9]\\z/ && $mp <= $MAX_PAGES",
             "pattern": "^[1-9]$",
-            "pattern_src": "plugin/helper/lib/rulingspages.pm:2300",
+            "pattern_src": "plugin/helper/lib/rulingspages.pm:2302",
             "end": "\\z",
             "derived": [
               {
-                "src": "plugin/helper/lib/rulingspages.pm:2299",
+                "src": "plugin/helper/lib/rulingspages.pm:2301",
                 "anchor": "my $mp = $opt->{'max-pages'} // $MAX_PAGES;",
                 "what": "$MAX_PAGES (4) when not given"
               }
@@ -8853,7 +8854,7 @@
             "invalid_exit": 64
           },
           "note": "renders with fewer pages, to see the fit; 4 when not given",
-          "src": "plugin/helper/lib/rulingspages.pm:2289"
+          "src": "plugin/helper/lib/rulingspages.pm:2291"
         },
         {
           "name": "sid",
@@ -8989,10 +8990,10 @@
               "n": 1,
               "values": ["owed", "none", "missed", "older", "error"],
               "values_src": [
-                "plugin/helper/lib/rulingspages.pm:1313",
-                "plugin/helper/lib/rulingspages.pm:1314",
-                "plugin/helper/lib/rulingspages.pm:1331",
-                "plugin/helper/lib/rulingspages.pm:1332",
+                "plugin/helper/lib/rulingspages.pm:1315",
+                "plugin/helper/lib/rulingspages.pm:1316",
+                "plugin/helper/lib/rulingspages.pm:1333",
+                "plugin/helper/lib/rulingspages.pm:1334",
                 "plugin/helper/lib/rulings.pm:5241"
               ],
               "not_values": ["delivered", "undelivered"]
@@ -9196,7 +9197,7 @@
           "verbs": ["pages"],
           "pattern": "^[\\s\\S]+$",
           "note": "`rulings pages --page N`: page N's text, as the hooks render it but for their checks: no window check runs here, so it has no caveat header, and the count of a session before a /clear whose last check is older than its last input takes its `may be back in force` form; nothing when there is no page N",
-          "src": "plugin/helper/lib/rulingspages.pm:2309",
+          "src": "plugin/helper/lib/rulingspages.pm:2311",
           "anchor": "args::out($t) if defined $t;",
           "loose": "the page is the rendered rulings text (rulingspages.pm render), so this pattern only says it is not empty"
         },
@@ -9205,7 +9206,7 @@
           "form": "none",
           "verbs": ["pages"],
           "note": "`rulings pages --page N` with no page N prints nothing",
-          "src": "plugin/helper/lib/rulingspages.pm:2310",
+          "src": "plugin/helper/lib/rulingspages.pm:2312",
           "anchor": "return 0;"
         },
         {
@@ -9247,7 +9248,7 @@
             "index": {"values": ["built", "cached"], "values_src": ["plugin/helper/lib/rulings.pm:3166", "plugin/helper/lib/rulings.pm:3176"]}
           },
           "note": "`rulings pages` without --page: one line of what the pages hold (counts, sizes, the rows' ids, the content hash as gen), never text; read-only but for a fork's rulings/copied.json note (--sid)",
-          "src": "plugin/helper/lib/rulingspages.pm:2313",
+          "src": "plugin/helper/lib/rulingspages.pm:2315",
           "anchor": "args::out(jsonc::encode(jsonc::obj(pages => $r->{n}, gen => $r->{gen}, chars => $r->{chars}, max_chars => $mc // 0,",
           "vectors": [
             {

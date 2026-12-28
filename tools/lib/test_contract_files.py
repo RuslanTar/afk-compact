@@ -1001,11 +1001,11 @@ class Planted(unittest.TestCase):
         d = self.doc()
         wb = [x for x in d["entries"] if x["id"] == "disp.evidence.file"][0]["writes_by"][0]
         for c in wb["cites"]:
-            if c["at"] == "plugin/helper/lib/util.pm:499-548":
+            if c["at"] == "plugin/helper/lib/util.pm:507-556":
                 c["has"] = ["sub copy_old {", c["has"][-1]]
         self.put(d)
-        self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:499-548: "
-                   r"line 499 does not hold its first text 'sub copy_old \{'")
+        self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:507-556: "
+                   r"line 507 does not hold its first text 'sub copy_old \{'")
 
     def test_a_citation_is_held_by_its_own_entry(self):
         """Review: a citation held only by another entry's pin (or a file-wide list) passed;
@@ -1013,16 +1013,16 @@ class Planted(unittest.TestCase):
         now fails, and so does a range end moved in both the prose and its cites entry"""
         d = json.loads(read(REPO, CF.CONTRACT))
         e = [x for x in d["entries"] if x["id"] == "disp.day"][0]
-        e["note"] = e["note"].replace("(sweep.pm:131)", "(sweep.pm:131, util.pm:499-548)")
+        e["note"] = e["note"].replace("(sweep.pm:131)", "(sweep.pm:131, util.pm:507-556)")
         self.put(d)
-        self.fails(r"(?m)^CITE entries\[disp\.day\] note: util\.pm:499-548 is held by no \{src, anchor\} pair, "
+        self.fails(r"(?m)^CITE entries\[disp\.day\] note: util\.pm:507-556 is held by no \{src, anchor\} pair, "
                    r"checked citation or `cites` entry of entries\[disp\.day\] ")
-        for new in ("499-560", "499-503"):
+        for new in ("507-568", "507-511"):
             d = json.loads(read(REPO, CF.CONTRACT))
             wb = [x for x in d["entries"] if x["id"] == "disp.evidence.file"][0]["writes_by"][0]
-            wb["why"] = wb["why"].replace("util.pm:499-548", "util.pm:" + new)
+            wb["why"] = wb["why"].replace("util.pm:507-556", "util.pm:" + new)
             for c in wb["cites"]:
-                if c["at"] == "plugin/helper/lib/util.pm:499-548":
+                if c["at"] == "plugin/helper/lib/util.pm:507-556":
                     c["at"] = "plugin/helper/lib/util.pm:" + new
             self.put(d)
             self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:"
@@ -1146,8 +1146,8 @@ class Planted(unittest.TestCase):
             (lambda d: [x for x in d["entries"] if x["id"] == "launch_runtime.refusal"][0]["removers_src"].update(
                 {"restart": [x for x in d["entries"] if x["id"] == "launch_runtime.refusal"][0]["removers_src"]["restart"][::-1]}),
              r"(?m)^ENTRY entry launch_runtime\.refusal: removers_src is "),
-            (lambda d: d["removals"][rows + "util.pm:475"].update(own=["watch.sid.halt"]),
-             r"(?m)^REMOVAL plugin/helper/lib/util\.pm:475: own watch\.sid\.halt, but none of its writers"),
+            (lambda d: d["removals"][rows + "util.pm:483"].update(own=["watch.sid.halt"]),
+             r"(?m)^REMOVAL plugin/helper/lib/util\.pm:483: own watch\.sid\.halt, but none of its writers"),
         ]
         for fn, want in plants:
             with self.subTest(want=want):

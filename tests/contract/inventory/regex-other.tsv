@@ -10,20 +10,20 @@
 # Columns: as in regex.tsv.
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 split, grep/map blocks and s/// statements with a regex literal: 313
+#   S1 split, grep/map blocks and s/// statements with a regex literal: 314
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | wc -l
 #   S2 match positions: pos(), $-[..], $+[..], $#+: 72
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | wc -l
 #   S3 patterns held in strings: re => '...', $NAME_RE = '...': 5
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\bre\s*=>\s*[\x27\x22]|\$\w*_RE\s*=\s*[\x27\x22]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '=~|!~|\bqr\b' | rg --no-config -v -e '\bsplit\s*\(?\s*(?:/|m\W)|\b(?:grep|map)\s*\(?\s*\{[^}]*[\s{(!&|](?:/[^/\s]|m\{|s/)|(?:^|[;,])\s*s/|\b(?:while|if|unless|until)\s*\(\s*(?:/[^/\s]|m\{)' | rg --no-config -v -e '\bpos\s*\(|\$[-+]\[|\$#[-+]' | wc -l
-# Rows: 390
+# Rows: 391
 site	scan	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/dispatch.pl:28	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/,/		my @tags = grep { $_ ne '' } split /,/, ($opt->{tags} // '');
 plugin/helper/cmd/hook.pl:404	S1	own_data_dir	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @seg = split m{/+}, $p;
-plugin/helper/cmd/hook.pl:1349	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
-plugin/helper/cmd/hook.pl:1357	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
-plugin/helper/cmd/hook.pl:1442	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
-plugin/helper/cmd/hook.pl:1467	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:1350	S1	_guard_rules	1	split	-	-	-	-	-	-	-	linear	-	/;/		for my $pair (split /;/, $s) {
+plugin/helper/cmd/hook.pl:1358	S2	_guard_rules	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my ($cls, $src) = ($1, settings::trim(substr($pair, $+[0])));
+plugin/helper/cmd/hook.pl:1443	S1	_pending_post	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
+plugin/helper/cmd/hook.pl:1468	S1	_calls_since	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $tail) {
 plugin/helper/cmd/log.pl:78	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {
 plugin/helper/cmd/log.pl:100	S1	run	1	match	-	-	\s	-	\w	-	-	linear	-	/"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/		eval { cachestate::note_rows($sid, [ map { scalar eval { jsonc::decode($_) } } grep { /"ev"\s*:\s*"(?:keep_warm_\w+|compacted)"/ } @rows ]) }
 plugin/helper/cmd/log.pl:133	S1	_jobs	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $raw) {
@@ -40,18 +40,19 @@ plugin/helper/cmd/status.pl:1184	S1	kept_lines	1	match	-	-	-	-	-	-	-	linear	-	/\
 plugin/helper/lib/assemble.pm:46	S1	grammar	1	split	-	-	-	-	-	-	-	linear	-	/\r\n|\n|\r/		for my $line (split /\r\n|\n|\r/, $text) {
 plugin/helper/lib/cachestate.pm:381	S1	last_main	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $tail;
 plugin/helper/lib/checkpoint.pm:93	S1	run	1	split	-	-	-	-	-	-	-	linear	-	/\n/		$block = measure::cap(["Measured facts (" . util::iso(util::now()) . "):", split(/\n/, $facts)], 3000);
-plugin/helper/lib/copies.pm:192	S1	attribute	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $head) {
-plugin/helper/lib/copies.pm:197	S1	attribute	1	match	-	-	-	-	-	-	-	linear	-	/\Acompaction_seq: /		push @lines, "compaction_seq: $seq" unless grep { /\Acompaction_seq: / } @lines;
-plugin/helper/lib/copies.pm:332	S1	_section	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $t, -1;
-plugin/helper/lib/copies.pm:357	S2	_step_mark	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($sep, $mark, $at) = ($1, lc $2, $-[0]);
-plugin/helper/lib/copies.pm:370	S1	_depth_at	1	split	-	-	-	-	-	-	-	linear	-	//		for my $c (split //, substr($text, 0, $at)) {
-plugin/helper/lib/copies.pm:392	S2	_items	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($n, $at) = ($1, $-[0]);
-plugin/helper/lib/copies.pm:402	S1	_items	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\d+\.\s/		return grep { /\A\d+\.\s/ } @out;
-plugin/helper/lib/detect.pm:57	S1	normalize	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $text, -1;
-plugin/helper/lib/detect.pm:206	S1	unclosed	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		return (grep { /\S/ } @$b[$j .. $#$b]) ? 1 : 0;
-plugin/helper/lib/detect.pm:232	S3	-	1	string	-	-	-	-	\b	-	-	linear	-	'(?:^|· )Acuity: (stable|watch|unstable)\b'		our $ACUITY_RE = '(?:^|· )Acuity: (stable|watch|unstable)\b';
-plugin/helper/lib/detect.pm:315	S1	shape_class	1	match	-	-	\s	-	-	-	-	linear	-	/^\s*1\.\s+Primary Request/		return 'numbered' if grep { /^\s*1\.\s+Primary Request/ } @$b;
-plugin/helper/lib/detect.pm:316	S1	shape_class	1	match	-	-	-	-	-	-	-	linear	-	/^#{1,3} /		return 'headings' if grep { /^#{1,3} / } @$b;
+plugin/helper/lib/copies.pm:214	S1	attribute	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $head) {
+plugin/helper/lib/copies.pm:219	S1	attribute	1	match	-	-	-	-	-	-	-	linear	-	/\Acompaction_seq: /		push @lines, "compaction_seq: $seq" unless grep { /\Acompaction_seq: / } @lines;
+plugin/helper/lib/copies.pm:354	S1	_section	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @lines = split /\n/, $t, -1;
+plugin/helper/lib/copies.pm:379	S2	_step_mark	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($sep, $mark, $at) = ($1, lc $2, $-[0]);
+plugin/helper/lib/copies.pm:392	S1	_depth_at	1	split	-	-	-	-	-	-	-	linear	-	//		for my $c (split //, substr($text, 0, $at)) {
+plugin/helper/lib/copies.pm:414	S2	_items	0	pos	-	-	-	$-[..]	-	-	-	-	-	-		my ($n, $at) = ($1, $-[0]);
+plugin/helper/lib/copies.pm:424	S1	_items	1	match	-	-	\s	-	\d	-	-	linear	-	/\A\d+\.\s/		return grep { /\A\d+\.\s/ } @out;
+plugin/helper/lib/detect.pm:86	S1	normalize	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = split /\n/, $text, -1;
+plugin/helper/lib/detect.pm:262	S1	_quoted_in_fence	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my @after = grep { /\S/ } @$b[$at + 1 .. $#$b];
+plugin/helper/lib/detect.pm:307	S1	_sections_complete	1	match	-	-	\S	-	-	-	-	linear	-	/\S/		my ($first) = grep { /\S/ } @$b[$j .. $#$b];
+plugin/helper/lib/detect.pm:334	S3	-	1	string	-	-	-	-	\b	-	-	linear	-	'(?:^|· )Acuity: (stable|watch|unstable)\b'		our $ACUITY_RE = '(?:^|· )Acuity: (stable|watch|unstable)\b';
+plugin/helper/lib/detect.pm:417	S1	shape_class	1	match	-	-	\s	-	-	-	-	linear	-	/^\s*1\.\s+Primary Request/		return 'numbered' if grep { /^\s*1\.\s+Primary Request/ } @$b;
+plugin/helper/lib/detect.pm:418	S1	shape_class	1	match	-	-	-	-	-	-	-	linear	-	/^#{1,3} /		return 'headings' if grep { /^#{1,3} / } @$b;
 plugin/helper/lib/evidence.pm:25	S1	_index_lookup	1	split	-	-	-	-	-	-	-	linear	-	/\t/		my @f = split /\t/, $l;
 plugin/helper/lib/evidence.pm:41	S1	_excerpt	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @l = map { util::text($_) } split /\n/, $raw, -1;
 plugin/helper/lib/evidence.pm:115	S1	copy	1	split	-	-	-	-	-	-	-	linear	-	/\n/		my @h = map { util::text($_) } (split /\n/, $head)[0 .. 39];
@@ -173,10 +174,10 @@ plugin/helper/lib/rulingshealth.pm:743	S1	_dialog_text	1	match	-	-	\S	-	-	-	-	li
 plugin/helper/lib/rulingshealth.pm:896	S1	_span	1	match	-	-	-	-	-	-	-	linear	-	/\x{2032}\z/		my @p = grep { !/\x{2032}\z/ } @ids;
 plugin/helper/lib/rulingshealth.pm:897	S1	_span	1	match	-	-	-	-	-	-	-	linear	-	/\x{2032}\z/		return join ', ', grep { length } (@p ? rulingspages::id_span(@p) : ()), map { rulings::id_label($_) } grep { /\x{2032}\z/ } @ids;
 plugin/helper/lib/rulingshealth.pm:1097	S1	again	1	match	-	-	-	-	-	-	-	linear	-	/\A\./		my @ids = sort grep { !/\A\./ } readdir $dh;
-plugin/helper/lib/rulingspages.pm:318	S1	_same_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:said|typed again) /		my $n = sub { return join "\n", sort grep { !/\A(?:said|typed again) / } rulings::oc_notes($_[0]) };
-plugin/helper/lib/rulingspages.pm:442	S1	id_span	1	match	-	-	-	-	-	-	-	linear	-	/\AU-([0-9]+)\z/		for (@ids) { if (/\AU-([0-9]+)\z/) { push @plain, $1 } else { push @rest, $_ } }
-plugin/helper/lib/rulingspages.pm:1146	S1	deadline	1	match	-	-	-	-	-	-	-	linear	\Q$$	/\.tmp-\Q$$\E-[0-9a-f]{4}\z/		if (defined $d && opendir(my $dh, $d)) { unlink map { "$d/$_" } grep { /\.tmp-\Q$$\E-[0-9a-f]{4}\z/ } readdir $dh; closedir $dh }
-plugin/helper/lib/rulingspages.pm:1679	S2	_top_ref	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($$r) = $at;
+plugin/helper/lib/rulingspages.pm:320	S1	_same_facts	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:said|typed again) /		my $n = sub { return join "\n", sort grep { !/\A(?:said|typed again) / } rulings::oc_notes($_[0]) };
+plugin/helper/lib/rulingspages.pm:444	S1	id_span	1	match	-	-	-	-	-	-	-	linear	-	/\AU-([0-9]+)\z/		for (@ids) { if (/\AU-([0-9]+)\z/) { push @plain, $1 } else { push @rest, $_ } }
+plugin/helper/lib/rulingspages.pm:1148	S1	deadline	1	match	-	-	-	-	-	-	-	linear	\Q$$	/\.tmp-\Q$$\E-[0-9a-f]{4}\z/		if (defined $d && opendir(my $dh, $d)) { unlink map { "$d/$_" } grep { /\.tmp-\Q$$\E-[0-9a-f]{4}\z/ } readdir $dh; closedir $dh }
+plugin/helper/lib/rulingspages.pm:1681	S2	_top_ref	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($$r) = $at;
 plugin/helper/lib/secrets.pm:12	S1	_entropy	1	split	-	-	-	-	-	-	-	linear	-	//		$c{$_}++ for split //, $s;
 plugin/helper/lib/secrets.pm:35	S2	_matches	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		my ($s, $e) = ($-[0], $+[0]);
 plugin/helper/lib/secrets.pm:36	S2	_matches	0	pos	-	-	-	pos()	-	-	-	-	-	-		last if $e == $s && !defined pos($text);
@@ -352,10 +353,10 @@ plugin/helper/lib/userre.pm:208	S1	_records	2	match ; split	- ; -	- ; -	- ; -	- 
 plugin/helper/lib/userre.pm:243	S1	_detach	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		@fd = grep { /\A[0-9]+\z/ } readdir $dh;
 plugin/helper/lib/userre.pm:317	S1	_child	1	split	-	-	-	-	-	-	-	linear	-	/ /		my @v = split / /, substr($buf, 0, $nl);
 plugin/helper/lib/userre.pm:462	S2	capture	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		return (1, $-[0], $+[0], (@- > 1 && defined $-[1] ? ($-[1], $+[1]) : (undef, undef)));
-plugin/helper/lib/util.pm:255	S1	_drive_posix	1	split	-	-	-	-	-	-	-	linear	-	m{[/\\]+}		my @part = split m{[/\\]+}, $b, -1;
-plugin/helper/lib/util.pm:298	S1	win_form	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @part = split m{/+}, $b, -1;
-plugin/helper/lib/util.pm:338	S1	clean_path	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		for my $part (split m{/+}, $p) {
-plugin/helper/lib/util.pm:605	S1	which	1	split	-	-	-	-	-	-	-	linear	-	/:/		for my $d (split /:/, ($ENV{PATH} // '')) {
+plugin/helper/lib/util.pm:263	S1	_drive_posix	1	split	-	-	-	-	-	-	-	linear	-	m{[/\\]+}		my @part = split m{[/\\]+}, $b, -1;
+plugin/helper/lib/util.pm:306	S1	win_form	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @part = split m{/+}, $b, -1;
+plugin/helper/lib/util.pm:346	S1	clean_path	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		for my $part (split m{/+}, $p) {
+plugin/helper/lib/util.pm:613	S1	which	1	split	-	-	-	-	-	-	-	linear	-	/:/		for my $d (split /:/, ($ENV{PATH} // '')) {
 plugin/helper/lib/watch/cache.pm:110	S1	_read_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $data) {
 plugin/helper/lib/watch/export.pm:323	S1	_git_remotes	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text) {
 plugin/helper/lib/watch/export.pm:324	S1	_git_remotes	1	split	-	-	\s	-	-	-	-	linear	-	/\s+/		my (undef, $url) = split /\s+/, $l;

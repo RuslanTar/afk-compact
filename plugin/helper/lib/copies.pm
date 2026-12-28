@@ -5,7 +5,7 @@ package copies;
 #   unknown -> <bucket>/compact/unattributed/<stamp>_<sid8>_<id6>.md
 # <id6> = nonce6, or h + 5 hex of the normalized body's sha256. One copy per id6:
 # an existing file is verified by sha (EXISTS sha-match / sha-differs, or sha-differs-trailer
-# when the text differs only by Claude Code's own trailer after the sentinel), never
+# when the text is the copy plus lines after the copy's end), never
 # replaced; a true h-id collision with other content gets -2. seq under seq.lock.
 # Mode 0400; frontmatter from the dispatch record and the boundary row only.
 # 0.1.5 (stable ledger): a main copy of a shaped summary (an ok verdict) also holds the
@@ -71,45 +71,50 @@ sub own_stash {
     return (defined $real && defined $dir && util::dirname($real) eq $dir) ? 1 : 0;
 }
 
-# drop_stash(path, result) -> 1 when removed. F2-7: once a copy holds
+# drop_stash(path, result [, save]) -> 1 when removed. F2-7: once a copy holds
 # the summary (saved, unattributed, late, or EXISTS sha-match), the plugin's own transient
 # raw stash goes, so a HARD secret redacted in the copy does not stay beside it. Only our
 # stash files; an unsaved stash (refused, mismatch, deferred) stays for reconcile. The
-# content-free .post.json meta stays.
+# content-free .post.json meta stays. Text after `</summary>` is in no copy: a stash that has some is
+# kept redacted first (_keep, why after-close), and stays when that fails.
 sub drop_stash {
-    my ($path, $result) = @_;
+    my ($path, $result, $save) = @_;
     return 0 unless defined $result && $result =~ /\A(?:saved|unattributed|late|exists)\z/;
     return 0 unless own_stash($path);
+    my $text = util::read_file($path);
+    return _keep($path, $text, 'after-close', $save) ? 1 : 0 if defined $text && _left_out($text);
     return unlink($path) ? 1 : 0;
 }
 
+# Does the text hold more after `</summary>` than the copy's body takes? Claude Code writes nothing
+# there in the text a PostCompact hook gets, so it is the model's.
+sub _left_out { return (detect::normalize($_[0]))[3] }
+
 # trailer_only(scan => scan, verdict => v, sha => the copy's body sha) -> 1 when the text's
-# verdict is ok-trailer and its body cut after the sentinel line has that sha: the text
-# differs from the copy only by an engine trailer after the sentinel (AT-M3-17), so the copy
-# is complete. Claude Code's trailer lines change between versions, so this is checked on
-# the text itself, not against the copy_trailers list.
+# verdict is ok-trailer and its body, cut at its closing line or at a later line, has that sha: the
+# text is the copy, which may hold text of the model's own after the closing line, plus lines after the
+# copy's end, so the copy is complete (AT-M3-17). Claude Code's trailer lines change between
+# versions, so this is checked on the text itself, not against the copy_trailers list.
 sub trailer_only {
     my (%a) = @_;
     my ($s, $csha) = @a{qw(scan sha)};
     return 0 unless ($a{verdict} // '') eq 'ok-trailer' && defined $csha && ref $s eq 'HASH' && defined $s->{sentinel_from_end};
     my @b = @{ $s->{lines} || [] };
-    my ($k, $at) = (0, undef);
-    for (my $j = $#b; $j >= 0; $j--) {
+    my $k = 0;
+    for (my $j = $#b; $j >= 0 && $k < $s->{sentinel_from_end}; $j--) {
         next if $b[$j] =~ /^\s*$/;
-        if (++$k == $s->{sentinel_from_end}) { $at = $j; last }
+        $k++;
+        return 1 if sha::hex256(join("\n", @b[0 .. $j]) . "\n") eq $csha;
     }
-    return (defined $at && sha::hex256(join("\n", @b[0 .. $at]) . "\n") eq $csha) ? 1 : 0;
+    return 0;
 }
 
 # settle_mismatch(path => stash, save => copies::save result (EXISTS sha-differs), scan => scan)
 # -> 'dropped' | 'kept' | undef (not our stash, or no mismatch):
-#   redundant: the stash verdict is ok-trailer and its body cut after the sentinel line has the
-#     copy's body sha (an engine trailer only in this text, AT-M3-17) -> the stash goes,
+#   redundant: the stash is the copy plus lines after the copy's end (trailer_only, AT-M3-17), and has
+#     no text after a `</summary>` -> the stash goes,
 #     row stash_dropped {id6, nonce, why: redundant, copy_rel};
-#   real: the stash is rewritten with the summary-copy redaction (HARD, as a saved copy) to
-#     pending/<id>.<post|mod>.mismatch.md (0600, temp + link, never over an earlier keep), its
-#     sha side file beside it, then the raw stash goes; row stash_kept {id6, nonce, why: mismatch,
-#     redacted_n}. Kept files are never deleted by the plugin.
+#   else the stash is kept redacted (_keep), why mismatch, or after-close when only that text differs.
 sub settle_mismatch {
     my (%a) = @_;
     my ($path, $save) = @a{qw(path save)};
@@ -117,17 +122,34 @@ sub settle_mismatch {
     return undef unless own_stash($path);
     my $text = util::read_file($path) // return undef;
     my $s = $a{scan} || detect::scan($text);
-    my $raw_sha = sha::hex256($s->{normalized});
     my ($csha) = defined $save->{path} ? copy_sha($save->{path}) : (undef);
-    my $base = util::basename($path);
-    my ($stem, $kind) = $base =~ /\A(.+)\.(post|mod)\.md\z/ or return undef;
-    my $id6 = $save->{id6} // ($kind eq 'mod' ? substr($stem, 0, 6) : $stem);
-    my $nonce = $save->{nonce} // ($kind eq 'mod' ? $stem : undef);
-    if (trailer_only(scan => $s, verdict => $save->{verdict}, sha => $csha)) {
+    my $only = trailer_only(scan => $s, verdict => $save->{verdict}, sha => $csha);
+    if ($only && !_left_out($text)) {
+        my ($id6, $nonce) = _stash_ids($path, $save) or return undef;
         return undef unless unlink $path;
         rc::emit('stash_dropped', [id6 => $id6, nonce => $nonce, why => 'redundant', copy_rel => $save->{rel}]);
         return 'dropped';
     }
+    return _keep($path, $text, ($only ? 'after-close' : 'mismatch'), $save, $s);
+}
+
+# _stash_ids(path, save) -> (id6, nonce, stem, kind): the save's own ids, else those in the file's name
+sub _stash_ids {
+    my ($path, $save) = @_;
+    my ($stem, $kind) = util::basename($path) =~ /\A(.+)\.(post|mod)\.md\z/ or return;
+    return ($save->{id6} // ($kind eq 'mod' ? substr($stem, 0, 6) : $stem), $save->{nonce} // ($kind eq 'mod' ? $stem : undef), $stem, $kind);
+}
+
+# _keep(path, text, why, save [, scan]) -> 'kept' | undef: the stash is rewritten with the
+# summary-copy redaction (HARD, as a saved copy) to pending/<id>.<post|mod>.mismatch.md (0600, temp +
+# link, never over an earlier keep), its sha side file beside it, then the raw stash goes; row
+# stash_kept {id6, nonce, why, redacted_n}. Kept files are never deleted by the plugin.
+sub _keep {
+    my ($path, $text, $why, $save, $s) = @_;
+    $save = {} unless ref $save eq 'HASH';
+    my ($id6, $nonce, $stem, $kind) = _stash_ids($path, $save) or return undef;
+    my $raw_sha = sha::hex256(($s || detect::scan($text))->{normalized});
+    my ($csha) = defined $save->{path} ? copy_sha($save->{path}) : (undef);
     my $chars = $text;
     utf8::decode($chars) unless utf8::is_utf8($chars);
     my ($kept, $rh) = secrets::redact($chars, ['HARD']);
@@ -154,7 +176,7 @@ sub settle_mismatch {
             copy_sha256 => $csha, ts => util::iso_ms(util::now()))) . "\n", 0600);
     };
     unlink $path;
-    rc::emit('stash_kept', [id6 => $id6, nonce => $nonce, why => 'mismatch', redacted_n => $n]);
+    rc::emit('stash_kept', [id6 => $id6, nonce => $nonce, why => $why, redacted_n => $n]);
     return 'kept';
 }
 
@@ -717,7 +739,7 @@ sub save {
     my $slot = $scope eq 'main' ? 'main' : $scope eq 'sub' ? 'subagents' : 'unattributed';
     if ($out->{kind} eq 'exists') {
         my $result = $out->{match} ? 'exists' : 'mismatch';
-        # a difference that is only Claude Code's trailer after the sentinel: the copy is complete,
+        # a difference that is only lines after the copy's own end: the copy is complete,
         # so the reply says so (sha-differs-trailer) and the rows carry `trailer` (no escalation)
         my $trailer = !$out->{match} && trailer_only(scan => $s, verdict => $verdict, sha => $out->{sha});
         my @tr = $trailer ? (trailer => jsonc::true()) : ();

@@ -35,6 +35,14 @@ sub stamp_ms {
     return _hires();
 }
 
+# wide_ms(name, ms) -> ms, a real-clock budget; in test mode a longer one the variable <name> holds (digits),
+# never a shorter one: for a case whose subject is the work itself, not its budget, on a loaded host.
+sub wide_ms {
+    my ($name, $ms) = @_;
+    my $w = test_mode() ? ($ENV{$name} // '') : '';
+    return ($w =~ /\A[0-9]{1,6}\z/ && $w > $ms) ? 0 + $w : $ms;
+}
+
 # Wall clock as epoch seconds (fractional when Time::HiRes loads).
 # STORE_TEST_NOW fixes it in test mode.
 sub now {

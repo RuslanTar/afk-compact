@@ -1,0 +1,21 @@
+file	verdict	marker_line	sentinel_from_end	nonce	scope	normalized_sha256	dispatch	sentinel_place
+01-installed-device-note.txt	ok-trailer	1	3	1a2b3c4d	main	bd003ba91eacab959fc25fc7ff7627ea6998208027c709199a7ee1d4a53bb80c		inside
+02-installed-tools-line.txt	ok-trailer	1	5	1a2b3c4d	main	cbe24dee4d65fd291ba742ac68c47e477c22740a785f79e7cf685b09bacc4c65		inside
+03-installed-note-before-first-line.txt	ok-trailer	1	5	1a2b3c4d	main	cbe24dee4d65fd291ba742ac68c47e477c22740a785f79e7cf685b09bacc4c65		inside
+04-installed-note-after-first-line.txt	ok-trailer	1	5	1a2b3c4d	main	cbe24dee4d65fd291ba742ac68c47e477c22740a785f79e7cf685b09bacc4c65		inside
+05-postcompact.txt	ok	1	1	1a2b3c4d	main	f345ccd3771ef1a47c3d8d82cd69f1187dd6c7cb2d5eea2a7545b8c398a7fed6		inside
+06-model-text-after-closing-line.txt	ok-trailer	1	6	1a2b3c4d	main	123f9fc873a7777ff7f5cef0b835f4e17e082b32a80603c2edab588d3e9d2be0		inside
+07-quoted-closing-line-and-own.txt	ok-trailer	1	5	1a2b3c4d	main	25fc9cefb21c4565f2ed6bd2e3037e30002ca142f2d321c3dfcea9a8fc614c46		inside
+08-quoted-closing-line-then-cut.txt	truncated	1	-	1a2b3c4d	main	63a90ccdd6ca4e930af4e0517ef5e98f0c68dea538f566ceab0585171fdf6903		-
+09-quoted-closing-line-last-heading-cut.txt	truncated	1	-	1a2b3c4d	main	242ab8cc11fe036cbc3c178ff4ddd9a7054930419acf74a96921944746b5ce27		-
+10-quoted-in-code-fence-then-cut.txt	truncated	1	-	1a2b3c4d	main	2e7d2750c924dc9bc19dc93add577107e9f31e3014cb2dea5a9aa5a79f426b26		-
+11-cut-inside-then-notes.txt	truncated	1	-	1a2b3c4d	main	55bc00d6b7fb43eacd8e8e1e0b6259590b23d0e940ea8ead31f4014559d3e878		-
+12-cut-at-last-heading-then-notes.txt	truncated	1	-	1a2b3c4d	main	b22bbfec5dad7cb3ac72022bfc47d2b469a44e5edb2ade972ee5d92d44487ea8		-
+13-closing-line-other-nonce-then-notes.txt	truncated	1	-	1a2b3c4d	main	488cde6bf3dcea59eb7335f815c7cd4da2d8bcdc6e50e48e8d8a0b5e4e6ff647		-
+14-own-tag-line-first.txt	ok	3	1	1a2b3c4d	main	6c6dc71427a0d2a2b13047ea74f6c56a89107ba3c0f569131979badcbbac9483		inside
+15-installed-own-tag-line-first.txt	ok-trailer	3	5	1a2b3c4d	main	974091c20983a8268c19f8f55f14133e808050f05405ae5b7fcb521e6f57d44b		inside
+16-installed-own-closing-line-in-code-fence.txt	ok-trailer	1	6	1a2b3c4d	main	365e9965298636c1bba4b19a2922512067a64bcb11b8d1fc8b4ed3c3d46e3b83		inside
+17-sub-own-closing-line-in-code-fence.txt	ok-trailer	1	2	5e6f7081	sub	03b7fb1a32d63de60123faec97f6944631995c556d79f2c7b8b8130c99c33194		inside
+18-whole-summary-in-code-fence.txt	ok-trailer	1	2	1a2b3c4d	main	37e81c7cb0da23c3f8c26663f15e91bf72472a87ca2e221a57faee8686eb15aa		inside
+19-quoted-in-code-fence-then-cut-at-the-fence.txt	truncated	1	-	1a2b3c4d	main	d6ff7002d4ef95d6192d86ae9a9d9705bb61885f7fdf12c14a55c6bb12b1bdad		-
+20-quoted-form-in-code-fence-then-cut.txt	truncated	1	-	1a2b3c4d	main	ab62d91d0a4a552da17c15d7033324883658e04789dff58788e0ad5d26de77c4		-
