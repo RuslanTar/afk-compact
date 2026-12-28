@@ -196,7 +196,11 @@ export async function scriptReader(d: Pick<Deps, 'state' | 'surfaces' | 'entrypo
 export const DRIVER_LINE = /^Active driver: /m
 /** The helper's GSD and driver lines (lib/gsd.pm) in a re-measure. */
 const GSD_LINES = /^(?:GSD \(this session\)|GSD re-entry \(new session only\)|Active driver|Paused driver|Was driving): .*$/gm
-const GSD_TIMEOUT = /^GSD: not measured \(timeout\)$/m
+const GSD_TIMEOUT = /^(?:GSD: not measured \(timeout\)|Not measured \(out of time\): whether a loop skill is running\.)$/m
+/** A facts line for what a measure did not get to (measure.pm $NOT_MEASURED). */
+const NOT_MEASURED = /^Not measured/m
+/** The facts of a native block whose measure failed: said, since no line would read as nothing to report. */
+export const NO_FACTS = 'Not measured (the check failed): a merge or rebase in progress, background tasks still running, a running loop skill, earlier summaries.'
 
 /**
  * Review of the third build: a delivery-time re-measure whose GSD step ran out of time keeps the
@@ -327,7 +331,7 @@ export async function buildBlockWith(
   if (a.native === true) {
     const facts = fresh === null ? undefined : fresh ?? (await measureFacts(d, sid, a.nonce))
     const measuredAt = at ?? (await d.now())
-    const shown = endedRows(facts ?? '', episodeOf(d.state, sid, a.nonce)?.ended ?? notified ?? new Set())
+    const shown = endedRows(facts ?? NO_FACTS, episodeOf(d.state, sid, a.nonce)?.ended ?? notified ?? new Set())
     return { block: factsBlock(d.name, await stamp(d, measuredAt, false), shown, a, d.state.halt.reason), remeasure: facts, measuredAt }
   }
   // The saved copy goes with the re-measure, so the summary's approvals are checked.
@@ -473,12 +477,13 @@ export const FACT_MIDTURN = 'This compaction came in the middle of a turn; the l
 /**
  * The block after a compaction that kept Claude Code's own form: what was measured, and what only this
  * load knows (paused automation, an open question, a published handoff), with no rule; '' when there is
- * nothing to say, and then no block is sent. Within FACTS_MAX: rows of running tasks go first, then
- * where the earlier summaries and the handoff are, then a git operation. `facts`: the helper's
- * lines (measure.pm `facts`); resumeblock.pm `facts` builds the same block for the classic hook.
+ * nothing to say, and then no block is sent (what was not measured is something to say). Within
+ * FACTS_MAX: rows of running tasks go first, then where the earlier summaries and the handoff are, then
+ * a git operation. `facts`: the helper's lines (measure.pm `facts`); resumeblock.pm `facts` builds the
+ * same block for the classic hook.
  */
 export function factsBlock(name: string, at: string, facts: string, a: Pick<BlockArgs, 'midturn' | 'halt' | 'question' | 'handoff'>, halt: string | null): string {
-  const measured = facts.split('\n').filter(l => l !== '' && !l.startsWith('GSD: '))
+  const measured = facts.split('\n').filter(l => l !== '')
   const earlier = measured.filter(l => l.startsWith('Earlier summaries'))
   const why = halt === null ? undefined : HALT_REASON_TEXT[halt as HaltReason]
   const h = a.handoff
@@ -985,7 +990,8 @@ export function againLost(s: LoadState, a: AgainSent): void {
  * `@measured_at@` stamp shows the age either way. `force` re-measures at any age (the full
  * block again on return). When `args` differ from what the block was built with (halt
  * came or went; the `[idle-again]` note), it is built again in any case, with the
- * stored measure and its own stamp when no fresh one is taken or the fresh one fails.
+ * stored measure and its own stamp when no fresh one is taken or the fresh one fails. A facts block
+ * that lacks a measurement is measured again at any age too.
  */
 async function freshBlock(
   d: Deps, pend: PendingResume, given: BlockArgs, force = false,
@@ -1006,7 +1012,8 @@ async function freshBlock(
   const stored = async () => changed
     ? { ...(await buildBlockWith(d, pend.sid, args, pend.remeasure ?? null, at, notified)), remeasured: false }
     : { block: pend.block, remeasure: pend.remeasure, measuredAt: at, remeasured: false, ...(pend.lane !== undefined ? { lane: pend.lane } : {}) }
-  if (!force && t0 - pend.builtAt <= REMEASURE_AFTER_MS) return stored()
+  const lacks = args.native === true && (pend.remeasure === undefined || NOT_MEASURED.test(pend.remeasure))
+  if (!force && !lacks && t0 - pend.builtAt <= REMEASURE_AFTER_MS) return stored()
   const fresh = args.native === true ? await measureFacts(d, pend.sid, pend.nonce, REMEASURE_MS, REMEASURE_HELPER_MS)
     : await measure(d, pend.sid, pend.nonce, REMEASURE_MS, args.savedCopy ?? undefined, REMEASURE_HELPER_MS)
   if (fresh === undefined) {

@@ -231,8 +231,10 @@ sub cut_cmd {
 # facts(sid, cwd, nonce, %o{transcript => path, budget_ms => N}) -> the measured lines of the block
 # after a compaction that kept Claude Code's own form (`measure --compact --facts`), '' when none
 # applies: a git operation in progress, the running background tasks, a live driver skill (its line
-# with the command that starts it again; `GSD: not measured (timeout)` when the scan ran out of time)
-# and where the summaries before this one are. All rows: the block cuts them to its size.
+# with the command that starts it again) and where the summaries before this one are. What ran out of
+# time says so ($NOT_MEASURED): no line would read as nothing to report. All rows: the block cuts them
+# to its size.
+our $NOT_MEASURED = 'Not measured (out of time): ';
 sub facts {
     my ($sid, $cwd, $nonce, %o) = @_;
     my $t0 = util::clock_ms();
@@ -242,13 +244,15 @@ sub facts {
     my @l;
     my $g = $left->(2000) >= 200 ? git::measure($cwd, $left->(2000)) : { status => 'timeout' };
     push @l, sprintf('Git: %s in progress on %s.', $g->{op}, $g->{branch} // 'a detached HEAD') if ($g->{status} // '') eq 'ok' && $g->{op};
+    push @l, $NOT_MEASURED . 'whether a merge or rebase is in progress.' if ($g->{status} // '') eq 'timeout';
     my $slot = defined $sid_dir ? sidecar::newest($sid_dir) : undef;
     my @run = grep { ($_->{status} // '') =~ /\A(?:running|pending)\z/i } @{ $slot ? $slot->{tasks} || [] : [] };
     if (@run) {
         push @l, 'Running when the last turn ended (' . util::stamp(util::parse_iso($slot->{ts} // '') // util::now()) . '):';
         push @l, map { "  $_->{id} · $_->{type} · $_->{status}" . (defined $_->{output_path} ? " · output $_->{output_path}" : '') } @run;
     }
-    push @l, grep { /^(?:Active driver|GSD: not measured)/ } gsd_lines(gsd_session($sid, $cwd, $g->{toplevel}, $o{transcript}, $left->($gsd::SCAN_MS)));
+    my $loop = gsd_session($sid, $cwd, $g->{toplevel}, $o{transcript}, $left->($gsd::SCAN_MS));
+    push @l, ($loop->{status} // '') eq 'timeout' ? $NOT_MEASURED . 'whether a loop skill is running.' : grep { /^Active driver/ } gsd_lines($loop);
     my @old = grep { !defined $nonce || ($_->{fm}{nonce} // '') ne $nonce } @{ copies::session_copies($sid, 'main') };
     if (@old) {
         my $dir = util::dirname($old[-1]{path});

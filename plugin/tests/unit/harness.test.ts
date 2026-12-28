@@ -128,6 +128,8 @@ export class World {
   postStash: string | undefined
   /** What `measure --compact --facts` prints. */
   facts = ''
+  /** `measure --compact --facts` ends with an error. */
+  factsFail = false
   helperDown = false
   /** The effective watch folder `ident` reports (null: the helper refused every log folder). */
   identWatch: string | null = WATCH
@@ -649,6 +651,7 @@ export class World {
         return ok('CLAIMED\n')
       }
       case 'measure':
+        if (args.includes('--facts') && this.factsFail) return { exitCode: 1, stdout: '' }
         return ok(args.includes('--facts') ? (this.facts === '' ? '' : this.facts + '\n') : this.measureBlock + '\n')
       // The local shadow trial without its config (BT-05 records the real helper's answers).
       case 'trial-measure':

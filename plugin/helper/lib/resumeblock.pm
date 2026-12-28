@@ -137,7 +137,7 @@ our $FACT_ROWS = 5;
 our $FACT_MIDTURN = 'This compaction came in the middle of a turn; the last action before it may or may not have finished.';
 sub facts {
     my ($sid, $cwd, $nonce, %o) = @_;
-    my @l = grep { !/^GSD: / } split /\n/, measure::facts($sid, $cwd, $nonce, transcript => $o{transcript}, budget_ms => $o{budget_ms});
+    my @l = split /\n/, measure::facts($sid, $cwd, $nonce, transcript => $o{transcript}, budget_ms => $o{budget_ms});
     unshift @l, $FACT_MIDTURN if $o{midturn};
     return '' unless @l;
     my $n = 0;

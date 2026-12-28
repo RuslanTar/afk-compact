@@ -7,12 +7,15 @@ import { nativeForm, parseOptions } from '../../hooks/lib/config'
 import { HANDOFF_WORDS } from '../../hooks/lib/nudge'
 import { continueLine } from '../../hooks/lib/cont'
 import { detectSummary, isHealthy, isOk, markerText } from '../../hooks/lib/detect'
-import { FACTS_MAX, FACT_MIDTURN, factsBlock } from '../../hooks/lib/resume'
+import { FACTS_MAX, FACT_MIDTURN, NO_FACTS, factsBlock } from '../../hooks/lib/resume'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { AGENT, NATIVE_BODY, SID_A, WATCH, World, raiseCompact } from './harness.test'
 
 const NATIVE = { options: { summary_form: 'native' } }
 const RUNNING = 'Running when the last turn ended (2026-10-21 14:03 +0300):\n  bash_7 · shell · running · output /tmp/t/bash_7.output'
+
+const LOOP_TIMEOUT = 'Not measured (out of time): whether a loop skill is running.'
+const LOOP = 'Active driver: /loop (2026-10-21 14:00 +0300) · re-enter: /loop 5m check'
 
 type Ctx = { prompt: { context: (e: { blocks: never[] }) => Promise<{ blocks: readonly { name: string; text: string }[] }> } }
 const blockOf = async ($: Ctx, w: World): Promise<string | undefined> => (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)?.text
@@ -161,6 +164,41 @@ test('NF-U09: nothing to say: no block, the nonce claimed on channel none and se
   expect(w.rowsOf('resume_undelivered')).toEqual([])
 })
 
+test('NF-U21: a measurement that failed or ran out of time is not nothing to say: the block names what is missing, never channel none, and it is measured again when it goes out', NATIVE, async ($, on) => {
+  const w = world(on)
+  w.facts = LOOP
+  w.factsFail = true
+  await w.start($)
+  await raiseCompact($, { trigger: 'manual' })
+  const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
+  expect(w.claims.get(nonce)).toBeUndefined()
+  expect(w.rowsOf('mod_outcome')).toEqual([])
+  // it still fails: said
+  await w.userTurn($)
+  expect(await blockOf($, w)).toContain('\n' + NO_FACTS + '\n')
+  await w.turnEnd($)
+  // it works again by the time the block goes out: the loop with its command
+  await raiseCompact($, { trigger: 'manual' })
+  w.factsFail = false
+  await w.userTurn($)
+  const b = (await blockOf($, w)) ?? ''
+  expect(b).toContain('\n' + LOOP + '\n')
+  expect(b).not.toContain('Not measured')
+  await w.turnEnd($)
+  // the loop scan ran out of time at the build: said, and measured again; clean then: no block
+  w.facts = LOOP_TIMEOUT
+  await raiseCompact($, { trigger: 'manual' })
+  expect(w.claims.get(w.flag(w.callsOf('dispatch')[2], '--nonce') ?? '')).toBeUndefined()
+  await w.userTurn($)
+  expect(await blockOf($, w)).toContain('\n' + LOOP_TIMEOUT + '\n')
+  await w.turnEnd($)
+  await raiseCompact($, { trigger: 'manual' })
+  w.facts = ''
+  await w.userTurn($)
+  expect(await blockOf($, w)).toBeUndefined()
+  expect(w.rowsOf('resume_undelivered')).toEqual([])
+})
+
 test('NF-U10: a mid-turn compaction with a job running: the facts, in the same turn, and no rule of the handoff form', NATIVE, async ($, on) => {
   const w = world(on)
   w.facts = RUNNING
@@ -224,18 +262,16 @@ test('NF-U13: the asset still holds the words the native nudge leaves out; the h
 test('NF-U14: factsBlock: at most 1,200 characters whatever there is; rows go first, then the earlier summaries and the handoff; the mid-turn, paused, driver and question lines stay', () => {
   const at = '2026-10-21 14:05 +0300'
   const row = (i: number) => `  bash_${i} · shell · running · output /tmp/${'x'.repeat(60)}/bash_${i}.output`
-  const facts = ['Git: merge in progress on main.', RUNNING.split('\n')[0], ...Array.from({ length: 9 }, (_, i) => row(i + 1)), 'GSD: not measured (timeout)',
-    'Active driver: /loop (2026-10-21 14:00 +0300) · re-enter: /loop 5m check', 'Earlier summaries of this conversation (read-only, 2 files from before this one): ~/h/compact/*_5e55a001_c*.md'].join('\n')
+  const facts = ['Git: merge in progress on main.', RUNNING.split('\n')[0], ...Array.from({ length: 9 }, (_, i) => row(i + 1)), 'Active driver: /loop (2026-10-21 14:00 +0300) · re-enter: /loop 5m check', 'Earlier summaries of this conversation (read-only, 2 files from before this one): ~/h/compact/*_5e55a001_c*.md'].join('\n')
   const all = { midturn: true, halt: true, question: 'q'.repeat(240), handoff: { published: '~/h/' + 'p'.repeat(80) + '.md' } }
   const b = factsBlock('x', at, facts, all, 'cap')
   expect(b.length <= FACTS_MAX).toBe(true)
   for (const x of [FACT_MIDTURN, 'are paused (the hourly auto-continue limit is reached).', 'Active driver: /loop', 'q'.repeat(240), '  bash_1 · ', ' more']) expect(b).toContain(x)
-  expect(b).not.toContain('GSD:')
   const few = factsBlock('x', at, facts, { midturn: false }, null)
   expect((few.match(/^ {2}bash_/gm) ?? []).length).toBe(5)
   expect(few).toContain('  +4 more')
   expect(few).toContain('Earlier summaries')
-  expect(factsBlock('x', at, 'GSD: not measured (timeout)', { midturn: false }, null)).toBe('')
+  expect(factsBlock('x', at, LOOP_TIMEOUT, { midturn: false }, null)).toContain('\n' + LOOP_TIMEOUT + '\n')
   expect(factsBlock('x', at, '', { midturn: false, handoff: { draft: true, finish: null } as never }, null)).toBe('')
   expect(factsBlock('x', at, 'Active driver: /' + 'l'.repeat(2000), all, 'thrash').length <= FACTS_MAX).toBe(true)
 })
