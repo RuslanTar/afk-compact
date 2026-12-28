@@ -14,6 +14,7 @@ import { logPaths } from './helper'
 import { escalate, log, makeRow } from './log'
 import { drawNonce } from './nonce'
 import { byteLength } from './normalize'
+import { CONT_IDLE_CALLS } from './pause'
 
 export const ASK_TOOL = 'AskUserQuestion'
 
@@ -27,6 +28,8 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
   const s = d.state
   // A headless session gets no nudge: no plugin compaction can follow it there.
   if (s.nudgedThisTurn || s.headless) return undefined
+  // Nor a continue's turn before it did any work: it starts no compaction (boundary.ts).
+  if (s.auto.turn !== undefined && s.auto.turn.calls <= CONT_IDLE_CALLS) return undefined
   const eff = await effective(d, sid)
   if (eff.disabled) return undefined
   let tokens: number | undefined

@@ -16,11 +16,13 @@ import type { HandoffState } from './helper'
 import { handoffState, handoffTurnClose, handoffTurnOpen } from './helper'
 import { log } from './log'
 import { drawNonce } from './nonce'
-import { HOUR_MS, clearHalt } from './cont'
+import { clearHalt } from './cont'
+import type { ContAfter } from './gate'
+import { HOUR_MS } from './gate'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
 import type { LimitNote, UsageFields } from './limits'
-import type { ContAfter } from './pause'
+import { saveEvidence } from './pause'
 import { shadowPluginSide, shadowPrepM2, shadowPresent, shadowStartM2 } from './shadow'
 
 /** Why a cycle will not auto-continue (the `handoff-turn open --reason` values of a last cycle). */
@@ -43,9 +45,9 @@ export function kindOf(r: TurnReason): TurnKind {
 
 /** `@halt_reason@`: the plain words for each reason, and that a pause ends by itself (pause.ts). */
 export const HALT_REASON_TEXT: Record<HaltReason, string> = {
-  '2-nonok': 'compaction failed twice in a row; the plugin tries again by itself later',
-  thrash: 'compactions keep repeating without progress; the plugin tries again by itself later',
-  cap: 'the hourly auto-continue limit is reached; the plugin resumes the work by itself within the hour',
+  '2-nonok': 'compaction failed twice in a row; the work resumes by itself later, a few times a day at most',
+  thrash: 'compactions keep repeating without progress; the work resumes by itself later, a few times a day at most',
+  cap: 'the hourly auto-continue limit is reached; the work resumes by itself later, a few times a day at most',
   'continue-off': 'auto-continue is turned off',
 }
 
@@ -118,8 +120,6 @@ export type HandoffTurn = {
   turnId: string | null
   startedAt: number
   interjected: boolean
-  /** A background result (any prompt not a person's) went into the turn, which only notes it. */
-  noted?: true
   /** A native compaction ran during the turn (the race); the plugin compaction is dropped. */
   race: { nonce: string; trigger: string } | null
   /** The hourly-cap stamp is written: a deferred-then-rerun turn counts once. */
@@ -256,9 +256,10 @@ export async function planHandoff(d: Deps, sid: string, reason: HaltReason, eff:
  */
 export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispatchTaken: (n: string) => Promise<boolean>): Promise<boolean> {
   const s = d.state
+  const session = s.auto.session
   // A user prompt came first: its turn started (onTurnStart marks it before its own awaits), or
   // it entered (`prompt.submit` counted it) and its turn is about to start.
-  const userFirst = () => s.handoffTurn !== h || s.mainTurnRunning || s.foreignPrompts > 0
+  const userFirst = () => s.auto.session !== session || s.handoffTurn !== h || s.mainTurnRunning || s.foreignPrompts > 0
   // Checked again after every await.
   const cancelled = () => h.phase !== 'delay' || userFirst()
   const store = storeRuntime(d)
@@ -478,10 +479,15 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
   await log(d, sid, 'handoff_user_interjected', { ht: h.ht })
 }
 
-/** `prompt.submit` of another's prompt delivered into the running handoff turn: a background result it only notes. */
-export function onNoted(d: Deps, turnId: string): void {
-  const h = running(d)
-  if (h && h.turnId === turnId) h.noted = true
+/**
+ * `prompt.submit` of another's prompt delivered into the running handoff turn: a background result
+ * it only notes. It stays recorded until a turn that is no handoff turn ended with it in view
+ * (boundary.ts onTurnComplete), and until then work is left whatever the summary says.
+ */
+export async function onNoted(d: Deps, sid: string, turnId: string): Promise<void> {
+  if (running(d)?.turnId !== turnId) return
+  d.state.auto.noted = true
+  await saveEvidence(d, sid)
 }
 
 /** What the end of the handoff turn leaves to do. */
@@ -567,11 +573,7 @@ export async function endHandoffTurn(d: Deps, sid: string, reason: string, answe
     await clearHalt(d, sid)
     return { kind: 'normal' }
   }
-  if (reason === 'answer' && h.reason === 'idle' && h.noted) {
-    // The result is a step that can start, also when the turn before asked the user something.
-    s.auto.asks = false
-    return { kind: 'done', goOn: h.race !== null ? 'planned' : 'handoff' }
-  }
+  if (reason === 'answer' && h.reason === 'idle' && s.auto.noted) return { kind: 'done', goOn: h.race !== null ? 'planned' : 'handoff' }
   if (reason !== 'answer' || h.race !== null) return { kind: 'done', ...(reason === 'answer' && h.reason === 'precompact' ? { goOn: 'planned' as const } : {}) }
   // The optional turns toast nothing (one `handoff_turn_end` row; `/status` counts them).
   if (halt === undefined) return compact ? { kind: 'compact', ht: h.ht, path: shown, reported, stats, exemptHalt: false } : { kind: 'done' }

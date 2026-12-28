@@ -22,7 +22,7 @@ import { byteLength, sha8 } from './normalize'
 import type { BlockArgs } from './resume'
 import { DRIVER_LINE, buildBlockWith, claimedElsewhere, forkUnknown, rulingsFiled, claimedWhere, logLane, logOutcome, openEpisode, persistPending, prodAllowed, scriptReader, settleRecords, step1Of } from './resume'
 import type { LaneFacts } from './lane'
-import { laneFacts, measuredRunning } from './lane'
+import { laneFacts, laneLeft, measuredRunning } from './lane'
 import { armDigest } from './digest'
 import { shadowPrepM3, startShadow } from './shadow'
 import { restartMoment } from './restart'
@@ -473,6 +473,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
   if (main) await noteCompaction(d, a.sid, a.idle === true)
   let text: string | undefined
   for (const m of a.messages) if (text === undefined && m.role === 'user') text = summaryText(m.text)
+  let summary = text
   let verdict: Verdict = 'unshaped'
   // A summary the mod did not find counts toward the 2-in-a-row rule only by the hooks side's verdict.
   let counted = text !== undefined
@@ -500,6 +501,7 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
       counted = true
       // The `[resumed]` line's Step 1 from that copy too.
       step1 = step1Of(hooks.body)
+      summary = hooks.body
     } else escalate(d, 'copy-failed')
   } else {
     const det = detectSummary(text, d.name, { dispatchNonce: a.nonce, scope: main ? 'main' : 'sub' })
@@ -581,10 +583,11 @@ export async function afterStep(d: Deps, a: AfterArgs): Promise<{ verdict: Verdi
     script: await scriptReader(d),
   }
   const built = await buildBlockWith(d, a.sid, blockArgs)
-  // What the continue after this compaction goes by (pause.ts `nothingLeft`).
-  s.auto.lane = {
-    facts: text !== undefined ? facts ?? laneFacts(text) : undefined, nonok: !isOk(verdict),
-    driver: built.remeasure !== undefined && DRIVER_LINE.test(built.remeasure),
+  // What the continue after this compaction goes by (pause.ts `nothingLeft`), from the hooks side's
+  // copy too when that is the summary this step has.
+  if (s.auto.sid === a.sid) {
+    s.auto.lane = summary === undefined ? { finished: false, free: false }
+      : laneLeft(summary, { nonok: !isOk(verdict), driver: built.remeasure !== undefined && DRIVER_LINE.test(built.remeasure) })
   }
   // The idle episode of this compaction (a compaction that is not idle closes the one before).
   if (a.idle === true && !a.midturn) {

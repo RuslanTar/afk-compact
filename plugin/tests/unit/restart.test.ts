@@ -140,6 +140,12 @@ for (const c of LIVE) {
     await nudgedTurn($, w)
     expect(whys(w, 'refresh_skipped')).toEqual([c.why])
     expect(acts(w)).toEqual([])
+    if (w.draft !== '') {
+      // The continue waits for the prompt box to be empty.
+      expect(w.submits.length).toBe(0)
+      w.draft = ''
+      await w.advance(60000)
+    }
     expect(w.submits.length).toBe(1)
   })
 }
@@ -288,13 +294,17 @@ test('AT-RS-05: after the 5 s grace the plugin sends /exit; our hook sees it fre
   expect(carry(w)).toMatchObject({ state: 'exiting' })
 })
 
-test('AT-RS-05: a draft typed during the grace: cancelled, refresh_skipped draft, the continue once', async ($, on) => {
+test('AT-RS-05: a draft typed during the grace: cancelled, refresh_skipped draft, the continue once the box is empty', async ($, on) => {
   const w = await session($, on)
   await nudgedTurn($, w)
   w.draft = 'wait'
   await w.advance(RESTART_GRACE_MS)
   expect(states(w)).toEqual(['cancelled'])
   expect(whys(w, 'refresh_skipped')).toEqual(['draft'])
+  await w.advance(5 * 60000)
+  expect(w.submits.length).toBe(0)
+  w.draft = ''
+  await w.advance(5 * 60000)
   expect(w.submits.length).toBe(1)
   expect(w.commandRuns.filter(c => c.command === 'exit').length).toBe(0)
 })
@@ -754,6 +764,7 @@ test('AT-RS-03 (G13): a target tried and cancelled is not tried again in the ses
   w.draft = 'x'
   await w.advance(RESTART_GRACE_MS)
   w.draft = ''
+  await w.advance(60000)
   await runContinue($, w)
   await w.advance(11 * 60000)
   await nudgedTurn($, w)

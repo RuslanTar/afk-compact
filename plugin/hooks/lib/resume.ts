@@ -955,6 +955,11 @@ async function freshBlock(
   return { ...built, remeasured: true }
 }
 
+/** A block as an automatic continue carries it now: the delivery rule above, and never an idle block's stop for halt mode, which this continue ends. */
+export async function continueBlock(d: Deps, pend: PendingResume): Promise<string> {
+  return (await freshBlock(d, pend, pend.args.idle === true ? { ...pend.args, halt: false } : pend.args)).block
+}
+
 /**
  * At a main `turn.complete`: a block still pending after a whole turn, which no channel
  * claimed, logs `resume_undelivered` and toasts.

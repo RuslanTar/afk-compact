@@ -14,8 +14,9 @@
 // unblocked, the lane is read again at that turn's end (`laneTurnEnd`); finished or hard-blocked
 // now gets one digest turn too (`submitResultDigest`), or the person's return gets it.
 import type { Deps, IdleLane } from './deps'
-import { submitPending, submitSettled } from './deps'
 import { contStamps } from './cont'
+import type { Auto } from './gate'
+import { claimAuto, sinceNow, submitAuto } from './gate'
 import { claimBy } from './helper'
 import type { LaneResult } from './lane'
 import { DIGEST_END_RE, OFF_LINE_END_RE, digestLine, laneBasis, laneOf, resultDigestLine, runningUnits, showsDigest } from './lane'
@@ -61,7 +62,7 @@ export async function submitDigest(d: Deps, sid: string, nonce: string): Promise
   if (!pend || pend.nonce !== nonce || pend.sid !== sid) return row(d, sid, nonce, 'unknown', 'skipped:taken')
   const lane = pend.lane?.lane ?? 'working'
   if (d.cfg.idle_digest !== 'submit') return row(d, sid, nonce, lane, `skipped:${d.cfg.idle_digest}`)
-  const g = await canSubmit(d, sid)
+  const g = await canSubmit(d, sid, 'd-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
   const c = await claimBy(d, sid, nonce, 'prompt.submit')
   if (c.result === 'failed') await helperMissing(d, sid, 'claim')
@@ -89,8 +90,9 @@ export async function submitDigest(d: Deps, sid: string, nonce: string): Promise
  * session changed, a turn runs or a prompt is entering, halt mode, a headless session,
  * auto-continue off or at its hourly cap), else the continue stamps it counts against.
  */
-async function canSubmit(d: Deps, sid: string): Promise<string | { stamps: number[]; now: number }> {
+async function canSubmit(d: Deps, sid: string, key: string): Promise<string | { stamps: number[]; now: number; auto: Auto }> {
   const s = d.state
+  const auto: Auto = { ...sinceNow(s), sid, key, after: undefined }
   if ((await d.sessionId()) !== sid) return 'skipped:session-changed'
   if (s.mainTurnRunning || s.foreignPrompts > 0 || s.busy || s.handoffTurn !== undefined || s.ourSubmitPending) return 'skipped:busy'
   if (s.halt.active) return 'skipped:halt'
@@ -100,22 +102,19 @@ async function canSubmit(d: Deps, sid: string): Promise<string | { stamps: numbe
   const stamps = await contStamps(d, sid, now)
   if (max === 0) return 'skipped:disabled'
   if (stamps.length >= max) return 'skipped:cap'
-  return { stamps, now }
+  return { stamps, now, auto }
 }
 
-/** Submits a digest turn's text (counted against the hourly continue cap); false when the submit failed. */
-async function send(d: Deps, sid: string, text: string, g: { stamps: number[]; now: number }): Promise<boolean> {
-  const s = d.state
-  g.stamps.push(g.now)
-  await d.storeSet(`cont:${sid}`, g.stamps)
-  submitPending(s, text)
-  try {
-    await d.submit(text)
-    return true
-  } catch {
-    submitSettled(s)
-    return false
-  }
+/**
+ * Submits a digest turn's text behind the claim and the gate every automatic submit has (gate.ts),
+ * counted against the hourly cap; false when it did not go out. One that a dialog or text in the
+ * prompt box holds up is not asked again: the person is there, or their return gets the block.
+ */
+async function send(d: Deps, sid: string, text: string, g: { stamps: number[]; now: number; auto: Auto }): Promise<boolean> {
+  if ((await claimAuto(d, g.auto)).result !== 'CLAIMED') return false
+  const r = await submitAuto(d, g.auto, text)
+  if (r === 'submitted' || r === 'failed') await d.storeSet(`cont:${sid}`, [...g.stamps, g.now])
+  return r === 'submitted'
 }
 
 /**
@@ -185,7 +184,7 @@ export async function submitResultDigest(d: Deps, sid: string, nonce: string): P
   // The git facts are the stored measure's (no helper call here): the Basis says when it was taken.
   // Stamped before `canSubmit`, so the zone lookup's file check does not widen its gap to `send`.
   const asOf = l.measuredAt !== undefined ? (await stamp(d, l.measuredAt, false)).slice(11, 16) : undefined
-  const g = await canSubmit(d, sid)
+  const g = await canSubmit(d, sid, 'e-' + nonce)
   if (typeof g === 'string') return row(d, sid, nonce, lane, g)
   const submitted = await send(d, sid, resultDigestLine(d.name, r.lane, laneBasis(l.facts, r.running, l.remeasure, asOf)), g)
   await row(d, sid, nonce, lane, submitted ? 'submitted' : 'skipped:submit-failed')

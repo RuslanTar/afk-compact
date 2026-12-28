@@ -520,6 +520,195 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
   ]
  },
  {
+  "name": "continue-claim-claimed",
+  "argv": [
+   [
+    "continue-claim"
+   ],
+   [
+    "take"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--key"
+   ],
+   [
+    "c-1a2b3c4d"
+   ],
+   [
+    "--owner"
+   ],
+   [
+    "l0ad0001"
+   ],
+   [
+    "--max"
+   ],
+   [
+    "1"
+   ],
+   [
+    "--since-ms"
+   ],
+   [
+    "0"
+   ],
+   [
+    "--now-ms"
+   ],
+   [
+    "1792580712000"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "CLAIMED\n"
+  ]
+ },
+ {
+  "name": "continue-claim-taken",
+  "argv": [
+   [
+    "continue-claim"
+   ],
+   [
+    "take"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--key"
+   ],
+   [
+    "c-1a2b3c4d"
+   ],
+   [
+    "--owner"
+   ],
+   [
+    "l0ad0002"
+   ],
+   [
+    "--max"
+   ],
+   [
+    "1"
+   ],
+   [
+    "--since-ms"
+   ],
+   [
+    "0"
+   ],
+   [
+    "--now-ms"
+   ],
+   [
+    "1792580712000"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "TAKEN\n"
+  ]
+ },
+ {
+  "name": "continue-claim-cap",
+  "argv": [
+   [
+    "continue-claim"
+   ],
+   [
+    "take"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--key"
+   ],
+   [
+    "p-0a0b0c0d"
+   ],
+   [
+    "--owner"
+   ],
+   [
+    "l0ad0001"
+   ],
+   [
+    "--max"
+   ],
+   [
+    "1"
+   ],
+   [
+    "--since-ms"
+   ],
+   [
+    "0"
+   ],
+   [
+    "--now-ms"
+   ],
+   [
+    "1792580712000"
+   ],
+   [
+    "--resume"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "CAP 1792584312000\n"
+  ]
+ },
+ {
+  "name": "continue-claim-void",
+  "argv": [
+   [
+    "continue-claim"
+   ],
+   [
+    "void"
+   ],
+   [
+    "--sid"
+   ],
+   [
+    "5e55a001-0c0f-4f1e-9a00-00000000a001"
+   ],
+   [
+    "--key"
+   ],
+   [
+    "c-1a2b3c4d"
+   ],
+   [
+    "--owner"
+   ],
+   [
+    "l0ad0001"
+   ]
+  ],
+  "exitCode": 0,
+  "stdout": [
+   "ok\n"
+  ]
+ },
+ {
   "name": "measure",
   "argv": [
    [

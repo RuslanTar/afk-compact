@@ -446,6 +446,7 @@ test('small helpers: token format, question end, temp paths', () => {
   expect(formatTokens(612345)).toBe('612,345')
   expect(formatTokens(1000000)).toBe('1,000,000')
   expect(endsWithQuestion('All green.\n\nShould I push now?\n')).toBe(true)
+  expect(endsWithQuestion('All green.\n\n**Should I push now?**\n')).toBe(true)
   expect(endsWithQuestion('Is it? Yes.')).toBe(false)
   expect(tempPaths({ command: 'cat /tmp/a.log | wc; ls /private/tmp/b/c.txt', file_path: '/var/folders/x1/T/out.json' })).toEqual([
     '/tmp/a.log', '/private/tmp/b/c.txt', '/var/folders/x1/T/out.json',

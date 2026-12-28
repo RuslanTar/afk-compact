@@ -12,6 +12,7 @@ import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/han
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
+import { agentCallEnds, agentCallStarts, dialogOpened, personActs, personWrote, sessionEnds } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
 import { cancelKeepWarmTimer, noteBackground, noteEndedTasks, resumeKeepWarm } from './lib/keepwarm'
@@ -50,6 +51,7 @@ export const register: Register = (on, options) => {
   // conversation, takes the pending block out of the load (dropped on a `/clear`, else kept on
   // disk for a resume of the same session id) and closes an open handoff turn.
   on('session.end', async ($, e, next) => {
+    sessionEnds(state)
     cancelIdleTimer(realDeps($, options, state))
     cancelKeepWarmTimer(realDeps($, options, state))
     await onSessionEnd(realDeps($, options, state), e.sessionId, e.reason)
@@ -78,7 +80,10 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId !== undefined) state.agentTurns.delete(e.agentId)
+    if (e.agentId !== undefined) {
+      state.agentTurns.delete(e.agentId)
+      agentCallEnds(realDeps($, options, state), e.agentId, true)
+    }
     const r = await next(e)
     if (e.agentId !== undefined) return r
     const d = realDeps($, options, state)
@@ -171,6 +176,8 @@ export const register: Register = (on, options) => {
   // by origin, are never counted, and a handoff-turn one is dropped if a user prompt came first.
   on('prompt.submit', async ($, e, next) => {
     const own = isOwnOrigin(e.origin, $.plugin.name)
+    // Before any await: whatever the plugin was about to send by itself gives way to the person.
+    if (!own && isHuman(e.origin.kind)) personActs(state)
     if (own && refuseOwnSubmit(state)) return { drop: 'a user prompt came first' }
     // 0.1.5: our own prompt does not carry a block another loop's prompt.context call passed
     // over (any other prompt does, below): the turn it opens or joins reads the context again.
@@ -252,7 +259,12 @@ export const register: Register = (on, options) => {
       const d = realDeps($, options, state)
       await cancelIdle(d, await d.sessionId())
     }
-    if (!own && e.turnId !== undefined && r.drop === undefined && !isHuman(kind)) onNoted(realDeps($, options, state), e.turnId)
+    if (!own && e.turnId !== undefined && r.drop === undefined && !isHuman(kind)) {
+      const d = realDeps($, options, state)
+      await onNoted(d, await d.sessionId(), e.turnId)
+    }
+    // A message typed into a running turn, or one that opened none, ends a pause too.
+    if (!own && isHuman(kind) && (e.turnId !== undefined || r.drop !== undefined)) await personWrote(realDeps($, options, state), r.drop !== undefined)
     if (e.turnId !== undefined && e.wait !== true && (e.origin.kind === 'composer' || e.origin.kind === 'bridge')) {
       const d = realDeps($, options, state)
       await onInterjection(d, await prepare(d), e.turnId)
@@ -261,7 +273,17 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
-    if (e.agentId !== undefined) return next(e)
+    if (e.agentId !== undefined) {
+      // An agent's own dialog (its question, or the permission asked for this call) ends with the call.
+      const agent = e.agentId
+      agentCallStarts(state, agent)
+      if (String(e.tool) === ASK_TOOL) dialogOpened(realDeps($, options, state), agent)
+      try {
+        return await next(e)
+      } finally {
+        agentCallEnds(realDeps($, options, state), agent)
+      }
+    }
     const d = realDeps($, options, state)
     const sid = await prepare(d)
     const tool = String(e.tool)
@@ -339,6 +361,9 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
   on('classic.PermissionRequest', async ($, e, next) => {
+    // The session's own dialog is open inside its running turn; an agent's may be open while the session is idle.
+    const agent = (e as { agent_id?: unknown }).agent_id
+    if (typeof agent === 'string' && agent !== '') dialogOpened(realDeps($, options, state), agent)
     void $.clock.now().then(t => noteMode({ state }, e, t), () => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))

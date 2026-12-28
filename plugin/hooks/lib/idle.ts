@@ -174,6 +174,8 @@ export type Due = {
   warm?: number | null
   held?: { start: number; pings: number }
   job?: true
+  /** The turn that armed it was a continue that did no work: no compaction of the plugin's. */
+  quiet?: true
 }
 
 /** Every clear of a record: which load cleared which due, and when. */
@@ -206,6 +208,7 @@ function readDue(v: unknown): Due | undefined {
     ...(numOrNull(o.warm) !== null ? { warm: numOrNull(o.warm) } : {}),
     ...(readHeld(o.held) ?? {}),
     ...(o.job === true ? { job: true as const } : {}),
+    ...(o.quiet === true ? { quiet: true as const } : {}),
   }
 }
 
@@ -393,7 +396,7 @@ async function persist(d: Deps, rec: Due): Promise<void> {
 export async function handOverIdle(d: Deps, rec: Due, warm: number, now: number, job = false): Promise<void> {
   const s = d.state
   let kind = rec.kind
-  if (job && kind === 'turn' && idleSwitches(d).compactOn && (await d.nativeIdle()) === 'vetoed') kind = 'compact'
+  if (job && rec.quiet !== true && kind === 'turn' && idleSwitches(d).compactOn && (await d.nativeIdle()) === 'vetoed') kind = 'compact'
   await persist(d, {
     ...rec, kind, due: now, anchor: warm, warm, episode: s.idleEpisode ?? null, answer: s.lastTurnAnswer, published: s.publishedSinceHuman,
     ...(job ? { job: true as const } : {}),
@@ -534,11 +537,13 @@ function planOf(u: Use): Usage['rateLimits'] {
 /**
  * Main `turn.complete` (any origin): (re)arms the timer for the kind the policy gives:
  * `compact` at `max(anchor + 54 min, end + 60 s)`, `turn` at `end + 49 min`, `check` at
- * `end + 55.5 min`; `off` arms nothing and drops a timer armed before.
+ * `end + 55.5 min`; `off` arms nothing and drops a timer armed before. `quiet`: a continue's turn
+ * that did no work ended, so no compaction of the plugin's follows it (an idle handoff may).
  */
-export async function armIdle(d: Deps, sid: string, endAt: number): Promise<void> {
+export async function armIdle(d: Deps, sid: string, endAt: number, quiet = false): Promise<void> {
   const s = d.state
-  const p = await policy(d, sid)
+  const read = await policy(d, sid)
+  const p = quiet ? { ...read, compactOn: false } : read
   const u = await usageOrNone(d)
   const kind = pickKind(p, u?.tokens)
   if (kind === 'off') {
@@ -573,6 +578,7 @@ export async function armIdle(d: Deps, sid: string, endAt: number): Promise<void
     load: s.loadId, anchor, tokens: u?.tokens ?? null, ttl: set ?? (u === undefined ? null : planOf(u).length > 0 ? '1h' : '5m'),
     pct: limits.length > 0 ? Math.max(...limits.map(l => l.percentUsed)) : null,
     spct: spend.length > 0 ? Math.max(...spend.map(l => l.percentUsed)) : null, cc, model,
+    ...(quiet ? { quiet: true as const } : {}),
   })
 }
 
@@ -1154,6 +1160,7 @@ export async function compactGuards(d: Deps, sid: string, rec: Due, now: number,
   if (present(s, now)) return no('present')
   // G8-G14: triggers, the window, the minimum, the cache, the limits, halt, an open question.
   if (!d.cfg.triggers) return no('triggers-off')
+  if (rec.quiet === true) return no('idle-continue')
   if ((await effective(d, sid)).disabled) return no('small-window')
   const u = await usageOrNone(d)
   const tokens = u?.tokens ?? rec.tokens ?? undefined

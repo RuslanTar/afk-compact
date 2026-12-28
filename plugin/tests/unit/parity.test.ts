@@ -11,7 +11,7 @@ import type { DetectContext } from '../../hooks/lib/detect'
 import { detectSummary, isOk } from '../../hooks/lib/detect'
 import type { Deps, RunResult } from '../../hooks/lib/deps'
 import { LAUNCHER_DIR, launcherPath, storeWord } from '../../hooks/lib/deps'
-import { checkpoint, claim, handoffState, handoffTurnOpen, handoffTurnSupersede, ident, logJobs, measure, parseHandoffState, parseSave, prevCopy } from '../../hooks/lib/helper'
+import { checkpoint, claim, continueClaim, continueVoid, handoffState, handoffTurnOpen, handoffTurnSupersede, ident, logJobs, measure, parseHandoffState, parseSave, prevCopy } from '../../hooks/lib/helper'
 import { parseMeasure } from '../../hooks/lib/shadow'
 import { BRAND } from './_gen/brand.gen'
 import * as CORPUS_GEN from './_gen/corpus.gen'
@@ -256,6 +256,12 @@ describe('BT-05 recorded helper replies', () => {
     expect([trailer.verdict, trailer.kind, trailer.path]).toEqual(['ok-trailer', 'exists-trailer', saved.path])
     expect(await claim(depsFor(reply('claim-claimed')), REPLY_SID, REPLY_NONCE, 'prompt.context')).toBe('CLAIMED')
     expect(await claim(depsFor(reply('claim-taken')), REPLY_SID, REPLY_NONCE, 'prompt.submit')).toBe('TAKEN')
+    const cc = { key: 'c-' + REPLY_NONCE, owner: 'l0ad0001', max: 1, since: 0, now: 1792580712000, resume: false }
+    expect(await continueClaim(depsFor(reply('continue-claim-claimed')), REPLY_SID, cc)).toEqual({ result: 'CLAIMED' })
+    expect(await continueClaim(depsFor(reply('continue-claim-taken')), REPLY_SID, { ...cc, owner: 'l0ad0002' })).toEqual({ result: 'TAKEN' })
+    expect(await continueClaim(depsFor(reply('continue-claim-cap')), REPLY_SID, { ...cc, key: 'p-0a0b0c0d', resume: true })).toEqual({ result: 'CAP', due: 1792580712000 + 3600000 })
+    await continueVoid(depsFor(reply('continue-claim-void')), REPLY_SID, cc.key, cc.owner)
+    expect(reply('continue-claim-void').exitCode).toBe(0)
     const block = await measure(depsFor(reply('measure')), REPLY_SID)
     expect(typeof block === 'string' && block.length > 0 && block.length <= 3000).toBe(true)
     expect([reply('log').exitCode, join(reply('log').stdout), reply('log-paths').exitCode]).toEqual([0, '', 0])

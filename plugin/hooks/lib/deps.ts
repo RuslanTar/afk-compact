@@ -422,7 +422,7 @@ export type LoadState = {
   orphanHt: string | null
   /** Our handoff-turn `$.prompt.submit` call is in flight: our own `prompt.submit` hook drops it when a user prompt came first. */
   handoffSubmitting: boolean
-  /** Our auto-continue's `$.prompt.submit` call is in flight: dropped there the same way (cont.ts). */
+  /** Our continue's `$.prompt.submit` call is in flight with its resume block (cont.ts, resume.ts `takeBlock`). */
   contSubmitting: boolean
   /** The handoff turn deferred for a prompt that entered but has not started its turn: run again if it never does. */
   afterForeign: (() => void) | undefined
@@ -1457,13 +1457,15 @@ export function isOwnOrigin(origin: { kind: string; name?: string }, name: strin
 
 /**
  * Our own handoff-turn submit reaching our `prompt.submit` hook after another prompt came first
- * (a main turn started, or a prompt entered whose turn has not started), or our auto-continue
- * after a person's (`userFirst`): it is dropped there, so it never runs after that turn as a
+ * (a main turn started, or a prompt entered whose turn has not started), or our continue
+ * or digest turn after a person's, or after its session's end: it is dropped there, so it never runs after that turn as a
  * plain one, nor takes the resume block that turn should get. A continue behind
  * a task notification's entering prompt still runs after that turn, as before.
  */
 export function refuseOwnSubmit(s: LoadState): boolean {
-  return (s.handoffSubmitting && (s.mainTurnRunning || s.foreignPrompts > 0)) || (s.contSubmitting && userFirst(s))
+  const a = s.auto.submitting
+  return (s.handoffSubmitting && (s.mainTurnRunning || s.foreignPrompts > 0)) ||
+    (a !== undefined && (a.session !== s.auto.session || a.person !== s.auto.person || userFirst(s)))
 }
 
 /**

@@ -11,7 +11,7 @@ import { onHandoffTurnStart } from './handoff-turn'
 import { handoffTurnClose } from './helper'
 import { cancelIdle, cancelIdleTimer, loadIdle } from './idle'
 import { cancelKeepWarmTimer, stopKeepWarm } from './keepwarm'
-import { dropPause, loadPause } from './pause'
+import { dropEvidence, dropHeld, loadEvidence, loadHeld, noteOpen, sessionEnds } from './pause'
 import { ensureIdent, log, markHeadless, stamp } from './log'
 import { claimedElsewhere, dropOwed, logOutcome, settleRecords } from './resume'
 import { showNotice } from './notice'
@@ -48,11 +48,27 @@ export async function prepare(d: Deps, opts: { inContext?: boolean } = {}): Prom
   }
   const init = own ?? s.init
   await init.loads
+  // Another session id in this load (a `/clear`, a resume in place): its own halt mode and pause.
+  if (s.auto.sid !== sid) startAuto(d, sid)
+  await s.auto.loading
   if (opts.inContext !== true) await init.thresholds
   return sid
 }
 
 type LoadInit = { loads: Promise<unknown>; thresholds: Promise<unknown> }
+
+/** Halt mode, its evidence and what waits, read for `sid`: once per session id in this load. */
+function startAuto(d: Deps, sid: string, first: Promise<void> = Promise.resolve()): Promise<void> {
+  const s = d.state
+  s.auto.sid = sid
+  s.auto.held = undefined
+  s.halt = { active: false, reason: null }
+  s.consecutiveNonOk = 0
+  s.pluginCompactions = []
+  const run = first.then(() => loadHalt(d, sid)).then(() => loadEvidence(d, sid)).then(() => loadHeld(d, sid))
+  s.auto.loading = run.catch(() => undefined)
+  return run
+}
 
 /** The load's one init run: the version first, then the thresholds beside halt mode and the idle record. */
 function startInit(d: Deps, sid: string): LoadInit {
@@ -67,7 +83,7 @@ function startInit(d: Deps, sid: string): LoadInit {
   )
   return {
     thresholds: version.then(() => effective(d, sid)),
-    loads: version.then(() => loadHalt(d, sid)).then(() => loadPause(d, sid)).then(() => loadIdle(d, sid)),
+    loads: startAuto(d, sid, version).then(() => loadIdle(d, sid)),
   }
 }
 
@@ -126,7 +142,7 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
   const human = !ours && isHuman(s.turnOrigin)
   s.auto.turn = ours && cont ? { calls: 0 } : undefined
   s.auto.lane = undefined
-  s.auto.after = undefined
+  s.auto.next = undefined
   // A turn took over; an in-flight respawn is cancelled first.
   if (s.restart !== undefined) await restartInterrupt(d)
   await ensureIdent(d, await d.sessionId())
@@ -156,6 +172,9 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
     s.idleEpisode = undefined
     s.publishedSinceHuman = false
   }
+  // A continue that waited for the prompt box gives way to any turn; a pause outlasts one no person started.
+  if (s.auto.held?.pause === false) await dropHeld(d, sid)
+  else noteOpen(d)
   await onHandoffTurnStart(d, sid, ours, turnId, alone)
   await writeAlive(d, sid, turnId)
 }
@@ -175,6 +194,8 @@ export async function onTurnStart(d: Deps, turnId: string, text = ''): Promise<v
  */
 export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): Promise<void> {
   const s = d.state
+  const held = s.auto.held
+  sessionEnds(s)
   cancelBoundary(d)
   cancelIdleTimer(d)
   cancelKeepWarmTimer(d)
@@ -199,14 +220,18 @@ export async function onSessionEnd(d: Deps, endedSid: string, reason?: string): 
   s.restoreClosed = undefined
   if (reason === 'other') d.state.idleDueSid = undefined
   else await cancelIdle(d, endedSid)
-  // So for a pause's pending resume: kept for the next process at `other` only. The pause ends with
-  // its session: the next conversation in this load starts without it, or its first turn end would
-  // arm a resume there.
-  if (reason !== 'other') {
-    s.halt = { active: false, reason: null }
-    s.consecutiveNonOk = 0
-    s.pluginCompactions = []
-    await dropPause(d, endedSid)
+  // So for what waits and its evidence: kept for the next process at `other` only, and never dropped
+  // by a load that did not hold it (a headless one beside the session). The next conversation in
+  // this load reads its own state (`startAuto`).
+  s.halt = { active: false, reason: null }
+  s.auto.held = undefined
+  s.auto.lane = undefined
+  s.auto.asks = false
+  s.auto.noted = false
+  s.auto.dialogs.clear()
+  if (reason !== 'other' && !s.headless) {
+    if (held?.sid === endedSid) await dropHeld(d, endedSid)
+    await dropEvidence(d, endedSid)
   }
   // SessionEnd `other` keeps the idle record for the next process, the one a warming gap holds too.
   await stopKeepWarm(d, 'session-end', false, reason === 'other')

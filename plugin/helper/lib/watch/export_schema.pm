@@ -50,7 +50,7 @@ my @SKIP_WHY = qw(user-turn headroom compacted asks-user cap no-asset open-faile
                   cooldown disabled halted precompute in-flight native-on native-unknown
                   native-fired agents-running
                   lapsed present newer-turn due-missing prefix-changed adopted-cold input-ended compact-off
-                  compaction-off error keep-warm fork-miss);
+                  compaction-off error keep-warm fork-miss idle-continue);
 my @IDLE_SRC = qw(mod notice return both none);
 # 0.1.7 (hooks/lib/limits.ts): the usage-limit rule a near-limit row or a band compaction went by;
 # 0.1.8: why a reading at the limit did not stop an action (split, no-fresh)

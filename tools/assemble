@@ -103,7 +103,7 @@ RUNTIME = {"nonce": "a1b2c3d4", "previous_copy": PREV, "measured_at": "2026-10-2
            # + recipe_cap, and core's handoff_turn::finish_command form. That command starts
            # with the `<store>` token, which the resume context defines once; it no longer
            # carries the full launcher word.
-           "halt_reason": "the hourly auto-continue limit is reached; the plugin resumes the work by itself within the hour", "max_calls": "34", "handoff_path": PREV,
+           "halt_reason": "the hourly auto-continue limit is reached; the work resumes by itself later, a few times a day at most", "max_calls": "34", "handoff_path": PREV,
            "draft_state": "present",
            "handoff_finish": "`<store> publish --stage '" + PREV + "/.staging/9f0e1d2c-a1b2c3d4' --slug example-topic-slug --status in-progress`",
            # [submit-idle]: minutes idle when the pre-idle turn fires (49).

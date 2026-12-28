@@ -107,6 +107,8 @@ def calls(tmp):
             "--cc-version", "2.1.306", "--load-id", "l0ad0001"]
     hto = lambda ht: ["handoff-turn", "open", "--sid", SID, "--ht", ht, "--reason", "cap", "--max-calls", "34",
                       "--max-tokens", "64000"]
+    cc = lambda key, owner, *more: ["continue-claim", "take", "--sid", SID, "--key", key, "--owner", owner, "--max", "1",
+                                    "--since-ms", "0", "--now-ms", "1792580712000"] + list(more)
     hts = lambda ht: ["handoff-state", "--sid", SID, "--ht", ht]
     trial_skip = json.dumps({"kind": "skip", "moment_id": SID[:8] + "-" + NONCE, "moment": {"kind": "m3-auto", "status": "skipped:cold"}},
                             separators=(",", ":"))
@@ -129,6 +131,11 @@ def calls(tmp):
         ("sweep", ["sweep", "--sid", SID, "--nonce", NONCE]),
         ("claim-claimed", ["claim", "--sid", SID, "--nonce", NONCE, "--channel", "prompt.context"]),
         ("claim-taken", ["claim", "--sid", SID, "--nonce", NONCE, "--channel", "prompt.submit"]),
+        # the claim of an automatic submit: taken, another load's, the hour full, a pause's resume, given back
+        ("continue-claim-claimed", cc("c-" + NONCE, "l0ad0001")),
+        ("continue-claim-taken", cc("c-" + NONCE, "l0ad0002")),
+        ("continue-claim-cap", cc("p-0a0b0c0d", "l0ad0001", "--resume")),
+        ("continue-claim-void", ["continue-claim", "void", "--sid", SID, "--key", "c-" + NONCE, "--owner", "l0ad0001"]),
         ("measure", ["measure", "--sid", SID, "--compact"]),
         ("log", ["log", "--sid", SID, "--json", row]),
         ("log-paths", ["log", "--sid", SID, "--stream", "paths", "--json", prow]),

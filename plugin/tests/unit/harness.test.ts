@@ -110,6 +110,8 @@ export class World {
   /** The summary's lines after `## Resume here` (away digest phase 1: the lane's Status line and the rest). */
   resumeHere = 'Status: active\n'
   claims = new Map<string, string>()
+  /** The `continue-claim` files, shared by every process on the session (the real ones: helper case AT-CC-01). */
+  contClaims: { key: string; owner: string; at: number; resume: boolean; void: boolean }[] = []
   prevCopy = 'none'
   measured: string | null = null
   measureBlock = 'Git: main @ 3f9c2e1, 0 modified, 0 untracked\nIn flight: none listed\nEvidence: none'
@@ -634,6 +636,8 @@ export class World {
         this.files.set(`${WATCH}/${sid}/resume-claimed/${nonce}`, flag('--channel'))
         return ok('CLAIMED\n')
       }
+      case 'continue-claim':
+        return ok(this.continueClaim(args[0] ?? '', flag, args.includes('--resume')) + '\n')
       case 'measure':
         return ok(this.measureBlock + '\n')
       // The local shadow trial without its config (BT-05 records the real helper's answers).
@@ -653,6 +657,22 @@ export class World {
       default:
         return { exitCode: 64, stdout: '' }
     }
+  }
+
+  /** The fake `continue-claim`: the real one's rules, without its files. */
+  continueClaim(verb: string, flag: (k: string) => string, resume = false): string {
+    const [key, owner, now, max, since] = [flag('--key'), flag('--owner'), Number(flag('--now-ms')), Number(flag('--max')), Number(flag('--since-ms'))]
+    const live = this.contClaims.filter(c => !c.void)
+    const same = live.find(c => c.key === key)
+    if (same && same.owner === owner) same.void = true
+    if (verb === 'void') return 'ok'
+    if (same && !same.void) return 'TAKEN'
+    const rest = live.filter(c => !c.void)
+    const hour = rest.filter(c => now - c.at < 3600000 && c.at > since).map(c => c.at).sort((a, b) => a - b)
+    if (resume && rest.filter(c => c.resume && now - c.at < 86400000).length >= 3) return 'BUDGET'
+    if (hour.length >= max) return `CAP ${(hour[hour.length - max] ?? now) + 3600000}`
+    this.contClaims.push({ key, owner, at: now, resume, void: false })
+    return 'CLAIMED'
   }
 
   /** The fake `restart` subcommand (the real one: helper cases RS-*). */

@@ -100,7 +100,7 @@ test('AT-B-03: an eligible turn end 10 s after a plugin compaction: skip why=coo
   await w.advance(2000)
   expect(w.compacts.length).toBe(1)
   await w.advance(8000)
-  await w.turnStart($)
+  await w.userTurn($)
   await w.turnEnd($)
   expect(w.rowsOf('skip').map(r => r.why)).toEqual(['cooldown'])
   await w.advance(5000)
@@ -169,7 +169,7 @@ test('a continue answered { drop }: continue skipped:submit-failed', async ($, o
   w.submitDrop = 'a Stop stands'
   await nudgedTurn($, w)
   expect(w.compacts.length).toBe(1)
-  expect(w.rowsOf('continue').map(r => r.result)).toEqual(['submitted', 'skipped:submit-failed'])
+  expect(w.rowsOf('continue').map(r => r.result)).toEqual(['skipped:submit-failed'])
 })
 
 /** A nudged turn ends; `meanwhile` runs after its end, before the 500-ms compaction and its continue. */
@@ -241,8 +241,9 @@ test('AF-C2: a person\'s prompt entering after the continue\'s claim: our prompt
   release?.()
   await w.settle()
   const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
-  expect(w.rowsOf('continue').map(r => r.result)).toEqual(['submitted', 'skipped:user-first'])
-  expect(w.storeGet(`cont:${SID_A}`)).toEqual([])
+  expect(w.rowsOf('continue').map(r => r.result)).toEqual(['skipped:user-first'])
+  expect(w.storeGet(`cont:${SID_A}`)).toBeUndefined()
+  expect(w.contClaims.map(c => c.void)).toEqual([true])
   expect(w.claims.get(nonce)).toBe('prompt.submit')
   await w.turnStart($, PERSON)
   const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
@@ -250,9 +251,11 @@ test('AF-C2: a person\'s prompt entering after the continue\'s claim: our prompt
   expect(w.rowsOf('mod_outcome').find(r => r.nonce === nonce)?.resume).toBe('delivered:prompt.context')
 })
 
+const AUTO = { sid: SID_A, key: 'c-1', after: undefined, session: 0, person: 0 }
+
 test('AF-C2: refuseOwnSubmit covers the continue: refused while a main turn runs or a prompt of another is entering', () => {
   const s = newState('l')
-  s.contSubmitting = true
+  s.auto.submitting = AUTO
   expect(refuseOwnSubmit(s)).toBe(false)
   promptEntering(s, 'composer')
   expect(refuseOwnSubmit(s)).toBe(true)
@@ -260,7 +263,7 @@ test('AF-C2: refuseOwnSubmit covers the continue: refused while a main turn runs
   expect(refuseOwnSubmit(s)).toBe(false)
   s.mainTurnRunning = true
   expect(refuseOwnSubmit(s)).toBe(true)
-  s.contSubmitting = false
+  s.auto.submitting = undefined
   expect(refuseOwnSubmit(s)).toBe(false)
 })
 
@@ -269,9 +272,9 @@ test('AF-C3: a task notification\'s or another plugin\'s entering prompt is not 
   for (const kind of ['task-notification', 'plugin']) {
     promptEntering(s, kind)
     expect(isUserFirst(s)).toBe(false)
-    s.contSubmitting = true
+    s.auto.submitting = AUTO
     expect(refuseOwnSubmit(s)).toBe(false)
-    s.contSubmitting = false
+    s.auto.submitting = undefined
     s.handoffSubmitting = true
     expect(refuseOwnSubmit(s)).toBe(true)
     s.handoffSubmitting = false
