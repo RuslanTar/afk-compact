@@ -10,7 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - After every planned compaction the session now goes on by itself with one automatic continue; it stopped until you wrote something. None is sent when the work is done, when only your answer is missing, or after you wrote. Each counts toward `max_auto_continues_per_hour`.
 - A pause after the hourly limit of continues, two failed summaries or a compaction loop now ends by itself after 15 minutes, 1 hour or 4 hours, at most three times in 24 hours in all; it stayed on until your next message.
-- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write or press Esc. Two processes on one session no longer send the same continue twice.
+- An automatic continue now waits while the prompt box holds text or a question or permission dialog is open, and is dropped once you write, press Esc or leave with `/clear`, in any process on the session. These processes share one hourly limit, and only one sends a continue.
+- A waiting continue or pause now outlasts a plugin reload, and the continue after a planned compaction also comes when the plugin reloads or Claude Code ends during it. The limits page lists what the checks cannot cover, such as a prompt held behind an open menu.
+- Compaction summaries now ask what each open step waits for: a job, you, or nothing (`waits: none`). A question to you no longer stops the steps marked `waits: none`; an unmarked step after a waiting one counts as waiting too.
 - A continue that did almost no work, at most three tool calls, no longer leads to a nudge or another compaction of the plugin's.
 - One line in the conversation now says why automatic work paused and when it resumes, and `/afk-compact:status` shows the time too. The toast after a handoff only says where the handoff was saved.
 
@@ -21,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - A background result that arrives during a handoff turn is now acted on by the next automatic continue; it was only noted in the handoff.
 - A closing question in bold, quotes or brackets, or with a list of options after it, now counts as a question to you, so the plugin does not go on over it.
 - A pause for bad summaries or a loop no longer carries over into the new conversation after `/clear`.
+- `/clear` right after a compaction no longer brings the line about that compaction, or a false `copy NOT saved`, into the new conversation.
 
 ## [0.1.25] - 2026-12-28
 
