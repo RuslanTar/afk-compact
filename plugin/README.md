@@ -1667,7 +1667,7 @@ Each setting is listed with its default, what it does and what it costs, and the
 
 ### Numbers only with a method
 
-These pages give no recall, retention, speed or cost-saving number. The benchmark method is fixed in advance ([bench/METHOD.md](https://github.com/RuslanTar/afk-compact/blob/main/bench/METHOD.md)), and its results will be published there. The one dollar figure, the cost of plugin idle compaction's own summary call, is a labelled estimate and is not set against a cost without the plugin. What has not been run live yet is listed in [Limits](#limits).
+These pages give no recall, retention, speed or cost-saving number. The benchmark method is fixed in advance ([bench/METHOD.md](https://github.com/RuslanTar/afk-compact/blob/main/bench/METHOD.md)). The one dollar figure, the cost of plugin idle compaction's own summary call, is a labelled estimate and is not set against a cost without the plugin. What has not been run live yet is listed in [Limits](#limits).
 
 ## License
 

@@ -100,7 +100,7 @@ flowchart LR
 
 *Illustrative, not measured; turn numbers illustrative. Without the plugin each summary is written from the one before it; with it, `U-`/`D-`/`X-` ledger lines are told to carry unchanged (with the experimental `rulings_pages` setting off; with it on, see [Limits](docs/limitations.md#rulings-pages-experimental)) and every summary is saved read-only, with dropped lines carried back into the saved copy. The live conversation still holds only what the summarizer wrote. More in [Compared with Claude Code alone](docs/comparison.md#why-context-fades-over-repeated-compactions).*
 
-**Measured results:** the benchmark method is fixed in advance ([bench/METHOD.md](bench/METHOD.md)); results will be published in [bench/](bench/README.md).
+**Benchmark method:** fixed in advance, in [bench/METHOD.md](bench/METHOD.md); a short version is in [bench/](bench/README.md).
 
 **From the author's own use (plugin on in every session; not a comparison)**, plugin 0.1.5 to 0.1.9, up to 2026-11-12, n = 51: Claude Code's summary, given {{plugin}}'s instructions, left out at least one ledger line in 47 of 51 repeat compactions; the saved copy kept them on disk, and 7 of 277 restored lines reached the next live summary.
 

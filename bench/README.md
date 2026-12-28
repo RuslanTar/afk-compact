@@ -1,10 +1,10 @@
 # Benchmark
 
-How afk-compact will be compared with Claude Code's native compaction, and what is published.
+The method for comparing afk-compact with Claude Code's native compaction.
 
-**Status (2026-12-23).** Results will land in `bench/results/<date>/`. The method is fixed in advance. A first collection ran on 2026-11-13 and 2026-11-14 and was set aside because of faults in the test harness; results from it are not used and none are published. A new collection replaces it. Nothing in this repository claims a recall, retention, speed or cost result for the plugin.
+**Status (2026-12-23).** The method is fixed in advance. A first collection ran on 2026-11-13 and 2026-11-14 and was set aside because of faults in the test harness; results from it are not used and none are published. A new collection replaces it. Nothing in this repository claims a recall, retention, speed or cost result for the plugin.
 
-**Changed since the method was fixed:** the plugin arm is the released afk-compact 0.1.23 (decided on 2026-12-23), not 0.1.9. This and every other departure from [METHOD.md](METHOD.md) will be published with the results, which will say which versions they measured.
+**Changed since the method was fixed:** the plugin arm is the released afk-compact 0.1.23 (decided on 2026-12-23), not 0.1.9. This is a departure from [METHOD.md](METHOD.md).
 
 ## Files
 
@@ -29,5 +29,3 @@ How afk-compact will be compared with Claude Code's native compaction, and what 
 - **Stopping rules.** n is fixed per stage; there is no early stop for efficacy or futility. Runs stop on budget, on account limits, or when a pilot gate fails. Invalid runs are retried once and listed.
 - **What is published.** Every run, invalid ones with their reasons: scenarios, keys, summaries, saved copies, answers, judge outputs, the tables behind every chart, the pre-registration and every deviation from it.
 - **Limits, stated in advance.** The plugin's author runs the benchmark. One model, one synthetic setting, one account. A cut at about 160K tokens, not the larger real cut. Real load profiles come from one user's sessions.
-
-Results will be published here when the campaign has produced them.

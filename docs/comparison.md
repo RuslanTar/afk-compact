@@ -116,6 +116,6 @@ flowchart LR
 - Support beyond [Compatibility](compatibility.md#platforms): native Windows is not supported, and claude.ai is not tested and no compaction has been tried in Cowork.
 - Any measured gain. No number on this page is a measurement.
 
-## Measured results
+## Benchmark method
 
-Measured results: the benchmark method is fixed in advance ([bench/METHOD.md](../bench/METHOD.md)); results will be published there.
+The benchmark method is fixed in advance: [bench/METHOD.md](../bench/METHOD.md).
