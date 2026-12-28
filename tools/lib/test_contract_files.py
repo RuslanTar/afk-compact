@@ -1005,7 +1005,7 @@ class Planted(unittest.TestCase):
                 c["has"] = ["sub copy_old {", c["has"][-1]]
         self.put(d)
         self.fails(r"(?m)^CITE entries\[disp\.evidence\.file\] writes_by\[0\] cites plugin/helper/lib/util\.pm:499-548: "
-                   r"line 466 does not hold its first text 'sub copy_old \{'")
+                   r"line 499 does not hold its first text 'sub copy_old \{'")
 
     def test_a_citation_is_held_by_its_own_entry(self):
         """Review: a citation held only by another entry's pin (or a file-wide list) passed;
@@ -1017,7 +1017,7 @@ class Planted(unittest.TestCase):
         self.put(d)
         self.fails(r"(?m)^CITE entries\[disp\.day\] note: util\.pm:499-548 is held by no \{src, anchor\} pair, "
                    r"checked citation or `cites` entry of entries\[disp\.day\] ")
-        for new in ("466-560", "466-470"):
+        for new in ("499-560", "499-503"):
             d = json.loads(read(REPO, CF.CONTRACT))
             wb = [x for x in d["entries"] if x["id"] == "disp.evidence.file"][0]["writes_by"][0]
             wb["why"] = wb["why"].replace("util.pm:499-548", "util.pm:" + new)
@@ -1197,7 +1197,7 @@ class Planted(unittest.TestCase):
             (lambda d: d["removals"][rows + "skills/prune.pm:735"]["except"].update({"disp.stash": {
                 "why": "kept", "keep": {"src": rows + "watch/prune.pm:90", "anchor": "$ok = 0"}}}),
              r"(?m)^REMOVAL plugin/helper/lib/skills/prune\.pm:735: except disp\.stash: keep plugin/helper/lib/watch/"
-             r"prune\.pm:72 is not run by prune"),
+             r"prune\.pm:90 is not run by prune"),
         ]
         for fn, want in plants:
             with self.subTest(want=want):
