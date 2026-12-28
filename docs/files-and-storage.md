@@ -27,7 +27,22 @@ Subagent copies may be renamed. When the agent of a subagent copy is not known a
 
 The plugin keeps the text of a summary only when it is provably in the plugin's own form: its first lines hold the plugin's marker, with the id of a compaction for which the plugin asked for that form. Claude Code's own summaries list all your messages, and nothing marks reliably where that list stands. So for every other summary the file is a pointer: with `summary_form: native` or `native-plus`, after a compaction the plugin did not shape, and when the model left the marker out.
 
-A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, the transcript (`transcript_path`) and, when known, the id of Claude Code's own compaction row (`boundary_uuid`). One sentence below says where the full summary is.
+A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length in characters (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, and the transcript (`transcript_path`). The lines below the header say where the full summary is and what the two numbers are taken over.
+
+- **To check a pointer**, or to find its summary among several in one transcript, compare its checksum with this command's output. It takes each summary row's text below the line `Summary:` and above Claude Code's closing lines (`If you need specific details ...`), drops blank space at both ends, adds one newline, and prints the SHA-256, the length and the row's time. Put the pointer's `transcript_path` in place of `TRANSCRIPT`:
+
+  ```
+  python3 -c '
+  import hashlib, json, sys
+  for line in open(sys.argv[1], encoding="utf-8"):
+      row = json.loads(line)
+      if not row.get("isCompactSummary"): continue
+      text = row["message"]["content"]
+      if not isinstance(text, str): text = "".join(p.get("text", "") for p in text)
+      text = text.split("\nSummary:\n", 1)[-1].rsplit("\n\nIf you need specific details", 1)[0].strip() + "\n"
+      print(hashlib.sha256(text.encode()).hexdigest(), len(text), row.get("timestamp"))
+  ' TRANSCRIPT
+  ```
 
 - **What you lose.** The full summary is only in Claude Code's transcript. When Claude Code deletes that file, the summary is gone, and the pointer does not bring it back. With the default form this holds for a summary that came back without the plugin's marker.
 - **What reads it.** `/afk-compact:status` counts pointers and names the transcript; `/afk-compact:resume` names the transcript and the newest file that has a text. The next compaction request and the rulings pages pass over a pointer.

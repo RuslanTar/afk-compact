@@ -561,7 +561,7 @@ sub _run {
                                 scope => $scope, agent => $agent, tokens => $m{tokens}, cwd => $m{cwd} // $a{cwd},
                                 transcript => $m{transcript} // $a{transcript}, trigger => ($drec ? $drec->{trigger} : $m{trigger}),
                                 dispatch => $drec, channel => ($drec ? $drec->{channel} : 'none'),
-                                precomputed => $m{precomputed}, late => 1, boundary => ($p3{$id6} ? ($p3{$id6}{mb} || $p3{$id6}{sb} || {})->{u} : undef),
+                                precomputed => $m{precomputed}, late => 1,
                                 verdict_ctx => { dispatch_nonce => ($drec ? $drec->{nonce} : undef), ($m{stale} ? (marker_earlier => 1) : ()) });
         copies::drop_stash("$sid_dir/pending/$f", $save->{result}, $save) if $save->{exit} == 0;
         _settle($n, "$sid_dir/pending/$f", $save, $s) if $save->{exit} == 0;
@@ -855,7 +855,7 @@ sub _save_deferred {
                             writer => $copies::POSTCOMPACT, scope => $scope, agent => $agent, tokens => $tokens,
                             cwd => $it->{cwd} // $args->{cwd}, transcript => $it->{transcript} // $args->{transcript},
                             trigger => $trigger, dispatch => ($mn && $rec ? $rec : undef), seat_state => $seat, channel => $channel,
-                            precomputed => $precomputed, verdict => $verdict, proof => $proof, boundary => ($mb || $it->{sb} || {})->{u});
+                            precomputed => $precomputed, verdict => $verdict, proof => $proof);
     return unless $save->{exit} == 0;
     copies::drop_stash("$sid_dir/pending/$f", $save->{result}, $save);
     _settle($n, "$sid_dir/pending/$f", $save, $s) if $n;

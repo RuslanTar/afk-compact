@@ -121,7 +121,9 @@ sub where_full {
         $p = $f->{path} if $f;
     }
     return ($p, "This file holds no summary text: the full summary is in Claude Code's transcript " . (defined $p ? util::text($p) : "of session $sid")
-              . ($scope eq 'main' ? '' : ', or in a file of its subagents/ folder') . ', in the row marked isCompactSummary, until Claude Code deletes that file.' . "\n");
+              . ($scope eq 'main' ? '' : ', or in a file of its subagents/ folder') . ', in the row marked isCompactSummary, until Claude Code deletes that file.' . "\n"
+              . 'summary_sha256 and summary_chars are of the text below its line "Summary:" and above "If you need specific details",'
+              . " without blank space at either end, plus one newline.\n");
 }
 
 # Is this path one of the plugin's own raw-summary stashes of this session
@@ -692,7 +694,7 @@ sub postcompact_writer { my ($w) = @_; return defined $w && !ref $w && ($w eq 'p
 # a: sid text nonce writer scope agent tokens cwd transcript trigger dispatch
 #    seat_state channel precomputed scan verdict_ctx late queue_lane evidence where
 #    content_name (the summary repeats an earlier marker: saved under h<sha5> with no
-#    nonce, F2-2) boundary (its boundary row's uuid)
+#    nonce, F2-2)
 # A text that is not `ours` is saved as a pointer: `not_ours` 1 in the result; `transcript` in it, for any
 # file that is a pointer, is where the full summary is.
 sub save {
@@ -809,7 +811,7 @@ sub save {
                 seat_state          => $a{seat_state},
                 evidence            => $a{evidence},
                 redacted            => $redacted,
-                ($ptr ? (summary_text => $NO_TEXT, summary_sha256 => $s->{sha256}, summary_chars => $s->{chars}, boundary_uuid => $a{boundary}) : ()),
+                ($ptr ? (summary_text => $NO_TEXT, summary_sha256 => $s->{sha256}, summary_chars => $s->{chars}) : ()),
                 ledger_carried      => ($lg && $lg->{note}),
                 finished_by         => rc::finished_by(),
             ]);

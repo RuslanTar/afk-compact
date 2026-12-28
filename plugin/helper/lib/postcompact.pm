@@ -250,7 +250,7 @@ sub run {
                              writer => $copies::POSTCOMPACT,
                              scope => $scope, agent => $agent, tokens => $tokens, cwd => $cwd, transcript => $tp,
                              trigger => $trigger, dispatch => $erec, seat_state => $seat, channel => $channel,
-                             precomputed => $precomputed, verdict => $verdict, boundary => ($boundary ? $boundary->{uuid} : undef), queue_lane => $lane, evidence => $evid);
+                             precomputed => $precomputed, verdict => $verdict, queue_lane => $lane, evidence => $evid);
         copies::drop_stash("$sid_dir/pending/$id6.post.md", $save->{result}, $save);
         copies::settle_mismatch(path => "$sid_dir/pending/$id6.post.md", save => $save, scan => $s);
         # Main-proven: sweep whatever the save outcome; a refused
