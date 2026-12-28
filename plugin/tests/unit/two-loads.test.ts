@@ -713,3 +713,20 @@ test('Esc in a background turn after the resume came due: nothing goes out befor
   await s.advance(24 * HOUR)
   expect([s.conts().length, s.op(), s.broken]).toEqual([0, null, []])
 })
+
+test('B opens the session while A has its place for a planned continue: B sends it', async () => {
+  const s = sim()
+  const a = s.open('A')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'helper auto authorise')
+  s.hold()
+  const b = s.open('B')
+  b.tokens = 60000
+  await s.settle()
+  s.held.clear()
+  await s.advance(5 * MIN)
+  expect([s.conts().map(x => x.p.name), s.broken]).toEqual([['B'], []])
+})

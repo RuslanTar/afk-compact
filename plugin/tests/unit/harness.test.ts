@@ -951,7 +951,7 @@ function autoApply(r: Rec, verb: string, o: AutoEnv): Answer {
     }
     case 'unsent': {
       if (op && by && op.state !== 'pending' && op.token === o.token) {
-        if (o.drop && op.kind !== 'resume') r.op = null
+        if (o.drop && mine && op.kind !== 'resume') r.op = null
         else waiting(op)
         return { r: 'ok' }
       }

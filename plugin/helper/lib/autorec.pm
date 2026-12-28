@@ -296,7 +296,8 @@ sub apply {
     }
     if ($verb eq 'unsent') {
         if ($by && $op->{state} ne 'pending' && $op->{token} eq $o->{token}) {
-            if ($o->{drop} && $op->{kind} ne 'resume') { $r->{op} = undef }
+            # The load that took the session over meanwhile still sends it.
+            if ($o->{drop} && $mine && $op->{kind} ne 'resume') { $r->{op} = undef }
             else { waiting($op) }
             return { r => 'ok' };
         }
