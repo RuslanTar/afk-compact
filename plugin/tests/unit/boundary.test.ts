@@ -982,6 +982,27 @@ test('a nudge point of 300000 on a 1M window: the planned compaction runs at 300
   expect(w.compacts.length).toBe(1)
 })
 
+test('a nudge point of 300000, passed by an answer with no tool result after it: no nudge, the handoff turn', { options: { compact_soft_max_tokens: 300000 } }, async ($, on) => {
+  const w = new World({ tokens: 299000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  w.tokens = 300001
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect([w.rowsOf('nudge').length, w.callsOf('handoff-turn').length, w.compacts.length]).toEqual([0, 1, 0])
+})
+
+test('a nudge point of 300000, passed with a tool result after it: the nudge, no handoff turn, the planned compaction', { options: { compact_soft_max_tokens: 300000 } }, async ($, on) => {
+  const w = new World({ tokens: 299000 }).install(on)
+  await w.start($)
+  await w.userTurn($)
+  w.tokens = 300001
+  expect((await w.tool($)).context?.[0]).toContain('300,001')
+  await w.turnEnd($)
+  await w.advance(3000)
+  expect([w.rowsOf('nudge').length, w.callsOf('handoff-turn').length, w.compacts.length]).toEqual([1, 0, 1])
+})
+
 const breakdowns = (w: World): number => w.usageArgs.filter(a => typeof a === 'object' && a !== null && 'breakdown' in a).length
 
 test('WIN-01: the reported window changes in a load: the next turn end reads the thresholds again and compacts by the new ones', { options: { precompact_turn: 'false' } }, async ($, on) => {
