@@ -17,7 +17,7 @@ afk-compact 0.1.25 no longer takes a complete summary for a cut-off one on newer
 
 ### Fixed
 
-- On Claude Code 2.1.346 and later, complete summaries often read `truncated`, and two in a row paused auto-continue and plugin compactions. A summary now counts as complete at its own closing line, whatever Claude Code adds around it; one cut short still reads `truncated`.
+- On Claude Code 2.1.346 and later, complete summaries often read `truncated`, and two in a row paused auto-continue and plugin compactions. A summary now counts as complete at its own closing line. In rare cases, one that quotes that line and is then cut short also reads complete.
 - A session that such a misread summary had paused resumes auto-continue and plugin compactions when the new version loads, if the copy saved at that compaction read as complete. Otherwise your next message ends the pause, as before.
 - Text that the model writes after the end of its summary is no longer dropped without notice: the raw summary is kept, redacted, and `/afk-compact:status` lists it.
 - A correctly saved copy no longer raises a `copy-mismatch` notice when the model added text after the summary's closing line.
