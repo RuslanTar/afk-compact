@@ -52,12 +52,16 @@ my %got;
               print $fh "$fm# Paths\nEdited $v->{HOME}/work/app/retry.rb\n";
               close $fh;
               utime($T::BASE, $T::BASE, $p);
-              # a link to a published handoff outside the store is never offered
               my $ext = "$v->{TMP}/elsewhere.md";
               open($fh, '>', $ext) or die "write $ext: $!";
               print $fh "${fm}# Elsewhere\nOTHERTEXT\n";
               close $fh;
-              symlink($ext, "$v->{ROOT}/qx/b7/2026-10-21_11-10-00_5e55a001_link.md") or die "symlink: $!";
+          } },
+        # a link to a published handoff outside the store is never offered; where links cannot be
+        # made (a copy would be a handoff in the store) the step is not run and every count is the same
+        { call => 'code', needs => ['symlinks'], what => 'a link in the store to a handoff outside it', code => sub {
+              my ($v) = @_;
+              symlink("$v->{TMP}/elsewhere.md", "$v->{ROOT}/qx/b7/2026-10-21_11-10-00_5e55a001_link.md") or die "symlink: $!";
           } },
         # RS-07: what each kind could add
         { call => 'cli', argv => [ 'report', '--dry-run', '--out', '$TMP/out0' ], env => { STORE_TEST_NO_GIT => '1' },
@@ -141,11 +145,14 @@ my %got;
         my $hdata = join("\n", map { $e1->{$_}{data} } @h);
         $E->ok((index($hdata, 'CLEANHANDOFFTEXT') >= 0 && index($hdata, 'SECONDCLEANTEXT') >= 0 ? 1 : 0), 'RS-07: they are the clean ones');
         $E->is(scalar(grep { m{\Asummaries/} } keys %$e1), 0, 'RS-07: no summaries/ without --with-summaries');
-        my $raw1 = $got{raw1};
-        $E->ok((index($raw1, 'OTHERTEXT') < 0 ? 1 : 0), 'RS-07: no legacy, mod, imported, export or linked file in the zip');
-        $E->ok((index($raw1, $tok) < 0 && index($raw1, '/work/app/retry.rb') < 0 && index($raw1, 'Old work') < 0 ? 1 : 0),
+        # the entries as read back (inflated): the raw zip bytes hold a deflated file's text in no readable form
+        my $all1 = join("\n", map { $e1->{$_}{data} // '' } sort keys %$e1);
+        $E->ok((index($all1, 'OTHERTEXT') < 0 && index($all1, '# Elsewhere') < 0 ? 1 : 0), 'RS-07: no legacy, mod, imported, export or linked file in the zip');
+        $E->ok((index($all1, $tok) < 0 && index($all1, '/work/app/retry.rb') < 0 && index($all1, 'Old work') < 0 ? 1 : 0),
                'RS-07: no withheld or out-of-window text in the zip');
-        $E->ok((index($raw1, '5e55a001_retry') < 0 ? 1 : 0), 'RS-07: no source file name in the zip');
+        # the entry names and their contents
+        $E->ok((index(join("\n", sort keys %$e1), '5e55a001_retry') < 0 && index($all1, '5e55a001_retry') < 0 ? 1 : 0),
+               'RS-07: no source file name in the zip');
         my $m = eval { watch::json::decode($e1->{'manifest.json'}{data}) } || {};
         $E->is($m->{with_handoffs}, 1, 'RS-07: manifest with_handoffs true');
         $E->is($m->{handoffs_n}, 2, 'RS-07: manifest handoffs_n 2');
@@ -166,7 +173,8 @@ my %got;
         my $e2 = $got{e2};
         $E->is(scalar(grep { m{\Ahandoffs/} } keys %$e2), 0, 'RS-07: --with-summaries adds no handoff');
         $E->is(scalar(grep { m{\Asummaries/} } keys %$e2), 1, 'RS-07: --with-summaries adds the summary');
-        $E->ok((index($got{raw2}, 'CLEANHANDOFFTEXT') < 0 ? 1 : 0), 'RS-07: no handoff text in a summaries-only zip');
+        my $all2 = join("\n", map { $e2->{$_}{data} // '' } sort keys %$e2);
+        $E->ok((index($all2, 'CLEANHANDOFFTEXT') < 0 ? 1 : 0), 'RS-07: no handoff text in a summaries-only zip');
         my $e3 = $got{e3};
         my $m3 = eval { watch::json::decode($e3->{'manifest.json'}{data}) } || {};
         $E->is(join(',', map { $m3->{$_} // 'null' } qw(with_summaries summaries_n with_handoffs handoffs_n)), '1,1,1,2',

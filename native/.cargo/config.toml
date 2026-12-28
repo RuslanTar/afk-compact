@@ -1,0 +1,8 @@
+# Per-target linkers for the cross builds. No paths, no source replacement.
+# The musl targets link with the toolchain's own rust-lld (static); the Windows targets link
+# through `cargo zigbuild` (zig, gnu flavour), which sets its linker itself; macOS uses Apple's.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"

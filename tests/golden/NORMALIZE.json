@@ -1,0 +1,469 @@
+{
+  "$comment": "Volatile values in call records. tools/lib/normalize.py says what each kind does; FORMAT.md says where records come from. Every rule says why its values vary and what is still compared. Rules run in this order on every text, so an exact-value rule (git ids, the runner, inodes) comes before the pattern rules.",
+  "rules": [
+    {
+      "id": "redacted-temp-tail",
+      "kind": "redacted-temp",
+      "pattern": "\\[redacted:high-entropy\\]([^\\s\"'`<>|]*)",
+      "as": "[redacted:high-entropy]<temp path>",
+      "why": "an evidence copy redacts the high-entropy part of a macOS temp folder path (/var/folders/<random>/T/...); where the redaction ends depends on the names of this run's temp folders, so what follows the marker up to the case folder (the record's tmp_name, run.pl's c<N>) is the rest of that run's $TMP. Only that part is masked, and only when it is: it must end with tmp_name as a whole path part and, in a replay, be a suffix of the replay's own $TMP real path (in a recording: no longer than $TMP, no placeholder). The path after it (the file the helper named), an empty tail, and any other text after a marker (a secret left behind by a span that ended too early) are compared as they are. It runs first, before the runner and file rules touch the rest of that path."
+    },
+    {
+      "id": "git-history",
+      "kind": "git-history",
+      "only": "compare",
+      "why": "run.pl's make_repo commits at the current time (no GIT_*_DATE), so two recordings of the same case make commits with other times and so other ids; every id that follows (refs, reflogs, HEAD in rows, git_commit: lines, evidence patch names) follows them. Each commit id becomes a canonical one computed from the commit with its times masked and its tree, parents and message kept, so the same history in both runs is the same, and a different tree, parent, message or author is still a difference. Only ids of commits the record's own .git folders hold are touched (exact values, no hex pattern), so a wrong id printed by a helper stays a difference. A replay restores the recorded objects, so there ids are compared as they are."
+    },
+    {
+      "id": "git-index",
+      "kind": "git-index",
+      "refresh_calls": [
+        "begin",
+        "evidence",
+        "locate",
+        {"cmd": "measure", "unless_flag": "compact"},
+        "publish",
+        "risk"
+      ],
+      "why": "git keeps a stat cache in its index (ctime, mtime, dev, inode, uid, gid, size of each file), which differs between any two runs (other files, other times), and refreshes it in a new index file (through index.lock) when a read such as `git status` finds it stale and may take the optional lock. The helper's two git runners differ there: lib/git.pm sets GIT_OPTIONAL_LOCKS=0, so hooks, checkpoint, status and the other calls never rewrite the case repo's index, while skills::util::run does not, so the `git status --porcelain` of the refresh_calls (begin, locate, publish and `measure <handoff>`, and evidence, listed from the code since its `git diff HEAD` may refresh, not from the data; 0.1.11's `risk`, whose build check runs `git status --porcelain --untracked-files=all` through skills::gitfacts::git, skills/risk.pm:505, the same runner) replaces it whenever the cache is stale; 0.1.11's trial-measure reads git through lib/git.pm (trial.pm _git_out) and is not one. `measure --compact` is not one: it runs lib/measure.pm, whose git::measure goes through lib/git.pm, so it keeps the index (the entry {cmd, unless_flag} names a command without that bool flag, read as lib/args.pm reads it). In tmp/golden-d3-r1 81 of the 197 refresh calls with an index (230 index files) replaced one (begin 50, publish 24, locate 6, `measure <handoff>` 1, evidence 0), and 0 of the other 316 calls (671 index files). So the stat cache is set aside, and whether the call kept or replaced the index, its mode (0644 from run.pl's git, 0600 from git under the helper's umask 077) and its mtime class are compared as for any file, so a port that takes the optional lock where Perl does not (a hook, checkpoint, status or `measure --compact` that rewrites the user's index), or never takes it where Perl did, is a difference. Two exceptions, both only staleness. First, a refresh call that replaced the index where the other side kept it: between two recordings either direction (racy-git timing); in a replay only kept -> replaced, and only for an index the reference itself replaces in a replay of that record. The restored files are new to the restored stat cache, so Perl's git status refreshes the index of each repo it reads, but it reads only some of the repos in the state (in tmp/golden-d3-r1, of the 149 indexes a refresh call kept when recorded, a stock Perl replay replaced 44 and kept 105, review of c8bd426). A replay of stock Perl (this repo's own plugin under Perl) is that reference; a replay of any other helper or plugin copy asks a stock Perl replay of the same record, run only when such an index differs, and a port that takes the optional lock where Perl does not (another worktree, a clone, a call whose Perl runs no status) is a difference. Second, between two recordings the index's mode, which follows whether an earlier refresh call refreshed it. The index is compared as its entries (path, mode, object id, flags, the v3 extended flags such as intent-to-add and skip-worktree) and its extensions in full (tree cache, resolve-undo, sparse folders, a split index's bitmaps), except the ones that hold stat data or derive from the layout (UNTR, FSMN, EOIE, a split index's shared-index id), so a helper that staged, removed, marked or changed an entry is still a difference."
+    },
+    {
+      "id": "link-mode",
+      "kind": "link-mode",
+      "why": "a symbolic link's own permission bits mean nothing for access (the target's do): macOS keeps whatever the creator's umask gave (0755), Linux always shows 0777. A link is still compared by its presence, kind and target."
+    },
+    {
+      "id": "content-hash",
+      "kind": "content-hash",
+      "why": "the helper names files by the sha256 of their bytes (evidence MANIFEST.tsv and evidence.jsonl rows, evidence-index.tsv, the 8-digit sha8 and patch names 0001-<sha8>); those bytes hold this run's temp paths and drawn ids, so the digest differs while the file is the same. A digest (64 digits, or its first 8 as a whole word) that is the sha256 of a listed file's bytes as the call saw them (raw256) becomes <sha256:PATH> with PATH that file's path (normalised; the digest in its own name written <self>), so which file the helper hashed is still compared, and a digest of no listed file stays as it is."
+    },
+    {
+      "id": "runner",
+      "kind": "runner",
+      "why": "the test runner (run.pl; the replay tool in a replay) stands in for Claude Code: the helper finds its pid and start time by walking up from itself and writes them into rows, a by-pid/<pid>-<start>.live-<sid8>.json name and the like. They are the OS's numbers for that process. The record names its runner (`runner`), so only that pid and that start time become tokens; that the helper found the runner, and where it wrote it, is still compared."
+    },
+    {
+      "id": "file-identity",
+      "kind": "file-identity",
+      "keys": [
+        "ino",
+        "inode"
+      ],
+      "min_digits": 6,
+      "why": "an inode number is the filesystem's number for a file: a new file (every file of a replay's restored tree, every file of a second recording) gets another. The helper stores inodes to notice a log that was replaced (sweep.pm, cache.pm, reconcile.pm). Each inode becomes the path of the listed entry that has it (the record's own entries, the replay's own tree and restored state), PATH@pre for the version of a path the call replaced, so what is compared is which file, and which version of it, the helper described; a \"dev:ino\" must name the entry's device too; an inode of no listed file stays a number. The replay also rewrites stored inodes in the restored tree to the restored files' (callrec.restore), so the helper sees the same files as unchanged. Whether the call kept each file as the same file or replaced it is compared apart (diff_records), so append-in-place vs write-and-rename is a difference."
+    },
+    {
+      "id": "real-clock-age",
+      "kind": "age",
+      "when": "no-clock",
+      "where": [
+        "stdout"
+      ],
+      "pattern": "(?<![^\\n])age: (-?[0-9]+[hd] T[123])(?=\\n|$)",
+      "date": "(?<![^\\n])date: ([^\\n]+)",
+      "as": "age: <age>",
+      "why": "`locate` prints a handoff's age as now minus its date (skills/locate.pm _age: whole hours and T1 under a day, whole days and T2 up to 7 days, T3 beyond); a call that ran without the test clock (STORE_TEST_NOW) takes now from the real clock, so the number, the unit and the tier grow with the day the call ran on (a replay run more than 7 days after the handoff's date prints T3 where the recording, made within them, printed T2). The line is set aside only when it is exactly what _age gives for the `date:` line of the same output and a now within that side's own run (clock.t0 to its end plus 1 s), so a wrong number, unit or tier is a difference; the date line itself is compared under the other rules, and a line with no date to count from is compared as it is. Runs before wall-clock, which would mask the date. Calls with the test clock print an age compared exactly."
+    },
+    {
+      "id": "wall-clock",
+      "kind": "wall-clock",
+      "why": "times read from the real clock: a file's mtime in an evidence MANIFEST or ref file, a row written without the test clock, run.pl's own stat captures and paths.jsonl rows, a cache key holding an mtime, a fixture aged 60 minutes or a day on the real clock (run.pl `age`, `mtime_ago_s`; a case with a test clock dates its fixtures with `touch` at a fixed time on that clock instead, run.pl clock_mix), a commit date in a format-patch header, a copy name stamped with the real time. ISO 8601 with an offset, `YYYY-MM-DD HH:MM +ZZZZ`, RFC 2822, `YYYY-MM-DD_HH-MM-SS` and 10-digit epoch seconds that fall between 32 days before either call's start and 15 minutes after its end become <wall-clock:SHAPE>, SHAPE the time as written with its digits as D (RFC 2822's day of month, 1 or 2 digits by the date alone, as D?D) and its zone kept, so the format, the fraction's length and the zone text are still compared exactly; a zone whose offset is the one the record's own TZ (every golden record sets one; a session record only when the session had TZ set, and without one no zone is <tz-offset>) has at that instant becomes <tz-offset:FORM> (FORM its text with digits as D), so a DST zone that moved between the recording and the replay (AT-TS-03 #109/2/1, #109/4/1 under America/New_York, #109/5/1 under Europe/Berlin) is not a difference, while a zone that is not the record's (a fixed Z, another offset, +0300 for +03:00) still is. Each pair is then compared as the same instant, or as the same instant relative to its own call's start within setup_s (the runner's setup before a call) plus both calls' run times plus 2 seconds (call starts are whole seconds), plus the format's precision, so an mtime aged 60 minutes is still 60 minutes old, a lease a minute off is a difference, and a real time where the test clock (STORE_TEST_NOW, kept the same in both runs) was due is still a difference. Two calls less than close_s apart compare every instant exactly. In a replay of a call that ran with the test clock the restore writes every pre-state file back at its recorded mtime (clock.t0 + mtime_rel), so a pair where either time equals one of those instants must be that same instant, with no fallback to the same offset from the call's start: a helper that prints now where it should print a file's mtime (an evidence MANIFEST.tsv mtime column, a ref file's `mtime:` line) is a difference even though the fixture was written within the tolerance of its call's start. An instant that is also the mtime of a file the recorded call wrote in its own run is left out (a time printed there may be that new file's mtime, a fresh reading: publish's MANIFEST.tsv mtime column is its copy's, HT-JV-05 #192/4/1). Not covered: a fixture whose mtime is in the second the call wrote files (in tmp/golden-d3-r1 most evidence fixtures: the review's now-for-mtime mutant of evidence.pm fails 3 records, the other 15 whose rows it changes pass), and a call without the test clock, whose restore sets mtimes relative to now (they move with the replay like any real-clock reading). A zoneless YYYY-MM-DD_HH-MM-SS stamp's instant is read in the record's TZ (so a DST change moves none); in a record with no TZ it is local time read as UTC. In a replay a time the call was given (its inputs hold that text) keeps its literal, so a helper that writes now where it should copy a given time is a difference. One exception: a given time inside the recorded call's own run, from its start (clock.t0, the start floored to whole seconds, taken before the helper ran; for a form without seconds the start of that minute, never the minute before it; a zoneless YYYY-MM-DD_HH-MM-SS stamp read in the record's TZ) to 1 s after its end, could be the recorded helper's own fresh reading in the same second as an earlier step's row (HT-HC-01, HT-PB-03), so there it is compared as a real-clock time; a given time before t0 cannot be a reading of this call and keeps its literal. Only the text as given is pinned: a given time the helper prints in another form (another format or zone) is compared as a real-clock time, with the window above.",
+      "back_s": 2764800,
+      "ahead_s": 900,
+      "setup_s": 5,
+      "close_s": 180
+    },
+    {
+      "id": "pid",
+      "kind": "pid",
+      "keys": [
+        "pid",
+        "*_pid"
+      ],
+      "why": "rows carry the pid of the process that wrote them (the helper itself, a child it started): the OS's choice. The runner's pid becomes <runner-pid>; in a replay a pid the call was given (in its stdin, pre-state rows or the STORE_TEST_CLAUDE_PID seam) keeps its literal, so copying a given pid is still checked; 0, 1 and negative numbers keep their literal (0 names no process, identity::alive reads it as not alive; 1 is init; a negative one is an error value), so a helper that writes one of them where a real process was due is a difference; any other pid becomes <pid>, and that a pid is there, as a number, is still compared. Not checked: which real process (the helper itself or its parent) a pid of 2 or more names; records do not hold the helper's own pid."
+    },
+    {
+      "id": "masked-width",
+      "kind": "masked-width",
+      "keys": [
+        "mb"
+      ],
+      "under": [
+        "watch_mb"
+      ],
+      "members": ["pid", "*_pid", "ino", "dev", "ms", "start_ms", "reconcile_ms", "gsd_ms", "watch_ms", "watch_window_ms", "reconcile_budget_ms"],
+      "objects": ["checkpoint_ms", "watch_mb"],
+      "why": "0.1.x writes the log folder's size (`watch_mb`: {mb, ...}) into the transcript offsets (<sid>/offsets/*.off) and the gsd state; that folder's files carry the pids of the processes that wrote rows and the inodes and devices of the files they track (gsd-scan.json's ino and dev, the lock records' pid), which the pid and file-identity rules mask in each file but not in a byte total over them: a pid has 4 digits in one run and 5 or 6 in another, an inode 9 or 10, so the total moves by the width differences (recorder_test's session replay: 2811 bytes against 2805 at the first Stop, gsd-scan.json 520 against 522). A total may differ by at most, per member name, the larger side's count of such members times the difference between the widest and the narrowest value either side holds; any other difference in it is one, and the members themselves are still compared by their own rules. The log's rows also carry the real-clock durations the durations and stop-budget-left rules set aside (stop_timing's ms, start_ms, reconcile_ms, gsd_ms, watch_ms, watch_window_ms and reconcile_budget_ms: 99 ms in one run, 106 in another, AT-C-08), whose widths move the total the same way, so they count among the masked members. Two more width sources move the total and are counted the same way, as `objects` (every number that is a member of a flat object of that name, whatever its value): a checkpoint's checkpoint_ms members, real-clock durations it writes into both the classic log and the checkpoint file (AT-P5-05: total 115 vs 87, git 68 vs 46: two bytes at step 3), and the earlier total's own text in the offsets file (watch_mb.mb, a float of 14 to 21 characters: 0.00421333312988281 vs 0.00421142578125 moves the next total by 3 bytes). A difference of more than all of these together is still one."
+    },
+    {
+      "id": "pid-file",
+      "kind": "pid-file",
+      "names": [
+        "pid",
+        "*.pid"
+      ],
+      "why": "a pid file of a process the case or the call started (a slow queue stub, a background job) holds that process's pid. It is compared as present, with its mode, holding one decimal number of 2 or more (0 and 1 name no process the case started) with the same whitespace before and after it (a newline added or dropped is a difference); a file that holds anything else is compared as it is."
+    },
+    {
+      "id": "nonce",
+      "kind": "rename",
+      "define": {
+        "keys": [
+          "nonce",
+          "dispatch",
+          "ci_nonce",
+          "nonce_found",
+          "deferred"
+        ],
+        "value": "[0-9a-f]{8}",
+        "text": [
+          "(?:n=|dispatch/|--nonce[ =]|/\\.staging/[0-9a-z]+-)([0-9a-f]{8})(?![0-9A-Za-z])"
+        ]
+      },
+      "prefix": 6,
+      "pin": "inputs",
+      "why": "the per-compaction nonce (nonce.pm) and the stage nonce of begin (stage <bucket>/.staging/<sid8>-<nonce>) are 8 hex digits from /dev/urandom, drawn anew on every run with no test seam; the nonce names dispatch/<nonce>.json, resume-claimed/<nonce>, ss-seen/<nonce>, rows and the stage folder, and its first 6 digits name the summary copy (_c<seq>-<id6>.md), pending/<id6>.post.*, swept/<id6> and reconcile's copied keys. Values are defined only where a nonce is written (its JSON members, the marker n=, dispatch/, --nonce, .staging/) and renamed wherever they show, the short form with the same number, so one call using one nonce everywhere, and which file holds which nonce, are still compared. In a replay a nonce the call was given keeps its literal: only the ones it drew are renamed."
+    },
+    {
+      "id": "nonce-sha",
+      "kind": "sha8-of",
+      "keys": [
+        "instructions_sha8"
+      ],
+      "of": "stdout",
+      "why": "the sha8 of the compaction instructions (hook.pl PreCompact: the first 8 digits of the sha256 of the text it prints), whose marker line embeds the random nonce (see the nonce rule), so a drawn nonce gives another value. A value the call was given (dispatch --instr-sha8, a row in its pre-state) keeps its literal in a replay, so copying it is still checked; a value the call computed must be the sha8 of that side's own stdout (checked on each side before it becomes <sha8:stdout>; a recording whose stored stdout holds a placeholder cannot be checked and counts as stdout's), and anything else is <sha8:other>. The instructions text itself is compared in stdout after the nonce rule."
+    },
+    {
+      "id": "derived-digest",
+      "kind": "digest-of",
+      "members": [
+        {"key": "filled_sha256", "of": ["skill", "template"], "sep": "\u0000"},
+        {"key": "mark", "window": {"path": "path", "offset": "offset", "max": 256}}
+      ],
+      "why": "0.1.11 stores digests of texts the helper builds from the call's own paths, which differ between any two runs: trial-measure's old.filled_sha256 is the sha256 of the old skill and its template joined by a NUL after both had {RUN_HANDOFFS} filled with the trial folder under $HOME (trial.pm old_skill, AT-DH-22), and gsd-scan.json's mark is the sha256 of the up to 256 transcript bytes before the cached offset (gsd.pm _mark), which hold the case's $TMP paths (AT-GR-01, -02, -09, AT-E-09). The value is checked as a derived value, not set aside: on a side that can give that text's raw bytes (a replay's own result, which carries its decoder, or a text with no placeholder) it must be the digest of that side's own skill and template members, or of the 256 bytes before its own offset in its own copy of the file its path member names; else it is <sha256:other>, so a port that hashes other bytes (no NUL, 255 bytes, the bytes after the offset) is a difference. A recording whose text holds a placeholder (its paths are not kept) cannot be checked and counts as its own digest, as sha8-of counts such a stdout. The texts themselves (skill, template, the transcript, path, offset) are compared under the other rules."
+    },
+    {
+      "id": "anon-sid",
+      "kind": "rename",
+      "define": {
+        "text": [
+          "(?<![0-9A-Za-z])(anon-[0-9a-f]{16})(?![0-9A-Za-z])"
+        ]
+      },
+      "forms": ["sid8"],
+      "pin": "inputs",
+      "why": "a call without a session id gets anon-<16 hex> from /dev/urandom (skills/ctx.pm); it names that call's log file, and its short form (skills/ctx.pm sid8: letters and digits, lower-cased, the first 8: anon1a2b) names begin's stage folder <bucket>/.staging/<sid8>-<nonce> and the sid8 member begin prints (CW-1). Renamed consistently, the short form as that value's, so which file and which stage it wrote, and that the stage is that id's, are still compared; one the call was given keeps its literal in a replay."
+    },
+    {
+      "id": "durations",
+      "kind": "duration",
+      "keys": [
+        "ms",
+        "start_ms",
+        "reconcile_ms",
+        "gsd_ms",
+        "watch_ms"
+      ],
+      "events": [
+        "measure",
+        "queue_add",
+        "checkpoint",
+        "sweep_evidence",
+        "resume_remeasured",
+        "stop_timing"
+      ],
+      "under": [
+        "checkpoint_ms"
+      ],
+      "copied": [
+        "compaction"
+      ],
+      "texts": [
+        {"pattern": "(?<![^\\n])ok list-time \\(([0-9]+) ms, limit [0-9]+ ms\\)", "where": ["stdout"]}
+      ],
+      "slack_ms": 100,
+      "seam_ago": {"events": ["stop_timing"], "keys": ["ms", "start_ms"], "env": "STORE_TEST_HOOK_START_AGO_MS"},
+      "as": "ms",
+      "why": "elapsed milliseconds the call measured with the real clock (util::clock_ms, never the test clock), by structure, not by name: the `ms` of a row whose ev is measure, queue_add, checkpoint, sweep_evidence, resume_remeasured or stop_timing, and stop_timing's start_ms, reconcile_ms, gsd_ms and watch_ms (0.1.3's one row per Stop, hook.pl _stop_row: what the Stop and its phases took; its budgets reconcile_budget_ms and watch_window_ms stay exact) (rc::emit rows; a member of the row object itself, while an `ms` inside an object nested in the row is compared exactly), and each member of a checkpoint_ms object in such a row or in no row at all (the checkpoint's stdout and checkpoint/<nonce>.json). Every other `ms` is compared exactly: reconcile.json's boundary lists hold the transcript fixture's durationMs under the name `ms` (reconcile.pm), which a later call reads back, and fixture rows (a `sweep` row run.pl wrote) hold the fixture's numbers. A compaction row copies checkpoint_ms from the checkpoint file an earlier call wrote (postcompact.pm): set aside only between two recordings, while a replay restores that file, so there the copy is compared exactly. In a replay a duration is set aside only when it is a number from 0 to the longer of the two calls' run times plus slack_ms (a duration the call measured cannot be longer than the call); a negative one, a longer one or a non-number is compared exactly. The longer of the two, not each side's own, so a row from before the call that both sides hold is set aside on both or on neither. That the duration is there, as a number, is still compared; budgets (budget_ms) are other names and stay exact. The export manifest's ms is inside the report zip, which is compared byte for byte. `texts`: 0.1.6's `queue check` prints how long the queue command's list took (skills/queue check, `ok list-time (<n> ms, limit <m> ms)`, AT-QK-01): the same bound, so a negative or longer time, another limit or another wording is a difference."
+    },
+    {
+      "id": "stop-budget-left",
+      "kind": "budget-left",
+      "events": ["stop_timing"],
+      "budget_ms": 3500,
+      "reserve_ms": 300,
+      "seam_widen": "STORE_TEST_STOP_BUDGET_MS",
+      "seam_ago": "STORE_TEST_HOOK_START_AGO_MS",
+      "items": [
+        {"key": "watch_window_ms", "cap": 3000, "keep": 0, "floor": 200, "pattern": "(?<![^\\n])stop-watch-window ([0-9]+)(?=\\n|$)", "where": ["content"]},
+        {"key": "reconcile_budget_ms", "cap": 2000, "keep": 1000, "pattern": "(?<![^\\n])stop-reconcile-budget ([0-9]+)(?=\\n|$)", "where": ["content"]}
+      ],
+      "why": "0.1.3's Stop budget (hook.pl): the watcher's window and reconcile's budget are what is left of one 3,500 ms budget, counted on the real clock from the helper's start (_stop_left: min(cap, budget - 300 ms reserve - keep - the time since main.pl's mark)): the watcher at most 3,000 ms and at least 200 (keep 0), reconcile at most 2,000 ms (keep 1,000 for the watcher). They show in the stop_timing row (watch_window_ms, reconcile_budget_ms) and in the test trace (stop-watch-window, stop-reconcile-budget), and move with the host's speed (HS-02, HS-05, HS-06, AT-M4-03, AT-ST-06, RR-S21-01, RR-S21-04: 3000 vs 2978). A value is set aside only within the range its own call allows: at most the cap and what the budget leaves after the record's STORE_TEST_HOOK_START_AGO_MS (main.pl's mark moved back: HS-02) under the budget STORE_TEST_STOP_BUDGET_MS widens (HS-03); in a replay at least that less the longer call's run time and slack_ms; between two recordings (a row an earlier call wrote) at least the floor. So a port that does not count the time since the start (3000 where the seam leaves 849), counts it twice, ignores a seam or caps another way is a difference; the budget's other members (reconcile_ms, watch_ms: the durations rule) and the row's other fields are compared as before."
+    },
+    {
+      "id": "fixture-uuid",
+      "kind": "rename",
+      "only": "compare",
+      "define": {
+        "text": [
+          "(?<![0-9A-Za-z-])([uab]-[0-9a-f]{12}|p-[0-9a-f]{8})(?![0-9A-Za-z])"
+        ]
+      },
+      "why": "run.pl's transcript fixture gives rows random uuids (u-, a-, b- + 12 hex; logicalParentUuid p- + 8 hex), drawn anew per recording; the helper copies them into offsets, reconcile and rows. Renamed consistently, so which row the helper pointed at is still compared. A replay restores the fixture, so there they are compared exactly."
+    },
+    {
+      "id": "alert-id",
+      "kind": "rename",
+      "only": "compare",
+      "define": {
+        "keys": [
+          "alert_id"
+        ],
+        "value": "[a-z0-9]+-[0-9a-f]{8}"
+      },
+      "why": "an alert id is <rule>-fnv8(rule|sid|parts) (watch/alerts.pm) where the parts are fixture uuids or nonces, which differ between two recordings. Renamed consistently, so the same alert in the row, the alerts folder and stdout is still the same. A replay computes it from the restored inputs, so there it is compared exactly."
+    },
+    {
+      "id": "body-hash-id",
+      "kind": "rename",
+      "only": "compare",
+      "define": {
+        "keys": [
+          "id6"
+        ],
+        "value": "h[0-9a-f]{5}",
+        "text": [
+          "(?:pending/|_)(h[0-9a-f]{5})(?:-[0-9]+)?\\.(?:post\\.|md)"
+        ]
+      },
+      "why": "a summary without a nonce gets the id h + 5 hex of its normalised body's sha256 (copies.pm id6), naming pending/<id>.post.*, the copy's file name and reconcile's copied keys. In these cases the body holds a nonce or a time an earlier step of the same recording drew, so a second recording gets another id. Renamed consistently, so which copy is which is still compared; a replay is given the recorded body, so there the id is compared exactly."
+    },
+    {
+      "id": "drawn-digest",
+      "kind": "rename",
+      "only": "compare",
+      "define": {
+        "text": [
+          "(?<![0-9A-Za-z])([0-9a-f]{64})(?![0-9A-Za-z])"
+        ]
+      },
+      "prefix": 8,
+      "why": "a sha256 (and its 8-digit sha8) of bytes no record lists: a withheld patch the call made from a case repo (its diff holds the commit ids and dates of that recording), a copy an earlier step removed. Runs after content-hash, so a digest of a listed file is never renamed here. Renamed consistently between two recordings, so the same digest in the row, the MANIFEST and stdout stays the same; a replay restores the inputs as recorded, so there these digests are compared exactly."
+    },
+    {
+      "id": "shell-kill-report",
+      "kind": "mask",
+      "where": [
+        "stderr"
+      ],
+      "pattern": "(-store: line )[0-9]+(: +)[0-9]+( Killed: [0-9]+)",
+      "as": "\\1<line>: <pid>\\3",
+      "why": "when the perl a hook's launcher starts dies on a signal (AT-P-13's stand-ins that kill themselves), the shell running the launcher reports `<launcher>: line <n>: <pid> Killed: 9` on stderr: the pid is the OS's, and the line is the launcher's own, which differs between the test build a recording runs (its record mode adds lines) and the stock launcher a replay runs. The shell pads the pid to five places, so the blanks before it go too. The launcher's name, the signal and the rest of the report are still compared."
+    },
+    {
+      "id": "temp-names",
+      "kind": "mask",
+      "pattern": "(\\.(?:publish|tmp)-)[0-9]+-[0-9a-f]+",
+      "as": "\\1<pid>-<random>",
+      "why": "the helper writes a file atomically through <name>.tmp-<pid>-<random> or <name>.publish-<pid>-<random> next to it; the pid and the random part name only that temporary file. Only those two parts are set aside: the final name, which kind of temporary file it is (.publish- or .tmp-, another write path), and an error that names it are still compared."
+    },
+    {
+      "id": "load-drop-mover",
+      "kind": "mask",
+      "pattern": "(/\\.sessions/loads-drop/[0-9]+-)[1-9][0-9]*(?![0-9A-Za-z])",
+      "as": "\\1<pid>",
+      "why": "0.1.3's load prune (lib/plugver.pm, the move aside) names the folder it moves the load records into <root>/.sessions/loads-drop/<epoch>-<pid> after the moving helper's own pid ($$), which differs in every run (V013-VS-08, V013-VS-10). Only that pid part is set aside: the folder's place, its epoch (the test clock's), the records moved into it and back, and their names are still compared."
+    },
+    {
+      "id": "lock-age-real-clock",
+      "kind": "real-clock-mtime",
+      "paths": [
+        "$ROOT/.sessions/loads-drop/.lock"
+      ],
+      "why": "0.1.3's load prune and drain share loads-drop/.lock, and a lock over 120 s old is a killed hook's and is removed: plugver.pm _locked compares its mtime with Perl's time, the real clock, whatever the test clock (STORE_TEST_NOW) says. A replay of a call with the test clock restores every pre-state file at its recorded instant (clock.t0 + mtime_rel), which is days old by the time of any later replay, so a lock the case had just written (V013-VS-10's step 1: a prune holds it) reads as stale and goes. Such a file gets now + its recorded mtime_rel instead: it is as old by the real clock as it was when recorded (a fresh lock stays fresh, a lock aged past 120 s stays stale), and its post-state mtime is compared against that. Nothing is set aside: no difference is masked, only the restore's clock for these paths."
+    },
+    {
+      "id": "prune-plan",
+      "kind": "plan-id",
+      "calls": ["prune"],
+      "where": ["stdout", "paths"],
+      "why": "prune's plan id is the first 12 hex of the sha256 over the path, size and mtime of each file it would delete (skills/prune.pm), and those paths hold the case's $TMP, so two runs print other plans. Where the call is an --apply that deleted files, the converter derives it ($PLAN1 from the deleted files, callrec.plan_vars), and a replay hands the helper the plan of the files as it restored them, so a helper that hashes other bytes refuses it (exit 3, plan-changed). A dry run whose printed plan a later --apply of its case takes, and that apply deleted files the dry run's own pre-state holds with the sizes and mtimes that hash to it (prune.pm hashes the same @drop for both, :466), gets that $PLAN1 too (HT-PR-01 step 9 before step 10, HT-PR-03 step 1 before step 2); its plan is then compared as it is, and a replay recomputes it from the files it restored, so a dry run that prints a plan its own apply would refuse is a difference. On Windows the replay hashes the paths in the helper's own spelling (an MSYS Perl helper's /c/... roots, a native helper's W-PATH-1), as for the scope tags. Elsewhere it is set aside, only in prune's own texts: a dry run's (with no derived plan) `plan: H (apply: prune --apply --plan H,` with the same H twice (two other words stay a difference), a refused apply's `the dry run's plan was X, now Y:` where X must be the call's own --plan argument (anything else stays as it is) and Y is set aside, and that argument itself when it is a 12 hex word (a stale plan a dry run printed in another step: HT-PR-01's step 8). Not checked: the plan of a dry run no apply of that plan follows (the formula is checked by the derived records)."
+    },
+    {
+      "id": "len-shift",
+      "kind": "len-shift",
+      "keys": [
+        "bytes",
+        "instructions_bytes",
+        "to_off",
+        "from_off",
+        "off",
+        "offset",
+        "len",
+        "size"
+      ],
+      "max_multiple": 64,
+      "widths": [
+        "pid",
+        "*_pid",
+        "ino",
+        "dev"
+      ],
+      "exact": [
+        "bytes",
+        "instructions_bytes",
+        "len",
+        "size"
+      ],
+      "texts": [
+        {
+          "file": "$WATCH/*/reconcile.json",
+          "at": "classic.off",
+          "text": "$WATCH/{1}.classic.jsonl"
+        },
+        {
+          "file": "$WATCH/*/reconcile.json",
+          "at": "rolls.off",
+          "text": "$WATCH/{1}/compactions.jsonl"
+        },
+        {
+          "file": "$TMP/*/home/.local/state/*/handoffs/.watch/*/reconcile.json",
+          "at": "classic.off",
+          "text": "$TMP/{1}/home/.local/state/{2}/handoffs/.watch/{3}.classic.jsonl"
+        },
+        {
+          "file": "$TMP/*/home/.local/state/*/handoffs/.watch/*/reconcile.json",
+          "at": "rolls.off",
+          "text": "$TMP/{1}/home/.local/state/{2}/handoffs/.watch/{3}/compactions.jsonl"
+        },
+        {
+          "file": "$TMP/*/h/.watch/*/reconcile.json",
+          "at": "classic.off",
+          "text": "$TMP/{1}/h/.watch/{2}.classic.jsonl"
+        },
+        {
+          "file": "$TMP/*/h/.watch/*/reconcile.json",
+          "at": "rolls.off",
+          "text": "$TMP/{1}/h/.watch/{2}/compactions.jsonl"
+        },
+        {
+          "file": "$WATCH/*/watch-cache/state.json",
+          "at": "len",
+          "text": "$WATCH/{1}/watch-cache/rows.jsonl"
+        },
+        {
+          "file": "$WATCH/*/watch-cache/state.json",
+          "at": "src.classic.off",
+          "text": "$WATCH/{1}.classic.jsonl"
+        },
+        {
+          "file": "$WATCH/*/watch-cache/state.json",
+          "at": "src.rollup.off",
+          "text": "$WATCH/{1}/compactions.jsonl"
+        },
+        {
+          "file": "$WATCH/*/watch-cache/state.json",
+          "at": "src.alerts.off",
+          "text": "$WATCH/{1}.alerts.jsonl"
+        },
+        {
+          "file": "$WATCH/*/watch-cache/state.json",
+          "at": "src.mod.off",
+          "text": "$WATCH/{1}.jsonl"
+        }
+      ],
+      "why": "two recordings have temp folders of different lengths (run.pl names its folder store-h-<pid>-<hex>, and pids have 4 or 5 digits), so a byte count or offset of text that holds such paths differs by q times that difference, q the number of those paths in the text. A byte count (`exact`) must differ by exactly the number of $TMP-rooted placeholders in one text either record holds, times the difference; an offset into such a text by at most the largest such number. An offset also moves with the real-clock durations printed in the text it points into (the durations rule's members, which a call writes into its log: a measure row's \"ms\":4 in one run and \"ms\":42 in the other move every offset past that row by one byte; between two recordings AT-IC-02 and AT-M5-10, in a stock replay under load AT-M3-15 and AT-M4-03). `texts` names that text for each offset into a log the helper keeps (reconcile.json's classic and rolls offsets, the watch cache's per-stream offsets; `file` a path pattern whose `*`s match within one path part, `at` the dotted place of the member, `text` the pointed-into path with {1}, {2}... for what the `*`s matched; the log folder of a call a lib step makes with its own home, HOOK-LAZY-01's $TMP/lazy/home, is named under $TMP). Such an offset must move by exactly the signed sum of the width differences (the other side's width minus the expected side's) of the durations in that text, in the same state (pre or post), whose line ends at or before the offset in the expected text; so a row written after the offset was read moves it by nothing, a stale or wrongly signed offset is caught, and width changes that cancel out allow no move. Every other offset (a transcript offset: reconcile.json's main and subs, the offsets files, a sweep row's to_off and from_off; any offset on stdout) points into a text with no durations and gets no such move, nor does a byte count. When the two texts hold other numbers of durations, or the expected side's position of a changed duration is not known (a placeholder whose length the record does not give before it), the offset gets no move either. The $TMP part applies only between two recordings, on what is left after the durations' move: a replay pads $TMP to the recorded length, so there a byte count must be equal, and an offset may move by the durations' widths only. The rows also carry pids, inode and device numbers (`widths`: pid, *_pid, ino, dev, which the pid and file-identity rules mask in each row but not in an offset past it): Dev-1-jobs-stream's classic log holds the runner's pid of 5 digits in one recording and 4 in the other, eight rows before the offset, so its `classic.off` is 2414 against 2406; each such member counts as a duration does, by its width difference and where its line ends. An `exact` byte count whose text `texts` names (the watch cache's `len`, the length of its rows.jsonl) moves by every such difference in that text, since every row ends within it. A home under $TMP with any first part (AT-P5-05's `$TMP/räume/h`) names its log folder's texts too."
+    },
+    {
+      "id": "snapshot-sum",
+      "kind": "mask",
+      "only": "compare",
+      "where": [
+        "content"
+      ],
+      "pattern": "( sum )[0-9]+(?=\\n|$)",
+      "as": " sum <sum>",
+      "why": "a case's own snapshot script (AT-RM-13, AT-RM-14 case.json) writes `<path> sum <n>`, a sum of the file's raw bytes, which hold this recording's temp paths; the case checks its snapshots itself, and the files' contents are compared in their own right. A replay restores the snapshot as recorded."
+    },
+    {
+      "id": "work-hash",
+      "kind": "keys",
+      "only": "compare",
+      "keys": [
+        "work_hash"
+      ],
+      "as": "work-hash",
+      "why": "begin and publish store a sha256 over the work tree's `git diff HEAD --binary` and its untracked files' bytes (skills/gitfacts.pm work_hash); in these cases the untracked files are the case's own handoff and stage files, which hold the nonces and times that recording drew, so a second recording gets another value. Whether the work tree changed between two calls is what the helper decides from it, and that decision shows in the rows and outputs compared. A replay restores the tree as recorded and compares the value exactly."
+    },
+    {
+      "id": "name-order",
+      "kind": "sorted-by",
+      "only": "compare",
+      "lists": [
+        {
+          "path": "**/watch-cache/rows.jsonl",
+          "member": "f"
+        },
+        {
+          "path": "**/offsets/*.off",
+          "at": "session.jd"
+        }
+      ],
+      "why": "the watch cache lists dispatch/<nonce>.json files by name (watch/cache.pm, a sorted listing) and keeps the joined dispatches as a sorted set of nonces (watch/rules.pm session.jd), so the order of those entries follows the nonces each recording drew. Between two recordings these lists are compared in the order of their normalised entries; every entry and every other list keeps its place. A replay restores the nonces as recorded, so there the order is compared as it is."
+    },
+    {
+      "id": "load-drain-batch",
+      "kind": "drain-subset",
+      "folder": "(.*/\\.sessions)/loads-drop/[^/]+",
+      "dest": "\\1/loads",
+      "why": "a process's first start drains at most a batch of the oldest folder a prune moved aside (plugver.pm _drain_locked): the batch is util::list_dir_max over that folder (plugver.pm:323, util.pm:467), the first entries readdir gives, an order nothing specifies (APFS, ext4 and NTFS each give their own; the record names end in a per-run scope tag). V013-VS-08's last step drains three of five records that share one fate (old records of a version and scope loads/ holds: all unlinked). So the two post-states may differ in which entries are left in that folder and which went back to loads/, but both must have taken as many entries, put as many back as new files of the same names, and given each entry both took the same fate: a drain that ignores the batch (STORE_TEST_LOADS_BATCH) takes all five and is a difference, as is one that puts back or keeps a record the other unlinked. Everything else in those files (content, mode, mtime class) is compared for the names both sides hold."
+    },
+    {
+      "id": "regex-budget-cut",
+      "kind": "budget-cut",
+      "records": [
+        "U-06#[0-9]+/(3[7-9]|[4-9][0-9])/[0-9]+"
+      ],
+      "floor": 1,
+      "markers": "(.*)/once/regex_timeout\\.([a-z_]+)\\.([0-9]+)\\.budget",
+      "log": "\\1.classic.jsonl",
+      "row": {
+        "ev": "regex_timeout",
+        "why": "budget"
+      },
+      "why": "a process runs a setting's user patterns in position order in children whose time comes out of one real-clock budget (userre.pm $BUDGET_S, a hook's %REGEX_S share); once it is spent, every later position takes its setting's safe side unrun and writes one empty once/regex_timeout.<key>.<position>.budget marker and one regex_timeout row (why budget) per session. Which position the budget runs out at is the clock's: U-06's step 37 runs twenty patterns that each finish under their limit in PermissionDenied's 0.4 s budget (cmd/hook.pl %REGEX_S, a fifth of its 2 s hook) and expects the cut, and two recordings cut at position 3 and 4 (the markers and rows then stay in the later steps' states). So the two sides may cut at another position, when each side's markers of that key are empty files at every position from its cut to the same last one, its classic log holds exactly one such row for each position only it cut, and the other side's log none. Those markers and rows are set aside; a gap, another last position, a marker with bytes, a missing or doubled row, or a row of a position the other side cut is a difference, as is everything else in the log. So is a cut at the first position (`floor`) on one side only: that pattern runs while more than 10 ms of the budget is left (userre.pm run, `$left <= 0.01`), so a side that cut there finished no pattern (a helper that runs none passes no record then). The rule holds for U-06's records from step 37 on (`records`), the only ones holding such markers (d7)."
+    },
+    {
+      "id": "report-zip-duration",
+      "kind": "zip-members",
+      "paths": ["**/afk-compact-report-*.zip"],
+      "members": {"manifest.json": {"duration_keys": ["ms"]}},
+      "why": "watch report --zip (watch/export.pm) writes into the zip's manifest.json how long the export took, `ms` = int((watch::io::mono() - t0) * 1000) on the real clock (export.pm:1051, t0 at :1210), with no test seam: 22 ms in one recording and 23 in the other (RF-10 steps 6 to 8), so the archive's bytes and CRC differ though every other byte is the same. Such a zip is compared member by member: the members' names, order and header fields (date, compression, modes, flags) and every member's bytes stay equal; in manifest.json only the one top-level `ms` may differ, a whole number of at least 0 on both sides (in a replay at most the call's run time, the durations rule's bound). A member that differs anywhere else, a member more or less, or a manifest with a second `ms` is a difference."
+    },
+    {
+      "id": "noop-truncate-mtime",
+      "kind": "same-bytes-mtime",
+      "records": [
+        "AT-ST-09 b \\(.*\\)#[0-9]+/4/1",
+        "AT-ST-09 c \\(.*\\)#[0-9]+/4/1",
+        "F2-4-reconcile-state#[0-9]+/2/1"
+      ],
+      "paths": [
+        "$WATCH/*/watch-cache/rows.jsonl"
+      ],
+      "why": "a replay rule plus a port vector, no Perl change: the watch cache's save (watch/cache.pm save) opens rows.jsonl O_RDWR, truncates it to the length state.json vouches for and appends what is new; with nothing new and no tail to drop it truncates the file to its own size. macOS moves the mtime on that same-size truncate, NTFS under Cygwin does not, so a replay on the PC read `mtime written during the call vs kept from before the call` for exactly these three records (AT-ST-09 b #99/4/1, AT-ST-09 c #101/4/1 and F2-4-reconcile-state #137/2/1 in a kit's golden-r8, the same ones in the d5 pair; a scan of every golden-r8 record found no other same-bytes rows.jsonl with a moved mtime). Only the mtime class is set aside, only between written and kept, only for these records' rows.jsonl, and only when on both sides the call kept the file as the same file (inode) and its bytes after the call are its bytes before it; a changed byte, a replaced file, a third class (an mtime set from elsewhere) or another file is still a difference. tests/vectors/w_fs_2.jsonl holds the same contract for the native helper's own save: the bytes, the same file, and an mtime that may move or not only when nothing changed."
+    },
+    {
+      "id": "budget-timing",
+      "kind": "timing",
+      "records": [
+        {
+          "record": "AT-E-02#[0-9]+/2/1",
+          "budget_ms": 8000,
+          "seam": "STORE_TEST_SWEEP_BUDGET_MS"
+        }
+      ],
+      "why": "no value is set aside. AT-E-02's second sweep step copies six 9 MB evidence parts against sweep.pm's real-clock budget. Records made before 27136655 ran it with no test seam, against budget_ms // 8000 (the d3 pair in about 6.1 s, the d4 pair in 6.9 and 7.8 s, the d5old pair in 8.7 and 8.6 s, over the budget, so its part 6 is recorded referenced-budget), so on a slow or loaded host the budget runs out and the helper rightly answers referenced-budget where such a recording copied; this rule is for those records (a kit's golden-r8 among them). From 27136655 on the step sets STORE_TEST_SWEEP_BUDGET_MS to 600000 (the d5 pair): part 6 is ref-only at the 50 MB cap on any host. The budget a record is judged by is the one its call ran with: budget_ms, or, when the record's env sets the entry's `seam` as sweep.pm reads it (STORE_TEST_MODE=1, 1 to 7 digits, no leading 0), that value (helper-replay record_budget). The replay hands the helper under test the record's env, the seam with it, so a helper that honours the seam cannot run out, and a seam record is never excused: 600000 ms lies far beyond the replay's 60 s cap, so its call is stopped as a TIMEOUT first, and a helper that ignores the seam or honours only part of it (min(seam, 8000)) and runs out FAILs on any host, slow ones (the Windows PC) included. tools/helper-replay reports a difference in a record without the seam as TIMING, apart from pass and fail, only when the replay itself ran at least budget_ms (timed on the monotonic clock from before the helper's process starts to its end, so it bounds the helper's own budget clock, which starts inside the call: a shorter replay cannot have run out of it) and every difference is what the budget running out explains: the sweep rows from the first one the replay printed as referenced-budget on, the TOTAL line, and those parts' copies or .ref.txt files, MANIFEST.tsv rows, evidence-index.tsv rows and sweep_evidence counts (helper-replay budget_expected). Anything else (a mode, another file, a row before the run-out) is a failure, and with --jobs above 1 a TIMING record is replayed again alone. Not checked while the budget runs out: what the turned parts would have shown, which for this record is evidence.pm's 50 MB TOTAL_MAX on part 6 (a cap mutant at 60 MB gives TIMING too)."
+    }
+  ]
+}

@@ -1,0 +1,284 @@
+{
+ "id": "manifest-bad-paths",
+ "spec": [
+  "MAN-4",
+  "MAN-5"
+ ],
+ "note": "a file outside the manifest's folder (a .. part or an absolute path), a folder, an unknown kind, or no manifest at all gives no-binary; the .. steps name paths that reach the stub if they were not refused; on Windows (proposed, MAN-4) a backslash separates parts too, and C:\\..., C:x, \\x and \\\\server\\share\\x are absolute",
+ "steps": [
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe ../native/stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe dir$EXE/../stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe $PLUGIN/scripts/native/stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe dir$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* jar stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe ..\\native\\stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe dir$EXE\\..\\stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe $PLUGIN_BS\\scripts\\native\\stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe C:stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe \\stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* exe \\\\localhost\\c$\\stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub",
+    "dir$EXE": "folder"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  }
+ ]
+}

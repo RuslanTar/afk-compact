@@ -1,0 +1,48 @@
+{
+ "id": "perl-git-bash-forms",
+ "spec": [
+  "PERL-2"
+ ],
+ "tags": [
+  "windows"
+ ],
+ "note": "proposed: Git Bash's Perl is found from CLAUDE_CODE_GIT_BASH_PATH in either separator form, else under %ProgramFiles%/Git; it runs with PATH starting <git>/<mingw>/bin;<git>/usr/bin; (Git Bash's order), where <mingw> is clangarm64 when <git>/clangarm64/bin exists (native ARM64 Git for Windows, remembered, not checked) and mingw64 otherwise; the fake Git folder has neither, so mingw64",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "fake-backslash",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "perl": "programfiles",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl status fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STUB_DO": "env:PATH"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_re": "(?i)^perl [^\\n]*\\nenv PATH=[^;\\n]*git[\\\\/](mingw64|clangarm64)[\\\\/]bin;[^;\\n]*git[\\\\/]usr[\\\\/]bin;"
+   }
+  }
+ ]
+}

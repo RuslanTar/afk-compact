@@ -1,6 +1,6 @@
 {
  "id": "CACHE-15-bar-forms",
- "note": "0.1.13: the meter's forms: --ascii (# and -, kw, ...), also under a locale that names another charset (LC_ALL, else LC_CTYPE, else LANG); --short (`c <suffix>`, `c cold`, `c cmp`), also when COLUMNS is below 60; --left (the time left instead of the age); colour: 16 ANSI colours (blue, yellow from 50%, red from 90%, cyan for keep-warm, magenta cold, none for compacted), reset after the segment, `auto` on unless NO_COLOR is set and not empty or TERM is dumb, `always` over NO_COLOR, `never` off. An unknown --color word is a usage error: stderr, exit 0. --json is unchanged and wins. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
+ "note": "0.1.13: the meter's forms: --ascii (# and -, kw, ...), also under a locale that names another charset (LC_ALL, else LC_CTYPE, else LANG); --short (`c <suffix>`, `c cold`, `c cmp`), also when COLUMNS is below 60; --left (the time left instead of the age); colour: 16 ANSI colours (blue, yellow from 50%, red from 90%, cyan for keep-warm, magenta cold, none for compacted), reset after the segment, `auto` on unless NO_COLOR is set and not empty or TERM is dumb, `always` over NO_COLOR, `never` off. An unknown --color word is a usage error: stderr, exit 0. --json is unchanged and wins. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps pin WT_SESSION and print the block meter there as on macOS and Linux, which never read it; the --ascii and locale steps pin it too, so their ASCII meter comes from --ascii or the locale alone, as on macOS and Linux; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -844,7 +844,7 @@
    }
   },
   {
-   "name": "LC_ALL UTF-8 over a LANG of C: UTF-8 (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "name": "LC_ALL UTF-8 over a LANG of C: the UTF-8 locale does not bring the blocks back (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
    "needs": [
     "msys-perl"
    ],

@@ -1,0 +1,269 @@
+{
+  "modules": [
+    "./register.ts"
+  ],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-noext-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-noext SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-exe-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-exe SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-bare-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-bare SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/sib/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-sib-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-sib SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/sib/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-sibexe-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-sibexe SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "sib/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-sibrel-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-sibrel SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "sib/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-sibrelexe-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-sibrelexe SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/../../../../../w/t/winprobe-d18/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-d18-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-d18 SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-noext-UserPromptSubmit-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-noext UserPromptSubmit 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-exe-UserPromptSubmit-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-exe UserPromptSubmit 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-bare-UserPromptSubmit-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-bare UserPromptSubmit 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-hold-UserPromptSubmit-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-hold UserPromptSubmit 120 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-exe-Stop-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-exe Stop 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/../../../../../w/t/winprobe-d18/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-d18-Stop-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-d18 Stop 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-exe-SessionEnd-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-exe SessionEnd 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-end-SessionEnd-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-end SessionEnd t8 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/../../../../../w/t/winprobe-d18/powershell",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-exec-d18-SessionEnd-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') exec-d18 SessionEnd 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

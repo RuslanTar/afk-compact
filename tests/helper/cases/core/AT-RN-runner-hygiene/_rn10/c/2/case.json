@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-10-inner-late",
+ "tmp_base": "repo",
+ "note": "AT-RN-10's inner late case (_rn10/c, second): the run's first tmp_base \"repo\" case, so its start makes the work dir in the --repo-tmp folder; with a link put on that folder's path since the run started, repo_tmp's check before it makes the folder refuses (a runner error)",
+ "steps": [
+  {"exec": ["/bin/test", "-d", "$TMP"], "expect": {"exit": 0}}
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-08-lib-unlistable",
+ "note": "a link in a folder no one can list: a sandboxed step leaves $TMP/sid/handoff-turn a link to the stand-in's .claude and makes $TMP/sid a folder no one can list (0300: it can still be passed through); the lib step handoff_turn_api writes its stage and published marks through the link",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../plant.sh", "$TMP", "sid/handoff-turn", "", "unlistable"], "expect": {"exit": 0}},
+  {"lib": "handoff_turn_api", "args": {"sid_dir": "$TMP/sid", "now": "2026-10-21T14:00:00Z", "bind": "abcdef02", "stage": "$TMP/st", "path": "$TMP/p.md"}}
+ ]
+}

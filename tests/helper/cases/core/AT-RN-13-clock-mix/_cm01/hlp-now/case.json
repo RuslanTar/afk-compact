@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-hlp-now",
+ "note": "run by AT-RN-13 only: a step of the hook_load_parity builtin's args.steps pins its own now and its setup list writes a file with mtime_ago_s (HT-PR-04's form): the builtin runs both, so refused (a dispatch with its own ts gives the builtin a row to compare)",
+ "steps": [
+  {"name": "would pass", "lib": "hook_load_parity", "args": {"steps": [
+   {"name": "aged", "now": "2026-11-08T12:00:00+03:00", "setup": [{"write": "@TMP@/old/run.log", "content": "old\n", "mtime_ago_s": 3456000}, {"dispatch": {"nonce": "a1b2c3d4", "ts": "2026-11-08T11:00:00+03:00"}}]}
+  ]}}
+ ]
+}

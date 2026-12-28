@@ -1,0 +1,171 @@
+{
+ "id": "lock-contention-8",
+ "covers": [
+  "W-LOCK-1"
+ ],
+ "note": "8 callers at once, each running save-copy 3 times in a row for one session: every save takes seq.lock, so the 24 copies get the seqs 1..24 once each; no caller times out, none sees another's record as stale (a lock_stale row would mean a torn or skipped lock), and the lock ends released",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "rounds": 5,
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s11.md",
+   "text": "<summary>\n⟪$BRAND v1 n=11aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=11aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s12.md",
+   "text": "<summary>\n⟪$BRAND v1 n=12aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=12aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s13.md",
+   "text": "<summary>\n⟪$BRAND v1 n=13aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=13aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s21.md",
+   "text": "<summary>\n⟪$BRAND v1 n=21aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=21aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s22.md",
+   "text": "<summary>\n⟪$BRAND v1 n=22aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=22aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s23.md",
+   "text": "<summary>\n⟪$BRAND v1 n=23aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=23aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s31.md",
+   "text": "<summary>\n⟪$BRAND v1 n=31aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=31aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s32.md",
+   "text": "<summary>\n⟪$BRAND v1 n=32aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=32aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s33.md",
+   "text": "<summary>\n⟪$BRAND v1 n=33aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=33aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s41.md",
+   "text": "<summary>\n⟪$BRAND v1 n=41aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=41aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s42.md",
+   "text": "<summary>\n⟪$BRAND v1 n=42aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=42aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s43.md",
+   "text": "<summary>\n⟪$BRAND v1 n=43aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=43aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s51.md",
+   "text": "<summary>\n⟪$BRAND v1 n=51aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=51aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s52.md",
+   "text": "<summary>\n⟪$BRAND v1 n=52aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=52aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s53.md",
+   "text": "<summary>\n⟪$BRAND v1 n=53aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=53aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s61.md",
+   "text": "<summary>\n⟪$BRAND v1 n=61aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=61aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s62.md",
+   "text": "<summary>\n⟪$BRAND v1 n=62aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=62aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s63.md",
+   "text": "<summary>\n⟪$BRAND v1 n=63aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=63aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s71.md",
+   "text": "<summary>\n⟪$BRAND v1 n=71aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=71aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s72.md",
+   "text": "<summary>\n⟪$BRAND v1 n=72aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=72aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s73.md",
+   "text": "<summary>\n⟪$BRAND v1 n=73aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=73aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s81.md",
+   "text": "<summary>\n⟪$BRAND v1 n=81aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=81aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s82.md",
+   "text": "<summary>\n⟪$BRAND v1 n=82aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=82aaaaaa⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/s83.md",
+   "text": "<summary>\n⟪$BRAND v1 n=83aaaaaa s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=83aaaaaa⟫\n</summary>\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "count": 8,
+   "repeat": 3,
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "${K}${I}aaaaaa",
+    "--from",
+    "$TMP/s${K}${I}.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_count": {
+   "^Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c[1-9][0-9]*-\\S+\\.md$": 24
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "count": 24,
+    "distinct": "_c([0-9]+)-",
+    "mode": "0400"
+   },
+   {
+    "path": "$ROOT/work/general/compact/*_c24-*.md",
+    "count": 1
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 24,
+    "fields": {
+     "result": "saved"
+    },
+    "distinct": [
+     "seq",
+     "nonce"
+    ]
+   },
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 0
+   }
+  ],
+  "lock_released": "$WATCH/$SID/seq.lock"
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "id": "pf-watch-roots-guard-no-fallback",
+ "note": "port fix PF-14 (ruling H-1), its never-falls-back half: the configured log_dir $TMP/repo/wl lies in a git work tree that does not ignore it (root-in-git), while the default store under $HOME (no work tree) is ok, so core passes the watcher another folder, <handoff_root>/.watch. The watcher checks the configured log_dir too and writes nothing: no offsets, watch-cache or fingerprints in either folder, and `status` says `Watcher: writes nothing (log_dir: root-in-git)`. A port that checks only the folder core passed fails here. Before the release's fix (v011-roots-guard; in Perl since c341efa1, cli.json PF-14 perl_has) Perl's watch/ctx.pm refused() never refused; the fix checks the configured log_dir, then the folder core passed, then handoff_root, and Perl passes it now",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R3, when slice C ports hook and the watcher, its only caller: an unported native hook drains stdin, exits 0 and writes nothing, so before then the scenario would pass for nothing; with a Perl helper it runs whenever --round is not given",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$TMP/repo/.git/objects"
+  },
+  {
+   "mkdir": "$TMP/repo/.git/refs/heads"
+  },
+  {
+   "write": "$TMP/repo/.git/HEAD",
+   "text": "ref: refs/heads/main\n"
+  },
+  {
+   "write": "$TMP/repo/.git/config",
+   "text": "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+  },
+  {
+   "write": "$HOME/.claude/settings.json",
+   "json": {
+    "pluginConfigs": {
+     "$BRAND@m": {
+      "options": {
+       "log_dir": "$TMP/repo/wl"
+      }
+     }
+    }
+   }
+  }
+ ],
+ "callers": [
+  {
+   "name": "postcompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$TMP/work",
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"PostCompact\",\"trigger\":\"auto\",\"compact_summary\":\"<summary>\\nStep 1: done\\n</summary>\"}"
+  },
+  {
+   "name": "stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$TMP/work",
+   "after": "postcompact",
+   "stdin_text": "{\"session_id\":\"$SID\",\"hook_event_name\":\"Stop\",\"cwd\":\"$TMP/work\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\"}"
+  },
+  {
+   "name": "status",
+   "argv": [
+    "status",
+    "--sid",
+    "$SID"
+   ],
+   "cwd": "$TMP/work",
+   "after": "stop"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stderr_empty": true,
+  "callers": {
+   "status": {
+    "stdout_re": "^Watcher: writes nothing \\(log_dir: root-in-git\\)$"
+   }
+  },
+  "files": [
+   {
+    "path": "$TMP/repo/wl",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID/offsets",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID/watch-cache",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/fingerprints",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/$SID.classic.jsonl",
+    "count": 1
+   }
+  ]
+ },
+ "known_red": {
+  "windows": {
+   "why": "R1, a limit of Perl on Windows (FX-25: no Perl change, the port's W-PATH vectors hold the native rule): the runner writes log_dir as $TMP/repo/wl, a C:\\... realpath on Windows, and Perl's paths.pm clean_path takes a drive path for a relative one and joins it to the cwd, so the folder inside the work tree is not the one Perl checks: status does not read the log_dir refusal and core's rows miss $WATCH (on Windows; the two scenarios without log_dir pass). A native helper must pass it",
+   "fails": [
+    "^caller status: stdout b['\"].*['\"] does not match '\\^Watcher: writes nothing \\\\\\\\\\(log_dir: root-in-git\\\\\\\\\\)\\$'$",
+    "^files \\$WATCH/[0-9a-f-]+\\.classic\\.jsonl: 0 found, want 1$"
+   ]
+  }
+ }
+}

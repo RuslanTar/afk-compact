@@ -62,7 +62,7 @@
  "then": [
   {
    "write": "$ROOT/.sessions/$SID.json.lock",
-   "content": "{\"sid\": \"other\", \"actor\": \"main\", \"pid\": 999999, \"pid_lstart\": \"Mon Jan  1 00:00:00 2001\", \"host\": \"$HOST\"}"
+   "content": "{\"sid\": \"other\", \"actor\": \"main\", \"pid\": $DEAD_PID{999999}, \"pid_lstart\": \"Mon Jan  1 00:00:00 2001\", \"host\": \"$HOST\"}"
   },
   {
    "cwd": "$TMP/repo",

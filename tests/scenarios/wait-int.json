@@ -1,0 +1,38 @@
+{
+ "id": "wait-int",
+ "note": "INT ends a `wait` at once (skills/wait.pm:72-73): exit 130, nothing on stdout, well before --max. The signal goes 1.5 s after the start, when the first call's start-up (about 0.4 s) is long over. On Windows NOT RUN until the runner can send Ctrl-C (W-PROC-4)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "golden": [
+  "HT-WA-07 step 11"
+ ],
+ "needs": [
+  "console-signals"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "callers": [
+  {
+   "name": "w",
+   "argv": [
+    "wait",
+    "--for",
+    "file:$TMP/none",
+    "--max",
+    "60"
+   ],
+   "kill_after_ms": 1500,
+   "signal": "INT"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "w": {
+    "killed": true,
+    "exit_after_kill": 130,
+    "stdout_re": "\\A\\Z",
+    "max_ms": 2600
+   }
+  }
+ }
+}

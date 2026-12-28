@@ -1,6 +1,6 @@
 {
  "id": "AT-E-03",
- "note": "AT-E-03: the sweep writes under <disposable_root>/<today>/<stem>-evidence/ (0700 folders, 0600 files), never under <bucket>/evidence/, and the destination is not a git work tree; a disposable_root inside a git work tree or a .planning/ folder is refused and nothing is written there; a disposable_root with no absolute form in this platform (a drive path C:/x or C:\\x on macOS and Linux, a rooted \\x, a drive-relative C:x, a relative path) is refused as root-invalid before any git call and before the sweep claims the compaction (RF-2: it was joined to the cwd, found outside any work tree and swept); under MSYS or Cygwin perl a drive path is read in its /c/ form first (seams STORE_TEST_OS, STORE_TEST_CYGDRIVE; the macOS and Linux steps set STORE_TEST_OS=linux and the step without the sub sets STORE_TEST_NO_CYGWIN=1, so Git Bash's perl, which has Cygwin::win_to_posix_path, reads them the same). These roots are written in the settings file: the runner's home guard refuses a root env value that is not absolute, so one inside a git work tree is root-in-git and one outside is swept into",
+ "note": "AT-E-03: the sweep writes under <disposable_root>/<today>/<stem>-evidence/ (0700 folders, 0600 files), never under <bucket>/evidence/, and the destination is not a git work tree; a disposable_root inside a git work tree or a .planning/ folder is refused and nothing is written there; a disposable_root with no absolute form in this platform (a drive path C:/x or C:\\x on macOS and Linux, a rooted \\x, a drive-relative C:x, a relative path) is refused as root-invalid before any git call and before the sweep claims the compaction (RF-2: it was joined to the cwd, found outside any work tree and swept); under MSYS or Cygwin perl a drive path is read in its /c/ form first (seams STORE_TEST_OS, STORE_TEST_CYGDRIVE; the macOS and Linux steps set STORE_TEST_OS=linux and the step without the sub sets STORE_TEST_NO_CYGWIN=1, so Git Bash's perl, which has Cygwin::win_to_posix_path, reads them the same). These roots are written in the settings file: the runner's home guard refuses a root env value that is not absolute, so one inside a git work tree is root-in-git and one outside a work tree takes the sweep's evidence. The STORE_TEST_OS=linux steps also give STORE_TEST_CYGDRIVE=$TMP/cyg, which the helper never reads there (root_form refuses a drive path off MSYS and Cygwin first), so the runner's guard under a Windows Perl reads the root through that stand-in, inside the case folder. A step whose root the helper reads as root-invalid through STORE_TEST_NO_CYGWIN, or as a rooted \\x, needs drive-root-text: that guard reads such a root as the host's own path, outside the case folder, and refuses the step, so it runs on macOS and Linux only. The repository the MSYS steps read their C:\\tracked root in ($TMP/cyg/c/tracked) is made in step 1's setup, not in the step that uses it: a setup that starts git is held to that step's settings file, and the guard reads a root there as the helper does only for the helper itself, so under a Windows Perl git's start would read C:\\tracked\\trash as /c/tracked/trash, outside the case folder, and refuse the step.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -13,6 +13,10 @@
      "tempfiles": "at-e-07-dup.json",
      "tmp": "$TMP/tmpdir",
      "record": true
+    },
+    {
+     "repo_fixture": "main-branch.json",
+     "at": "$TMP/cyg/c/tracked"
     }
    ],
    "argv": [
@@ -133,7 +137,8 @@
     "disposable_root": "C:$TMP/tracked/trash"
    },
    "env": {
-    "STORE_TEST_OS": "linux"
+    "STORE_TEST_OS": "linux",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "argv": [
     "sweep",
@@ -168,7 +173,8 @@
     "disposable_root": "C:\\tracked\\trash"
    },
    "env": {
-    "STORE_TEST_OS": "linux"
+    "STORE_TEST_OS": "linux",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "argv": [
     "sweep",
@@ -199,6 +205,9 @@
   },
   {
    "name": "disposable_root rooted with a backslash (\\x): root-invalid",
+   "needs": [
+    "drive-root-text"
+   ],
    "options": {
     "disposable_root": "\\tracked\\trash"
    },
@@ -327,6 +336,9 @@
   },
   {
    "name": "MSYS perl without Cygwin::win_to_posix_path: a drive path is root-invalid",
+   "needs": [
+    "drive-root-text"
+   ],
    "options": {
     "disposable_root": "C:\\tracked\\trash"
    },
@@ -362,12 +374,6 @@
   },
   {
    "name": "MSYS perl: a drive path inside a git work tree is read as /c/... and refused root-in-git (AT-E-03#14/3/1 on the PC)",
-   "setup": [
-    {
-     "repo_fixture": "main-branch.json",
-     "at": "$TMP/cyg/c/tracked"
-    }
-   ],
    "options": {
     "disposable_root": "C:\\tracked\\trash"
    },

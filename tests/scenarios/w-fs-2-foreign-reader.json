@@ -1,0 +1,66 @@
+{
+ "id": "w-fs-2-foreign-reader",
+ "note": "a foreign reader without delete sharing (as Python opens files on Windows: read and write sharing only) holds last-stop open for the whole round: renaming over it fails however long the 500 ms retry runs (W-FS-2), so hook Stop still exits 0 with empty stdout and stderr and the file keeps the old time. If a probe shows the POSIX-semantics rename replaces a file open without delete sharing, this expectation changes (an open question). On unix the rename works, so it is Windows only",
+ "covers": [
+  "W-FS-2"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "runs_on": [
+  "windows"
+ ],
+ "round": "R3, when slice C ports hook, its caller; the W-FS-2 rule itself is R0b's, and with a Perl helper the scenario runs whenever --round is not given",
+ "rule": "W-FS-2: replace with MoveFileEx(REPLACE_EXISTING) or the POSIX-semantics rename, retry a sharing violation for up to 500 ms",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$WATCH/$SID/last-stop",
+   "text": "2026-10-20T10:00:00.000+03:00\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "reader",
+   "open": "$WATCH/$SID/last-stop",
+   "share": "rw"
+  },
+  {
+   "name": "stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "start_ms": 50,
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/none.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":false}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "stop": {
+    "stdout_re": "\\A\\Z",
+    "min_ms": 450
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID/last-stop",
+    "count": 1,
+    "contains": [
+     "2026-10-20T10:00:00.000+03:00"
+    ],
+    "lines": 1
+   }
+  ]
+ },
+ "known_red": {
+  "windows": {
+   "why": "Perl is judged against the native W-FS-2 rule (retry a sharing violation for up to 500 ms), which it does not have: under Git Bash's MSYS Perl hook Stop ends after about 190 ms (measured on Windows) and last-stop keeps its old time. Whether MSYS Perl's rename was refused or the hook wrote nothing is open [I] (a --keep rerun that reads $WATCH/$SID settles it). A native helper must pass it (round R3). The mark rests on wall time (about 190 ms against the 450 ms floor): a `drop the mark` FAIL here on a slow PC can mean MSYS Perl's Stop took 450 ms or more, not that Perl gained the retry; rerun it alone before dropping the mark",
+   "fails": [
+    "^caller stop: ended after \\d+ ms, want at least 450 \\(it did not wait\\)$"
+   ]
+  }
+ }
+}

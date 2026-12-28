@@ -2,7 +2,6 @@
  "id": "AT-E-09",
  "note": "AT-E-09 (GSD re-entry per session): checkpoint --measured in tests/fixtures/repos/planning-state.json: a session whose transcript shows no GSD work gets no GSD lines although the worktree has .planning/STATE.md; once its transcript holds a typed /gsd-progress, the JSON and the measured block carry its flat GSD line (read from STATE.md's prose lines) and its passive GSD re-entry line (no Active driver: /gsd-progress is no loop); git status --porcelain and the STATE.md mtime are unchanged, and no pin is written",
  "now": "2026-10-21T14:05:12+03:00",
- "mtime_real_clock": "step 5 checks with find -mmin +100, which reads the OS clock, that the plugin left STATE.md 2 h old; the plugin reads no STATE.md time, so the age is set on the real clock",
  "tz": "Etc/GMT-3",
  "steps": [
   {
@@ -13,8 +12,8 @@
      "at": "$TMP/example-repo"
     },
     {
-     "age": "$TMP/example-repo/.planning/STATE.md",
-     "minutes": 120
+     "touch": "$TMP/example-repo/.planning/STATE.md",
+     "at": "2026-10-21T12:05:12+03:00"
     }
    ],
    "exec": [
@@ -149,7 +148,7 @@
    }
   },
   {
-   "name": "STATE.md mtime unchanged (still 2 h old)",
+   "name": "STATE.md not rewritten: find reads it as over 100 minutes old on the real clock (touched at 2026-10-21 12:05:12, 2 h before the case clock; a rewrite would date it to the real now)",
    "exec": [
     "find",
     "$TMP/example-repo/.planning/STATE.md",

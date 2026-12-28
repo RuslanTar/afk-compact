@@ -1,0 +1,67 @@
+{
+ "id": "cmd-console-ctrl",
+ "spec": [
+  "CMD-2"
+ ],
+ "tags": [
+  "windows",
+  "slow"
+ ],
+ "note": "proposed: the Windows entry passes the helper's code after a console event: Ctrl-C gives 130, Ctrl-Break 143",
+ "steps": [
+  {
+   "argv": [
+    "wait",
+    "--max",
+    "30"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "wait",
+    "STUB_DO": "pid:$WORK/pids wait-signals"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "CTRL_C"
+   },
+   "expect": {
+    "exit": 130,
+    "stdout": "stub wait --max 30 root=$PLUGIN fallback=\nwaiting\n",
+    "pids_gone_ms": 3000
+   }
+  },
+  {
+   "argv": [
+    "wait",
+    "--max",
+    "30"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "wait",
+    "STUB_DO": "pid:$WORK/pids wait-signals"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "CTRL_BREAK"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "stub wait --max 30 root=$PLUGIN fallback=\nwaiting\n",
+    "pids_gone_ms": 3000
+   }
+  }
+ ]
+}

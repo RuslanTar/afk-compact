@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-marked",
+ "note": "run by AT-RN-13 only: a case now and a write with mtime_ago_s, marked mtime_clock real: it runs, and the file is an hour old on the real clock",
+ "mtime_clock": {"real": "the find below reads the file's age on the real clock"},
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n", "mtime_ago_s": 3600}]},
+  {"name": "an hour old on the real clock", "exec": ["find", "$TMP/f", "-mmin", "+50"], "expect": {"exit": 0, "stdout_has": ["/f$"]}}
+ ]
+}

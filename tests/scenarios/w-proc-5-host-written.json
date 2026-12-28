@@ -1,0 +1,42 @@
+{
+ "id": "w-proc-5-host-written",
+ "note": "W-PROC-5's write side: the host the helper WRITES into a lasting record is the computer name as the rule names it ($HOSTNAME: on Windows the line hostname.exe prints, elsewhere uname's node name, which the Perl helper reads). A `hook SessionStart` (source startup) writes its live record $ROOT/.sessions/by-pid/<pid>-<lstart>.live-<sid8>.json (sessions.pm write_live, host from identity::host()), and that record must carry \"host\":\"$HOSTNAME\". w-proc-5-host shows the compare side (a lock record's host read as this host's or another's); the lock record a helper writes itself lives only inside lock::with, so this record stands for the written side, and a port whose written host differs from its compared host fails one of the two. On Windows the same call runs under a `cmd=` helper [I: not run on Windows yet]",
+ "round": "R3, when slice C ports hook (SessionStart); R0b checks the host rule on Windows through the R0b __test kit step (a __test proc_ident line: host against hostname.exe)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "covers": [
+  "W-PROC-5"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  }
+ ],
+ "callers": [
+  {
+   "name": "start",
+   "cwd": "$TMP/work",
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "start": {
+    "exit": 0
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/.sessions/by-pid/*.live-$SID8.json",
+    "count": 1,
+    "contains": [
+     "\"host\":\"$HOSTNAME\""
+    ]
+   }
+  ]
+ }
+}

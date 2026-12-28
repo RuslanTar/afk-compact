@@ -1,0 +1,41 @@
+{
+ "id": "hook-entry-killed-job-object",
+ "spec": [
+  "HOOK-6"
+ ],
+ "covers": [
+  "W-PROC-4"
+ ],
+ "tags": [
+  "windows",
+  "slow"
+ ],
+ "note": "the Windows entry's Job Object with kill-on-close: TerminateProcess on the entry during a Stop hook (watchdog 7.7 s) ends the helper at once, well before the watchdog",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "signal": {
+    "after_ms": 500,
+    "sig": "KILL"
+   },
+   "expect": {
+    "pids_gone_ms": 1500
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "STUB-02-exit-codes",
+  "tags": ["stub"],
+  "note": "a non-hook call passes the helper's exit code and stderr through",
+  "steps": [
+    {"argv": ["status", "--sid", "$SID"], "env": {"STUB_DO": "exit:3"}, "expect": {"exit": 3}},
+    {"argv": ["status", "--sid", "$SID"], "env": {"STUB_DO": "exit:64"}, "expect": {"exit": 64}},
+    {"argv": ["status", "--sid", "$SID"], "env": {"STUB_DO": "exit:70"}, "expect": {"exit": 70}},
+    {"argv": ["status", "--sid", "$SID"], "env": {"STUB_DO": "stderr exit:73"}, "expect": {"exit": 73, "stdout_re": "^stub status"}}
+  ]
+}

@@ -1,0 +1,196 @@
+{
+ "id": "cmd-cache-bar",
+ "spec": [
+  "CMD-5"
+ ],
+ "note": "the status-line meter (`cache --bar`, 0.1.13) shows the meter or nothing and exits 0 on every route: steps 1-2 Perl (STORE_NATIVE_SUBS empty: nothing routes; the helper exits 3 with a stderr line, then ends on TERM: its stdout passes, stderr dropped, exit 0); step 3 the helper-missing path (no main.pl: nothing, exit 0, no REFUSED); steps 4-5 a forced native that cannot run (no binary; the FreeBSD seam: platform): nothing, exit 0, no REFUSED; step 6 a forced native that exits 3 with a stderr line; steps 7-8 a routed native (`cache+--bar`) that exits 70, then ends on TERM: stdout passes, stderr dropped, exit 0. Steps 9-10 the same calls without --bar refuse and pass the exit code and stderr through (SEL-2, CMD-1)",
+ "steps": [
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "stderr exit:3"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl cache --bar fallback=\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "stderr term"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl cache --bar fallback=\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "plugin": {
+    "main_pl": false
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64"
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native",
+    "STUB_DO": "stderr exit:3"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub cache --bar root=$PLUGIN fallback=\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "cache+--bar",
+    "STUB_DO": "stderr exit:70"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub cache --bar root=$PLUGIN fallback=\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "cache+--bar",
+    "STUB_DO": "stderr term"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub cache --bar root=$PLUGIN fallback=\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "cache"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "REFUSED: helper-native no-binary\n"
+   }
+  },
+  {
+   "argv": [
+    "cache"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "cache",
+    "STUB_DO": "stderr exit:3"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout": "stub cache root=$PLUGIN fallback=\n",
+    "stderr": "stub stderr line\n"
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-setups-unread",
+ "note": "run by AT-RN-13 only: a case with a pin and a fixture_setup name with a placeholder that is not a case var (a capture only an earlier step would give): the check cannot read that setups file, so refused, never skipped",
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"fixture_setup": "$OLD"}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

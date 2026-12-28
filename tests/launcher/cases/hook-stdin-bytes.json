@@ -1,0 +1,182 @@
+{
+ "id": "hook-stdin-bytes",
+ "spec": [
+  "HOOK-3",
+  "HOOK-7"
+ ],
+ "covers": [
+  "W-HOOK-2",
+  "W-ENC"
+ ],
+ "note": "the hook payload reaches the helper byte for byte: non-ASCII and emoji, CRLF, NUL and bytes that are not UTF-8, 70 KB; a UTF-8 byte-order mark, a lone CR, a Ctrl-Z byte and the é中 bytes of the probe payloads (step 7); also through Perl and through the exec-failed rerun; step 6 runs the real Perl (on Windows, Git Bash's perl.exe) with CRLF, NUL and bytes that are not UTF-8",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "stdin": "{\"session_id\":\"$SID\",\"prompt\":\"héllo — 日本語 🙂\\r\\nline\\ttab\",\"cwd\":\"C:\\\\Users\\\\x\"}\r\ntrailing\r\n",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\n",
+    "stdin_copy": "$WORK/stdin.bin"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "stdin_hex": "7b2273657373696f6e5f6964223a2278227d00fffe0d0a80c3",
+   "expect": {
+    "exit": 0,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\n",
+    "stdin_copy": "$WORK/stdin.bin"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "stdin_repeat": {
+    "text": "{\"k\":\"éè 0123456789abcdef\"}\n",
+    "count": 3000
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub hook PostCompact root=$PLUGIN fallback=\n",
+    "stdin_copy": "$WORK/stdin.bin"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "stdin": "{\"session_id\":\"$SID\",\"prompt\":\"héllo — 日本語 🙂\\r\\nline\\ttab\",\"cwd\":\"C:\\\\Users\\\\x\"}\r\ntrailing\r\n",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\n",
+    "stdin_copy": "$WORK/stdin.bin",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "stdin": "{\"session_id\":\"$SID\",\"prompt\":\"héllo — 日本語 🙂\\r\\nline\\ttab\",\"cwd\":\"C:\\\\Users\\\\x\"}\r\ntrailing\r\n",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\n",
+    "stdin_copy": "$WORK/stdin.bin"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "perl": "real",
+   "plugin": {
+    "main_pl": "binmode STDIN; local $/; my $d = <STDIN>; $d = '' unless defined $d; open my $f, '>:raw', $ENV{STDIN_OUT} or die qq(stdin: $!\\n); print {$f} $d; close $f or die qq(stdin: $!\\n);\n"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STDIN_OUT": "$WORK/stdin.bin"
+   },
+   "stdin_hex": "7b2273657373696f6e5f6964223a22c3a9e697a5f09f9982227d00fffe0d0a80c30d0a",
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "stdin_copy": "$WORK/stdin.bin",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "stdin:$WORK/stdin.bin"
+   },
+   "stdin_hex": "efbbbf7b2273657373696f6e5f6964223a2278222c2270223a22c3a9e4b8ad227d0d1a0a1a7a0d",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\n",
+    "stdin_copy": "$WORK/stdin.bin"
+   }
+  }
+ ]
+}

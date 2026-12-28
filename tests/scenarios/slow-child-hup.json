@@ -1,0 +1,63 @@
+{
+ "id": "slow-child-hup",
+ "note": "the same with HUP (a closed terminal): util::run's handler takes the child's process group along and exits 143 for HUP as for TERM and INT. NOT RUN on Windows (no HUP there)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=f1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=f1000001⟫\n</summary>\n"
+  },
+  {
+   "stub": "$TMP/bin/git",
+   "kind": "sleeper",
+   "seconds": 30,
+   "pidfile": "$TMP/child.pids"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "signal": "HUP",
+   "kill_when": {
+    "file_nonempty": "$TMP/child.pids"
+   },
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "save": {
+    "killed": true,
+    "exit_after_kill": 143
+   }
+  },
+  "no_children": {
+   "pidfile": "$TMP/child.pids",
+   "grace_ms": 1000
+  }
+ }
+}

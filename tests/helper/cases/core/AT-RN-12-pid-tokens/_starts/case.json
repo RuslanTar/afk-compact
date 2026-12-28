@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-12-inner-starts",
+ "note": "No stand-in process world, but a start-time table (STORE_TEST_PROC_STARTS) beside the runner's own row: a bare row is refused, since the last row of a pid wins and the runner may be that pid (its own start replaced: V013-VS-08 with one more such row pruned the runner's own load record). Rows of tokens, of the runner and above the pid ceiling pass, and a bare pid elsewhere in a case with no world is not this table's to refuse",
+ "env": {"STORE_TEST_PROC_STARTS": "$TMP/starts"},
+ "steps": [
+  {"name": "the table", "write": "$TMP/starts", "text": "$RUNNER_PID 1785000000\n3101 1785000000\n$FOREIGN_PID{3102} 1785000000\n60000001 1785000000\n"},
+  {"name": "a record", "write": "$TMP/rec.json", "json": {"pid": 3103}}
+ ]
+}

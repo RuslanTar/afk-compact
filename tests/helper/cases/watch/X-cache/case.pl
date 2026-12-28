@@ -60,7 +60,7 @@ my %st;
         $E->count([ $E->alerts('A-19') ], 2, 'A-19 for the appended continue row, then for the replaced stream');
         $E->count([ grep { $_->{evidence}{mod_thrash} } $E->alerts('A-07') ], 2,
                   'A-07 for the first thrash row, and once for the one whose line was completed later');
-        $E->is(sprintf('%o', $st{mode} // 0), '600', 'state.json is 0600');
+        $E->mode_is($st{mode}, 0600, 'state.json is 0600');
         my $s = $st{state} || {};
         $E->is($s->{v}, 2, 'state version (2: the alerts log keeps its alert_closed rows)');
         my @k = map { $_->{r}{ev} // 'none' } @{ $st{rows} || [] };

@@ -1,0 +1,61 @@
+{
+ "id": "AT-RN-12-inner-lint",
+ "note": "A case with a stand-in process world that writes a bare pid in each place pid_lint reads one, each place its own number from 3001: refused before any step, every place named. The places: env pids (CLAUDE_PID, STORE_TEST_PPID, STORE_TEST_CLAUDE_PID), a record's pid and ppid members, a jsonl row's claude_pid, a JSON record written as content, a claude_pid front-matter line, by-pid and loads names, a /proc path and a key of a second stand-in /proc, argv pid forms, a pid-exit wait, a CLAUDE_PID= word and a stand-in /proc key spelt ${TMP} and // in a shell line, pid lists as data and as JSON text, a stand-in /proc winpid file of one number, the stand-in tables (winpids, ps -W, process table through a var written as content_parts, start times from a fixture setup through a path spelt /./, a winpid map copied from a file), a record in a copied file, a table a step makes, and tables the case's folder holds that an env value names alone (ps -W as $CASE/psw.txt, winpids as ${CASE}/winpids.txt, a process table through a var), read as they are: their rows are refused, and a bare 3033 in the listing beside the case's $FOREIGN_PID{3033} too. A file of one number whose name says no pid (work/retries, a count) is not refused",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "vars": {"PTAB": "$TMP/ptable", "PTAB2": "$CASE/ptable.txt"},
+ "env": {
+  "STORE_TEST_CLAUDE_PID": "3003:Wed Oct 21 09:00:00 2026",
+  "STORE_TEST_OS": "msys",
+  "STORE_TEST_PROC_ROOT": "$TMP/proc",
+  "STORE_TEST_WINPIDS": "$TMP/winpids",
+  "STORE_TEST_PS_W": "${TMP}/psw",
+  "STORE_TEST_PPID": "3002",
+  "STORE_TEST_PROC": "$PTAB",
+  "STORE_TEST_PROC_STARTS": "$TMP/./starts"
+ },
+ "steps": [
+  {
+   "name": "every place a pid is read, bare",
+   "setup": [
+    {"fixture_setup": "pidtab.json"},
+    {"write": "$TMP/rec.json", "json": {"pid": 3004, "ppid": 3005}},
+    {"write": "$TMP/t.jsonl", "jsonl": [{"claude_pid": 3006}]},
+    {"write": "$TMP/lock.json", "content": "{\"pid\":3007,\"lstart\":\"x\"}\n"},
+    {"write": "$TMP/h.md", "text": "---\nclaude_pid: 3008\n---\n"},
+    {"write": "$ROOT/.sessions/by-pid/3009-1792573200.live-c0c0c0c0.json", "json": {}},
+    {"write": "$ROOT/.sessions/loads/1792573200_3010-1792573190_0.1.3_abcd1234.json", "json": {}},
+    {"write": "$TMP/proc/3011/stat", "text": "x\n"},
+    {"write": "$TMP/p2/3012/stat", "text": "x\n"},
+    {"write": "$TMP/proc/$RUNNER_PID/winpid", "content": "3015\n"},
+    {"write": "$TMP/work/retries", "text": "3\n"},
+    {"write": "$TMP/rec3.json", "json": {"holder_pid": [3028]}},
+    {"write": "$TMP/lock2.json", "content": "{\"pid\": [3029]}\n"},
+    {"write": "$TMP/winpids", "text": "3016 3017\n"},
+    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n      772       1     772      3018  pty0      197609 09:00:00 /c/Users/u/.local/bin/claude\n"},
+    {"write": "$TMP/ptable", "content_parts": [{"text": "3019 3020 /usr/bin/bash\n", "count": 1}]},
+    {"copy": "winpids2.txt", "to": "$TMP/winpids2"},
+    {"copy": "rec.txt", "to": "$TMP/rec2.json"}
+   ],
+   "env": {"CLAUDE_PID": "3001", "STORE_TEST_PROC_ROOT": "$TMP/p2", "STORE_TEST_WINPIDS": "$TMP/winpids2", "STORE_TEST_PS_W": "$TMP/psw3"},
+   "argv": ["ident", "--sid", "$SID", "--claude-pid", "3013", "--holder-pid=3014"],
+   "expect": {"exit": 0}},
+  {
+   "name": "a wait on a pid",
+   "argv": ["wait", "--for", "pid-exit:3025@1"],
+   "expect": {"exit": 0}},
+  {
+   "name": "a shell line",
+   "exec": ["/bin/sh", "-c", "env CLAUDE_PID=3026 true; cat /proc/3037; mkdir -p ${TMP}/p2//3027 && echo '${TMP}/p2/3036'"],
+   "expect": {"exit": 0}},
+  {
+   "name": "a step that makes the listing",
+   "argv": ["make-listing", "$TMP/psw3"],
+   "expect": {"exit": 0}},
+  {
+   "name": "stand-in tables that the case's folder holds, named by the env value alone",
+   "env": {"CLAUDE_PID": "$FOREIGN_PID{3033}", "STORE_TEST_PS_W": "$CASE/psw.txt", "STORE_TEST_WINPIDS": "${CASE}/winpids.txt", "STORE_TEST_PROC": "$PTAB2"},
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0}}
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-06-marked-other",
+ "known_red": {"windows": {"why": "a known limit", "fails": ["^step 1: "]}},
+ "steps": [
+  {"exec": ["/usr/bin/false"], "expect": {"exit": 0}},
+  {"name": "two", "exec": ["/usr/bin/true"], "expect": {"exit": 1}}
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "id": "AT-RN-12-inner-half",
+ "note": "A token and its number bare in the same case (the record's name and its wanted text): refused, since the bare number stays when the token's value moves",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "steps": [
+  {
+   "name": "a record written with the token, wanted with the bare number",
+   "setup": [{"write": "$TMP/rec.json", "json": {"pid": "$DEAD_PID{999999}"}}],
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "files": [{"path": "$TMP/rec.json", "has": ["\"pid\":999999"]}]}}
+ ]
+}

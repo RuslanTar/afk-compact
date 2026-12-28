@@ -1,15 +1,138 @@
 {
  "id": "AT-M5-04",
  "needs": ["unix-pid1"],
- "note": "two processes, same sid, concurrent saves: seqs unique; then a lock owner record with a dead pid, then a live pid with a wrong start time: both stale owners are taken over and logged lock_stale; then a live pid whose start time this call cannot read (MSYS perl without a readable /proc/<pid>/stat: seams STORE_TEST_OS, STORE_TEST_PROC_ROOT): alive-unknown, so the record is kept and the save gives up at lock-timeout, never breaking a live holder's lock (RF-3)",
+ "note": "a lock owner record with a dead pid, then a live pid with a wrong start time: both stale owners are taken over and logged lock_stale; then two processes, same sid, concurrent saves: seqs unique; then a live pid whose start time this call cannot read (MSYS perl without a readable /proc/<pid>/stat: seams STORE_TEST_OS, STORE_TEST_PROC_ROOT): alive-unknown, so the record is kept and the save gives up at lock-timeout, never breaking a live holder's lock (RF-3). The concurrent step comes after every step whose call reads the seq it took and before the one refused at lock-timeout, which takes no seq, so no later call's state holds its race outcome (which save took which seq): two recordings compare equal (tools/golden-record --compare)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
   {
+   "name": "dead owner",
    "setup": [
     {
      "mkdir": "$TMP/work"
     },
+    {
+     "dispatch": {
+      "nonce": "b3000003",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "midturn": false
+     }
+    },
+    {
+     "write": "$TMP/s3.md",
+     "text": "<summary>\n⟪$BRAND v1 n=b3000003 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=b3000003⟫\n</summary>"
+    },
+    {
+     "write": "$WATCH/$SID/seq.lock",
+     "json": {
+      "sid": "$SID",
+      "actor": "main",
+      "pid": "$DEAD_PID{999999}",
+      "pid_lstart": "Tue Oct 21 08:00:00 2026",
+      "host": "$HOST",
+      "ts": "2026-10-21T14:00:00+03:00"
+     }
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "b3000003",
+    "--from",
+    "$TMP/s3.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "Saved copy: .*_c1-b30000\\.md",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "lock_stale",
+      "count": 1,
+      "fields": {
+       "lock": "seq.lock",
+       "reason": "dead"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "live pid, wrong start time",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "b4000004",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20,
+      "midturn": false
+     }
+    },
+    {
+     "write": "$TMP/s4.md",
+     "text": "<summary>\n⟪$BRAND v1 n=b4000004 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=b4000004⟫\n</summary>"
+    },
+    {
+     "write": "$WATCH/$SID/seq.lock",
+     "json": {
+      "sid": "$SID",
+      "actor": "main",
+      "pid": 1,
+      "pid_lstart": "Mon Jan  1 00:00:00 2001",
+      "host": "$HOST",
+      "ts": "2026-10-21T14:00:00+03:00"
+     }
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "b4000004",
+    "--from",
+    "$TMP/s4.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "Saved copy: .*_c2-b40000\\.md",
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "lock_stale",
+      "count": 2
+     },
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "lock_stale",
+      "fields": {
+       "reason": "start-time"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "setup": [
     {
      "dispatch": {
       "nonce": "b1000001",
@@ -82,138 +205,16 @@
     "exit": 0,
     "files": [
      {
-      "path": "$ROOT/work/general/compact/*_c1-*.md",
+      "path": "$ROOT/work/general/compact/*_c3-*.md",
       "count": 1
      },
      {
-      "path": "$ROOT/work/general/compact/*_c2-*.md",
+      "path": "$ROOT/work/general/compact/*_c4-*.md",
       "count": 1
      }
     ]
-   }
-  },
-  {
-   "name": "dead owner",
-   "setup": [
-    {
-     "dispatch": {
-      "nonce": "b3000003",
-      "actor": "main",
-      "channel": "mod-hook",
-      "trigger": "auto",
-      "age_s": 20,
-      "midturn": false
-     }
-    },
-    {
-     "write": "$TMP/s3.md",
-     "text": "<summary>\n⟪$BRAND v1 n=b3000003 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=b3000003⟫\n</summary>"
-    },
-    {
-     "write": "$WATCH/$SID/seq.lock",
-     "json": {
-      "sid": "$SID",
-      "actor": "main",
-      "pid": 999999,
-      "pid_lstart": "Tue Oct 21 08:00:00 2026",
-      "host": "$HOST",
-      "ts": "2026-10-21T14:00:00+03:00"
-     }
-    }
-   ],
-   "argv": [
-    "save-copy",
-    "--sid",
-    "$SID",
-    "--nonce",
-    "b3000003",
-    "--from",
-    "$TMP/s3.md",
-    "--writer",
-    "mod",
-    "--scope",
-    "main",
-    "--cwd",
-    "$TMP/work"
-   ],
-   "expect": {
-    "exit": 0,
-    "stdout_re": "Saved copy: .*_c3-b30000\\.md",
-    "rows": [
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "lock_stale",
-      "count": 1,
-      "fields": {
-       "lock": "seq.lock",
-       "reason": "dead"
-      }
-     }
-    ]
-   }
-  },
-  {
-   "name": "live pid, wrong start time",
-   "setup": [
-    {
-     "dispatch": {
-      "nonce": "b4000004",
-      "actor": "main",
-      "channel": "mod-hook",
-      "trigger": "auto",
-      "age_s": 20,
-      "midturn": false
-     }
-    },
-    {
-     "write": "$TMP/s4.md",
-     "text": "<summary>\n⟪$BRAND v1 n=b4000004 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=b4000004⟫\n</summary>"
-    },
-    {
-     "write": "$WATCH/$SID/seq.lock",
-     "json": {
-      "sid": "$SID",
-      "actor": "main",
-      "pid": 1,
-      "pid_lstart": "Mon Jan  1 00:00:00 2001",
-      "host": "$HOST",
-      "ts": "2026-10-21T14:00:00+03:00"
-     }
-    }
-   ],
-   "argv": [
-    "save-copy",
-    "--sid",
-    "$SID",
-    "--nonce",
-    "b4000004",
-    "--from",
-    "$TMP/s4.md",
-    "--writer",
-    "mod",
-    "--scope",
-    "main",
-    "--cwd",
-    "$TMP/work"
-   ],
-   "expect": {
-    "exit": 0,
-    "stdout_re": "Saved copy: .*_c4-b40000\\.md",
-    "rows": [
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "lock_stale",
-      "count": 2
-     },
-     {
-      "file": "$WATCH/$SID.classic.jsonl",
-      "ev": "lock_stale",
-      "fields": {
-       "reason": "start-time"
-      }
-     }
-    ]
-   }
+   },
+   "name": "concurrent saves"
   },
   {
    "name": "live pid, start time unreadable: the lock is kept until lock-timeout, no lock_stale",

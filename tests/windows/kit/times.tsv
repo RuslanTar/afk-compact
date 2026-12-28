@@ -1,0 +1,24 @@
+# tests/windows/kit/times.tsv: the one source of the kit's PC times (tools/windows-kit --check rule
+# TIMES): what the latest Windows run measured on the Windows PC (an earlier run's are in the runbook). README.txt, the runbook's O-8 row and
+# its Times section hold the line row as tools/windows-kit --times renders it ({id} is that time in
+# minutes to one decimal, {id~} in whole minutes, {a-b} the first less the second); the owner rows'
+# Time cells start "about N min" from their time, the Times table's column holds each table row's
+# seconds and minutes, no other text gives these figures again, and a kit's OWNER-STEPS.md and
+# WINDOWS-AGENT-HANDOFF.md are checked against it with tools/windows-kit --times <file>..., so a new
+# measurement changes this file and every text follows, or the check fails.
+# Rows: a kind (source, time, line, owner, column, table), then its tab-separated fields; # starts a
+# comment line. owner: a runbook owner step, its time id, and "line" if its Time cell holds the line.
+# column: the Times table's column of this measurement; table: a row's Step cell (no backticks), id.
+source	the latest Windows run: main run (run.json seconds; steps.tsv replay-perl@git-bash and perl-suite@git-bash), extra run, probes run (run.cmd -Probes -Only probes, both variants)
+time	main	6068.0
+time	replay-perl	5035.8
+time	perl-suite	845.7
+time	extra	116.7
+time	probes	315.6
+line	PC times measured on a Windows PC: main run {main} min, of it replay-perl {replay-perl} min and perl-suite {perl-suite} min (so run.cmd -Quick about {main-perl-suite} min); extra run {extra} min (the seven extra steps); probes run {probes} min.
+owner	O-8	main	line
+owner	O-9	probes
+column	Windows PC, latest run [D]
+table	replay-perl	replay-perl
+table	perl-suite	perl-suite
+table	the whole run	main

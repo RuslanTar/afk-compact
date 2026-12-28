@@ -5,6 +5,9 @@
  "note": "Dev-7 D2: a pid whose start time differs from @<start> is met as reused; an anchored pid that ends is met without a note (a zombie child of the helper reads as gone); --while pid ends the wait with exit 12 when the pid is gone or reused; --while file when the file goes; a live unanchored pid stays pending; under MSYS and Cygwin perl (seams STORE_TEST_OS, STORE_TEST_PROC_ROOT) the start time comes from /proc/<pid>/stat (field 22 + btime), as on Linux, since their ps has no -o: a /proc start equal to @<start> stays pending, another is reused, and with no readable /proc entry the start is unknown, so a running pid reads alive, never reused (RF-3, Windows sitting 2 R7w)",
  "steps": [
   {
+   "needs": [
+    "ps-lstart"
+   ],
    "name": "reused",
    "needs": ["ps-lstart"],
    "argv": [
@@ -69,6 +72,9 @@
    }
   },
   {
+   "needs": [
+    "ps-lstart"
+   ],
    "name": "guard pid reused",
    "needs": ["ps-lstart"],
    "argv": [

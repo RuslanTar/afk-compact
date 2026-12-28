@@ -1,0 +1,155 @@
+{
+  "$comment": "One call record (store-call-record/1); tests/golden/FORMAT.md explains every field. Checked by tools/lib/callrec.py before a record is written.",
+  "type": "object",
+  "required": ["format", "id", "case", "tag", "source", "launcher", "call", "hook", "cwd", "env", "seams", "clock",
+               "stdin", "stdout", "stderr", "exit", "signal", "helper", "vars", "lens", "roots", "pre", "post", "flags"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "store-call-record/1"},
+    "id": {"type": "string", "minLength": 1},
+    "case": {"type": ["string", "null"]},
+    "tag": {"type": "string"},
+    "source": {"enum": ["golden", "session"]},
+    "launcher": {"$ref": "#/$defs/bytes"},
+    "call": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"$ref": "#/$defs/held"}]}},
+    "hook": {"type": "boolean"},
+    "cwd": {"$ref": "#/$defs/bytes"},
+    "env": {"type": "object", "additionalProperties": {"anyOf": [{"$ref": "#/$defs/bytes"}, {"$ref": "#/$defs/held"}]}},
+    "seams": {"type": "object", "additionalProperties": {"$ref": "#/$defs/bytes"}},
+    "clock": {
+      "type": "object",
+      "required": ["elapsed_ms", "now", "tz"],
+      "additionalProperties": false,
+      "properties": {
+        "elapsed_ms": {"type": "integer"},
+        "t0": {"type": "integer", "minimum": 0},
+        "now": {"type": ["string", "null"]},
+        "tz": {"type": ["string", "null"]}
+      }
+    },
+    "stdin": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/io"}]},
+    "stdout": {"$ref": "#/$defs/io"},
+    "stderr": {"$ref": "#/$defs/io"},
+    "tmp_name": {"$ref": "#/$defs/bytes"},
+    "runner": {
+      "type": "object",
+      "required": ["pid"],
+      "additionalProperties": false,
+      "properties": {"pid": {"type": "integer", "minimum": 1}, "lstart": {"type": "string"}, "start": {"type": "integer", "minimum": 0}}
+    },
+    "exit": {"type": ["integer", "null"]},
+    "signal": {"type": ["integer", "null"]},
+    "helper": {
+      "type": "object",
+      "required": ["selected", "reason", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "selected": {"enum": ["", "perl", "native"]},
+        "reason": {"type": "string"},
+        "target": {"type": "string"}
+      }
+    },
+    "vars": {
+      "type": "object",
+      "patternProperties": {"^[A-Z][A-Z0-9_]*$": {"anyOf": [
+        {"type": "null"},
+        {"type": "string"},
+        {"type": "object", "required": ["value"], "additionalProperties": false, "properties": {"value": {"$ref": "#/$defs/bytes"}}},
+        {"type": "object", "required": ["dash_encode"], "additionalProperties": false, "properties": {"dash_encode": {"type": "string"}}},
+        {"type": "object", "required": ["sha8"], "additionalProperties": false,
+         "properties": {"sha8": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+                        "real": {"type": "array", "items": {"type": "integer", "minimum": 0}}}},
+        {"type": "object", "required": ["window_sha256"], "additionalProperties": false,
+         "properties": {"window_sha256": {"type": "object", "required": ["file", "offset", "max"], "additionalProperties": false,
+                                          "properties": {"file": {"$ref": "#/$defs/bytes"},
+                                                         "offset": {"type": "integer", "minimum": 1},
+                                                         "max": {"type": "integer", "minimum": 1}}}}},
+        {"type": "object", "required": ["plan_of"], "additionalProperties": false,
+         "properties": {"plan_of": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/bytes"}}}}
+      ]}},
+      "additionalProperties": false
+    },
+    "lens": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "roots": {"type": "array", "items": {"$ref": "#/$defs/bytes"}},
+    "scope": {
+      "type": "array",
+      "items": {"type": "object", "required": ["root", "sid"], "additionalProperties": false,
+                "properties": {"root": {"$ref": "#/$defs/bytes"}, "sid": {"type": "string", "minLength": 1}}}
+    },
+    "pre": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "post": {
+      "type": "object",
+      "required": ["changed", "removed"],
+      "additionalProperties": false,
+      "properties": {
+        "changed": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+        "removed": {"type": "array", "items": {"$ref": "#/$defs/bytes"}}
+      }
+    },
+    "flags": {
+      "type": "object",
+      "required": ["concurrent", "partial"],
+      "additionalProperties": false,
+      "properties": {
+        "concurrent": {"type": "boolean"},
+        "partial": {"type": "boolean"},
+        "mtime_exact": {"type": "boolean"},
+        "plugin_in_state": {"type": "boolean"},
+        "tmp_in_repo": {"type": "boolean"},
+        "transcript_not_recorded": {"type": "boolean"},
+        "withheld_input": {"type": "boolean"}
+      }
+    }
+  },
+  "$defs": {
+    "bytes": {
+      "$comment": "a byte string: a JSON string when the bytes are valid UTF-8, else {hex}",
+      "anyOf": [
+        {"type": "string"},
+        {"type": "object", "required": ["hex"], "additionalProperties": false, "properties": {"hex": {"type": "string", "pattern": "^([0-9a-f]{2})*$"}}}
+      ]
+    },
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "held": {
+      "$comment": "a session value the recorder withheld (its secret scan): only raw_sha, an HMAC-SHA256 of the value's sha256 under the session's key",
+      "type": "object",
+      "required": ["withheld", "raw_sha"],
+      "additionalProperties": false,
+      "properties": {"withheld": {"enum": ["secret", "no-scan"]}, "raw_sha": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]}}
+    },
+    "io": {
+      "anyOf": [
+        {"type": "object", "required": ["tty"], "additionalProperties": false, "properties": {"tty": {"const": true}}},
+        {"type": "object", "required": ["sha", "size"], "additionalProperties": false,
+         "properties": {"sha": {"$ref": "#/$defs/sha"}, "size": {"type": "integer", "minimum": 0}}},
+        {"type": "object", "required": ["raw_sha", "blob"], "additionalProperties": false,
+         "properties": {"raw_sha": {"$ref": "#/$defs/sha"}, "size": {"type": ["integer", "null"]}, "blob": {"const": false},
+                        "withheld": {"enum": ["secret", "no-scan", "budget"]}}}
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["path", "kind", "mode", "mtime_rel"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"$ref": "#/$defs/bytes"},
+        "kind": {"enum": ["file", "dir", "link", "other"]},
+        "mode": {"type": "string", "pattern": "^[0-7]{4}$"},
+        "mtime_rel": {"type": "number", "$comment": "an integer, or with its fraction when flags.mtime_exact"},
+        "dev": {"type": "integer", "minimum": 0},
+        "ino": {"type": "integer", "minimum": 0},
+        "size": {"type": "integer", "minimum": 0},
+        "sha": {"$ref": "#/$defs/sha"},
+        "raw256": {"$ref": "#/$defs/sha"},
+        "raw_sha": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]},
+        "blob": {"const": false},
+        "big": {"const": true},
+        "unreadable": {"const": true},
+        "live": {"const": true, "$comment": "a pre-state pid record (*.pid JSON with pid and lstart) whose process ran with that start when the call began: a replay starts a stand-in in its place"},
+        "withheld": {"enum": ["stash", "deny-name", "secret", "no-scan", "budget"]},
+        "target": {"$ref": "#/$defs/bytes"},
+        "other": {"enum": ["fifo", "socket", "char", "block", "unknown"]}
+      }
+    }
+  }
+}

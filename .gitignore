@@ -2,6 +2,8 @@ node_modules
 .types/
 plugin/.claude-plugin/types/
 tmp/
+__pycache__/
+native/target/
 .DS_Store
 
 # private design notes, never tracked

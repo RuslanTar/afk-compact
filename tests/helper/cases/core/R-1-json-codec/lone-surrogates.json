@@ -1,0 +1,18 @@
+{
+ "note": "R-1-json-codec walks this file: lone surrogate escapes, which the embedded codec reads as U+FFFD and JSON::PP 4 refuses, next to escaped pairs it joins, at the D800, DBFF, DC00 and DFFF bounds and in either hex case",
+ "lone_high": "a\ud800b",
+ "lone_low": "a\udc80b\udcff",
+ "lone_low_first": "\udc00",
+ "lone_low_upper": "\uDFFF",
+ "lone_high_upper": "\uD83D",
+ "high_then_a": "\ud800A",
+ "high_then_pair": "\ud800\ud83d\ude00",
+ "pair": "\ud83d\ude00",
+ "pair_upper": "\uD83D\uDE00",
+ "pair_upper_high_lower_low": "\uD83D\ude00",
+ "pair_upper_low_digits": "\uD83D\uDE0A",
+ "pair_max": "\uDBFF\uDFFF",
+ "escaped_backslash": "\\udcff",
+ "escaped_backslash_then_lone": "\\\udcff",
+ "lone_low_key_\udcff": 1
+}

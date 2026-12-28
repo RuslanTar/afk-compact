@@ -1,0 +1,329 @@
+{
+ "id": "argv-non-ascii",
+ "spec": [
+  "CMD-3"
+ ],
+ "covers": [
+  "W-ENC"
+ ],
+ "note": "the arguments reach the helper byte for byte (non-ASCII, emoji, an empty argument, spaces, quotes, a glob, a dollar, backslashes), native and through Perl (also the real Perl, in a working folder where `*`, `x?` and `[ab]` match files: on Windows that is Git Bash's MSYS perl.exe, which may expand wildcards itself, PERL-2); on unix, argument and environment bytes that are not UTF-8 too; on Windows a lone surrogate becomes U+FFFD and the entry does not fail; steps 10-12 (windows): a lone surrogate in an argument and in an environment value reaches Git Bash's real perl.exe, and the native helper, as U+FFFD (CMD-3; for the environment, following T11-Q3)",
+ "steps": [
+  {
+   "argv": [
+    "ident",
+    "--note",
+    "héllo 日本語 🙂",
+    "",
+    "two words",
+    "q\"uote's",
+    "*",
+    "$x",
+    "--sid=a;b",
+    "\\back\\slash"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv"
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "--note",
+    "héllo 日本語 🙂",
+    "",
+    "two words",
+    "q\"uote's",
+    "*",
+    "$x",
+    "--sid=a;b",
+    "\\back\\slash"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop",
+    "é"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "a\udc80b\udcff",
+    "\udcc3("
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "unix"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "STUB_DO": "argv:$WORK/argv env:XB",
+    "XB": "x\udcffy"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "stdout": "stub ident a\udc80b\udcff \udcc3( root=$PLUGIN fallback=\nenv XB=x\udcffy\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop",
+    "a\udc80b\udcff"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "unix"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "a\udc80b\udcff"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "unix"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "a\ud800b",
+    "\udfff"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop",
+    "a\ud800b"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "argv:$WORK/argv"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "--note",
+    "héllo 日本語 🙂",
+    "",
+    "two words",
+    "q\"uote's",
+    "*",
+    "x?",
+    "[ab]",
+    "$x",
+    "--sid=a;b",
+    "\\back\\slash"
+   ],
+   "perl": "real",
+   "plugin": {
+    "main_pl": "open my $f, '>:raw', $ENV{ARGV_OUT} or die qq(argv: $!\\n); print {$f} map { qq($_\\0) } @ARGV; close $f or die qq(argv: $!\\n);\n"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "ARGV_OUT": "$WORK/argv"
+   },
+   "files": {
+    "$WORK/xy": "",
+    "$WORK/a": ""
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "a\ud800b",
+    "\udfff"
+   ],
+   "perl": "real",
+   "tags": [
+    "windows"
+   ],
+   "plugin": {
+    "main_pl": "open my $f, '>:raw', $ENV{ARGV_OUT} or die qq(argv: $!\\n); print {$f} map { qq($_\\0) } @ARGV; close $f or die qq(argv: $!\\n);\n"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "ARGV_OUT": "$WORK/argv"
+   },
+   "expect": {
+    "exit": 0,
+    "argv_copy": "$WORK/argv",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "perl": "real",
+   "tags": [
+    "windows"
+   ],
+   "plugin": {
+    "main_pl": "binmode STDOUT; print qq(env XS=$ENV{XS}\\n);\n"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "XS": "x\ud800y"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "env XS=x�y\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident",
+    "STUB_DO": "env:XS",
+    "XS": "x\ud800y"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident root=$PLUGIN fallback=\nenv XS=x�y\n"
+   }
+  }
+ ]
+}

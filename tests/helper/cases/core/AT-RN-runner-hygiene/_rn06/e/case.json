@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-06-symlinks",
+ "needs": ["symlinks"],
+ "steps": [
+  {"exec": ["/usr/bin/true"], "expect": {"exit": 0}}
+ ]
+}

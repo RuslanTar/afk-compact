@@ -1,6 +1,6 @@
 {
  "id": "AT-E-02",
- "note": "AT-E-02: paths recorded for 1 KB, 12 MB and 2 x 30 MB temp files (tests/fixtures/tempfiles/at-e-02-sizes.json): the 1 KB file is copied, every file over 10 MB is ref-only with an excerpt file; MANIFEST rows carry bytes, sha256 and mtime. Second step: six 9 MB files (each under the 10 MB file cap, 54 MB together) in another session: the sixth is never copied (withheld, rules over-total, by the 50 MB evidence_total_max_mb default since SK-5, or referenced-budget when the 8 s sweep budget runs out first on a slow host), so a compaction never copies more than 50 MB. Third step (the 8 s sweep budget): with the budget set to 300 ms by STORE_TEST_SWEEP_BUDGET_MS, a dense 10 MB file whose secret scan and redact take seconds starts inside the budget and is stopped inside the file once the deadline passes: it and the file after it are referenced-budget, no copy of it is written, and the sweep_evidence row's ms stays within the budget plus 2 s (before the stop inside a file, that file was redacted and copied whatever the deadline)",
+ "note": "AT-E-02: paths recorded for 1 KB, 12 MB and 2 x 30 MB temp files (tests/fixtures/tempfiles/at-e-02-sizes.json): the 1 KB file is copied, every file over 10 MB is ref-only with an excerpt file; MANIFEST rows carry bytes, sha256 and mtime. Second step: six 9 MB files (each under the 10 MB file cap, 54 MB together) in another session: the first five are copied and the sixth is withheld (rules over-total, by the 50 MB evidence_total_max_mb default since SK-5), so a compaction never copies more than 50 MB; the step sets STORE_TEST_SWEEP_BUDGET_MS to 600000, as AT-CK-09 does, so the 8 s sweep budget cannot run out first on a slow or loaded host (it did, answering referenced-budget, in recordings at 8.5 to 10 s) and the cap alone decides. Third step (the 8 s sweep budget): with the budget set to 300 ms by STORE_TEST_SWEEP_BUDGET_MS, a dense 10 MB file whose secret scan and redact take seconds starts inside the budget and is stopped inside the file once the deadline passes: it and the file after it are referenced-budget, no copy of it is written, and the sweep_evidence row's ms stays within the budget plus 2 s (before the stop inside a file, that file was redacted and copied whatever the deadline)",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -119,6 +119,9 @@
      "sid": "12222222-2222-4333-8444-555555555555"
     }
    ],
+   "env": {
+    "STORE_TEST_SWEEP_BUDGET_MS": "600000"
+   },
    "argv": [
     "sweep",
     "--sid",
@@ -132,7 +135,9 @@
     "exit": 0,
     "stdout_has": [
      "^copied\\t\\S+/cap/part-1\\.bin\\t",
-     "^(withheld|referenced-budget)\\t\\S+/cap/part-6\\.bin\\t-\\t"
+     "^copied\\t\\S+/cap/part-5\\.bin\\t",
+     "^withheld\\t\\S+/cap/part-6\\.bin\\t-\\t",
+     "^TOTAL copied=5 dup=0 ref_only=0 redacted=0 withheld=1 referenced_budget=0$"
     ],
     "stdout_lacks": [
      "^copied\\t\\S+/cap/part-6\\.bin\\t"

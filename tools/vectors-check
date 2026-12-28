@@ -1,0 +1,554 @@
+#!/usr/bin/python3
+"""tools/vectors-check: run the pure-function vectors (tests/vectors/*.jsonl) through a helper's
+`__test <builtin>` surface and compare its answers with the expected `out` (tests/vectors/
+README.md, "`__test <builtin>`").
+
+Usage: tools/vectors-check --helper cmd=<argv prefix> [--file NAME]... [--root DIR]
+                           [--all-ported] [--show N] [--timeout SECS] [--regex-spans]
+  --helper cmd=...  the helper to run, words split on spaces (as tools/helper-replay takes it),
+                    e.g. `cmd=native/target/debug/store`. Use a dev build: the release and
+                    fastrel profiles abort on a panic, so one panicking line ends the whole file
+                    there (exit 70) instead of answering that line with an error.
+  --file NAME       only this file (`sha_vectors` or `sha_vectors.jsonl`); repeatable; default
+                    every file of INDEX.tsv with twin `yes`
+  --root DIR        the folder `$file` paths are relative to (default: this checkout)
+  --all-ported      a line answered `not yet ported` fails the run (default: counted as not run)
+  --show N          at most N DIFF lines per file (default 10)
+  --timeout SECS    per file (default 300)
+  --vectors DIR     another vectors folder with its own INDEX.tsv (the runner's tests)
+  --regex-spans     run the regex span goldens (tests/vectors/regex-spans) instead of
+                    the INDEX.tsv files, through `__test regex_spans`; --file then names a span
+                    file (`secret`, `marker`, `class`, `time`, `ledger`). INDEX.tsv does not list
+                    them: their lines are not `{"id", "in", "out"}` (below)
+  --spans DIR       another span folder (the runner's tests)
+
+For each file: `STORE_TEST_MODE=1 <helper> __test <builtin> --root DIR` with one `{"id", "in"}`
+line per vector line on stdin, then one answer line per input, in order. The comparison
+(README "Values", "Brand"):
+- an expected text (a JSON string, `{"$b64"}`, `{"$sha256", "$length"}` over the bytes,
+  `{"$file"}`, the bytes of that repo file) matches an answer text (a JSON string or
+  `{"$b64"}`) with the same bytes; in a file with fill `yes`, `{{plugin}}` in the expected
+  strings and `$file` texts is the brand (plugin/.claude-plugin/plugin.json `name`, else
+  brand.json's);
+- every other value is compared as JSON with its type: 1 is not "1", 0 is not false, null is not
+  absent; object keys in any order; a number matches a number of the same value.
+- `{"error": "not yet ported: ..."}` counts as not run; any other error line, a missing or
+  out-of-order answer, or an exit other than 0 and 1 is a failure.
+- A line with a `ruling` mark prints `RULING <question id> <file> <id>: same|differs|not run`
+  and does not fail the run (open rulings); a spec line with `pending` prints
+  `PENDING <pending mark> <file> <id>: differs` (the line's whole `pending` text: the probe, or
+  the probe and the decision it waits on) and does not fail it either.
+- An `in` value `{"$file", "sha256"}` whose file has another sha256 is a stale vector: it fails,
+  on a line with a `ruling` or `pending` mark too (the mark covers the answer, not the input).
+Prints one line per file and `vectors-check: PASS|FAIL|NOT RUN (...)` (NOT RUN: no line was
+compared); exit 1 on a failure, 2 on a usage or setup error. assembly_runtime_fill (twin `no`) is the runner's own test data and is skipped.
+
+--regex-spans (tests/vectors/regex-spans/README.md, "Runner contract (R0b)"): every input of
+inputs.jsonl is built from its byte value and checked against its `length` and `sha256` (a
+mismatch is a setup error). For each span file, the span lines are grouped by input and mode (a
+`both` line is asked in both modes), and the helper gets one line per group:
+  {"id": "<input> <mode>", "in": {"text": {"$b64": ...}, "mode": "bytes"|"text",
+                                  "patterns": [{"id", "re", "chars"}, ...]}}
+with the patterns of patterns.jsonl (the brand written as `plugin`) in span-file order. It
+answers `{"id", "out": [<spans of pattern 1>, <spans of pattern 2>, ...]}`, each spans value as
+the span files write it (`[]`, or `[[[start, end], group 1 or null, ...], ...]`, byte offsets),
+compared exactly. A span line is same when every mode it is asked in matches; `not yet
+ported` answers count as not run. Prints one line per span file and `vectors-check
+--regex-spans: PASS|FAIL|NOT RUN (...)`.
+"""
+import atexit, base64, hashlib, json, os, shutil, subprocess, sys, tempfile
+
+sys.dont_write_bytecode = True
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+_ISO = []
+
+
+def iso_env():
+    """The environment every helper (or stand-in) this tool starts gets (tools/lib/isolate.py, the
+    home rule): a fake home in a temp folder of its own (removed at exit), no CLAUDE_* or
+    ANTHROPIC_* name, a stub claude first on PATH, and STORE_TEST_MODE=1; read from os.environ at
+    each call (the temp folder is made once)."""
+    if not _ISO:
+        base = tempfile.mkdtemp(prefix="vectors-check-iso-")
+        atexit.register(shutil.rmtree, base, True)
+        _ISO.append(base)
+    return isolate.env(_ISO[0], STORE_TEST_MODE="1")
+
+
+VECTORS = os.path.join(REPO, "tests", "vectors")
+NOT_PORTED = "not yet ported"
+
+
+def die(msg, code=2):
+    sys.stderr.write("vectors-check: {}\n".format(msg))
+    sys.exit(code)
+
+
+def read_index(vdir):
+    rows = []
+    with open(os.path.join(vdir, "INDEX.tsv"), encoding="utf-8") as f:
+        head = f.readline().rstrip("\n").split("\t")
+        for line in f:
+            if line.strip():
+                rows.append(dict(zip(head, line.rstrip("\n").split("\t"))))
+    return rows
+
+
+def brand_of(root):
+    for rel in ("plugin/.claude-plugin/plugin.json", "brand.json"):
+        p = os.path.join(root, rel)
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as f:
+                name = json.load(f).get("name")
+            if isinstance(name, str) and name and "{{" not in name:
+                return name
+    return None
+
+
+class Cmp:
+    """Compares one expected `out` with one answer `out`."""
+
+    def __init__(self, root, brand, fill):
+        self.root, self.brand, self.fill = root, brand, fill
+
+    def filled(self, b):
+        if self.fill and self.brand is not None:
+            return b.replace(b"{{plugin}}", self.brand.encode("utf-8"))
+        return b
+
+    def expected_text(self, v):
+        """('bytes', b) or ('digest', (sha, length)) for a text form, else None."""
+        if isinstance(v, str):
+            return "bytes", self.filled(v.encode("utf-8"))
+        if isinstance(v, dict):
+            keys = set(v)
+            if keys == {"$b64"} and isinstance(v["$b64"], str):
+                return "bytes", base64.b64decode(v["$b64"], validate=True)
+            if keys == {"$sha256", "$length"}:
+                return "digest", (v["$sha256"], v["$length"])
+            if keys == {"$file"} and isinstance(v["$file"], str):
+                with open(os.path.join(self.root, v["$file"]), "rb") as f:
+                    return "bytes", self.filled(f.read())
+        return None
+
+    @staticmethod
+    def answer_text(v):
+        if isinstance(v, str):
+            return v.encode("utf-8")
+        if isinstance(v, dict) and set(v) == {"$b64"} and isinstance(v["$b64"], str):
+            try:
+                return base64.b64decode(v["$b64"], validate=True)
+            except ValueError:
+                return None
+        return None
+
+    def diff(self, exp, act, at="out"):
+        """None when they match, else a short reason."""
+        et = self.expected_text(exp)
+        if et is not None:
+            ab = self.answer_text(act)
+            if ab is None:
+                return "{}: expected a text, got {}".format(at, short(act))
+            kind, val = et
+            if kind == "bytes":
+                return None if ab == val else "{}: expected {}, got {}".format(at, short_bytes(val), short_bytes(ab))
+            sha, length = val
+            got = (hashlib.sha256(ab).hexdigest(), len(ab))
+            return None if got == (sha, length) else "{}: expected sha256 {} ({} bytes), got {} ({} bytes)".format(
+                at, sha[:12], length, got[0][:12], got[1])
+        if isinstance(exp, bool) or exp is None:
+            return None if type(act) is type(exp) and act == exp else "{}: expected {}, got {}".format(at, short(exp), short(act))
+        if isinstance(exp, (int, float)):
+            if isinstance(act, bool) or not isinstance(act, (int, float)) or act != exp:
+                return "{}: expected {}, got {}".format(at, short(exp), short(act))
+            return None
+        if isinstance(exp, list):
+            if not isinstance(act, list):
+                return "{}: expected an array, got {}".format(at, short(act))
+            if len(exp) != len(act):
+                return "{}: expected {} items, got {}".format(at, len(exp), len(act))
+            for i, (e, a) in enumerate(zip(exp, act)):
+                d = self.diff(e, a, "{}[{}]".format(at, i))
+                if d:
+                    return d
+            return None
+        if isinstance(exp, dict):
+            if not isinstance(act, dict):
+                return "{}: expected an object, got {}".format(at, short(act))
+            if set(exp) != set(act):
+                miss = sorted(set(exp) - set(act))
+                extra = sorted(set(act) - set(exp))
+                return "{}: keys differ (missing {}, extra {})".format(at, miss, extra)
+            for k in sorted(exp):
+                d = self.diff(exp[k], act[k], "{}.{}".format(at, k))
+                if d:
+                    return d
+            return None
+        return "{}: cannot compare {}".format(at, short(exp))
+
+
+def short(v, n=120):
+    t = json.dumps(v, ensure_ascii=False, sort_keys=True)
+    return t if len(t) <= n else t[:n] + "..."
+
+
+def short_bytes(b, n=120):
+    try:
+        t = json.dumps(b.decode("utf-8"), ensure_ascii=False)
+    except UnicodeDecodeError:
+        t = "$b64:" + base64.b64encode(b).decode()
+    return t if len(t) <= n else t[:n] + "... ({} bytes)".format(len(b))
+
+
+def stale_inputs(v, root, at="in"):
+    """Reasons for `{"$file", "sha256"}` values whose file changed."""
+    out = []
+    if isinstance(v, dict):
+        if isinstance(v.get("$file"), str) and isinstance(v.get("sha256"), str):
+            p = os.path.join(root, v["$file"])
+            try:
+                with open(p, "rb") as f:
+                    got = hashlib.sha256(f.read()).hexdigest()
+            except OSError as e:
+                return ["{}: {} cannot be read ({})".format(at, v["$file"], e.strerror)]
+            if got != v["sha256"]:
+                out.append("{}: {} has sha256 {}, the vector {} (stale vector)".format(at, v["$file"], got[:12], v["sha256"][:12]))
+        for k, x in v.items():
+            out += stale_inputs(x, root, "{}.{}".format(at, k))
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            out += stale_inputs(x, root, "{}[{}]".format(at, i))
+    return out
+
+
+def run_file(row, args, brand, out):
+    """Returns (counts dict, failed bool)."""
+    name = row["file"]
+    builtin = row["builtin"] if row["builtin"] != "-" else name[:-len(".jsonl")]
+    with open(os.path.join(args["vdir"], name), encoding="utf-8") as f:
+        lines = [json.loads(x) for x in f if x.strip()]
+    cmp = Cmp(args["root"], brand, row.get("fill") == "yes")
+    n = {"same": 0, "differ": 0, "not run": 0, "ruling": 0, "pending": 0}
+    failed = False
+    shown = 0
+
+    def show(text):
+        nonlocal shown
+        if shown < args["show"]:
+            out.write(text + "\n")
+        shown += 1
+
+    feed = "".join(json.dumps({"id": v["id"], "in": v["in"]}, ensure_ascii=False) + "\n" for v in lines)
+    cmd = args["helper"] + ["__test", builtin, "--root", args["root"]]
+    env = iso_env()
+    try:
+        r = subprocess.run(cmd, input=feed.encode("utf-8"), capture_output=True, env=env, timeout=args["timeout"])
+    except subprocess.TimeoutExpired:
+        out.write("FAIL {}: the helper ran past {} s\n".format(name, args["timeout"]))
+        return n, True
+    except OSError as e:
+        die("cannot run {}: {}".format(cmd[0], e.strerror))
+    answers = []
+    for raw in r.stdout.split(b"\n"):
+        if not raw.strip():
+            continue
+        try:
+            answers.append(json.loads(raw))
+        except ValueError:
+            answers.append({"bad": raw[:200].decode("utf-8", "replace")})
+    if r.returncode not in (0, 1):
+        failed = True
+        err = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        show("HELPER {}: exit {} after {} of {} answers{}".format(
+            name, r.returncode, len(answers), len(lines), ": " + err[-1][:200] if err else ""))
+    for i, v in enumerate(lines):
+        vid = v["id"]
+        ruling, pending = v.get("ruling"), v.get("pending")
+        a = answers[i] if i < len(answers) else None
+        reasons = stale_inputs(v["in"], args["root"])
+        verdict = None
+        if a is None:
+            verdict, why = "differ", "no answer"
+        elif "bad" in a or not isinstance(a, dict):
+            verdict, why = "differ", "not a JSON object: {}".format(a.get("bad") if isinstance(a, dict) else short(a))
+        elif a.get("id") != vid:
+            verdict, why = "differ", "answer id {} where {} was expected (out of order)".format(short(a.get("id")), short(vid))
+        elif "error" in a:
+            if isinstance(a["error"], str) and a["error"].startswith(NOT_PORTED):
+                verdict, why = "not run", a["error"]
+            else:
+                verdict, why = "differ", "error: {}".format(short(a["error"]))
+        elif "out" not in a:
+            verdict, why = "differ", "neither out nor error"
+        else:
+            d = cmp.diff(v["out"], a["out"])
+            verdict, why = ("same", None) if d is None else ("differ", d)
+        if reasons:
+            # a stale vector fails whatever the line's mark says
+            n["differ"] += 1
+            failed = True
+            show("DIFF {} {}: {}".format(name[:-6], vid, "; ".join(reasons)))
+            continue
+        if ruling:
+            n["ruling"] += 1
+            out.write("RULING {} {} {}: {}\n".format(ruling, name[:-6], vid, {"same": "same", "differ": "differs"}.get(verdict, verdict)))
+            continue
+        if pending and verdict == "differ":
+            n["pending"] += 1
+            out.write("PENDING {} {} {}: differs ({})\n".format(pending, name[:-6], vid, why))
+            continue
+        n[verdict] += 1
+        if verdict == "differ":
+            failed = True
+            show("DIFF {} {}: {}".format(name[:-6], vid, why))
+        elif verdict == "not run" and args["all_ported"]:
+            failed = True
+    if len(answers) > len(lines):
+        failed = True
+        show("DIFF {}: {} answers for {} inputs".format(name[:-6], len(answers), len(lines)))
+    if shown > args["show"]:
+        out.write("     ... {} more DIFF lines in {}\n".format(shown - args["show"], name))
+    return n, failed
+
+
+SPANS = os.path.join(VECTORS, "regex-spans")
+SPAN_FILES = ("secret", "marker", "class", "time", "ledger", "risk")   # tools/regex-spans-gen @CLASSES, in order
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
+def byte_value(v):
+    """A regex-spans byte value: a string (UTF-8), {"$hex"}, {"$cat": [...]}, {"$rep", "n"}."""
+    if isinstance(v, str):
+        return v.encode("utf-8")
+    if isinstance(v, dict):
+        if set(v) == {"$hex"} and isinstance(v["$hex"], str):
+            return bytes.fromhex(v["$hex"])
+        if set(v) == {"$cat"} and isinstance(v["$cat"], list):
+            return b"".join(byte_value(x) for x in v["$cat"])
+        if set(v) == {"$rep", "n"} and isinstance(v["n"], int) and v["n"] >= 0:
+            return byte_value(v["$rep"]) * v["n"]
+    raise ValueError("not a byte value: {}".format(short(v)))
+
+
+def run_span_file(name, lines, patterns, inputs, args, out):
+    """One span file through `__test regex_spans`: (counts, failed)."""
+    n = {"same": 0, "differ": 0, "not run": 0}
+    shown = 0
+
+    def show(text):
+        nonlocal shown
+        if shown < args["show"]:
+            out.write(text + "\n")
+        shown += 1
+
+    groups = {}
+    for idx, ln in enumerate(lines):
+        for mode in (("bytes", "text") if ln["mode"] == "both" else (ln["mode"],)):
+            groups.setdefault((ln["input"], mode), []).append(idx)
+    order = list(groups)
+    feed = []
+    for inp, mode in order:
+        pats = [patterns[lines[i]["pattern"]] for i in groups[(inp, mode)]]
+        feed.append(json.dumps({"id": "{} {}".format(inp, mode), "in": {
+            "text": {"$b64": base64.b64encode(inputs[inp]).decode("ascii")}, "mode": mode,
+            "patterns": [{"id": p["id"], "re": p["re"], "chars": bool(p.get("chars"))} for p in pats]}},
+            ensure_ascii=False) + "\n")
+    cmd = args["helper"] + ["__test", "regex_spans", "--root", args["root"]]
+    env = iso_env()
+    try:
+        r = subprocess.run(cmd, input="".join(feed).encode("utf-8"), capture_output=True, env=env, timeout=args["timeout"])
+    except subprocess.TimeoutExpired:
+        out.write("FAIL {}: the helper ran past {} s\n".format(name, args["timeout"]))
+        return n, True
+    except OSError as e:
+        die("cannot run {}: {}".format(cmd[0], e.strerror))
+    answers = []
+    for raw in r.stdout.split(b"\n"):
+        if raw.strip():
+            try:
+                answers.append(json.loads(raw))
+            except ValueError:
+                answers.append({"bad": raw[:200].decode("utf-8", "replace")})
+    failed = False
+    if r.returncode not in (0, 1):
+        failed = True
+        err = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        show("HELPER {}: exit {} after {} of {} answers{}".format(
+            name, r.returncode, len(answers), len(order), ": " + err[-1][:200] if err else ""))
+    verdict = {}   # line index -> list of (verdict, why)
+    cmp = Cmp(args["root"], None, False)
+    for k, (inp, mode) in enumerate(order):
+        idxs = groups[(inp, mode)]
+        gid = "{} {}".format(inp, mode)
+        a = answers[k] if k < len(answers) else None
+        if a is None:
+            res = [("differ", "no answer")] * len(idxs)
+        elif not isinstance(a, dict) or "bad" in a:
+            res = [("differ", "not a JSON object")] * len(idxs)
+        elif a.get("id") != gid:
+            res = [("differ", "answer id {} where {} was expected (out of order)".format(short(a.get("id")), short(gid)))] * len(idxs)
+        elif "error" in a:
+            ok = isinstance(a["error"], str) and a["error"].startswith(NOT_PORTED)
+            res = [("not run", a["error"]) if ok else ("differ", "error: {}".format(short(a["error"])))] * len(idxs)
+        elif not isinstance(a.get("out"), list) or len(a["out"]) != len(idxs):
+            res = [("differ", "out is not a list of {} span lists".format(len(idxs)))] * len(idxs)
+        else:
+            res = []
+            for i, got in zip(idxs, a["out"]):
+                d = cmp.diff(lines[i]["spans"], got, "spans")
+                res.append(("same", None) if d is None else ("differ", "{} mode: {}".format(mode, d)))
+        for i, v in zip(idxs, res):
+            verdict.setdefault(i, []).append(v)
+    for i, ln in enumerate(lines):
+        vs = verdict.get(i, [("differ", "not asked")])
+        bad = [w for v, w in vs if v == "differ"]
+        if bad:
+            n["differ"] += 1
+            failed = True
+            show("DIFF {} {} {} ({}): {}".format(name, ln["pattern"], ln["input"], ln["mode"], bad[0]))
+        elif any(v == "not run" for v, _ in vs):
+            n["not run"] += 1
+            if args["all_ported"]:
+                failed = True
+        else:
+            n["same"] += 1
+    if len(answers) > len(order):
+        failed = True
+        show("DIFF {}: {} answers for {} inputs".format(name, len(answers), len(order)))
+    if shown > args["show"]:
+        out.write("     ... {} more DIFF lines in {}.jsonl\n".format(shown - args["show"], name))
+    return n, failed
+
+
+def run_regex_spans(args, out):
+    sdir = args["spans"]
+    try:
+        patterns = {p["id"]: p for p in read_jsonl(os.path.join(sdir, "patterns.jsonl"))}
+        inputs = {}
+        for v in read_jsonl(os.path.join(sdir, "inputs.jsonl")):
+            b = byte_value(v["text"])
+            if len(b) != v["length"] or hashlib.sha256(b).hexdigest() != v["sha256"]:
+                die("input {} built to {} bytes, sha256 {}: inputs.jsonl says {} bytes, {}".format(
+                    v["id"], len(b), hashlib.sha256(b).hexdigest()[:12], v["length"], v["sha256"][:12]))
+            inputs[v["id"]] = b
+    except (OSError, ValueError, KeyError) as e:
+        die("cannot read the span goldens in {}: {}".format(sdir, e))
+    # a span file this runner does not know (a class tools/regex-spans-gen added) would go unchecked
+    unknown = sorted(f[:-len(".jsonl")] for f in os.listdir(sdir) if f.endswith(".jsonl")
+                     and f[:-len(".jsonl")] not in SPAN_FILES + ("patterns", "inputs"))
+    if unknown:
+        die("span files this runner does not know: {} (add them to SPAN_FILES)".format(", ".join(unknown)))
+    names = list(SPAN_FILES)
+    if args["files"]:
+        want = [f[:-len(".jsonl")] for f in args["files"]]
+        bad = [f for f in want if f not in SPAN_FILES]
+        if bad:
+            die("not a span file: {} (known: {})".format(", ".join(bad), ", ".join(SPAN_FILES)), 2)
+        names = [f for f in SPAN_FILES if f in want]
+    total = {"same": 0, "differ": 0, "not run": 0}
+    nbad = 0
+    for name in names:
+        path = os.path.join(sdir, name + ".jsonl")
+        if not os.path.isfile(path):
+            continue
+        lines = read_jsonl(path)
+        missing = sorted({ln["pattern"] for ln in lines if ln["pattern"] not in patterns} |
+                         {ln["input"] for ln in lines if ln["input"] not in inputs})
+        if missing:
+            die("{}.jsonl names patterns or inputs the goldens do not hold: {}".format(name, ", ".join(missing[:5])))
+        n, failed = run_span_file(name, lines, patterns, inputs, args, out)
+        for k in total:
+            total[k] += n[k]
+        nbad += 1 if failed else 0
+        state = "FAIL" if failed else ("NOT RUN" if n["same"] == 0 and n["differ"] == 0 and n["not run"] else "PASS")
+        out.write("{} {}.jsonl: {} same, {} differ, {} not run\n".format(state, name, n["same"], n["differ"], n["not run"]))
+    out.write("vectors-check --regex-spans: {} ({} span files, {} same, {} differ, {} not run{})\n".format(
+        "FAIL" if nbad else ("NOT RUN" if total["same"] == 0 and total["not run"] else "PASS"), len(names),
+        total["same"], total["differ"], total["not run"], "; not-run lines fail (--all-ported)" if args["all_ported"] else ""))
+    return 1 if nbad else 0
+
+
+def main(argv, out=sys.stdout):
+    args = {"helper": None, "files": [], "root": REPO, "all_ported": False, "show": 10, "timeout": 300.0,
+            "vdir": VECTORS, "regex_spans": False, "spans": SPANS}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            out.write(__doc__.strip() + "\n")
+            return 0
+        if a == "--all-ported":
+            args["all_ported"] = True
+            i += 1
+            continue
+        if a == "--regex-spans":
+            args["regex_spans"] = True
+            i += 1
+            continue
+        if a in ("--helper", "--file", "--root", "--show", "--timeout", "--vectors", "--spans") and i + 1 < len(argv):
+            v = argv[i + 1]
+            if a == "--helper":
+                if not v.startswith("cmd=") or not v[4:].strip():
+                    die("--helper takes cmd=<argv prefix>", 2)
+                args["helper"] = [w for w in v[4:].split(" ") if w]
+            elif a == "--file":
+                args["files"].append(v if v.endswith(".jsonl") else v + ".jsonl")
+            elif a == "--root":
+                args["root"] = os.path.realpath(v)
+            elif a == "--show":
+                args["show"] = int(v)
+            elif a == "--timeout":
+                args["timeout"] = float(v)
+            elif a == "--spans":
+                args["spans"] = os.path.realpath(v)  # tests only: another span folder
+            else:
+                args["vdir"] = os.path.realpath(v)  # tests only: another vectors folder
+            i += 2
+            continue
+        die("unknown argument {} (see --help)".format(a), 2)
+    if not args["helper"]:
+        die("--helper cmd=<argv prefix> is required (see --help)", 2)
+    rows = [r for r in read_index(args["vdir"]) if r.get("twin") == "yes"]
+    if args["files"] and not args["regex_spans"]:
+        known = {r["file"] for r in rows}
+        bad = [f for f in args["files"] if f not in known]
+        if bad:
+            die("not a twin file of INDEX.tsv: {}".format(", ".join(bad)), 2)
+        rows = [r for r in rows if r["file"] in args["files"]]
+    try:
+        ping = subprocess.run(args["helper"] + ["__test", "ping"], capture_output=True, timeout=30,
+                              env=iso_env(), stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        die("the helper does not start: {}".format(e))
+    if ping.returncode != 0 or ping.stdout != b"ok\n":
+        die("`__test ping` did not answer ok (exit {}): is this a test-surface build?".format(ping.returncode))
+    if args["regex_spans"]:
+        return run_regex_spans(args, out)
+    brand = brand_of(args["root"])
+    total = {"same": 0, "differ": 0, "not run": 0, "ruling": 0, "pending": 0}
+    bad = 0
+    for row in rows:
+        n, failed = run_file(row, args, brand, out)
+        for k in total:
+            total[k] += n[k]
+        if failed:
+            bad += 1
+        state = "FAIL" if failed else ("NOT RUN" if n["same"] == 0 and n["differ"] == 0 and n["not run"] else "PASS")
+        out.write("{} {}: {} same, {} differ, {} not run{}{}\n".format(
+            state, row["file"], n["same"], n["differ"], n["not run"],
+            ", {} ruling".format(n["ruling"]) if n["ruling"] else "",
+            ", {} pending".format(n["pending"]) if n["pending"] else ""))
+    out.write("vectors-check: {} ({} files, {} same, {} differ, {} not run, {} ruling, {} pending{})\n".format(
+        "FAIL" if bad else ("NOT RUN" if total["same"] == 0 and total["not run"] else "PASS"), len(rows), total["same"], total["differ"], total["not run"], total["ruling"],
+        total["pending"], "; not-run lines fail (--all-ported)" if args["all_ported"] else ""))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

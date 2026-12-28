@@ -1,0 +1,4 @@
+{
+ "id": "cm-plain",
+ "setup": [{"write": "$TMP/plain", "content": "plain\n"}]
+}

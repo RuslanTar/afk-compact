@@ -34,32 +34,32 @@
      "write" : "$TMP/proc/$RUNNER_PID/stat"
     },
     {
-     "text" : "12044 $RUNNER_PID\n12045 $RUNNER_PID\n",
+     "text" : "$FOREIGN_PID{12044} $RUNNER_PID\n$FOREIGN_PID{12045} $RUNNER_PID\n",
      "write" : "$TMP/winpids"
     },
     {
-     "text" : "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n      772       1     772      12044  pty0      197609 09:00:00 /c/Users/u/.local/bin/claude\n  4216496       0       0      22192  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216497       0       0      22193  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n",
+     "text" : "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n      772       1     772      $FOREIGN_PID{12044}  pty0      197609 09:00:00 /c/Users/u/.local/bin/claude\n  4216496       0       0      $FOREIGN_PID{22192}  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n  4216497       0       0      $FOREIGN_PID{22193}  ?         197609 09:00:00 C:\\Users\\u\\.local\\bin\\claude.exe\n",
      "write" : "$TMP/psw"
     },
     {
-     "text" : "885 841 /usr/bin/bash\n841 1 /usr/bin/bash\n",
+     "text" : "$FOREIGN_PID{885} $FOREIGN_PID{841} /usr/bin/bash\n$FOREIGN_PID{841} 1 /usr/bin/bash\n",
      "write" : "$TMP/ptable"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":22192,\"pid_lstart\":null,\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/22192-0.live-f1f1f1f1.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{22192},\"pid_lstart\":null,\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22192}-0.live-f1f1f1f1.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":33333,\"pid_lstart\":null,\"session_id\":\"f2f2f2f2-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/33333-0.live-f2f2f2f2.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{33333},\"pid_lstart\":null,\"session_id\":\"f2f2f2f2-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:00:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{33333}-0.live-f2f2f2f2.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":12044,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f3f3f3f3-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:50:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/12044-1792573200.live-f3f3f3f3.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{12044},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f3f3f3f3-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:50:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{12044}-1792573200.live-f3f3f3f3.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":12045,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f4f4f4f4-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:51:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/12045-1792573200.live-f4f4f4f4.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{12045},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f4f4f4f4-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T13:51:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{12045}-1792573200.live-f4f4f4f4.json"
     }
    ]
   },
@@ -203,10 +203,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -243,10 +243,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12045",
+    "CLAUDE_PID" : "$FOREIGN_PID{12045}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -278,10 +278,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",
@@ -310,11 +310,11 @@
    "setup" : [
     {
      "content" : "{\"reason\": \"prompt_input_exit\", \"session_id\": \"f1f1f1f1-1111-4222-8333-444444444444\", \"ts\": \"2026-10-21T12:30:00+03:00\"}",
-     "write" : "$ROOT/.sessions/by-pid/22192-0.ended-f1f1f1f1.json"
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22192}-0.ended-f1f1f1f1.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":22193,\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:31:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/22193-1792573200.live-f1f1f1f1.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{22193},\"pid_lstart\":\"Wed Oct 21 12:00:00 2026\",\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:31:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22193}-1792573200.live-f1f1f1f1.json"
     }
    ]
   },
@@ -328,10 +328,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/no-such-listing",
@@ -360,11 +360,11 @@
    "setup" : [
     {
      "content" : "{\"reason\": \"prompt_input_exit\", \"session_id\": \"f1f1f1f1-1111-4222-8333-444444444444\", \"ts\": \"2026-10-21T12:40:00+03:00\"}",
-     "write" : "$ROOT/.sessions/by-pid/22193-1792573200.ended-f1f1f1f1.json"
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{22193}-1792573200.ended-f1f1f1f1.json"
     },
     {
-     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":33336,\"pid_lstart\":null,\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:41:00+03:00\",\"worktree\":\"$TMP/repo\"}",
-     "write" : "$ROOT/.sessions/by-pid/33336-0.live-f1f1f1f1.json"
+     "content" : "{\"cwd\":\"$TMP/repo\",\"host\":\"$HOST\",\"pid\":$FOREIGN_PID{33336},\"pid_lstart\":null,\"session_id\":\"f1f1f1f1-1111-4222-8333-444444444444\",\"source\":\"startup\",\"ts\":\"2026-10-21T12:41:00+03:00\",\"worktree\":\"$TMP/repo\"}",
+     "write" : "$ROOT/.sessions/by-pid/$FOREIGN_PID{33336}-0.live-f1f1f1f1.json"
     }
    ]
   },
@@ -378,10 +378,10 @@
    ],
    "cwd" : "$TMP/repo",
    "env" : {
-    "CLAUDE_PID" : "12044",
+    "CLAUDE_PID" : "$FOREIGN_PID{12044}",
     "STORE_TEST_CLAUDE_PID" : null,
     "STORE_TEST_OS" : "msys",
-    "STORE_TEST_PPID" : "885",
+    "STORE_TEST_PPID" : "$FOREIGN_PID{885}",
     "STORE_TEST_PROC" : "$TMP/ptable",
     "STORE_TEST_PROC_ROOT" : "$TMP/proc",
     "STORE_TEST_PS_W" : "$TMP/psw",

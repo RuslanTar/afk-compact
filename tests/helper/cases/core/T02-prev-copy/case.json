@@ -1,0 +1,233 @@
+{
+ "id": "T02-prev-copy",
+ "mtime_clock": {"real": "the planted copies are dated against the copies the helper writes in this run, which take the real clock (an hour newer, a day older); prev-copy orders by frontmatter date, and the case shows that mtime does not decide"},
+ "note": "prev-copy (cmd/prev-copy.pl): `none` before the session has a main copy, then the ~-abbreviated path of its newest main copy by frontmatter date: a copy whose file name, c-number and mtime are later but whose date is earlier is not it; a copy with the same sid8 but another frontmatter session_id, or with an actor other than main, is never it; a newer copy in another bucket under the root is it. Another session has none; --actor takes only main (usage on stderr, exit 64). A golden recording of this case gives tests/contract/files.json's written-path check (T02 acceptance 1) a call of prev-copy",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "no copy yet",
+   "setup": [
+    {
+     "mkdir": "$TMP/work"
+    }
+   ],
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "first copy",
+   "now": "2026-10-21T14:10:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "a1b2c3d4",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20
+     }
+    },
+    {
+     "write": "$WATCH/$SID/pending/a1b2c3d4.mod.md",
+     "text": "This session is being continued from a previous conversation.\n\nSummary:\n<summary>\n⟪{{plugin}} v1 n=a1b2c3d4 s=main⟫\n# LAB-42 first copy\n## Resume here\nStatus: active\n⟪/{{plugin}} n=a1b2c3d4⟫\n</summary>"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "a1b2c3d4",
+    "--from",
+    "$WATCH/$SID/pending/a1b2c3d4.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\nSaved copy: .*_11111111_c1-a1b2c3\\.md\\n\\z"
+   }
+  },
+  {
+   "name": "second copy",
+   "now": "2026-10-21T14:20:00+03:00",
+   "setup": [
+    {
+     "dispatch": {
+      "nonce": "e5f6a7b8",
+      "actor": "main",
+      "channel": "mod-hook",
+      "trigger": "auto",
+      "age_s": 20
+     }
+    },
+    {
+     "write": "$WATCH/$SID/pending/e5f6a7b8.mod.md",
+     "text": "This session is being continued from a previous conversation.\n\nSummary:\n<summary>\n⟪{{plugin}} v1 n=e5f6a7b8 s=main⟫\n# LAB-42 second copy\n## Resume here\nStatus: active\n⟪/{{plugin}} n=e5f6a7b8⟫\n</summary>"
+    }
+   ],
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "e5f6a7b8",
+    "--from",
+    "$WATCH/$SID/pending/e5f6a7b8.mod.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\nSaved copy: .*_11111111_c2-e5f6a7\\.md\\n\\z"
+   }
+  },
+  {
+   "name": "the newest main copy",
+   "now": "2026-10-21T14:21:00+03:00",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A~/\\.local/state/$BRAND/handoffs/work/general/compact/[^/\\n]*_11111111_c2-e5f6a7\\.md\\n\\z",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "a later file name with an earlier date",
+   "now": "2026-10-21T14:21:00+03:00",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_23-59-59_${SID8}_c3-c0ffee.md",
+     "text": "---\ndate: 2026-10-21T14:15:00+03:00\nsession_id: $SID\nactor: main\n---\n# LAB-42 planted copy\n",
+     "mode": "0400",
+     "mtime_ago_s": -3600
+    }
+   ],
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A~/\\.local/state/$BRAND/handoffs/work/general/compact/[^/\\n]*_11111111_c2-e5f6a7\\.md\\n\\z",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "same sid8 of another session, and a copy not of the main actor",
+   "now": "2026-10-21T14:21:00+03:00",
+   "setup": [
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_23-59-58_${SID8}_c4-d00d00.md",
+     "text": "---\ndate: 2026-10-21T14:50:00+03:00\nsession_id: 11111111-9999-4999-8999-999999999999\nactor: main\n---\n# LAB-42 planted copy\n",
+     "mode": "0400",
+     "mtime_ago_s": -3600
+    },
+    {
+     "write": "$ROOT/work/general/compact/2026-10-21_23-59-57_${SID8}_c5-beef00.md",
+     "text": "---\ndate: 2026-10-21T14:50:00+03:00\nsession_id: $SID\nactor: sub-unknown\n---\n# LAB-42 planted copy\n",
+     "mode": "0400",
+     "mtime_ago_s": -3600
+    }
+   ],
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A~/\\.local/state/$BRAND/handoffs/work/general/compact/[^/\\n]*_11111111_c2-e5f6a7\\.md\\n\\z",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "the newest copy is in another bucket",
+   "now": "2026-10-21T14:21:00+03:00",
+   "setup": [
+    {
+     "write": "$ROOT/elsewhere/general/compact/2026-10-21_00-00-01_${SID8}_c1-aced00.md",
+     "text": "---\ndate: 2026-10-21T14:30:00+03:00\nsession_id: $SID\nactor: main\n---\n# LAB-42 planted copy\n",
+     "mode": "0400",
+     "mtime_ago_s": 86400
+    }
+   ],
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_re": "\\A~/\\.local/state/$BRAND/handoffs/elsewhere/general/compact/2026-10-21_00-00-01_11111111_c1-aced00\\.md\\n\\z",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "another session has none",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "99999999-2222-4333-8444-555555555555",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "name": "actor other than main",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "a9a00b3f363327444",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "expect": {
+    "exit": 64,
+    "stdout": "",
+    "stderr_re": "\\Ausage: --actor main\\n\\z"
+   }
+  }
+ ]
+}

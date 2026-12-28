@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-10-inner-between",
+ "tmp_base": "repo",
+ "note": "AT-RN-10's inner swap between steps (_rn10/d): step 1 (the wait_go lib step) marks its case folder and waits in the runner's own process, no child running and none of the case's files open, until the outer case, outside this run, has moved the run's --repo-tmp folder aside and put a link to it (or, with no real links, a new folder of the same folders) in its place and says go; the folder's pin (run.pl pins it when it makes its work dir there) then refuses the start of step 2 on every host, Windows too, where a folder that holds an open file cannot be renamed",
+ "steps": [
+  {"lib": "wait_go", "args": {"tmp": "$TMP"}},
+  {"exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

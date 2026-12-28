@@ -1,0 +1,41 @@
+{
+ "id": "hook-ctrl-break",
+ "spec": [
+  "HOOK-5"
+ ],
+ "tags": [
+  "windows",
+  "slow"
+ ],
+ "note": "proposed: Ctrl-Break to the Windows entry while a hook runs ends the helper; the entry exits 0 with empty stderr",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "signal": {
+    "after_ms": 600,
+    "sig": "CTRL_BREAK"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "ms_max": 2500,
+    "pids_gone_ms": 3000
+   }
+  }
+ ]
+}

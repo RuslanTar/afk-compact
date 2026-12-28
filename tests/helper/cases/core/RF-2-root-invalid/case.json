@@ -1,6 +1,6 @@
 {
  "id": "RF-2-root-invalid",
- "note": "RF-2 (Windows sitting 2, AT-E-03#14/3/1): a handoff_root or log_dir with no absolute form in this platform (relative, or a drive path C:\\x outside MSYS and Cygwin perl) is refused as root-invalid: nothing is written under it, never under the helper's cwd joined to it as before. An unset log_dir follows an invalid handoff_root, so core logs to the default watch dir; the watcher refuses too (status: Watcher: writes nothing) and status names root-invalid. The roots are written in the settings file: the runner's home guard refuses a root env value that is not absolute.",
+ "note": "RF-2: a handoff_root or log_dir with no absolute form in this platform (relative, or a drive path C:\\x outside MSYS and Cygwin perl) is refused as root-invalid: nothing is written under it, never under the helper's cwd joined to it as before. An unset log_dir follows an invalid handoff_root, so core logs to the default watch dir; the watcher refuses too (status: Watcher: writes nothing) and status names root-invalid. The roots are written in the settings file: the runner's home guard refuses a root env value that is not absolute. Its STORE_TEST_OS=linux steps also give STORE_TEST_CYGDRIVE=$TMP/cyg, which the helper never reads there (root_form refuses a drive path off MSYS and Cygwin first), so the runner's guard under a Windows Perl reads the root through that stand-in, inside the case folder.",
  "now": "2026-10-21T14:05:12+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
@@ -58,7 +58,8 @@
     "handoff_root": "C:\\h"
    },
    "env": {
-    "STORE_TEST_OS": "linux"
+    "STORE_TEST_OS": "linux",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "argv": [
     "hook",
@@ -98,7 +99,8 @@
     "handoff_root": "C:\\h"
    },
    "env": {
-    "STORE_TEST_OS": "linux"
+    "STORE_TEST_OS": "linux",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
    },
    "argv": [
     "status",

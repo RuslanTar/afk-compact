@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-then-step",
+ "note": "run by AT-RN-13 only: a case that is itself the first step, and a then step with a now and an age action: refused, the then step named",
+ "exec": ["/bin/sh", "-c", "exit 0"],
+ "expect": {"exit": 0},
+ "then": [
+  {"name": "aged later", "now": "2026-11-08T12:00:00+03:00", "setup": [{"write": "$TMP/f", "content": "x\n"}, {"age": "$TMP/f", "minutes": 60}],
+   "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

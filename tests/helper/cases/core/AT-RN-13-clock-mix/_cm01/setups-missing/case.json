@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-setups-missing",
+ "note": "run by AT-RN-13 only: no pin anywhere and a fixture_setup with no such file: not refused before its needs are read, so a host that lacks them skips it, as before the check",
+ "needs": ["symlinks"],
+ "steps": [
+  {"setup": [{"fixture_setup": "nosuch.json"}]},
+  {"name": "runs", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-13-inner-lib-now",
+ "note": "run by AT-RN-13 only: the handoff_turn_api builtin's args.now pins the helper clock (STORE_TEST_NOW for its calls); with a write with mtime_ago_s: refused",
+ "steps": [
+  {"setup": [{"write": "$TMP/old/run.log", "content": "old\n", "mtime_ago_s": 3456000}]},
+  {"name": "would run", "lib": "handoff_turn_api", "args": {"sid_dir": "$WATCH/$SID", "now": "2026-11-08T12:00:00+03:00"}}
+ ]
+}

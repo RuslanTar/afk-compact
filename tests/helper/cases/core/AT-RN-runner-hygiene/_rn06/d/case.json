@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-06-mark-malformed",
+ "known_red": {"darwin": {"why": "not an OS key here", "fails": ["^step 1: "]}},
+ "steps": [
+  {"exec": ["/usr/bin/true"], "expect": {"exit": 0}}
+ ]
+}

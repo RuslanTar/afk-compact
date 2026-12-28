@@ -1,5 +1,9 @@
 {
  "id": "AT-TS-03 (core), AT-TS-05 (measure part)",
+ "known_red": {"windows": {"why": "H-9: MSYS Perl reads no IANA zone in TZ and writes +0000 (a Perl-on-Windows limit; the native helper owes W-TIME's built-in zone data)",
+  "fails": ["^before the change, New York: stdout lacks /.*In flight \\(sidecar [0-9-]+ [0-9:]+ \\+0000\\)",
+            "^after the change, New York: stdout lacks /.*In flight \\(sidecar [0-9-]+ [0-9:]+ \\+0000\\)",
+            "^Berlin, summer: stdout lacks /.*In flight \\(sidecar [0-9-]+ [0-9:]+ \\+0000\\)"]}},
  "note": "util::stamp prints YYYY-MM-DD HH:MM ±hhmm, the offset of that instant; `measure --compact` names the sidecar time as a full stamp (`In flight (sidecar <stamp>)`), on both sides of a DST change in a zone with a negative offset and in one with a positive offset. The stamp matches the spec's time_re when the spec has one",
  "steps": [
   {"setup": [{"mkdir": "$TMP/work"},

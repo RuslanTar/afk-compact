@@ -1,0 +1,114 @@
+{
+ "id": "w-path-6-long-path",
+ "note": "W-PATH-6: a save under a path over 300 characters works, and the path comes out in the output form, never with \\\\?\\. A session pin names a bucket 24 folders deep ($DEEP, 263 characters), so the copy save-copy writes is $ROOT plus 314 characters (the bucket, /compact/ and a 41-character name) and its folder is $ROOT plus 272, so both are over 300 characters wherever $TMP lies; the helper makes every folder of it. save-copy prints the copy as ~/.local/state/<brand>/handoffs/$DEEP/compact/<name> (the 0.1.2 state root) and logs it as rel_path, then prev-copy lists that folder, reads the copy's frontmatter and prints the same path. The runner's own files and rows reads use only short paths ($TMP/s.md, the pin under $ROOT/.sessions, $WATCH) apart from the unix files check, so on Windows its result needs no long-path support of the runner's own: expect_on.windows drops that files check (Python reads a path over 260 characters there only with LongPathsEnabled 1, which the PC of the Windows baseline has and a default PC does not, tests/windows/BASELINE.md), and prev-copy's read stands for it. The round's cleanup does walk the deep tree: replay_os.remove_tree goes by the \\\\?\\ form on Windows (extended_path), so it is removed with LongPathsEnabled 0 too [I: not run on Windows]; before that, a remove that failed there was silent and left the tree in the kit's temp root. Not covered: the lock file is $WATCH/$SID/seq.lock, a short path (R0b's __test kit step sends a lock path over 260 characters, W-PATH-6), and nothing here reads a long cwd or --from",
+ "round": "R2, when slice B ports save-copy (prev-copy is slice A's, R1); R0b checks long paths on Windows through the R0b __test kit step (a __test lock_with line whose lock path is over 260 characters)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "covers": [
+  "W-PATH-6"
+ ],
+ "vars": {
+  "DEEP": "segment-00/segment-01/segment-02/segment-03/segment-04/segment-05/segment-06/segment-07/segment-08/segment-09/segment-10/segment-11/segment-12/segment-13/segment-14/segment-15/segment-16/segment-17/segment-18/segment-19/segment-20/segment-21/segment-22/segment-23"
+ },
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=c1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=c1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$ROOT/.sessions/$SID.json",
+   "json": {
+    "bucket": "$DEEP"
+   }
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "c1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  },
+  {
+   "name": "prev",
+   "argv": [
+    "prev-copy",
+    "--sid",
+    "$SID",
+    "--actor",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "after": "save"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "save": {
+    "stdout_re": "^Saved copy: ~/\\.local/state/[^/]+/handoffs/segment-00/segment-01/segment-02/segment-03/segment-04/segment-05/segment-06/segment-07/segment-08/segment-09/segment-10/segment-11/segment-12/segment-13/segment-14/segment-15/segment-16/segment-17/segment-18/segment-19/segment-20/segment-21/segment-22/segment-23/compact/2026-10-21_14-05-12_[0-9a-f]{8}_c1-c10000\\.md$"
+   },
+   "prev": {
+    "stdout_re": "^~/\\.local/state/[^/]+/handoffs/segment-00/segment-01/segment-02/segment-03/segment-04/segment-05/segment-06/segment-07/segment-08/segment-09/segment-10/segment-11/segment-12/segment-13/segment-14/segment-15/segment-16/segment-17/segment-18/segment-19/segment-20/segment-21/segment-22/segment-23/compact/2026-10-21_14-05-12_[0-9a-f]{8}_c1-c10000\\.md$"
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/$DEEP/compact/*.md",
+    "count": 1,
+    "contains": [
+     "# LAB-42 — retry window fix in review"
+    ]
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "copy",
+    "count": 1,
+    "fields": {
+     "result": "saved",
+     "rel_path": "$DEEP/compact/2026-10-21_14-05-12_${SID8}_c1-c10000.md"
+    }
+   }
+  ]
+ },
+ "expect_on": {
+  "windows": {
+   "callers": {
+    "save": {
+     "stdout_re": "^Saved copy: ~/\\.local/state/[^/]+/handoffs/segment-00/segment-01/segment-02/segment-03/segment-04/segment-05/segment-06/segment-07/segment-08/segment-09/segment-10/segment-11/segment-12/segment-13/segment-14/segment-15/segment-16/segment-17/segment-18/segment-19/segment-20/segment-21/segment-22/segment-23/compact/2026-10-21_14-05-12_[0-9a-f]{8}_c1-c10000\\.md$"
+    },
+    "prev": {
+     "stdout_re": "^~/\\.local/state/[^/]+/handoffs/segment-00/segment-01/segment-02/segment-03/segment-04/segment-05/segment-06/segment-07/segment-08/segment-09/segment-10/segment-11/segment-12/segment-13/segment-14/segment-15/segment-16/segment-17/segment-18/segment-19/segment-20/segment-21/segment-22/segment-23/compact/2026-10-21_14-05-12_[0-9a-f]{8}_c1-c10000\\.md$"
+    }
+   },
+   "rows": [
+    {
+     "file": "$WATCH/$SID.classic.jsonl",
+     "ev": "copy",
+     "count": 1,
+     "fields": {
+      "result": "saved",
+      "rel_path": "$DEEP/compact/2026-10-21_14-05-12_${SID8}_c1-c10000.md"
+     }
+    }
+   ]
+  }
+ }
+}

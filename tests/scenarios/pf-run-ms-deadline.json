@@ -1,0 +1,63 @@
+{
+ "id": "pf-run-ms-deadline",
+ "note": "port fix PF-7 (small flaw 3): every child the helper runs gets its time limit in milliseconds. skills::util::run (the getopt subcommands' git, ps and xcode-select) sets its deadline from Perl's whole-second `time` (skills/util.pm: `time + $timeout_ms / 1000`), so its 2000 ms git limit ends anywhere from 1 to 2 s after the start. A `git` stub answers every `rev-parse --show-toplevel` about the folder `fast` (the `-C` argument, else the working folder) after 1.5 s and about `slow` after 2.5 s, whichever call asks and from whatever working folder; other git calls run the real git. 1.5 s is within 2000 ms, so `begin --cwd fast` must report the worktree (Perl does in about half of the rounds); 2.5 s is not, so `begin --cwd slow` must report a null worktree, for both helpers. stderr is not checked: the stub's answer names a folder that is no repository, and Perl's begin then warns (skills/core.pm:253). Native only (needs native): Perl's pass or fail depends on the start's fraction of a second, so it cannot be marked known red without flaking. Timing-sensitive: the native margin is 500 ms, so on a loaded machine rerun it alone before calling it red",
+ "needs": [
+  "native"
+ ],
+ "rounds": 4,
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/fast"
+  },
+  {
+   "mkdir": "$TMP/slow"
+  },
+  {
+   "write": "$TMP/bin/git",
+   "mode": "0755",
+   "text": "#!/bin/sh\n# the folder git is asked about: the -C argument, else the working folder\ndir=$PWD\nprev=\nfor a in \"$@\"; do\n  if [ \"$prev\" = -C ]; then dir=$a; fi\n  prev=$a\ndone\nfor a in \"$@\"; do\n  if [ \"$a\" = --show-toplevel ]; then\n    case \"$dir\" in\n      */slow) sleep 2.5 ;;\n      */fast) sleep 1.5 ;;\n    esac\n    (cd \"$dir\" && pwd -P)\n    exit 0\n  fi\ndone\nexec /usr/bin/git \"$@\"\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "fast",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/fast"
+   ],
+   "cwd": "$TMP/fast"
+  },
+  {
+   "name": "slow",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/slow"
+   ],
+   "cwd": "$TMP/slow",
+   "after": "fast"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "fast": {
+    "stdout_re": "\"worktree\":\"[^\"]*/fast\"",
+    "stderr_empty": false
+   },
+   "slow": {
+    "stdout_re": "\"worktree\":null",
+    "stderr_empty": false
+   }
+  }
+ }
+}

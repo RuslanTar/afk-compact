@@ -1,0 +1,37 @@
+{
+ "id": "hook-entry-killed",
+ "spec": [
+  "HOOK-6"
+ ],
+ "tags": [
+  "slow"
+ ],
+ "note": "the entry killed outright (KILL; TerminateProcess) during a hook that hangs: the helper is gone by the event's watchdog deadline (StopFailure 1.7 s) plus 1.2 s",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "StopFailure"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "signal": {
+    "after_ms": 500,
+    "sig": "KILL"
+   },
+   "expect": {
+    "pids_gone_ms": 2900
+   }
+  }
+ ]
+}

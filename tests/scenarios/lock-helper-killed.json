@@ -1,0 +1,107 @@
+{
+ "id": "lock-helper-killed",
+ "covers": [
+  "W-LOCK-1",
+  "W-LOCK-3"
+ ],
+ "note": "a real helper killed (KILL; TerminateProcess on Windows) the moment the seq.lock record names it, so it dies inside lock::with; a second save-copy started after the kill takes the lock over with one lock_stale row, reason dead, and saves. The killed one left its copy or not (it may die before or after its write), so the second gets seq 1 or 2. A round where the first call ends before the runner sees its record is retried; a fast helper needs a bigger $BODY (--rounds does not help: it raises the hits wanted and the try cap, 5 tries per hit, together)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "rounds": 3,
+ "vars": {
+  "BODY": {
+   "repeat": "Notes: the retry window keeps the last attempt in view while the fix is reviewed.\n",
+   "times": 12000
+  }
+ },
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/a.md",
+   "text": "<summary>\n⟪$BRAND v1 n=d1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n$BODY⟪/$BRAND n=d1000001⟫\n</summary>\n"
+  },
+  {
+   "write": "$TMP/b.md",
+   "text": "<summary>\n⟪$BRAND v1 n=e2000002 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n$BODY⟪/$BRAND n=e2000002⟫\n</summary>\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "holder",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "d1000001",
+    "--from",
+    "$TMP/a.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "kill_when": {
+    "lock_holder": "$WATCH/$SID/seq.lock"
+   }
+  },
+  {
+   "name": "next",
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "e2000002",
+    "--from",
+    "$TMP/b.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "after": "holder"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "holder": {
+    "killed": true
+   },
+   "next": {
+    "stdout_re": "^Saved copy: ~/\\.local/state/[^/]+/handoffs/work/general/compact/\\S+_c[12]-e20000\\.md$"
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "min": 1,
+    "max": 2,
+    "distinct": "_c([0-9]+)-"
+   },
+   {
+    "path": "$ROOT/work/general/compact/*-e20000.md",
+    "count": 1
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "lock_stale",
+    "count": 1,
+    "fields": {
+     "lock": "seq.lock",
+     "reason": "dead"
+    }
+   }
+  ],
+  "lock_released": "$WATCH/$SID/seq.lock"
+ }
+}

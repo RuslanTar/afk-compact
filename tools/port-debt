@@ -1,0 +1,899 @@
+#!/usr/bin/python3
+r"""tools/port-debt: the port-debt ledger check (helper port).
+
+Usage: tools/port-debt [--check]
+  Every commit after the ledger's snapshot that touches plugin/helper/ or tests/helper/
+  (`git log <snapshot>..HEAD -- plugin/helper tests/helper`) needs a row in PORT-DEBT.md whose
+  Commit cell is that commit's subject line (a subject, not a hash, so a commit can carry its
+  own row), with its Files, Native twin and Test cells filled; the port commit's row is its item
+  table instead (The port commit, below). A `|` in a subject is written
+  `\|` in the cell. A cell may start with a short hash in backticks (`` `1a2b3c4` subject ``):
+  that row then counts for that commit only. Once two commits since the snapshot share a
+  subject (a re-fix, a revert of a revert), each of them needs such a hashed row and an
+  unhashed row with that subject is reported as ambiguous, so an old row never passes for a
+  later commit. A hash that names no commit since the snapshot (stale), more than one
+  (ambiguous) or a commit with another subject (wrong) fails too.
+  So a commit whose subject repeats an earlier one's cannot carry its own row: its row must
+  start with its own hash, which exists only once it is committed, and the check fails at that
+  commit. Give such a commit a subject of its own; else add the hashed rows (for it and for the
+  earlier commits of that subject) in a follow-up commit that touches only PORT-DEBT.md. Prints one line per missing,
+  incomplete, stale, wrong or ambiguous row or item and `PORT-DEBT: PASS|FAIL (...)`, exit 0 or 1.
+  Rows keyed by a ruling (Commit cell `Ruling PF-<n>: ...` or `Root decision ROOT <n>: ...`) are
+  checked apart (RULING ROW): Files, Native twin and Test filled; the twin starts with a value of
+  the ledger's list and names the row's id; each path of the Files cell (the comma-separated items,
+  a trailing `(...)` note dropped) exists, and for a ROOT row one of them says `ROOT <n>`; a
+  `ported in <commit>` names a commit. The PF rows are exactly the port fixes of
+  tests/contract/cli.json, one row each; a tracked file under tests/ or tools/ that says
+  `PORT-DEBT.md row keyed <id>` needs that row, and a ROOT row needs such a text. A port fix
+  whose cli.json entry gives `perl_has` (Perl gained the fix) has the twin `not needed: Perl has it
+  since <that commit>` and no "Perl here unchanged"; no other row says Perl has it since a commit. A `ported in
+  <commit>` must touch the native helper's tree (native/): a commit that does not
+  cannot have ported anything. Every row's Test cell (commit rows too) may name scenario files and
+  vector lines only if they exist (TEST CELL): each `tests/scenarios/<id>.json` path is a file, and
+  each `edge:<id>` (a `*` in it a wildcard) is the id of a line of a tests/vectors/*.jsonl file. An unhashed row
+  whose Commit cell is neither a ruling key nor the subject of a commit since the snapshot is
+  STRAY (a row whose commit was reworded or dropped).
+  Pre-import rows (PRE-IMPORT): the commits the port's first part was built from stay in a local
+  archive that the ledger names on a line
+  `Archive: <tip> from <base>` (the archive's commits are `git log <base>..<tip>`). A row for such
+  a commit starts its Commit cell with `pre-import: ` (then the subject, or a short hash in
+  backticks and the subject), and a ruling row's `ported in` that names one reads
+  `ported in pre-import: <commit>`. A `ported in <commit>` (no `pre-import: `) must name a commit
+  of this line (an ancestor of HEAD), not one of another branch. Where both archive commits are in
+  the repository, those rows
+  are held to the archive as the other rows are to the line (MISSING, INCOMPLETE, STALE, WRONG,
+  AMBIGUOUS, STRAY, each reported with `PRE-IMPORT`), and such a `ported in` must name an archive
+  commit that touches native/. Where they are not (a clone of the published line), only the cells
+  are checked: Files, Native twin and Test filled. Pre-import rows without an `Archive:` line fail.
+  Reworded pre-import subjects (PRE-IMPORT REWORDED): a pre-import row may carry a published
+  wording of its archive commit's subject. The ledger's table whose header starts
+  `| Archive commit |` maps that commit (a short hash in backticks) to the subject its row uses,
+  and where the archive is here that subject stands for the commit's own wherever the rows are
+  held to the archive (so a row under the archive's own subject is then STRAY). Such a row's
+  Commit cell is `pre-import: `, the commit's short hash in backticks and the subject, so the row
+  and the table name one commit (two entries swapped fail). One wording names one commit: an
+  entry fails when another entry carries its subject and, where the archive is here, when its
+  subject is that of an archive commit the table leaves as it is (else one row would pass for
+  both commits; such entries do not count). An entry fails too when its first cell is no hash in
+  backticks or its subject is empty, when two entries name one commit, when no pre-import row has
+  its subject or that row gives no hash or another commit's and, where the archive is here, when
+  its hash names no archive commit or more than one, or when its subject is the commit's own.
+  The port commit (PORT COMMIT, PORT ITEM): the port came onto the published line as one commit.
+  Its row is its item table: a line `Port commit: <subject>` names it by its subject (a hash is not
+  known before the commit exists), and the table whose header starts `| Port item |` holds one item
+  per change of the port's own work, with the Files, Native twin and Test cells of a row. The
+  port commit is found from the history, not from that line alone: it is the first commit
+  (ancestors first) whose own copy of the ledger (`git show <commit>:PORT-DEBT.md`) names it on its
+  one `Port commit:` line. Once there is one, the ledger keeps that line as the copy gives it (a
+  line dropped, or naming another subject, fails), so dropping the line lifts none of the holds
+  below. Where no commit names itself so, the line's subject must be that of exactly one commit
+  since the snapshot (else STALE or AMBIGUOUS), and that commit's own copy, which does not name
+  it, fails (HELD, below): a line added after the commit cannot stand for it. The port commit
+  needs no row of its own and a Commit row that names it (by subject or hash) fails, one `Port
+  commit:` line at most, items need that line and the line needs items (an entry with none is
+  unused). Each item: its cells filled, its Native twin a value of the ledger's list, its name its
+  own (no two items share one), each path of its Files cell naming a file or folder that the port
+  commit changes (a glob: at least one; else the item is STALE for that path), and a `ported in
+  <commit>` checked as a ruling row's is. A Native twin `ported in the port commit` (an item's or
+  any row's) needs the port commit and that commit must touch native/. No Native twin names the
+  port commit by its hash (`ported in <hash>` or `ported in pre-import: <hash>`): the port commit's
+  work is `ported in the port commit`, and that wording is held as below.
+  The port commit's own copy (HELD): the items and rows are held to the ledger as the port commit
+  carries it (`git show <port commit>:PORT-DEBT.md`, which every clone of the line has, so this
+  holds where the archive is not here too), and that copy must name the commit on its one
+  `Port commit:` line. Each of its items stays under its name (else PORT ITEM MISSING; a renamed
+  item is MISSING and STRAY) with the same Files and Test cells (else PORT ITEM CHANGED), and no
+  item is added (PORT ITEM STRAY): only an item's Native twin may change, to a value of the list.
+  Each of its rows other than a ruling row (a PF row is held to cli.json's port fixes, a ROOT row
+  to the texts that say `PORT-DEBT.md row keyed ROOT <n>`) stays (HELD ROW), by its
+  Commit cell, or for an unhashed row as hashed rows of its subject (the AMBIGUOUS rule's
+  replacement once a later commit shares the subject). The `Snapshot:` and `Archive:` lines stay
+  as that copy gives them (HELD LINE). A Native twin may say `ported in the port
+  commit` only where that copy says so for the same row or item: a later commit cannot claim that
+  the port commit ported its debt. A working-tree edit at the port commit itself is held so too.
+  Every row's Native twin (a Commit row's and a pre-import row's too) starts with a value of the
+  list (ROW), and its `ported in <commit>` is checked as a ruling row's is.
+  Rows and items whose twin is `pending` are counted: R5 starts only when none is left.
+  Outside a git checkout of its own (a copy under tmp/, as the rename drill makes) it prints
+  `PORT-DEBT: SKIP` and exits 0: there is no history to compare. With no git on PATH it prints
+  `PORT-DEBT: FAIL (no git on PATH: ...)` and exits 1: it cannot tell, so it does not pass.
+"""
+import os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import checkout  # noqa: E402  (the one "git checkout of its own" test)
+LEDGER = "PORT-DEBT.md"
+PATHS = ("plugin/helper", "tests/helper")
+SNAPSHOT_RE = re.compile(r"^Snapshot: `?([0-9a-f]{7,40})`?", re.M)
+ARCHIVE_RE = re.compile(r"^Archive: `?([0-9a-f]{7,40})`? from `?([0-9a-f]{7,40})`?", re.M)
+PRE = "pre-import: "
+PORTED_RE = re.compile(r"ported in (pre-import: )?`?([0-9a-f]{7,40})`?")
+HASHED_RE = re.compile(r"^`([0-9a-f]{7,40})`\s+(.*)$")
+RULING_RE = re.compile(r"^(?:Ruling (PF-[0-9]+)|Root decision (ROOT [0-9]+)): \S")
+TWIN_RE = re.compile(r"^(?:pending|ported in|not needed:|n/a:)")
+KEYED_RE = re.compile(r"PORT-DEBT\.md`? row keyed (PF-[0-9]+|ROOT [0-9]+)\b")
+REWORDED_HEAD = "| Archive commit |"
+REWORDED_KEY = re.compile(r"^`([0-9a-f]{7,40})`$")
+COMMIT_HEAD = "| Commit |"
+ITEM_HEAD = "| Port item |"
+PORT_LINE_RE = re.compile(r"^Port commit: *(.*?)\s*$", re.M)
+PORT_TWIN = "ported in the port commit"
+CLI = "tests/contract/cli.json"
+NATIVE_TREE = "native/"
+VECTORS_DIR = "tests/vectors"
+SCENARIO_REF = re.compile(r"\btests/scenarios/[A-Za-z0-9._-]+\.json\b")
+EDGE_REF = re.compile(r"\bedge:[A-Za-z0-9_*]+")
+
+
+def split_cells(s):
+    """The cells of one table line; `\\|` is a literal bar inside a cell."""
+    cells, cur, i = [], "", 0
+    s = s.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] == "|":
+            cur += "|"
+            i += 2
+            continue
+        if s[i] == "|":
+            cells.append(cur.strip())
+            cur = ""
+        else:
+            cur += s[i]
+        i += 1
+    if cur.strip():
+        cells.append(cur.strip())
+    return cells
+
+
+def git(*args):
+    r = subprocess.run(["git", "-C", REPO] + list(args), capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def rows(text, head=COMMIT_HEAD):
+    """[(commit, files, twin, test)] from the ledger's tables whose header starts with head (the
+    Commit tables; ITEM_HEAD: the port commit's items, (item, files, twin, test))."""
+    out, in_table = [], False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(head):
+            in_table = True
+            continue
+        if not in_table:
+            continue
+        if not s.startswith("|"):
+            in_table = False
+            continue
+        cells = split_cells(s)
+        if set("".join(cells)) <= set("-: "):
+            continue
+        cells += [""] * (4 - len(cells))
+        out.append(tuple(cells[:4]))
+    return out
+
+
+def reworded(text):
+    """([(hash, subject)], problems) from the ledger's table of reworded pre-import subjects (the one
+    whose header starts with `| Archive commit |`); problems names each entry of the wrong form."""
+    out, problems, in_table = [], [], False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(REWORDED_HEAD):
+            in_table = True
+            continue
+        if not in_table:
+            continue
+        if not s.startswith("|"):
+            in_table = False
+            continue
+        cells = split_cells(s)
+        if set("".join(cells)) <= set("-: "):
+            continue
+        m = REWORDED_KEY.match(cells[0]) if cells else None
+        if len(cells) != 2 or not m or not cells[1]:
+            problems.append("PRE-IMPORT REWORDED entry {!r}: give the archive commit as a short hash in backticks "
+                            "and the subject its row uses".format(s[:80]))
+            continue
+        out.append((m.group(1), cells[1]))
+    return out, problems
+
+
+def file_paths(cell):
+    """The paths a Files cell names: its comma-separated items (commas inside `(...)` kept), each
+    without a trailing `(...)` note."""
+    items, cur, depth = [], "", 0
+    for ch in cell:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            items.append(cur)
+            cur = ""
+            continue
+        cur += ch
+    items.append(cur)
+    return [drop_note(x.strip()) for x in items if x.strip()]
+
+
+def drop_note(item):
+    """item without its trailing `(...)` notes: the balanced groups that end it, so a leading note
+    (`(a merge) path (note)`) stays for item_paths to drop."""
+    while item.endswith(")"):
+        depth = 0
+        for i in range(len(item) - 1, -1, -1):
+            depth += {")": 1, "(": -1}.get(item[i], 0)
+            if depth == 0:
+                break
+        if depth:
+            return item
+        item = item[:i].strip()
+    return item
+
+
+def in_archive(rev, archive):
+    """True when rev names one commit of the archive: reachable from its tip, not from its base."""
+    full = git("rev-parse", "--verify", "--quiet", rev + "^{commit}")
+    if full is None:
+        return False
+    full = full.strip()
+    tip = subprocess.run(["git", "-C", REPO, "merge-base", "--is-ancestor", full, archive[1]], capture_output=True)
+    base = subprocess.run(["git", "-C", REPO, "merge-base", "--is-ancestor", full, archive[0]], capture_output=True)
+    return tip.returncode == 0 and base.returncode == 1
+
+
+def archive_of(text):
+    """(base, tip, here) from the ledger's `Archive: <tip> from <base>` line, here True when both are
+    commits of this repository; None with no such line."""
+    m = ARCHIVE_RE.search(text)
+    if not m:
+        return None
+    tip, base = m.group(1), m.group(2)
+    here = all(git("rev-parse", "--verify", "--quiet", x + "^{commit}") is not None for x in (tip, base))
+    return (base, tip, here)
+
+
+def commit_problems(commits, table, since, tag="", known=None):
+    """MISSING, INCOMPLETE, STALE, WRONG and AMBIGUOUS commit rows: commits [(hash, subject)] newest
+    first, each needing a row of table (its hashed rows or its subject); since names the range in
+    the messages; tag is put in front of each (`PRE-IMPORT ` for the archive's rows); known is the
+    commits [(hash, subject)] a hashed row may name (None: commits)."""
+    hashed, by_subject = [], {}
+    for r in table:
+        m = HASHED_RE.match(r[0])
+        if m:
+            hashed.append((m.group(1), m.group(2), r))
+        else:
+            by_subject.setdefault(r[0], []).append(r)
+    lead = PRE if tag else ""
+    problems = []
+    for prefix, subject, _ in hashed:
+        hits = [c for c in (commits if known is None else known) if c[0].startswith(prefix)]
+        if not hits:
+            problems.append("{}STALE row `{}` {!r}: no commit {} has that hash".format(tag, prefix, subject, since))
+        elif len(hits) > 1:
+            problems.append("{}AMBIGUOUS row `{}` {!r}: the hash names {} commits ({}); give more of it".format(
+                tag, prefix, subject, len(hits), ", ".join(c[0][:12] for c in hits)))
+        elif hits[0][1] != subject:
+            problems.append("{}WRONG row `{}`: the commit's subject is {!r}, the row says {!r}".format(
+                tag, prefix, hits[0][1], subject))
+    shared = {}
+    for h, subject in commits:
+        shared.setdefault(subject, []).append(h)
+    for subject, hs in shared.items():
+        if len(hs) > 1 and subject in by_subject:
+            # an unhashed row cannot say which of them it is for
+            problems.append("{}AMBIGUOUS row {!r}: {} commits have this subject ({}, newest first); replace it with "
+                            "one row per commit, each starting with {}its hash".format(
+                                tag, subject, len(hs), ", ".join(h[:7] for h in hs), lead))
+    for h, subject in commits:
+        found = [r for prefix, _, r in hashed if h.startswith(prefix)]
+        if not found:
+            hs = shared[subject]
+            found = by_subject.get(subject) if len(hs) == 1 else None
+            if not found:
+                if len(hs) > 1 and tag:
+                    why = "its subject is shared with {}: give it a row starting `{}`{}``".format(
+                        ", ".join(x[:7] for x in hs if x != h), lead, h[:7])
+                elif len(hs) > 1:
+                    why = ("its subject is shared with {}: give it a row starting `{}` (in a later commit: a "
+                           "commit cannot name its own hash), or reword its subject before committing".format(
+                               ", ".join(x[:7] for x in hs if x != h), h[:7]))
+                else:
+                    why = "it touches " + " or ".join(PATHS)
+                problems.append("{}MISSING row for {} {!r} ({})".format(tag, h[:7], subject, why))
+                continue
+        for r in found:
+            empty = [n for n, c in zip(("Files", "Native twin", "Test"), r[1:]) if not c]
+            if empty:
+                problems.append("{}INCOMPLETE row {!r}: empty {}".format(tag, subject, ", ".join(empty)))
+    return problems
+
+
+def reworded_problems(renames, pre, every=None, rng=""):
+    """The PRE-IMPORT REWORDED problems (module doc) of the entries renames [(hash, subject)], and
+    {full hash: subject} for the entries that hold; every is the archive's commits [(hash, subject)]
+    where it is here (None: a clone of the published line, the form and the rows only)."""
+    problems, by_commit = [], {}
+    hashed = [(m.group(1), m.group(2)) for m in (HASHED_RE.match(r[0]) for r in pre) if m]
+    plain = set(r[0] for r in pre if not HASHED_RE.match(r[0]))
+    # one wording, one commit: under a subject two entries share, one row would pass for both
+    carry = {}
+    for h, subject in renames:
+        carry.setdefault(subject, []).append(h)
+    shared = set(s for s, hs in carry.items() if len(hs) > 1)
+    for subject in sorted(shared):
+        problems.append("PRE-IMPORT REWORDED {}: {} entries carry the subject {!r}; give each commit a wording of its "
+                        "own".format(", ".join("`{}`".format(h) for h in carry[subject]), len(carry[subject]), subject))
+    for h, subject in renames:
+        # a reworded row starts with its commit's hash, so the row and the table name one commit
+        # (two entries swapped, or a row for another commit, then fail here too)
+        rows_h = [p for p, s in hashed if s == subject]
+        if subject in plain:
+            problems.append("PRE-IMPORT REWORDED `{}`: the row {!r} gives no hash; start its Commit cell {}`{}` so "
+                            "the row and the table name one commit".format(h, subject, PRE, h))
+        elif not rows_h:
+            problems.append("PRE-IMPORT REWORDED `{}`: no pre-import row has the subject {!r}".format(h, subject))
+        if subject not in shared:
+            for p in rows_h:
+                if not (p.startswith(h) or h.startswith(p)):
+                    problems.append("PRE-IMPORT REWORDED `{}`: the row `{}` {!r} names another commit; the row and "
+                                    "the table must name one".format(h, p, subject))
+    if every is None:
+        # the archive is not here: two entries can be told to name one commit only by the same hash
+        count = {}
+        for h, _ in renames:
+            count[h] = count.get(h, 0) + 1
+        problems += ["PRE-IMPORT REWORDED `{}`: {} entries name this commit; keep one".format(h, n)
+                     for h, n in sorted(count.items()) if n > 1]
+        return problems, by_commit
+    named = {}
+    for h, subject in renames:
+        hits = [c for c in every if c[0].startswith(h)]
+        if not hits:
+            problems.append("PRE-IMPORT REWORDED `{}`: no commit of the archive ({}) has that hash".format(h, rng))
+        elif len(hits) > 1:
+            problems.append("PRE-IMPORT REWORDED `{}`: the hash names {} commits of the archive ({}); give more of "
+                            "it".format(h, len(hits), ", ".join(c[0][:12] for c in hits)))
+        elif hits[0][1] == subject:
+            problems.append("PRE-IMPORT REWORDED `{}`: {!r} is the commit's own subject; drop the entry".format(
+                h, subject))
+        else:
+            named.setdefault(hits[0][0], []).append((h, subject))
+    for full, entries in sorted(named.items()):
+        if len(entries) > 1:    # neither counts
+            problems.append("PRE-IMPORT REWORDED `{}`: {} entries name this commit; keep one".format(
+                entries[0][0], len(entries)))
+        elif entries[0][1] not in shared:    # (reported above) none of them counts
+            by_commit[full] = entries[0][1]
+    # one wording, one commit: an entry's subject is no other archive commit's subject (a commit the
+    # table leaves as it is), or that commit's row would pass for the entry's commit too
+    clash = []
+    for full, subject in sorted(by_commit.items()):
+        others = [c for c, s in every if s == subject and c != full and c not in by_commit]
+        if others:
+            clash.append(full)
+            problems.append("PRE-IMPORT REWORDED `{}`: {!r} is also the subject of {} (an archive commit the table "
+                            "does not reword); give the entry a wording of its own".format(
+                                named[full][0][0], subject,
+                                ", ".join(c[:8] for c in others)))
+    for full in clash:
+        del by_commit[full]    # it does not count
+    return problems, by_commit
+
+
+def pre_import_problems(pre, archive, renames=()):
+    """The PRE-IMPORT problems (module doc) of the pre-import rows, `pre-import: ` taken off their
+    Commit cells, with the reworded subjects renames [(hash, subject)]."""
+    if not pre and not renames:
+        return []
+    if archive is None:
+        what = "{} rows start `{}`".format(len(pre), PRE) if pre else "{} reworded subjects".format(len(renames))
+        return ["PRE-IMPORT: {}, but {} names no `Archive: <tip> from <base>` line".format(what, LEDGER)]
+    base, tip, here = archive
+    if not here:
+        # a clone of the published line: the archive stays on the port's machine, so the cells only
+        problems = reworded_problems(renames, pre)[0]
+        for r in pre:
+            empty = [n for n, c in zip(("Files", "Native twin", "Test"), r[1:]) if not c]
+            if empty:
+                problems.append("PRE-IMPORT INCOMPLETE row {!r}: empty {}".format(r[0], ", ".join(empty)))
+        return problems
+    rng = "{}..{}".format(base, tip)
+    log = git("log", "--format=%H%x09%s", rng, "--", *PATHS)
+    every = git("log", "--format=%H%x09%s", rng)
+    if log is None or every is None:
+        return ["PRE-IMPORT: git log {} failed".format(rng)]
+    every = [ln.split("\t", 1) for ln in every.splitlines() if "\t" in ln]
+    problems, by_commit = reworded_problems(renames, pre, every, rng)
+    # a reworded commit is held to its row under the subject the ledger gives it
+    commits = [[h, by_commit.get(h, s)] for h, s in (ln.split("\t", 1) for ln in log.splitlines() if "\t" in ln)]
+    # a hashed row may name any archive commit (a reworded row of one that touches neither path too)
+    known = [[h, by_commit.get(h, s)] for h, s in every]
+    problems += commit_problems(commits, pre, "of the archive ({})".format(rng), "PRE-IMPORT ", known)
+    subjects = set(by_commit.get(h, s) for h, s in every)
+    for r in pre:
+        if not HASHED_RE.match(r[0]) and r[0] not in subjects:
+            problems.append("PRE-IMPORT STRAY row {!r}: no commit of the archive ({}) has this subject".format(r[0], rng))
+    return problems
+
+
+def touches_native(rev):
+    """True when the commit rev changes a file under native/ (against its first parent)."""
+    files = git("diff", "--name-only", rev + "^1", rev)
+    if files is None:
+        files = git("show", "--format=", "--name-only", rev)
+    return any(f.startswith(NATIVE_TREE) for f in (files or "").splitlines())
+
+
+def on_line(rev):
+    """True when the commit rev is HEAD or an ancestor of it."""
+    r = subprocess.run(["git", "-C", REPO, "merge-base", "--is-ancestor", rev, "HEAD"], capture_output=True)
+    return r.returncode == 0
+
+
+def ported_problems(where, twin, archive):
+    """The problems of a Native twin's `ported in <commit>` (a ruling row's, a port item's): the
+    commit is here and on this line (for `ported in pre-import: <commit>`, an archive commit,
+    unchecked where the archive is not here) and touches native/. `ported in the port commit`, and
+    a hash that names the port commit, are checked apart (port_twin_problems)."""
+    if twin.startswith(PORT_TWIN):
+        return []
+    pm = PORTED_RE.match(twin)
+    if pm and pm.group(1) and archive is None:
+        return ["{}: ported in pre-import: {}, but {} names no `Archive: <tip> from <base>` line".format(
+            where, pm.group(2), LEDGER)]
+    if pm and pm.group(1) and not archive[2]:
+        return []    # the archive is not in this repository (a clone of the published line): unchecked
+    if pm and pm.group(1) and not in_archive(pm.group(2), archive):
+        return ["{}: ported in pre-import: {}, which is no commit of the archive ({}..{})".format(
+            where, pm.group(2), archive[0], archive[1])]
+    if pm and not pm.group(1) and git("rev-parse", "--verify", "--quiet", pm.group(2) + "^{commit}") is None:
+        return ["{}: ported in {}, which is not a commit here".format(where, pm.group(2))]
+    if pm and not pm.group(1) and not on_line(pm.group(2)):
+        return ["{}: ported in {}, which is no commit of this line (not an ancestor of HEAD)".format(where, pm.group(2))]
+    if pm and not any(f.startswith(NATIVE_TREE) for f in
+                      (git("show", "--format=", "--name-only", pm.group(2)) or "").splitlines()):
+        return ["{}: ported in {}{}, which touches no file under {} (the native helper's tree)".format(
+            where, pm.group(1) or "", pm.group(2), NATIVE_TREE)]
+    if twin.startswith("ported in") and not pm:
+        return ["{}: `ported in` names no commit hash".format(where)]
+    return []
+
+
+def self_named(text):
+    """[(full hash, subject)] of HEAD's history, ancestors first: the commits whose own copy of the
+    ledger names them on its one `Port commit:` line. The subjects looked for are those a `Port
+    commit:` line gives in text or gave in history (the commits that added, changed or dropped such
+    a line, `git log -G`, read on both sides), so the commit is found with the line gone too."""
+    named = set(PORT_LINE_RE.findall(text))
+    for h in (git("log", "--no-textconv", "-G^Port commit:", "--format=%H", "HEAD", "--", LEDGER) or "").split():
+        for side in (h, h + "^"):
+            named.update(PORT_LINE_RE.findall(git("show", "{}:{}".format(side, LEDGER)) or ""))
+    named.discard("")
+    if not named:
+        return []
+    out = []
+    for ln in (git("log", "--topo-order", "--reverse", "--format=%H%x09%s", "HEAD") or "").splitlines():
+        h, _, s = ln.partition("\t")
+        if s in named and PORT_LINE_RE.findall(git("show", "{}:{}".format(h, LEDGER)) or "") == [s]:
+            out.append((h, s))
+    return out
+
+
+def port_entry(text, since, table):
+    """(port, problems): port is (full hash, subject) of the port commit, or None: the first commit
+    whose own copy of the ledger names it (self_named), else the commit since the snapshot that the
+    ledger's `Port commit: <subject>` line names (its copy is then held, and fails, in
+    held_problems); problems are the PORT COMMIT ones (module doc) of the line, its items' presence
+    and the Commit rows that name that commit too. since is every commit since the snapshot
+    [(hash, subject)], newest first."""
+    lines = PORT_LINE_RE.findall(text)
+    items = rows(text, ITEM_HEAD)
+    named = self_named(text)
+    if named:
+        port = named[0]
+        subject = port[1]
+        problems = []
+        if len(lines) > 1:
+            problems.append("PORT COMMIT: {} `Port commit:` lines; keep one".format(len(lines)))
+        elif not lines:
+            problems.append("PORT COMMIT {!r}: {} has no `Port commit:` line, but the port commit {} names itself on "
+                            "that line in its own copy of the ledger; the line stays".format(subject, LEDGER, port[0][:7]))
+        elif lines[0] != subject:
+            problems.append("PORT COMMIT {!r}: the `Port commit:` line names this, but the port commit is {} {!r} (the "
+                            "first commit whose own copy of the ledger names it there); the line stays as that copy "
+                            "gives it".format(lines[0], port[0][:7], subject))
+    else:
+        if len(lines) > 1:
+            return None, ["PORT COMMIT: {} `Port commit:` lines; keep one".format(len(lines))]
+        if not lines:
+            if items:
+                return None, ["PORT COMMIT: {} rows under `{}`, but {} names no `Port commit: <subject>` line".format(
+                    len(items), ITEM_HEAD, LEDGER)]
+            return None, []
+        subject = lines[0]
+        if not subject:
+            return None, ["PORT COMMIT: the `Port commit:` line gives no subject"]
+        hits = [c for c in since if c[1] == subject]
+        if not hits:
+            return None, ["PORT COMMIT STALE {!r}: no commit since the snapshot has this subject".format(subject)]
+        if len(hits) > 1:
+            return None, ["PORT COMMIT AMBIGUOUS {!r}: {} commits since the snapshot have this subject ({}); give the "
+                          "port commit a subject of its own".format(subject, len(hits),
+                                                                    ", ".join(h[:7] for h, _ in hits))]
+        port = (hits[0][0], subject)
+        problems = []
+    if not items:
+        problems.append("PORT COMMIT {!r}: no rows under `{}`; an entry with no items is unused (drop its "
+                        "`Port commit:` line)".format(subject, ITEM_HEAD))
+    for r in table:
+        m = HASHED_RE.match(r[0])
+        if (m and port[0].startswith(m.group(1))) or r[0] == subject:
+            problems.append("PORT COMMIT {!r}: the Commit row {!r} names it too; the port commit's row is its item "
+                            "table".format(subject, r[0][:80]))
+    return port, problems
+
+
+def item_paths(cell):
+    """The paths a Files cell names (file_paths), each without a leading `(...)` note too."""
+    return [p for p in (re.sub(r"\A\(.*?\)\s*", "", x, flags=re.S).strip() for x in file_paths(cell)) if p]
+
+
+def item_problems(items, port, archive):
+    """The PORT ITEM problems (module doc) of the port commit's items [(item, files, twin, test)]."""
+    import fnmatch
+    problems, seen = [], {}
+    changed = None
+    if port is not None:
+        changed = git("diff", "--name-only", port[0] + "^1", port[0])
+        changed = None if changed is None else changed.splitlines()
+    for r in items:
+        name = r[0]
+        seen[name] = seen.get(name, 0) + 1
+        where = "PORT ITEM {!r}".format(name[:80])
+        empty = [n for n, c in zip(("Item", "Files", "Native twin", "Test"), r) if not c]
+        if empty:
+            problems.append("{}: empty {}".format(where, ", ".join(empty)))
+            continue
+        if not TWIN_RE.match(r[2]):
+            problems.append("{}: the Native twin must start with pending, ported in, not needed: or n/a:".format(where))
+        problems += ported_problems(where, r[2], archive)
+        if changed is None:
+            continue
+        paths = item_paths(r[1])
+        if not paths:
+            problems.append("{}: STALE, its Files cell names no file or folder that the port commit {} changes".format(
+                where, port[0][:7]))
+        for p in paths:
+            if "*" in p or "?" in p:
+                hit = bool(fnmatch.filter(changed, p))
+            else:
+                hit = any(f == p or f.startswith(p.rstrip("/") + "/") for f in changed)
+            if not hit:
+                problems.append("{}: STALE, its Files cell names {!r}, which the port commit {} does not change "
+                                "(no file or folder of it)".format(where, p, port[0][:7]))
+    for name, n in sorted(seen.items()):
+        if n > 1:
+            problems.append("PORT ITEM {!r}: {} items have this name; keep one".format(name[:80], n))
+    return problems
+
+
+def unhashed(cell):
+    """A Commit cell without its short hash (`pre-import: ` kept): the cell an unhashed row of that
+    commit's subject has."""
+    pre = PRE if cell.startswith(PRE) else ""
+    m = HASHED_RE.match(cell[len(pre):])
+    return pre + m.group(2) if m else cell
+
+
+def held_problems(table, items, port, text):
+    """The HELD problems (module doc): the items, rows and the `Snapshot:` and `Archive:` lines of
+    the ledger (text) held to the port commit's own copy of it (`git show <port>:PORT-DEBT.md`)."""
+    if port is None:
+        return []
+    own = git("show", "{}:{}".format(port[0], LEDGER))
+    src = "{}:{}".format(port[0][:7], LEDGER)
+    if own is None:
+        return ["PORT COMMIT {!r}: its own copy of the ledger ({}) cannot be read; the items and rows are held to "
+                "it".format(port[1], src)]
+    if PORT_LINE_RE.findall(own) != [port[1]]:
+        return ["PORT COMMIT {!r}: its own copy of the ledger ({}) does not name it on one `Port commit:` line; the "
+                "items and rows are held to that copy".format(port[1], src)]
+    problems = []
+    for name, rx, say in (("Snapshot", SNAPSHOT_RE, "`{}`".format),
+                          ("Archive", ARCHIVE_RE, lambda m: "`{}` from `{}`".format(*m))):
+        held, now = rx.findall(own), rx.findall(text)
+        if held != now:
+            problems.append("HELD LINE {}: the ledger gives {}, the port commit's own ledger ({}) {}; the `{}:` line "
+                            "stays as that copy gives it".format(name, ", ".join(say(x) for x in now) or "none", src,
+                                                                  ", ".join(say(x) for x in held) or "none", name))
+    held_items, now_items = {}, {}
+    for r in rows(own, ITEM_HEAD):
+        held_items.setdefault(r[0], r)
+    for r in items:
+        now_items.setdefault(r[0], r)
+    for name, h in held_items.items():
+        r = now_items.get(name)
+        if r is None:
+            problems.append("PORT ITEM MISSING {!r}: the port commit's own ledger ({}) has this item; an item stays "
+                            "under its name".format(name[:80], src))
+            continue
+        changed = [n for n, a, b in (("Files", h[1], r[1]), ("Test", h[3], r[3])) if a != b]
+        if changed:
+            problems.append("PORT ITEM CHANGED {!r}: its {} not the port commit's own ({}); only the Native twin "
+                            "may change".format(name[:80], " and ".join(changed) + (" cells are" if len(changed) > 1
+                                                                                   else " cell is"), src))
+    for r in items:
+        if r[0] not in held_items:
+            problems.append("PORT ITEM STRAY {!r}: the port commit's own ledger ({}) has no such item; a change after "
+                            "the port commit gets a row of its own commit".format(r[0][:80], src))
+    held_rows = rows(own)
+    cells = set(r[0] for r in table)
+    rehashed = set(unhashed(c) for c in cells if unhashed(c) != c)
+    for h in held_rows:
+        if RULING_RE.match(h[0]) or h[0] in cells or (unhashed(h[0]) == h[0] and h[0] in rehashed):
+            continue
+        problems.append("HELD ROW {!r}: the port commit's own ledger ({}) has this row; a row stays once the port "
+                        "commit carries it".format(h[0][:80], src))
+    twins = {}
+    for h in held_rows:
+        twins.setdefault(h[0], h[2])
+    for r in table:
+        if r[2].startswith(PORT_TWIN) and not (twins.get(r[0]) or twins.get(unhashed(r[0]), "")).startswith(PORT_TWIN):
+            problems.append("{!r}: the Native twin says {}, but the port commit's own ledger ({}) does not say so for "
+                            "this row; only that copy says what the port commit ported".format(r[0][:80], PORT_TWIN, src))
+    for r in items:
+        h = held_items.get(r[0])
+        if h is not None and r[2].startswith(PORT_TWIN) and not h[2].startswith(PORT_TWIN):
+            problems.append("PORT ITEM {!r}: the Native twin says {}, but the port commit's own ledger ({}) does not "
+                            "say so for this item; only that copy says what the port commit ported".format(
+                                r[0][:80], PORT_TWIN, src))
+    return problems
+
+
+def row_twin_problems(table, archive):
+    """ROW: a Commit row's or pre-import row's Native twin starts with a value of the list, and its
+    `ported in <commit>` is checked as a ruling row's is (ruling rows: ruling_problems)."""
+    problems = []
+    for r in table:
+        if RULING_RE.match(r[0]):
+            continue
+        where = "ROW {!r}".format(r[0][:80])
+        if not TWIN_RE.match(r[2]):
+            problems.append("{}: the Native twin must start with pending, ported in, not needed: or n/a:".format(where))
+            continue
+        problems += ported_problems(where, r[2], archive)
+    return problems
+
+
+def port_twin_problems(all_rows, port):
+    """`ported in the port commit` in a row's or an item's Native twin: the port commit is named and
+    touches native/; and no Native twin names the port commit by its hash (`ported in <hash>`, with
+    or without `pre-import: `), which would pass for that wording without its hold (held_problems)."""
+    problems = []
+    if port is not None:
+        for r in all_rows:
+            pm = PORTED_RE.match(r[2])
+            if pm and port[0].startswith(pm.group(2)):
+                problems.append("{!r}: the Native twin says ported in {}{}, the port commit's hash; the port commit's "
+                                "work is `{}`, which only the port commit's own ledger may say".format(
+                                    r[0][:80], pm.group(1) or "", pm.group(2), PORT_TWIN))
+    users = [r for r in all_rows if r[2].startswith(PORT_TWIN)]
+    if not users:
+        return problems
+    if port is None:
+        return problems + ["{!r}: the Native twin says {}, but {} names no port commit (a `Port commit:` line whose "
+                           "subject is a commit since the snapshot)".format(r[0][:80], PORT_TWIN, LEDGER) for r in users]
+    if not touches_native(port[0]):
+        return problems + ["{!r}: the Native twin says {}, but the port commit {} touches no file under {} (the native "
+                           "helper's tree)".format(r[0][:80], PORT_TWIN, port[0][:7], NATIVE_TREE) for r in users]
+    return problems
+
+
+def ruling_problems(table, all_subjects, archive=None):
+    """The RULING ROW problems (module doc) and the STRAY rows."""
+    problems = []
+    seen = {}
+    for r in table:
+        if HASHED_RE.match(r[0]):
+            continue
+        m = RULING_RE.match(r[0])
+        if not m:
+            if r[0] not in all_subjects:
+                problems.append("STRAY row {!r}: no commit since the snapshot has this subject, and it is no ruling key "
+                                "(`Ruling PF-<n>: ...`, `Root decision ROOT <n>: ...`)".format(r[0]))
+            continue
+        rid = m.group(1) or m.group(2)
+        seen.setdefault(rid, []).append(r)
+        where = "RULING ROW {}".format(rid)
+        empty = [n for n, c in zip(("Files", "Native twin", "Test"), r[1:]) if not c]
+        if empty:
+            problems.append("{}: empty {}".format(where, ", ".join(empty)))
+            continue
+        if not TWIN_RE.match(r[2]) or not re.search(r"\b{}\b".format(re.escape(rid)), r[2]):
+            problems.append("{}: the Native twin must start with pending, ported in, not needed: or n/a: and name "
+                            "{}".format(where, rid))
+        paths = file_paths(r[1])
+        texts = []
+        for pth in paths:
+            full = os.path.join(REPO, pth)
+            if not re.fullmatch(r"[A-Za-z0-9._/-]+", pth) or not os.path.isfile(full):
+                problems.append("{}: the Files cell names {!r}, which is not a file here".format(where, pth))
+                continue
+            try:
+                with open(full, encoding="utf-8", errors="replace") as f:
+                    texts.append(f.read())
+            except OSError:
+                pass
+        if rid.startswith("ROOT ") and not any(re.search(r"\b{}\b".format(re.escape(rid)), x) for x in texts):
+            problems.append("{}: none of its files says {} (name the file that records the decision)".format(where, rid))
+        problems += ported_problems(where, r[2], archive)
+    for rid, rs in sorted(seen.items()):
+        if len(rs) > 1:
+            problems.append("RULING ROW {}: {} rows; keep one".format(rid, len(rs)))
+    try:
+        import json
+        with open(os.path.join(REPO, CLI), encoding="utf-8") as f:
+            entries = [e for e in json.load(f).get("port_fixes") or [] if isinstance(e, dict)]
+        fixes = [e.get("id") for e in entries]
+        perl_has = {e.get("id"): e.get("perl_has") for e in entries if isinstance(e.get("perl_has"), str)}
+    except (OSError, ValueError):
+        fixes = None
+        problems.append("RULING ROWS: {} cannot be read for its port fixes".format(CLI))
+    if fixes is not None:
+        # a fix Perl has gained (cli.json perl_has) is `not needed: Perl has it since <commit>` here,
+        # and only such a fix says so (tests/contract/README.md, Retiring a fix Perl gains)
+        for rid, rs in sorted(seen.items()):
+            twin = rs[0][2]
+            since = re.search(r"Perl has it since `?([0-9a-f]{7,40})`?", twin)
+            if rid in perl_has:
+                ph = perl_has[rid]
+                if not twin.startswith("not needed:") or not since or not (
+                        ph.startswith(since.group(1)) or since.group(1).startswith(ph)):
+                    problems.append("RULING ROW {}: {} gives perl_has {}, so the Native twin is `not needed: Perl has "
+                                    "it since {}`".format(rid, CLI, ph, ph))
+                if "Perl here unchanged" in twin:
+                    problems.append("RULING ROW {}: Perl has the fix (perl_has {}), but the Native twin says "
+                                    "\"Perl here unchanged\"".format(rid, ph))
+            elif since:
+                problems.append("RULING ROW {}: the Native twin says Perl has it since {}, but {} gives {} no "
+                                "perl_has".format(rid, since.group(1), CLI, rid))
+        for x in fixes:
+            if x not in seen:
+                problems.append("RULING ROWS: no row keyed {} (a port fix of {})".format(x, CLI))
+        for x in sorted(seen):
+            if x.startswith("PF-") and x not in fixes:
+                problems.append("RULING ROWS: a row keyed {}, which is no port fix of {}".format(x, CLI))
+    listed = git("ls-files", "-z", "--", "tests", "tools")
+    keyed = {}
+    for rel in (listed or "").split("\0"):
+        if not rel or rel == LEDGER:
+            continue
+        try:
+            with open(os.path.join(REPO, rel), encoding="utf-8") as f:
+                body = f.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if os.path.abspath(os.path.join(REPO, rel)) == os.path.abspath(__file__):
+            continue
+        for k in KEYED_RE.findall(body):
+            keyed.setdefault(k, rel)
+    for k, rel in sorted(keyed.items()):
+        if k not in seen:
+            problems.append("RULING ROWS: {} says a PORT-DEBT.md row is keyed {}, but none is".format(rel, k))
+    for x in sorted(seen):
+        if x.startswith("ROOT ") and x not in keyed:
+            problems.append("RULING ROW {}: no tracked text under tests/ or tools/ says `PORT-DEBT.md row keyed {}`"
+                            .format(x, x))
+    return problems
+
+
+def vector_ids():
+    """The ids of every tests/vectors/*.jsonl line."""
+    import json
+    ids = set()
+    d = os.path.join(REPO, VECTORS_DIR)
+    for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not name.endswith(".jsonl"):
+            continue
+        with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                try:
+                    o = json.loads(ln)
+                except ValueError:
+                    continue
+                if isinstance(o, dict) and isinstance(o.get("id"), str):
+                    ids.add(o["id"])
+    return ids
+
+
+def test_cell_problems(table):
+    """TEST CELL: the scenario files and vector lines a Test cell names exist."""
+    import fnmatch
+    problems, ids = [], None
+    for r in table:
+        for ref in SCENARIO_REF.findall(r[3]):
+            if not os.path.isfile(os.path.join(REPO, ref)):
+                problems.append("TEST CELL {!r}: names {}, which is not a file here".format(r[0][:80], ref))
+        for ref in EDGE_REF.findall(r[3]):
+            ids = vector_ids() if ids is None else ids
+            if not (fnmatch.filter(ids, ref) if "*" in ref else ref in ids):
+                problems.append("TEST CELL {!r}: names {}, which is no line id of {}/*.jsonl".format(
+                    r[0][:80], ref, VECTORS_DIR))
+    return problems
+
+
+def main(argv):
+    if argv not in ([], ["--check"]):
+        sys.exit(__doc__)
+    own = checkout.own_state(REPO)
+    if own == "no git":
+        # fail closed: X-ledger (tools/check) must not pass without a look at the history
+        print("PORT-DEBT: FAIL (no git on PATH: no history to compare)")
+        return 1
+    if own != "own":
+        print("PORT-DEBT: SKIP (not a git checkout of its own: no history to compare)")
+        return 0
+    try:
+        with open(os.path.join(REPO, LEDGER), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        print("PORT-DEBT: FAIL (no {})".format(LEDGER))
+        return 1
+    m = SNAPSHOT_RE.search(text)
+    if not m:
+        print("PORT-DEBT: FAIL ({} names no `Snapshot: <commit>` line)".format(LEDGER))
+        return 1
+    snap = m.group(1)
+    if git("rev-parse", "--verify", "--quiet", snap + "^{commit}") is None:
+        print("PORT-DEBT: FAIL (the snapshot {} is not a commit here)".format(snap))
+        return 1
+    log = git("log", "--format=%H%x09%s", "{}..HEAD".format(snap), "--", *PATHS)
+    if log is None:
+        print("PORT-DEBT: FAIL (git log failed)")
+        return 1
+    commits = [ln.split("\t", 1) for ln in log.splitlines() if "\t" in ln]    # newest first
+    every = git("log", "--format=%H%x09%s", "{}..HEAD".format(snap))
+    if every is None:
+        print("PORT-DEBT: FAIL (git log failed)")
+        return 1
+    since = [ln.split("\t", 1) for ln in every.splitlines() if "\t" in ln]
+    table = rows(text)
+    items = rows(text, ITEM_HEAD)
+    live = [r for r in table if not r[0].startswith(PRE)]
+    pre = [(r[0][len(PRE):],) + tuple(r[1:]) for r in table if r[0].startswith(PRE)]
+    archive = archive_of(text)
+    renames, problems = reworded(text)
+    port, port_problems = port_entry(text, since, live)
+    problems += port_problems
+    # the port commit's row is its item table
+    problems += commit_problems([c for c in commits if port is None or c[0] != port[0]], live, "since the snapshot")
+    problems += pre_import_problems(pre, archive, renames)
+    problems += ruling_problems(live, set(s for _, s in since), archive)
+    problems += row_twin_problems(table, archive)
+    problems += item_problems(items, port, archive)
+    problems += held_problems(table, items, port, text)
+    problems += port_twin_problems(table + items, port)
+    problems += test_cell_problems(table + items)
+    pending = sum(1 for r in table + items if r[2].lower().startswith("pending"))
+    for p in problems:
+        print(p)
+    pre_note = ""
+    if pre:
+        notes = ([] if archive and archive[2] else ["the archive is not here: cells only"]) + (
+            ["{} under a reworded subject".format(len(renames))] if renames else [])
+        pre_note = ", {} of them pre-import{}".format(len(pre), " ({})".format("; ".join(notes)) if notes else "")
+    port_note = ", the port commit {} with {} items".format(port[0][:7], len(items)) if port else (
+        ", {} port items".format(len(items)) if items else "")
+    print("PORT-DEBT: {} ({} commits since {}, {} rows{}{}, {} pending)".format(
+        "FAIL" if problems else "PASS", len(commits), snap, len(table), pre_note, port_note, pending))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

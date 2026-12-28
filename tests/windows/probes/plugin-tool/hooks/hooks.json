@@ -1,0 +1,66 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-tool-exe-SessionStart-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') tool-exe SessionStart 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-tool-exe-PreToolUse-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') tool-exe PreToolUse 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+            "args": [
+              "-NoProfile",
+              "-NonInteractive",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-Command",
+              "$r = $env:CLAUDE_PLUGIN_ROOT; if (-not $r) { $r = '${CLAUDE_PLUGIN_ROOT}' }; $o = Join-Path $env:PROBE_OUT 'hooks'; New-Item -ItemType Directory -Force -Path $o | Out-Null; Set-Content -Path (Join-Path $o ('mark-tool-exe-PostToolUse-' + $PID + '.txt')) -Value ('root_env=' + $env:CLAUDE_PLUGIN_ROOT + ' root_sub=${CLAUDE_PLUGIN_ROOT} policy=' + (Get-ExecutionPolicy)); & (Join-Path $r '../lib/log-hook.ps1') tool-exe PostToolUse 0 'root_arg=${CLAUDE_PLUGIN_ROOT}'",
+              "#quoting a b\"c \u00e9\u4e2d\\"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

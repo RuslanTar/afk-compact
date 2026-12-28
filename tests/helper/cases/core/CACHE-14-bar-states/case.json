@@ -1,6 +1,6 @@
 {
  "id": "CACHE-14-bar-states",
- "note": "0.1.13: `cache --bar` is the status-line meter, one golden per state: 12 cells and a suffix, fill and age from the expiry only (fill = (ttl - seconds_left) / ttl, age = now - (expires_at - ttl)), so a fork's read that moves expires_at but not the last main request reads by the expiry. Unknown and a null TTL print nothing; `~` marks a TTL read from the transcript; keep-warm warming shows n/max and ↻, `…` while a ping is out, ` off` only when keep-warm refused the gap near a usage limit; cold is full with its age or `cold miss`; compacted is empty cells. --color never here; colours are CACHE-15. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
+ "note": "0.1.13: `cache --bar` is the status-line meter, one golden per state: 12 cells and a suffix, fill and age from the expiry only (fill = (ttl - seconds_left) / ttl, age = now - (expires_at - ttl)), so a fork's read that moves expires_at but not the last main request reads by the expiry. Unknown and a null TTL print nothing; `~` marks a TTL read from the transcript; keep-warm warming shows n/max and ↻, `…` while a ping is out, ` off` only when keep-warm refused the gap near a usage limit; cold is full with its age or `cold miss`; compacted is empty cells. --color never here; colours are CACHE-15. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps pin WT_SESSION and print the block meter there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -796,7 +796,7 @@
    }
   },
   {
-   "name": "a keep-warm ping pending: `…` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "name": "a keep-warm ping pending: `...` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
    "needs": [
     "msys-perl"
    ],

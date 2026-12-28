@@ -1,0 +1,46 @@
+{
+ "id": "pf-locale-quiet",
+ "note": "port fix PF-10 (small flaw 6): under a broken locale (LC_ALL naming a locale the system lacks) no helper call prints a locale warning on stderr. Through the launcher a `hook` is already quiet (src/launcher.tmpl runs the hook's perl with 2>/dev/null), so the flaw shows on every other subcommand: perl prints `perl: warning: Setting locale failed.` and four more lines before main.pl runs (env.json PERL_BADLANG), which a skill's Bash output then carries. The native entry runs no Perl. The Perl route's fix is a launcher change (PERL_BADLANG=0 for its perl), due with the launcher template change at the routing flag flip (known red until then). On Windows Git Bash's bash.exe, which runs the sh shim, prints its own `setlocale` warning at start-up under such a locale, before any helper code (Git Bash 5.2): a fact of the hook entry, not of the helper, and not for the port to fix. So expect_on.windows lets each call's stderr hold that warning and nothing else (the native .exe, run without bash.exe, prints none)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "env": {
+  "LC_ALL": "xx_YY.UTF-8",
+  "LANG": "xx_YY.UTF-8"
+ },
+ "callers": [
+  {
+   "name": "stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin_text": "{\"session_id\":\"$SID\",\"hook_event_name\":\"Stop\",\"cwd\":\"$TMP\",\"transcript_path\":\"$TMP/none.jsonl\"}"
+  },
+  {
+   "name": "ident",
+   "argv": [
+    "ident",
+    "--sid",
+    "$SID"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stderr_empty": true
+ },
+ "expect_on": {
+  "windows": {
+   "exit": 0,
+   "stderr_empty": false,
+   "callers": {
+    "stop": {
+     "stderr_re": "\\A(?:(?:/usr/bin/)?(?:ba)?sh(?:\\.exe)?: warning: setlocale: LC_[A-Z]+: cannot change locale \\([^)\\n]*\\)(?:: [^\\n]*)?\\r?\\n)*\\Z"
+    },
+    "ident": {
+     "stderr_re": "\\A(?:(?:/usr/bin/)?(?:ba)?sh(?:\\.exe)?: warning: setlocale: LC_[A-Z]+: cannot change locale \\([^)\\n]*\\)(?:: [^\\n]*)?\\r?\\n)*\\Z"
+    }
+   }
+  }
+ }
+}

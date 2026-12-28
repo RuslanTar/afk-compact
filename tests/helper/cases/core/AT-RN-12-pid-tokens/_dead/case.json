@@ -1,0 +1,29 @@
+{
+ "id": "AT-RN-12-inner-dead",
+ "note": "WIN-ID-01's gone CLAUDE_PID as a dead pid token that wants the runner's own pid (@RUN_PID@, the outer step's as_pid): its value is a number no process has, so the pid is gone and the walk's start is taken. As the runner's own number it would be the runner's stand-in /proc entry, running. Its other pids are tokens 40 to 70 above the child's pid, and the rest of its text holds no number a pid could be, as in _tok",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "env": {
+  "STORE_TEST_CLAUDE_PID": null,
+  "STORE_TEST_OS": "msys",
+  "STORE_TEST_PROC_ROOT": "$TMP/proc",
+  "STORE_TEST_WINPIDS": "$TMP/winpids",
+  "STORE_TEST_PS_W": "$TMP/psw",
+  "STORE_TEST_PPID": "$FOREIGN_PID{@RUN_PID+50@}",
+  "STORE_TEST_PROC": "$TMP/ptable"
+ },
+ "steps": [
+  {
+   "name": "a CLAUDE_PID that is gone is never taken: the walk's start",
+   "setup": [
+    {"write": "$TMP/proc/stat", "text": "cpu 0\nbtime 1792573200\n"},
+    {"write": "$TMP/proc/$RUNNER_PID/stat", "text": "$RUNNER_PID (claude) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"},
+    {"write": "$TMP/winpids", "text": "$FOREIGN_PID{@RUN_PID+40@} $RUNNER_PID\n"},
+    {"write": "$TMP/psw", "text": "      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n  $FOREIGN_PID{@RUN_PID+70@}       1     $FOREIGN_PID{@RUN_PID+70@}      $FOREIGN_PID{@RUN_PID+40@}  pty0      0 09:00:00 /c/Users/u/.local/bin/claude\n"},
+    {"write": "$TMP/ptable", "text": "$FOREIGN_PID{@RUN_PID+50@} $FOREIGN_PID{@RUN_PID+60@} /usr/bin/bash\n$FOREIGN_PID{@RUN_PID+60@} 1 /usr/bin/bash\n"}
+   ],
+   "env": {"CLAUDE_PID": "$DEAD_PID{@RUN_PID@}"},
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "stdout_has": ["\\A\\{\"pid\":$FOREIGN_PID{@RUN_PID+50@},"]}}
+ ]
+}

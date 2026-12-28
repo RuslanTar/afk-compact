@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-08-lib-output",
+ "note": "a sandboxed step leaves $TMP/rn03/child-0.out a link to the stand-in's .claude/settings2.json; the lib step runner_hygiene 03 writes its child run's output there",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../plant.sh", "$TMP", "rn03/child-0.out", "settings2.json"], "expect": {"exit": 0}},
+  {"lib": "runner_hygiene", "args": {"tmp": "$TMP", "which": "03"}}
+ ]
+}

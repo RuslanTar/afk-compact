@@ -40,6 +40,20 @@
    }
   },
   {
+   "name": "copy the three cases into the work folder (a lib step names no path outside it)",
+   "exec": [
+    "/bin/sh",
+    "-c",
+    "mkdir \"$1/dup\" && cp -R \"$2/_sh01/.\" \"$1/dup\"",
+    "sh",
+    "$TMP",
+    "$CASE"
+   ],
+   "expect": {
+    "exit": 0
+   }
+  },
+  {
    "name": "a case named by its own path and by its folder counts once",
    "lib": "runner_child",
    "args": {
@@ -48,14 +62,16 @@
     "args": [
      "--shard",
      "1/2",
-     "$CASE/_sh01/a/case.json"
+     "$TMP/dup/a/case.json",
+     "$TMP/dup"
     ],
     "exit": 0,
     "stdout_has": [
-     "^# shard 1/2: 2 case files$",
+     "^# shard 1/2: 3 case files$",
      "^ok 1 - AT-RN-15-inner-a$",
      "^ok 2 - AT-RN-15-inner-c$",
-     "^# passed 2, failed 0, skipped 0, not run 0$"
+     "^ok 3 - AT-RN-15-inner-b$",
+     "^# passed 3, failed 0, skipped 0, not run 0$"
     ]
    }
   },

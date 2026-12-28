@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-13-inner-step-now",
+ "note": "run by AT-RN-13 only: an age action in a setup step with no now, read by a later step with a now (AT-ST-06 before its fix): refused, the setup step named",
+ "steps": [
+  {"name": "aged", "setup": [{"write": "$TMP/f", "content": "x\n"}, {"age": "$TMP/f", "minutes": 60}]},
+  {"name": "would pass", "now": "2026-10-21T14:20:00+03:00", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

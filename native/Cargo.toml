@@ -1,0 +1,75 @@
+# The native helper (helper port, R0b). One crate, package and binary `store` (brand-neutral);
+# it ships as scripts/native/store-<os>-<arch>[.exe] from R1 on. Builds run with --locked.
+# Every dependency below is on the no-network gate's crate allow list (native/netgate.tsv,
+# tools/native-netgate); a new one needs a row there with its reason. No path or git
+# dependency, no [patch] or [replace], no build script.
+[package]
+name = "store"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+# rx.rs: `regex` (linear) where the regex inventory allows, `fancy-regex` for lookaround,
+# backreferences and the `wait` user regex.
+regex = "=1.13.1"
+fancy-regex = "=0.19.2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+# The host check of timefmt's Windows zone code (feature `tzdb-host`, below): the same jiff,
+# never in a unix build without that feature, so never in a shipped unix binary.
+jiff = { version = "=0.2.39", default-features = false, features = ["tzdb-bundle-always"], optional = true }
+
+# W-TIME (pinned): an IANA TZ on Windows reads jiff's bundled copy of the time zone
+# database (jiff-tzdb), no system zone files and no network. Default features off: no
+# tz-system, no zoneinfo or concatenated file reads, no platform crate; only
+# tzdb-bundle-always (and the alloc it needs). tools/native-netgate holds both jiff
+# declarations to exactly this (default-features = false, features = ["tzdb-bundle-always"]).
+# Allowed crates (netgate.tsv `crate` rows): jiff, jiff-tzdb and jiff-core (jiff's own core,
+# not optional); the lock-only crates jiff's off features name are `lock` rows there.
+[target.'cfg(windows)'.dependencies]
+jiff = { version = "=0.2.39", default-features = false, features = ["tzdb-bundle-always"] }
+
+[features]
+# Builds timefmt's Windows zone code (src/timefmt.rs, `tzdb`) on unix too, and uses it there
+# for every TZ value, so stamp_spec, w_proc_1 and tests/timefmt.rs check it against Perl's
+# util.pm on the Mac before a Windows run (a host build; tools/native-linux does not run
+# it). A check build only (tools/check native): no shipped binary turns it on.
+tzdb-host = ["dep:jiff"]
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "=0.61.2"
+# An allow list (the no-network gate): never a Win32_Networking*, Win32_NetworkManagement*,
+# Win32_System_LibraryLoader or Win32_System_Com feature.
+features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Time",
+    "Win32_System_SystemInformation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Console",
+    "Win32_System_JobObjects",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+]
+
+# Shipped builds: fat LTO, one codegen unit, stripped. panic = "abort": the panic hook in
+# exit.rs runs the registered clean-ups and exits 70 (0 in hook mode) before the abort.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The edit loop: optimised, no LTO, parallel codegen, incremental (`--profile fastrel`).
+[profile.fastrel]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

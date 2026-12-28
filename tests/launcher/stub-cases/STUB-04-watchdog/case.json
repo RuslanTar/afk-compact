@@ -1,0 +1,9 @@
+{
+  "id": "STUB-04-watchdog",
+  "tags": ["stub"],
+  "note": "a hook that hangs is ended by the launcher's watchdog at the event's timeout minus 0.3 s (StopFailure: 2 s), exit 0",
+  "steps": [
+    {"argv": ["hook", "StopFailure"], "stdin_json": {"session_id": "$SID"}, "env": {"STUB_DO": "hang"},
+     "expect": {"exit": 0, "stderr_empty": true, "ms_max": 3500, "stdout_re": "^stub hook StopFailure"}}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "wait-hup",
+ "note": "HUP is not caught in `wait` (skills/wait.pm:72-74 sets ALRM, INT and TERM only, main.pl none): the helper dies by the signal, which reads as 129, with nothing on stdout. This pins today's code so a native port does not give 143 there (W-PROC-4's unix line); Ctrl-Break or close on Windows give 143 in wait by the port's rule, a different event. The signal goes 1.5 s after the start, when start-up (about 0.4 s) is long over. On Windows NOT RUN (no HUP there)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "runs_on": [
+  "unix"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "callers": [
+  {
+   "name": "w",
+   "argv": [
+    "wait",
+    "--for",
+    "file:$TMP/none",
+    "--max",
+    "60"
+   ],
+   "kill_after_ms": 1500,
+   "signal": "HUP"
+  }
+ ],
+ "expect": {
+  "callers": {
+   "w": {
+    "killed": true,
+    "exit_after_kill": 129,
+    "stdout_re": "\\A\\Z",
+    "max_ms": 2600
+   }
+  }
+ }
+}

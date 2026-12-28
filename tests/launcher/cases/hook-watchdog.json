@@ -1,0 +1,112 @@
+{
+ "id": "hook-watchdog",
+ "spec": [
+  "HOOK-4"
+ ],
+ "tags": [
+  "slow"
+ ],
+ "note": "a hook that hangs is ended at its event's hooks.json timeout minus 0.3 s (StopFailure 2 s, SubagentStop 3 s), and must end before the timeout itself (the bounds are the timeout minus 0.45 s to the timeout itself); an event that hooks.json does not name gets the smallest timeout (2 s) minus 0.3 s; the entry exits 0 with what the helper wrote, and the helper is gone; step 4's helper ignores TERM (the stub's ignore-term), so only the KILL that follows (the sh shim) or the Job Object's end (the Windows entry) ends it, within the same bounds",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "StopFailure"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook StopFailure root=$PLUGIN fallback=\nstdin={}\n",
+    "watchdog": "StopFailure",
+    "pids_gone_ms": 3200
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SubagentStop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook SubagentStop root=$PLUGIN fallback=\nstdin={}\n",
+    "watchdog": "SubagentStop",
+    "pids_gone_ms": 4200
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "NoSuchEvent"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids hang"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook NoSuchEvent root=$PLUGIN fallback=\nstdin={}\n",
+    "watchdog": "NoSuchEvent",
+    "pids_gone_ms": 3200
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "StopFailure"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "pid:$WORK/pids ignore-term"
+   },
+   "stdin": "{}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook StopFailure root=$PLUGIN fallback=\nstdin={}\n",
+    "watchdog": "StopFailure",
+    "pids_gone_ms": 3200
+   }
+  }
+ ]
+}

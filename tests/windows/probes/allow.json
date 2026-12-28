@@ -1,0 +1,1003 @@
+{
+  "about": "The probe kit's allow lists (helper port probe kit): the programs each part may start, run-probes.ps1's bash, perl and ping calls by their exact argv, the session prompts, plugins and guards, every write statement and $env: write of the PowerShell scripts and every assignment their write paths are built from, by exact text, the hook programs and the plan each plugin's hooks.json is built from, the probe mod's whole text line for line (mod_text), its API members, events and exact program, argv and run-option lines, each probe plugin's files and plugin.json keys, every line of the scripts that names a .NET static member or calls a write-capable .NET method, by exact text (net_calls), and the .NET types they may cast to, call statically and create (ps_types). structure_test.py holds every script, hooks.json and the probe mod to it; run-probes.ps1 records where each of its own programs resolves. Claude Code is started only by run-probes.ps1, only on its own call lines (tools/windows-kit --check PROBES; structure_test.py holds each to one exact argv), so it is counted here, not listed as a program.",
+  "run_probes": {
+    "native": [
+      "bash",
+      "perl"
+    ],
+    "claude_version_calls": 1,
+    "claude_session_calls": 3,
+    "sessions": {
+      "git_bash_variant": [
+        "exec",
+        "forms",
+        "bash-tool"
+      ],
+      "no_git_bash_variant": [
+        "exec",
+        "forms"
+      ],
+      "other": [
+        "exec",
+        "forms"
+      ]
+    },
+    "session_plugins": {
+      "exec": "plugin-exec",
+      "forms": "plugin-forms",
+      "bash-tool": "plugin-tool"
+    },
+    "prompts": {
+      "exec": "'This is a short hook probe. Reply with the single word ok and use no tools.'",
+      "forms": "'This is a short hook probe. Reply with the single word ok and use no tools.'",
+      "bash-tool": "'This is a short tool probe. Make exactly two Bash tool calls. First, with run_in_background set to true, run this command: echo winprobe-pw8 . Second, in the foreground, run this command: sh $WINPROBE_SH bashtool Bash 0 . Do not wait for the first and do not read its output. Then reply with the path of the output file that the first Bash tool result names, or with the single word done if it names none.'"
+    },
+    "calls": [
+      "Start-Process -FilePath 'bash' -ArgumentList @($Sh, $Pl) -NoNewWindow -PassThru -Wait -RedirectStandardOutput $PidOut -RedirectStandardError $PidErr",
+      "perl $Pl try $LockFwd 2>&1",
+      "perl $Pl try $LockFwd 2>&1",
+      "perl $Pl try $LockFwd 2>&1",
+      "Start-Process -FilePath 'perl' -ArgumentList @($Pl, 'hold', $LockFwd, '8', $ReadyFwd) -NoNewWindow -PassThru -RedirectStandardOutput $HoldOut -RedirectStandardError $HoldErr"
+    ],
+    "guard": [
+      "$Plain = '^[A-Za-z0-9._:\\[\\]][A-Za-z0-9._:\\[\\]-]{0,79}$'",
+      "$Probe = @(Get-ChildItem -Path Env: | Where-Object { $_.Name -like 'PROBE_*' -and $_.Name -ne 'PROBE_OUT' })",
+      "$Unplain = @($Probe | Where-Object { $_.Value -notmatch $Plain } | ForEach-Object { $_.Name })",
+      "$Bound = @($Probe | Where-Object { $_.Name -match '^PROBE_(MODEL|EFFORT|MAX_TURN[S])$' -and $_.Value })",
+      "$Turns = @($Probe | Where-Object { $_.Name -match '^PROBE_MAX_TURN[S]$' -and $_.Value -notmatch '^[1-9][0-9]?$' } | ForEach-Object { $_.Name })",
+      "if ($Unplain.Count -gt 0 -or $Bound.Count -ne 3 -or $Turns.Count -gt 0) {",
+      "    Note 'sessions' ('NOT RUN: bound values set ' + $Bound.Count + ' of 3; not a plain word: ' + ($Unplain -join ',') + '; turn cap not 1-99: ' + ($Turns -join ','))",
+      "    $Failed.Add('the session guard refused: bound ' + $Bound.Count + ' of 3, unplain ' + ($Unplain -join ',') + ', turns ' + ($Turns -join ','))",
+      "    $Plan = @()",
+      "}",
+      "# bash-tool runs only when the tester opts in (it spends a session's tokens on P-W8 and the",
+      "# Bash-tool row of P-W3)",
+      "if (($Plan -contains 'bash-tool') -and ($env:PROBE_BASH_TOOL -ne 'yes')) {",
+      "    Note 'bash_tool' 'NOT RUN: no opt-in (PROBE_BASH_TOOL=yes)'",
+      "    $Plan = @($Plan | Where-Object { $_ -ne 'bash-tool' })",
+      "}"
+    ],
+    "plan_sets": [
+      "$Plan = @($Allow.run_probes.sessions.other)",
+      "$Plan = @($Plan | Where-Object { $_ -ne 'bash-tool' })",
+      "$Plan = @()",
+      "$Plan = @()",
+      "$script:Plan = @($script:Plan | Where-Object { $_ -ne $Id })",
+      "if ($Variant -eq 'git-bash') { $Plan = @($Allow.run_probes.sessions.git_bash_variant) }",
+      "if ($Variant -eq 'no-git-bash') { $Plan = @($Allow.run_probes.sessions.no_git_bash_variant) }"
+    ],
+    "functions": [
+      [
+        "function Note([string]$Key, $Value) {",
+        "    $text = ($Value | ForEach-Object { [string]$_ }) -join ' | '",
+        "    Add-Content -Path $Facts -Value ($Key + '=' + $text) -Encoding UTF8",
+        "}"
+      ],
+      [
+        "function Err($E) {",
+        "    $inner = '-'",
+        "    if ($E.Exception.InnerException) { $inner = '0x{0:X8}' -f $E.Exception.InnerException.HResult }",
+        "    return ('{0} (hresult 0x{1:X8}, inner {2})' -f $E.Exception.Message, $E.Exception.HResult, $inner)",
+        "}"
+      ],
+      [
+        "function Get-Fallback([string]$Filter) {",
+        "    return @(Get-ChildItem -LiteralPath $FallbackDir -Filter $Filter -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $RunStart })",
+        "}"
+      ],
+      [
+        "function Test-Held([string]$After) {",
+        "    $files = @(Get-ChildItem -LiteralPath $HookDir -Filter '*hold*.txt' -ErrorAction SilentlyContinue) + (Get-Fallback '*hold*.txt')",
+        "    foreach ($f in $files) {",
+        "        if ($f.Name -like 'mark-*') { continue }",
+        "        $label = $f.BaseName",
+        "        foreach ($ln in @(Get-Content -LiteralPath $f.FullName -ErrorAction SilentlyContinue)) {",
+        "            if ($ln -match '^(pid|win_pid|child_pid|child_win_pid)=([0-9]+)$') {",
+        "                $kind = $Matches[1]",
+        "                $num = [int]$Matches[2]",
+        "                $p = Get-Process -Id $num -ErrorAction SilentlyContinue",
+        "                $alive = 'no'",
+        "                $what = '-'",
+        "                $pp = '-'",
+        "                $ppAlive = '-'",
+        "                $ppName = '-'",
+        "                if ($p) {",
+        "                    $alive = 'yes'",
+        "                    $what = $p.ProcessName",
+        "                    $Held[[string]$num] = $label",
+        "                    $c = Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId=' + $num) -ErrorAction SilentlyContinue",
+        "                    if ($c) {",
+        "                        $pp = [string]$c.ParentProcessId",
+        "                        $q = Get-Process -Id ([int]$c.ParentProcessId) -ErrorAction SilentlyContinue",
+        "                        $ppAlive = 'no'",
+        "                        if ($q) {",
+        "                            $ppAlive = 'yes'",
+        "                            $ppName = $q.ProcessName",
+        "                        }",
+        "                    }",
+        "                }",
+        "                Add-Content -Path $Pw9 -Value ('{0} {1} {2} {3} {4} {5} {6} {7} {8}' -f $After, $label, $kind, $num, $alive, $what, $pp, $ppAlive, $ppName) -Encoding UTF8",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      [
+        "function Test-Work([string]$Id) {",
+        "    if ($script:Plan -notcontains $Id) { return }",
+        "    $wn = 'work-' + $Id",
+        "    if ($Id -eq 'forms') { $wn = $wn + '-' + [char]0x00e9 + [char]0x4e2d }",
+        "    $w = Join-Path $env:PROBE_OUT $wn",
+        "    New-Item -ItemType Directory -Force -Path $w | Out-Null",
+        "    $want = @()",
+        "    if ($Id -eq 'exec') { $want = @('sib', 'sib\\powershell', 'sib\\powershell.exe') }",
+        "    $base = (Get-Item -LiteralPath $w).FullName.TrimEnd('\\')",
+        "    $odd = @(Get-ChildItem -LiteralPath $w -Force -Recurse | ForEach-Object { $_.FullName.Substring($base.Length + 1).Replace('/', '\\') } | Where-Object { $want -notcontains $_ })",
+        "    Note ('work_' + $Id + '_odd') $odd.Count",
+        "    if ($odd.Count -gt 0) {",
+        "        Note ('session_' + $Id) ('NOT RUN: its folder holds ' + ($odd -join ', '))",
+        "        $Failed.Add($Id + ': its folder holds what the kit did not put there')",
+        "        $script:Plan = @($script:Plan | Where-Object { $_ -ne $Id })",
+        "    }",
+        "}"
+      ],
+      [
+        "function Open-Session([string]$Id) {",
+        "    $wn = 'work-' + $Id",
+        "    if ($Id -eq 'forms') { $wn = $wn + '-' + [char]0x00e9 + [char]0x4e2d }",
+        "    $w = Join-Path $env:PROBE_OUT $wn",
+        "    New-Item -ItemType Directory -Force -Path $w | Out-Null",
+        "    Push-Location -LiteralPath $w",
+        "    $script:SessionStart = Get-Date",
+        "    Note ('session_' + $Id + '_start') $script:SessionStart.ToString('o')",
+        "}"
+      ],
+      [
+        "function Close-Session([string]$Id, [string]$Plugin, $Output, $Code) {",
+        "    Note ('session_' + $Id + '_end') (Get-Date).ToString('o')",
+        "    Pop-Location",
+        "    $secs = [int]((Get-Date) - $script:SessionStart).TotalSeconds",
+        "    $sf = Join-Path $env:PROBE_OUT ('session-' + $Id + '.txt')",
+        "    Set-Content -Path $sf -Value @($Output | ForEach-Object { [string]$_ }) -Encoding UTF8",
+        "    Add-Content -Path $SessionsTsv -Value (@($Id, $Plugin, $script:SessionStart.ToString('o'), $secs, $Code) -join $Tab) -Encoding UTF8",
+        "    if ($Code -ne 0) { $Failed.Add($Id + ' exit ' + $Code) }",
+        "    Test-Held $Id",
+        "}"
+      ]
+    ],
+    "session_blocks": {
+      "exec": [
+        "Test-Work 'exec'",
+        "if ($Plan -contains 'exec') {",
+        "    Open-Session 'exec'",
+        "    $out = @()",
+        "    $code = 1",
+        "    try {",
+        "        $ErrorActionPreference = 'Continue'",
+        "        $global:LASTEXITCODE = 1",
+        "        $out = & claude -p 'This is a short hook probe. Reply with the single word ok and use no tools.' --output-format json --plugin-dir (Join-Path $PSScriptRoot 'plugin-exec') --model $env:PROBE_MODEL --effort $env:PROBE_EFFORT --max-turns $env:PROBE_MAX_TURNS 2>&1",
+        "        $code = $LASTEXITCODE",
+        "    } catch {",
+        "        $out = @('error: ' + $_.Exception.Message)",
+        "    } finally {",
+        "        $ErrorActionPreference = 'Stop'",
+        "    }",
+        "    Close-Session 'exec' 'plugin-exec' $out $code",
+        "}"
+      ],
+      "forms": [
+        "Test-Work 'forms'",
+        "if ($Plan -contains 'forms') {",
+        "    Open-Session 'forms'",
+        "    $out = @()",
+        "    $code = 1",
+        "    try {",
+        "        $ErrorActionPreference = 'Continue'",
+        "        $global:LASTEXITCODE = 1",
+        "        $out = & claude -p 'This is a short hook probe. Reply with the single word ok and use no tools.' --output-format json --plugin-dir (Join-Path $PSScriptRoot 'plugin-forms') --model $env:PROBE_MODEL --effort $env:PROBE_EFFORT --max-turns $env:PROBE_MAX_TURNS 2>&1",
+        "        $code = $LASTEXITCODE",
+        "    } catch {",
+        "        $out = @('error: ' + $_.Exception.Message)",
+        "    } finally {",
+        "        $ErrorActionPreference = 'Stop'",
+        "    }",
+        "    Close-Session 'forms' 'plugin-forms' $out $code",
+        "}"
+      ],
+      "bash-tool": [
+        "Test-Work 'bash-tool'",
+        "if ($Plan -contains 'bash-tool') {",
+        "    $TempBefore = Get-Date",
+        "    Open-Session 'bash-tool'",
+        "    $out = @()",
+        "    $code = 1",
+        "    try {",
+        "        $ErrorActionPreference = 'Continue'",
+        "        $global:LASTEXITCODE = 1",
+        "        $out = & claude -p 'This is a short tool probe. Make exactly two Bash tool calls. First, with run_in_background set to true, run this command: echo winprobe-pw8 . Second, in the foreground, run this command: sh $WINPROBE_SH bashtool Bash 0 . Do not wait for the first and do not read its output. Then reply with the path of the output file that the first Bash tool result names, or with the single word done if it names none.' --output-format json --plugin-dir (Join-Path $PSScriptRoot 'plugin-tool') --model $env:PROBE_MODEL --effort $env:PROBE_EFFORT --max-turns $env:PROBE_MAX_TURNS 2>&1",
+        "        $code = $LASTEXITCODE",
+        "    } catch {",
+        "        $out = @('error: ' + $_.Exception.Message)",
+        "    } finally {",
+        "        $ErrorActionPreference = 'Stop'",
+        "    }",
+        "    Close-Session 'bash-tool' 'plugin-tool' $out $code",
+        "    $Pw8Run = $true",
+        "}"
+      ]
+    },
+    "session_only": [
+      "Close-Session",
+      "Open-Session",
+      "Test-Work"
+    ],
+    "location_lines": [
+      "Pop-Location",
+      "Push-Location -LiteralPath $w"
+    ],
+    "names": [
+      "after",
+      "alive",
+      "allow",
+      "av",
+      "b",
+      "base",
+      "bash",
+      "bin",
+      "binfull",
+      "binnames",
+      "bound",
+      "bp",
+      "brand",
+      "c",
+      "code",
+      "counts",
+      "cv",
+      "d18",
+      "deadline",
+      "e",
+      "erroractionpreference",
+      "f",
+      "f1",
+      "f2",
+      "facts",
+      "failed",
+      "fallbackdir",
+      "fb",
+      "fball",
+      "fbnew",
+      "fbout",
+      "files",
+      "filter",
+      "fs",
+      "held",
+      "hit",
+      "hk",
+      "holderr",
+      "holdout",
+      "hookdir",
+      "hookfiles",
+      "how",
+      "hp",
+      "i",
+      "id",
+      "inner",
+      "j",
+      "k",
+      "key",
+      "kind",
+      "label",
+      "lastexitcode",
+      "lines",
+      "ln",
+      "lockfile",
+      "lockfwd",
+      "mp",
+      "ms",
+      "new",
+      "num",
+      "odd",
+      "off",
+      "out",
+      "output",
+      "p",
+      "p7",
+      "parts",
+      "path",
+      "perlexe",
+      "piderr",
+      "pidout",
+      "pl",
+      "plain",
+      "plan",
+      "plugin",
+      "pp",
+      "ppalive",
+      "ppname",
+      "probe",
+      "prog",
+      "psexe",
+      "pw8",
+      "pw8run",
+      "pw9",
+      "q",
+      "ready",
+      "readyfwd",
+      "runstart",
+      "sac",
+      "secs",
+      "sessionstart",
+      "sessionstsv",
+      "sf",
+      "sh",
+      "shown",
+      "sib",
+      "sibrun",
+      "store",
+      "summary",
+      "t",
+      "tab",
+      "tempbefore",
+      "temproot",
+      "text",
+      "top",
+      "tp",
+      "turns",
+      "unplain",
+      "value",
+      "variant",
+      "ver",
+      "verexit",
+      "w",
+      "want",
+      "what",
+      "wn",
+      "zone"
+    ],
+    "engine_lines": [],
+    "methods": [
+      "add",
+      "addseconds",
+      "close",
+      "lock",
+      "open",
+      "readallbytes",
+      "remove",
+      "replace",
+      "split",
+      "substring",
+      "tostring",
+      "trimend",
+      "trimstart",
+      "unlock",
+      "waitforexit",
+      "writeallbytes"
+    ]
+  },
+  "log_hook_ps1": {
+    "native": [
+      "ping.exe"
+    ],
+    "calls": [
+      "$child = Start-Process -FilePath 'ping.exe' -ArgumentList @('-n', [string]($hold + 1), '127.0.0.1') -WindowStyle Hidden -PassThru"
+    ],
+    "functions": [],
+    "location_lines": [],
+    "names": [
+      "buf",
+      "bytes",
+      "child",
+      "cl",
+      "dir",
+      "erroractionpreference",
+      "evt",
+      "exe",
+      "file",
+      "fixed",
+      "got",
+      "head",
+      "hold",
+      "id",
+      "in",
+      "k",
+      "kids",
+      "label",
+      "lines",
+      "m",
+      "made",
+      "me",
+      "n",
+      "name",
+      "p",
+      "pick",
+      "prev",
+      "raw",
+      "s",
+      "same",
+      "secret",
+      "shape",
+      "shaped",
+      "t0",
+      "timed",
+      "up",
+      "v"
+    ],
+    "engine_lines": [
+      "[void]$lines.Add('language_mode=' + $ExecutionContext.SessionState.LanguageMode)"
+    ],
+    "methods": [
+      "add",
+      "copy",
+      "openstandardinput",
+      "read",
+      "replace",
+      "substring",
+      "tostring",
+      "writeallbytes"
+    ]
+  },
+  "log_hook_sh": {
+    "native": [
+      "date",
+      "cygpath",
+      "mkdir",
+      "tr",
+      "cat",
+      "uname",
+      "pwd",
+      "sleep",
+      "head",
+      "wc",
+      "cut",
+      "printenv"
+    ],
+    "functions": [
+      "winpid",
+      "kv",
+      "shape",
+      "same"
+    ],
+    "names": [
+      "LC_ALL",
+      "a",
+      "base",
+      "c",
+      "cmd",
+      "dir",
+      "evt",
+      "f",
+      "hold",
+      "i",
+      "k",
+      "key",
+      "label",
+      "n",
+      "name",
+      "p",
+      "pp",
+      "q",
+      "shaped",
+      "t",
+      "t0",
+      "timed",
+      "up",
+      "v",
+      "val"
+    ],
+    "write_paths": [
+      "label=${1:-unlabelled}",
+      "evt=${2:-none}",
+      "base=$(cygpath -u \"$PROBE_OUT\" 2>/dev/null) || base=$PROBE_OUT",
+      "dir=$base/hooks",
+      "t=${TEMP:-${TMPDIR:-/tmp}}",
+      "base=$(cygpath -u \"$t\" 2>/dev/null) || base=$t",
+      "dir=$base/winprobe-hooks",
+      "name=$(printf '%s-%s-%s' \"$label\" \"$evt\" \"$$\" | tr -c 'A-Za-z0-9_.-' '_')",
+      "f=$dir/$name.txt"
+    ]
+  },
+  "pw7_sh": {
+    "native": [
+      "cat",
+      "uname",
+      "perl",
+      "ps",
+      "tr",
+      "cut"
+    ],
+    "functions": [
+      "kv"
+    ],
+    "names": [
+      "out"
+    ],
+    "write_paths": []
+  },
+  "pw7_flock_pl": {
+    "native": []
+  },
+  "ps_writes": {
+    "run-probes.ps1": [
+      "New-Item -ItemType Directory -Force -Path $env:PROBE_OUT | Out-Null",
+      "New-Item -ItemType Directory -Force -Path $HookDir | Out-Null",
+      "Set-Content -Path $Facts -Value ('run_start=' + $RunStart.ToString('o')) -Encoding UTF8",
+      "Set-Content -Path $SessionsTsv -Value (@('id', 'plugin', 'start', 'seconds', 'exit') -join $Tab) -Encoding UTF8",
+      "Set-Content -Path $Pw9 -Value 'after_session label pid_kind pid alive process parent_pid parent_alive parent_process' -Encoding UTF8",
+      "Add-Content -Path $Facts -Value ($Key + '=' + $text) -Encoding UTF8",
+      "Add-Content -Path $Pw9 -Value ('{0} {1} {2} {3} {4} {5} {6} {7} {8}' -f $After, $label, $kind, $num, $alive, $what, $pp, $ppAlive, $ppName) -Encoding UTF8",
+      "New-Item -ItemType Directory -Force -Path $w | Out-Null",
+      "New-Item -ItemType Directory -Force -Path $w | Out-Null",
+      "Set-Content -Path $sf -Value @($Output | ForEach-Object { [string]$_ }) -Encoding UTF8",
+      "Add-Content -Path $SessionsTsv -Value (@($Id, $Plugin, $script:SessionStart.ToString('o'), $secs, $Code) -join $Tab) -Encoding UTF8",
+      "New-Item -ItemType Directory -Force -Path $P7 | Out-Null",
+      "$bp = Start-Process -FilePath 'bash' -ArgumentList @($Sh, $Pl) -NoNewWindow -PassThru -Wait -RedirectStandardOutput $PidOut -RedirectStandardError $PidErr",
+      "$hp = Start-Process -FilePath 'perl' -ArgumentList @($Pl, 'hold', $LockFwd, '8', $ReadyFwd) -NoNewWindow -PassThru -RedirectStandardOutput $HoldOut -RedirectStandardError $HoldErr",
+      "New-Item -ItemType Directory -Force -Path $Sib | Out-Null",
+      "Set-Content -Path (Join-Path $Sib 'powershell') -Value (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'lib\\log-hook.sh')) -Encoding ASCII -NoNewline",
+      "New-Item -ItemType Directory -Force -Path $D18 | Out-Null",
+      "Set-Content -Path (Join-Path $D18 'powershell') -Value (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'lib\\log-hook.sh')) -Encoding ASCII -NoNewline",
+      "Set-Content -Path $Pw8 -Value ('temp=' + $TempRoot) -Encoding UTF8",
+      "Add-Content -Path $Pw8 -Value ('{0} {1} {2}' -f $i.LastWriteTime.ToString('o'), $i.Length, $i.FullName) -Encoding UTF8",
+      "Add-Content -Path $Pw8 -Value ('count {0} {1}' -f $counts[$k], $k) -Encoding UTF8",
+      "Add-Content -Path $Pw8 -Value ('entries=' + $new.Count + ' shown=' + $shown) -Encoding UTF8",
+      "New-Item -ItemType Directory -Force -Path $FbOut | Out-Null",
+      "Set-Content -Path $Summary -Value $lines -Encoding UTF8"
+    ],
+    "lib/log-hook.ps1": [
+      "New-Item -ItemType Directory -Force -Path $dir | Out-Null",
+      "Set-Content -Path $file -Value $head -Encoding UTF8",
+      "Add-Content -Path $file -Value ('tick=' + ($k / 2) + ' ' + (Get-Date).ToString('o')) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('timed_end=' + (Get-Date).ToString('o')) -Encoding UTF8",
+      "Set-Content -Path $file -Value $lines -Encoding UTF8",
+      "Add-Content -Path $file -Value ('child_pid=' + $child.Id) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('child_pid=error ' + $_.Exception.Message) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('tick=' + $k + ' ' + (Get-Date).ToString('o')) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('hold_end=' + (Get-Date).ToString('o')) -Encoding UTF8",
+      "Set-Content -Path $file -Value $lines -Encoding UTF8",
+      "Add-Content -Path $file -Value ('stdin_bytes=' + $got) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('parent{0}={1} gone' -f $k, $id) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('parent{0}={1} reused {2} created={3}' -f $k, $p.ProcessId, $p.Name, $made) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('parent{0}={1} {2} created={3} exe={4} {5}' -f $k, $p.ProcessId, $p.Name, $made, $exe, $cl) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('children=' + ($kids -join '; ')) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('own_conhost=' + [bool]($kids -match ' conhost\\.exe ')) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('stdout_redirected=' + [Console]::IsOutputRedirected + ' stderr_redirected=' + [Console]::IsErrorRedirected) -Encoding UTF8",
+      "Add-Content -Path $file -Value ('t_done=' + (Get-Date).ToString('o')) -Encoding UTF8"
+    ]
+  },
+  "ps_write_paths": {
+    "run-probes.ps1": [
+      "$RunStart = Get-Date",
+      "$HookDir = Join-Path $env:PROBE_OUT 'hooks'",
+      "$Facts = Join-Path $env:PROBE_OUT 'facts.txt'",
+      "$SessionsTsv = Join-Path $env:PROBE_OUT 'sessions.tsv'",
+      "$Pw8 = Join-Path $env:PROBE_OUT 'pw8.txt'",
+      "$Pw9 = Join-Path $env:PROBE_OUT 'pw9.txt'",
+      "$Summary = Join-Path $env:PROBE_OUT 'summary.txt'",
+      "$FallbackDir = Join-Path $env:TEMP 'winprobe-hooks'",
+      "function Get-Fallback([string]$Filter) {",
+      "function Test-Work([string]$Id) {",
+      "$wn = 'work-' + $Id",
+      "if ($Id -eq 'forms') { $wn = $wn + '-' + [char]0x00e9 + [char]0x4e2d }",
+      "$w = Join-Path $env:PROBE_OUT $wn",
+      "function Open-Session([string]$Id) {",
+      "$wn = 'work-' + $Id",
+      "if ($Id -eq 'forms') { $wn = $wn + '-' + [char]0x00e9 + [char]0x4e2d }",
+      "$w = Join-Path $env:PROBE_OUT $wn",
+      "function Close-Session([string]$Id, [string]$Plugin, $Output, $Code) {",
+      "$sf = Join-Path $env:PROBE_OUT ('session-' + $Id + '.txt')",
+      "$P7 = Join-Path $env:PROBE_OUT 'pw7'",
+      "$PidOut = Join-Path $P7 'pids.txt'",
+      "$PidErr = Join-Path $P7 'pids-err.txt'",
+      "$LockFile = Join-Path $P7 'lock.dat'",
+      "$HoldOut = Join-Path $P7 'hold-out.txt'",
+      "$HoldErr = Join-Path $P7 'hold-err.txt'",
+      "$Sib = Join-Path $env:PROBE_OUT 'work-exec\\sib'",
+      "$D18 = Join-Path $env:TEMP 'winprobe-d18'",
+      "$FbNew = @(Get-Fallback '*')",
+      "$FbOut = Join-Path $env:PROBE_OUT 'hooks-fallback'",
+      "foreach ($fb in $FbNew) {"
+    ],
+    "lib/log-hook.ps1": [
+      "$label = 'unlabelled'",
+      "$evt = 'none'",
+      "if ($args.Count -gt 0) { $label = [string]$args[0] }",
+      "if ($args.Count -gt 1) { $evt = [string]$args[1] }",
+      "$dir = Join-Path $env:PROBE_OUT 'hooks'",
+      "$dir = Join-Path $env:TEMP 'winprobe-hooks'",
+      "$name = ('{0}-{1}-{2}' -f $label, $evt, $PID) -replace '[^A-Za-z0-9_.-]', '_'",
+      "$file = Join-Path $dir ($name + '.txt')",
+      "$raw = Join-Path $dir ($name + '.stdin')"
+    ]
+  },
+  "ps_env_writes": {
+    "run-probes.ps1": [
+      "$env:PROBE_OUT = (Resolve-Path -LiteralPath $env:PROBE_OUT).ProviderPath",
+      "$env:PROBE_VARIANT = $Variant",
+      "$env:WINPROBE_SH = (Join-Path $PSScriptRoot 'lib\\log-hook.sh').Replace('\\', '/')"
+    ],
+    "lib/log-hook.ps1": []
+  },
+  "hooks_exec_programs": [
+    "C:/Windows/System32/WindowsPowerShell/v1.0/powershell",
+    "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+    "powershell",
+    "${CLAUDE_PROJECT_DIR}/sib/powershell",
+    "${CLAUDE_PROJECT_DIR}/sib/powershell.exe",
+    "sib/powershell",
+    "sib/powershell.exe",
+    "${CLAUDE_PLUGIN_ROOT}/../../../../../w/t/winprobe-d18/powershell"
+  ],
+  "hooks_exec": {
+    "exec-noext": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell",
+    "exec-exe": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+    "exec-bare": "powershell",
+    "exec-sib": "${CLAUDE_PROJECT_DIR}/sib/powershell",
+    "exec-sibexe": "${CLAUDE_PROJECT_DIR}/sib/powershell.exe",
+    "exec-sibrel": "sib/powershell",
+    "exec-sibrelexe": "sib/powershell.exe",
+    "exec-hold": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+    "exec-end": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+    "exec-d18": "${CLAUDE_PLUGIN_ROOT}/../../../../../w/t/winprobe-d18/powershell",
+    "tool-exe": "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+  },
+  "hooks_exec_quoting": "#quoting a b\"c \u00e9\u4e2d\\",
+  "hooks_forms": {
+    "sh": "sh",
+    "sh-hold": "sh",
+    "ps": "ps",
+    "ps-hold": "ps",
+    "psn": "psn",
+    "shps": "shps",
+    "sh-end": "sh"
+  },
+  "hooks_shell": "${CLAUDE_PLUGIN_ROOT}/../lib/log-hook.sh",
+  "hooks_shell_ps": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/../lib/log-hook.ps1\"",
+  "hooks_plan": {
+    "plugin-exec": [
+      {
+        "event": "SessionStart",
+        "labels": [
+          "exec-noext",
+          "exec-exe",
+          "exec-bare",
+          "exec-sib",
+          "exec-sibexe",
+          "exec-sibrel",
+          "exec-sibrelexe",
+          "exec-d18"
+        ]
+      },
+      {
+        "event": "UserPromptSubmit",
+        "labels": [
+          "exec-noext",
+          "exec-exe",
+          "exec-bare",
+          "exec-hold"
+        ]
+      },
+      {
+        "event": "Stop",
+        "labels": [
+          "exec-exe",
+          "exec-d18"
+        ]
+      },
+      {
+        "event": "SessionEnd",
+        "labels": [
+          "exec-exe",
+          "exec-end",
+          "exec-d18"
+        ]
+      }
+    ],
+    "plugin-forms": [
+      {
+        "event": "SessionStart",
+        "labels": [
+          "sh",
+          "ps",
+          "shps",
+          "psn"
+        ]
+      },
+      {
+        "event": "UserPromptSubmit",
+        "labels": [
+          "sh",
+          "ps",
+          "shps",
+          "psn",
+          "sh-hold",
+          "ps-hold"
+        ]
+      },
+      {
+        "event": "Stop",
+        "labels": [
+          "ps"
+        ]
+      },
+      {
+        "event": "SessionEnd",
+        "labels": [
+          "sh",
+          "sh-end"
+        ]
+      }
+    ],
+    "plugin-tool": [
+      {
+        "event": "SessionStart",
+        "labels": [
+          "tool-exe"
+        ]
+      },
+      {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "labels": [
+          "tool-exe"
+        ]
+      },
+      {
+        "event": "PostToolUse",
+        "matcher": "Bash",
+        "labels": [
+          "tool-exe"
+        ]
+      }
+    ]
+  },
+  "mod": [
+    "<SystemRoot>/System32/WindowsPowerShell/v1.0/powershell",
+    "<SystemRoot>/System32/WindowsPowerShell/v1.0/powershell.exe",
+    "powershell",
+    "<PROBE_OUT>/work-exec/sib/powershell",
+    "<PROBE_OUT>/work-exec/sib/powershell.exe",
+    "bash.exe",
+    "<CLAUDE_CODE_GIT_BASH_PATH, else C:/Program Files/Git/bin/bash.exe>",
+    "where.exe"
+  ],
+  "mod_forms": [
+    "mod-noext",
+    "mod-exe",
+    "mod-bare",
+    "mod-sib",
+    "mod-sibexe",
+    "mod-bash",
+    "mod-gitbash",
+    "mod-bashid",
+    "mod-where"
+  ],
+  "mod_lines": [
+    "const PS = '/System32/WindowsPowerShell/v1.0/powershell'",
+    "const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File']",
+    "const GIT_BASH = 'C:/Program Files/Git/bin/bash.exe'",
+    "const ODD = ' \\u00e9\\u4e2d'",
+    "const root = $.plugin.root",
+    "const sysRoot = await soft(() => $.env.get('SystemRoot'))",
+    "const probeOut = await soft(() => $.env.get('PROBE_OUT'))",
+    "const bashPath = await soft(() => $.env.get('CLAUDE_CODE_GIT_BASH_PATH'))",
+    "const out = probeOut.startsWith('<') ? '' : probeOut.replace(/\\\\/g, '/')",
+    "const sys = (sysRoot.startsWith('<') ? 'C:/Windows' : sysRoot).replace(/\\\\/g, '/')",
+    "const sib = out + '/work-exec/sib/powershell'",
+    "const gitBash = bashPath.startsWith('<') ? GIT_BASH : bashPath",
+    "const psLog = root + '/../lib/log-hook.ps1'",
+    "const shLog = root + '/../lib/log-hook.sh'",
+    "const forms: Array<[string, (label: string, words: string[]) => string[]]> = [",
+    "['mod-noext', (l, w) => [sys + PS, ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "['mod-exe', (l, w) => [sys + PS + '.exe', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "['mod-bare', (l, w) => ['powershell', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "['mod-sib', (l, w) => [sib, ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "['mod-sibexe', (l, w) => [sib + '.exe', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "['mod-bash', (l, w) => ['bash.exe', shLog, l, 'session.start', '0', ...w]],",
+    "['mod-gitbash', (l, w) => [gitBash, shLog, l, 'session.start', '0', ...w]],",
+    "['mod-bashid', (l, w) => ['bash.exe', '--version']],",
+    "['mod-where', (l, w) => ['where.exe', 'bash.exe']],",
+    "const x = await $.process.run(argv(label, facts), { stdin: label + ODD, timeoutMs: 30000 })",
+    "const x = await $.process.run(argv('mod-results', notes.concat(results)), { stdin: 'mod-results' + ODD, timeoutMs: 30000 })"
+  ],
+  "mod_api": [
+    "env.get",
+    "plugin.root",
+    "process.run",
+    "fs.write"
+  ],
+  "mod_events": [
+    "session.start"
+  ],
+  "mod_text": [
+    "// The probe mod (helper port probe kit; tests/windows/probes/PROBES.md, P-W5 and P-W6 for the mod).",
+    "// Test tooling: loaded only by run-probes.ps1's exec session through --plugin-dir, never shipped.",
+    "//",
+    "// At session.start it first writes hooks/mod-loaded-<ms>.txt under PROBE_OUT with `$.fs.write`",
+    "// (so \"the mod loaded\" and \"no form started\" are told apart), then asks `$.process.run` to start",
+    "// Windows PowerShell three ways (the path with no extension, the path with .exe, the bare name",
+    "// from PATH), the same two ways in H2's own layout (run-probes.ps1's work-exec/sib folder: an",
+    "// extensionless text file with powershell.exe beside it), and Git Bash's sh logger twice: as",
+    "// [bash.exe, log-hook.sh] (a PATH lookup) and by Git Bash's full path (W-MOD-1's fallback:",
+    "// CLAUDE_CODE_GIT_BASH_PATH, else Git for Windows' default folder), each running the probe kit's",
+    "// logger with the label mod-<form>; every logger records its own argv, environment and parent",
+    "// chain. Each call's stdin is its label and two non-ASCII letters (P-W3: what reaches a program's",
+    "// stdin). The plugin root, OS, HOME, USERPROFILE and SystemRoot as the mod reads them go along as",
+    "// arguments, with a mask-proof shape of each path (letters A or a, digits 9, other letters u: the",
+    "// kit's masker turns every spelling of the profile path into one token) and how HOME compares",
+    "// with USERPROFILE. At the end it writes hooks/mod-results-<ms>.txt with `$.fs.write` (those",
+    "// facts and how each call ended: its exit code, the start of its stdout and stderr, or the",
+    "// rejection's text), and asks each form that started to log the same as mod-results (the first",
+    "// that started is a logger form: the two last forms are no loggers). Which program a bare",
+    "// `bash.exe` names is logged by those two: `mod-bashid`, `bash.exe --version` (Git for Windows'",
+    "// bash says x86_64-pc-msys, a Linux bash under WSL's launcher says linux-gnu; a Windows run's",
+    "// no-git-bash `mod-bash` ended with exit 127 and no logger record), and `mod-where`, `where.exe",
+    "// bash.exe` (every bash.exe on PATH, in order), each by the start of its stdout in mod-results.",
+    "// It never blocks the session.",
+    "//",
+    "// `$.env.get` takes each name as a string literal (the engine refuses a name the module does not",
+    "// spell), so every read is its own literal call. structure_test.py holds this whole file, these",
+    "// comments included, line for line to allow.json (\"mod_text\"): any edit fails it until a reviewer",
+    "// updates that list. It also reads the `$.` members (only `$.env.get`, `$.plugin.root`,",
+    "// `$.process.run` and `$.fs.write`) and the program, argv and run-option lines (\"mod_lines\").",
+    "import type { Register } from 'claude-code'",
+    "",
+    "const PS = '/System32/WindowsPowerShell/v1.0/powershell'",
+    "const PS_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File']",
+    "const GIT_BASH = 'C:/Program Files/Git/bin/bash.exe'",
+    "const ODD = ' \\u00e9\\u4e2d'",
+    "",
+    "const soft = async (read: () => Promise<string | undefined>): Promise<string> => {",
+    "  try {",
+    "    return (await read()) ?? '<unset>'",
+    "  } catch (err) {",
+    "    return '<error ' + String(err).replace(/\\s+/g, ' ').slice(0, 80) + '>'",
+    "  }",
+    "}",
+    "",
+    "const clip = (tag: string, v: string | undefined): string =>",
+    "  v && v.trim() ? tag + v.replace(/\\s+/g, ' ').trim().slice(0, 200) : ''",
+    "",
+    "const shape = (v: string): string =>",
+    "  v.replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/[0-9]/g, '9').replace(/[^\\x00-\\x7f]/g, 'u')",
+    "",
+    "const same = (v: string, p: string): string => {",
+    "  if (v === p) return 'yes'",
+    "  if (v.toLowerCase() === p.toLowerCase()) return 'case-only'",
+    "  if (v.replace(/\\//g, '\\\\').toLowerCase() === p.replace(/\\//g, '\\\\').toLowerCase()) return 'slashes'",
+    "  return 'no'",
+    "}",
+    "",
+    "export const register: Register = (on) => {",
+    "  on('session.start', async ($, e, next) => {",
+    "    const r = await next(e)",
+    "    const stamp = String(Date.now())",
+    "    const root = $.plugin.root",
+    "    const os = await soft(() => $.env.get('OS'))",
+    "    const home = await soft(() => $.env.get('HOME'))",
+    "    const profile = await soft(() => $.env.get('USERPROFILE'))",
+    "    const sysRoot = await soft(() => $.env.get('SystemRoot'))",
+    "    const probeOut = await soft(() => $.env.get('PROBE_OUT'))",
+    "    const bashPath = await soft(() => $.env.get('CLAUDE_CODE_GIT_BASH_PATH'))",
+    "    const out = probeOut.startsWith('<') ? '' : probeOut.replace(/\\\\/g, '/')",
+    "    const sys = (sysRoot.startsWith('<') ? 'C:/Windows' : sysRoot).replace(/\\\\/g, '/')",
+    "    const sib = out + '/work-exec/sib/powershell'",
+    "    const gitBash = bashPath.startsWith('<') ? GIT_BASH : bashPath",
+    "    const psLog = root + '/../lib/log-hook.ps1'",
+    "    const shLog = root + '/../lib/log-hook.sh'",
+    "    const facts = ['root=' + root, 'OS=' + os, 'HOME=' + home, 'USERPROFILE=' + profile, 'SystemRoot=' + sysRoot,",
+    "      'gitbash=' + gitBash, 'shape_root=' + shape(root), 'shape_HOME=' + shape(home), 'shape_USERPROFILE=' + shape(profile),",
+    "      'same_HOME=' + same(home, profile)]",
+    "    const notes: string[] = []",
+    "    if (out) {",
+    "      try {",
+    "        await $.fs.write(out + '/hooks/mod-loaded-' + stamp + '.txt', facts.join('\\n') + '\\n')",
+    "      } catch (err) {",
+    "        notes.push('mod-loaded-write=rejected:' + String(err).replace(/\\s+/g, ' ').slice(0, 300))",
+    "      }",
+    "    }",
+    "    const forms: Array<[string, (label: string, words: string[]) => string[]]> = [",
+    "      ['mod-noext', (l, w) => [sys + PS, ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-exe', (l, w) => [sys + PS + '.exe', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-bare', (l, w) => ['powershell', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-sib', (l, w) => [sib, ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-sibexe', (l, w) => [sib + '.exe', ...PS_ARGS, psLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-bash', (l, w) => ['bash.exe', shLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-gitbash', (l, w) => [gitBash, shLog, l, 'session.start', '0', ...w]],",
+    "      ['mod-bashid', (l, w) => ['bash.exe', '--version']],",
+    "      ['mod-where', (l, w) => ['where.exe', 'bash.exe']],",
+    "    ]",
+    "    const results: string[] = []",
+    "    const started: Array<(label: string, words: string[]) => string[]> = []",
+    "    for (const [label, argv] of forms) {",
+    "      try {",
+    "        const x = await $.process.run(argv(label, facts), { stdin: label + ODD, timeoutMs: 30000 })",
+    "        results.push(label + '=exit:' + x.exitCode + clip(' out:', x.stdout) + clip(' err:', x.stderr))",
+    "        if (x.exitCode === 0) started.push(argv)",
+    "      } catch (err) {",
+    "        results.push(label + '=rejected:' + String(err).replace(/\\s+/g, ' ').slice(0, 300))",
+    "      }",
+    "    }",
+    "    if (out) {",
+    "      try {",
+    "        await $.fs.write(out + '/hooks/mod-results-' + stamp + '.txt', facts.concat(notes, results).join('\\n') + '\\n')",
+    "      } catch (err) {",
+    "        results.push('mod-results-write=rejected:' + String(err).replace(/\\s+/g, ' ').slice(0, 300))",
+    "      }",
+    "    }",
+    "    for (const argv of started) {",
+    "      try {",
+    "        const x = await $.process.run(argv('mod-results', notes.concat(results)), { stdin: 'mod-results' + ODD, timeoutMs: 30000 })",
+    "        if (x.exitCode === 0) break",
+    "      } catch {",
+    "        // the next form that started may write them",
+    "      }",
+    "    }",
+    "    return r",
+    "  }).catch(($, e, next) => next(e))",
+    "}",
+    ""
+  ],
+  "plugin_files": {
+    "plugin-exec": [
+      ".claude-plugin/plugin.json",
+      "hooks/hooks.json",
+      "hooks/register.ts"
+    ],
+    "plugin-forms": [
+      ".claude-plugin/plugin.json",
+      "hooks/hooks.json"
+    ],
+    "plugin-tool": [
+      ".claude-plugin/plugin.json",
+      "hooks/hooks.json"
+    ]
+  },
+  "plugin_json_keys": [
+    "name",
+    "version",
+    "description",
+    "license"
+  ],
+  "net_calls": {
+    "run-probes.ps1": [
+      "Note 'os_version' ([Environment]::OSVersion.VersionString)",
+      "$fs = [IO.File]::Open($LockFile, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')",
+      "$fs = [IO.File]::Open($LockFile, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')",
+      "$f1 = [IO.File]::Open($LockFile, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')",
+      "$f2 = [IO.File]::Open($LockFile, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')",
+      "[IO.File]::WriteAllBytes((Join-Path $Sib 'powershell.exe'), [IO.File]::ReadAllBytes($PsExe))",
+      "[IO.File]::WriteAllBytes((Join-Path $D18 'powershell.exe'), [IO.File]::ReadAllBytes($PsExe))",
+      "[IO.File]::WriteAllBytes((Join-Path $env:PROBE_OUT 'transcript-bash-tool.jsonl'), [IO.File]::ReadAllBytes($Tp))",
+      "[IO.File]::WriteAllBytes((Join-Path $FbOut $fb.Name), [IO.File]::ReadAllBytes($fb.FullName))"
+    ],
+    "lib/log-hook.ps1": [
+      "[void]$lines.Add('cwd_process=' + [Environment]::CurrentDirectory)",
+      "if ([Console]::IsInputRedirected) {",
+      "$in = [Console]::OpenStandardInput()",
+      "[void][Array]::Copy($buf, $bytes, $n)",
+      "[void][IO.File]::WriteAllBytes($raw, $bytes)",
+      "Add-Content -Path $file -Value ('stdout_redirected=' + [Console]::IsOutputRedirected + ' stderr_redirected=' + [Console]::IsErrorRedirected) -Encoding UTF8"
+    ]
+  },
+  "ps_types": {
+    "cast": [
+      "bool",
+      "char",
+      "datetime",
+      "int",
+      "long",
+      "string",
+      "void"
+    ],
+    "static": [
+      "Array",
+      "Console",
+      "Environment",
+      "IO.File"
+    ],
+    "new": [
+      "byte[]",
+      "System.Collections.Generic.List[string]"
+    ]
+  }
+}

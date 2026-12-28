@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-06-marked-past-cut",
+ "known_red": {"windows": {"why": "a known limit", "fails": ["^step 1: stdout lacks /\\^the wanted line\\$/: \"line 1 of the output\\\\n.*\\\\nthe known symptom\\\\n\"$"]}},
+ "steps": [
+  {"setup": [{"write": "$TMP/long.txt", "lines": 80}, {"write": "$TMP/tail.txt", "text": "the known symptom\n"}],
+   "exec": ["/bin/cat", "$TMP/long.txt", "$TMP/tail.txt"], "expect": {"stdout_has": ["^the wanted line$"]}}
+ ]
+}

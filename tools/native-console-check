@@ -1,0 +1,339 @@
+#!/usr/bin/python3
+"""tools/native-console-check: W-PROC-4's console half (tests/contract/platform.json) against a
+built native helper (helper port R0b). On Windows it is the R0b console step
+(tests/windows/WINDOWS-PC-RUNBOOK.md, R0b row); on macOS tools/check's X-native runs it over the
+dev build, and on Linux tools/native-linux runs it over the musl build in its container, so the
+lines and this tool are checked on every native step.
+
+Usage: tools/native-console-check --helper EXE [--only RE]
+  --helper  the native helper binary (store, store-windows-<arch>.exe)
+  --only    run only the lines whose id matches RE (re.search)
+
+Every line runs EXE with STORE_TEST_MODE=1 and the test seam STORE_TEST_NATIVE_DO
+(native/src/seams.rs) and must end within 3 s:
+- seam-<catch>-<event>: `EXE status` with `<catch>signal=<event>,sleep=5`, <event> CTRL_C,
+  CTRL_BREAK and CTRL_CLOSE: 143, 143, 143 with <catch> `catch=TERM:143/INT:143/HUP:143,`
+  (util::run's wait, `run`); 130, 143, 143 with `catch=TERM:143/INT:130,` (`wait`'s); 130,
+  143, 143 with no catch (`none`). On Windows the seam checks that the system holds the console
+  handler (a failed check panics: 70), then runs the handler on a new thread as the system does;
+  on unix it sends the signal the event stands for, and a death by signal N counts as 128 + N.
+- hook-<catch>-<event>: `EXE hook Stop` (stdin `{}`) with `stderr=planted,` and the same seams:
+  0 and empty stderr (the planted line goes through the process's stderr, so it must land on
+  the null device: unix's dup2, Windows' SetStdHandle).
+- seam-shutdown (143: TERM) and seam-logoff (70: logoff goes on to the next handler, so the
+  seam has no signal for it and panics).
+- os-<case>: the OS's own delivery. EXE starts in a process group of its own (Windows:
+  CREATE_NEW_PROCESS_GROUP; unix: a new session) with `<catch>print=ready,sleep=5`; once
+  `ready` is on its stdout it gets a Ctrl-Break (Windows: os.kill(pid, CTRL_BREAK_EVENT), which
+  is GenerateConsoleCtrlEvent to its group) or TERM (unix, to its pid). 143 with no catch and
+  with util::run's; 0 with empty stderr as `hook Stop` with `print=ready,stderr=planted,sleep=5`.
+  This shows the handler is registered with the system and hook mode's stderr at the null
+  device, which the seam lines alone cannot.
+- os-run-child: util::run waiting on a slow child through proc::run
+  (`print=ready,child=30;pid=P;eventmark=M`). The event goes out only once the child has
+  written its id to P (so the helper is waiting on it, not still starting it), and the line
+  also fails when the child still runs 2 s after the helper's exit (it is then ended here), and
+  when the child is not in a group of its own: on unix its process group differs from the
+  helper's (read before the event); on Windows its own handler never ran (M, which the child's
+  exit path writes first thing, is absent: the helper's Job Object ends it with no handler, so M
+  appears only when the Ctrl-Break reached the child; the child's handler racing the helper's
+  clean-up can still hide a missing CREATE_NEW_PROCESS_GROUP in one run).
+Not here: a Ctrl-C or Ctrl-Break typed at the console and the console window closing, which
+reach every process on the console (a slow child too, so proc::run's wait for the helper's own
+handler, plat::await_console_event, is only exercised there); those are RW's (runbook).
+Prints `PASS|FAIL <id> ...` per line, then `NATIVE-CONSOLE: PASS|FAIL (<n> pass, <n> fail)`;
+exit 1 when a line fails, 2 on a usage error.
+"""
+import atexit, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+
+sys.dont_write_bytecode = True
+WINDOWS = os.name == "nt"
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import isolate  # noqa: E402
+_ISO = []
+
+
+def iso_env():
+    """The environment every helper (or stand-in) this tool starts gets (tools/lib/isolate.py, the
+    home rule): a fake home in a temp folder of its own (removed at exit), no CLAUDE_* or
+    ANTHROPIC_* name, a stub claude first on PATH, and STORE_TEST_MODE=1; read from os.environ at
+    each call (the temp folder is made once)."""
+    if not _ISO:
+        base = tempfile.mkdtemp(prefix="native-console-check-iso-")
+        atexit.register(shutil.rmtree, base, True)
+        _ISO.append(base)
+    return isolate.env(_ISO[0], STORE_TEST_MODE="1")
+
+
+LIMIT = 3.0
+# how long util::run's child may outlive the helper (its TERM, or the job's end, takes a moment)
+CHILD_GONE = 2.0
+EVENTS = ["CTRL_C", "CTRL_BREAK", "CTRL_CLOSE"]
+# (name, seam prefix, codes for EVENTS)
+CATCHES = [
+    ("run", "catch=TERM:143/INT:143/HUP:143,", [143, 143, 143]),
+    ("wait", "catch=TERM:143/INT:130,", [130, 143, 143]),
+    ("none", "", [130, 143, 143]),
+]
+PLANT = "stderr=planted,"
+CHILD_SEAM = "print=ready,child=30;pid={pid};eventmark={mark}"
+
+
+def die(msg):
+    sys.stderr.write("native-console-check: {}\n".format(msg))
+    sys.exit(2)
+
+
+def lines():
+    """(id, argv tail, seam, stdin, want code, want empty stderr, kind): kind "" for a seam
+    line, "os" for the OS's own delivery, "os-child" for it while util::run waits on a child"""
+    out = []
+    for name, catch, codes in CATCHES:
+        for ev, code in zip(EVENTS, codes):
+            seam = "{}signal={},sleep=5".format(catch, ev)
+            out.append(("seam-{}-{}".format(name, ev), ["status"], seam, b"", code, False, ""))
+            out.append(("hook-{}-{}".format(name, ev), ["hook", "Stop"], PLANT + seam, b"{}\n", 0, True, ""))
+    out.append(("seam-shutdown", ["status"], "signal=CTRL_SHUTDOWN,sleep=5", b"", 143, False, ""))
+    out.append(("seam-logoff", ["status"], "signal=CTRL_LOGOFF,sleep=5", b"", 70, False, ""))
+    for name, catch, _ in CATCHES:
+        if name != "wait":
+            out.append(("os-{}".format(name), ["status"], catch + "print=ready,sleep=5", b"", 143, False, "os"))
+    out.append(("os-run-child", ["status"], CHILD_SEAM, b"", 143, False, "os-child"))
+    out.append(("os-hook", ["hook", "Stop"], "print=ready," + PLANT + "sleep=5", b"{}\n", 0, True, "os"))
+    return out
+
+
+def code_of(rc):
+    """A death by signal N (unix: Popen's -N) as a shell reads it: 128 + N."""
+    return 128 - rc if rc < 0 else rc
+
+
+def defaults():
+    """unix, in the child before exec: TERM, INT and HUP at their defaults (the helper keeps a
+    signal ignored at start, as Perl does, so a runner that ignores INT would fail the lines)."""
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, signal.SIG_DFL)
+
+
+def start(exe, tail, seam, own_group):
+    env = dict(iso_env(), STORE_TEST_NATIVE_DO=seam)
+    kw = {}
+    if WINDOWS:
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP if own_group else 0
+    else:
+        kw["preexec_fn"] = defaults
+        kw["start_new_session"] = own_group
+    return subprocess.Popen([exe] + tail, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, **kw)
+
+
+def read_pid(path, limit):
+    """The id the child wrote to `path` (the seam's `pid=`), waiting up to `limit` s; None. Only
+    an id above 1 counts: 0 or a negative id would name a process group to os.kill."""
+    t0 = time.monotonic()
+    while True:
+        try:
+            with open(path) as f:
+                n = int(f.read().strip())
+            if n > 1:
+                return n
+        except (OSError, ValueError):
+            pass
+        if time.monotonic() - t0 >= limit:
+            return None
+        time.sleep(0.02)
+
+
+def zombie(pid):
+    try:
+        with open("/proc/{}/stat".format(pid)) as f:
+            return ") Z " in f.read()
+    except OSError:
+        pass
+    r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return r.stdout.strip().startswith("Z")
+
+
+def still_runs(pid, wait):
+    """True when process `pid` still runs after up to `wait` s (unix: a zombie does not count;
+    Windows: OpenProcess, then WaitForSingleObject on it)."""
+    if pid <= 1:
+        raise ValueError("still_runs: pid {}".format(pid))
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        h = k.OpenProcess(0x00100000 | 0x1000, False, pid)   # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            return k.WaitForSingleObject(h, int(wait * 1000)) != 0   # WAIT_OBJECT_0: it ended
+        finally:
+            k.CloseHandle(h)
+    t0 = time.monotonic()
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return False      # the id now names another user's process
+        if zombie(pid):
+            return False
+        if time.monotonic() - t0 >= wait:
+            return True
+        time.sleep(0.05)
+
+
+def end(pid):
+    """Ends a leftover child (Windows: os.kill is TerminateProcess)."""
+    if pid <= 1:
+        return
+    try:
+        os.kill(pid, signal.SIGTERM if WINDOWS else signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def one(exe, tail, seam, stdin, kind):
+    """(exit code or None when it ran past the limit, stdout, stderr, seconds, notes)"""
+    tmp = tempfile.mkdtemp(prefix="native-console-") if kind == "os-child" else None
+    try:
+        return one_in(exe, tail, seam, stdin, kind, tmp)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def one_in(exe, tail, seam, stdin, kind, tmp):
+    pidf = markf = None
+    if kind == "os-child":
+        pidf, markf = os.path.join(tmp, "child.pid"), os.path.join(tmp, "child.mark")
+        seam = seam.format(pid=pidf, mark=markf)
+    t0 = time.monotonic()
+    p = start(exe, tail, seam, bool(kind))
+    got = {"out": b"", "err": b""}
+    ready = threading.Event()
+
+    def read_out():
+        first = p.stdout.readline()
+        got["out"] = first
+        ready.set()
+        got["out"] += p.stdout.read()
+
+    def read_err():
+        got["err"] = p.stderr.read()
+
+    ts = [threading.Thread(target=read_out, daemon=True), threading.Thread(target=read_err, daemon=True)]
+    for t in ts:
+        t.start()
+    try:
+        p.stdin.write(stdin)
+        p.stdin.close()
+    except OSError:
+        pass
+    notes = []
+    child = None
+    if kind:
+        if not ready.wait(LIMIT) or got["out"].strip() != b"ready":
+            notes.append("no `ready` line before the event")
+        else:
+            if kind == "os-child":
+                child = read_pid(pidf, LIMIT)
+                if child is None:
+                    notes.append("util::run's child wrote no id within {:.0f} s".format(LIMIT))
+                elif not WINDOWS:
+                    try:
+                        if os.getpgid(child) == os.getpgid(p.pid):
+                            notes.append("util::run's child is in the helper's process group")
+                    except OSError as e:
+                        notes.append("util::run's child's process group cannot be read ({})".format(e))
+            try:
+                os.kill(p.pid, signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
+            except OSError as e:
+                notes.append("the event could not be sent ({})".format(e))
+        t0 = time.monotonic()
+    try:
+        rc = p.wait(timeout=LIMIT + 2)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        rc = None
+    took = time.monotonic() - t0
+    # before the readers: a child left running holds the helper's stdout and stderr open
+    if child is not None:
+        if still_runs(child, CHILD_GONE):
+            notes.append("util::run's child (pid {}) still ran {:.0f} s after the helper's exit (ended now)".format(
+                child, CHILD_GONE))
+            end(child)
+        if WINDOWS and os.path.exists(markf):
+            notes.append("the Ctrl-Break reached util::run's child (its handler ran): "
+                         "it is not in a console process group of its own")
+    for t in ts:
+        t.join(5)
+    if not any(t.is_alive() for t in ts):
+        for f in (p.stdout, p.stderr):
+            f.close()
+    return rc, got["out"], got["err"], took, notes
+
+
+def main(argv):
+    exe, only = None, None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
+            sys.stdout.write(__doc__)
+            return 0
+        if a in ("--helper", "--only") and i + 1 < len(argv):
+            if a == "--helper":
+                exe = argv[i + 1]
+            else:
+                try:
+                    only = re.compile(argv[i + 1])
+                except re.error as e:
+                    die("--only {}: {}".format(argv[i + 1], e))
+            i += 2
+            continue
+        die("usage: tools/native-console-check --helper EXE [--only RE]")
+    if not exe:
+        die("usage: tools/native-console-check --helper EXE [--only RE]")
+    if not (os.path.isfile(exe) and os.access(exe, os.X_OK)):
+        die("--helper {}: not an executable file".format(exe))
+    exe = os.path.abspath(exe)
+    n_pass = n_fail = 0
+    for lid, tail, seam, stdin, want, quiet, kind in lines():
+        if only and not only.search(lid):
+            continue
+        rc, out, err, took, notes = one(exe, tail, seam, stdin, kind)
+        why = list(notes)
+        if rc is None:
+            why.append("still running after {:.0f} s (killed)".format(LIMIT + 2))
+        else:
+            if code_of(rc) != want:
+                why.append("exit {} (raw {}), want {}".format(code_of(rc), rc, want))
+            if took >= LIMIT:
+                why.append("took {:.1f} s, want under {:.0f} s".format(took, LIMIT))
+        if quiet and err:
+            why.append("stderr not empty: {!r}".format(err[:200]))
+        what = "{} {} with STORE_TEST_NATIVE_DO={}{}".format(
+            os.path.basename(exe), " ".join(tail), seam, ", then Ctrl-Break/TERM" if kind else "")
+        if why:
+            n_fail += 1
+            print("FAIL {} ({}): {}".format(lid, what, "; ".join(why)), flush=True)
+        else:
+            n_pass += 1
+            print("PASS {} ({}: {} in {:.2f} s)".format(lid, what, want, took), flush=True)
+    if n_pass + n_fail == 0:
+        die("--only matched no line")
+    print("NATIVE-CONSOLE: {} ({} pass, {} fail)".format("FAIL" if n_fail else "PASS", n_pass, n_fail))
+    return 1 if n_fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,87 @@
+{
+ "id": "drawn-values",
+ "note": "drawn values are drawn, not counted. Fallback `hook PreCompact` calls (no shaping instructions) each draw a nonce (nonce.pm) and write dispatch/<nonce>.json: session $SID runs 2 instances x 4 calls at once and a second session runs 8 calls beside them, and the 16 dispatch records have 16 distinct 8-hex names across both sessions, with one dispatch row per call and distinct nonces in each session's rows. Then 2 x 4 `heal-check` calls with no session record (skills::ctx::resolve_sid draws anon-<16 hex>) each log their heal row to a session file of their own: 8 distinct anon-<16 hex>.classic.jsonl files. A per-session counter repeats its names in the second session, and a value two instances read from the same state at once repeats too; both fail. Not reached: the redraw when dispatch/<nonce>.json already exists (PORT-DEBT.md, row `Scenario: drawn values ...`) (2 rounds)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "rounds": 2,
+ "callers": [
+  {
+   "name": "precompact",
+   "count": 2,
+   "repeat": 4,
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP\",\"hook_event_name\":\"PreCompact\",\"trigger\":\"manual\",\"custom_instructions\":\"\"}"
+  },
+  {
+   "name": "precompact-b",
+   "repeat": 8,
+   "argv": [
+    "hook",
+    "PreCompact"
+   ],
+   "stdin_text": "{\"session_id\":\"22222222-2222-4333-8444-555555555555\",\"transcript_path\":\"$TMP/proj/22222222-2222-4333-8444-555555555555.jsonl\",\"cwd\":\"$TMP\",\"hook_event_name\":\"PreCompact\",\"trigger\":\"manual\",\"custom_instructions\":\"\"}"
+  },
+  {
+   "name": "heal",
+   "count": 2,
+   "repeat": 4,
+   "after": "precompact-b",
+   "argv": [
+    "heal-check",
+    "--origin",
+    "$SID",
+    "--item",
+    "job-1"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "precompact": {
+    "exit": 0
+   },
+   "precompact-b": {
+    "exit": 0
+   },
+   "heal": {
+    "exit": 3,
+    "stdout_re": "^REFUSED: relation$"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/*/dispatch/*.json",
+    "count": 16,
+    "mode": "0600",
+    "distinct": "\\A([0-9a-f]{8})\\.json\\Z"
+   },
+   {
+    "path": "$WATCH/anon-*.classic.jsonl",
+    "count": 8,
+    "mode": "0600",
+    "json_lines": true,
+    "distinct": "\\Aanon-([0-9a-f]{16})\\.classic\\.jsonl\\Z"
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.classic.jsonl",
+    "ev": "dispatch",
+    "count": 8,
+    "distinct": [
+     "nonce"
+    ]
+   },
+   {
+    "file": "$WATCH/22222222-2222-4333-8444-555555555555.classic.jsonl",
+    "ev": "dispatch",
+    "count": 8,
+    "distinct": [
+     "nonce"
+    ]
+   }
+  ]
+ }
+}

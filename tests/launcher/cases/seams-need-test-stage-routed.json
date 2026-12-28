@@ -1,0 +1,126 @@
+{
+ "id": "seams-need-test-stage-routed",
+ "spec": [
+  "SEAM-1",
+  "TGT-2",
+  "SEL-3",
+  "HOOK-1",
+  "CMD-5"
+ ],
+ "tags": [
+  "sh",
+  "native-target"
+ ],
+ "note": "0.1.17's test-stage marker on the routed native route: in a plugin tree without .store-test-stage (plugin test_stage false), a copy of the sh shim whose table routes the call (routing) runs the native helper for this machine's real platform, never the FreeBSD STORE_TEST_UNAME seam (platform: Perl) and never STORE_NATIVE_SUBS's empty table (Perl); the helper gets no STORE_TEST_MODE (the shim unsets it outside test mode: a dev build of the native helper stands in for the marker, native/src/seams.rs), and no record note is written. Step 1 a command, step 2 a hook (exit 0, empty stderr), step 3 the status-line meter (`cache+--bar`: the helper's stdout, its stderr and exit 70 dropped, exit 0). Step 4 the command again with the marker a hard link to a regular file another user owns (unix; test_stage foreign): no test stage either. This machine must be a native target (tag native-target), as for targets-seam-needs-test-mode",
+ "env": {
+  "STORE_TEST_MODE": "1",
+  "STORE_TEST_UNAME": "FreeBSD 14.1-RELEASE amd64",
+  "STORE_NATIVE_SUBS": ""
+ },
+ "steps": [
+  {
+   "argv": [
+    "ident",
+    "--sid",
+    "x"
+   ],
+   "routing": "ident",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STUB_DO": "env:STORE_TEST_MODE"
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident --sid x root=$PLUGIN fallback=\nenv STORE_TEST_MODE unset\n",
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "routing": "hook",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STUB_DO": "env:STORE_TEST_MODE stderr exit:2"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\nenv STORE_TEST_MODE unset\n",
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "cache",
+    "--bar"
+   ],
+   "routing": "cache+--bar",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STUB_DO": "env:STORE_TEST_MODE stderr exit:70"
+   },
+   "plugin": {
+    "test_stage": false
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub cache --bar root=$PLUGIN fallback=\nenv STORE_TEST_MODE unset\n",
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "ident",
+    "--sid",
+    "x"
+   ],
+   "routing": "ident",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STUB_DO": "env:STORE_TEST_MODE"
+   },
+   "plugin": {
+    "test_stage": "foreign"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub ident --sid x root=$PLUGIN fallback=\nenv STORE_TEST_MODE unset\n",
+    "note": null
+   },
+   "tags": [
+    "unix"
+   ]
+  }
+ ]
+}

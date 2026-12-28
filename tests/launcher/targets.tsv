@@ -1,0 +1,43 @@
+# Platform detection table for the launcher's store_target (the launcher's target table).
+# Columns (tab-separated; `-` = unset): `uname -srm` output, PROCESSOR_ARCHITEW6432,
+# PROCESSOR_ARCHITECTURE, the expected target or fallback reason, where the string comes from.
+# Sources: "seen" = taken from a machine (this Mac, a Docker container); "typical" = the form that
+# OS reports, written from its documentation or common reports, not re-checked on a machine [U];
+# "edge" = constructed to test a branch.
+# tests/launcher/shim-suite.sh checks every row twice: forced (STORE_HELPER=native: the target, or
+# `REFUSED: helper-native <reason>`) and routed (the target, except windows-* gives
+# windows-not-routed while the generated flag is off; a reason goes to Perl as
+# STORE_NATIVE_FALLBACK).
+uname	w6432	arch	expect	source
+Darwin 27.0.0 arm64	-	-	darwin-arm64	seen: this Mac (Apple Silicon)
+Darwin 24.6.0 arm64	-	-	darwin-arm64	typical: macOS 15 on Apple Silicon
+Darwin 23.6.0 x86_64	-	-	darwin-amd64	typical: macOS 14 on Intel
+Darwin 22.6.0 x86_64	-	-	darwin-amd64	typical: macOS 13 on Intel (Claude Code's floor)
+Darwin 24.1.0 x86_64	-	-	darwin-amd64	typical: a shell under Rosetta on Apple Silicon reports x86_64
+Darwin 22.1.0 arm64	-	-	darwin-arm64	typical: macOS 13.0 on Apple Silicon
+Darwin 21.6.0 arm64	-	-	darwin-old	typical: macOS 12 (below Claude Code's floor)
+Darwin 20.6.0 x86_64	-	-	darwin-old	typical: macOS 11 on Intel
+Darwin x.y arm64	-	-	platform	edge: a release that is not a number
+Linux 7.0.14-linuxkit aarch64	-	-	linux-arm64	seen: Docker Desktop on this Mac (alpine, node:20)
+Linux 6.8.0-45-generic x86_64	-	-	linux-amd64	typical: Ubuntu 24.04 on x86_64
+Linux 6.6.31-0-lts x86_64	-	-	linux-amd64	typical: Alpine (musl) on x86_64
+Linux 5.15.153.1-microsoft-standard-WSL2 x86_64	-	-	linux-amd64	typical: WSL2
+Linux 4.4.0-19041-Microsoft x86_64	-	-	linux-amd64	typical: WSL1
+Linux 6.1.0-25-arm64 aarch64	-	-	linux-arm64	typical: Debian 12 on arm64
+Linux 6.1.21-v7+ armv7l	-	-	platform	typical: 32-bit Raspberry Pi OS
+Linux 4.19.0-6-686 i686	-	-	platform	typical: 32-bit x86 Debian
+Linux 6.8.0-1012-riscv64 riscv64	-	-	platform	typical: riscv64
+MINGW64_NT-10.0-19045 3.4.10-87d57229.x86_64 x86_64	-	AMD64	windows-amd64	typical: Git Bash on Windows 10 22H2, x64
+MINGW64_NT-10.0-22631 3.5.4-0bc1222b.x86_64 x86_64	-	AMD64	windows-amd64	typical: Git Bash on Windows 11 23H2, x64
+MINGW64_NT-10.0-20348 3.4.10-87d57229.x86_64 x86_64	-	AMD64	windows-amd64	typical: Git Bash on Windows Server 2022
+MINGW64_NT-10.0-17763 3.3.6-341.x86_64 x86_64	-	AMD64	windows-amd64	typical: Git Bash on Windows Server 2019 (Claude Code's floor)
+MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64	-	ARM64	windows-arm64	typical: x64 Git Bash on Windows 11 ARM64 if it sees ARM64 [U, route]
+MINGW64_NT-10.0-26100 3.5.4-0bc1222b.x86_64 x86_64	-	AMD64	windows-amd64	typical: x64 Git Bash on Windows 11 ARM64 if emulation reports AMD64 [U, route]
+MINGW32_NT-10.0-19045 3.4.10-87d57229.i686 i686	AMD64	x86	windows-amd64	typical: 32-bit Git Bash on 64-bit Windows (WOW64)
+MINGW32_NT-6.1-7601 3.1.7-340.i686 i686	-	x86	platform	typical: 32-bit Windows 7
+MSYS_NT-10.0-22631 3.5.4-0bc1222b.x86_64 x86_64	-	AMD64	windows-amd64	typical: MSYS2 shell on Windows 11
+CYGWIN_NT-10.0-22631 3.5.4-1.x86_64 x86_64	-	AMD64	windows-amd64	typical: Cygwin on Windows 11
+MINGW64_NT-10.0-22631 3.5.4-0bc1222b.x86_64 x86_64	-	-	platform	edge: no PROCESSOR_ARCHITECTURE in the environment
+FreeBSD 14.1-RELEASE amd64	-	-	platform	typical: FreeBSD
+SunOS 5.11 i86pc	-	-	platform	typical: illumos
+-	-	-	platform	edge: no uname output at all

@@ -1,0 +1,65 @@
+{
+ "id": "w-fs-2-replace-while-open",
+ "note": "a reader that opens as the rule says (read, write and delete sharing) holds $WATCH/$SID/last-stop open while hook Stop replaces it by temp + rename: the hook exits 0 with empty stdout and stderr, and the file holds the new time. On unix a rename over an open file always works (--all-os runs it there to check the scenario itself)",
+ "covers": [
+  "W-FS-2"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "runs_on": [
+  "windows"
+ ],
+ "round": "R3, when slice C ports hook, its caller; the W-FS-2 rule itself is R0b's, and with a Perl helper the scenario runs whenever --round is not given",
+ "rule": "W-FS-2: replace with MoveFileEx(REPLACE_EXISTING) or the POSIX-semantics rename, retry a sharing violation for up to 500 ms",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$WATCH/$SID/last-stop",
+   "text": "2026-10-20T10:00:00.000+03:00\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "reader",
+   "open": "$WATCH/$SID/last-stop",
+   "share": "rwd"
+  },
+  {
+   "name": "stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "start_ms": 50,
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/none.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":false}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "stop": {
+    "stdout_re": "\\A\\Z"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID/last-stop",
+    "count": 1,
+    "contains": [
+     "2026-10-21T14:05:12.000+03:00"
+    ],
+    "lines": 1
+   }
+  ]
+ },
+ "known_red": {
+  "windows": {
+   "why": "Perl is judged against the native W-FS-2 rule (a replace over a reader that opened with read, write and delete sharing lands). Under Git Bash's MSYS Perl it does not: last-stop keeps its old time (measured on Windows). Whether MSYS Perl's rename was refused (no POSIX-semantics replace) or the hook wrote nothing is open [I] (a --keep rerun that reads $WATCH/$SID settles it). A native helper must pass it (round R3)",
+   "fails": [
+    "^files \\$WATCH/[0-9a-f-]+/last-stop: does not contain '2026-10-21T14:05:12\\.000\\+03:00'$"
+   ]
+  }
+ }
+}

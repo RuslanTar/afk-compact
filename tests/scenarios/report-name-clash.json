@@ -1,0 +1,35 @@
+{
+ "id": "report-name-clash",
+ "note": "RF-10 (0.1.x): 12 `watch report` runs at once with no --out each take their own <watch>/reports/<date>_watch-report[-n].md by an exclusive create, so none reads a clash as `REFUSED: output folder not writable` (exit 73) (3 rounds)",
+ "golden": [
+  "RF-10 (watch report picks its file name by exclusive create) step 3"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "rounds": 3,
+ "env": {
+  "STORE_TEST_NO_GIT": "1"
+ },
+ "callers": [
+  {
+   "name": "r",
+   "count": 12,
+   "argv": [
+    "watch",
+    "report"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_count": {
+   "\\AWATCH-REPORT \\S+/reports/2026-10-21_watch-report(-([2-9]|1[0-2]))?\\.md\\n\\Z": 12
+  },
+  "files": [
+   {
+    "path": "$WATCH/reports/2026-10-21_watch-report*.md",
+    "count": 12
+   }
+  ]
+ }
+}

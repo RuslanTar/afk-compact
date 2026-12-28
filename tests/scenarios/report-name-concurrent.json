@@ -1,0 +1,45 @@
+{
+ "id": "report-name-concurrent",
+ "note": "Slice E's report name (the release's RF-10): two `watch report` calls started together, both with the default name, must both write a report: two files in $WATCH/reports with distinct names, each call printing its own `WATCH-REPORT <path>` and exit 0. Before 0.1.11 Perl picked the free name by check-then-act and the later call's rename check refused a taken name as `REFUSED: output folder not writable` (exit 73) within a few dozen rounds of 100; since the 0.1.11 merge Perl takes the name by an exclusive create (RF-10), so the scenario binds both helpers. The native report must pick its name atomically too (an exclusive create of the final name, or a link or no-replace rename that fails on a taken name and then tries the next) and never report a taken name as an unwritable folder. report-name-clash holds the many-caller case (12 at once, the -n suffixes); this one repeats the two-caller race 100 times",
+ "round": "R4, when slice E ports watch report",
+ "rounds": 100,
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "callers": [
+  {
+   "name": "a",
+   "argv": [
+    "watch",
+    "report"
+   ]
+  },
+  {
+   "name": "b",
+   "argv": [
+    "watch",
+    "report"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stderr_empty": true,
+  "callers": {
+   "a": {
+    "stdout_re": "^WATCH-REPORT .*/reports/2026-10-21_watch-report(-[0-9]+)?\\.md$",
+    "stdout_lacks_re": "^REFUSED"
+   },
+   "b": {
+    "stdout_re": "^WATCH-REPORT .*/reports/2026-10-21_watch-report(-[0-9]+)?\\.md$",
+    "stdout_lacks_re": "^REFUSED"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/reports/*.md",
+    "count": 2,
+    "distinct": "^(2026-10-21_watch-report(?:-[0-9]+)?)\\.md$"
+   }
+  ]
+ }
+}

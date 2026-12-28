@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-13-inner-no-now",
+ "note": "run by AT-RN-13 only: mtime_ago_s and age with no now anywhere: every step runs on the real clock, one clock, it runs",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n", "mtime_ago_s": 3600}, {"write": "$TMP/g", "content": "x\n"}, {"age": "$TMP/g", "minutes": 60}]},
+  {"name": "both an hour old", "exec": ["find", "$TMP", "-type", "f", "-mmin", "+50"], "expect": {"exit": 0, "stdout_has": ["/f$", "/g$"]}}
+ ]
+}

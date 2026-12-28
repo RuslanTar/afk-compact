@@ -1,0 +1,104 @@
+{
+ "id": "hook-exec-failed",
+ "spec": [
+  "HOOK-7",
+  "MISS-1"
+ ],
+ "note": "a native hook whose start fails (126, 127) reruns in Perl on the same stdin with exec-failed; with no main.pl after that, the helper-missing row and exit 0",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason=exec-failed"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken-126"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=exec-failed\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason=exec-failed"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "plugin": {
+    "main_pl": false
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "",
+    "row": {
+     "file": "$HOME/.local/state/$NAME/handoffs/.watch/$SID.classic.jsonl",
+     "fields": {
+      "v": 1,
+      "ts": {
+       "re": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?[+-]\\d{2}:\\d{2}$"
+      },
+      "ev": "helper_runtime_missing",
+      "actor": "unknown",
+      "writer": "helper",
+      "pid": {
+       "type": "int"
+      },
+      "plugin_version": "9.9.9",
+      "cc_version": null,
+      "turn_seq": null,
+      "sid": "$SID",
+      "event": "Stop"
+     },
+     "exact": true,
+     "lines": 1,
+     "lf": true
+    }
+   }
+  }
+ ]
+}

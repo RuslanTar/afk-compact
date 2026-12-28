@@ -1,0 +1,9 @@
+{
+ "id": "AT-RN-13-inner-stale-mark",
+ "note": "run by AT-RN-13 only: an mtime_clock mark on a case that does not mix the clocks (its file is dated by touch): refused, drop the mark",
+ "mtime_clock": {"real": "no longer true"},
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n"}, {"touch": "$TMP/f", "at": "2026-09-01T10:00:00+03:00"}]}
+ ]
+}

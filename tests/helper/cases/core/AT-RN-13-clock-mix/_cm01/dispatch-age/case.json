@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-13-inner-dispatch-age",
+ "note": "run by AT-RN-13 only: a dispatch with age_s and no ts in a setup step with no now (its ts counts back from the real clock), read by a later step with a now: refused",
+ "steps": [
+  {"name": "dispatched", "setup": [{"dispatch": {"nonce": "a1b2c3d4", "age_s": 3456000}}]},
+  {"name": "would pass", "now": "2026-11-08T12:00:00+03:00", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

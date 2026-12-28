@@ -1,0 +1,121 @@
+{
+ "id": "pf-watch-roots-guard-cli",
+ "note": "port fix PF-14 (ruling H-1), its command-line half, after the release case D-12-watch-cli-refused (v011-roots-guard 6151a1c5): in a dotfiles home (a git work tree, nothing ignored; the default handoff root and its .watch are root-in-git) `watch prune`, `watch report` (the default reports/ folder), `watch report --export` (the salt) and `report` (salt, install id, report_withheld rows and, with no Downloads folder, the zip) print `REFUSED: log_dir: root-in-git` and exit 3, `report --dry-run` and `watch report --out <file>` (nothing under the watch dir) still run and exit 0, and nothing appears under $ROOT. Before the release's fix (v011-roots-guard; in Perl since c341efa1, cli.json PF-14 perl_has) Perl's refused() never refused and these commands did not call it; Perl passes it now",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R4, when slice E ports watch and report; before then a native helper answers `not yet ported` and the scenario is NOT RUN",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$HOME/.git/objects"
+  },
+  {
+   "mkdir": "$HOME/.git/refs/heads"
+  },
+  {
+   "write": "$HOME/.git/HEAD",
+   "text": "ref: refs/heads/main\n"
+  },
+  {
+   "write": "$HOME/.git/config",
+   "text": "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "prune",
+   "argv": [
+    "watch",
+    "prune",
+    "--days",
+    "30"
+   ],
+   "cwd": "$TMP/work"
+  },
+  {
+   "name": "wreport",
+   "argv": [
+    "watch",
+    "report"
+   ],
+   "cwd": "$TMP/work",
+   "after": "prune"
+  },
+  {
+   "name": "wexport",
+   "argv": [
+    "watch",
+    "report",
+    "--export"
+   ],
+   "cwd": "$TMP/work",
+   "after": "wreport"
+  },
+  {
+   "name": "report",
+   "argv": [
+    "report"
+   ],
+   "cwd": "$TMP/work",
+   "after": "wexport"
+  },
+  {
+   "name": "dryrun",
+   "argv": [
+    "report",
+    "--dry-run"
+   ],
+   "cwd": "$TMP/work",
+   "after": "report"
+  },
+  {
+   "name": "wout",
+   "argv": [
+    "watch",
+    "report",
+    "--out",
+    "$TMP/wr.md"
+   ],
+   "cwd": "$TMP/work",
+   "after": "dryrun"
+  }
+ ],
+ "expect": {
+  "exit": 3,
+  "stderr_empty": true,
+  "callers": {
+   "prune": {
+    "stdout_re": "\\AREFUSED: log_dir: root-in-git\\n\\Z"
+   },
+   "wreport": {
+    "stdout_re": "\\AREFUSED: log_dir: root-in-git\\n\\Z"
+   },
+   "wexport": {
+    "stdout_re": "\\AREFUSED: log_dir: root-in-git\\n\\Z"
+   },
+   "report": {
+    "stdout_re": "\\AREFUSED: log_dir: root-in-git\\n\\Z"
+   },
+   "dryrun": {
+    "exit": 0,
+    "stdout_re": "^REPORT .*\\(dry run: nothing written\\)$"
+   },
+   "wout": {
+    "exit": 0,
+    "stdout_re": "^WATCH-REPORT .*/wr\\.md$"
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT",
+    "count": 0
+   },
+   {
+    "path": "$TMP/wr.md",
+    "count": 1
+   }
+  ]
+ }
+}

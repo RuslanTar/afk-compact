@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-case-now",
+ "note": "run by AT-RN-13 only: a case \"now\" and a write with mtime_ago_s (HT-PR-04 before its fix) is refused with a runner error, also with a need the run lacks: it is not skipped",
+ "needs": ["symlinks"],
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/old/run.log", "content": "old\n", "mtime_ago_s": 3456000}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

@@ -1,0 +1,36 @@
+{"id":"plain","source":"spec","from":"W-FS-5","in":{"name":"LAB-123"},"out":{"unix":"LAB-123","windows":"LAB-123"}}
+{"id":"colon","source":"spec","from":"W-FS-5","in":{"name":"fix: retry"},"out":{"unix":"fix: retry","windows":"fix%3A retry"}}
+{"id":"angles","source":"spec","from":"W-FS-5","in":{"name":"a<b>c"},"out":{"unix":"a<b>c","windows":"a%3Cb%3Ec"}}
+{"id":"quotes","source":"spec","from":"W-FS-5","in":{"name":"say \"hi\""},"out":{"unix":"say \"hi\"","windows":"say %22hi%22"}}
+{"id":"backslash","source":"spec","from":"W-FS-5","in":{"name":"a\\b"},"out":{"unix":"a\\b","windows":"a%5Cb"}}
+{"id":"pipe","source":"spec","from":"W-FS-5","in":{"name":"a|b"},"out":{"unix":"a|b","windows":"a%7Cb"}}
+{"id":"question","source":"spec","from":"W-FS-5","in":{"name":"why?"},"out":{"unix":"why?","windows":"why%3F"}}
+{"id":"star","source":"spec","from":"W-FS-5","in":{"name":"star*"},"out":{"unix":"star*","windows":"star%2A"}}
+{"id":"tab","source":"spec","from":"W-FS-5","in":{"name":"tab\tname"},"out":{"unix":"tab\tname","windows":"tab%09name"},"note":"control characters 0x01-0x1F"}
+{"id":"bell","source":"spec","from":"W-FS-5","in":{"name":"bell\u0007"},"out":{"unix":"bell\u0007","windows":"bell%07"}}
+{"id":"unit-sep","source":"spec","from":"W-FS-5","in":{"name":"\u001f"},"out":{"unix":"\u001f","windows":"%1F"}}
+{"id":"percent","source":"spec","from":"W-FS-5","in":{"name":"100%"},"out":{"unix":"100%","windows":"100%25"},"note":"the escape character itself, so the form stays reversible"}
+{"id":"percent-lookalike","source":"spec","from":"W-FS-5","in":{"name":"a%3A"},"out":{"unix":"a%3A","windows":"a%253A"}}
+{"id":"percent-mid","source":"spec","from":"W-FS-5","in":{"name":"50%off.md"},"out":{"unix":"50%off.md","windows":"50%25off.md"}}
+{"id":"trailing-dot","source":"spec","from":"W-FS-5","in":{"name":"name."},"out":{"unix":"name.","windows":"name%2E"},"note":"only the last character"}
+{"id":"trailing-space","source":"spec","from":"W-FS-5","in":{"name":"name "},"out":{"unix":"name ","windows":"name%20"}}
+{"id":"trailing-dots","source":"spec","from":"W-FS-5","in":{"name":"name.."},"out":{"unix":"name..","windows":"name.%2E"}}
+{"id":"trailing-dot-space","source":"spec","from":"W-FS-5","in":{"name":"name. "},"out":{"unix":"name. ","windows":"name.%20"}}
+{"id":"colon-then-dot","source":"spec","from":"W-FS-5","in":{"name":"a:."},"out":{"unix":"a:.","windows":"a%3A%2E"}}
+{"id":"con","source":"spec","from":"W-FS-5","in":{"name":"CON"},"out":{"unix":"CON","windows":"%43ON"},"note":"a device name: its first character is escaped"}
+{"id":"con-lower","source":"spec","from":"W-FS-5","in":{"name":"con"},"out":{"unix":"con","windows":"%63on"},"note":"device names match in any letter case"}
+{"id":"con-ext","source":"spec","from":"W-FS-5","in":{"name":"Con.txt"},"out":{"unix":"Con.txt","windows":"%43on.txt"},"note":"with an extension it is still the device"}
+{"id":"nul-ext2","source":"spec","from":"W-FS-5","in":{"name":"NUL.tar.gz"},"out":{"unix":"NUL.tar.gz","windows":"%4EUL.tar.gz"}}
+{"id":"aux","source":"spec","from":"W-FS-5","in":{"name":"aux"},"out":{"unix":"aux","windows":"%61ux"}}
+{"id":"prn","source":"spec","from":"W-FS-5","in":{"name":"PRN"},"out":{"unix":"PRN","windows":"%50RN"}}
+{"id":"com1","source":"spec","from":"W-FS-5","in":{"name":"COM1"},"out":{"unix":"COM1","windows":"%43OM1"}}
+{"id":"lpt9-ext","source":"spec","from":"W-FS-5","in":{"name":"lpt9.log"},"out":{"unix":"lpt9.log","windows":"%6Cpt9.log"}}
+{"id":"com0","source":"spec","from":"W-FS-5","in":{"name":"COM0"},"out":{"unix":"COM0","windows":"%43OM0"},"note":"Windows' file-naming docs also reserve COM0, LPT0 and the superscript digits; the item lists COM1-9 and LPT1-9"}
+{"id":"com-superscript","source":"spec","from":"W-FS-5","in":{"name":"COM¹"},"out":{"unix":"COM¹","windows":"%43OM¹"}}
+{"id":"com10","source":"spec","from":"W-FS-5","in":{"name":"COM10"},"out":{"unix":"COM10","windows":"COM10"},"note":"not a device name"}
+{"id":"console","source":"spec","from":"W-FS-5","in":{"name":"CONSOLE"},"out":{"unix":"CONSOLE","windows":"CONSOLE"}}
+{"id":"prefix-con","source":"spec","from":"W-FS-5","in":{"name":"xCON"},"out":{"unix":"xCON","windows":"xCON"}}
+{"id":"con-dash","source":"spec","from":"W-FS-5","in":{"name":"CON-1"},"out":{"unix":"CON-1","windows":"CON-1"}}
+{"id":"cyrillic","source":"spec","from":"W-FS-5","in":{"name":"Задача-1"},"out":{"unix":"Задача-1","windows":"Задача-1"},"note":"non-ASCII is not escaped"}
+{"id":"cjk-colon","source":"spec","from":"W-FS-5","in":{"name":"日本語:メモ"},"out":{"unix":"日本語:メモ","windows":"日本語%3Aメモ"}}
+{"id":"timestamp","source":"spec","from":"W-FS-5","in":{"name":"2026-10-21_14-05-12"},"out":{"unix":"2026-10-21_14-05-12","windows":"2026-10-21_14-05-12"},"note":"util.pm file_stamp names need no escape"}

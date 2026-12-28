@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-ahead",
+ "note": "run by AT-RN-13 only: a now ahead of the host's clock (HT-TG-02 had 2027-06-01): every file the case writes takes the host's clock, so its age on the case clock shrinks toward a cutoff; refused even with an mtime_clock mark",
+ "mtime_clock": {"real": "a mark does not lift a now ahead of the host's clock"},
+ "now": "9999-12-31T00:00:00Z",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n", "mtime_ago_s": 60}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ]
+}

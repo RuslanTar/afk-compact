@@ -1,0 +1,1510 @@
+{
+ "id": "H-1-roots-guard",
+ "note": "H-1 (WATCH §6.1, MOD-SPEC §1.2 D-12; port fix PF-14, in Perl since c341efa1): the watcher's root guard over canned answers, so it runs the same on any machine. fn forms: git::check_ignore_forms on git's canned output (rule 3: one `check-ignore -v -n -z --stdin --no-index` call, NUL-separated records of 4 fields; a `!` pattern or an empty line or pattern field is not ignored; a wrong field count, an exit other than 0 or 1, is unknown). fn check: roots::check_path of <wt>/<rel> in a temp work tree (rule 2: a root that exists is asked as it is on the command line; rule 3: one not made yet in one stdin call of `./<rel>` and `./<rel>/`; rule 4: on the command line when <rel> is not NFC-stable, with the byte bounds of roots.pm _ignored). fn refused: watch::ctx::refused over canned check_path answers (rule 1: each root's {ok} is honoured, in order, in core's path form). The old no-op guard answers 0 to every refused case that wants a reason. tools/vectors-gen writes the same calls as tests/vectors/roots_guard.jsonl",
+ "steps": [
+  {
+   "name": "the root guard over canned answers",
+   "lib": "roots_guard",
+   "args": {
+    "cases": [
+     {
+      "id": "forms-both-ignored",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000*\u0000./wlogs\u0000.gitignore\u00001\u0000*\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "*"
+         ]
+        },
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "*"
+         ]
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-negation",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000*\u0000./wlogs\u0000.gitignore\u00002\u0000!wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "*"
+         ]
+        },
+        {
+         "ignored": 0
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-negation-both",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00003\u0000!wlogs\u0000./wlogs\u0000.gitignore\u00003\u0000!wlogs\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 0
+        },
+        {
+         "ignored": 0
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-no-match",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 1,
+       "stdout": "\u0000\u0000\u0000./wlogs\u0000\u0000\u0000\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 0
+        },
+        {
+         "ignored": 0
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-empty-line",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u0000\u0000wlogs\u0000./wlogs\u0000.gitignore\u00001\u0000wlogs\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 0
+        },
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "wlogs"
+         ]
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-empty-pattern",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000\u0000./wlogs\u0000.gitignore\u00001\u0000wlogs\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 0
+        },
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "wlogs"
+         ]
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-twelve-fields",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000.gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000.gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "unknown",
+       "answers": null,
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-four-fields",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "unknown",
+       "answers": null,
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-no-output",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "status": "unknown",
+       "answers": null,
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-exit-128",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 128,
+       "stdout": ".gitignore\u00001\u0000*\u0000./wlogs\u0000.gitignore\u00001\u0000*\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "unknown",
+       "answers": null,
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-timeout",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": "",
+       "timed_out": 1
+      },
+      "want": {
+       "status": "timeout",
+       "answers": null,
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-colon-tab-source",
+      "fn": "forms",
+      "paths": [
+       "./wlogs",
+       "./wlogs/"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": "x:1:y\tz/.gitignore\u00004\u0000wlogs\u0000./wlogs\u0000x:1:y\tz/.gitignore\u00004\u0000wlogs\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 1,
+         "match": [
+          "x:1:y\tz/.gitignore",
+          "4",
+          "wlogs"
+         ]
+        },
+        {
+         "ignored": 1,
+         "match": [
+          "x:1:y\tz/.gitignore",
+          "4",
+          "wlogs"
+         ]
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "forms-one-path",
+      "fn": "forms",
+      "paths": [
+       "./a"
+      ],
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000a\u0000./a\u0000"
+      },
+      "want": {
+       "status": "ok",
+       "answers": [
+        {
+         "ignored": 1,
+         "match": [
+          ".gitignore",
+          "1",
+          "a"
+         ]
+        }
+       ],
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./a\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-made-ignored",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 1,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/wlogs"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-made-not-ignored",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 1,
+      "git": {
+       "exit": 1,
+       "stdout": ""
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/wlogs"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-made-git-error",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 1,
+      "git": {
+       "exit": 128,
+       "stdout": ""
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/wlogs"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-made-timeout",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 1,
+      "git": {
+       "exit": 0,
+       "stdout": "",
+       "timed_out": 1
+      },
+      "want": {
+       "result": "root-unchecked",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/wlogs"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-made-nfd",
+      "fn": "check",
+      "rel": "Café",
+      "made": 1,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/Café"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-folder-pattern",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./wlogs\u0000.gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-folder-negation",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000*\u0000./wlogs\u0000.gitignore\u00002\u0000!wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-empty-name-only",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./wlogs\u0000.gitignore\u00001\u0000wlogs/*\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-same-record",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000*\u0000./wlogs\u0000.gitignore\u00001\u0000*\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-other-record",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000wlogs\u0000./wlogs\u0000.gitignore\u00002\u0000*\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-wrong-count",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ".gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-git-error",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 128,
+       "stdout": "\u0000\u0000\u0000./wlogs\u0000.gitignore\u00001\u0000wlogs/\u0000./wlogs/\u0000"
+      },
+      "want": {
+       "result": "root-in-git",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-timeout",
+      "fn": "check",
+      "rel": "wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "",
+       "timed_out": 1
+      },
+      "want": {
+       "result": "root-unchecked",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./wlogs\u0000./wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-nested",
+      "fn": "check",
+      "rel": "a/b/wlogs",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./a/b/wlogs\u0000.gitignore\u00001\u0000a/\u0000./a/b/wlogs/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./a/b/wlogs\u0000./a/b/wlogs/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-new-pathspec-name",
+      "fn": "check",
+      "rel": ":(top)x",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./:(top)x\u0000.gitignore\u00001\u0000:(top)x/\u0000./:(top)x/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./:(top)x\u0000./:(top)x/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-nfd-cafe",
+      "fn": "check",
+      "rel": "Café",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/Café"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-nfc-cafe",
+      "fn": "check",
+      "rel": "Café",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./Café\u0000.gitignore\u00001\u0000Café/\u0000./Café/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./Café\u0000./Café/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic",
+      "fn": "check",
+      "rel": "Проекты",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./Проекты\u0000.gitignore\u00001\u0000Проекты/\u0000./Проекты/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./Проекты\u0000./Проекты/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-mark-0483",
+      "fn": "check",
+      "rel": "Ж҃",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/Ж҃"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-0482",
+      "fn": "check",
+      "rel": "a҂",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./a҂\u0000.gitignore\u00001\u0000a҂/\u0000./a҂/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./a҂\u0000./a҂/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-mark-0489",
+      "fn": "check",
+      "rel": "a҉",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/a҉"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-048a",
+      "fn": "check",
+      "rel": "aҊ",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./aҊ\u0000.gitignore\u00001\u0000aҊ/\u0000./aҊ/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./aҊ\u0000./aҊ/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-04ff",
+      "fn": "check",
+      "rel": "aӿ",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./aӿ\u0000.gitignore\u00001\u0000aӿ/\u0000./aӿ/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./aӿ\u0000./aӿ/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cyrillic-supplement-0500",
+      "fn": "check",
+      "rel": "aԀ",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/aԀ"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-nbsp-00a0",
+      "fn": "check",
+      "rel": "a b",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./a b\u0000.gitignore\u00001\u0000a b/\u0000./a b/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./a b\u0000./a b/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-c1-009f",
+      "fn": "check",
+      "rel": "ab",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/ab"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-latin-017f",
+      "fn": "check",
+      "rel": "aſ",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": "\u0000\u0000\u0000./aſ\u0000.gitignore\u00001\u0000aſ/\u0000./aſ/\u0000"
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-v",
+          "-n",
+          "-z",
+          "--stdin",
+          "--no-index"
+         ],
+         "stdin": "./aſ\u0000./aſ/\u0000"
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-latin-0180",
+      "fn": "check",
+      "rel": "aƀ",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/aƀ"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-greek",
+      "fn": "check",
+      "rel": "λόγοι",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/λόγοι"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "check-cjk",
+      "fn": "check",
+      "rel": "日志",
+      "made": 0,
+      "git": {
+       "exit": 0,
+       "stdout": ""
+      },
+      "want": {
+       "result": "ok",
+       "git": [
+        {
+         "cwd": "<wt>",
+         "args": [
+          "check-ignore",
+          "-q",
+          "--no-index",
+          "<wt>/日志"
+         ],
+         "stdin": null
+        }
+       ]
+      }
+     },
+     {
+      "id": "refused-all-ok",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/.claude/handoffs"
+      },
+      "root": "/h/.claude/handoffs",
+      "watch": "/h/.claude/handoffs/.watch",
+      "checks": {},
+      "want": {
+       "refused": 0,
+       "asked": [
+        "/h/.claude/handoffs/.watch",
+        "/h/.claude/handoffs"
+       ]
+      }
+     },
+     {
+      "id": "refused-handoff-root-in-git",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/.claude/handoffs"
+      },
+      "root": "/h/.claude/handoffs",
+      "watch": "/h/.claude/handoffs/.watch",
+      "checks": {
+       "/h/.claude/handoffs": {
+        "ok": 0,
+        "reason": "root-in-git"
+       }
+      },
+      "want": {
+       "refused": "handoff_root: root-in-git",
+       "asked": [
+        "/h/.claude/handoffs/.watch",
+        "/h/.claude/handoffs"
+       ]
+      }
+     },
+     {
+      "id": "refused-log-dir-first",
+      "fn": "refused",
+      "settings": {
+       "log_dir": "/h/proj/wlogs",
+       "handoff_root": "/h/.claude/handoffs"
+      },
+      "root": "/h/.claude/handoffs",
+      "watch": "/h/proj/wlogs",
+      "checks": {
+       "/h/proj/wlogs": {
+        "ok": 0,
+        "reason": "root-in-planning"
+       },
+       "/h/.claude/handoffs": {
+        "ok": 0,
+        "reason": "root-in-git"
+       }
+      },
+      "want": {
+       "refused": "log_dir: root-in-planning",
+       "asked": [
+        "/h/proj/wlogs"
+       ]
+      }
+     },
+     {
+      "id": "refused-folder-core-passed",
+      "fn": "refused",
+      "settings": {
+       "log_dir": "/h/proj/wlogs",
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/hr",
+      "watch": "/h/hr/.watch",
+      "checks": {
+       "/h/hr/.watch": {
+        "ok": 0,
+        "reason": "root-in-git"
+       }
+      },
+      "want": {
+       "refused": "log_dir: root-in-git",
+       "asked": [
+        "/h/proj/wlogs",
+        "/h/hr/.watch"
+       ]
+      }
+     },
+     {
+      "id": "refused-core-form",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/x/../hr/./"
+      },
+      "root": "/h/hr/",
+      "checks": {},
+      "want": {
+       "refused": 0,
+       "asked": [
+        "/h/hr/.watch",
+        "/h/hr"
+       ]
+      }
+     },
+     {
+      "id": "refused-root-not-setting",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/core",
+      "checks": {
+       "/h/hr": {
+        "ok": 0,
+        "reason": "root-in-git"
+       }
+      },
+      "want": {
+       "refused": "handoff_root: root-in-git",
+       "asked": [
+        "/h/hr/.watch",
+        "/h/core",
+        "/h/hr"
+       ]
+      }
+     },
+     {
+      "id": "refused-unchecked",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/hr",
+      "checks": {
+       "/h/hr": {
+        "ok": 0,
+        "reason": "root-unchecked"
+       }
+      },
+      "want": {
+       "refused": "handoff_root: root-unchecked",
+       "asked": [
+        "/h/hr/.watch",
+        "/h/hr"
+       ]
+      }
+     },
+     {
+      "id": "refused-check-dies",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/hr",
+      "checks": {
+       "/h/hr/.watch": "dies"
+      },
+      "want": {
+       "refused": "log_dir: check-failed",
+       "asked": [
+        "/h/hr/.watch"
+       ]
+      }
+     },
+     {
+      "id": "refused-not-a-hash",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/hr",
+      "checks": {
+       "/h/hr/.watch": "ok"
+      },
+      "want": {
+       "refused": "log_dir: check-failed",
+       "asked": [
+        "/h/hr/.watch"
+       ]
+      }
+     },
+     {
+      "id": "refused-no-reason",
+      "fn": "refused",
+      "settings": {
+       "handoff_root": "/h/hr"
+      },
+      "root": "/h/hr",
+      "checks": {
+       "/h/hr": {
+        "ok": 0
+       }
+      },
+      "want": {
+       "refused": "handoff_root: root-unsafe",
+       "asked": [
+        "/h/hr/.watch",
+        "/h/hr"
+       ]
+      }
+     },
+     {
+      "id": "refused-empty-log-dir",
+      "fn": "refused",
+      "settings": {
+       "log_dir": "",
+       "handoff_root": "/h/hr"
+      },
+      "checks": {},
+      "want": {
+       "refused": 0,
+       "asked": [
+        "/h/hr/.watch",
+        "/h/hr"
+       ]
+      }
+     },
+     {
+      "id": "refused-no-roots",
+      "fn": "refused",
+      "settings": {},
+      "checks": {},
+      "want": {
+       "refused": "handoff_root: root-unset",
+       "asked": []
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

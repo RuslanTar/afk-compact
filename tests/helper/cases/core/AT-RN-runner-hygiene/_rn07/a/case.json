@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-07-inner-term",
+ "note": "a sandboxed child leaves two survivors (one in its session, one that left it) and sends TERM to the runner",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../child.sh", "inner", "$TMP"], "timeout_s": 90, "expect": {"exit": 0}}
+ ]
+}

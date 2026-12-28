@@ -1,0 +1,598 @@
+#!/usr/bin/python3
+"""tools/golden-record: record every helper call of the Perl suite as call records (format
+tests/golden/FORMAT.md).
+
+Usage:
+  tools/golden-record [--out DIR] [--tmpdir DIR] [--keep-raw | --record-only] [--allow-failing-cases]
+                      [-- run.pl args...]
+      Build a test build of the plugin (tools/build --test-build: only its launcher carries the
+      call recorder) in a new temp folder outside the repo, run tests/helper/run.pl on it with
+      --record (every helper call through the launcher's record mode, the raw captures in that
+      temp folder: the recorder refuses a folder inside a git work tree), then turn the raw
+      captures into records under DIR (default tmp/golden): DIR/records/<nnn>-<case>/<step>-<k>.json
+      and DIR/blobs/<sha256>. <case> is the case id with each character Windows refuses in a
+      file name (" * : < > ? | / and backslash, control characters), each %, and a trailing dot
+      or space written as %XX, so the records copy to Windows; the record keeps the full id
+      (callrec.record_dir). Prints the
+      counts (runner calls, records, calls not recorded and why), each call not recorded with its
+      reason, the blob count and size, REFUSED for any record that would name a user path or whose
+      path is no Windows path, and per call the cause a call that was to be recorded noted (a
+      `recorder-failed` note of the recorder, which run.pl moves from the case folder to raw/:
+      such a call is MISSING, never a call not recorded).
+      Exit 0 when every recordable call gave one record, none was refused and the suite passed
+      (run.pl exit 0, no `not ok` line): a failing case's calls would be stored as golden data
+      as they ran. --allow-failing-cases passes a failing suite too and names its failed cases
+      (DIR/failed-cases.txt), but not a run that did not reach its end (no `# passed` line, no
+      calls.tsv: it died or was killed) or exited non-zero with no `not ok` line: its records
+      would hold part of the suite with no failed case naming why. run.pl runs with TZ=Etc/GMT-3, the zone of every case that reads
+      a process start time ($LSTART1, $RUNNER_LSTART: `ps -o lstart` text, local time); run.pl
+      also makes those texts in each case's own zone, so they are what the helper reads under
+      the case's TZ whatever this host's zone was when pid 1 started.
+      --tmpdir sets the runner's TMPDIR (the temp root the cases run under) and holds the temp
+      folder. --keep-raw keeps that folder (its path is printed); without it the tool removes
+      the folder it made. The folder also keeps the suite's result (suite.json: run.pl's exit,
+      its `not ok` count, whether it reached its end, and --allow-failing-cases), which a later
+      --convert of it takes for its verdict; it is written as a run that has not reached its
+      end before the suite starts, so a folder of this tool always holds one.
+      --record-only runs the suite and stops before the conversion: it keeps the folder (as
+      --keep-raw), writes DIR/run.log and DIR/failed-cases.txt, prints `SUITE: PASS` or `SUITE:
+      FAIL` and the --convert command, and exits 0 only when the suite passed (or failed with
+      --allow-failing-cases) and reached its end. The conversion of a full suite takes 5 to 9
+      minutes, so a recording that must run alone on a quiet machine under a time cap (30
+      minutes at most) runs only the suite there and converts after it; the records are the same.
+      DIR must be new, empty or marked by an earlier run (.golden-record-out): the tool replaces
+      DIR/records and DIR/blobs, and never a folder it did not write.
+      It refuses when tools/build --check fails (plugin/'s GEN files stale against src/, so
+      plugin/ would not be the tree the suite runs). DIR/recording.json pins what the recording
+      ran, taken before the suite starts: the commit, the plugin tree stock Perl ran (its digest
+      and files) and the fixture tree the cases read through $FIX (each file's sha256, exec bit
+      and mtime), with every such file's bytes in DIR/blobs; files under $CASE are not pinned. tools/helper-replay stages $FIX from it when this checkout's fixtures differ
+      (AT-E-10 and AT-QA-02/03/05 key the queue caps cache by the stub's mtime), and asks a stock Perl replay
+      of the pinned plugin about a refresh call's git index when the replayed plugin is another
+      (tests/golden/FORMAT.md).
+  tools/golden-record --convert RAWDIR [--out DIR]
+      Turn the raw captures kept in RAWDIR/raw (--keep-raw) into records again (DIR/records,
+      DIR/blobs; default DIR is RAWDIR), with the same counts and checks. The runner's start
+      (record runner.start) comes from RAWDIR/runner.json, which the recording writes (its pid,
+      lstart text and start in epoch seconds, taken under TZ=UTC); a folder without it (raw
+      captures kept before it existed, such as tmp/golden-d3-r1.raw) has the lstart text read
+      in this machine's zone, right only in the recording host's zone, and a NOTE says so.
+      RAWDIR/recording.json and its blobs (RAWDIR/recording-blobs), which a recording keeps
+      there, go into DIR; raw captures kept before they existed give records with none.
+      RAWDIR/suite.json, which a recording keeps there too, makes the suite's result part of the
+      verdict as in a recording (a failing suite is a FAIL without the --allow-failing-cases it
+      names); one that does not read as a JSON object is a FAIL (the suite's result is lost).
+      Raw captures kept before it existed are judged by their records only, and a NOTE says so.
+  tools/golden-record --compare A B [--jobs N]
+      Compare two recordings record by record after tests/golden/NORMALIZE.json: prints each
+      difference (record id, field, why) and DETERMINISM: PASS or FAIL. --jobs N compares N
+      records at once (forked workers, unix; default 1): each record is compared on its own, so
+      the result is the same; a d7-sized pair (3,735 records) took over 40 min with one.
+
+The records are a build output (tmp/ is git-ignored): regenerate them on any unix machine with
+Perl. They hold only fixture content.
+"""
+import json, os, shutil, subprocess, sys, tempfile, time
+
+sys.dont_write_bytecode = True
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import callrec  # noqa: E402
+import normalize  # noqa: E402
+
+
+def die(msg):
+    print("golden-record: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+OUT_MARK = ".golden-record-out"
+
+
+def out_dir(out):
+    """DIR for records: new, empty, or marked by an earlier run; marked now."""
+    if os.path.lexists(out):
+        if not os.path.isdir(out) or os.path.islink(out):
+            die("--out {} is not a folder".format(out))
+        if os.listdir(out) and not os.path.isfile(os.path.join(out, OUT_MARK)):
+            die("--out {} is not empty and has no {} mark from an earlier run; it is left alone: pick a new "
+                "folder".format(out, OUT_MARK))
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, OUT_MARK), "w", encoding="utf-8") as f:
+        f.write("written by tools/golden-record; a later run may replace records/ and blobs/ here\n")
+    return out
+
+
+def in_work_tree(p):
+    p = os.path.realpath(p)
+    while True:
+        if os.path.exists(os.path.join(p, ".git")):
+            return True
+        up = os.path.dirname(p)
+        if up == p:
+            return False
+        p = up
+
+
+# the zone run.pl runs in. A case that uses $LSTART1 or $RUNNER_LSTART may name any zone (0.1.11
+# adds cases in UTC and Etc/GMT-2): run.pl takes both from `ps -o lstart` in the case's zone and
+# names it in each call's map (LSTART_TZ), which callrec reads them back in, so this is the run's
+# zone (the %V entries and the most cases' zone), not one every case must share
+RUNNER_TZ = "Etc/GMT-3"
+# the recording's pinned trees: recording.json and the blobs of its files, in the work folder
+# until convert() puts them into DIR
+PIN_BLOBS = "recording-blobs"
+
+
+def git_out(*args):
+    r = subprocess.run(["git", "-C", REPO] + list(args), capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def recording_meta(blobs):
+    """recording.json's content (callrec.RECORDING_FORMAT): this checkout's commit, the paths of
+    plugin/ and tests/fixtures/ that differ from it, and those two trees with their files' bytes
+    put into blobs."""
+    plugin = callrec.tree_manifest(os.path.join(REPO, "plugin"), blobs)
+    fixtures = callrec.tree_manifest(os.path.join(REPO, "tests", "fixtures"), blobs)
+    dirty = git_out("status", "--porcelain", "--untracked-files=all", "--", "plugin", "tests/fixtures")
+    return {"format": callrec.RECORDING_FORMAT, "commit": git_out("rev-parse", "HEAD"),
+            "dirty": [ln[3:] for ln in (dirty or "").splitlines() if ln.strip()],
+            "plugin": {"digest": callrec.tree_digest(plugin), "files": plugin},
+            "fixtures": {"digest": callrec.tree_digest(fixtures), "files": fixtures}}
+
+
+def check_gen():
+    """Refuse (die) when tools/build --check fails: the suite runs a test build rendered from src/
+    and plugin/, so with stale GEN files plugin/ is not the tree it ran, and recording.json would
+    pin the wrong reference."""
+    r = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "build"), "--check"], cwd=REPO,
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        die("tools/build --check fails: plugin/'s GEN files are stale against src/, so plugin/ is not the tree the "
+            "suite would run and recording.json would pin the wrong plugin; run tools/build first\n" +
+            (r.stdout + r.stderr).strip()[-600:])
+
+
+def write_meta(work):
+    meta = recording_meta(callrec.BlobStore(os.path.join(work, PIN_BLOBS)))
+    with open(os.path.join(work, callrec.RECORDING), "w", encoding="utf-8") as f:
+        f.write(json.dumps(meta, sort_keys=True) + "\n")
+    return meta
+
+
+def put_meta(rawdir, out):
+    """rawdir's recording.json and its blobs into out (a summary line), or None when rawdir has
+    none."""
+    meta = callrec.read_recording(rawdir)
+    if meta is None:
+        return None
+    src, dst = callrec.BlobStore(os.path.join(rawdir, PIN_BLOBS)), callrec.BlobStore(os.path.join(out, "blobs"))
+    for tree in ("plugin", "fixtures"):
+        for rel, e in sorted(((meta.get(tree) or {}).get("files") or {}).items()):
+            if not dst.has(e["sha"]):
+                if not src.has(e["sha"]):
+                    die("{}: no blob for {} {} in {}".format(callrec.RECORDING, tree, rel, src.root))
+                dst.put(src.get(e["sha"]))
+    if os.path.realpath(rawdir) != os.path.realpath(out):
+        shutil.copyfile(os.path.join(rawdir, callrec.RECORDING), os.path.join(out, callrec.RECORDING))
+    return "recording: commit {}{}, plugin {} ({} files), fixtures {} files".format(
+        (meta.get("commit") or "unknown")[:12], " with {} paths changed".format(len(meta["dirty"])) if meta.get("dirty") else "",
+        meta["plugin"]["digest"][:12], len(meta["plugin"]["files"]), len(meta["fixtures"]["files"]))
+
+
+SUITE_FILE = "suite.json"
+
+
+def record(out, tmpdir, keep_raw, run_args, allow_failing=False, record_only=False):
+    out_dir(out)
+    keep_raw = keep_raw or record_only
+    env = dict(os.environ, TZ=RUNNER_TZ)
+    if tmpdir:
+        os.makedirs(tmpdir, exist_ok=True)
+        env["TMPDIR"] = tmpdir
+    work = os.path.realpath(tempfile.mkdtemp(prefix="golden-record-", dir=tmpdir))
+    if in_work_tree(work):
+        die("the temp folder {} is inside a git work tree, where the recorder records nothing; pass "
+            "--tmpdir outside it".format(work))
+    # marked as an output folder of this tool, so `--convert WORK` (records next to raw/) works
+    # on a folder kept with --keep-raw
+    with open(os.path.join(work, OUT_MARK), "w", encoding="utf-8") as f:
+        f.write("written by tools/golden-record (its work folder); --convert may write records/ and blobs/ here\n")
+    raw = os.path.join(work, "raw")
+    try:
+        # what the suite runs, pinned before it starts (a later edit to plugin/ or the fixtures
+        # does not move the reference); plugin/ is that tree only when its GEN files are current
+        check_gen()
+        write_meta(work)
+        build = os.path.join(work, "build")
+        b = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "build"), "--test-build", "--out", build],
+                           cwd=REPO, capture_output=True, text=True)
+        if b.returncode != 0:
+            die("tools/build --test-build failed: " + (b.stdout + b.stderr).strip()[-600:])
+        os.makedirs(raw)
+        # a run that has not reached its end until run.pl's result replaces it: a folder whose
+        # suite died with this tool (killed by a time cap) is no suite that passed
+        write_suite(work, {"exit": None, "not_ok": 0, "allow": allow_failing, "ended": False})
+        argv = [os.path.join(REPO, "tests", "helper", "run.pl"), "--plugin", os.path.join(build, "plugin"),
+                "--record", raw] + run_args
+        print("$ " + " ".join(argv), flush=True)
+        t0 = time.time()
+        r = subprocess.Popen(argv, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        # the runner's start, taken while it runs: run.pl writes it into its maps as local
+        # `ps -o lstart` text, which only this machine's zone reads back; RUNNER_FILE keeps it
+        # as an epoch too, so --convert gives the same runner.start in any zone
+        runner = {"pid": r.pid, "lstart": lstart_text(r.pid, env), "start": callrec.start_utc(r.pid)}
+        with open(os.path.join(work, RUNNER_FILE), "w", encoding="utf-8") as f:
+            f.write(json.dumps(runner) + "\n")
+        log = r.communicate()[0].decode("utf-8", "replace")
+        with open(os.path.join(out, "run.log"), "w", encoding="utf-8") as f:
+            f.write(log)
+        tail = [ln for ln in log.splitlines() if ln.startswith(("# passed", "# helper calls", "not ok", "# failed"))]
+        print("\n".join(tail))
+        print("runner exit {} in {:.0f} s (TZ={})".format(r.returncode, time.time() - t0, RUNNER_TZ))
+        failed = [ln for ln in log.splitlines() if ln.startswith("not ok")]
+        with open(os.path.join(out, "failed-cases.txt"), "w", encoding="utf-8") as f:
+            f.write("".join(ln + "\n" for ln in failed))
+        # run.pl prints `# passed ...` only at its normal end: without it the run died or was
+        # killed, and the records hold part of the suite
+        ended = any(ln.startswith("# passed ") for ln in log.splitlines())
+        suite = {"exit": r.returncode, "not_ok": len(failed), "allow": allow_failing, "ended": ended}
+        # kept beside raw/, so a later --convert of this folder judges the suite as this run would
+        write_suite(work, suite)
+        if record_only:
+            return suite_verdict(suite, work, out)
+        return convert(work, out, suite=suite)
+    finally:
+        if keep_raw:
+            print("raw captures kept in {} (tools/golden-record --convert {} --out DIR)".format(raw, work))
+        else:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+RUNNER_FILE = "runner.json"
+# the reasons of a raw `unrecorded` note that make a call not recorded on purpose (the launcher
+# found no perl to record with); any other reason (the recorder's recorder-failed, with its why)
+# is a fault: the call stays recordable and the recording fails, naming the cause per call
+NOT_RECORDABLE = ("no-perl",)
+
+
+def lstart_text(pid, env):
+    """`ps -o lstart` of pid as run.pl takes its own (LC_ALL=C, the run's zone), or None."""
+    try:
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10,
+                           env=dict(env, LC_ALL="C"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return " ".join(r.stdout.split()) or None
+
+
+def suite_verdict(suite, work, out):
+    """--record-only's result: SUITE: PASS when the runner reached its end and passed (or
+    failed with --allow-failing-cases and named its failed cases), else SUITE: FAIL."""
+    ended = suite.get("ended") is not False
+    named = suite.get("exit") == 0 or suite.get("not_ok")
+    ok = ended and named and (suite.get("allow") or (suite.get("exit") == 0 and not suite.get("not_ok")))
+    print("SUITE: {} (run.pl exit {}, {} not ok line{}{}); convert with: tools/golden-record --convert {} --out {}".format(
+        "PASS" if ok else "FAIL", suite.get("exit"), suite.get("not_ok"), "" if suite.get("not_ok") == 1 else "s",
+        "" if ended else ", no `# passed` line: the runner did not reach its end", work, out))
+    return 0 if ok else 1
+
+
+def write_suite(work, suite):
+    with open(os.path.join(work, SUITE_FILE), "w", encoding="utf-8") as f:
+        f.write(json.dumps(suite, sort_keys=True) + "\n")
+
+
+def read_suite(rawdir):
+    """(suite, why): the suite result a recording kept beside raw/ (SUITE_FILE). (None, None)
+    when there is no such file (raw captures kept before it existed: a recording of this tool
+    writes it before the suite starts); (None, why) when it is there but does not read as a
+    JSON object, so the suite's result is lost."""
+    p = os.path.join(rawdir, SUITE_FILE)
+    if not os.path.lexists(p):
+        return None, None
+    try:
+        with open(p, encoding="utf-8") as f:
+            s = json.loads(f.read())
+    except (OSError, ValueError) as e:
+        return None, "{} cannot be read ({}): the suite's result is lost".format(p, e)
+    if not isinstance(s, dict):
+        return None, "{} holds no JSON object: the suite's result is lost".format(p)
+    return s, None
+
+
+def convert_kept(rawdir, out):
+    """--convert: the records of a kept folder, judged with the suite result it kept."""
+    suite, why = read_suite(rawdir)
+    if why:
+        print("GOLDEN RECORD: FAIL ({})".format(why))
+        return 1
+    if suite is None:
+        print("NOTE: no {} in {} (raw captures kept before it existed): judged by the records only, without the "
+              "suite's result".format(SUITE_FILE, rawdir))
+    return convert(rawdir, out, suite=suite)
+
+
+def convert(rawdir, out, suite=None):
+    """Records from rawdir/raw into out; suite (a recording's run.pl result: exit, not_ok,
+    allow, ended) makes a failing suite a FAIL unless allow, and a run that did not reach its
+    end (no `# passed` line), or exited non-zero with no `not ok` line, a FAIL even with allow:
+    its records hold part of the suite, and no failed case names why."""
+    raw = os.path.join(rawdir, "raw")
+    runner = None
+    try:
+        with open(os.path.join(rawdir, RUNNER_FILE), encoding="utf-8") as f:
+            runner = json.loads(f.read())
+    except (OSError, ValueError):
+        runner = None
+    out_dir(out)
+    for sub in ("records", "blobs"):
+        p = os.path.join(out, sub)
+        if os.path.lexists(p):
+            shutil.rmtree(p)
+    calls = []
+    if not os.path.isfile(os.path.join(raw, "calls.tsv")):
+        # run.pl writes calls.tsv at its normal end only
+        print("GOLDEN RECORD: FAIL (no {}: the runner did not reach its end, so the records would hold part of "
+              "the suite)".format(os.path.join(raw, "calls.tsv")))
+        return 1
+    with open(os.path.join(raw, "calls.tsv"), encoding="utf-8") as f:
+        for ln in f.read().splitlines()[1:]:
+            tag, state = ln.split("\t")
+            calls.append((tag, state))
+    conv = callrec.Converter(raw, out, known=callrec.repo_blob_shas(REPO), runner=runner)
+    literals = callrec.repo_literals(REPO)
+    recs, refused, tags, unrec, faults = 0, [], {}, {}, {}
+    for p in callrec.raw_files(raw):
+        try:
+            rec = conv.convert(p)
+        except (callrec.RecordError, ValueError, KeyError) as e:
+            refused.append("{}: {}".format(os.path.basename(p), e))
+            continue
+        if rec is None:
+            with open(p, "rb") as f:
+                u = json.loads(f.read().decode("utf-8"))
+            why = u.get("unrecorded") if isinstance(u.get("unrecorded"), str) else "?"
+            if why in NOT_RECORDABLE:
+                unrec[u.get("tag", "")] = "not-recorded:" + why
+            else:
+                # the recorder's fault (or a reason this tool does not know): the call stays
+                # recordable, so it fails as MISSING, with the cause the note gives
+                faults[u.get("tag", "")] = "{}{}".format(why, ": " + u["why"] if isinstance(u.get("why"), str) else "")
+            continue
+        tag = rec["tag"]
+        tags[tag] = tags.get(tag, 0) + 1
+        n, step, k = tag.split("/")
+        rel = "{}/{:0>3}-{}.json".format(callrec.record_dir(n, rec["case"]), step, k)
+        why = callrec.windows_path_problem(rel)
+        if why:
+            # the records go to Windows (an artifact, or the kit copied to a Windows PC)
+            refused.append("REFUSED {}: records/{} is no Windows path: {}".format(rec["id"], rel, why))
+            continue
+        dest = os.path.join(out, "records", *rel.split("/"))
+        try:
+            callrec.write_record(dest, rec, conv.blobs, allow=literals, known=conv.known)
+            recs += 1
+        except callrec.RecordError as e:
+            refused.append("REFUSED {}: {}".format(rec["id"], e))
+    calls = [(t, unrec.get(t, s)) for t, s in calls]
+    want = [t for t, s in calls if s == "recorded"]
+    missing = [t for t in want if tags.get(t, 0) != 1]
+    extra = [t for t in tags if t not in set(want)]
+    skipped = {}
+    for _, s in calls:
+        if s != "recorded":
+            skipped[s] = skipped.get(s, 0) + 1
+    pinned = put_meta(rawdir, out)
+    if pinned is None and os.path.exists(os.path.join(out, callrec.RECORDING)) and \
+            os.path.realpath(rawdir) != os.path.realpath(out):
+        # a recording.json of an earlier run in DIR names blobs that are gone now
+        os.unlink(os.path.join(out, callrec.RECORDING))
+    nb, size = conv.blobs.total()
+    print("helper calls the runner made: {}; recordable: {}; not recorded: {}".format(
+        len(calls), len(want), ", ".join("{} {}".format(v, k) for k, v in sorted(skipped.items())) or "0"))
+    print("records written: {}; refused: {}; recordable calls without exactly one record: {}; records "
+          "no runner call asked for: {}".format(recs, len(refused), len(missing), len(extra)))
+    print("blobs: {} files, {:.1f} MiB (deduplicated)".format(nb, size / 1048576.0))
+    print(pinned or "NOTE: no {} in {} (raw captures kept before it existed): the records pin no plugin and no "
+          "fixture tree".format(callrec.RECORDING, rawdir))
+    if conv.lstart_zone_guessed:
+        print("NOTE: {} records took the runner's start from its local lstart text read in this machine's zone (no {} "
+              "next to raw/, or another runner): right only when this is the recording host's zone".format(
+                  conv.lstart_zone_guessed, RUNNER_FILE))
+    for x in refused[:40]:
+        print(x)
+    for t in missing[:20]:
+        print("MISSING record for call {}{}".format(t, " (the call's note: {})".format(faults[t]) if t in faults else ""))
+    for t in extra[:20]:
+        print("EXTRA record {}".format(t))
+    # every recorder fault by its call, one of a call that has a record too (or of no call the
+    # runner made) as well: a fault never passes
+    for t in sorted(faults)[:40]:
+        if t not in missing[:20]:
+            print("RECORDER FAULT for call {}: {}".format(t or "(no tag)", faults[t]))
+    # every call not recorded, by its call and reason (a reason not recorded on purpose:
+    # run.pl's kill, runner-parent, runner-self-test and no-test-stage, the launcher's no-perl)
+    nr = [(t, s) for t, s in calls if s != "recorded"]
+    for t, s in nr[:60]:
+        print("not recorded: call {} ({})".format(t, s[len("not-recorded:"):] if s.startswith("not-recorded:") else s))
+    if len(nr) > 60:
+        print("not recorded: {} more calls".format(len(nr) - 60))
+    ok = not refused and not missing and not extra and not faults and recs == len(want)
+    note = ""
+    if suite is not None and (suite.get("exit") != 0 or suite.get("not_ok")):
+        note = "; the suite failed: run.pl exit {}, {} not ok line{} (failed-cases.txt): those cases' records come " \
+               "from a failing run".format(suite.get("exit"), suite.get("not_ok"), "" if suite.get("not_ok") == 1 else "s")
+        if not suite.get("allow"):
+            ok = False
+            note += " (--allow-failing-cases keeps them)"
+    if suite is not None and (suite.get("ended") is False or (suite.get("exit") != 0 and not suite.get("not_ok"))):
+        # a run that died, was killed or failed with no failed case: --allow-failing-cases does not keep it
+        ok = False
+        note += "; the runner {}, so the records hold part of the suite and no failed case names why".format(
+            "did not reach its end (no `# passed` line)" if suite.get("ended") is False
+            else "exited {} with no `not ok` line".format(suite.get("exit")))
+    print("GOLDEN RECORD: " + ("PASS" if ok else "FAIL") + " ({} records{})".format(recs, note))
+    return 0 if ok else 1
+
+
+def record_key(path, rec):
+    """records/<case folder>/<file> as this tool names it now, from the record itself: a recording
+    made before the case folders were Windows-safe (case ids with ':' or '/' in the folder
+    name) compares with a new one."""
+    n = (rec.get("tag") or "0/0/0").split("/")[0]
+    return "{}/{}".format(callrec.record_dir(n, rec.get("case")), os.path.basename(path))
+
+
+_CMP = {}
+
+
+def _compare_one(k):
+    """The differences of record k (compare's state in _CMP: set before the workers fork) and the
+    rules it used."""
+    c = _CMP
+    used = {}
+    ds = normalize.diff_records(c["ra"][k], c["ba"], c["rb"][k], c["bb"], c["rules"], used, mode="compare")
+    return k, ds, used
+
+
+def _compare_forked(todo, jobs):
+    """{k: (differences, rules used)} for the records todo, in `jobs` forked workers (each takes
+    every jobs-th record, so the big cases spread out); they read compare's state from _CMP as
+    the fork left it and send back plain lists and dicts."""
+    import multiprocessing, traceback
+    ctx = multiprocessing.get_context("fork")
+    q = ctx.Queue()
+
+    def work(part):
+        try:
+            for k in part:
+                q.put(_compare_one(k))
+        except BaseException:
+            q.put(("<error>", traceback.format_exc(), None))
+        q.put(None)
+    procs = [ctx.Process(target=work, args=(todo[i::jobs],)) for i in range(jobs)]
+    for p in procs:
+        p.start()
+    got, done, err = {}, 0, None
+    while done < len(procs):
+        x = q.get()
+        if x is None:
+            done += 1
+        elif x[0] == "<error>":
+            err = x[1]
+        else:
+            got[x[0]] = (x[1], x[2])
+    for p in procs:
+        p.join()
+    if err:
+        die("--compare: a worker failed:\n" + err)
+    return got
+
+
+def compare(a, b, jobs=1):
+    rules = normalize.load(os.path.join(REPO, "tests", "golden", "NORMALIZE.json"))
+    ra = dict((record_key(p, r), r) for p, r in callrec.iter_records(a))
+    rb = dict((record_key(p, r), r) for p, r in callrec.iter_records(b))
+    ba, bb = callrec.BlobStore(os.path.join(a, "blobs")), callrec.BlobStore(os.path.join(b, "blobs"))
+    _CMP.update(ra=ra, rb=rb, ba=ba, bb=bb, rules=rules)
+    diffs, used, skipped, after = [], {}, [], []
+    # the first parallel step of each case (a tag <case>/<step>/<caller>p)
+    first_par = {}
+    for r in list(ra.values()) + list(rb.values()):
+        n, step, k = (r.get("tag") or "0/0/0").split("/")
+        if k.endswith("p") and step.isdigit():
+            first_par[n] = min(first_par.get(n, 10 ** 9), int(step))
+    todo = []
+    for k in sorted(set(ra) | set(rb)):
+        if k not in ra or k not in rb:
+            continue
+        if ra[k].get("flags", {}).get("concurrent") or rb[k].get("flags", {}).get("concurrent"):
+            continue
+        todo.append(k)
+    if jobs > 1 and len(todo) > 1:
+        got = _compare_forked(todo, jobs)
+    else:
+        got = {}
+        for k in todo:
+            _, ds, u = _compare_one(k)
+            got[k] = (ds, u)
+    for k in sorted(set(ra) | set(rb)):
+        if k not in ra or k not in rb:
+            diffs.append("{}: only in {}".format(k, "A" if k in ra else "B"))
+            continue
+        if ra[k].get("flags", {}).get("concurrent") or rb[k].get("flags", {}).get("concurrent"):
+            # a call of a parallel step: how it interleaves with the others is the point of the
+            # step, and differs from run to run (tests/scenarios covers these, as for replay)
+            skipped.append(k)
+            continue
+        n, step, _ = (ra[k].get("tag") or "0/0/0").split("/")
+        dk, uk = got[k]
+        for rid, v in uk.items():
+            used[rid] = used.get(rid, 0) + v
+        ds = ["{}: {}".format(k, d) for d in dk]
+        diffs += ds
+        if ds and step.isdigit() and int(step) > first_par.get(n, 10 ** 9):
+            # after a parallel step its case's state holds that step's race outcome (which
+            # call took which copy number): counted like any other difference, and named, so
+            # the reader can tell a race outcome from other non-determinism
+            after += ds
+    for d in diffs[:200]:
+        print("DIFF " + d)
+    note = normalize.zones_note(list(ra.values()) + list(rb.values()))
+    if note:
+        print(note)
+    cases = sorted({d.split("/")[0] for d in after})
+    print("normalize rules used: " + ", ".join("{} x{}".format(k, v) for k, v in sorted(used.items())))
+    print("DETERMINISM: {} ({} records compared, {} differences, {} of them in calls after a parallel step{}; {} "
+          "calls of parallel steps not compared)".format(
+              "PASS" if not diffs else "FAIL", len(set(ra) & set(rb)) - len(skipped), len(diffs), len(after),
+              " (" + ", ".join(cases) + ")" if cases else "", len(skipped)))
+    return 0 if not diffs else 1
+
+
+def main(argv):
+    out, tmpdir, keep_raw, run_args, allow_failing = os.path.join(REPO, "tmp", "golden"), None, False, [], False
+    record_only = False
+    if argv[:1] == ["--convert"]:
+        if len(argv) == 2:
+            raw = os.path.abspath(argv[1])
+            return convert_kept(raw, raw)
+        if len(argv) == 4 and argv[2] == "--out":
+            raw = os.path.abspath(argv[1])
+            return convert_kept(raw, os.path.abspath(argv[3]))
+        die("--convert RAWDIR [--out DIR]")
+    if argv[:1] == ["--compare"]:
+        jobs = 1
+        if len(argv) == 5 and argv[3] == "--jobs" and argv[4].isdigit() and int(argv[4]) >= 1:
+            jobs = int(argv[4])
+        elif len(argv) != 3:
+            die("--compare A B [--jobs N]")
+        return compare(argv[1], argv[2], jobs)
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--out":
+            out = os.path.abspath(argv[i + 1])
+            i += 1
+        elif a == "--tmpdir":
+            tmpdir = os.path.abspath(argv[i + 1])
+            i += 1
+        elif a == "--keep-raw":
+            keep_raw = True
+        elif a == "--record-only":
+            record_only = True
+        elif a == "--allow-failing-cases":
+            allow_failing = True
+        elif a == "--":
+            run_args = argv[i + 1:]
+            break
+        else:
+            die("unknown argument " + a + "\n" + __doc__)
+        i += 1
+    return record(out, tmpdir, keep_raw, run_args, allow_failing, record_only)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -5,6 +5,9 @@
 # (by flock, or by the record in it), and every global file. A lock file nobody holds goes too.
 # In a child perl whose flock is replaced: a set is kept when flock does not work (ENOLCK), and when a
 # lock file has lost its name to a new file by the time its flock is had (another prune, a new caller).
+# The symlink set needs symlinks: where links cannot be made (Git for Windows' MSYS perl copies, and
+# a copy of $TMP would land inside itself) the link step is not run, and set C, one old file, goes.
+my $links = main::need_met('symlinks');
 my $old = $T::BASE + 3600 - 40 * 86400;
 my $new = $T::BASE + 3600 - 86400;
 my ($A, $B, $C) = ('aaaaaaaa-1111-4111-8111-111111111111', 'bbbbbbbb-2222-4222-8222-222222222222',
@@ -58,12 +61,14 @@ PERL
         { path => '$WATCH/notes.txt', text => "x\n", mtime => $old },
     ],
     steps => [
-        { call => 'code', code => sub { my $v = shift; mkdir "$v->{WATCH}/$C"; symlink($v->{TMP}, "$v->{WATCH}/$C/link");
+        { call => 'code', needs => ['symlinks'], what => 'a link in set C',
+          code => sub { my $v = shift; mkdir "$v->{WATCH}/$C"; symlink($v->{TMP}, "$v->{WATCH}/$C/link") or die "symlink: $!" } },
+        { call => 'code', code => sub { my $v = shift;
               open($flock, '+<', "$v->{WATCH}/$F/seq.lock") or die "open: $!"; flock($flock, 2 | 4) or die "flock: $!" } },
         { call => 'cli', argv => ['watch', 'prune', '--days', '0'], exit => 64 },
         { call => 'cli', argv => ['watch', 'prune', '--bogus'], exit => 64 },
         { call => 'cli', argv => ['watch', 'backfill'], exit => 64 },
-        { call => 'cli', argv => ['watch', 'prune', '--days', '30'], exit => 0, stdout_re => qr/\Apruned files=4 bytes=19\n\z/ },
+        { call => 'cli', argv => ['watch', 'prune', '--days', '30'], exit => 0, stdout_re => $links ? qr/\Apruned files=4 bytes=19\n\z/ : qr/\Apruned files=5 bytes=22\n\z/ },
         { call => 'cli', argv => ['watch', 'prune', '--days', '30', '--sid', $B], exit => 0, stdout_re => qr/\Apruned files=0 bytes=0\n\z/ },
         { call => 'code', code => sub { my $v = shift; $kept = join ',', map { -e "$v->{WATCH}/$_" ? 1 : 0 } "$F.jsonl", "$F/seq.lock"; close $flock } },
         { call => 'code', code => sub {
@@ -91,7 +96,8 @@ PERL
         $E->is($child{swap}, "1,0,1,1\n", 'the lock file lost its name: kept whole, the new one too');
         $E->ok(!-e "$w/$H", 'a set with a free lock file is removed');
         $E->ok(-e "$w/$B.classic.jsonl" && -e "$w/$B.alerts.jsonl", 'a set with a newer file is kept whole');
-        $E->ok(-e "$w/$C.jsonl" && -l "$w/$C/link", 'a set holding a symlink is kept');
+        $E->ok(-e "$w/$C.jsonl" && -l "$w/$C/link", 'a set holding a symlink is kept') if $links;
+        $E->ok(!-e "$w/$C.jsonl" && !-e "$w/$C", 'with no link, the old set C goes') if !$links;
         $E->ok(-e "$w/$D/pending/dddddd.post.mismatch.md" && -e "$w/$D.classic.jsonl", 'a set with a kept mismatch stash is kept whole (D-8)');
         $E->ok(-e "$w/$E2/pending/eeeeee.post.md" && -e "$w/.orphans/$E2", 'a set with an unsaved stash is kept, and so is its orphan marker');
         $E->ok(-e "$w/heal/$A/item.count" && -e "$w/version.json" && -e "$w/evidence-index.tsv" && -e "$w/notes.txt",
@@ -99,7 +105,7 @@ PERL
         $E->ok(-d $E->var('TMP'), 'the symlink target is untouched');
         my @r = $E->rows('$WATCH/unknown.classic.jsonl', 'watch_prune');
         $E->count(\@r, 1, 'watch_prune row without --sid');
-        $E->is($r[0]{files}, 4, 'row counts');
+        $E->is($r[0]{files}, $links ? 4 : 5, 'row counts');
         $E->count([ $E->rows("\$WATCH/$B.classic.jsonl", 'watch_prune') ], 2, 'rows to the given session');
     },
 };

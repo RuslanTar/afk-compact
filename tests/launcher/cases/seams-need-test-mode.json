@@ -1,0 +1,77 @@
+{
+ "id": "seams-need-test-mode",
+ "spec": [
+  "SEL-2",
+  "SEL-3",
+  "SEAM-1"
+ ],
+ "note": "without STORE_TEST_MODE=1, STORE_HELPER=native, STORE_NATIVE_SUBS, STORE_TEST_UNAME and STORE_RECORD_NOTE are ignored: Perl runs, with no reason of their making and no note. Steps 1-2 call no-such-sub, which no generated routing table may name (the static check reads src/native/routing.json), so they hold against any entry: step 1 forces native, step 2 routes the call through STORE_NATIVE_SUBS. Step 3 is the hook form of SEL-2 (a stray STORE_HELPER=native must not turn every hook into a silent no-op) and checks STORE_TEST_UNAME too: a hook with no manifest ends in Perl whatever the table holds, unrouted (fallback=) or routed and failing its checks on this machine's own target (no-binary, or windows-not-routed while the flag is 0). An entry that honoured STORE_HELPER=native would print nothing; one that honoured the FreeBSD STORE_TEST_UNAME in a table that routes hook would print fallback=platform. The step needs a machine with a native target ($MACHINE_TARGET, written to a file only for that): elsewhere a correct entry gives platform too, so it is NOT RUN there. targets-seam-needs-test-mode (sh) routes ident in a copy of the sh shim for the seam on a routed call",
+ "steps": [
+  {
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "STORE_HELPER": "native",
+    "STORE_TEST_UNAME": "Darwin 23.6.0 arm64",
+    "STORE_RECORD_NOTE": "$WORK/note"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "note": null
+   }
+  },
+  {
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "argv": [
+    "no-such-sub",
+    "--sid",
+    "x"
+   ],
+   "env": {
+    "STORE_NATIVE_SUBS": "no-such-sub",
+    "STORE_RECORD_NOTE": "$WORK/note"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl no-such-sub --sid x fallback=\n",
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_HELPER": "native",
+    "STORE_RECORD_NOTE": "$WORK/note",
+    "STORE_TEST_UNAME": "FreeBSD 14.1-RELEASE amd64"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "note": null,
+    "stdout_re": "^perl $PLUGIN/helper/main\\.pl hook Stop fallback=(no-binary|windows-not-routed)?\\nstdin=\\{\"session_id\":\"$SID\"\\}\\n$"
+   },
+   "files": {
+    "$WORK/machine-target": "$MACHINE_TARGET"
+   }
+  }
+ ]
+}

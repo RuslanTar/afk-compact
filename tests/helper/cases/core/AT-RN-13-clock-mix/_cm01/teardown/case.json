@@ -1,0 +1,10 @@
+{
+ "id": "AT-RN-13-inner-teardown",
+ "note": "run by AT-RN-13 only: a case now and an age action in the case's teardown: refused, the teardown named",
+ "now": "2026-11-08T12:00:00+03:00",
+ "steps": [
+  {"setup": [{"write": "$TMP/f", "content": "x\n"}]},
+  {"name": "would pass", "exec": ["/bin/sh", "-c", "exit 0"], "expect": {"exit": 0}}
+ ],
+ "teardown": [{"age": "$TMP/f", "minutes": 60}]
+}

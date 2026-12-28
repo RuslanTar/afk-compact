@@ -1,0 +1,54 @@
+{
+ "id": "skills-run-int",
+ "note": "the helper gets INT while the skills' own run routine (skills::util::run, skills/util.pm:523-560: no process group, no signal handler) waits on a slow git (`project init` asks git for the top level; here a stub on PATH that writes its pid and sleeps 10 s; the signal goes the moment the pid is written). Today the helper dies by the signal (130, nothing on stdout) and its child runs on (no group to take along). This pins today's code so a native port with one run routine (lib/util.pm's util::run: group plus handlers, 143) does not change it unseen: W-PROC-4's anywhere-else line. The runner ends the child afterwards. On Windows NOT RUN (unix only: no INT the helper can catch, no Windows sleeper stub)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "runs_on": [
+  "unix"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "stub": "$TMP/bin/git",
+   "kind": "sleeper",
+   "seconds": 10,
+   "pidfile": "$TMP/child.pids"
+  }
+ ],
+ "callers": [
+  {
+   "name": "init",
+   "signal": "INT",
+   "kill_when": {
+    "file_nonempty": "$TMP/child.pids"
+   },
+   "argv": [
+    "project",
+    "init",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "init": {
+    "killed": true,
+    "exit_after_kill": 130,
+    "stdout_re": "\\A\\Z"
+   }
+  },
+  "children_left": {
+   "pidfile": "$TMP/child.pids",
+   "grace_ms": 1000
+  }
+ }
+}

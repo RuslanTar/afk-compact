@@ -125,7 +125,7 @@ jobs:
   helper:
     name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -133,9 +133,21 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The cases write under TMPDIR. A job-level env cannot read the runner context, so set it here.
-      - name: Point TMPDIR at the runner's temp folder
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      # The cases write under TMPDIR: not RUNNER_TEMP, which lies in the account's home (the runner
+      # refuses that), but on Linux a folder with a path as long as a Mac's own temp folder; a Mac
+      # keeps its own, by its real path (/var is a link there: the plugin prints /private/var, and
+      # the transcripts some cases write must hold the same).
+      - name: Point TMPDIR at a folder outside the account's home
+        run: |
+          d=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
+          if [ "$RUNNER_OS" = macOS ]; then d=$(cd "$TMPDIR" && pwd -P); else mkdir "$d"; fi
+          echo "TMPDIR=$d" >> "$GITHUB_ENV"
+      # /usr/bin/git asks xcodebuild for the tool when Xcode is the developer folder, and keeps the
+      # answer in a file the write sandbox of the cases refuses: about a second more for every git call,
+      # which the short deadlines of some cases do not have. The command line tools need no such search.
+      - name: Take git from the command line tools, not from Xcode
+        if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Library/Developer/CommandLineTools
       - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
         run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
       - name: Watcher cases

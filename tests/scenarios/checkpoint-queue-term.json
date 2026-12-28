@@ -1,0 +1,78 @@
+{
+ "id": "checkpoint-queue-term",
+ "note": "TERM while checkpoint waits for queue_cmd (a stub that writes its pid and sleeps 30 s; the signal goes the moment its pid is written): exit 143 and the queue_cmd process group taken along, so no queue_cmd process is left 1 s later. queue_cmd is a settings-file option, written to $HOME/.claude/settings.json as tests/helper/run.pl writes options. On Windows NOT RUN until the runner has a Windows sleeper stub; then only the Job Object rule is checked there (expect_on)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "golden": [
+  "M1-sessionstart-budget step 2"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "setup": [
+  {
+   "mkdir": "$TMP/nogit"
+  },
+  {
+   "write": "$HOME/.claude/settings.json",
+   "json": {
+    "pluginConfigs": {
+     "$BRAND@m": {
+      "options": {
+       "queue_cmd": "$TMP/slowq"
+      }
+     }
+    }
+   }
+  },
+  {
+   "stub": "$TMP/slowq",
+   "kind": "sleeper",
+   "seconds": 30,
+   "pidfile": "$TMP/slowq.pids"
+  }
+ ],
+ "callers": [
+  {
+   "name": "cp",
+   "signal": "TERM",
+   "kill_when": {
+    "file_nonempty": "$TMP/slowq.pids"
+   },
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "4d5e6f70",
+    "--cwd",
+    "$TMP/nogit"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "cp": {
+    "killed": true,
+    "exit_after_kill": 143
+   }
+  },
+  "no_children": {
+   "pidfile": "$TMP/slowq.pids",
+   "grace_ms": 1000
+  }
+ },
+ "expect_on": {
+  "windows": {
+   "callers": {
+    "cp": {
+     "killed": true
+    }
+   },
+   "no_children": {
+    "pidfile": "$TMP/slowq.pids",
+    "grace_ms": 1000
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "AT-RN-12-inner-near",
+ "note": "Tokens that want the runner's own pid (@RUN_PID@, the outer step's as_pid) and the pids two and four above it, the last only in a file the case copies with subst, beside the bare number one above it: the one offset skips the bare number (2, not 1) and moves the copied file's token too, so the outer step reads the three values two apart. A record's pid member that is one token alone is written as a number",
+ "now": "2026-10-21T10:00:00+00:00",
+ "tz": "UTC",
+ "steps": [
+  {
+   "name": "the tokens, a bare neighbour, a copied token and a record",
+   "setup": [
+    {"write": "$TMP/n", "text": "$FOREIGN_PID{@RUN_PID@} @RUN_PID+1@\n"},
+    {"copy": "near.txt", "to": "$TMP/near", "subst": true},
+    {"write": "$TMP/rec.json", "json": {"pid": "$FOREIGN_PID{@RUN_PID+2@}"}}
+   ],
+   "argv": ["ident", "--sid", "$SID"],
+   "expect": {"exit": 0, "files": [{"path": "$TMP/rec.json", "has": ["\\A\\{\"pid\":[0-9]+\\}\\n\\z"]},
+                                   {"path": "$TMP/near", "has": ["\\A[0-9]+\\n\\z"]}]}}
+ ]
+}

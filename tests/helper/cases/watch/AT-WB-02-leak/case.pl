@@ -44,7 +44,7 @@ my %got;
         my ($E) = @_;
         my ($out) = $E->outputs;
         $E->is(scalar @{ $got{zips} || [] }, 1, 'one zip written to --out') or return;
-        $E->is(sprintf('%o', $got{mode}), '600', 'zip mode 0600');
+        $E->mode_is($got{mode}, 0600, 'zip mode 0600');
         my $e = $got{e};
         my @names = sort keys %$e;
         my @rows = grep { m{\Arows/} } @names;

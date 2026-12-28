@@ -1,0 +1,152 @@
+{
+ "id": "cmd-signal-slow-child",
+ "spec": [
+  "CMD-2"
+ ],
+ "tags": [
+  "sh",
+  "unix",
+  "slow"
+ ],
+ "note": "TERM, HUP or INT while the helper waits on a slow child gives the helper's 143 and leaves no process; `wait` gives 130 on INT and 143 on TERM",
+ "steps": [
+  {
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "s"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "checkpoint",
+    "STUB_DO": "pid:$WORK/pids slow-child"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "TERM"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "stub checkpoint --sid s root=$PLUGIN fallback=\nready\n",
+    "pids_gone_ms": 3000,
+    "group_empty": true
+   }
+  },
+  {
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "s"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "checkpoint",
+    "STUB_DO": "pid:$WORK/pids slow-child"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "HUP"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "stub checkpoint --sid s root=$PLUGIN fallback=\nready\n",
+    "pids_gone_ms": 3000,
+    "group_empty": true
+   }
+  },
+  {
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "s"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "checkpoint",
+    "STUB_DO": "pid:$WORK/pids slow-child"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "INT"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "stub checkpoint --sid s root=$PLUGIN fallback=\nready\n",
+    "pids_gone_ms": 3000,
+    "group_empty": true
+   }
+  },
+  {
+   "argv": [
+    "wait",
+    "--max",
+    "30"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "wait",
+    "STUB_DO": "pid:$WORK/pids wait-signals"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "INT"
+   },
+   "expect": {
+    "exit": 130,
+    "stdout": "stub wait --max 30 root=$PLUGIN fallback=\nwaiting\n",
+    "pids_gone_ms": 3000
+   }
+  },
+  {
+   "argv": [
+    "wait",
+    "--max",
+    "30"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "wait",
+    "STUB_DO": "pid:$WORK/pids wait-signals"
+   },
+   "signal": {
+    "after_ms": 600,
+    "sig": "TERM"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "stub wait --max 30 root=$PLUGIN fallback=\nwaiting\n",
+    "pids_gone_ms": 3000
+   }
+  }
+ ]
+}

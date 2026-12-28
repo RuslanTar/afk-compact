@@ -1,0 +1,139 @@
+{
+ "id": "postcompact-subagents-3",
+ "note": "3 PostCompact payloads for 3 parallel subagent compactions of one session, started together: 3 distinct subagent copies, no MANIFEST write, no main copy, each hook well under its timeout (2 rounds)",
+ "golden": [
+  "AT-M4-07 step 1"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R3, when slice C ports hook, its only caller: an unported native hook drains stdin and exits 0, so before then the scenario would fail, not print NOT RUN; with a Perl helper it runs whenever --round is not given",
+ "rounds": 2,
+ "setup": [
+  {
+   "write": "$WATCH/$SID/dispatch/a1000001.json",
+   "json": {
+    "v": 1,
+    "nonce": "a1000001",
+    "session_id": "$SID",
+    "actor": "a1111111aaaa",
+    "agent_id": "a1111111aaaa",
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "none",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
+  },
+  {
+   "write": "$WATCH/$SID/dispatch/a2000002.json",
+   "json": {
+    "v": 1,
+    "nonce": "a2000002",
+    "session_id": "$SID",
+    "actor": "a2222222bbbb",
+    "agent_id": "a2222222bbbb",
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "none",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
+  },
+  {
+   "write": "$WATCH/$SID/dispatch/a3000003.json",
+   "json": {
+    "v": 1,
+    "nonce": "a3000003",
+    "session_id": "$SID",
+    "actor": "a3333333cccc",
+    "agent_id": "a3333333cccc",
+    "trigger": "auto",
+    "channel": "mod-hook",
+    "resume_pref": "none",
+    "midturn": false,
+    "tags": [],
+    "instructions_sha8": "00000000",
+    "instructions_bytes": 4000,
+    "cc_version": "2.1.306",
+    "load_id": "test",
+    "pid": 424242,
+    "pid_lstart": "Tue Oct 21 09:00:00 2026",
+    "ts": "2026-10-21T14:04:52+03:00"
+   }
+  },
+  {
+   "mkdir": "$TMP/work"
+  }
+ ],
+ "callers": [
+  {
+   "name": "sub1",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_text": "{\"session_id\": \"$SID\", \"transcript_path\": \"$TMP/proj/$SID.jsonl\", \"cwd\": \"$TMP/work\", \"hook_event_name\": \"PostCompact\", \"trigger\": \"auto\", \"compact_summary\": \"<summary>\\n⟪$BRAND v1 n=a1000001 s=sub⟫\\n## Task as assigned: \\\"count the rows\\\"\\n## Report: text to parent\\n## Next action: report\\n⟪/$BRAND n=a1000001⟫\\n</summary>\"}"
+  },
+  {
+   "name": "sub2",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_text": "{\"session_id\": \"$SID\", \"transcript_path\": \"$TMP/proj/$SID.jsonl\", \"cwd\": \"$TMP/work\", \"hook_event_name\": \"PostCompact\", \"trigger\": \"auto\", \"compact_summary\": \"<summary>\\n⟪$BRAND v1 n=a2000002 s=sub⟫\\n## Task as assigned: \\\"count the rows\\\"\\n## Report: text to parent\\n## Next action: report\\n⟪/$BRAND n=a2000002⟫\\n</summary>\"}"
+  },
+  {
+   "name": "sub3",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "stdin_text": "{\"session_id\": \"$SID\", \"transcript_path\": \"$TMP/proj/$SID.jsonl\", \"cwd\": \"$TMP/work\", \"hook_event_name\": \"PostCompact\", \"trigger\": \"auto\", \"compact_summary\": \"<summary>\\n⟪$BRAND v1 n=a3000003 s=sub⟫\\n## Task as assigned: \\\"count the rows\\\"\\n## Report: text to parent\\n## Next action: report\\n⟪/$BRAND n=a3000003⟫\\n</summary>\"}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "sub1": {
+    "stdout_re": "\\A\\Z",
+    "max_ms": 5000
+   },
+   "sub2": {
+    "stdout_re": "\\A\\Z",
+    "max_ms": 5000
+   },
+   "sub3": {
+    "stdout_re": "\\A\\Z",
+    "max_ms": 5000
+   }
+  },
+  "files": [
+   {
+    "path": "$ROOT/work/general/compact/subagents/*_c1-a*.md",
+    "count": 3
+   },
+   {
+    "path": "$HOME/.claude/trash-staging/*/*/MANIFEST.tsv",
+    "count": 0
+   },
+   {
+    "path": "$ROOT/work/general/compact/*.md",
+    "count": 0
+   }
+  ]
+ }
+}

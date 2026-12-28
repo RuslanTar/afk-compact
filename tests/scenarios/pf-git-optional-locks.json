@@ -1,0 +1,97 @@
+{
+ "id": "pf-git-optional-locks",
+ "note": "port fix PF-1 (fix 1): every git the helper runs gets GIT_OPTIONAL_LOCKS=0, so no call takes index.lock or rewrites a stale index in the user's repository. A `git` stub on PATH logs `GOL=0` for each call that has GIT_OPTIONAL_LOCKS=0 and `BAD GOL=<value or unset>` for any other (unset, empty, 1, false), then runs the real git. Perl sets it only on lib/git.pm's path (hooks, checkpoint, status, measure --compact); skills::util::run (begin, publish, locate, measure <handoff>, evidence) does not, so `locate` logs `BAD GOL=unset` and Perl fails this scenario (known red). Callers: locate, begin, and evidence --clone (gitfacts::where), one after the other; the log must hold GOL=0 and no BAD line",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/bin/git",
+   "mode": "0755",
+   "text": "#!/bin/sh\nif [ \"${GIT_OPTIONAL_LOCKS-}\" = 0 ]; then echo GOL=0; else echo \"BAD GOL=${GIT_OPTIONAL_LOCKS-unset}\"; fi >> '$TMP/git-env.txt'\nexec /usr/bin/git \"$@\"\n"
+  },
+  {
+   "write": "$ROOT/work/general/.staging/$SID8-0badc0de/settings.json",
+   "json": {
+    "session_id": "$SID",
+    "sid8": "$SID8",
+    "nonce": "0badc0de",
+    "bucket": "$ROOT/work/general",
+    "stem": "2026-10-21_14-05-12_$SID8_general"
+   }
+  }
+ ],
+ "callers": [
+  {
+   "name": "locate",
+   "argv": [
+    "locate",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work"
+  },
+  {
+   "name": "begin",
+   "argv": [
+    "begin",
+    "--sid",
+    "$SID",
+    "--cwd",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work",
+   "after": "locate"
+  },
+  {
+   "name": "evidence",
+   "argv": [
+    "evidence",
+    "--stage",
+    "$ROOT/work/general/.staging/$SID8-0badc0de",
+    "--clone",
+    "$TMP/work"
+   ],
+   "cwd": "$TMP/work",
+   "after": "begin"
+  }
+ ],
+ "expect": {
+  "exit": [
+   0,
+   3
+  ],
+  "files": [
+   {
+    "path": "$TMP/git-env.txt",
+    "contains": [
+     "GOL=0"
+    ],
+    "lacks": [
+     "BAD"
+    ]
+   }
+  ]
+ },
+ "known_red": {
+  "unix": {
+   "why": "port fix PF-1 (cli.json port_fixes): Perl's skills::util::run sets no GIT_OPTIONAL_LOCKS (locate logs BAD GOL=unset)",
+   "fails": [
+    "^files \\$TMP/git-env\\.txt: contains 'BAD', which it must not$"
+   ]
+  },
+  "windows": {
+   "why": "port fix PF-1 (cli.json port_fixes): Perl's skills::util::run sets no GIT_OPTIONAL_LOCKS (locate logs BAD GOL=unset) [I: Git Bash's MSYS Perl runs the same Perl code; its failure lines are the unix ones, not yet seen on Windows]",
+   "fails": [
+    "^files \\$TMP/git-env\\.txt: contains 'BAD', which it must not$"
+   ]
+  }
+ }
+}

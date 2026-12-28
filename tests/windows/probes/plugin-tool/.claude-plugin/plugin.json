@@ -1,0 +1,6 @@
+{
+  "name": "winprobe-tool",
+  "version": "0.0.1",
+  "description": "Windows probe plugin for the bash-tool session: exec-form SessionStart, PreToolUse and PostToolUse entries for the Bash tool (P-W3, P-W8). Test tooling of tests/windows/probes; never shipped.",
+  "license": "Apache-2.0"
+}

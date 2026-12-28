@@ -1,0 +1,105 @@
+{
+ "id": "cmd-exec-failed",
+ "spec": [
+  "SEL-6"
+ ],
+ "note": "outside hook mode a native start that fails is not retried in Perl: a non-zero exit, nothing on stdout. The sh shim (steps tagged unix): dash gives 126 or 127, and bash 3.2 (macOS /bin/sh) exits 1 after a #! line it cannot run. The Windows entry (steps tagged windows; proposed, SEL-6): 126, since the file exists but cannot be started",
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "expect": {
+    "exit": [
+     1,
+     126,
+     127
+    ],
+    "stdout": ""
+   },
+   "tags": [
+    "unix"
+   ]
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken-126"
+   },
+   "expect": {
+    "exit": [
+     1,
+     126,
+     127
+    ],
+    "stdout": ""
+   },
+   "tags": [
+    "unix"
+   ]
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 126,
+    "stdout": ""
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status"
+   },
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "broken-126"
+   },
+   "tags": [
+    "windows"
+   ],
+   "expect": {
+    "exit": 126,
+    "stdout": ""
+   }
+  }
+ ]
+}

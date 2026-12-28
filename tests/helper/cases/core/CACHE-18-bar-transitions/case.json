@@ -1,6 +1,6 @@
 {
  "id": "CACHE-18-bar-transitions",
- "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps and the --ascii and locale steps pin WT_SESSION and test the same forms there as on macOS and Linux, which never read it; the steps that need msys-perl run there only and check the ASCII twin end to end.",
+ "note": "0.1.15: the meter across a compaction and a prompt sent. `compacted` shows from the compaction until the next main request starts (one Claude Code recorded, or an optimistic one), a keep-warm ping that read the cache, or prompt_cache moved past it; it has no time limit, as the context after a compaction is a fresh start. A main request Claude Code has not recorded yet (the transcript's last main request more than 5 s after the start prompt_cache has, at most 10 minutes old, not in the future, after any compaction) reads optimistically warm from its start (`0m`, `optimistic` true): no cold or compacted flash at a prompt, and on a warm cache the age starts again. Past 10 minutes such a request stops counting and the reading returns to prompt_cache's, or to compacted. On Git for Windows' MSYS perl the meter is ASCII unless WT_SESSION (Windows Terminal's) is set (cache.pl), so the block-glyph steps pin WT_SESSION and print the block meter there as on macOS and Linux, which never read it; the --ascii and locale steps pin it too, so their ASCII meter comes from --ascii or the locale alone, as on macOS and Linux; the steps that need msys-perl run there only and check the ASCII twin end to end.",
  "now": "2026-11-09T12:00:00Z",
  "tz": "UTC",
  "steps": [
@@ -2920,7 +2920,7 @@
    }
   },
   {
-   "name": "the same, --color always: the normal warm colour, no `…` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
+   "name": "the same, --color always: the normal warm colour, no `...` (ASCII twin: an MSYS perl outside Windows Terminal, no WT_SESSION)",
    "needs": [
     "msys-perl"
    ],

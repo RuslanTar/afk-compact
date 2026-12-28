@@ -1,0 +1,58 @@
+{
+ "id": "record-test-build-hook",
+ "spec": [
+  "REC-2"
+ ],
+ "tags": [
+  "test-build"
+ ],
+ "note": "a test build's entry records a native hook as one raw capture (store-raw-capture/1, the call's argv, and the record note of the recorded run in `helper`); the hook still exits 0 with empty stderr and the helper's stdout. STORE_RECORD_DIR is given as $WORK_MSYS: the sh shim takes it only as an absolute path that starts with / (src/launcher.tmpl), and under Git Bash that is the /c/... form (W-PATH-2), never C:\\...; elsewhere it is $WORK",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STORE_RECORD_DIR": "$WORK_MSYS/rec",
+    "STORE_RECORD_NOTE": null
+   },
+   "perl": "real",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "files": {
+    "$WORK/rec/.store-record-dir": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "glob_count": {
+     "$WORK/rec/raw/*.json": 1
+    },
+    "row": {
+     "file": "$WORK/rec/raw/*.json",
+     "fields": {
+      "format": "store-raw-capture/1",
+      "call": [
+       "hook",
+       "Stop"
+      ],
+      "hook": true,
+      "exit": 0,
+      "helper": {
+       "re": "^helper=native target=$TARGET\\n?$"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

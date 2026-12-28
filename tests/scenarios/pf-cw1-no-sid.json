@@ -1,0 +1,190 @@
+{
+ "id": "pf-cw1-no-sid",
+ "note": "port fix PF-11 (finding CW-1 of a Cowork check; ship-cw1's Perl, in this tree since the 0.1.11 merge, 2150935b): `status` with no session id (--sid missing, empty, spaces only, `${CLAUDE_SESSION_ID}` left as written, a bare `CLAUDE_SESSION_ID`) or a placeholder id (`unknown`) prints the watcher lines, `session: unknown (no session id); ...`, the settings-only thresholds, the smokeDue lines and the store-wide lines (the queue line among them), leaves out this session's lines and the reconcile line, and writes nothing (no row file under the log folder, once markers or session folder); a value that is not a session id is still refused. Every command that works on one session's state refuses no session id with the reason on stderr (exit 64), and a placeholder id as the plugin's placeholder. `queue-add` is the exception, as its rule is never to fail the model's Bash call: no session id stays `NOT QUEUED (invalid): usage queue-add ...; keep it in Questions` and a placeholder id is `NOT QUEUED (error): keep it in Questions`, both on stdout with exit 0 (R0a's Perl takes `unknown` as a session id and answers `NOT QUEUED (off)`). The skills' side is pf-cw1-skills-no-sid. Before the 0.1.11 merge R0a's Perl refused status too (`usage: --sid is required`, exit 64) and gave no reason; it passes under Perl since the merge (PF-11 perl_has 2150935b)",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "callers": [
+  {
+   "name": "status_empty",
+   "argv": [
+    "status",
+    "--sid",
+    ""
+   ]
+  },
+  {
+   "name": "status_missing",
+   "argv": [
+    "status"
+   ]
+  },
+  {
+   "name": "status_unsubst",
+   "argv": [
+    "status",
+    "--sid",
+    "${CLAUDE_SESSION_ID}"
+   ]
+  },
+  {
+   "name": "status_spaces",
+   "argv": [
+    "status",
+    "--sid",
+    "   "
+   ]
+  },
+  {
+   "name": "status_placeholder",
+   "argv": [
+    "status",
+    "--sid",
+    "unknown"
+   ]
+  },
+  {
+   "name": "status_bare_name",
+   "argv": [
+    "status",
+    "--sid",
+    "CLAUDE_SESSION_ID"
+   ]
+  },
+  {
+   "name": "status_bad",
+   "argv": [
+    "status",
+    "--sid",
+    "not a sid"
+   ]
+  },
+  {
+   "name": "reconcile_empty",
+   "argv": [
+    "reconcile",
+    "--sid",
+    ""
+   ]
+  },
+  {
+   "name": "checkpoint_unsubst",
+   "argv": [
+    "checkpoint",
+    "--sid",
+    "${CLAUDE_SESSION_ID}",
+    "--nonce",
+    "f1000001"
+   ]
+  },
+  {
+   "name": "reconcile_spaces",
+   "argv": [
+    "reconcile",
+    "--sid",
+    "  "
+   ]
+  },
+  {
+   "name": "ident_placeholder",
+   "argv": [
+    "ident",
+    "--sid",
+    "anon-0123456789abcdef"
+   ]
+  },
+  {
+   "name": "queue_add_empty",
+   "argv": [
+    "queue-add",
+    "--sid",
+    "",
+    "--nonce",
+    "f1000001"
+   ]
+  },
+  {
+   "name": "queue_add_placeholder",
+   "argv": [
+    "queue-add",
+    "--sid",
+    "unknown",
+    "--nonce",
+    "f1000001"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "callers": {
+   "status_empty": {
+    "stdout_re": "^session: unknown \\(no session id\\); this session's compactions, escalations, halt, policy and hook rows are not shown\\nthresholds: settings only \\(target \\S+ · soft max \\S+ · min_window \\S+\\)\\nsmokeDue: [\\s\\S]*^queue: \\S",
+    "stdout_lacks_re": "reconcile --sid"
+   },
+   "status_missing": {
+    "stdout_re": "^session: unknown \\(no session id\\)"
+   },
+   "status_unsubst": {
+    "stdout_re": "^session: unknown \\(no session id\\)"
+   },
+   "status_bad": {
+    "exit": 64,
+    "stderr_empty": false,
+    "stderr": "usage: --sid is not a session id\n"
+   },
+   "reconcile_empty": {
+    "exit": 64,
+    "stderr_empty": false,
+    "stderr": "usage: --sid is required (no session id; this command works on one session's state and never runs without its id)\n"
+   },
+   "checkpoint_unsubst": {
+    "exit": 64,
+    "stderr_empty": false,
+    "stderr": "usage: --sid is required (the session id was not substituted; this command works on one session's state and never runs without its id)\n"
+   },
+   "status_spaces": {
+    "stdout_re": "^session: unknown \\(no session id\\); this session's compactions, escalations, halt, policy and hook rows are not shown$",
+    "stdout_lacks_re": "reconcile --sid"
+   },
+   "status_placeholder": {
+    "stdout_re": "^session: unknown \\(no session id\\); this session's compactions, escalations, halt, policy and hook rows are not shown$"
+   },
+   "status_bare_name": {
+    "stdout_re": "^session: unknown \\(no session id\\); this session's compactions, escalations, halt, policy and hook rows are not shown$"
+   },
+   "reconcile_spaces": {
+    "exit": 64,
+    "stderr_empty": false,
+    "stderr": "usage: --sid is required (no session id; this command works on one session's state and never runs without its id)\n"
+   },
+   "ident_placeholder": {
+    "exit": 64,
+    "stderr_empty": false,
+    "stderr": "usage: --sid is not a session id (anon-0123456789abcdef is the plugin's placeholder for rows without one)\n"
+   },
+   "queue_add_empty": {
+    "stdout": "NOT QUEUED (invalid): usage queue-add --sid S --nonce N [--file F]; keep it in Questions\n"
+   },
+   "queue_add_placeholder": {
+    "stdout": "NOT QUEUED (error): keep it in Questions\n"
+   }
+  },
+  "files": [
+   {
+    "path": "$WATCH/*/once/*",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/anon-*",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/*.jsonl",
+    "count": 0
+   },
+   {
+    "path": "$WATCH/unknown",
+    "count": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "id": "hook-stdout-bytes",
+ "spec": [
+  "HOOK-2",
+  "CMD-1"
+ ],
+ "covers": [
+  "W-ENC"
+ ],
+ "note": "stdout is the helper's bytes unchanged (CRLF kept, no LF added, non-ASCII as written), in a hook and in a command",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "hook",
+    "STUB_DO": "cat:$WORK/out.txt"
+   },
+   "stdin": "{}",
+   "files": {
+    "$WORK/out.txt": "first\r\nsecond é 日本 🙂\nno newline at the end"
+   },
+   "expect": {
+    "exit": 0,
+    "stderr_empty": true,
+    "stdout": "stub hook Stop root=$PLUGIN fallback=\nstdin={}\nfirst\r\nsecond é 日本 🙂\nno newline at the end"
+   }
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "status",
+    "STUB_DO": "cat:$WORK/out.txt"
+   },
+   "files": {
+    "$WORK/out.txt": "first\r\nsecond é 日本 🙂\nno newline at the end"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "stub status root=$PLUGIN fallback=\nfirst\r\nsecond é 日本 🙂\nno newline at the end"
+   }
+  }
+ ]
+}

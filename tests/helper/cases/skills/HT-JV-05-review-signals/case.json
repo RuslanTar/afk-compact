@@ -1,12 +1,12 @@
 {
  "id": "HT-JV-05",
+ "mtime_clock": {"real": "the job outputs are dated 60 min back on the real clock for heal-check's V5 quiet test, and every heal-check step runs on the real clock (no now); the steps with a now (begin, stamp, publish) read no output age"},
  "needs": ["unix-pid1"],
  "tmp_base": "repo",
  "layer": "H",
  "owner": "skills",
  "note": "A multi-line recorded command is copied into the recipe in its one-line form and heal-check and the lint compare against that form (no recipe-mismatch), while run: stays the record byte for byte; a Bash call outside the bounded transcript scan leaves V1 unmeasured, so the job is LOST low and asked; a live owner pid whose start time cannot be checked leaves V2 unmeasured, never 'owner ended', so the job is not relaunched",
  "tz": "Etc/GMT-3",
- "mtime_real_clock": "the heal-check steps carry no now and read the job output's quiet time (V5) against the real clock, so the age is set on the real clock; the fixed now sits only on the begin, stamp and publish steps, which only record the file in the evidence manifest and never compare its mtime with now",
  "steps": [
   {
    "setup": [

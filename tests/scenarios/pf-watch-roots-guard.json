@@ -1,0 +1,61 @@
+{
+ "id": "pf-watch-roots-guard",
+ "note": "port fix PF-14 (ruling H-1): the watcher writes nothing when the check of any root it would write under is not ok (WATCH §6.1, MOD-SPEC §1.2 D-12). Here the home folder is a dotfiles git work tree (a minimal .git, nothing ignored), so the default handoff root $HOME/.claude/handoffs and its .watch are root-in-git and core's watch dir is unset (rc.pm). Before the release's fix (v011-roots-guard; in Perl since c341efa1, cli.json PF-14 perl_has) Perl's watch/ctx.pm refused() read a `refused` key that roots::check never returns, so it never refused, and ctx init fell back to <handoff_root>/.watch, where PostCompact and Stop wrote the watcher's files; Perl passes it now. This case alone passes for a port that only drops the fallback while its guard never refuses: pf-watch-roots-guard-logdir and pf-watch-roots-guard-no-fallback pin the guard itself",
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "round": "R3, when slice C ports hook and the watcher, its only caller: an unported native hook drains stdin, exits 0 and writes nothing, so before then the scenario would pass for nothing; with a Perl helper it runs whenever --round is not given",
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "mkdir": "$HOME/.git/objects"
+  },
+  {
+   "mkdir": "$HOME/.git/refs/heads"
+  },
+  {
+   "write": "$HOME/.git/HEAD",
+   "text": "ref: refs/heads/main\n"
+  },
+  {
+   "write": "$HOME/.git/config",
+   "text": "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+  }
+ ],
+ "callers": [
+  {
+   "name": "postcompact",
+   "argv": [
+    "hook",
+    "PostCompact"
+   ],
+   "cwd": "$TMP/work",
+   "stdin_text": "{\"session_id\":\"$SID\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\",\"cwd\":\"$TMP/work\",\"hook_event_name\":\"PostCompact\",\"trigger\":\"auto\",\"compact_summary\":\"<summary>\\nStep 1: done\\n</summary>\"}"
+  },
+  {
+   "name": "stop",
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "cwd": "$TMP/work",
+   "after": "postcompact",
+   "stdin_text": "{\"session_id\":\"$SID\",\"hook_event_name\":\"Stop\",\"cwd\":\"$TMP/work\",\"transcript_path\":\"$TMP/proj/$SID.jsonl\"}"
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stderr_empty": true,
+  "files": [
+   {
+    "path": "$ROOT",
+    "count": 0
+   },
+   {
+    "path": "$HOME/.claude/*",
+    "count": 0
+   }
+  ]
+ }
+}

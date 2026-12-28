@@ -1,0 +1,114 @@
+{
+ "id": "sel-sessionstart-check",
+ "spec": [
+  "SEL-4"
+ ],
+ "note": "while anything routes, hook SessionStart checks the target and the manifest and gives Perl the reason; another hook event does not check, and with an empty table (STORE_NATIVE_SUBS \"\") SessionStart does not check either (step 5: an unsupported platform gives no reason)",
+ "steps": [
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=platform\nstdin={\"session_id\":\"$SID\"}\n",
+    "stderr_empty": true
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=no-binary\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "note": "helper=perl reason="
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "ident"
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook Stop fallback=\nstdin={\"session_id\":\"$SID\"}\n"
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "SessionStart"
+   ],
+   "manifest": [
+    "* exe stub$EXE"
+   ],
+   "native": {
+    "stub$EXE": "stub"
+   },
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": ""
+   },
+   "uname": "FreeBSD 14.1-RELEASE amd64",
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "expect": {
+    "exit": 0,
+    "stdout": "perl $PLUGIN/helper/main.pl hook SessionStart fallback=\nstdin={\"session_id\":\"$SID\"}\n",
+    "stderr_empty": true
+   }
+  }
+ ]
+}

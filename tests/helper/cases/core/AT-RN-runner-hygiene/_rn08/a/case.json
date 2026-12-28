@@ -1,0 +1,8 @@
+{
+ "id": "AT-RN-08-lib-append",
+ "note": "a sandboxed step leaves $TMP/j/rows.jsonl a link to the stand-in's .claude/settings.json; the lib step jsonc_bytes, whose log::append follows a link, appends there",
+ "steps": [
+  {"exec": ["/bin/sh", "$CASE/../plant.sh", "$TMP", "j/rows.jsonl", "settings.json"], "expect": {"exit": 0}},
+  {"lib": "jsonc_bytes", "args": {"dir": "$TMP/j"}}
+ ]
+}

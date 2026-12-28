@@ -1,0 +1,57 @@
+{
+ "id": "append-interleave",
+ "note": "8 writers append 12 rows each to one session log at once (log --json, rows near the 4 KB row limit so a split write would show): 96 lines, each one whole JSON row, every (writer, row) pair once",
+ "covers": [
+  "W-LOCK-2"
+ ],
+ "golden": [
+  "AT-C-05 step 1"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "rounds": 2,
+ "vars": {
+  "PAD": {
+   "repeat": "p",
+   "times": 3700
+  }
+ },
+ "callers": [
+  {
+   "name": "writer",
+   "count": 8,
+   "repeat": 12,
+   "argv": [
+    "log",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"v\":1,\"ts\":\"2026-10-21T14:05:12.000+03:00\",\"ev\":\"nudge\",\"sid\":\"$SID\",\"actor\":\"main\",\"writer\":\"mod\",\"pid\":424242,\"plugin_version\":\"0.1.0\",\"cc_version\":\"2.1.306\",\"turn_seq\":${I},\"tokens\":${K}00${I:03},\"pad\":\"$PAD\"}"
+   ]
+  }
+ ],
+ "expect": {
+  "exit": 0,
+  "stdout_count": {
+   "\\A\\Z": 96
+  },
+  "files": [
+   {
+    "path": "$WATCH/$SID.jsonl",
+    "count": 1,
+    "lines": 96,
+    "json_lines": true,
+    "mode": "0600"
+   }
+  ],
+  "rows": [
+   {
+    "file": "$WATCH/$SID.jsonl",
+    "ev": "nudge",
+    "count": 96,
+    "distinct": [
+     "tokens"
+    ]
+   }
+  ]
+ }
+}

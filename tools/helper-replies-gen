@@ -16,11 +16,34 @@ Recorded text is made portable: the plugin folder becomes $PLUGIN (the helper pr
 quoted launcher path in commands), the temp dir becomes $TMP, the temp HOME becomes ~ and the
 plugin name is split out (each string is kept as parts; join them with a name), so the module
 holds no user path and no name. ASCII escapes keep marker shapes out of plugin/'s plain text.
+
+On Windows the sh launcher runs under Git for Windows' bin/sh.exe (tools/lib/hostrun.py:
+CreateProcess runs no #! line) with Git's folder holding git.exe and its usr/bin as PATH
+(hostrun.git_path), the stand-in for the POSIX system folders. The helper's env also gets what a
+Windows child needs (SYSTEMROOT, WINDIR, COMSPEC, PATHEXT), USERPROFILE as HOME, and TEMP and TMP
+as the folder the temp dir sits in: Git mounts /tmp on the child's TMP (usertemp), so that is
+where the helper's /tmp is. The helper is an MSYS program there, so every path the calls hand it
+(argv, stdin, the files ht_setup writes) is in its MSYS spelling (/tmp/..., cygpath -u run with
+the helper's own env), as on a POSIX host, and each spelling of the temp dir (native, with /,
+MSYS and the drive form /c/...) reads as $TMP in the record. The launcher's own path, sh's $0, is
+the Windows one with / separators (hostrun.sh_path): the launcher finds its plugin folder from a
+$0 that holds a /, and its `pwd -P` spells that folder the MSYS way. Every file written for the
+helper ends its lines with LF (newline="\n"), so the helper reads the same bytes on every host:
+Windows' text mode would write CRLF, which the MSYS helper reads as it is (its readers drop a
+trailing CR today, so the replies would not differ, but the record should not depend on that).
+No call word goes on the Windows command line there (start_argv): the MSYS runtime parses that
+line again by Cygwin rules (a backslash is no escape, an unquoted word is globbed, braces too), so
+the JSON words of the log calls and the empty --model word would reach the helper changed. Each
+call's words go NUL-separated in a file that the runtime's bash reads back and execs
+(tools/lib/replay_os.py msys_argv, as helper-replay runs its records); the recorded argv is the
+call's own words either way.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json, ntpath, os, shutil, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import hostrun  # noqa: E402
 OUT = os.path.join(REPO, "plugin", "tests", "unit", "_gen", "helper-replies.gen.ts")
 PLUGIN = os.path.join(REPO, "plugin")
 # The launcher folder: one constant, as in tools/build, deps.ts and ctx.pm.
@@ -56,9 +79,10 @@ def summary(name):
 TRAILER = "A closing line the summary itself does not hold.\n"
 
 
-def ht_setup(tmp, home):
+def ht_setup(tmp, home, spell=lambda p: p):
     """Files `begin` and `publish` (WP-skills) write for a bound ht, written here directly so the
-    recorded `handoff-state` replies cover every form (core lib/handoff_turn.pm)."""
+    recorded `handoff-state` replies cover every form (core lib/handoff_turn.pm). spell gives a
+    path as the helper spells it (Spelling.helper), for the paths these files hold."""
     # the default handoff_root (0.1.2: ~/.local/state/<name>/handoffs)
     root = os.path.join(home, ".local", "state", brand(), "handoffs")
     d = os.path.join(root, ".watch", SID, "handoff-turn")
@@ -67,10 +91,10 @@ def ht_setup(tmp, home):
               HT_NOFINISH: os.path.join(bucket, ".staging", "it's-0a0b0c04")}
     for ht, st in stages.items():
         os.makedirs(st)
-        with open(os.path.join(st, "body.md"), "w", encoding="utf-8") as f:
+        with open(os.path.join(st, "body.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write("# LAB-42 retry\n" if ht == HT_DRAFT else "")
-        with open(os.path.join(d, ht + ".stage"), "w", encoding="utf-8") as f:
-            f.write(st + "\n")
+        with open(os.path.join(d, ht + ".stage"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(spell(st) + "\n")
     # Published: a bound stage with its nonce, the claim, and the handoff file in place
     # as publish writes it (frontmatter, marker, body, the stage's sentinel last). Publish-failed:
     # a bound stage and a claim whose file was never placed.
@@ -80,22 +104,22 @@ def ht_setup(tmp, home):
     for ht, (nonce, base) in claims.items():
         st = os.path.join(bucket, ".staging", "5e55a001-" + nonce)
         os.makedirs(st)
-        with open(os.path.join(st, "body.md"), "w", encoding="utf-8") as f:
+        with open(os.path.join(st, "body.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write("# LAB-42 retry\n")
-        with open(os.path.join(st, "settings.json"), "w", encoding="utf-8") as f:
-            f.write(json.dumps({"nonce": nonce, "bucket": bucket, "stem": base[:-3]}) + "\n")
-        with open(os.path.join(d, ht + ".stage"), "w", encoding="utf-8") as f:
-            f.write(st + "\n")
+        with open(os.path.join(st, "settings.json"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"nonce": nonce, "bucket": spell(bucket), "stem": base[:-3]}) + "\n")
+        with open(os.path.join(d, ht + ".stage"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(spell(st) + "\n")
         path = os.path.join(bucket, base)
-        with open(os.path.join(d, ht + ".published"), "w", encoding="utf-8") as f:
-            f.write(path + "\n")
+        with open(os.path.join(d, ht + ".published"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(spell(path) + "\n")
         if ht == HT_PUBLISHED:
-            with open(path, "w", encoding="utf-8") as f:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write("---\ntype: handoff\nstatus: in-progress\n---\n"
                         "\u27ea{0} v1 n={1} s=manual\u27eb\n# LAB-42 retry\n"
                         "\u27ea/{0} n={1}\u27eb\n".format(name, nonce))
-            with open(os.path.join(st, "published"), "w", encoding="utf-8") as f:
-                f.write(path + "\n")
+            with open(os.path.join(st, "published"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(spell(path) + "\n")
 
 
 def calls(tmp):
@@ -165,13 +189,69 @@ def calls(tmp):
     ]
 
 
-def portable(s, tmp, home, name, stage):
+class Spelling:
+    """How the helper spells the run's temp paths. On a POSIX host as Python does. On Windows the
+    helper is an MSYS program: tmp is msys (its cygpath -u spelling) there, and a path under tmp
+    is spelled msys + the rest with / (helper); forms() lists each spelling a reply may hold,
+    the drive form /c/... too (MSYS's spelling of a path no mount covers)."""
+
+    def __init__(self, tmp, msys=None):
+        self.tmp, self.msys = tmp, msys
+
+    def helper(self, p):
+        if self.msys is None or not (p == self.tmp or p.startswith((self.tmp + "\\", self.tmp + "/"))):
+            return p
+        return self.msys + p[len(self.tmp):].replace("\\", "/")
+
+    def forms(self, p):
+        out = [p]
+        if self.msys is not None:
+            fwd = p.replace("\\", "/")
+            drive = "/" + fwd[0].lower() + fwd[2:] if len(fwd) > 2 and fwd[1] == ":" and fwd[2] == "/" else None
+            out += [x for x in (fwd, self.helper(p), drive) if x and x not in out]
+        return out
+
+
+def helper_env(tmp, home, path):
+    """The helper's env: HOME, PATH, TZ, TMPDIR and the test switches; on Windows also
+    hostrun.child_env's system variables, USERPROFILE (HOME) and TEMP and TMP, the folder tmp sits
+    in (where Git mounts the helper's /tmp: its usertemp, the child's TMP)."""
+    env = {"HOME": home, "PATH": path, "TZ": "Etc/GMT-3", "TMPDIR": tmp,
+           "STORE_TEST_MODE": "1", "STORE_TEST_NOW": NOW, "STORE_TEST_CLAUDE_PID": CLAUDE_PID}
+    if hostrun.windows():
+        env.update(USERPROFILE=home, TEMP=os.path.dirname(tmp), TMP=os.path.dirname(tmp))
+    return hostrun.child_env(env)
+
+
+def windows_setup(tmp, home):
+    """(Spelling, env) for the helper's run on Windows: Git for Windows' folder found as
+    hostrun.git_dir finds it, the helper's env with hostrun.git_path as PATH, and tmp's MSYS
+    spelling read with that Git's cygpath in the same env (the spelling of /tmp is the env's).
+    Exits when either is missing."""
+    git = hostrun.git_dir()
+    if git is None:
+        sys.exit("helper-replies-gen: no Git for Windows to run the sh launcher (set CLAUDE_CODE_GIT_BASH_PATH to "
+                 "Git's bin\\bash.exe, or put Git's cmd folder on PATH)")
+    env = helper_env(tmp, home, hostrun.git_path(git))
+    msys = hostrun.msys_path(tmp, git, env)
+    if msys is None:
+        sys.exit("helper-replies-gen: {} gave no MSYS spelling of {}".format(
+            ntpath.join(git, "usr", "bin", "cygpath.exe"), tmp))
+    return Spelling(tmp, msys), env
+
+
+def portable(s, tmp, home, name, stage, spelling=None):
     # The plugin folder first: the helper writes its own launcher path into the commands it
     # prints (ctx::store_cmd), and the repo path is a user path. The calls run a staged copy
-    # (stage_plugin), which reads as $PLUGIN too.
-    for p in (os.path.realpath(stage), stage, os.path.realpath(PLUGIN), PLUGIN):
+    # (stage_plugin), which reads as $PLUGIN too. On Windows each spelling of a temp path counts
+    # (Spelling.forms).
+    forms = (spelling or Spelling(tmp)).forms
+    for p in forms(os.path.realpath(stage)) + forms(stage) + [os.path.realpath(PLUGIN), PLUGIN]:
         s = s.replace(p, "$PLUGIN")
-    s = s.replace(home, "~").replace(tmp, "$TMP")
+    for h in forms(home):
+        s = s.replace(h, "~")
+    for t in forms(tmp):
+        s = s.replace(t, "$TMP")
     real = os.path.realpath(tmp)
     if real != tmp:
         s = s.replace(os.path.realpath(home), "~").replace(real, "$TMP")
@@ -183,9 +263,28 @@ def stage_plugin(tmp):
     mode needs (helper/lib/testgate.pm), which plugin/ itself never holds."""
     stage = os.path.join(tmp, "plugin")
     shutil.copytree(PLUGIN, stage, symlinks=True, ignore=shutil.ignore_patterns("node_modules"))
-    with open(os.path.join(stage, ".store-test-stage"), "w", encoding="utf-8") as f:
+    with open(os.path.join(stage, ".store-test-stage"), "w", encoding="utf-8", newline="\n") as f:
         f.write("helper-replies-gen test stage\n")
     return stage
+
+
+def start_argv(cmd, where):
+    """(the argv that starts cmd, the file to remove after the call or None). On a POSIX host cmd
+    as it is. On Windows cmd's words after the program go past the command line, which the MSYS
+    runtime of Git's sh would parse again by Cygwin rules: NUL-separated in a file under where,
+    which the runtime's bash reads back and execs (replay_os.msys_argv); the command line holds
+    only Git's sh and the paths of that script and file. Every call goes so, not only those whose
+    words would change, so each reply comes from the same start. Exits when cmd[0] is no MSYS
+    program (no runtime found beside Git's sh)."""
+    if not hostrun.windows():
+        return cmd, None
+    import replay_os
+    os.makedirs(where, exist_ok=True)
+    m = replay_os.msys_argv(cmd, where)
+    if m is None:
+        sys.exit("helper-replies-gen: no MSYS runtime ({}) for {}: Git's usr/bin should hold it".format(
+            replay_os.MSYS_DLL, cmd[0]))
+    return m
 
 
 def record():
@@ -194,28 +293,35 @@ def record():
         sys.exit("helper-replies-gen: no launcher at plugin/{}/{}-store (run tools/build)".format(LAUNCHER_DIR, name))
     tmp = tempfile.mkdtemp(prefix="replies-")
     try:
+        home = os.path.join(tmp, "home")
+        spelling, env = windows_setup(tmp, home) if hostrun.windows() else (
+            Spelling(tmp), helper_env(tmp, home, "/usr/bin:/bin:/usr/sbin:/sbin"))
+        arg_tmp = spelling.helper(tmp)    # the temp dir as the helper spells it, in argv and stdin
         stage = stage_plugin(tmp)
         launcher = os.path.join(stage, LAUNCHER_DIR, name + "-store")
-        home = os.path.join(tmp, "home")
+        start = hostrun.tool_argv(launcher)
         work = os.path.join(tmp, "work")
         os.makedirs(home)
         os.makedirs(work)
         text = summary(name)
-        with open(os.path.join(tmp, "summary.txt"), "w", encoding="utf-8") as f:
+        with open(os.path.join(tmp, "summary.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         trailer = text.replace("</summary>\n", TRAILER + "</summary>\n")
-        with open(os.path.join(tmp, "summary-trailer.txt"), "w", encoding="utf-8") as f:
+        with open(os.path.join(tmp, "summary-trailer.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(trailer)
-        env = {"HOME": home, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TZ": "Etc/GMT-3", "TMPDIR": tmp,
-               "STORE_TEST_MODE": "1", "STORE_TEST_NOW": NOW, "STORE_TEST_CLAUDE_PID": CLAUDE_PID}
         rows = []
-        for label, argv, *stdin in calls(tmp):
+        for label, argv, *stdin in calls(arg_tmp):
             if callable(argv):
-                argv(tmp, home)
+                argv(tmp, home, spelling.helper)
                 continue
-            data = stdin[0].replace("$TMP", tmp).encode("utf-8") if stdin else None
-            r = subprocess.run([launcher] + argv, cwd=work, env=env, capture_output=True, timeout=60,
-                               input=data, stdin=None if stdin else subprocess.DEVNULL)
+            data = stdin[0].replace("$TMP", arg_tmp).encode("utf-8") if stdin else None
+            cmd, argv_file = start_argv(start + argv, os.path.join(tmp, "argv"))
+            try:
+                r = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=60,
+                                   input=data, stdin=None if stdin else subprocess.DEVNULL)
+            finally:
+                if argv_file is not None:
+                    os.remove(argv_file)
             if label is None:   # a set-up call, not recorded
                 continue
             out = r.stdout.decode("utf-8", "replace")
@@ -228,8 +334,8 @@ def record():
             if want is not None and (r.returncode != 0 or not out.startswith(want)):
                 sys.exit("helper-replies-gen: {} answered {!r} (exit {}), expected {!r}...".format(
                     label, out, r.returncode, want))
-            rows.append({"name": label, "argv": [portable(a, tmp, home, name, stage) for a in argv],
-                         "exitCode": r.returncode, "stdout": portable(out, tmp, home, name, stage)})
+            rows.append({"name": label, "argv": [portable(a, tmp, home, name, stage, spelling) for a in argv],
+                         "exitCode": r.returncode, "stdout": portable(out, tmp, home, name, stage, spelling)})
         inputs = {"$TMP/summary.txt": text.split(name), "$TMP/summary-trailer.txt": trailer.split(name)}
         stdins = {lab: s[0].split(name) for lab, _a, *s in calls(tmp) if s and lab}
     finally:

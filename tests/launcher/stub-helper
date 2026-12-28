@@ -1,0 +1,116 @@
+#!/bin/sh
+# tests/launcher/stub-helper: a stand-in helper for `run.pl --helper stub` and the launcher
+# conformance cases (the contract is tests/launcher/SPEC.md §11,
+# which a Windows stub .exe implements too). Its role comes from its own file name:
+#   helper (any other name)  prints `stub <args> root=<STORE_PLUGIN_ROOT> fallback=<STORE_NATIVE_FALLBACK>`;
+#                            a hook then prints `stdin=<payload>` (unless a stdin: word copies it)
+#   perl                     a fake perl: answers the exact version check
+#                            `exit($] < 5.028 ? 1 : 0)` (exit 0; exit 1, a perl older than 5.28,
+#                            when STUB_PERL_OLD=1) and exits 2 on any other -e code with $];
+#                            the sh shim's hook start (0.1.11: `-e <code> main.pl <launcher>
+#                            <pid>:<parent> <words>`) loses its launcher and pid words, and with
+#                            STUB_PERL_OLD=1 does what main.pl's guard does on an old perl: runs
+#                            the launcher again as `--fallback-hook <words>`, stdin unread (a
+#                            start of main.pl with no -e prints REFUSED: helper-runtime, exit 3);
+#                            else drops a leading `-e <code>`, prints `perl <args> fallback=<...>`,
+#                            then takes the next argument as the script: the hook test and the
+#                            STUB_DO words see the arguments after it (+ stdin= in a hook)
+#   node                     a fake interpreter: `--version` prints STUB_NODE_VERSION (default
+#                            v20.11.1; `exit:N`: no output, exit N); else prints `node <script>`,
+#                            then acts as the helper
+# Then it does what the STUB_DO words say, in order (default: exit 0):
+#   pid:F     append its pid to F       stdin:F   copy stdin to F       argv:F  its arguments to
+#   cat:F     write F's bytes to stdout env:A,B   print `env A=<v>` or `env A unset`   F, NUL-ended
+#   stderr    a line to stderr          exit:N    exit N               sigpipe / term / kill  die so
+#   hang      sleep 30 (same pid)       slow-child  a 30 s child (its pid to the pid: file); on
+#   wait-signals  wait 30 s; INT exits 130, TERM 143   TERM, HUP or INT end it and exit 143
+#   ignore-term   ignore TERM, then sleep 30 (same pid): only KILL ends it
+me=${0##*/}
+me=${me%.exe}
+copy=
+for d in ${STUB_DO-}; do
+  case $d in stdin:*) copy=1 ;; esac
+done
+case $me in
+  perl)
+    if [ "${1-}" = -e ]; then
+      # Only PERL-1's exact version check is answered; any other code that reads $] is a wrong
+      # check (exit 2: no usable perl), so an entry with another threshold fails its cases.
+      case ${2-} in
+        'exit($] < 5.028 ? 1 : 0)') [ "${STUB_PERL_OLD-}" != 1 ] || exit 1; exit 0 ;;
+        *'$]'*) exit 2 ;;
+      esac
+      case ${2-} in
+        *STORE_LAUNCHER_PARENT*)
+          if [ $# -ge 5 ]; then
+            m=$3 l=$4
+            shift 5
+            if [ "${STUB_PERL_OLD-}" = 1 ]; then exec /bin/sh "$l" --fallback-hook "$@"; fi
+            set -- "$m" "$@"
+          else shift 2; fi ;;
+        *) shift 2 ;;
+      esac
+    elif [ "${STUB_PERL_OLD-}" = 1 ]; then
+      echo 'REFUSED: helper-runtime'
+      exit 3
+    fi
+    printf 'perl %s fallback=%s\n' "$*" "${STORE_NATIVE_FALLBACK-}"
+    [ $# -gt 0 ] && shift ;;
+  node)
+    if [ "${1-}" = --version ]; then
+      case ${STUB_NODE_VERSION-} in exit:*) exit "${STUB_NODE_VERSION#exit:}" ;; esac
+      echo "${STUB_NODE_VERSION:-v20.11.1}"
+      exit 0
+    fi
+    printf 'node %s\n' "${1-}"
+    [ $# -gt 0 ] && shift
+    printf 'stub %s root=%s fallback=%s\n' "$*" "${STORE_PLUGIN_ROOT-}" "${STORE_NATIVE_FALLBACK-}" ;;
+  *)
+    printf 'stub %s root=%s fallback=%s\n' "$*" "${STORE_PLUGIN_ROOT-}" "${STORE_NATIVE_FALLBACK-}" ;;
+esac
+if [ "${1-}" = hook ] && [ -z "$copy" ]; then printf 'stdin=%s\n' "$(cat)"; fi
+pidf=
+for d in ${STUB_DO-}; do
+  case $d in
+    pid:*) pidf=${d#pid:}; echo $$ >>"$pidf" ;;
+    stdin:*) cat >"${d#stdin:}" ;;
+    argv:*)
+      : >"${d#argv:}"
+      for a in "$@"; do printf '%s\0' "$a" >>"${d#argv:}"; done ;;
+    cat:*) cat "${d#cat:}" ;;
+    env:*)
+      names=${d#env:}
+      while [ -n "$names" ]; do
+        n=${names%%,*}
+        case $names in *,*) names=${names#*,} ;; *) names= ;; esac
+        case $n in ''|*[!A-Za-z0-9_]*) continue ;; esac
+        eval "set_=\${$n+set} val_=\${$n-}"
+        if [ "$set_" = set ]; then printf 'env %s=%s\n' "$n" "$val_"; else printf 'env %s unset\n' "$n"; fi
+      done ;;
+    stderr) echo 'stub stderr line' >&2 ;;
+    exit:*) exit "${d#exit:}" ;;
+    sigpipe) kill -PIPE $$ ;;
+    term) kill -TERM $$ ;;
+    kill) kill -KILL $$ ;;
+    hang) exec sleep 30 ;;
+    ignore-term) trap '' TERM; exec sleep 30 ;;
+    slow-child)
+      sleep 30 &
+      c=$!
+      [ -z "$pidf" ] || echo "$c" >>"$pidf"
+      trap 'kill -TERM "$c" 2>/dev/null; wait "$c"; exit 143' TERM HUP INT
+      echo ready
+      wait "$c"
+      exit 0 ;;
+    wait-signals)
+      sleep 30 &
+      c=$!
+      [ -z "$pidf" ] || echo "$c" >>"$pidf"
+      trap 'kill -TERM "$c" 2>/dev/null; exit 130' INT
+      trap 'kill -TERM "$c" 2>/dev/null; exit 143' TERM
+      echo waiting
+      wait "$c"
+      exit 0 ;;
+  esac
+done
+exit 0

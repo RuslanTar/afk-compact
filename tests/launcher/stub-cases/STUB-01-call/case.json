@@ -1,0 +1,8 @@
+{
+  "id": "STUB-01-call",
+  "tags": ["stub"],
+  "note": "--helper stub runs the stub native helper through the staged launcher; it gets the call's argv and STORE_PLUGIN_ROOT, the staged plugin's physical path",
+  "steps": [
+    {"argv": ["ident", "--sid", "$SID"], "expect": {"exit": 0, "stdout_re": "^stub ident --sid $SID root=\\S+/stage/plugin fallback=$"}}
+  ]
+}

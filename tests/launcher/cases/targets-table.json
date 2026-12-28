@@ -1,0 +1,17 @@
+{
+ "id": "targets-table",
+ "spec": [
+  "TGT-1",
+  "TGT-2",
+  "TGT-3"
+ ],
+ "covers": [
+  "W-LOCK-4"
+ ],
+ "note": "every row of tests/launcher/targets.tsv through the STORE_TEST_UNAME seam, forced (the target, or REFUSED with the reason) and routed (a Windows target gives windows-not-routed while the entry's windows_routed flag is 0)",
+ "steps": [
+  {
+   "table": "targets.tsv"
+  }
+ ]
+}

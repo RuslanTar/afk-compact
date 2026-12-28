@@ -2,20 +2,32 @@
  "id": "HT-TG-02 (test mode on a test stage: STORE_TEST_MODE=1 and the runner's marker turn the STORE_TEST_* switches on, as every helper case relies on)",
  "layer": "H",
  "owner": "core",
- "note": "Review of 0.1.17 (pre-existing): STORE_TEST_MODE=1 alone turned every test switch on in a normal run; STORE_TEST_NOW let prune list and delete young evidence and stopped handoff citations protecting files, STORE_TEST_OS and STORE_TEST_CYGDRIVE changed path reading. helper/lib/testgate.pm now needs STORE_TEST_MODE=1 and the marker .store-test-stage at the root of the plugin copy the helper runs from (only the test stagers write it; tools/gates test-stage fails a plugin that holds one). This case is the control: the same steps on a staged copy with the marker.",
- "now": "2027-06-01T12:00:00+03:00",
+ "note": "Review of 0.1.17 (pre-existing): STORE_TEST_MODE=1 alone turned every test switch on in a normal run; STORE_TEST_NOW let prune list and delete young evidence and stopped handoff citations protecting files, STORE_TEST_OS and STORE_TEST_CYGDRIVE changed path reading. helper/lib/testgate.pm now needs STORE_TEST_MODE=1 and the marker .store-test-stage at the root of the plugin copy the helper runs from (only the test stagers write it; tools/gates test-stage fails a plugin that holds one). This case is the control: the same steps on a staged copy with the marker. Step 3 passes on a Windows Perl whether the switches are honoured or not (C:\\x is an absolute path there either way); step 4, HT-TG-01 step 4's setup, tells them apart on every host: honoured, STORE_TEST_CYGDRIVE reads C:\\x as the disposable root, and prune refuses with it named as a protected path.",
+ "now": "2026-11-15T12:00:00+03:00",
  "tz": "Etc/GMT-3",
  "steps": [
   {
    "setup": [
     {
+     "write": "$DISP/2026-10-01/old-evidence/a.log",
+     "content": "old\n"
+    },
+    {
+     "touch": "$DISP/2026-10-01/old-evidence/a.log",
+     "at": "2026-10-01T10:00:00+03:00"
+    },
+    {
      "write": "$DISP/2026-11-15/young-evidence/a.log",
      "content": "young\n"
+    },
+    {
+     "touch": "$DISP/2026-11-15/young-evidence/a.log",
+     "at": "2026-11-15T10:00:00+03:00"
     }
    ]
   },
   {
-   "name": "STORE_TEST_NOW (the case clock, 2027-06-01) moves prune's age cut-off on a test stage: the young unit is listed",
+   "name": "STORE_TEST_NOW (the case clock, 2026-11-15T12:00) moves prune's age cut-off on a test stage: the unit dated two hours before it is young and not listed, the one dated 2026-10-01 is listed (on the real clock both are old: HT-TG-01 lists both)",
    "argv": [
     "prune"
    ],
@@ -23,7 +35,11 @@
     "exit": 0,
     "stdout_has": [
      "^disposable_root ~/\\.local/state/$BRAND/disposable: 1 folder, ",
+     "old-evidence",
      "^plan: [0-9a-f]{12} "
+    ],
+    "stdout_lacks": [
+     "young-evidence"
     ],
     "stderr_lacks": [
      "ignored"
@@ -47,6 +63,30 @@
     "stdout_lacks": [
      "not an absolute path",
      "REFUSED"
+    ]
+   }
+  },
+  {
+   "name": "STORE_TEST_OS=msys with STORE_TEST_CYGDRIVE on a test stage, on every host: the drive-form entry reads through the stand-in as the disposable root, which prune names as a protected path (HT-TG-01 step 4's setup)",
+   "argv": [
+    "prune"
+   ],
+   "options": {
+    "prune_protected_roots": "C:\\x",
+    "disposable_root": "$TMP/cyg/c/x"
+   },
+   "env": {
+    "STORE_TEST_OS": "msys",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
+   },
+   "expect": {
+    "exit": 3,
+    "stdout_has": [
+     "\\AREFUSED: protected-root$",
+     "^disposable_root \\S+ is the protected path C:\\\\x \\(prune_protected_roots\\)"
+    ],
+    "stderr_lacks": [
+     "ignored"
     ]
    }
   }

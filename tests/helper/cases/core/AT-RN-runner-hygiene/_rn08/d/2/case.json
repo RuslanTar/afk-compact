@@ -1,0 +1,7 @@
+{
+ "id": "AT-RN-08-kept-folder-b",
+ "note": "a link in an earlier failed case's folder, case b: a lib step whose sid_dir is case a's kept folder, which this case's own check does not walk",
+ "steps": [
+  {"lib": "handoff_turn_api", "args": {"sid_dir": "$TMP/../c1/sid", "now": "2026-10-21T14:00:00Z", "bind": "abcdef01", "stage": "$TMP/st", "path": "$TMP/p.md"}}
+ ]
+}

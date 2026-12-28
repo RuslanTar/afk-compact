@@ -1,0 +1,76 @@
+{
+ "id": "slow-child-term",
+ "note": "the helper gets TERM (a hook timeout, the shim forwarding it) while it waits on a slow child (git, here a stub on PATH that writes its pid and sleeps 30 s; the helper allows git 2 s; the signal goes the moment the pid is written): it ends with 143 and takes the child's process group along, so no child is left 1 s later. KILL instead of TERM fails on Perl (the child runs on in its own group): see the README. On Windows it is NOT RUN until the runner has a Windows sleeper stub; then the runner can only TerminateProcess, so only the Job Object rule (W-PROC-4: no child left) is checked there (expect_on)",
+ "covers": [
+  "W-PROC-4"
+ ],
+ "now": "2026-10-21T14:05:12+03:00",
+ "tz": "Etc/GMT-3",
+ "path_prepend": [
+  "$TMP/bin"
+ ],
+ "setup": [
+  {
+   "mkdir": "$TMP/work"
+  },
+  {
+   "write": "$TMP/s.md",
+   "text": "<summary>\n⟪$BRAND v1 n=f1000001 s=main⟫\n# LAB-42 — retry window fix in review\n## Resume here\nStatus: active · State: fix in review (checkpoint: clean)\nStep 1: `git status` — for \"finish the review\"\n## User constraints: none stated\n## Next steps: 1. git status — done when clean\n⟪/$BRAND n=f1000001⟫\n</summary>\n"
+  },
+  {
+   "stub": "$TMP/bin/git",
+   "kind": "sleeper",
+   "seconds": 30,
+   "pidfile": "$TMP/child.pids"
+  }
+ ],
+ "callers": [
+  {
+   "name": "save",
+   "signal": "TERM",
+   "kill_when": {
+    "file_nonempty": "$TMP/child.pids"
+   },
+   "argv": [
+    "save-copy",
+    "--sid",
+    "$SID",
+    "--nonce",
+    "f1000001",
+    "--from",
+    "$TMP/s.md",
+    "--writer",
+    "mod",
+    "--scope",
+    "main",
+    "--cwd",
+    "$TMP/work"
+   ]
+  }
+ ],
+ "expect": {
+  "callers": {
+   "save": {
+    "killed": true,
+    "exit_after_kill": 143
+   }
+  },
+  "no_children": {
+   "pidfile": "$TMP/child.pids",
+   "grace_ms": 1000
+  }
+ },
+ "expect_on": {
+  "windows": {
+   "callers": {
+    "save": {
+     "killed": true
+    }
+   },
+   "no_children": {
+    "pidfile": "$TMP/child.pids",
+    "grace_ms": 1000
+   }
+  }
+ }
+}

@@ -1,0 +1,36 @@
+{"id":"America/New_York:1772951400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1772951400,"tz":"America/New_York"},"out":{"stamp":"2026-03-08 01:30 -0500"}}
+{"id":"America/New_York:1789286400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1789286400,"tz":"America/New_York"},"out":{"stamp":"2026-09-13 04:00 -0400"}}
+{"id":"Asia/Kolkata:1772951400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1772951400,"tz":"Asia/Kolkata"},"out":{"stamp":"2026-03-08 12:00 +0530"}}
+{"id":"Asia/Kolkata:1789286400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1789286400,"tz":"Asia/Kolkata"},"out":{"stamp":"2026-09-13 13:30 +0530"}}
+{"id":"UTC:1772951400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1772951400,"tz":"UTC"},"out":{"stamp":"2026-03-08 06:30 +0000"}}
+{"id":"UTC:1789286400","source":"perl","from":"tests/helper/cases/core/AT-TS-03-core-stamp step 6","in":{"epoch":1789286400,"tz":"UTC"},"out":{"stamp":"2026-09-13 08:00 +0000"}}
+{"id":"edge:America/New_York:1772953199","source":"perl","from":"tools/vectors-gen","in":{"epoch":1772953199,"tz":"America/New_York"},"out":{"stamp":"2026-03-08 01:59 -0500"}}
+{"id":"edge:America/New_York:1772953200","source":"perl","from":"tools/vectors-gen","in":{"epoch":1772953200,"tz":"America/New_York"},"out":{"stamp":"2026-03-08 03:00 -0400"}}
+{"id":"edge:America/New_York:1793509200","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793509200,"tz":"America/New_York"},"out":{"stamp":"2026-11-01 01:00 -0400"}}
+{"id":"edge:America/New_York:1793512799","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793512799,"tz":"America/New_York"},"out":{"stamp":"2026-11-01 01:59 -0400"}}
+{"id":"edge:America/New_York:1793512800","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793512800,"tz":"America/New_York"},"out":{"stamp":"2026-11-01 01:00 -0500"}}
+{"id":"edge:America/New_York:1793516399","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793516399,"tz":"America/New_York"},"out":{"stamp":"2026-11-01 01:59 -0500"}}
+{"id":"edge:Europe/Berlin:1774745999","source":"perl","from":"tools/vectors-gen","in":{"epoch":1774745999,"tz":"Europe/Berlin"},"out":{"stamp":"2026-03-29 01:59 +0100"}}
+{"id":"edge:Europe/Berlin:1774746000","source":"perl","from":"tools/vectors-gen","in":{"epoch":1774746000,"tz":"Europe/Berlin"},"out":{"stamp":"2026-03-29 03:00 +0200"}}
+{"id":"edge:Europe/Berlin:1792889999","source":"perl","from":"tools/vectors-gen","in":{"epoch":1792889999,"tz":"Europe/Berlin"},"out":{"stamp":"2026-10-25 02:59 +0200"}}
+{"id":"edge:Europe/Berlin:1792890000","source":"perl","from":"tools/vectors-gen","in":{"epoch":1792890000,"tz":"Europe/Berlin"},"out":{"stamp":"2026-10-25 02:00 +0100"}}
+{"id":"edge:Australia/Lord_Howe:1775314799","source":"perl","from":"tools/vectors-gen","in":{"epoch":1775314799,"tz":"Australia/Lord_Howe"},"out":{"stamp":"2026-04-05 01:59 +1100"}}
+{"id":"edge:Australia/Lord_Howe:1775314800","source":"perl","from":"tools/vectors-gen","in":{"epoch":1775314800,"tz":"Australia/Lord_Howe"},"out":{"stamp":"2026-04-05 01:30 +1030"}}
+{"id":"edge:Australia/Lord_Howe:1791041399","source":"perl","from":"tools/vectors-gen","in":{"epoch":1791041399,"tz":"Australia/Lord_Howe"},"out":{"stamp":"2026-10-04 01:59 +1030"}}
+{"id":"edge:Australia/Lord_Howe:1791041400","source":"perl","from":"tools/vectors-gen","in":{"epoch":1791041400,"tz":"Australia/Lord_Howe"},"out":{"stamp":"2026-10-04 02:30 +1100"}}
+{"id":"edge:America/St_Johns:1772947799","source":"perl","from":"tools/vectors-gen","in":{"epoch":1772947799,"tz":"America/St_Johns"},"out":{"stamp":"2026-03-08 01:59 -0330"}}
+{"id":"edge:America/St_Johns:1772947800","source":"perl","from":"tools/vectors-gen","in":{"epoch":1772947800,"tz":"America/St_Johns"},"out":{"stamp":"2026-03-08 03:00 -0230"}}
+{"id":"edge:America/St_Johns:1793507399","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793507399,"tz":"America/St_Johns"},"out":{"stamp":"2026-11-01 01:59 -0230"}}
+{"id":"edge:America/St_Johns:1793507400","source":"perl","from":"tools/vectors-gen","in":{"epoch":1793507400,"tz":"America/St_Johns"},"out":{"stamp":"2026-11-01 01:00 -0330"}}
+{"id":"edge:Asia/Kathmandu:1772951400","source":"perl","from":"tools/vectors-gen","in":{"epoch":1772951400,"tz":"Asia/Kathmandu"},"out":{"stamp":"2026-03-08 12:15 +0545"}}
+{"id":"edge:Etc/GMT-3:1792580712","source":"perl","from":"tools/vectors-gen","in":{"epoch":1792580712,"tz":"Etc/GMT-3"},"out":{"stamp":"2026-10-21 14:05 +0300"}}
+{"id":"edge:Asia/Kolkata:0","source":"perl","from":"tools/vectors-gen","in":{"epoch":0,"tz":"Asia/Kolkata"},"out":{"stamp":"1970-01-01 05:30 +0530"}}
+{"id":"edge:Asia/Kolkata:951782400","source":"perl","from":"tools/vectors-gen","in":{"epoch":951782400,"tz":"Asia/Kolkata"},"out":{"stamp":"2000-02-29 05:30 +0530"}}
+{"id":"edge:Asia/Kolkata:2147483647","source":"perl","from":"tools/vectors-gen","in":{"epoch":2147483647,"tz":"Asia/Kolkata"},"out":{"stamp":"2038-01-19 08:44 +0530"}}
+{"id":"edge:Asia/Kolkata:2147483648","source":"perl","from":"tools/vectors-gen","in":{"epoch":2147483648,"tz":"Asia/Kolkata"},"out":{"stamp":"2038-01-19 08:44 +0530"}}
+{"id":"edge:UTC:-1","source":"perl","from":"tools/vectors-gen","in":{"epoch":-1,"tz":"UTC"},"out":{"stamp":"1969-12-31 23:59 +0000"}}
+{"id":"edge:UTC:0","source":"perl","from":"tools/vectors-gen","in":{"epoch":0,"tz":"UTC"},"out":{"stamp":"1970-01-01 00:00 +0000"}}
+{"id":"edge:UTC:59","source":"perl","from":"tools/vectors-gen","in":{"epoch":59,"tz":"UTC"},"out":{"stamp":"1970-01-01 00:00 +0000"}}
+{"id":"edge:UTC:60","source":"perl","from":"tools/vectors-gen","in":{"epoch":60,"tz":"UTC"},"out":{"stamp":"1970-01-01 00:01 +0000"}}
+{"id":"edge:UTC:951782400","source":"perl","from":"tools/vectors-gen","in":{"epoch":951782400,"tz":"UTC"},"out":{"stamp":"2000-02-29 00:00 +0000"}}
+{"id":"edge:UTC:4102444800","source":"perl","from":"tools/vectors-gen","in":{"epoch":4102444800,"tz":"UTC"},"out":{"stamp":"2100-01-01 00:00 +0000"}}
