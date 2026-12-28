@@ -44,7 +44,7 @@ thresholds: no mod row yet (settings: target 400000 · soft max 600000 · min_wi
 To see it now, run `/compact` in a session with some history. Otherwise you do not start anything: the next time Claude Code compacts, whether on its own, by your `/compact`, or by the plugin at a clean turn end past `compact_target_tokens`, this happens:
 
 1. The plugin adds its handoff instructions to the request. Claude Code's own summarizer writes the summary; the plugin never edits it and never blocks the compaction.
-2. A read-only copy of the summary is saved and checked. You see one line, for example `afk-compact: compaction ok · copy saved`, with `· handoff <file>` and `· 2 jobs running` added when they apply. If the summary is not in handoff form, the line says so and names the verdict.
+2. A read-only copy of the summary is saved and checked. You see one line, for example `afk-compact: compaction ok · copy saved`, with `· handoff <file>` and `· 2 jobs running` added when they apply. If the summary is not in handoff form, the line says so and names the verdict. A summary without the plugin's marker is not saved as text: the line then says `pointer saved` (see [Pointers](files-and-storage.md#pointers-files-without-the-summary-text)).
 3. The next turn gets one short [resume block](how-it-works.md#terms), and the first reply opens with one status line before any tool call: `Resumed · step 1: <the summary's Step 1>`.
 
 Run `/afk-compact:status` again to see the verdict and the copy's path. The detail is in [The path of one compaction](how-it-works.md#the-path-of-one-compaction).

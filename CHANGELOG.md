@@ -8,12 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ### Added
 
-- A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own; it is still saved, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
+- A new setting, `summary_form`. With `native` the plugin adds nothing to any compaction request, so the summary is Claude Code's own, and the model then gets a short note of measured facts or none. The default, `handoff`, works as before.
 - `summary_form` also takes `native-plus`: as `native`, plus one short instruction to write every section in full and keep decisions and your rules with their reasons. A note you type after `/compact` wins. Where the plugin's module does not run, a subagent can get it too.
-- With `summary_form: native` a saved summary leaves out Claude Code's list of all your messages, and any part that may hold it when the usual headings are not all in order. The copy's header says what went; when nothing shows where the list is, the copy holds no text.
+- With `summary_form: native` or `native-plus` the plugin saves no summary text, only a pointer: time, trigger, length, checksum and the path of Claude Code's transcript. When Claude Code deletes that transcript, the summary is gone.
 
 ### Changed
 
+- A summary that comes back without the plugin's marker is no longer saved as text, because it can list all your messages; you get a pointer to Claude Code's transcript instead. Copies already saved stay as they are.
+- `/afk-compact:status` and `/afk-compact:resume` name pointers and the transcript that has the full summary, and the line after a compaction says `pointer saved`.
 - The plugin no longer takes over a lock whose record shows that a native Windows helper wrote it, except one written in the instant before the plugin's own write. No released version has such a helper yet; this lets both run side by side during an update.
 - When a session cannot resume or record a handoff because of a lock that the plugin never takes over by itself, the `pin-locked` message now names the lock file, what is known of its holder (nothing, when the file cannot be read) and what to do.
 - `reconcile` now ends with an error when it cannot write its lock record, as on a full disk; it reported zero counts.
