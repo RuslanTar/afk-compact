@@ -1857,7 +1857,7 @@ fn a_leading_zero_pid_gives_perl_what_ps_names() {
     let t = Tmp::new("lead-zero-ps");
     let bin = t.p("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let args = t.p("ps-args");
+    let args = t.p("ps-args"); // beside the folder of the stand-in, which finds it from its own name
     let ps = bin.join("ps");
     #[allow(clippy::disallowed_methods)] // a test's own setting, not the helper's environment
     let path = format!(
@@ -1875,7 +1875,7 @@ fn a_leading_zero_pid_gives_perl_what_ps_names() {
     {
         std::fs::write(
             &ps,
-            format!("#!/bin/sh\necho \"$*\" >> '{}'\n{answer}\n", args.display()),
+            format!("#!/bin/sh\necho \"$*\" >> \"${{0%/*}}/../ps-args\"\n{answer}\n"),
         )
         .unwrap();
         std::fs::set_permissions(&ps, std::fs::Permissions::from_mode(0o755)).unwrap();
