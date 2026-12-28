@@ -1167,8 +1167,8 @@ A pointer has the name, place and header of a summary copy, and no text of the s
   ```
 
 - **What you lose.** The full summary is only in Claude Code's transcript. When Claude Code deletes that file, the summary is gone, and the pointer does not bring it back. With the default form this holds for a summary that came back without the plugin's marker.
-- **What reads it.** `/afk-compact:status` counts pointers and names the transcript; `/afk-compact:resume` names the transcript and the newest file that has a text. The next compaction request and the rulings pages pass over a pointer.
-- **Two pointers for one summary** can occur when nothing proves that two hooks saw the same compaction.
+- **What reads it.** `/afk-compact:status` counts pointers and names the transcript; `/afk-compact:resume` names the transcript and the newest file that has a text. When the newest file is a pointer, the next compaction request names no earlier copy at all, not even an older one that has its text: that one is out of date, and the conversation itself holds the newest summary. This is intended. The rulings pages take nothing from a pointer.
+- **Two pointers for one summary** can occur when nothing proves that two hooks saw the same compaction: for example when the main conversation and a subagent compact at the same time and Claude Code adds a note of its own to the installed summary, so that the checksums differ.
 - **Copies saved before an upgrade** stay as they are, with their text. Remove them yourself if you do not want them.
 
 ### Kept mismatches
