@@ -327,16 +327,16 @@ const EARLY_MS = 10 * 60000
 
 /**
  * The continue of a compaction about to begin, in the record already: should this load end or be
- * reloaded before the compaction's end, the session's next one still sends it. False: the record
- * does not hold it.
+ * reloaded before the compaction's end, the session's next one still sends it. `person`: a person
+ * acted since this load's work began, in any load; `no`: the record does not hold it.
  */
-export async function pendEarly(d: Deps, a: Auto): Promise<boolean> {
+export async function pendEarly(d: Deps, a: Auto): Promise<'ok' | 'person' | 'no'> {
   const s = d.state
   // A restart carries the continue by itself (restart.ts).
-  if (!sends(d) || s.halt.active || s.ident?.restart === 'on') return false
+  if (!sends(d) || s.halt.active || s.ident?.restart === 'on') return 'no'
   const due = (await d.now()) + EARLY_MS
   const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: 'continue', after: a.after ?? null, gen: s.auto.gen, due, open: openNow(s), left: null, early: 1 }))
-  return r?.r === 'ok'
+  return r?.r === 'ok' ? 'ok' : r?.r === 'stale' ? 'person' : 'no'
 }
 
 /** That continue is not due after all. */

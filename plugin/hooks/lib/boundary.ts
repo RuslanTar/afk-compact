@@ -500,12 +500,16 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // record (`prepared`), so a skipped native one leaves no orphan and no second record.
     const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
     const goesOn = !idle && !opts.exemptHalt && (s.resumeAfter || !opts.led) && d.cfg.max_auto_continues_per_hour > 0
+    let person = false
     if (goesOn) {
       const a: Auto = { ...newContinue(s, sid, 'c-' + nonce, s.resumeAfter ? undefined : 'planned'), ...since }
-      if (await pendEarly(d, a)) early = a
+      const held = await pendEarly(d, a)
+      if (held === 'ok') early = a
+      // Kept from here: a background turn that comes and goes below moves this load to the generation of now.
+      person = held === 'person'
     }
     // The text above is this conversation's alone: the session's id and its record are read last.
-    const theirs = await personFirst(d, sid, since)
+    const theirs = (await personFirst(d, sid, since)) || person
     const late = nativeCheck(d, withRecord)
     if (late !== undefined) {
       if (late === 'ran') await nativeRan(d, sid, withRecord)

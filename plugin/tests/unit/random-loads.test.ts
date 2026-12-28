@@ -1,6 +1,7 @@
 // Drawn runs of two processes on one session (loads.test.ts): fixed seeds, a clock of the test's
-// own, every call settled in a drawn order while people write, press Esc, `/clear`, type a draft,
-// close, reopen and reload, background results come, summaries fail and the helper stops answering.
+// own, every call settled in a drawn order while people write, press Esc, `/clear`, type a draft, open
+// a menu, close, reopen and reload, background results come, summaries fail and the helper stops
+// answering.
 // After every step `Sim.broken` says whether the plugin sent over a person, twice, over a cap or into
 // another conversation. When the noise ends, no unfinished work may be left without a timer, unless
 // the day's resumes are used up or a person is needed.
@@ -113,6 +114,17 @@ function event(s: Sim, d: Dice, p: Proc): string {
       s.refuse = () => no
       return no ? 'our prompts refused' : 'our prompts taken'
     }
+    case 20:
+      if (p.menu || d.below(2) === 0) {
+        p.menu?.close()
+        return 'menu closes'
+      }
+      s.menu(p)
+      return 'menu opens'
+    case 21:
+      if (d.below(3) > 0) return ''
+      void s.command(p, d.pick(['clear', 'resume']))
+      return 'a command that leaves nothing'
     default:
       return ''
   }
@@ -147,6 +159,7 @@ async function rest(s: Sim): Promise<string[]> {
     for (const p of s.procs) {
       if (!p.alive) continue
       p.draft = ''
+      p.menu?.close()
       s.answer(p, 'agent-1')
       await s.settle()
       for (let i = 0; p.turn && i < 5; i++) {

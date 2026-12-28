@@ -156,7 +156,10 @@ export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string
       a.untold.shift()
       if (a.sid === x.sid && told.r !== 'other') a.gen = told.r === 'late' ? 0 : told.rec.gen
     }
-    return verb === 'interrupt' || verb === 'none' ? told : ask(d, sid, verb, args())
+    if (verb === 'interrupt' || verb === 'none') return told
+    // The generation of this load's work is not known yet (`genAsk`): any answer tells it first.
+    if (a.genAsk && a.sid === sid && args().gen !== undefined && (await ask(d, sid, 'seen', { id: 'none' })) === undefined) return undefined
+    return ask(d, sid, verb, args())
   })
   a.steps = run.catch(() => undefined)
   return run

@@ -69,7 +69,7 @@ export type Proc = {
 }
 type Call = { load: Load; name: string; go: () => void }
 type Timer = { load: Load; at: number; fn: () => void; on: boolean }
-/** `at`, `seq`: when Claude Code took it into the conversation (Infinity before that); `asked`: when the plugin sent it. */
+/** `at`: when Claude Code took it, or refused it (Infinity before that); `seq`: when it was in the conversation; `asked`: when the plugin sent it. */
 export type Send = { at: number; asked: number; seq: number; p: Proc; sid: string; text: string; id: string; kind: string; day: boolean }
 type Act = { p: Proc; sid: string; how: string; at: number; seq: number; told: number | undefined }
 
@@ -321,12 +321,12 @@ export class Sim {
     while (p.menu) await p.menu.closed
     const r = (await this.ask(p.core, 'prompt.submit', () => {
       send.at = this.t
-      send.seq = this.seq
       if (this.refuse(text)) return { drop: 'refused' }
       if (!this.ownHook) return { text }
       return this.raise(p, 'prompt.submit', { text, origin: { kind: 'plugin', name: BRAND.name }, ...(p.turn ? { turnId: p.turn.id } : {}) }, e => e)
     })) as E
     if (r.drop !== undefined) return r
+    send.seq = this.seq
     this.w.transcript += text + '\n'
     await this.enter(p, text, true)
     return { text }

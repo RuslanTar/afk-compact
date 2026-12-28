@@ -511,15 +511,19 @@ test('S5: its prompt is in the transcript: it was sent, and no second one follow
   expect([s.conts().length, s.rec().halt, s.broken]).toEqual([0, null, []])
 })
 
-test('S5: the plugin reloads right after its submit, before the prompt is in: one prompt, and no second one that day', async () => {
+test('S5: the plugin reloads right after its submit, and the prompt goes in only after the new load has looked for it: no second one that day', async () => {
   const s = sim()
   const a = await paused(s)
   a.tokens = 60000
   await comesDue(s)
   await s.until(a, 'prompt.submit')
+  s.hold()
   s.reload(a)
   await s.settle()
-  expect([s.conts().length, a.turn?.own]).toEqual([1, true])
+  expect([s.conts().length, a.turn, s.op()?.kind, s.op()?.of]).toEqual([1, undefined, 'resume', s.conts()[0]?.id])
+  s.held.clear()
+  await s.settle()
+  expect(a.turn?.own).toBe(true)
   await own(s, a, 5, 60000)
   await s.advance(24 * HOUR)
   expect([s.conts().length, s.op(), s.rec().halt, s.broken]).toEqual([1, null, null, []])
@@ -946,4 +950,46 @@ test('a /clear while the turn\'s end is still worked through: no handoff turn is
   s.at = (_, name) => { if (name === 'prompt.read') looks++ }
   await s.advance(10 * MIN)
   expect([looks, s.sends.length, s.compacts.length, s.broken]).toEqual([0, 0, 0, []])
+})
+
+test('a person writes in B as A\'s compaction is about to start, then A\'s own background turn comes and goes: nothing is compacted over them', async () => {
+  const s = sim()
+  const a = s.open('A')
+  const b = s.open('B')
+  await s.settle()
+  await turn(s, a)
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'helper auto pend')
+  s.hold()
+  void s.prompt(b, 'wait, look at this first')
+  await s.settle()
+  // A command that ends no conversation holds the compaction up for half a minute.
+  void s.command(a, 'clear')
+  s.held.clear()
+  await s.settle()
+  await turn(s, a, 60000, 'task-notification')
+  await s.advance(HOUR)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([0, 0, []])
+})
+
+test('the record cannot be read from the start of a turn to its compaction, then the plugin reloads: the continue still comes', async () => {
+  const s = sim()
+  const b = s.open('B')
+  await s.settle()
+  await turn(s, b, 60000)
+  s.readFails = true
+  const a = s.open('A')
+  await s.settle()
+  void s.prompt(a, 'a result', 'task-notification')
+  await s.settle()
+  void s.endTurn(a, 'Handled it.', 410000)
+  await s.settle()
+  s.t += 5000
+  s.fire()
+  await s.until(a, 'session.compact')
+  s.readFails = false
+  s.reload(a)
+  await s.advance(5 * MIN)
+  expect([s.compacts.length, s.conts().length, s.broken]).toEqual([1, 1, []])
 })
