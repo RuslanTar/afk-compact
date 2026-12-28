@@ -248,7 +248,7 @@ async function fire(d: Deps, rec: Held, now: number, gen: number): Promise<void>
     if (s.auto.gen !== gen) return
     await dropHeld(d, sid)
     if (rec.pause) await liftHalt(d, sid)
-    return log(d, sid, 'skip', { why: left })
+    return log(d, sid, 'skip', { why: left, ...(rec.after !== undefined ? { after: rec.after } : {}) })
   }
   const reason = reasonOf(s.halt.reason)
   const r = await sendContinue(d, a)

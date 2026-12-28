@@ -450,7 +450,7 @@ our %SCHEMA = (
     scope_leak => { nonce => 'nonce', scope => [enum => qw(main sub manual)], marker_scope => [enum => qw(main sub manual)] },
     self_call_hook_ran => { nonce => 'nonce' },
     sessionstart_ambiguous => { candidates => 'int', nonce => 'nonce' },
-    skip => { why => 'word', ht => 'hash' },
+    skip => { why => 'word', ht => 'hash', after => [enum => qw(planned pause handoff restart)] },
     smoke_fail => { check => 'word', version => 'version' },
     smoke_pass => { version => 'version' },
     stop_timing => { ms => 'int', start_ms => 'int', reconcile_ms => 'int', reconcile_budget_ms => 'int', gsd => 'word',

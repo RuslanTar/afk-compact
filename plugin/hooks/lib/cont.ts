@@ -302,7 +302,7 @@ async function stopped(d: Deps, a: Auto): Promise<Sent> {
   const s = d.state
   const pend = s.pending?.sid === a.sid ? s.pending : undefined
   if (await sameSession(d, a)) {
-    await log(d, a.sid, 'continue', { result: 'skipped:user-first', continues_last_hour: null })
+    await log(d, a.sid, 'continue', { result: 'skipped:user-first', continues_last_hour: null, ...(a.after !== undefined ? { after: a.after } : {}) })
     // prompt.context may have been read already (after the compaction, before that turn).
     if (pend) d.invalidateContext()
     return { result: 'stop' }
@@ -348,7 +348,7 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
   if (!(await sameSession(d, a))) return void (await stopped(d, a))
   if (s.halt.active) return log(d, sid, 'continue', { result: `halt:${s.halt.reason ?? 'unknown'}`, continues_last_hour: null })
   const left = nothingLeft(s)
-  if (left !== undefined) return log(d, sid, 'skip', { why: left })
+  if (left !== undefined) return log(d, sid, 'skip', { why: left, ...(a.after !== undefined ? { after: a.after } : {}) })
   if (d.cfg.max_auto_continues_per_hour === 0) return log(d, sid, 'continue', { result: 'skipped:disabled', continues_last_hour: null })
   const r = await sendContinue(d, a)
   if (r.result === 'later') await holdContinue(d, a)

@@ -12,6 +12,13 @@ push @$files, @{ T::w13_session(n => 2, sid => $other) };
 # Continues no nudge drove (a planned compaction's, a pause's end) are no part of the nudge-driven bar.
 push @{ $files->[1]{jsonl} }, map { T::row('continue', 2000 + $_->[0], result => 'submitted', continues_last_hour => 2, after => $_->[1]) }
     ([1, 'planned'], [2, 'pause'], [3, 'handoff']);
+push @{ $files->[1]{jsonl} }, T::row('skip', 2004, why => 'finished', after => 'planned');
+# One nudged cycle rightly got none: its work was finished.
+{
+    my ($i) = grep { my $r = $files->[1]{jsonl}[$_]; $r->{ev} eq 'continue' && !$r->{after} } 0 .. $#{ $files->[1]{jsonl} };
+    my $ts = $files->[1]{jsonl}[$i]{ts};
+    $files->[1]{jsonl}[$i] = { %{ T::row('skip', 0, why => 'finished') }, ts => $ts };
+}
 my %got;
 {
     files => $files,
@@ -42,7 +49,7 @@ my %got;
         $has->(qr/^\| Verdict ok\/ok-trailer\/ok-unclosed, shaped main \| >=90% \| 100% of 5 \| PASS \|$/m, 'verdict bar');
         $has->(qr/^\| Post-compaction calls_to_progress \| median <=3, p90 <=6 \| - \| deferred \(derived tier\) \|$/m, 'transcript tier deferred, not FAIL');
         $has->(qr/^\| Sample \| .* \| 5 main, 2 sessions, 1 chains, 3 nudge-driven, 0 resumes \| FAIL \(extend by 7 days\) \|$/m, 'sample bar');
-        $has->(qr/^\| Auto-continue per nudge-driven compaction \| 1, except a logged halt \| 3 continues, 3 nudge-driven, 0 halts \| PASS \|$/m, 'auto-continue bar');
+        $has->(qr/^\| Auto-continue per nudge-driven compaction \| 1, except a logged halt or a logged reason for none \| 2 continues, 3 nudge-driven, 0 halts, 1 with none due \| PASS \|$/m, 'auto-continue bar');
         $has->(qr/^\| Resume block delivered once per main compaction \| 100% \| 5 of 5 \| PASS \|$/m, 'resume bar');
         $has->(qr/^\| 2026-10-21 \| 5 \| 2 \|$/m, 'per-day counts');
         $has->(qr/^ 400K- 450K \| +0 <- target 400000$/m, 'an empty bin keeps the target mark');

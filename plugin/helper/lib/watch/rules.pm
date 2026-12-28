@@ -25,7 +25,8 @@ use watch::hturn;
 
 my %BADV = map { $_ => 1 } qw(unshaped truncated stale);
 my $JOIN_S = 120;
-my $CONT_LATE_S = 5;    # continue_after: a clock that lags between the two rows
+my $CONT_LATE_S = 30;   # continue_after: the row is written once Claude Code took the submit
+my %AFTER = map { $_ => 1 } qw(planned pause handoff restart);
 # A-28: a handoff turn's first request that read under this share of its input from the
 # cache, at this many context tokens or more, is cold (the mod applies the same share to a
 # compaction's prefix read and writes compaction_cold).
@@ -1091,7 +1092,6 @@ sub _event_rules {
             $kind{ $t->{id} } = $t->{type} // $t->{kind} if defined $t->{id};
         }
     }
-    my %taken;
     for my $e (@$events) {
         tick($ctx);
         my $k = $e->{k};
@@ -1127,7 +1127,7 @@ sub _event_rules {
             if (defined $e->{b_uuid}) {
                 for my $i (0 .. $#$vh) { $pos = $i if ($vh->[$i][0] // '') eq $e->{b_uuid} }
             }
-            my $after = continue_after($S, $e, \%taken);
+            my $after = continue_after($S, $e, $sess);
             if ($after ne 'pause' && defined $pos && $pos >= 1 && !$okv->{ $vh->[$pos][1] // q() } && !$okv->{ $vh->[$pos - 1][1] // q() }) {
                 $R->(rule => 'A-19', severity => 'critical', id_parts => ['halt', $e->{uuid} // $e->{line}],
                      evidence => { continue_after_halt_cond => \1, line => $e->{line} });
@@ -1217,19 +1217,29 @@ sub a27_quiet {
     return history_boundary($bt, _pre_near($S, $bt) ? 1 : 0, 0, $obs);
 }
 
-# continue_after(S, continue event, taken) -> what a swept continue follows: `after` of its own
-# `continue` row (planned, pause, handoff, restart), else ''. The mod writes the row right before it
-# submits the text, so the row is the last one, not yet taken by another continue of this sweep, from
-# $JOIN_S before the transcript row to $CONT_LATE_S after it.
+# continue_after(S, continue event, sess) -> what a swept continue follows: `after` of its own
+# `continue` row (planned, pause, handoff, restart), else ''. The mod writes the row once Claude Code
+# took the submit, so its own row is the nearest one from $JOIN_S before the transcript row to
+# $CONT_LATE_S after it. One row explains one continue, also when they are swept apart: the session's
+# watch state keeps which continue took which row ($sess->{cont_rows}, the last hour's).
 sub continue_after {
-    my ($S, $e, $taken) = @_;
+    my ($S, $e, $sess) = @_;
     my $t = _num($e->{ts}) // return '';
-    my ($r) = sort { _t($b) <=> _t($a) } grep {
-        ($_->{result} // '') eq 'submitted' && !$taken->{ 0 + $_ } && defined _t($_) && _t($_) >= $t - $JOIN_S && _t($_) <= $t + $CONT_LATE_S
-    } rows_of($S, 'continue');
-    return '' if !$r;
-    $taken->{ 0 + $r } = 1;
-    return defined $r->{after} && !ref $r->{after} ? $r->{after} : '';
+    my $id = $e->{uuid} // 'line ' . ($e->{line} // '');
+    my $took = $sess->{cont_rows} ||= {};
+    for my $k (keys %$took) { delete $took->{$k} if ($took->{$k}{t} // 0) < $t - 3600 }
+    my (%n, @free);
+    for my $r (rows_of($S, 'continue')) {
+        next unless ($r->{result} // '') eq 'submitted' && defined _t($r) && !ref $r->{ts};
+        my $k = "$r->{ts} " . ++$n{ $r->{ts} };
+        next if _t($r) < $t - $JOIN_S || _t($r) > $t + $CONT_LATE_S;
+        push @free, [abs(_t($r) - $t), $k, $r] if !$took->{$k} || $took->{$k}{id} eq $id;
+    }
+    my ($own) = sort { $a->[0] <=> $b->[0] || $a->[1] cmp $b->[1] } @free;
+    return '' if !$own;
+    $took->{ $own->[1] } = { id => $id, t => $t };
+    my $after = $own->[2]{after};
+    return defined $after && !ref $after && $AFTER{$after} ? $after : '';
 }
 
 sub _num { my ($v) = @_; return (defined $v && !ref $v && $v =~ /\A-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/) ? 0 + $v : undef }
