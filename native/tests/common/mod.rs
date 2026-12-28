@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 /// A new folder under the temp folder, for its owner alone. It is made exclusively, so it never
 /// is one that was there (an earlier run's, or another user's): the caller may remove it.
+/// Its path is absolute (TMPDIR may not be): a test's child can have a folder of its own.
 /// src/testkit.rs `fresh_dir` is the unit tests' copy.
 pub fn fresh_dir(tag: &str) -> PathBuf {
     use std::os::unix::fs::DirBuilderExt;
@@ -17,7 +18,7 @@ pub fn fresh_dir(tag: &str) -> PathBuf {
     loop {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
         let name = format!("store-{tag}-{}-{n}", std::process::id());
-        let p = std::env::temp_dir().join(name);
+        let p = std::path::absolute(std::env::temp_dir().join(name)).unwrap();
         match std::fs::DirBuilder::new().mode(0o700).create(&p) {
             Ok(()) => return p,
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

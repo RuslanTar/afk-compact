@@ -302,19 +302,32 @@ fn sh(script: &str, args: &[&str]) -> String {
     format!("[{}]", words.join(","))
 }
 
-/// A sleeper in the background, both ids in the file `$1`, another sleep.
+// Each script below writes `x`, then the file `$1`: with that file there, an answer without `x` has
+// lost it (`lost`), and is no slow start.
+
+/// A sleeper in the background, both ids in `$1`, another sleep.
 const GROUP: &str =
-    r#"sleep 30 & echo $! > "$1.tmp"; echo $$ >> "$1.tmp"; mv "$1.tmp" "$1"; sleep 30"#;
+    r#"echo x; sleep 30 & echo $! > "$1.tmp"; echo $$ >> "$1.tmp"; mv "$1.tmp" "$1"; sleep 30"#;
 
 /// The same with TERM ignored by both: the sleeper's id in `$1.sleeper`, the shell's own in `$1`.
-const DEAF: &str = r#"trap '' TERM; sleep 30 & echo $! > "$1.tmp"; mv "$1.tmp" "$1.sleeper"
-    echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; echo x; wait"#;
+const DEAF: &str = r#"trap '' TERM; echo x; sleep 30 & echo $! > "$1.tmp"; mv "$1.tmp" "$1.sleeper"
+    echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; wait"#;
 
 /// Writes `x`, then its id to `$1`, then does `then`. A TERM makes `$1.term`.
 fn stopped(then: &str) -> String {
     format!(
         r#"trap ': > "$1.term"; exit 0' TERM; echo x; echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; {then}"#
     )
+}
+
+/// Late when the answer has not the `x` its child has written: once that can be the deadline between
+/// the two, three times it is a loss.
+fn lost(a: &str) -> Result<(), Miss> {
+    match out_of(a) {
+        r#""x\n""# => Ok(()),
+        r#""""# => Err(Miss::Late(format!("x is lost: {a}"))),
+        _ => panic!("{a}"),
+    }
 }
 
 #[test]
@@ -966,45 +979,41 @@ fn staged_output_is_kept_in_whole_reads() {
 
 #[test]
 fn timed_out_runs_keep_what_was_read() {
-    // The child prints a line, then sleeps past the timeout (TERM ends it, or it ignores TERM
-    // and the KILL 300 ms later does). Exact on both sides: exit -1, timed_out, started; `out`
-    // is the line or, when the child did not get to print it in time, empty (precondition).
-    each_side("timeout cases", |side, scale, _| {
-        let t = 1500 * scale;
+    // The child prints a line, leaves its mark, then sleeps past the timeout (TERM ends it, or it
+    // ignores TERM and the KILL 300 ms later does). Exact on both sides: exit -1, timed_out,
+    // started; `out` is the line, unless the child did not get to print it in time (no mark).
+    each_side("timeout cases", |side, scale, t| {
         let s = 5 * scale;
-        let cases = [
-            (
-                "timeout",
-                format!(r#"{{"argv":["sh","-c","echo start; sleep {s}"],"timeout_ms":{t}}}"#),
-                r#""start\n""#,
-            ),
-            (
-                "timeout-term-ignored",
-                format!(
-                    r#"{{"argv":["sh","-c","trap '' TERM; echo x; sleep {s}"],"timeout_ms":{t}}}"#
-                ),
-                r#""x\n""#,
-            ),
-        ];
-        let lines: Vec<String> = cases.iter().map(|(id, i, _)| line(id, i)).collect();
+        let cases = [("timeout", ""), ("timeout-term-ignored", "trap '' TERM; ")];
+        let lines: Vec<String> = cases
+            .iter()
+            .map(|(id, first)| {
+                let script = format!(r#"{first}echo x; : > "$1"; sleep {s}"#);
+                let argv = sh(&script, &[&t.path(id)]);
+                line(
+                    id,
+                    &format!(r#"{{"argv":{argv},"timeout_ms":{}}}"#, 1500 * scale),
+                )
+            })
+            .collect();
         let got = answers(side, &lines, PATH, &[]);
-        let mut empty = Vec::new();
         assert_eq!(got.len(), cases.len(), "{side:?}: {got:?}");
-        for ((id, _, want), a) in cases.iter().zip(got.iter()) {
+        for a in &got {
             assert!(
                 a.contains(r#""exit":-1,"#) && a.contains(r#""timed_out":true,"started":true"#),
-                "{side:?} {id}: {a}"
+                "{side:?}: {a}"
             );
-            let out = out_of(a);
-            assert!(out == *want || out == r#""""#, "{side:?} {id}: {a}");
-            if out == r#""""# {
-                empty.push(id);
+        }
+        // a loss counts also when the other child did not get going
+        let there = |id: &str| Path::new(&t.path(id)).exists();
+        for ((id, _), a) in cases.iter().zip(&got) {
+            if there(id) {
+                lost(a)?;
             }
         }
-        if empty.is_empty() {
-            Ok(())
-        } else {
-            Err(Miss::NotGoing(format!("no first line: {empty:?}")))
+        match cases.iter().find(|(id, _)| !there(id)) {
+            Some((id, _)) => Err(Miss::NotGoing(format!("no mark of {id}"))),
+            None => Ok(()),
         }
     });
 }
@@ -1056,7 +1065,7 @@ fn a_timeout_takes_the_group_along() {
         let t0 = Instant::now();
         let a = answers(side, &lines, PATH, &[]);
         assert!(
-            a[0].contains(r#""exit":-1,"out":"","timed_out":true"#),
+            a[0].contains(r#""exit":-1,"#) && a[0].contains(r#""timed_out":true"#),
             "{side:?}: {}",
             a[0]
         );
@@ -1072,7 +1081,7 @@ fn a_timeout_takes_the_group_along() {
                 "{side:?}: {pid} still runs"
             );
         }
-        Ok(())
+        lost(&a[0])
     });
 }
 
@@ -1100,35 +1109,36 @@ fn an_ignored_term_gets_kill_after_300_ms() {
             "{side:?}: {a}"
         );
         let (sleeper, leader) = (read_pids(&format!("{lp}.sleeper")), read_pids(&lp));
-        if out_of(&a) != r#""x\n""# || sleeper.len() != 1 || leader.len() != 1 {
-            drop(s.end(false, 30));
-            return Err(Miss::NotGoing(a));
+        for pid in &leader {
+            assert!(
+                !zombie(*pid),
+                "{side:?}: the timed-out leader {pid} is not reaped"
+            );
         }
-        assert!(
-            !zombie(leader[0]),
-            "{side:?}: the timed-out leader {} is not reaped",
-            leader[0]
-        );
-        assert!(
-            wait_gone(|| alive(sleeper[0]), 5000),
-            "{side:?}: the sleeper {} outlived the KILL",
-            sleeper[0]
-        );
+        for pid in &sleeper {
+            assert!(
+                wait_gone(|| alive(*pid), 5000),
+                "{side:?}: the sleeper {pid} outlived the KILL"
+            );
+        }
         let (st, in_time, _) = s.end(false, 30);
         assert!(in_time && st.success(), "{side:?}: {st:?}");
+        if sleeper.len() != 1 || leader.len() != 1 {
+            return Err(Miss::NotGoing(a));
+        }
         let ms = took.as_millis() as u64;
         assert!(ms >= timeout + 290, "{side:?}: {ms} ms");
         if ms > timeout + 900 {
             return Err(Miss::Late(format!("{ms} ms for a {timeout} ms timeout")));
         }
-        Ok(())
+        lost(&a)
     });
 }
 
 #[test]
 fn a_timeout_sends_term_before_kill() {
     // A child that traps TERM leaves a mark and exits: the mark is there, so TERM came (KILL
-    // cannot be trapped), within the 300 ms before KILL. Precondition: its first line.
+    // cannot be trapped), within the 300 ms before KILL. Precondition: its id, written once the trap is set.
     each_side("TERM before KILL", |side, scale, t| {
         let f = t.path("term");
         let lines = vec![line(
@@ -1145,24 +1155,24 @@ fn a_timeout_sends_term_before_kill() {
             "{side:?}: {}",
             a[0]
         );
-        if out_of(&a[0]) != r#""x\n""# {
+        if read_pids(&f).len() != 1 {
             return Err(Miss::NotGoing(a[0].clone()));
         }
         if !Path::new(&format!("{f}.term")).exists() {
             return Err(Miss::Late("no TERM mark before the KILL".into()));
         }
-        Ok(())
+        lost(&a[0])
     });
 }
 
 /// A child that writes `x` and then its pid file, then does `then` for 30 s, is stopped at the
 /// deadline on both sides, and not before it: the first line kept, the answer long before 30 s, the
-/// group gone. The pid file says that `x` was written: an answer without it then is no slow start (it
-/// can come once, when the deadline falls between the two), and three of them fail the test.
+/// group gone.
 ///
 /// The TERM's time is the child's own: the mark it makes then. It is compared with a file made before
 /// the line goes to a helper that runs already, so neither the helper's start nor what it does after
-/// the TERM makes a stop that came too early look late enough.
+/// the TERM makes a stop that came too early look late enough. The helper has read the stdin (`more`,
+/// a small file) once by then.
 fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
     let made = |f: &str| std::fs::metadata(f).and_then(|m| m.modified()).ok();
     // a file's time can be this much old (Linux: the kernel's last tick)
@@ -1171,7 +1181,10 @@ fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
         let pf = t.path("pid");
         let timeout = 1500 * scale;
         let mut s = Session::start(side, false);
-        let (warm, _) = s.ask("warm", &long(r#"{"argv":["true"]}"#));
+        let (warm, _) = s.ask(
+            "warm",
+            &format!(r#"{{"argv":["true"],{more}"timeout_ms":60000}}"#),
+        );
         assert!(warm.contains(r#""exit":0,"#), "{side:?}: {warm}");
         let sent = made(&t.file("sent", "", 0o600)).unwrap();
         let (a, took) = s.ask(
@@ -1205,13 +1218,10 @@ fn stopped_at_the_deadline(name: &str, then: &str, more: &str) {
             wait_gone(|| group_alive(pid[0]), 10000),
             "{side:?}: the group {pid:?} is left"
         );
-        if out_of(&a) != r#""x\n""# {
-            return Err(Miss::Late(format!("x is lost: {a}")));
-        }
         if term.is_none() {
             return Err(Miss::Late("no TERM mark before the KILL".into()));
         }
-        Ok(())
+        lost(&a)
     });
 }
 
@@ -1244,16 +1254,16 @@ fn stdin_is_closed_at_the_deadline() {
                 1500 * scale
             ),
         );
+        assert!(
+            a.contains(r#""exit":-1,"out":"","timed_out":true,"started":true"#),
+            "{side:?}: {a}"
+        );
         let going = Path::new(&format!("{at}.ready")).exists();
         std::fs::write(format!("{at}.go"), "").unwrap();
         if !going {
             drop(s.end(false, 30));
             return Err(Miss::NotGoing(a));
         }
-        assert!(
-            a.contains(r#""exit":-1,"out":"","timed_out":true,"started":true"#),
-            "{side:?}: {a}"
-        );
         let got = format!("{at}.got");
         assert!(
             wait_gone(|| !Path::new(&got).exists(), 30_000),
@@ -1262,11 +1272,14 @@ fn stdin_is_closed_at_the_deadline() {
         let got = std::fs::read_to_string(&got).unwrap();
         let got: Vec<i64> = got.split_whitespace().map(|n| n.parse().unwrap()).collect();
         assert!(
-            got[0] > 0 && got[1] == got[0] && got[1] < sent as i64,
+            got[1] == got[0] && got[1] < sent as i64,
             "{side:?}: {got:?} bytes (held, read) of {sent}"
         );
         let (st, in_time, _) = s.end(false, 30);
         assert!(in_time && st.success(), "{side:?}: {st:?}");
+        if got[1] == 0 {
+            return Err(Miss::NotGoing("nothing was written by the deadline".into()));
+        }
         Ok(())
     });
 }
@@ -1274,7 +1287,7 @@ fn stdin_is_closed_at_the_deadline() {
 #[test]
 fn the_deadline_holds_while_stdin_is_unread() {
     // more stdin than a pipe holds, to a child that never reads it
-    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
+    let stdin = r#""stdin":{"$file":"tests/vectors/detect_tsv.jsonl"},"#;
     stopped_at_the_deadline("stdin-deadline", "sleep 30", stdin);
 }
 
@@ -1287,7 +1300,7 @@ fn the_deadline_holds_after_stdout_is_closed() {
 fn the_deadline_holds_for_stdin_after_the_child_has_ended() {
     // a process the child leaves behind holds the stdin pipe open and never reads it: writing it is
     // part of the run, so the run lasts until the deadline
-    let stdin = r#""stdin":{"$file":"tests/vectors/json_roundtrip.jsonl"},"#;
+    let stdin = r#""stdin":{"$file":"tests/vectors/detect_tsv.jsonl"},"#;
     let then = r#"exec 3<&0; (trap ': > "$1.term"; exit 0' TERM; sleep 30) <&3 3<&- >/dev/null 2>&1 & exit 0"#;
     stopped_at_the_deadline("stdin-left", then, stdin);
 }

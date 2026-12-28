@@ -508,7 +508,7 @@ pub fn repo_dir() -> PathBuf {
 
 /// A new folder under the temp folder, for its owner alone (unix: mode 0700). It is made
 /// exclusively, so it never is one that was there (an earlier run's, or another user's): the
-/// caller may remove it. tests/common/mod.rs has the test files' copy.
+/// caller may remove it. Its path is absolute, also when TMPDIR's is not. tests/common/mod.rs has the test files' copy.
 pub fn fresh_dir(tag: &str) -> std::io::Result<PathBuf> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -519,7 +519,7 @@ pub fn fresh_dir(tag: &str) -> std::io::Result<PathBuf> {
     loop {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
         let name = format!("store-{tag}-{}-{n}", std::process::id());
-        let p = std::env::temp_dir().join(name);
+        let p = std::path::absolute(std::env::temp_dir().join(name))?;
         match new.create(&p) {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             r => return r.map(|()| p),
