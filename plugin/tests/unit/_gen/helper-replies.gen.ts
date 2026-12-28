@@ -300,6 +300,12 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
     "main"
    ],
    [
+    "--form"
+   ],
+   [
+    "handoff"
+   ],
+   [
     "--tokens"
    ],
    [
@@ -349,6 +355,12 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
     "main"
    ],
    [
+    "--form"
+   ],
+   [
+    "handoff"
+   ],
+   [
     "--tokens"
    ],
    [
@@ -396,6 +408,12 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
    ],
    [
     "main"
+   ],
+   [
+    "--form"
+   ],
+   [
+    "handoff"
    ],
    [
     "--tokens"
@@ -1269,6 +1287,150 @@ export const HELPER_REPLIES: readonly RecordedReply[] = [
   "exitCode": 0,
   "stdout": [
    "{\"ok\":true,\"killed\":false,\"note\":false}\n"
+  ]
+ }
+]
+
+/** native-plus: the mod's dispatch call, the note the user typed, and what the PreCompact hook then printed. */
+export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; note: string | null; hook: readonly string[] }[] = [
+ {
+  "name": "auto",
+  "dispatch": [
+   "dispatch",
+   "--sid",
+   "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "--nonce",
+   "c1000001",
+   "--actor",
+   "main",
+   "--trigger",
+   "auto",
+   "--channel",
+   "mod-hook",
+   "--resume-pref",
+   "prompt.context",
+   "--tags",
+   "native,native-plus",
+   "--midturn",
+   "false",
+   "--instr-sha8",
+   "e3b0c442",
+   "--instr-bytes",
+   "0",
+   "--cc-version",
+   "2.1.306",
+   "--load-id",
+   "l0ad0001",
+   "--model=claude-test-model"
+  ],
+  "note": null,
+  "hook": [
+   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+  ]
+ },
+ {
+  "name": "note",
+  "dispatch": [
+   "dispatch",
+   "--sid",
+   "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "--nonce",
+   "c1000002",
+   "--actor",
+   "main",
+   "--trigger",
+   "manual",
+   "--channel",
+   "mod-hook",
+   "--resume-pref",
+   "prompt.context",
+   "--tags",
+   "native,native-plus",
+   "--midturn",
+   "false",
+   "--instr-sha8",
+   "e3b0c442",
+   "--instr-bytes",
+   "0",
+   "--cc-version",
+   "2.1.306",
+   "--load-id",
+   "l0ad0001",
+   "--model=claude-test-model"
+  ],
+  "note": "keep the SQL",
+  "hook": [
+   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\nA user's /compact note above wins over this.\n"
+  ]
+ },
+ {
+  "name": "planned",
+  "dispatch": [
+   "dispatch",
+   "--sid",
+   "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "--nonce",
+   "c1000003",
+   "--actor",
+   "main",
+   "--trigger",
+   "plugin",
+   "--channel",
+   "mod-self",
+   "--resume-pref",
+   "prompt.submit",
+   "--tags",
+   "native,native-plus",
+   "--midturn",
+   "false",
+   "--instr-sha8",
+   "e3b0c442",
+   "--instr-bytes",
+   "0",
+   "--cc-version",
+   "2.1.306",
+   "--load-id",
+   "l0ad0001",
+   "--model=claude-test-model"
+  ],
+  "note": null,
+  "hook": [
+   "Write every section above in full. Where an earlier summary in this conversation gives a decision, a rejected or failed option, or a user rule that still holds, carry it over together with its reason, and do the same for new ones. Never drop a reason to save space. Never replace an item with a pointer or a range of ids. Leave out what was replaced or is finished.\n"
+  ]
+ },
+ {
+  "name": "subagent",
+  "dispatch": [
+   "dispatch",
+   "--sid",
+   "5e55a001-0c0f-4f1e-9a00-00000000a001",
+   "--nonce",
+   "c1000004",
+   "--actor",
+   "a9a00b3f363327444",
+   "--trigger",
+   "auto",
+   "--channel",
+   "mod-hook",
+   "--resume-pref",
+   "none",
+   "--tags",
+   "native",
+   "--midturn",
+   "false",
+   "--instr-sha8",
+   "e3b0c442",
+   "--instr-bytes",
+   "0",
+   "--cc-version",
+   "2.1.306",
+   "--load-id",
+   "l0ad0001",
+   "--model=claude-test-model"
+  ],
+  "note": null,
+  "hook": [
+   ""
   ]
  }
 ]

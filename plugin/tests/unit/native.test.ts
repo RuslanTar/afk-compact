@@ -9,6 +9,7 @@ import { continueLine } from '../../hooks/lib/cont'
 import { detectSummary, isHealthy, isOk, markerText } from '../../hooks/lib/detect'
 import { FACTS_MAX, FACT_MIDTURN, NO_FACTS, factsBlock } from '../../hooks/lib/resume'
 import { assetText } from '../../hooks/lib/assets.gen'
+import { PLUS_CHAIN } from './_gen/helper-replies.gen'
 import { AGENT, NATIVE_BODY, SID_A, WATCH, World, raiseCompact } from './harness.test'
 
 const NATIVE = { options: { summary_form: 'native' } }
@@ -409,4 +410,30 @@ test('NF-U21: native-plus: the plugin\'s own planned compaction passes no argume
   expect(w.callsOf('dispatch').map(c => [w.flag(c, '--channel'), w.flag(c, '--tags')])).toEqual([['mod-self', 'native,native-plus']])
   expect(w.callsOf('handoff-turn').length).toBe(0)
   expect(w.compactLines).toEqual([`${w.name}: compaction done · copy saved`])
+})
+
+// The chain across the layers: the mod's own calls here, and in PLUS_CHAIN what the real helper made of the very
+// same calls (tools/helper-replies-gen runs its dispatch, then its PreCompact hook). Claude Code puts the hook's
+// text after the instructions of the event.
+test('NF-U23: native-plus: with what the real PreCompact hook prints for the mod\'s record, a main request holds the instruction exactly once, after the note; a subagent\'s holds none', PLUS, async ($, on) => {
+  const w = world(on)
+  const before: number[] = []
+  w.atCompact = () => { before.push(w.callsOf('dispatch').length) }
+  await w.start($)
+  await raiseCompact($, { trigger: 'auto' })
+  await raiseCompact($, { trigger: 'manual', instructions: 'keep the SQL' })
+  await w.turnStart($)
+  w.tokens = 450000
+  await w.turnEnd($)
+  await w.advance(3000)
+  await raiseCompact($, { trigger: 'auto', agentId: AGENT })
+  // the record is on disk before Claude Code runs its hooks
+  expect(before).toEqual([1, 2, 3, 4])
+  const free = (a: readonly string[]) => a.map((x, i) => (a[i - 1] === '--nonce' || a[i - 1] === '--load-id' ? '*' : x))
+  expect(w.callsOf('dispatch').map(c => free(['dispatch', ...c.args]))).toEqual(PLUS_CHAIN.map(c => free(c.dispatch)))
+  const text = assetText('summary-instruction', w.name)
+  const requests = PLUS_CHAIN.map((c, i) => [w.compacts[i]?.instructions, c.hook.join(w.name)].filter(Boolean).join('\n\n'))
+  expect(requests.map(r => r.split(text.trim()).length - 1)).toEqual([1, 1, 1, 0])
+  expect(requests[1]).toBe('keep the SQL\n\n' + text + "A user's /compact note above wins over this.\n")
+  expect([requests[0], requests[2], requests[3]]).toEqual([text, text, ''])
 })

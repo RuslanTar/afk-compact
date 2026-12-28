@@ -12,6 +12,10 @@ STORE_TEST_MODE=1, a fixed clock and a fixed Claude pid, and records each call's
 code and stdout. The U test (plugin/tests/unit/replies.test.ts, WP-mod) replays the same argv
 against the mod's fake helper and compares exit codes and output shapes.
 
+PLUS_CHAIN holds native-plus compactions from end to end: the dispatch call as the mod makes it, then what
+the real PreCompact hook prints for that record. The U test checks that the mod makes exactly that call
+(NF-U23 in plugin/tests/unit/native.test.ts), so a change on either side shows.
+
 Recorded text is made portable: the plugin folder becomes $PLUGIN (the helper prints its own
 quoted launcher path in commands), the temp dir becomes $TMP, the temp HOME becomes ~ and the
 plugin name is split out (each string is kept as parts; join them with a name), so the module
@@ -113,7 +117,7 @@ def calls(tmp):
     job = json.dumps({"kind": "job", "task_id": "b1x2y3", "command": "rg -n retry src", "cwd": "$TMP/work",
                       "is_read_only": True, "backgrounded": "flag"}, separators=(",", ":"))
     save = ["save-copy", "--sid", SID, "--nonce", NONCE, "--from", tmp + "/summary.txt", "--writer", "mod",
-            "--scope", "main", "--tokens", "612345,41000"]
+            "--scope", "main", "--form", "handoff", "--tokens", "612345,41000"]
     # the same summary as installed, with a trailer of Claude Code's after the sentinel
     trailer = [tmp + "/summary-trailer.txt" if a == tmp + "/summary.txt" else a for a in save]
     return [
@@ -162,6 +166,28 @@ def calls(tmp):
         ("restart-set-absent", ["restart", "set", "--sid", SID, "--nonce", "0123456789abcdef", "--state", "cancelled",
                                 "--now-ms", "1792580712000"]),
         ("restart-respawn-cancel-none", ["restart", "respawn-cancel", "--sid", SID, "--nonce", "0123456789abcdef"]),
+    ]
+
+
+AGENT = "a9a00b3f363327444"
+
+
+def chain():
+    """(name, dispatch argv, PreCompact payload) of one native-plus compaction each, in the order they run."""
+    def disp(nonce, actor, trigger, channel, tags):
+        return ["dispatch", "--sid", SID, "--nonce", nonce, "--actor", actor, "--trigger", trigger, "--channel", channel,
+                "--resume-pref", "none" if actor != "main" else "prompt.submit" if channel == "mod-self" else "prompt.context",
+                "--tags", tags, "--midturn", "false", "--instr-sha8", "e3b0c442", "--instr-bytes", "0", "--cc-version", "2.1.306", "--load-id", "l0ad0001",
+                "--model=claude-test-model"]
+    def pre(trigger, note=None, **more):
+        return dict({"session_id": SID, "transcript_path": "$TMP/" + SID + ".jsonl", "cwd": "$TMP/work",
+                     "hook_event_name": "PreCompact", "trigger": trigger, "custom_instructions": note}, **more)
+    plus = "native,native-plus"
+    return [
+        ("auto", disp("c1000001", "main", "auto", "mod-hook", plus), pre("auto")),
+        ("note", disp("c1000002", "main", "manual", "mod-hook", plus), pre("manual", "keep the SQL")),
+        ("planned", disp("c1000003", "main", "plugin", "mod-self", plus), pre("manual")),
+        ("subagent", disp("c1000004", AGENT, "auto", "mod-hook", "native"), pre("auto", agent_id=AGENT)),
     ]
 
 
@@ -230,6 +256,17 @@ def record():
                     label, out, r.returncode, want))
             rows.append({"name": label, "argv": [portable(a, tmp, home, name, stage) for a in argv],
                          "exitCode": r.returncode, "stdout": portable(out, tmp, home, name, stage)})
+        plus = []
+        for label, argv, payload in chain():
+            r = subprocess.run([launcher] + argv, cwd=work, env=env, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+            if r.returncode != 0 or r.stdout != b"ok\n":
+                sys.exit("helper-replies-gen: {}: dispatch answered {!r} (exit {})".format(label, r.stdout, r.returncode))
+            r = subprocess.run([launcher, "hook", "PreCompact"], cwd=work, env=env, capture_output=True, timeout=60,
+                               input=json.dumps(payload).replace("$TMP", tmp).encode("utf-8"))
+            if r.returncode != 0:
+                sys.exit("helper-replies-gen: {}: PreCompact exit {}".format(label, r.returncode))
+            plus.append({"name": label, "dispatch": argv, "note": payload["custom_instructions"],
+                         "hook": portable(r.stdout.decode("utf-8"), tmp, home, name, stage)})
         inputs = {"$TMP/summary.txt": text.split(name), "$TMP/summary-trailer.txt": trailer.split(name)}
         stdins = {lab: s[0].split(name) for lab, _a, *s in calls(tmp) if s and lab}
     finally:
@@ -237,10 +274,10 @@ def record():
     for r in rows:
         if r["name"] in stdins:
             r["stdin"] = stdins[r["name"]]
-    return render(rows, inputs)
+    return render(rows, inputs, plus)
 
 
-def render(rows, inputs):
+def render(rows, inputs, plus):
     return ("// GEN by tools/helper-replies-gen from real helper runs (BT-05). Do not edit; run the tool.\n"
             "// Strings are kept in parts split at the plugin name: join the parts with a name.\n"
             "// $PLUGIN stands for the plugin folder, $TMP for the run's temp dir and ~ for its HOME.\n\n"
@@ -252,7 +289,11 @@ def render(rows, inputs):
             "export const REPLY_INPUTS: Readonly<Record<string, readonly string[]>> = "
             + json.dumps(inputs, ensure_ascii=True, indent=1) + "\n\n"
             "export const HELPER_REPLIES: readonly RecordedReply[] = "
-            + json.dumps(rows, ensure_ascii=True, indent=1) + "\n")
+            + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
+            "/** native-plus: the mod's dispatch call, the note the user typed, and what the PreCompact hook then printed. */\n"
+            "export const PLUS_CHAIN: readonly { name: string; dispatch: readonly string[]; note: string | null;"
+            " hook: readonly string[] }[] = "
+            + json.dumps(plus, ensure_ascii=True, indent=1) + "\n")
 
 
 def main(argv):
