@@ -137,8 +137,10 @@ class Branch(unittest.TestCase):
         # since the merge of 0.1.23: json_roundtrip 9070 (its case.json files, the rulings suites most of
         # them, a tempfiles fixture, and AT-RN-15's case and its five inner cases); 9072 with the case.json
         # files of WIN-LK-01 and WIN-LK-05
-        want = {"json_roundtrip": 9072, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
-                "detect_tsv": 121, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
+        # since the merge of 0.1.25: json_roundtrip 9076 (the case.json files of CC346-01, CC346-02, RP-197a
+        # and RP-197b), detect_tsv 141 (CC346-01's summaries/cc346 table, 20 rows)
+        want = {"json_roundtrip": 9076, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+                "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))
         for b, n in want.items():

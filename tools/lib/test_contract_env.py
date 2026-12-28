@@ -405,7 +405,7 @@ class Planted(unittest.TestCase):
             doc["vars"]["CDPATH"]["implicit"] = []
         self.edit_doc(f)
         self.fails_with(r"^IMPLICIT MISSING LC_ALL: plugin/helper/lib/identity\.pm:202 is strftime with a locale name",
-                        r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:91 is a local-time conversion",
+                        r"^IMPLICIT MISSING TZ: plugin/helper/lib/util\.pm:99 is a local-time conversion",
                         r"^IMPLICIT MISSING TZ: src/launcher\.tmpl:%d is the shim's date; "
                         % line_of("src/launcher.tmpl", "ts=$(date '+%Y-%m-%dT%H:%M:%S%z'"),
                         r"^IMPLICIT MISSING CDPATH: in the implicit list",
@@ -983,8 +983,8 @@ class Planted(unittest.TestCase):
                 self.fails_with(*want)
         self.setUp()
         self.edit_doc(lambda d: d["vars"]["PATH"].update(implicit=[x for x in d["vars"]["PATH"]["implicit"]
-                                                                   if x.get("src") != "plugin/helper/lib/util.pm:649"]))
-        self.fails_with(r"^IMPLICIT MISSING PATH: plugin/helper/lib/util\.pm:649 ")
+                                                                   if x.get("src") != "plugin/helper/lib/util.pm:657"]))
+        self.fails_with(r"^IMPLICIT MISSING PATH: plugin/helper/lib/util\.pm:657 ")
         self.setUp()
         self.edit_doc(lambda d: d["vars"].pop("PERL_BADLANG"))
         self.fails_with(r"^VAR GONE PERL_BADLANG: in the implicit list")
