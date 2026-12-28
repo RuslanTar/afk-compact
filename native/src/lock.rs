@@ -1354,18 +1354,19 @@ fn write_excl_via(
 
 /// `sys::named`'s answer on Windows, from the id of the file the name leads to and the open file's.
 /// A file system without ids refuses the question (ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED,
-/// ERROR_INVALID_PARAMETER, ERROR_CALL_NOT_IMPLEMENTED): Some(true), as only a missing name shows
-/// there. Any other error does not say which file it is: None. (Error numbers, not io::ErrorKind, so
+/// ERROR_INVALID_PARAMETER, ERROR_CALL_NOT_IMPLEMENTED) for both: Some(true), as only a missing name
+/// shows there. Any other error, or ids for one of the two alone, does not say which file it is: None. (Error numbers, not io::ErrorKind, so
 /// the unit test reads them on every OS.)
 #[cfg(any(windows, test))]
 fn same_file(name: std::io::Result<String>, open: std::io::Result<String>) -> Option<bool> {
-    let e = match (name, open) {
-        (Ok(name), Ok(open)) => return Some(name == open),
+    let no_ids = |e: &std::io::Error| matches!(e.raw_os_error(), Some(1 | 50 | 87 | 120));
+    match (name, open) {
+        (Ok(name), Ok(open)) => Some(name == open),
         // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: gone since the look at its metadata
-        (Err(e), _) if matches!(e.raw_os_error(), Some(2 | 3)) => return Some(false),
-        (Err(e), _) | (_, Err(e)) => e,
-    };
-    matches!(e.raw_os_error(), Some(1 | 50 | 87 | 120)).then_some(true)
+        (Err(e), _) if matches!(e.raw_os_error(), Some(2 | 3)) => Some(false),
+        (Err(name), Err(open)) if no_ids(&name) && no_ids(&open) => Some(true),
+        _ => None,
+    }
 }
 
 #[cfg(unix)]
@@ -2266,6 +2267,13 @@ mod tests {
         }
         for n in [1, 50, 87, 120] {
             assert_eq!(same_file(err(n), err(n)), Some(true), "{n}");
+            // the other look-up failed for a reason of its own, or did give an id
+            for other in [5, 32, 64] {
+                assert_eq!(same_file(err(n), err(other)), None, "{n} {other}");
+                assert_eq!(same_file(err(other), err(n)), None, "{other} {n}");
+            }
+            assert_eq!(same_file(err(n), id("1:2")), None, "{n}");
+            assert_eq!(same_file(id("1:2"), err(n)), None, "{n}");
         }
     }
 
