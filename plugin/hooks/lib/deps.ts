@@ -380,6 +380,8 @@ export type LoadState = {
   effReading?: Promise<Effective>
   /** Counts staleThresholds calls: a read that one of them overtook is not kept. */
   effGen: number
+  /** The rows of the latest read of the thresholds, written after those of the read before (config.ts publish). */
+  effPublish?: Promise<void>
   /** The window, model and setting the thresholds were read with (config.ts recheckThresholds). */
   effSeen?: WindowSeen
   /** The thresholds logged last: the same ones are not logged again. */

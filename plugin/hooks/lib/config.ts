@@ -613,7 +613,8 @@ export function optionEnv(o: PluginOptions): Record<string, string> {
  * another model or window), and logs, when they are not the ones logged last, `config_effective`, one `config_clamped` per clamped value, one `config_invalid` per
  * replaced value, and `triggers_off` or `trigger_disabled_small_window`. A caller while that read
  * runs (one prompt.context started without waiting: alive.ts prepare) waits for the same read. A read
- * that staleThresholds overtook is neither logged nor returned: its caller gets the newer one's.
+ * that staleThresholds overtook is not returned, at whatever point it was: its caller gets the newer one's.
+ * The rows of one read are written before those of the next (publish), so the last row is the newest read.
  */
 export async function effective(d: Deps, sid: string): Promise<Effective> {
   const s = d.state
@@ -693,9 +694,18 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   const eff = clamp(d.cfg, window, CLAMP, setting ?? undefined, bd)
   s.eff = eff
   s.effSeen = seen
+  const turn = (s.effPublish ?? Promise.resolve()).then(() => (s.effGen === gen ? publish(d, sid, eff) : undefined))
+  s.effPublish = turn.catch(() => undefined)
+  await turn
+  return s.effGen === gen ? eff : effective(d, sid)
+}
+
+/** Logs the thresholds of one read when they are not the ones logged last (effective); one read at a time. */
+async function publish(d: Deps, sid: string, eff: Effective): Promise<void> {
+  const s = d.state
   const first = s.effLogged === undefined
   const now = JSON.stringify(eff)
-  if (s.effLogged === now) return eff
+  if (s.effLogged === now) return
   s.effLogged = now
   // Disabled: the thresholds are null and the computed values go in the `_raw` fields, which no
   // reader takes as thresholds (they can be negative).
@@ -724,5 +734,4 @@ async function readEffective(d: Deps, sid: string): Promise<Effective> {
   }
   if (eff.disabled === 'triggers-off') await log(d, sid, 'triggers_off', {})
   if (eff.disabled === 'trigger-disabled-small-window') await log(d, sid, 'trigger_disabled_small_window', { target: eff.target, window: eff.window })
-  return eff
 }

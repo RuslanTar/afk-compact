@@ -1153,6 +1153,35 @@ test('WIN-07: a read of the thresholds that a newer one overtook is neither logg
   expect([calls, w.rowsOf('config_effective').map(r => r.window), w.rowsOf('trigger_disabled_small_window').length]).toEqual([3, [1000000], 0])
 })
 
+test('WIN-10: thresholds overtaken while they are logged: the rows stay in order, and the caller that waited goes by the new ones', async ($, on) => {
+  const w = new World().install(on)
+  await w.start($)
+  w.policy = { autoCompactWindow: 400000 }
+  await w.turnStart($)
+  let release = (): void => {}
+  const held = new Promise<void>(r => { release = r })
+  let holds = 0
+  w.atHelper = async (sub, args) => {
+    if (sub === 'log' && args.some(a => a.includes('"config_effective"') && a.includes('"window":400000'))) {
+      holds++
+      await held
+    }
+  }
+  w.tokens = 320000
+  const first = w.tool($)
+  await w.settle()
+  expect(holds).toBe(1)
+  w.policy = {}
+  await raiseCompact($, { trigger: 'auto' })
+  w.tokens = 320000
+  const second = w.tool($)
+  await w.settle()
+  release()
+  expect([(await first).context, (await second).context]).toEqual([undefined, undefined])
+  await w.settle()
+  expect(w.rowsOf('config_effective').map(r => r.window)).toEqual([1000000, 400000, 1000000])
+})
+
 // `compacted.ms` has one definition on every path: from the dispatch record written
 // (or reused) to the compaction's answer, as on the mod-hook path.
 test('A dispatch write that takes 250 ms is not in compacted.ms, on the mod-self path as on the mod-hook path', { options: { precompact_turn: 'false' } }, async ($, on) => {
