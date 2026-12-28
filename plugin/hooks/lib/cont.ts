@@ -17,12 +17,15 @@ import { armPause, capDue, dropHeld, holdContinue, noteResume, nothingLeft, save
  * The continue text's fixed line (the resume block follows when the measure requires it). Its
  * opening tells the helper (gsd.pm `_note`) that the turn goes on with the work: a compaction came
  * before it, or (`pause`, `handoff`) none did. It may come in doubt (pause.ts `nothingLeft`), so it
- * says to act on nothing that waits for approval, to repeat no question and to stop in one line.
+ * says to act on nothing that waits for approval, to repeat no question and to stop in one line. In
+ * live runs a session stopped at an open question though other work was free, asked for a go-ahead
+ * on work already ordered, and named the open items again: the text rules out each.
  */
 export function continueLine(name: string, after?: ContAfter): string {
   const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : 'the session was compacted at the checkpoint you reached.'
-  return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the next step that can start; first act on any background result that was only noted. Questions the user owns stay open: do nothing that waits for their answer or approval. ` +
-    'If nothing can start (every step waits for a running job or for the user), make no tool call, repeat no question and invent no work: end the turn with one short line that says what the work waits for. Never ask the user to write just so that the work goes on.'
+  return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
+    'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. ' +
+    'If nothing can start (every step waits for a running job or for the user), make no tool call, repeat no question and invent no work: reply with one line of at most 15 words that says whether it waits for a job or the user, without the open items, even where the resume block asks for them. Never ask the user to write just so that the work goes on.'
 }
 
 async function haltPath(d: Deps, sid: string): Promise<string | undefined> {

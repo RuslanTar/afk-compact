@@ -1048,8 +1048,11 @@ test('AR-P9: the continue\'s text: stop in one line, act on nothing that waits f
   await w.start($)
   await turn($, w)
   await w.advance(2000)
-  expect(conts(w)[0]).toMatch(/end the turn with one short line/)
-  expect(conts(w)[0]).toMatch(/do nothing that waits for their answer or approval/)
+  expect(conts(w)[0]).toMatch(/one line of at most 15 words .* without the open items/)
+  expect(conts(w)[0]).toMatch(/do nothing that waits for the user's answer or approval/)
+  // Live runs: an open question stopped free work, and ordered work waited for a "go-ahead".
+  expect(conts(w)[0]).toMatch(/blocks only the steps that depend on it/)
+  expect(conts(w)[0]).toMatch(/do every other step they already asked for; only a gated step needs a new go-ahead/)
   expect(conts(w)[0]).toMatch(/repeat no question/)
 })
 
