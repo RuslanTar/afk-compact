@@ -1149,7 +1149,22 @@ Subagent copies may be renamed. When the agent of a subagent copy is not known a
 
 The plugin keeps the text of a summary only when it is provably in the plugin's own form: its first lines hold the plugin's marker, with the id of a compaction for which the plugin asked for that form. Claude Code's own summaries list all your messages, and nothing marks reliably where that list stands. So for every other summary the file is a pointer: with `summary_form: native` or `native-plus`, after a compaction the plugin did not shape, and when the model left the marker out.
 
-A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, the transcript (`transcript_path`) and, when known, the id of Claude Code's own compaction row (`boundary_uuid`). One sentence below says where the full summary is.
+A pointer has the name, place and header of a summary copy, and no text of the summary. Its header says `summary_text: not saved` and has the session id, the compaction's id (`nonce`, when there is one), the time (`date`), what started it (`trigger`), the `verdict`, the length in characters (`summary_chars`) and SHA-256 (`summary_sha256`) of the full summary, and the transcript (`transcript_path`). The lines below the header say where the full summary is and what the two numbers are taken over.
+
+- **To check a pointer**, or to find its summary among several in one transcript, compare its checksum with this command's output. It takes each summary row's text below the line `Summary:` and above Claude Code's closing lines (`If you need specific details ...`), drops blank space at both ends, adds one newline, and prints the SHA-256, the length and the row's time. Put the pointer's `transcript_path` in place of `TRANSCRIPT`:
+
+  ```
+  python3 -c '
+  import hashlib, json, sys
+  for line in open(sys.argv[1], encoding="utf-8"):
+      row = json.loads(line)
+      if not row.get("isCompactSummary"): continue
+      text = row["message"]["content"]
+      if not isinstance(text, str): text = "".join(p.get("text", "") for p in text)
+      text = text.split("\nSummary:\n", 1)[-1].rsplit("\n\nIf you need specific details", 1)[0].strip() + "\n"
+      print(hashlib.sha256(text.encode()).hexdigest(), len(text), row.get("timestamp"))
+  ' TRANSCRIPT
+  ```
 
 - **What you lose.** The full summary is only in Claude Code's transcript. When Claude Code deletes that file, the summary is gone, and the pointer does not bring it back. With the default form this holds for a summary that came back without the plugin's marker.
 - **What reads it.** `/afk-compact:status` counts pointers and names the transcript; `/afk-compact:resume` names the transcript and the newest file that has a text. The next compaction request and the rulings pages pass over a pointer.
@@ -1382,7 +1397,7 @@ What this version does not do, or has not been run on yet. Each line links to th
 - **Uncached tail of a compaction.** Claude Code's compaction request, native and plugin idle compaction alike, reads the cache only up to the last summarized reply. Context after it, such as a large batch of tool results that arrived after that reply, is billed as uncached input even when the cache is warm, so such a compaction costs more than the warm-cache estimate under [Idle compaction](#idle-compaction). The plugin logs that part as uncovered input (see [Watcher](#watcher)) and cannot change it.
 - **Run live so far** (as of 2026-12-01, in the author's daily use on macOS, counted from the watcher's content-free logs; 11 plugin versions from 0.1.2 to 0.1.14, Claude Code 2.1.314 to 2.1.333, 2026-10-31 to 2026-12-01; counts of use, not a measurement of quality): 444 compactions end to end in 125 sessions (306 run by the plugin, 138 by Claude Code), 430 of them with the verdict `ok`, and the resume block delivered 373 times; 226 handoff turns before a planned compaction (`precompact_turn`) in 98 sessions, 216 of which wrote a handoff; 68 plugin idle compactions in 33 sessions, 19 of them while agents ran (0.1.2 to 0.1.14); and the watcher itself, on 29 of those 32 days in 339 sessions.
 - **Not yet run live:** a machine with managed settings, the idle handoff turn (every idle check so far skipped it), the handoff turn before the last compaction of a run that stops, the away digest turn, the report skill, and versions 0.1.15 to 0.1.24 in daily use. The wait helper in a subagent and the seated path under a Team organization have been run live, and the native idle compaction path has been observed live (Claude Code compacting at about 54 idle minutes, beside keep-warm too); when Claude Code's own guards refuse it, why is not observable locally.
-- **`summary_form: native` and `native-plus` are new.** Automated tests cover them; they have not run in a live session yet, and the request has not been compared with one of a session without the plugin. The plugin saves no text of a native summary, only a pointer to Claude Code's transcript; when Claude Code deletes that file, the summary is gone. Without the plugin's own hook module, the pointer is saved only when the next turn ends, and with `native-plus` a subagent's compaction can get the added instruction too.
+- **`summary_form: native` and `native-plus` are new.** They have run live only in short test sessions (2026-12-28, macOS, Claude Code 2.1.358, Haiku 5.5, Sonnet 5.5 and Opus 5.5), not in daily use. There the instruction stood once in the summary request of typed, automatic mid-turn and planned compactions, and in none of a subagent's; every summary had all nine of Claude Code's sections, and with pointers no summary text was in the plugin's files. Not run live: idle compaction, `claude -p`, a session without the plugin's module, and a subagent compacting at the same time as the main conversation. The plugin saves no text of a native summary, only a pointer to Claude Code's transcript; when Claude Code deletes that file, the summary is gone. Without the plugin's own hook module, the pointer is saved only when the next turn ends, and with `native-plus` a subagent's compaction can get the added instruction too.
 
 ### Rulings pages (experimental)
 
