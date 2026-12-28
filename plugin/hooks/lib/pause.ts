@@ -309,6 +309,9 @@ async function onTick(d: Deps, n: number): Promise<number> {
   if (op.state !== 'pending') {
     // This load sends nothing now: an answer it did not hear left the place taken.
     if (op.by?.load === s.loadId) await step(d, sid, 'unsent', () => ({ id: op.id, token: op.token ?? '', drop: 0 }))
+    // Another load was sending it when this one took over, and has not said how it went: should its
+    // process be gone, any step finds that out (autorec.pm `recover`).
+    else if (now >= (op.at ?? 0) + LATE_MS) await step(d, sid, 'adopt', () => ({ take: 0 }))
     return PAUSE_TICK_MS
   }
   const due = Math.max(op.due, a.notBefore)

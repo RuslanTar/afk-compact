@@ -769,6 +769,21 @@ test('AR-P2: another process sends the same resume while this one is asking: thi
   expect(results(w)).toEqual(['skipped:taken'])
 })
 
+for (const state of ['reserved', 'sending'] as const) {
+  test(`AR-P2: another process was ${state === 'reserved' ? 'about to send' : 'sending'} the resume when this one took over, and ended without a word: ${state === 'reserved' ? 'it goes out from here' : 'it counts as sent, and the next wait follows'}`, { options: CAP3 }, async ($, on) => {
+    const w = pausedBefore(new World().install(on), 'cap', { state, token: '0a0b0c0d', by: OTHER, at: T0 })
+    w.deadPids.clear()
+    await w.start($)
+    await w.advance(4 * MIN)
+    expect([conts(w).length, waiting(w)?.state]).toEqual([0, state])
+    w.deadPids.add(OTHER.pid)
+    await w.advance(10 * MIN)
+    expect(conts(w).length).toBe(state === 'reserved' ? 1 : 0)
+    await w.advance(2 * HOUR)
+    expect([conts(w).length, resumed(w), waiting(w), w.auto().halt]).toEqual([1, state === 'reserved' ? 1 : 2, null, null])
+  })
+}
+
 test('AR-P2: another process used the hour up, which this one\'s copy does not show: the continue is not sent, and goes out by itself later', { options: { ...CAP3 } }, async ($, on) => {
   const w = new World().install(on)
   w.resumeHere = WORK
