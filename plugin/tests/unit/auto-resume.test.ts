@@ -1075,12 +1075,13 @@ test('AR-P9: the continue\'s text: stop in one line, act on nothing that waits f
   await w.start($)
   await turn($, w)
   await w.advance(2000)
-  expect(conts(w)[0]).toMatch(/one line of at most 15 words .* without the open items/)
+  // And the resume block after it asked for more than the one line.
+  expect(conts(w)[0]).toMatch(/If nothing can start, .* this comes before every rule of the resume block: your whole reply is one line of at most 15 words/)
   expect(conts(w)[0]).toMatch(/do nothing that waits for the user's answer or approval/)
   // Live runs: an open question stopped free work, and ordered work waited for a "go-ahead".
   expect(conts(w)[0]).toMatch(/blocks only the steps that depend on it/)
   expect(conts(w)[0]).toMatch(/do every other step they already asked for; only a gated step needs a new go-ahead/)
-  expect(conts(w)[0]).toMatch(/repeat no question/)
+  expect(conts(w)[0]).toMatch(/No tool call, no probe, no status, no open question, no other line, no invented work\./)
 })
 
 test('AR-P10: a resume long after the compaction measures again: its block shows what is true then', { options: CAP3 }, async ($, on) => {

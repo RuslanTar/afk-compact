@@ -1152,3 +1152,20 @@ test('a background turn starts as the continue\'s last look is answered: the con
   await s.settle()
   expect([s.conts().length, s.broken]).toEqual([0, []])
 })
+
+for (const nudged of [false, true]) {
+  test(`the second failed summary in a row pauses the work: the row of the continue that does not come ${nudged ? 'names no kind after a nudged turn' : 'says that its compaction was planned'}`, async () => {
+    const s = sim()
+    s.w.summaryMode = 'unshaped'
+    const a = s.open('A')
+    await s.settle()
+    await turn(s, a)
+    await s.advance(MIN)
+    if (nudged) a.tokens = 610000
+    await own(s, a, 5, nudged ? 610000 : 410000)
+    await s.advance(MIN)
+    const rows = s.w.rowsOf('continue').filter(r => String(r.result).startsWith('halt:'))
+    expect(rows.map(r => [r.result, r.after, r.op])).toEqual([['halt:2-nonok', nudged ? undefined : 'planned', 'c-' + String(s.compacts[1]?.nonce)]])
+    expect(s.broken).toEqual([])
+  })
+}

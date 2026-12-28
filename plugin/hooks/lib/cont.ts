@@ -20,14 +20,15 @@ import { HOUR_MS, inHour, look, sends, step } from './record'
  * before it, or (`pause`, `handoff`) none did. It may come in doubt (pause.ts `nothingLeft`), so it
  * says to act on nothing that waits for approval, to repeat no question and to stop in one line. In
  * live runs a session stopped at an open question though other work was free, asked for a go-ahead
- * on work already ordered, and named the open items again: the text rules out each. `key`, the
+ * on work already ordered, named the open items again, and, when nothing could start, went by the
+ * block's rules after this note instead of one line: the text rules out each. `key`, the
  * operation's name, ends it: a later load finds in the transcript whether this one went out.
  */
 export function continueLine(name: string, after?: ContAfter, key?: string): string {
   const why = after === 'pause' || after === 'handoff' ? 'automatic work goes on now.' : 'the session was compacted at the checkpoint you reached.'
   return `Note from the user's ${name} plugin: ${why} Continue from Step 1 of the summary, or from the first step that can start; first act on any background result that was only noted. ` +
     'An open question or approval blocks only the steps that depend on it: do nothing that waits for the user\'s answer or approval, and do every other step they already asked for; only a gated step needs a new go-ahead. ' +
-    'If nothing can start (every step waits for a running job or for the user), make no tool call, repeat no question and invent no work: reply with one line of at most 15 words that says whether it waits for a job or the user, without the open items, even where the resume block asks for them. Never ask the user to write just so that the work goes on.' + (key !== undefined ? ` [${key}]` : '')
+    'If nothing can start, because every step waits for a running job or for the user, this comes before every rule of the resume block: your whole reply is one line of at most 15 words that says which of the two it waits for, such as "Nothing can start: a job is still running." No tool call, no probe, no status, no open question, no other line, no invented work. Never ask the user to write just so that the work goes on.' + (key !== undefined ? ` [${key}]` : '')
 }
 
 /** The auto-continues of versions up to 0.1.25: one stamp each (`$.store`). */
@@ -361,7 +362,8 @@ export async function autoContinue(d: Deps, sid: string): Promise<void> {
   // cap and its pause neither.
   if (!(await sameSession(d, a))) return void (await stopped(d, a))
   await look(d, sid)
-  if (s.halt.active) return log(d, sid, 'continue', { result: `halt:${s.halt.reason ?? 'unknown'}`, continues_last_hour: null })
+  // `after` tells the report a planned compaction's halt from a nudged cycle's, which has none.
+  if (s.halt.active) return log(d, sid, 'continue', { result: `halt:${s.halt.reason ?? 'unknown'}`, continues_last_hour: null, ...(a.after !== undefined ? { after: a.after } : {}), op: a.key })
   const left = nothingLeft(s)
   if (left !== undefined) {
     await dropEarly(d, a)
