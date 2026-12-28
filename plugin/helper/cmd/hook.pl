@@ -280,18 +280,23 @@ sub _who {
 }
 
 # The mod records a PreCompact running now can belong to, oldest first: written by the mod of this very
-# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, and with no row of the
-# mod's yet that says the compaction ended. The rows are read only when there is a record they can end.
+# process (one with no pid known, on either side, may be), under $NATIVE_RECORD_S old, of any form, and with no
+# row of the mod's yet that says the compaction ended, in its stream or in a file of its own under events/, where
+# the mod writes a row the helper did not take (log.ts fallback). Read only when there is a record to end.
 sub _open_mod {
     my $w = rc::watch() // return ();
     my $c = rc::claude();
     my $same = sub { my ($x, $y) = @_; return !defined $x || !defined $y || $x eq $y };
     my @r = grep { dispatch::is_mod($_) && $_->{_epoch} >= util::now() - $NATIVE_RECORD_S
                    && $same->($_->{pid}, $c->{pid}) && $same->($_->{pid_lstart}, $c->{lstart}) } dispatch::all($w, rc::sid());
-    return @r unless grep { dispatch::is_native($_) } @r;
+    return () unless @r;
     require rollup;
+    # (a file of its own is named by its time in ms: one from before the oldest record ends none of them)
+    my $dir = "$w/" . rc::sid() . '/events';
+    my $from = ($r[0]{_epoch} - 1) * 1000;
+    my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
     my %end = map { (($_->{nonce} // '') => 1) }
-              @{ rollup::stream_rows(rc::stream_path('mod'), evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) };
+              map { @{ rollup::stream_rows($_, evs => [qw(compacted compact_rejected compact_command precompute_dispatched)]) } } rc::stream_path('mod'), @own;
     return grep { !$end{ $_->{nonce} } } @r;
 }
 
