@@ -116,6 +116,14 @@ pub fn unregister(t: Token) -> Option<Cleanup> {
     Some(list.remove(at).1)
 }
 
+/// Whether a clean-up for this process group is still queued.
+#[cfg(all(test, unix))]
+pub fn stops_group(pgid: i32) -> bool {
+    lock_cleanups()
+        .iter()
+        .any(|(_, c)| matches!(c, Cleanup::KillGroup(g) if *g == pgid))
+}
+
 fn lock_cleanups() -> std::sync::MutexGuard<'static, Vec<(u64, Cleanup)>> {
     CLEANUPS.lock().unwrap_or_else(|e| e.into_inner())
 }
