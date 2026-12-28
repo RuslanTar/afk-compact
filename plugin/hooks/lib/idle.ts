@@ -59,6 +59,7 @@ import { forkMissed, keepWarmHolds, resultJobOpen } from './keepwarm'
 import { agentIds, laneAtCheck } from './lane'
 import type { LimitNote, Reading, UsageFields, Verdict } from './limits'
 import { judge, limitCtx, noteOf, readingsNow, tierFields } from './limits'
+import { sinceNow } from './gate'
 import { MIN_ALLOWANCE, OPTIONAL_PER_HOUR, SPENT_MARGIN, dropDeferred, maxCalls, newTurn, openAndSubmit, recentTurns, skipped } from './handoff-turn'
 import { log } from './log'
 
@@ -1006,10 +1007,11 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
     return
   }
   const h = newTurn('idle', b.tokens, b.allowance, b.native, b.calls)
+  h.since = sinceNow(s)
   if (rec.kind === 'check') h.idleMin = IDLE_CHECK_MIN_TEXT
   if (b.limit !== undefined) h.limit = b.limit
   s.handoffTurn = h
-  let ok: boolean
+  let ok: boolean | 'held'
   try {
     ok = await openAndSubmit(d, sid, h, n => dispatchExists(d, sid, n))
   } catch (err) {
@@ -1023,8 +1025,10 @@ async function fireOnce(d: Deps, rec: Due, now: number, atLoad: boolean, out: Fi
     return
   }
   out.done = true
-  if (!ok) {
+  if (ok === false || ok === 'held') {
     if (s.handoffTurn === h) s.handoffTurn = undefined
+    // A dialog or text in the prompt box: a person is at it, and the cache does not wait.
+    if (ok === 'held') await skip('present')
     return
   }
   if (h.phase === 'delay') {

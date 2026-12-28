@@ -366,7 +366,8 @@ function userEntersAtSubmit($: Engine, w: World, userDropped: boolean): { held: 
       return
     }
     if (held !== undefined) return
-    held = $.prompt.submit({ text: USER, origin: { kind: 'composer' } } as never)
+    // A person's prompt that a hook refuses ends the handoff turn all the same: the re-run is another's.
+    held = $.prompt.submit({ text: USER, origin: { kind: userDropped ? 'scheduled-trigger' : 'composer' } } as never)
     await atBottom
   }
   w.dropIf = text => {

@@ -46,7 +46,8 @@ export async function nudgeText(d: Deps, sid: string): Promise<string | undefine
   const last = await lastCycleOf(d, sid)
   s.lastCycle = last
   const tags: Tag[] = last === null ? ['continue'] : ['halt']
-  if (last !== null && (await handoffPossible(d, sid))) tags.push('halt-handoff')
+  // A pause has one last cycle: a later one gets no handoff turn (cont.ts lastCycleEnd).
+  if (last !== null && s.auto.rec.halt?.cycle !== 1 && (await handoffPossible(d, sid))) tags.push('halt-handoff')
   const runtime: Runtime = { tokens: formatTokens(tokens) }
   if (last !== null) runtime.halt_reason = HALT_REASON_TEXT[last]
   // `[queue]` whenever `queue_cmd` is set (no I/O here); the nonce it names is the one this

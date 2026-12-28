@@ -1,14 +1,16 @@
-// The one way an automatic submit goes out (a continue, a pause's resume, the away digest's turn):
-// it is claimed first (helper `continue-claim`: a file made exclusively, so two loads or two
-// processes never send the same one, nor pass the hour's cap or the day's resumes together), then
-// `submitAuto` asks the gate and submits with nothing awaited in between.
+// The one way an automatic submit goes out (a continue, a pause's resume, the away digest's turn;
+// a handoff turn asks the same last questions, handoff-turn.ts): the session's record (record.ts)
+// gives it a place in the hour (`reserve`), and right before the submit allows exactly this
+// operation (`authorise`) or refuses it: a person acted, in any load, another load holds the
+// session's work, or a later try of the same operation took over. Then this load looks once more at
+// what only it can see (its session, the prompt box, dialogs, a running turn) and submits with
+// nothing awaited in between. A message that reaches another process between the record's yes and
+// the submit cannot stop it.
 import type { Deps, LoadState } from './deps'
 import { submitPending, submitSettled, userFirst } from './deps'
-import type { ContinueClaim } from './helper'
-import { continueClaim, continueVoid } from './helper'
 import { isBusy } from './idle'
-
-export const HOUR_MS = 3600000
+import type { Kind } from './record'
+import { sends, step } from './record'
 
 /**
  * What a continue follows, for its text and its row: a planned compaction no nudge drove
@@ -17,17 +19,16 @@ export const HOUR_MS = 3600000
  */
 export type ContAfter = 'planned' | 'pause' | 'handoff' | 'restart'
 
-/** The conversation and the person's last act when an automatic submit became due. */
+/** The conversation and the person's last act in this load when an automatic submit became due. */
 export type Since = { session: number; person: number }
 
 /** One automatic submit, from the moment it is due until it is sent or dropped. */
 export type Auto = Since & {
   sid: string
-  /** Its name in the claims: the compaction, pause or handoff turn it follows. */
+  /** Its name in the record, in its row and at the end of its text: the compaction, pause or handoff turn it follows. */
   key: string
+  kind: Kind
   after: ContAfter | undefined
-  /** A pause's resume: it waits for a background turn's end, where any other submit gives way to it. */
-  resume?: true
   /** Due inside the compaction it follows (boundary.ts): the plugin's own busy mark is this one's. */
   inline?: true
 }
@@ -36,26 +37,29 @@ export function sinceNow(s: LoadState): Since {
   return { session: s.auto.session, person: s.auto.person }
 }
 
+/** The session and the person are where they were (`Since`), as this load knows. */
+export function still(s: LoadState, a: Since): boolean {
+  return a.session === s.auto.session && a.person === s.auto.person
+}
+
 /** `later`: ask again in a minute. `stop`: never (another conversation, a person, or a turn that took over). */
 export type Verdict = 'go' | 'later' | 'stop'
+
+/** A question or permission dialog of the session or of an agent of it is open, or text is in the prompt box (unreadable: taken for text). */
+export function personAtWork(s: LoadState, draft: string | undefined): boolean {
+  return s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== ''
+}
 
 /** The gate, on what this load knows; synchronous, so nothing can change between its answer and the submit. */
 export function gate(d: Deps, a: Auto, draft: string | undefined): Verdict {
   const s = d.state
-  if (a.session !== s.auto.session || a.person !== s.auto.person) return 'stop'
-  if (!sends(d) || (s.halt.active && !a.resume)) return 'stop'
-  if (userFirst(s)) return a.resume ? 'later' : 'stop'
+  const resume = a.kind === 'resume'
+  if (!still(s, a) || !sends(d) || (s.halt.active && !resume)) return 'stop'
+  // A pause's resume waits for a background turn's end, where any other submit gives way to it.
+  if (userFirst(s)) return resume ? 'later' : 'stop'
   if (!a.inline && (isBusy(s) || s.timer !== undefined || s.ownCompact !== undefined || s.restart !== undefined)) return 'later'
   if (s.nativeCompacting > 0) return 'later'
-  // A question or permission dialog of the session or of an agent of it, or text in the prompt box
-  // (unreadable: taken for text).
-  if (s.askOpen > 0 || s.auto.dialogs.size > 0 || draft === undefined || draft.trim() !== '') return 'later'
-  return 'go'
-}
-
-/** Automatic submits are on at all: not with `triggers` off, `max_auto_continues_per_hour` 0 or in a headless load. */
-export function sends(d: Deps): boolean {
-  return d.cfg.triggers && d.cfg.max_auto_continues_per_hour > 0 && !d.state.headless
+  return personAtWork(s, draft) ? 'later' : 'go'
 }
 
 /** The gate with what only the engine can say: the session's id now, and the prompt box. */
@@ -70,45 +74,82 @@ export async function ask(d: Deps, a: Auto): Promise<Verdict> {
   return sid === a.sid ? gate(d, a, draft) : 'stop'
 }
 
-/** The claim of `a`, counted against the hour since the person last cleared it, and as a resume against the day. */
-export async function claimAuto(d: Deps, a: Auto): Promise<ContinueClaim> {
-  const since = await d.storeGet(sinceKey(a.sid))
-  return continueClaim(d, a.sid, {
-    key: a.key, owner: d.state.loadId, max: d.cfg.max_auto_continues_per_hour, since: typeof since === 'number' ? since : 0,
-    now: await d.now(), resume: a.resume === true,
-  })
+/** The generation `a` belongs to: its own once the record holds it, else the one of this load's work now. */
+function genOf(s: LoadState, a: Auto): number {
+  const op = s.auto.rec.op
+  return op?.id === a.key ? op.gen : s.auto.gen
 }
 
-/** A person's message in a pause clears the hour's count: earlier claims count toward the day only. */
-export const sinceKey = (sid: string): string => `cont_since:${sid}`
+/** A place in the hour for `a`, or why there is none (autorec.pm `reserve`). */
+export type Place = { token: string } | 'later' | 'stop' | 'taken' | 'cap' | 'paused' | 'spent'
+
+export async function reserve(d: Deps, a: Auto): Promise<Place> {
+  const s = d.state
+  // A person's act that is on its way to the record goes first (record.ts `step`).
+  const r = await step(d, a.sid, 'reserve', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: genOf(s, a) }))
+  if (r === undefined || r.r === 'open') return 'later'
+  if (r.r === 'ok' && r.token !== undefined) return { token: r.token }
+  if (r.r === 'taken' || r.r === 'cap' || r.r === 'paused' || r.r === 'spent') return r.r
+  return 'stop'
+}
+
+/** Gives the place of `a` back: it waits again, or (`drop`) is over. */
+export async function release(d: Deps, a: Auto, token: string, drop: boolean): Promise<void> {
+  await step(d, a.sid, 'unsent', () => ({ id: a.key, token, drop: drop ? 1 : 0 }))
+}
 
 /**
- * Submits `text` when the gate says so at that moment. The claim is given back when nothing was
- * sent; one that Claude Code or a hook refused stays spent (`failed`), so a hook that refuses
- * every submit is not asked without end.
+ * Submits `text` when the record allows it and the gate says so at
+ * that moment. One that Claude Code or a hook refused counts as sent (`failed`), so a hook that
+ * refuses every submit is not asked without end.
  */
-export async function submitAuto(d: Deps, a: Auto, text: string): Promise<Exclude<Verdict, 'go'> | 'submitted' | 'failed'> {
+export async function submitAuto(d: Deps, a: Auto, token: string, text: string): Promise<Exclude<Verdict, 'go'> | 'submitted' | 'failed'> {
   const s = d.state
   let v = await ask(d, a)
-  // Between here and the submit nothing is awaited but this function's own answer, so the gate is
-  // asked once more, on this load's state alone, in the same step as the submit.
-  if (v === 'go') v = gate(d, a, '')
   if (v === 'go') {
-    submitPending(s, text, true)
-    s.auto.submitting = a
-    let ok = true
-    try {
-      await d.submit(text)
-    } catch {
-      ok = false
-    }
-    s.auto.submitting = undefined
-    if (ok) return 'submitted'
-    submitSettled(s)
-    // Our own prompt.submit hook refused it (`refuseOwnSubmit`): a person or a turn came first.
-    v = gate(d, a, '')
-    if (v === 'go') return 'failed'
+    const r = await step(d, a.sid, 'authorise', () => ({ id: a.key, kind: a.kind, gen: genOf(s, a), token }))
+    if (r?.r !== 'ok') v = r === undefined || r.r === 'open' ? 'later' : 'stop'
   }
-  await continueVoid(d, a.sid, a.key, s.loadId)
+  if (v === 'go') {
+    const at = await d.now()
+    v = await ask(d, a)
+    // Between here and the submit nothing is awaited but `ask`'s own answer, so the gate is asked
+    // once more, on this load's state alone, in the same step as the submit.
+    if (v === 'go') v = gate(d, a, '')
+    if (v === 'go') {
+      submitPending(s, text, true)
+      s.auto.submitting = a
+      let ok = true
+      try {
+        await d.submit(text)
+      } catch {
+        ok = false
+      }
+      s.auto.submitting = undefined
+      if (!ok) {
+        submitSettled(s)
+        // Our own prompt.submit hook refused it (`refuseOwnSubmit`): a person or a turn came first.
+        v = gate(d, a, '')
+      }
+      if (ok || v === 'go') {
+        await told(d, { sid: a.sid, id: a.key, token, at, failed: ok ? 0 : 1 })
+        return ok ? 'submitted' : 'failed'
+      }
+    }
+  }
+  await release(d, a, token, v === 'stop')
   return v
+}
+
+/** What went out and when. Until the record has it, it counts there as on its way; the timer tells it again. */
+export type Sending = { sid: string; id: string; token: string; at: number; failed: number }
+
+async function told(d: Deps, x: Sending): Promise<void> {
+  const { sid, ...args } = x
+  if ((await step(d, sid, 'sent', () => args)) === undefined) d.state.auto.unsettled.push(x)
+}
+
+/** Tells the record what it does not know yet of this load's submits. */
+export async function settleSent(d: Deps): Promise<void> {
+  for (const x of d.state.auto.unsettled.splice(0)) await told(d, x)
 }

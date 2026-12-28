@@ -107,8 +107,6 @@ def calls(tmp):
             "--cc-version", "2.1.306", "--load-id", "l0ad0001"]
     hto = lambda ht: ["handoff-turn", "open", "--sid", SID, "--ht", ht, "--reason", "cap", "--max-calls", "34",
                       "--max-tokens", "64000"]
-    cc = lambda key, owner, *more: ["continue-claim", "take", "--sid", SID, "--key", key, "--owner", owner, "--max", "1",
-                                    "--since-ms", "0", "--now-ms", "1792580712000"] + list(more)
     hts = lambda ht: ["handoff-state", "--sid", SID, "--ht", ht]
     trial_skip = json.dumps({"kind": "skip", "moment_id": SID[:8] + "-" + NONCE, "moment": {"kind": "m3-auto", "status": "skipped:cold"}},
                             separators=(",", ":"))
@@ -131,11 +129,6 @@ def calls(tmp):
         ("sweep", ["sweep", "--sid", SID, "--nonce", NONCE]),
         ("claim-claimed", ["claim", "--sid", SID, "--nonce", NONCE, "--channel", "prompt.context"]),
         ("claim-taken", ["claim", "--sid", SID, "--nonce", NONCE, "--channel", "prompt.submit"]),
-        # the claim of an automatic submit: taken, another load's, the hour full, a pause's resume, given back
-        ("continue-claim-claimed", cc("c-" + NONCE, "l0ad0001")),
-        ("continue-claim-taken", cc("c-" + NONCE, "l0ad0002")),
-        ("continue-claim-cap", cc("p-0a0b0c0d", "l0ad0001", "--resume")),
-        ("continue-claim-void", ["continue-claim", "void", "--sid", SID, "--key", "c-" + NONCE, "--owner", "l0ad0001"]),
         ("measure", ["measure", "--sid", SID, "--compact"]),
         ("log", ["log", "--sid", SID, "--json", row]),
         ("log-paths", ["log", "--sid", SID, "--stream", "paths", "--json", prow]),
@@ -195,6 +188,106 @@ def stage_plugin(tmp):
     return stage
 
 
+# The record of a session's automatic work (helper/lib/autorec.pm): the mod's fake helper holds a copy
+# of its rules, and these walks hold the two together. Each walk is a session of three loads, two of
+# them in one live process and one in a process that is gone, making steps drawn from a fixed seed,
+# with ids, tokens and generations that mostly fit.
+WALKS, WALK_STEPS = 6, 60
+
+
+class Dice:
+    def __init__(self, seed):
+        self.x = seed
+
+    def below(self, n):
+        self.x = (self.x * 1103515245 + 12345) % 2147483648
+        return (self.x >> 8) % n
+
+    def pick(self, xs):
+        return xs[self.below(len(xs))]
+
+
+def walk(w):
+    d = Dice(1000 + w)
+    # pid 1 runs on every machine; with no start time given, that is all that is asked
+    loads = [{"load": "l1", "pid": "1", "start": ""}, {"load": "l2", "pid": "1", "start": ""},
+             {"load": "l3", "pid": "999999991", "start": "long ago"}]
+    now, gen, ids, token, last, me, i = 1792580712000, 0, ["c-0"], {}, None, None, "c-0"
+    verbs = ("reserve reserve reserve authorise authorise authorise sent sent sent unsent pend pend settle seen turn open "
+             "interrupt lift pause cycle evidence evidence evidence evidence adopt adopt").split()
+    for n in range(WALK_STEPS):
+        now += d.pick([1000, 60000, 400000, 900000, 3700000, 15000000])
+        rnd = "%08x" % (w * 4096 + n)
+        # a step often follows up on the one before, as the mod's do
+        verb = d.pick({"reserve": ["authorise"], "authorise": ["sent", "sent", "sent", "unsent"], "pend": ["reserve"]}.get(last, [None])) if d.below(5) else None
+        if verb is None:
+            verb = d.pick(verbs)
+            me = loads[0] if d.below(3) else d.pick(loads)
+            i = ids[-1] if d.below(4) else d.pick(ids)
+        last = verb
+        o = dict(me, now=now, max=d.pick([2, 2, 3, 0]) if w % 3 == 2 else 2, rnd=rnd)
+        g = gen if d.below(8) else gen + 1
+        opened = {"turn": d.below(2), "dialogs": d.pick([[], [], ["ag1"]])}
+        if verb in ("reserve", "pend"):
+            if d.below(2) == 0 and not i.startswith("p-"):
+                i = "c-%d" % n
+                ids.append(i)
+            kind = "resume" if i.startswith("p-") else d.pick(["continue", "continue", "continue", "digest"])
+            o.update(id=i, kind=kind, gen=g, after=d.pick([None, "planned"]))
+            if verb == "reserve":
+                token[i] = rnd
+            else:
+                o.update(due=now + d.pick([0, 500, 900000]), open=opened)
+        elif verb == "authorise":
+            o.update(id=i, gen=g, kind="continue", token=token.get(i, rnd))
+            if d.below(8) == 0:
+                o.update(id="h-%d" % n, kind="handoff")
+        elif verb in ("sent", "unsent"):
+            o.update(id=i, token=token.get(i, rnd))
+            o.update({"at": now, "failed": d.below(4) == 0 and 1 or 0} if verb == "sent" else {"drop": d.below(2)})
+        elif verb in ("settle", "seen"):
+            o.update(id=i)
+        elif verb in ("turn", "open"):
+            o.update(open=opened)
+            if verb == "open" and d.below(2):
+                o.update(left=d.pick([None, "finished"]))
+        elif verb == "interrupt":
+            o.update(how=d.pick(["message", "message", "esc", "clear", "exit"]), own=d.below(2))
+        elif verb == "pause":
+            o.update(reason=d.pick(["cap", "thrash", "2-nonok"]), gen=g, left=None)
+        elif verb == "evidence":
+            o.update(gen=g, turns=d.below(3))
+            o.update(d.pick([{"verdict": 0}, {"verdict": 0}, {"verdict": 1}, {"compacted": 1}, {"target": 1}, {"target": 0}, {"noted": 1}]))
+        elif verb == "adopt":
+            o.update(take=d.below(2))
+            if n < 5:
+                o.update({"import": {"stamps": [now - 60000], "halt": {"reason": "thrash"}}})
+        reply = yield verb, o
+        gen = reply["rec"]["gen"]
+        if reply["rec"]["op"] and reply["rec"]["op"]["id"] not in ids:
+            ids.append(reply["rec"]["op"]["id"])
+
+
+def walks(launcher, tmp, env):
+    out = []
+    for w in range(WALKS):
+        steps, g, reply = [], walk(w), None
+        while True:
+            try:
+                verb, o = g.send(reply)
+            except StopIteration:
+                break
+            args = json.dumps(o, separators=(",", ":"))
+            r = subprocess.run([launcher, "auto", verb, "--sid", "%s-%d" % (SID[:-2], w), "--dir", tmp + "/walks", "--json", args],
+                               env=env, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+            if r.returncode != 0:
+                sys.exit("helper-replies-gen: auto {} {} exits {}: {}".format(verb, args, r.returncode, r.stderr.decode()))
+            reply = json.loads(r.stdout)
+            steps.append([verb, args, json.dumps(reply, separators=(",", ":"))])
+        out.append(steps)
+    return out
+
+
 def record():
     name = brand()
     if not os.access(os.path.join(PLUGIN, LAUNCHER_DIR, name + "-store"), os.X_OK):
@@ -237,6 +330,7 @@ def record():
                     label, out, r.returncode, want))
             rows.append({"name": label, "argv": [portable(a, tmp, home, name, stage) for a in argv],
                          "exitCode": r.returncode, "stdout": portable(out, tmp, home, name, stage)})
+        steps = walks(launcher, tmp, env)
         inputs = {"$TMP/summary.txt": text.split(name), "$TMP/summary-trailer.txt": trailer.split(name)}
         stdins = {lab: s[0].split(name) for lab, _a, *s in calls(tmp) if s and lab}
     finally:
@@ -244,10 +338,10 @@ def record():
     for r in rows:
         if r["name"] in stdins:
             r["stdin"] = stdins[r["name"]]
-    return render(rows, inputs)
+    return render(rows, inputs, steps)
 
 
-def render(rows, inputs):
+def render(rows, inputs, steps):
     return ("// GEN by tools/helper-replies-gen from real helper runs (BT-05). Do not edit; run the tool.\n"
             "// Strings are kept in parts split at the plugin name: join the parts with a name.\n"
             "// $PLUGIN stands for the plugin folder, $TMP for the run's temp dir and ~ for its HOME.\n\n"
@@ -259,7 +353,10 @@ def render(rows, inputs):
             "export const REPLY_INPUTS: Readonly<Record<string, readonly string[]>> = "
             + json.dumps(inputs, ensure_ascii=True, indent=1) + "\n\n"
             "export const HELPER_REPLIES: readonly RecordedReply[] = "
-            + json.dumps(rows, ensure_ascii=True, indent=1) + "\n")
+            + json.dumps(rows, ensure_ascii=True, indent=1) + "\n\n"
+            "/** `auto` steps on one record each: the verb, its --json, the reply. In this order, on one record a walk. */\n"
+            "export const AUTO_WALKS: readonly (readonly (readonly [string, string, string])[])[] = [\n"
+            + "".join(" [\n" + "".join("  " + json.dumps(s, ensure_ascii=True) + ",\n" for s in w) + " ],\n" for w in steps) + "]\n")
 
 
 def main(argv):

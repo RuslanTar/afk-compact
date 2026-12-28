@@ -148,16 +148,18 @@ sub run {
     my @esc = map { "$_ $n{$_}" } grep { $n{$_} } @ESCALATIONS;
     push @out, 'escalations: ' . (@esc ? join(', ', @esc) : 'none');
 
-    # halt and continues (the mod writes halt.json as {active, reason, since, resume_at}; resume_at:
-    # when the pause ends by itself, shown while it is ahead)
-    my $hraw = util::read_file("$d/halt.json");
-    my $h = defined $hraw ? _bytes_deep(eval { jsonc::decode($hraw) }) : undef;
-    my $halted = ref $h eq 'HASH' && ($h->{active} || $h->{halted}) ? 1 : 0;
+    # halt and continues: the session's record of automatic work (lib/autorec.pm), whose waiting
+    # resume says when the pause ends by itself, shown while that is ahead. Without a record, what a
+    # version up to 0.1.25 left: halt.json as {active, reason, since}, and the mod's continue rows.
     my $now = util::now();
-    my $ra = $halted ? util::parse_iso($h->{resume_at} // '') : undef;
+    my $rec = -e autorec::path(rc::watch(), $sid) ? eval { autorec::load(autorec::path(rc::watch(), $sid), $now * 1000) } : undef;
+    my $hraw = $rec ? undef : util::read_file("$d/halt.json");
+    my $h = $rec ? $rec->{halt} : defined $hraw ? _bytes_deep(eval { jsonc::decode($hraw) }) : undef;
+    my $halted = ref $h eq 'HASH' && ($rec || $h->{active} || $h->{halted}) ? 1 : 0;
+    my $ra = $halted && $rec && $rec->{op} && $rec->{op}{kind} eq 'resume' ? $rec->{op}{due} / 1000 : undef;
     my $by = !defined $ra || $ra <= $now ? ''
         : ', resumes by itself about ' . (util::day($ra) eq util::day($now) ? '' : util::day($ra) . ' ') . util::hhmm($ra);
-    my $cont = grep { ($_->{ev} // '') eq 'continue' && ($_->{result} // '') eq 'submitted'
+    my $cont = $rec ? autorec::in_hour($rec, $now * 1000) : grep { ($_->{ev} // '') eq 'continue' && ($_->{result} // '') eq 'submitted'
                       && $now - (util::parse_iso($_->{ts} // '') // 0) <= 3600 } @$mod;
     push @out, sprintf('halt: %s · continues this hour: %d of %s',
                        ($halted ? 'on (' . ($h->{reason} // 'unknown') . ")$by" : 'off'),

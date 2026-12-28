@@ -8,10 +8,10 @@ import type { Deps, OwnCompact } from './deps'
 import type { ResumePref } from './compact'
 import { afterStep, cacheRows, dispatchExists, guarded, mainText, stepFailedLine, writeDispatch } from './compact'
 import { effective } from './config'
-import { autoContinue, lastCycleEnd, thrashCheck } from './cont'
+import { autoContinue, countCompaction, lastCycleEnd, newContinue, setNoted, thrashCheck } from './cont'
 import { armDigest } from './digest'
 import type { HandoffTurn } from './handoff-turn'
-import { compactsAfter, endHandoffTurn, haltWins, isHalt, openAndSubmit, planHandoff, planPrecompact } from './handoff-turn'
+import { compactsAfter, endHandoffTurn, haltWins, isHalt, openAndSubmit, planHandoff, planPrecompact, skipped } from './handoff-turn'
 import type { Checkpoint } from './helper'
 import { checkpoint, prevCopy } from './helper'
 import { armIdle } from './idle'
@@ -22,9 +22,10 @@ import { ownReadings, planShares, recordDeltas, usageFields } from './limits'
 import type { Limit } from './limits'
 import { askLine, turnQuestion } from './question'
 import type { ContAfter, Since } from './gate'
-import { sinceNow } from './gate'
+import { sinceNow, still } from './gate'
 import { drawNonce, randomHex } from './nonce'
-import { CONT_IDLE_CALLS, armPause, escPressed, personActs, saveEvidence, stopWait } from './pause'
+import { CONT_IDLE_CALLS, PAUSE_TICK_MS, holdContinue, personActs, tellOpen, tellPerson } from './pause'
+import { look } from './record'
 import { armOwed, settleOwed, undeliveredCheck } from './resume'
 import { restartMoment } from './restart'
 import { shadowPrepM3, startShadow } from './shadow'
@@ -118,17 +119,17 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
   // Keep-warm: the gap's ping timer, beside the idle timer (keepwarm.ts decides at its due).
   await armKeepWarm(d, sid, endAt)
   // A pause outlasts a turn no person started; their Esc in one ends its pending resume.
-  if (t.reason === 'aborted') await escPressed(d, sid)
-  else if (s.halt.active) await armPause(d, sid)
+  await look(d, sid)
+  if (t.reason === 'aborted') await tellPerson(d, 'esc')
+  await tellOpen(d, true)
   // This turn had a result that a handoff turn only noted in view: it is acted on.
   if (!ht && s.auto.noted && t.reason === 'answer') {
-    s.auto.noted = false
-    await saveEvidence(d, sid)
+    await setNoted(d, sid, false)
   }
   await undeliveredCheck(d, sid)
   const end = await endHandoffTurn(d, sid, t.reason, t.answer)
   if (end.kind === 'done') {
-    if (end.goOn !== undefined) goOn(d, sid, end.goOn, since)
+    if (end.goOn !== undefined) await goOn(d, sid, end.goOn, since)
     return
   }
   if (end.kind === 'compact') {
@@ -151,19 +152,23 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
     tokens = undefined
   }
   if (tokens === undefined) return
-  await thrashCheck(d, sid, tokens >= eff.target)
-  // A continue's turn that did no work starts no compaction, on any path below: it would only bring
-  // the next continue (the nudge and the idle compaction keep the same rule).
+  // A continue's turn that did no work starts no compaction, on any path below, nor a pause for the
+  // context it found full: each would only bring the next continue (the nudge and the idle
+  // compaction keep the same rule).
   if (idleCont) {
     if (tokens >= eff.target) await log(d, sid, 'skip', { why: 'idle-continue' })
     return
   }
+  await thrashCheck(d, sid, tokens >= eff.target)
   // A thrash halt found just now outranks the cap or continue-off the nudge saw.
   const last = nudged === null ? null : haltWins(d, nudged)
   let exemptHalt = false
   if (last !== null) {
     // A last cycle: no continue; its handoff turn comes before the compaction.
-    await lastCycleEnd(d, sid, last)
+    if (!(await lastCycleEnd(d, sid, last))) {
+      if (tokens >= eff.target) await log(d, sid, 'skip', { why: 'halt' })
+      return
+    }
     const h = await planHandoff(d, sid, last, eff, tokens)
     if (h) {
       startHandoffTimer(d, sid, h)
@@ -200,16 +205,9 @@ export async function onTurnComplete(d: Deps, sid: string, t: TurnEnd): Promise<
 }
 
 /** The continue of a pre-compaction or pre-idle handoff turn that no plugin compaction follows, for session `sid` only. */
-function goOn(d: Deps, sid: string, after: ContAfter, since: Since): void {
-  const s = d.state
-  if (d.cfg.max_auto_continues_per_hour === 0 || since.session !== s.auto.session) return
-  s.timer?.cancel()
-  s.timer = d.after(500, () => {
-    s.timer = undefined
-    s.resumeAfter = true
-    s.auto.next = { ...since, sid, key: 'h-' + randomHex(8), after, inline: true }
-    s.inflight = autoContinue(d, sid).catch(() => undefined)
-  })
+async function goOn(d: Deps, sid: string, after: ContAfter, since: Since): Promise<void> {
+  // In the record before its short delay, so a reload in between keeps it.
+  if (d.cfg.max_auto_continues_per_hour > 0) await holdContinue(d, { ...newContinue(d.state, sid, 'h-' + randomHex(8), after), ...since }, (await d.now()) + 500)
 }
 
 function schedule(d: Deps, delay: number, opts: BoundaryOpts): void {
@@ -224,25 +222,39 @@ function schedule(d: Deps, delay: number, opts: BoundaryOpts): void {
       const r = await boundary(d, opts)
       // The handoff turn stopped the work for a compaction that then failed: it goes on without one,
       // unless a turn ran meanwhile (it went on, or a person leads).
-      if (opts.afterHandoff && !opts.exemptHalt && s.turnSeq === turns && (r.ran ? !r.ok : r.why === 'compacted')) goOn(d, sid, r.ran ? 'handoff' : 'planned', since)
+      if (opts.afterHandoff && !opts.exemptHalt && s.turnSeq === turns && (r.ran ? !r.ok : r.why === 'compacted')) await goOn(d, sid, r.ran ? 'handoff' : 'planned', since)
     })().catch(() => undefined)
   })
 }
+
+/** A handoff turn that a dialog or a draft holds up is looked at this often, a minute apart. */
+const HELD_MAX = 10
 
 /**
  * After `boundary_delay_ms` the handoff turn is opened and submitted; a main
  * `turn.start` first cancels the timer (alive.ts). If it cannot start, a `cap` or
  * `continue-off` cycle gets its normal compaction now, with the full text.
  */
-function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn): void {
+function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn, delay = d.cfg.boundary_delay_ms): void {
   const s = d.state
   s.handoffTurn = h
+  h.since ??= sinceNow(s)
   s.timer?.cancel()
-  s.timer = d.after(d.cfg.boundary_delay_ms, () => {
+  s.timer = d.after(delay, () => {
     s.timer = undefined
     s.inflight = (async () => {
       if (s.handoffTurn !== h || h.phase !== 'delay' || s.mainTurnRunning) return
-      if (await openAndSubmit(d, sid, h, n => dispatchExists(d, sid, n))) {
+      const went = await openAndSubmit(d, sid, h, n => dispatchExists(d, sid, n))
+      if (went === 'held') {
+        // A dialog or text in the prompt box: a minute later again. After HELD_MAX looks the cycle
+        // goes on without its handoff turn, with the compaction that has the full text.
+        h.held = (h.held ?? 0) + 1
+        if (h.held < HELD_MAX) {
+          if (s.handoffTurn === h && !s.mainTurnRunning) startHandoffTimer(d, sid, h, PAUSE_TICK_MS)
+          return
+        }
+        await skipped(d, sid, 'person', h.ht, h.reason)
+      } else if (went) {
         // Deferred for a prompt that entered and has not started its turn. That turn
         // cancels the handoff turn; a prompt dropped on its way in (now, or already while the
         // close above ran) lets the delay run again.
@@ -256,19 +268,18 @@ function startHandoffTimer(d: Deps, sid: string, h: HandoffTurn): void {
       // The turn cannot start: a last cycle for `cap`/`continue-off` and a pre-compaction turn
       // get their normal compaction now, with the full text.
       if (isHalt(h.reason)) {
-        if (compactsAfter(haltWins(d, h.reason))) await boundary(d, { exemptHalt: true })
-      } else if (h.reason === 'precompact') await boundary(d, {})
+        if (compactsAfter(haltWins(d, h.reason))) await boundary(d, { exemptHalt: true, ...(h.since ? { since: h.since } : {}) })
+      } else if (h.reason === 'precompact') await boundary(d, h.since ? { since: h.since } : {})
     })().catch(() => undefined)
   })
 }
 
-/** A main `turn.start` cancels a pending boundary or handoff-turn timer, and a pause's resume (armed again at the turn's end). */
+/** A main `turn.start` cancels a pending boundary or handoff-turn timer. */
 export function cancelBoundary(d: Deps): void {
   d.state.timer?.cancel()
   d.state.timer = undefined
   d.state.afterNative = undefined
   d.state.afterForeign = undefined
-  stopWait(d.state)
 }
 
 /**
@@ -308,7 +319,7 @@ function nativeCheck(d: Deps, opts: BoundaryOpts): 'wait' | 'ran' | undefined {
  * and, when its dispatch record is already written (`prepared`), `compacted` with
  * `skip: native-ran` and that nonce, which closes the record: reconcile and the watcher then do
  * not report it unresolved (DP-29). `user-first`: a compaction dropped after its record
- * was written because a person's turn or prompt came first (`skip why=user-first`).
+ * was written because a person came first, in any load (`skip why=user-first`).
  */
 async function nativeRan(d: Deps, sid: string, opts: BoundaryOpts, skip: 'native-ran' | 'user-first' = 'native-ran'): Promise<void> {
   const ht = opts.afterHandoff?.ht ?? null
@@ -333,6 +344,22 @@ export async function compactRejected(d: Deps, sid: string, nonce: string, err: 
   await log(d, sid, 'compact_rejected', { nonce, attempt: 1, error_class: errorClass, error })
   if (errorClass === 'headless') await markHeadless(d, sid, 'compact-rejected')
   return errorClass
+}
+
+/**
+ * A person acted since the compaction was due: in this load (`since`), or in another one, which the
+ * record's generation tells (one that cannot be read tells nothing); or the session is another one now.
+ */
+async function personFirst(d: Deps, sid: string, since: Since): Promise<boolean> {
+  const s = d.state
+  let now: string | undefined
+  try {
+    await look(d, sid)
+    now = await d.sessionId()
+  } catch {
+    return true
+  }
+  return now !== sid || !still(s, since) || s.auto.rec.gen !== s.auto.gen
 }
 
 /** `nativeCheck` with its rows: `ran` (a native compaction ran since), `wait`, or undefined (go on). */
@@ -368,6 +395,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
   const ah = opts.afterHandoff
   const idle = opts.idle
   const since = opts.since ?? sinceNow(s)
+  opts = { ...opts, since }
   if (pluginCompactOff(s)) return { ran: false, why: 'compact-off' }
   if (s.busy || userFirst(s)) return { ran: false, why: 'busy' }
   if (s.askOpen > 0) return { ran: false, why: 'asks-user' }
@@ -428,10 +456,12 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
         s.nudgeNonce = named
         return stopped(again)
       }
-      // A person's turn started or their prompt entered during the checkpoint: nothing is
-      // compacted in front of it, and no record is left behind.
-      if (userFirst(s)) {
-        s.nudgeNonce = named
+      // A person's turn started or their prompt entered during the checkpoint, in any load, or
+      // they went to another conversation (`/clear`): nothing is compacted in front of it, and no
+      // record is left behind.
+      const theirs = await personFirst(d, sid, since)
+      if (theirs || userFirst(s)) {
+        if (since.session === s.auto.session) s.nudgeNonce = named
         return { ran: false, why: 'busy' }
       }
       s.selfNonces.add(nonce)
@@ -459,14 +489,16 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // native compaction that started during the write: the rerun after its end reuses this
     // record (`prepared`), so a skipped native one leaves no orphan and no second record.
     const withRecord: BoundaryOpts = { ...opts, prepared: { nonce, text, pref, ...(prodConsent !== undefined ? { prodConsent } : {}) } }
+    // The text above is this conversation's alone: the session's id and its record are read last.
+    const theirs = await personFirst(d, sid, since)
     const late = nativeCheck(d, withRecord)
     if (late !== undefined) {
       if (late === 'ran') await nativeRan(d, sid, withRecord)
       return stopped(late)
     }
     // So for a person's turn or prompt that came since the checkpoint: the record is closed
-    // (`skip: user-first`), nothing is compacted in front of it.
-    if (userFirst(s)) {
+    // (`skip: user-first`), nothing is compacted in front of it, nor in another conversation.
+    if (theirs || since.session !== s.auto.session || userFirst(s)) {
       await nativeRan(d, sid, withRecord, 'user-first')
       return { ran: false, why: 'busy' }
     }
@@ -505,7 +537,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // nor after a person typed into the handoff turn, nor when a turn ran since.
     const planned = !idle && !opts.exemptHalt && !opts.led && !s.resumeAfter && s.turnSeq === turn0 && d.cfg.max_auto_continues_per_hour > 0
     if (planned) s.resumeAfter = true
-    if (s.resumeAfter) s.auto.next = { ...since, sid, key: 'c-' + nonce, after: planned ? 'planned' : undefined, inline: true }
+    if (s.resumeAfter) s.auto.next = { ...newContinue(s, sid, 'c-' + nonce, planned ? 'planned' : undefined), ...since, inline: true }
     // The restart moment, before the continue; an armed restart owns the
     // continue (it runs it once if the restart fails before the process ends).
     let restarting = false
@@ -518,7 +550,7 @@ export async function boundary(d: Deps, opts: BoundaryOpts = {}): Promise<Bounda
     // The block not carried by a continue waits for prompt.context; the cap may have entered halt.
     if (s.pending && s.pending.nonce === nonce) s.pending.outcome.halt = s.halt.active
     // A pause's pending resume reads what this compaction's summary leaves to do.
-    if (s.halt.active) await armPause(d, sid)
+    await tellOpen(d, true)
     return { ran: true, ok: true }
   } finally {
     s.busy = false
@@ -583,10 +615,7 @@ async function settleSelf(d: Deps, sid: string, run: SelfRun, r: SessionCompactR
   await cacheRows(d, sid, nonce, r, true, 'main')
   s.lastPluginCompactAt = await d.now()
   // An idle compaction ends no nudged cycle: the thrash rule does not count it.
-  if (!run.idle && s.auto.sid === sid) {
-    s.pluginCompactions.push({ turnSeq: s.turnSeq, refilled: null })
-    await saveEvidence(d, sid)
-  }
+  if (!run.idle) await countCompaction(d, sid)
   const msgs = r.messages
   const before = r.tokensBefore
   const after = r.tokensAfter
@@ -669,7 +698,7 @@ export async function commandOutcome(d: Deps, sid: string, own: OwnCompact, out:
   } else if (failText === undefined) {
     // It compacted, but not through our hook as ours: the dispatch gets no after-step (reconcile
     // and the watcher report it). It also counts for the thrash rule.
-    s.pluginCompactions.push({ turnSeq: s.turnSeq, refilled: null })
+    await countCompaction(d, sid)
     row = { result: 'unclaimed', error_class: null, error: null }
   } else {
     row = { result: rejected ? 'rejected' : 'failed', error_class: commandClass(failText), error: failText }

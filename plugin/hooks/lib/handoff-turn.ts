@@ -16,13 +16,13 @@ import type { HandoffState } from './helper'
 import { handoffState, handoffTurnClose, handoffTurnOpen } from './helper'
 import { log } from './log'
 import { drawNonce } from './nonce'
-import { clearHalt } from './cont'
-import type { ContAfter } from './gate'
-import { HOUR_MS } from './gate'
+import { clearHalt, setNoted } from './cont'
+import type { ContAfter, Since } from './gate'
+import { personAtWork, sinceNow, still } from './gate'
 import { storeRuntime } from './resume'
 import { IDLE_MIN_TEXT, gapSeconds, limitFields, markIdlePublished, submitDropped } from './idle'
 import type { LimitNote, UsageFields } from './limits'
-import { saveEvidence } from './pause'
+import { HOUR_MS, step } from './record'
 import { shadowPluginSide, shadowPrepM2, shadowPresent, shadowStartM2 } from './shadow'
 
 /** Why a cycle will not auto-continue (the `handoff-turn open --reason` values of a last cycle). */
@@ -135,6 +135,10 @@ export type HandoffTurn = {
    * turn, not its ht, so a re-run after a dropped submit (a new ht) fires nothing more.
    */
   shadowFired?: boolean
+  /** The conversation and the person's last act when it was planned: it goes by them (gate.ts). */
+  since?: Since
+  /** How often a dialog or a draft held it up. */
+  held?: number
 }
 
 /**
@@ -252,11 +256,16 @@ export async function planHandoff(d: Deps, sid: string, reason: HaltReason, eff:
  * closed (`handoff-turn close`), as after a failed submit. A user prompt that entered and whose
  * turn has not started yet counts the same, and so does our own submit dropped by our
  * `prompt.submit` hook because one came first; the phase is then `delay` again, so a prompt
- * that never starts its turn lets the delay run again (boundary.ts).
+ * that never starts its turn lets the delay run again (boundary.ts). `held`: a dialog is open or
+ * text is in the prompt box (or the helper gave no answer), nothing is submitted and any ht is
+ * closed; the caller asks again or gives up. Like every automatic submit it asks the session's
+ * record right before it goes out (gate.ts); its allowance is its own (`PER_HOUR`), not the hour's
+ * continues.
  */
-export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispatchTaken: (n: string) => Promise<boolean>): Promise<boolean> {
+export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispatchTaken: (n: string) => Promise<boolean>): Promise<boolean | 'held'> {
   const s = d.state
-  const session = s.auto.session
+  const since = h.since ?? sinceNow(s)
+  const session = since.session
   // A user prompt came first: its turn started (onTurnStart marks it before its own awaits), or
   // it entered (`prompt.submit` counted it) and its turn is about to start.
   const userFirst = () => s.auto.session !== session || s.handoffTurn !== h || s.mainTurnRunning || s.foreignPrompts > 0
@@ -273,6 +282,8 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   }
   // A rerun after a deferral (boundary.ts) starts with no ht: the earlier one is closed.
   h.ht = null
+  // Asked before a record is opened for it too, so a wait opens none.
+  if (personAtWork(s, await d.promptDraft())) return cancelled() ? true : 'held'
   const p = await d.paths()
   const taken = async (n: string) => (await dispatchTaken(n)) || (p !== undefined && (await d.exists(`${p.watch}/${sid}/handoff-turn/${n}.json`)))
   let opened: string | undefined
@@ -324,6 +335,26 @@ export async function openAndSubmit(d: Deps, sid: string, h: HandoffTurn, dispat
   if (cancelled()) {
     await handoffTurnClose(d, sid, opened, 'cancelled')
     return true
+  }
+  // The last questions: the session's record (a person's act in another load, a turn or a dialog
+  // open there), then the prompt box and the dialogs here.
+  const id = opened
+  const ok = await step(d, sid, 'authorise', () => ({ id, kind: 'handoff', gen: s.auto.gen }))
+  const draft = await d.promptDraft()
+  if (await otherSession(opened)) return true
+  if (cancelled() || ok?.r === 'stale' || ok?.r === 'taken' || !still(s, since)) {
+    await handoffTurnClose(d, sid, opened, 'cancelled')
+    if (!cancelled()) {
+      // A person acted, in this load or in another one: nothing is written or compacted over them.
+      s.handoffTurn = undefined
+      shadowPluginSide(d, h, 'cancelled')
+      await skipped(d, sid, 'user-turn', opened, h.reason)
+    }
+    return true
+  }
+  if (ok?.r !== 'ok' || personAtWork(s, draft)) {
+    await handoffTurnClose(d, sid, opened, 'cancelled')
+    return cancelled() ? true : 'held'
   }
   // No await between the check above and the submit call: a user turn that started meanwhile wins.
   // The shadow forks start here, not awaited, from the same prefix as this turn.
@@ -486,8 +517,7 @@ export async function onInterjection(d: Deps, sid: string, turnId: string): Prom
  */
 export async function onNoted(d: Deps, sid: string, turnId: string): Promise<void> {
   if (running(d)?.turnId !== turnId) return
-  d.state.auto.noted = true
-  await saveEvidence(d, sid)
+  await setNoted(d, sid, true)
 }
 
 /** What the end of the handoff turn leaves to do. */

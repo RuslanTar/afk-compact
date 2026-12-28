@@ -10,7 +10,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { continueLine } from '../../hooks/lib/cont'
-import { SID_A, SID_B, World } from './harness.test'
+import { SID_A, SID_B, World, bare } from './harness.test'
 
 const OPTS = { options: { precompact_turn: 'false' } }
 /** No continue takes the block: these cases follow it to another prompt. */
@@ -156,12 +156,12 @@ for (const midClaim of [false, true]) {
       // The call holds the block while its claim runs: the continue went out meanwhile, without it.
       expect(claimGo).toBeDefined()
       expect(ctx.answered()).toBe(false)
-      expect(conts()).toEqual([continueLine(w.name)])
+      expect(conts().map(bare)).toEqual([continueLine(w.name)])
       claimGo?.()
       await w.settle()
     }
     expect(blockOf(w, await ctx.answer) ?? '').toContain(SID_A)
-    expect(conts()).toEqual([continueLine(w.name)])
+    expect(conts().map(bare)).toEqual([continueLine(w.name)])
     expect(w.rowsOf('continue').map(r => r.result)).toEqual(['submitted'])
     expect(w.claims.get(nonce)).toBe('prompt.context')
     expect(outcomes(w, nonce)).toEqual(['delivered:prompt.context'])

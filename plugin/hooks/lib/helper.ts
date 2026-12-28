@@ -300,27 +300,6 @@ export async function claimBy(d: Deps, sid: string, nonce: string, channel: 'pro
   return { result: 'failed', by: null }
 }
 
-/** `continue-claim take`'s answer; `failed`: refused, or the call failed (it may have claimed: ask again). */
-export type ContinueClaim = { result: 'CLAIMED' | 'TAKEN' | 'BUDGET' | 'failed' } | { result: 'CAP'; due: number }
-
-/** The one claim of an automatic submit (gate.ts `claimAuto`). */
-export async function continueClaim(
-  d: Deps, sid: string, a: { key: string; owner: string; max: number; since: number; now: number; resume: boolean },
-): Promise<ContinueClaim> {
-  const ms = (n: number): string => String(Math.max(0, Math.round(n)))
-  const r = await call(d, ['continue-claim', 'take', '--sid', sid, '--key', a.key, '--owner', a.owner, '--max', String(a.max),
-    '--since-ms', ms(a.since), '--now-ms', ms(a.now), ...(a.resume ? ['--resume'] : [])])
-  const t = r.ok ? r.stdout.trim() : ''
-  if (t === 'CLAIMED' || t === 'TAKEN' || t === 'BUDGET') return { result: t }
-  const due = /^CAP ([0-9]+)$/.exec(t)?.[1]
-  return due !== undefined ? { result: 'CAP', due: Number(due) } : { result: 'failed' }
-}
-
-/** Gives back a claim whose submit never went out. A failed call leaves it spent. */
-export async function continueVoid(d: Deps, sid: string, key: string, owner: string): Promise<void> {
-  await call(d, ['continue-claim', 'void', '--sid', sid, '--key', key, '--owner', owner])
-}
-
 /** A claim channel as a row value: a short token, else null (never free text). */
 export function channelToken(v: string | undefined): string | null {
   return v !== undefined && /^[a-z][a-z.]{1,30}$/.test(v) ? v : null

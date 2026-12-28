@@ -10,15 +10,13 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assetText } from '../../hooks/lib/assets.gen'
 import { BRAND } from './_gen/brand.gen'
+import type { Op, Rec } from '../../hooks/lib/record'
 import { HOME, SID_A, SID_B, T0, WATCH, World, raiseCompact } from './harness.test'
 
 const MIN = 60000
 const HOUR = 60 * MIN
 const PUBLISHED = HOME + '/.claude/handoffs/r/LAB-42/2026-10-21_14-09-00_5e55a001_handoff.md'
 const RECEIPT = 'Wrote handoff to: ' + PUBLISHED
-const DUE = 'cont_due:' + SID_A
-const CONT = 'cont:' + SID_A
-const RETRY = 'cont_retry:' + SID_A
 const HALT_FILE = `${WATCH}/${SID_A}/halt.json`
 const CODE = { precompact_turn: 'false' }
 
@@ -26,6 +24,17 @@ const CODE = { precompact_turn: 'false' }
 const WORK = 'Status: working\nStep 1: `bin/test`\nGate: none\n## Next steps\n1. run `bin/test` · todo\n'
 const FINISHED = 'Status: finished\nStep 1: none\nGate: none\n## Next steps\n1. run `bin/test` · done\n'
 const WAITS = 'Status: hard-blocked\nStep 1: push the branch\nGate: ask user: push\n## Next steps\n1. push the branch · waits: you · todo\n'
+
+/** Continues sent this many minutes before the test. */
+const sentAt = (...min: number[]): Rec['sends'] => min.map((m, i) => ({ id: `old-${i}`, kind: 'continue', at: T0 - m * MIN, day: 0, open: 0 }))
+function capped(w: World, ...min: number[]): World {
+  w.setAuto({ sends: sentAt(...(min.length > 0 ? min : [50, 30, 10])) })
+  return w
+}
+/** The day's resumes so far, and the submits that count toward the hour now. */
+const resumed = (w: World): number => w.auto().sends.filter(x => x.day === 1).length
+const inHour = (w: World): number => w.auto().sends.filter(x => x.kind !== 'handoff' && w.clock.now() - x.at < HOUR).length
+const waiting = (w: World, sid = SID_A): Op | null => w.auto(sid).op
 
 const conts = (w: World): string[] => w.submits.filter(t => t.includes('Continue from Step 1'))
 const results = (w: World): unknown[] => w.rowsOf('continue').map(r => r.result)
@@ -94,7 +103,7 @@ test('AR-B1: a published pre-compaction handoff turn, its compaction, then one c
   expect(conts(w)[0]).toContain(`The ${w.name} plugin adds this after compaction`)
   expect(conts(w)[0]).toMatch(/nothing can start/i)
   expect(w.rowsOf('continue').map(r => [r.result, r.after])).toEqual([['submitted', 'planned']])
-  expect(w.storeGet(CONT)).toEqual([T0 + 2500])
+  expect(w.auto().sends.filter(x => x.kind === 'continue').map(x => x.at)).toEqual([T0 + 2500])
   await w.advance(10 * MIN)
   expect(conts(w).length).toBe(1)
 })
@@ -213,10 +222,9 @@ test('AR-B10: the compaction after a published handoff fails: the work goes on, 
 // ---- C: the hourly cap
 
 const CAP3 = { max_auto_continues_per_hour: 3, ...CODE }
-const CAPPED = { [CONT]: [T0 - 50 * MIN, T0 - 30 * MIN, T0 - 10 * MIN] }
 
 test('AR-C1: at the cap the session pauses with one line and no request, and resumes by itself 15 minutes later, the hour having room again', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await w.turnStart($)
@@ -237,41 +245,39 @@ test('AR-C1: at the cap the session pauses with one line and no request, and res
   expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['cap', true], ['cap', false]])
   expect(w.rowsOf('continue').map(r => [r.result, r.after])).toEqual([['submitted', 'pause']])
   // The stamps stay: three in the hour again, so the cap holds; and one resume of the day is used.
-  expect((w.storeGet(CONT) as number[]).length).toBe(3)
-  expect((w.storeGet(RETRY) as number[]).length).toBe(1)
-  expect(w.storeGet(DUE)).toBeUndefined()
+  expect([inHour(w), resumed(w), waiting(w)]).toEqual([3, 1, null])
   await w.advance(3 * HOUR)
   expect([conts(w).length, pauseLines(w).length]).toEqual([1, 1])
 })
 
 test('AR-C2: a person\'s prompt cancels the pending resume', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await w.turnStart($)
   w.tokens = 410000
   await w.turnEnd($)
   await w.advance(2000)
-  expect(w.storeGet(DUE)).toBeDefined()
+  expect(waiting(w)).not.toBeNull()
   await turn($, w, 'Did it.', 60000)
-  expect(w.storeGet(DUE)).toBeUndefined()
+  expect(waiting(w)).toBeNull()
   await w.advance(2 * HOUR)
   expect(conts(w).length).toBe(0)
 })
 
 test('AR-C3: a background result\'s turn replaces the pending resume: still one, at the same time', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await w.turnStart($)
   w.tokens = 410000
   await w.turnEnd($)
   await w.advance(2000)
-  const due = (w.storeGet(DUE) as { due: number }).due
+  const due = (waiting(w)?.due ?? 0)
   w.tokens = 60000
   await w.userTurn($, 'result', 'task-notification')
   await w.turnEnd($, 'Handled it.')
-  expect((w.storeGet(DUE) as { due: number }).due).toBe(due)
+  expect((waiting(w)?.due ?? 0)).toBe(due)
   await w.advance(due - w.clock.now() - 1000)
   expect(conts(w).length).toBe(0)
   await w.advance(2 * HOUR)
@@ -279,7 +285,7 @@ test('AR-C3: a background result\'s turn replaces the pending resume: still one,
 })
 
 test('AR-C4: a finished lane: the pause ends quietly, with no continue', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = FINISHED
   await w.start($)
   // Nudged at the cap: the last cycle, so the pause starts before its compaction.
@@ -300,7 +306,7 @@ test('AR-C4: a finished lane: the pause ends quietly, with no continue', { optio
 })
 
 test('AR-C5: a last cycle at the cap (nudge, handoff turn, compaction) resumes by itself with the block', { options: { max_auto_continues_per_hour: 3 } }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await w.turnStart($)
@@ -316,14 +322,20 @@ test('AR-C5: a last cycle at the cap (nudge, handoff turn, compaction) resumes b
   expect(pauseLines(w).length).toBe(1)
 })
 
-const REC = { id: 'p-0a0b0c0d', due: T0 + 5 * MIN, sid: SID_A, load: 'another-load', pause: true, after: 'pause' }
-/** Another load paused this session and left its record. */
-function pausedBefore(w: World, reason = 'cap'): void {
-  w.files.set(HALT_FILE, JSON.stringify({ active: true, reason, since: '2026-10-21T13:55:12+03:00' }) + '\n')
+const OTHER = { load: 'another-load', pid: '1', start: 'long ago' }
+/** Another load, whose process is gone, paused this session: its resume is due in 5 minutes. */
+function pausedBefore(w: World, reason: 'cap' | '2-nonok' = 'cap', op: Partial<Op> = {}, sid = SID_A): World {
+  w.deadPids.add(OTHER.pid)
+  const due = op.due ?? T0 + 5 * MIN
+  w.setAuto({
+    owner: OTHER, halt: { reason, since: T0 - 10 * MIN, spent: 0, held: 0, cycle: 0 },
+    op: { id: 'p-0a0b0c0d', kind: 'resume', after: 'pause', gen: 0, state: 'pending', due, seen: due, left: null, retry: 0, token: null, by: null, at: null, ...op },
+  }, sid)
+  return w
 }
 
 test('AR-C6: a reload keeps the pending resume: the new load sends it at its time, once', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { ...CAPPED, [CONT]: [T0 - 55 * MIN, T0 - 30 * MIN, T0 - 10 * MIN], [DUE]: REC })
+  const w = capped(new World().install(on), 55, 30, 10)
   pausedBefore(w)
   await w.start($)
   w.tokens = 60000
@@ -336,37 +348,36 @@ test('AR-C6: a reload keeps the pending resume: the new load sends it at its tim
 })
 
 test('AR-C7: a record more than an hour past its time at load is dropped (the person just opened an old session)', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: { ...REC, due: T0 - 61 * MIN } })
-  pausedBefore(w)
+  const w = pausedBefore(new World().install(on), 'cap', { due: T0 - 61 * MIN })
   await w.start($)
   await w.advance(2 * HOUR)
-  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, undefined])
+  expect([conts(w).length, waiting(w), w.auto().halt]).toEqual([0, null, null])
 })
 
 test('AR-C8: another load took the record over: this one sends nothing', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await w.advance(MIN)
-  w.storeSet(DUE, { ...REC, load: 'a-newer-load' })
+  w.setAuto({ owner: { load: 'a-newer-load', pid: '2', start: 'just now' } })
   await w.advance(HOUR)
   expect(conts(w).length).toBe(0)
 })
 
 for (const [reason, kept] of [['clear', false], ['prompt_input_exit', false], ['other', true]] as const) {
   test(`AR-C9 (${reason}): the session's end ${kept ? 'keeps the record for the next process' : 'drops the pending resume'}; nothing is sent after it`, { options: CAP3 }, async ($, on) => {
-    const w = new World().install(on, { [DUE]: REC })
+    const w = new World().install(on)
     pausedBefore(w)
     await w.start($)
     await $.session.end({ sessionId: SID_A, reason } as never)
-    expect(w.storeGet(DUE) !== undefined).toBe(kept)
+    expect(waiting(w) !== null).toBe(kept)
     await w.advance(HOUR)
     expect(conts(w).length).toBe(0)
   })
 }
 
 test('AR-C10: text in the prompt box when the resume is due: it waits, however long, until the box is empty', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   w.tokens = 60000
@@ -532,7 +543,7 @@ async function clear($: Engine, w: World): Promise<void> {
 }
 
 test('AR-G1: a /clear ends the pause: a background result in the new conversation arms no resume there', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await clear($, w)
@@ -541,7 +552,7 @@ test('AR-G1: a /clear ends the pause: a background result in the new conversatio
   await w.turnEnd($, 'Handled the result.')
   await w.advance(3 * HOUR)
   expect(conts(w).length).toBe(0)
-  expect([w.storeGet(DUE), w.storeGet('cont_due:' + SID_B)]).toEqual([undefined, undefined])
+  expect([waiting(w), waiting(w, SID_B)]).toEqual([null, null])
 })
 
 test('AR-G2: the compaction after a handoff turn fails because of a /clear: nothing is sent into the new conversation', async ($, on) => {
@@ -575,11 +586,11 @@ test('AR-G3: a person\'s turn ran while that compaction was failing: they lead, 
 })
 
 test('AR-G4: max_auto_continues_per_hour 0: no continue after a handoff turn whose compaction failed, nor from a record an earlier load left', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await w.advance(HOUR)
-  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, REC])
+  expect([conts(w).length, w.auto().owner, waiting(w)?.id]).toEqual([0, OTHER, 'p-0a0b0c0d'])
   w.compactMode = 'reject'
   await turn($, w)
   await handoffAndCompact($, w)
@@ -588,7 +599,7 @@ test('AR-G4: max_auto_continues_per_hour 0: no continue after a handoff turn who
 })
 
 test('AR-G5: a background result enters when the resume is due: its turn runs first, then one continue', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   w.tokens = 60000
@@ -705,17 +716,17 @@ async function oneBad($: Engine, w: World): Promise<void> {
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
 }
-const PID = '43210 Tue Oct 21 14:00:00 2026'
+const HERE = { pid: '43210', start: 'Tue Oct 21 14:00:00 2026' }
 const RESULT = '<task-notification>\n<task-id>a1</task-id>\n</task-notification>'
 
 test('AR-P1: a loop found during a pause for the hourly cap is not hidden behind it, and its evidence survives the resume', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await turn($, w)
   await w.advance(2000)
   expect(w.rowsOf('halt').map(r => r.reason)).toEqual(['cap'])
-  const due = (w.storeGet(DUE) as { due: number }).due
+  const due = (waiting(w)?.due ?? 0)
   // Two refills, one before and one after the resume.
   await w.userTurn($, 'result', 'task-notification')
   await w.turnEnd($, 'Handled it.')
@@ -729,16 +740,16 @@ test('AR-P1: a loop found during a pause for the hourly cap is not hidden behind
 })
 
 test('AR-P1: two failed summaries during a pause for the cap: the pause takes that reason over and keeps its time', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await turn($, w)
   await w.advance(2000)
-  const due = (w.storeGet(DUE) as { due: number }).due
+  const due = (waiting(w)?.due ?? 0)
   await twoBad($, w)
   expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['cap', true], ['2-nonok', true]])
-  expect(JSON.parse(w.files.get(HALT_FILE) ?? '{}')).toMatchObject({ active: true, reason: '2-nonok' })
-  expect((w.storeGet(DUE) as { due: number }).due).toBe(due)
+  expect(w.auto().halt?.reason).toBe('2-nonok')
+  expect((waiting(w)?.due ?? 0)).toBe(due)
   await w.advance(HOUR)
   expect(conts(w).length).toBe(1)
   await w.turnStart($, conts(w)[0])
@@ -746,11 +757,11 @@ test('AR-P1: two failed summaries during a pause for the cap: the pause takes th
   expect(w.rowsOf('halt').map(r => r.active)).toEqual([true, true, false, true])
 })
 
-test('AR-P2: another process claims the same resume while this one is asking: this one sends nothing', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
-  pausedBefore(w)
+test('AR-P2: another process sends the same resume while this one is asking: this one sends nothing', { options: CAP3 }, async ($, on) => {
+  const w = pausedBefore(new World().install(on))
   w.atHelper = async (sub, args) => {
-    if (sub === 'continue-claim' && args[0] === 'take' && w.contClaims.length === 0) w.contClaims.push({ key: REC.id, owner: 'other', at: w.clock.now(), resume: true, void: false })
+    if (sub !== 'auto' || args[0] !== 'reserve' || resumed(w) > 0) return
+    w.setAuto({ op: null, halt: null, sends: [{ id: 'p-0a0b0c0d', kind: 'resume', at: w.clock.now(), day: 1, open: 0 }] })
   }
   await w.start($)
   await w.advance(3 * HOUR)
@@ -758,12 +769,14 @@ test('AR-P2: another process claims the same resume while this one is asking: th
   expect(results(w)).toEqual(['skipped:taken'])
 })
 
-test('AR-P2: another process used the hour up, which this one\'s own count does not show: the continue is not sent, and goes out by itself later', { options: { ...CAP3 } }, async ($, on) => {
+test('AR-P2: another process used the hour up, which this one\'s copy does not show: the continue is not sent, and goes out by itself later', { options: { ...CAP3 } }, async ($, on) => {
   const w = new World().install(on)
   w.resumeHere = WORK
-  w.contClaims = [40, 30, 20].map((m, i) => ({ key: 'c-' + String(i), owner: 'other', at: T0 - m * MIN, resume: false, void: false }))
   await w.start($)
   await turn($, w)
+  w.atHelper = async (sub, args) => {
+    if (sub === 'auto' && args[0] === 'reserve' && w.auto().sends.length === 0) capped(w, 40, 30, 20)
+  }
   await w.advance(2000)
   expect([w.compacts.length, conts(w).length]).toEqual([1, 0])
   await w.advance(14 * MIN)
@@ -772,51 +785,51 @@ test('AR-P2: another process used the hour up, which this one\'s own count does 
   expect(conts(w).length).toBe(1)
 })
 
-test('AR-P2: another process used the day\'s resumes up: this one resumes no more', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
-  pausedBefore(w)
-  w.contClaims = [9, 6, 3].map((h, i) => ({ key: 'p-' + String(i), owner: 'other', at: T0 - h * HOUR, resume: true, void: false }))
+test('AR-P2: another process used the day\'s resumes up: this one resumes no more, and says so', { options: CAP3 }, async ($, on) => {
+  const w = pausedBefore(new World().install(on))
+  w.setAuto({ sends: [9, 6, 3].map(h => ({ id: `u-${h}`, kind: 'resume', at: T0 - h * HOUR, day: 1, open: 0 })) })
   await w.start($)
   await w.advance(12 * HOUR)
-  expect(conts(w).length).toBe(0)
-  expect((w.storeGet(DUE) as { due: unknown }).due).toBeNull()
+  expect([conts(w).length, waiting(w), w.auto().halt?.spent]).toEqual([0, null, 1])
+  expect(pauseLines(w).length).toBe(1)
+  expect(pauseLines(w)[0]).toMatch(/already resumed by itself 3 times/)
 })
 
 test('AR-P2: the claim cannot be asked: nothing is sent until it can', { options: CODE }, async ($, on) => {
   const w = new World().install(on)
   w.resumeHere = WORK
-  w.replies['continue-claim'] = () => 'reject'
+  w.replies['auto'] = () => 'reject'
   await w.start($)
   await turn($, w)
   await w.advance(5 * MIN)
   expect([w.compacts.length, conts(w).length]).toEqual([1, 0])
-  delete w.replies['continue-claim']
+  delete w.replies['auto']
   await w.advance(MIN)
   expect(conts(w).length).toBe(1)
   expect(conts(w)[0]).toContain(`The ${w.name} plugin adds this after compaction`)
 })
 
-for (const at of ['continue-claim', 'claim', 'measure']) {
+for (const at of ['auto reserve', 'claim', 'auto authorise', 'measure']) {
   test(`AR-P3: a /clear while the continue is made ready (${at}): nothing reaches the new conversation`, { options: CODE }, async ($, on) => {
     const w = new World().install(on)
     w.resumeHere = WORK
     await w.start($)
     await turn($, w)
     let done = false
-    w.atHelper = async sub => {
-      if (sub !== at || done) return
+    w.atHelper = async (sub, args) => {
+      if ((sub === 'auto' ? `auto ${args[0]}` : sub) !== at || done) return
       done = true
       await clear($, w)
     }
     await w.advance(HOUR)
     expect(done).toBe(true)
     expect(w.submits).toEqual([])
-    expect(w.contClaims.filter(c => !c.void).length).toBe(0)
+    expect(inHour(w)).toBe(0)
   })
 }
 
 test('AR-P3: a /clear during a compaction at the hourly cap: the new conversation is not paused and gets no resume', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   let open!: () => void
   w.compactGate = new Promise<void>(r => { open = r })
@@ -845,7 +858,7 @@ test('AR-P4: text in the prompt box holds a planned continue back; it goes out o
   w.draft = ''
   await w.advance(MIN)
   expect(conts(w).length).toBe(1)
-  expect(w.contClaims.filter(c => !c.void).length).toBe(1)
+  expect(inHour(w)).toBe(1)
 })
 
 test('AR-P4: the person sends what they typed: the held continue is dropped for good', { options: CODE }, async ($, on) => {
@@ -858,7 +871,7 @@ test('AR-P4: the person sends what they typed: the held continue is dropped for 
   w.draft = ''
   await turn($, w, 'Did it.', 60000)
   await w.advance(6 * HOUR)
-  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, undefined])
+  expect([conts(w).length, waiting(w)]).toEqual([0, null])
 })
 
 test('AR-P4: a person types into a background result\'s turn during a pause: they lead, nothing resumes', async ($, on) => {
@@ -869,11 +882,11 @@ test('AR-P4: a person types into a background result\'s turn during a pause: the
   await $.prompt.submit({ text: 'I take it from here', origin: { kind: 'composer' }, turnId: 't2', wait: false } as never)
   await w.turnEnd($, 'All yours.')
   await w.advance(6 * HOUR)
-  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, undefined])
+  expect([conts(w).length, waiting(w)]).toEqual([0, null])
 })
 
 test('AR-P4: an agent\'s permission dialog is open while the session is idle: the resume waits for its answer', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   let answer!: () => void
@@ -894,12 +907,13 @@ test('AR-P4: an agent\'s permission dialog is open while the session is idle: th
   expect(conts(w).length).toBe(1)
 })
 
-for (const [open, pid, sent] of [[{ turn: true, dialogs: [] }, PID, 0], [{ turn: false, dialogs: ['ag1'] }, PID, 0], [{ turn: true, dialogs: ['ag1'] }, '1 long ago', 1]] as const) {
-  test(`AR-P4: a reload while ${open.turn ? 'a turn runs' : 'an agent\'s dialog is open'} (${pid === PID ? 'the same process' : 'that process is gone'}): ${sent ? 'the resume goes out' : 'the resume waits'}`, { options: CAP3 }, async ($, on) => {
-    const w = new World().install(on, { [DUE]: { ...REC, open: { pid, ...open } } })
-    pausedBefore(w)
+for (const [open, who, sent] of [[{ turn: 1, dialogs: [] }, HERE, 0], [{ turn: 0, dialogs: ['ag1'] }, HERE, 0], [{ turn: 1, dialogs: ['ag1'] }, OTHER, 1]] as const) {
+  test(`AR-P4: a reload while ${open.turn ? 'a turn runs' : 'an agent\'s dialog is open'} (${who === HERE ? 'the same process' : 'that process is gone'}): ${sent ? 'the resume goes out' : 'the resume waits'}`, { options: CAP3 }, async ($, on) => {
+    const w = pausedBefore(new World().install(on))
+    w.agents = [{ id: 'ag1', status: 'running' }]
+    w.setAuto({ open: { 'another-load': { pid: who.pid, start: who.start, turn: open.turn, dialogs: [...open.dialogs] } } })
     await w.start($)
-    await w.advance(HOUR)
+    await w.advance(50 * MIN)
     expect(conts(w).length).toBe(sent)
     if (sent) return
     if (open.turn) await w.turnEnd($, 'Handled it.')
@@ -910,7 +924,7 @@ for (const [open, pid, sent] of [[{ turn: true, dialogs: [] }, PID, 0], [{ turn:
 }
 
 test('AR-P5: triggers false: two failed summaries, a record of an earlier load: nothing is sent', { options: { triggers: false } }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await twoBad($, w)
@@ -946,32 +960,32 @@ test('AR-P6: nor does the idle timer compact after it', { options: CODE }, async
   expect([w.compacts.length, conts(w).length]).toEqual([1, 1])
 })
 
-test('AR-P7: the store cannot be read when the resume is due: it goes out a minute after it can', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+test('AR-P7: the record cannot be read when the resume is due: it goes out a minute after it can', { options: CAP3 }, async ($, on) => {
+  const w = new World().install(on)
   pausedBefore(w)
   await w.start($)
   await w.advance(4 * MIN)
-  w.storeGetFails = k => k === DUE
+  w.readFails = p => p.endsWith('/auto.json')
   await w.advance(10 * MIN)
   expect(conts(w).length).toBe(0)
-  w.storeGetFails = undefined
+  w.readFails = undefined
   await w.advance(MIN)
   expect(conts(w).length).toBe(1)
 })
 
 test('AR-P7: a headless load beside the session leaves its pending resume alone', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC })
+  const w = new World().install(on)
   pausedBefore(w)
   w.interactive = false
   await w.start($)
   await w.advance(2 * HOUR)
   await $.session.end({ sessionId: SID_A, reason: 'prompt_input_exit' } as never)
-  expect([conts(w).length, w.storeGet(DUE)]).toEqual([0, REC])
+  expect([conts(w).length, w.auto().owner, waiting(w)?.id]).toEqual([0, OTHER, 'p-0a0b0c0d'])
 })
 
 test('AR-P7: the evidence survives a reload: one more failed summary after the resume pauses again', async ($, on) => {
-  const w = new World().install(on, { [DUE]: REC, ['cont_ev:' + SID_A]: { nonok: 2, refills: [], noted: false } })
-  pausedBefore(w, '2-nonok')
+  const w = pausedBefore(new World().install(on), '2-nonok')
+  w.setAuto({ nonok: 2 })
   await w.start($)
   await w.advance(10 * MIN)
   expect(conts(w).length).toBe(1)
@@ -985,14 +999,13 @@ test('AR-P7: what a reload reads back is written when it happens', async ($, on)
   await w.start($)
   await w.userTurn($, 'result', 'task-notification')
   await oneBad($, w)
-  expect(w.storeGet('cont_ev:' + SID_A)).toMatchObject({ nonok: 1 })
+  expect(w.auto().nonok).toBe(1)
   await oneBad($, w)
-  expect(w.storeGet('cont_ev:' + SID_A)).toMatchObject({ nonok: 2 })
+  expect(w.auto().nonok).toBe(2)
 })
 
 test('AR-P7: another session resumed in the same load has its own pending resume taken over', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, { ['cont_due:' + SID_B]: { ...REC, sid: SID_B, due: T0 + 20 * MIN } })
-  w.files.set(`${WATCH}/${SID_B}/halt.json`, JSON.stringify({ active: true, reason: 'cap', since: '2026-10-21T13:55:12+03:00' }) + '\n')
+  const w = pausedBefore(new World().install(on), 'cap', { due: T0 + 20 * MIN }, SID_B)
   await w.start($)
   await $.session.end({ sessionId: SID_A, reason: 'resume' } as never)
   w.sid = SID_B
@@ -1005,15 +1018,14 @@ test('AR-P7: another session resumed in the same load has its own pending resume
   expect(conts(w).length).toBe(1)
 })
 
-test('AR-P8: Esc ends the pending resume for good: a later background result brings none back, and the status file promises none', async ($, on) => {
+test('AR-P8: Esc ends the pending resume for good: a later background result brings none back, and the record promises none', async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await twoBad($, w)
-  expect(JSON.parse(w.files.get(HALT_FILE) ?? '{}').resume_at).toBeDefined()
+  expect(waiting(w)?.kind).toBe('resume')
   await w.userTurn($, 'result', 'task-notification')
   await w.turnEnd($, '', 'aborted')
-  expect(JSON.parse(w.files.get(HALT_FILE) ?? '{}')).toMatchObject({ active: true, reason: '2-nonok' })
-  expect(JSON.parse(w.files.get(HALT_FILE) ?? '{}').resume_at).toBeUndefined()
+  expect([w.auto().halt?.reason, w.auto().halt?.held, waiting(w)]).toEqual(['2-nonok', 1, null])
   await w.userTurn($, 'another result', 'task-notification')
   await w.turnEnd($, 'Handled it.')
   await w.advance(30 * HOUR)
@@ -1057,7 +1069,7 @@ test('AR-P9: the continue\'s text: stop in one line, act on nothing that waits f
 })
 
 test('AR-P10: a resume long after the compaction measures again: its block shows what is true then', { options: CAP3 }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WORK
   await w.start($)
   await turn($, w)
@@ -1082,7 +1094,7 @@ test('AR-P11: a background result after a native compaction in the idle handoff 
 })
 
 test('AR-P11: a pause, an unanswered question, and a result that only a handoff turn noted: the resume acts on it', { options: { max_auto_continues_per_hour: 3 } }, async ($, on) => {
-  const w = new World().install(on, CAPPED)
+  const w = capped(new World().install(on))
   w.resumeHere = WAITS
   await w.start($)
   await w.userTurn($)
@@ -1095,12 +1107,12 @@ test('AR-P11: a pause, an unanswered question, and a result that only a handoff 
   await w.turnEnd($, RECEIPT)
   await w.advance(500)
   expect(w.compacts.length).toBe(1)
-  expect(w.storeGet('cont_ev:' + SID_A)).toMatchObject({ noted: true })
+  expect(w.auto().noted).toBe(1)
   w.tokens = 60000
   await w.advance(HOUR)
   expect(conts(w).length).toBe(1)
   await ourTurn($, w, 5, 60000, 'Handled it.')
-  expect((w.storeGet('cont_ev:' + SID_A) as { noted?: boolean } | undefined)?.noted ?? false).toBe(false)
+  expect(w.auto().noted).toBe(0)
 })
 
 // ---- W: the worst day of one session
@@ -1150,7 +1162,6 @@ async function worstDay($: Engine, w: World, o: Day): Promise<{ continues: numbe
   return { continues: conts(w).length, turns: w.submits.length, compactions: w.compacts.length }
 }
 
-const SIX = { [CONT]: [50, 40, 30, 20, 10, 1].map(m => T0 - m * MIN) }
 const DAYS: [string, Day, number][] = [
   ['every turn refills the context', { calls: 5, tokens: 410000 }, 8],
   ['every turn refills it past the soft maximum', { calls: 5, tokens: 610000 }, 8],
@@ -1162,13 +1173,15 @@ const DAYS: [string, Day, number][] = [
 ]
 for (const [name, o, max] of DAYS) {
   test(`AR-W1: a day with nobody there, ${name}: at most ${max} continues, 3 of them resumes`, async ($, on) => {
-    const w = new World().install(on, o.atCap ? SIX : {})
+    const w = new World().install(on)
+    if (o.atCap) capped(w, 50, 40, 30, 20, 10, 1)
+    const old = w.auto().sends.length
     const day = await worstDay($, w, o)
     expect(day.continues).toBeLessThanOrEqual(max)
     // Its handoff turns too.
     expect(day.turns).toBeLessThanOrEqual(12)
-    expect(w.contClaims.filter(c => c.resume && !c.void).length).toBeLessThanOrEqual(3)
-    expect(w.contClaims.filter(c => !c.void).length).toBe(day.continues)
+    expect(resumed(w)).toBeLessThanOrEqual(3)
+    expect(w.auto().sends.filter(x => x.kind !== 'handoff').length).toBe(day.continues + old)
   })
 }
 
@@ -1176,15 +1189,14 @@ test('AR-W2: a long run whose background results bring real work: it goes on for
   const w = new World().install(on)
   const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 4, eventTokens: 'grows', hours: 8 })
   expect(day.continues).toBeGreaterThan(30)
-  expect([w.rowsOf('halt').length, w.storeGet(RETRY)]).toEqual([0, undefined])
+  expect([w.rowsOf('halt').length, resumed(w)]).toEqual([0, 0])
 })
 
 test('AR-W3: the same faster than the hourly cap allows: the cap pauses it, and the day\'s three resumes bound it (its last pause comes within 10 hours)', async ($, on) => {
   const w = new World().install(on)
   const day = await worstDay($, w, { calls: 5, tokens: 100000, events: 2, eventTokens: 'grows', hours: 10 })
   expect(day.continues).toBeLessThanOrEqual(25)
-  expect((w.storeGet(RETRY) as number[]).length).toBe(3)
-  expect((w.storeGet(DUE) as { due: unknown }).due).toBeNull()
+  expect([resumed(w), waiting(w)]).toEqual([3, null])
 })
 
 test('AR-P9: the summary read from the hooks side\'s copy (this step did not find it) says finished: no continue', { options: CODE }, async ($, on) => {
@@ -1206,14 +1218,15 @@ test('AR-P9: the summary read from the hooks side\'s copy (this step did not fin
 })
 
 test('AR-P10: a pause\'s resume after an idle compaction: its block does not say that work is paused', { options: { ...CAP3, idle_handoff_turn: 'false' } }, async ($, on) => {
-  const w = new World().install(on, { ...CAPPED, [RETRY]: [T0 - 2 * HOUR] })
+  const w = capped(new World().install(on))
+  w.setAuto({ sends: [{ id: 'u-1', kind: 'resume', at: T0 - 2 * HOUR, day: 1, open: 0 }, ...w.auto().sends] })
   w.resumeHere = WORK
   w.policy = { idleCompaction: false }
   w.rateLimits = [{ kind: 'five_hour', percentUsed: 12 }, { kind: 'seven_day', percentUsed: 30 }]
   await w.start($)
   await turn($, w)
   await w.advance(2 * MIN)
-  expect(w.storeGet(DUE)).toBeDefined()
+  expect(waiting(w)).not.toBeNull()
   await w.userTurn($, 'result', 'task-notification')
   w.tokens = 260000
   await w.turnEnd($, 'Handled it.')

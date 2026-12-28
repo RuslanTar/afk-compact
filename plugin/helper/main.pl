@@ -66,7 +66,7 @@ binmode STDIN;
 
 # Subcommands. Each one lives in cmd/<sub>.pl.
 my %KNOWN = map { $_ => 1 } qw(
-    hook ident dispatch prev-copy checkpoint save-copy sweep claim continue-claim measure log
+    hook ident dispatch prev-copy checkpoint save-copy sweep claim auto measure log
     reconcile status smoke handoff-turn handoff-state queue-add
     begin stamp evidence publish locate inventory heal-check verify
     restore-evidence stash lane pin receipt risk wait project
@@ -100,7 +100,7 @@ our @CORE = qw(util jsonc sha ctx spec settings paths roots log rc identity lock
                git gsd queue bucket frontmatter detect assemble secrets evidence
                dispatch transcript scope sessions sidecar idrange ledger copies rulings rulingspages rulingshealth handoffread measure checkpoint
                sweep reconcile orphans keyset resumeblock args rollup postcompact repomode jobrec handoff_turn notice userre
-               restart plugver cachestate usagerec);
+               restart plugver cachestate usagerec autorec);
 # 0.1.4: `hook <Event>` loads the base set and its event's table, not all of @CORE
 # (compiling every library was the largest part of a hook's start under load). A table holds
 # the libraries the event's handler in cmd/hook.pl calls and what they call in turn (a file-level
@@ -143,7 +143,9 @@ our %HOOK_EVENT = (
 # identity (whose setup, args::init_sid, writes once-notes and config rows); 0.1.8 `usage`,
 # which the mod calls as a usage reading changes, the same. CACHE-04 and USAGE-01 hold the sets
 # (STORE_TEST_INC_OUT).
-our %SUB_LIBS = (cache => [qw(util jsonc ctx args cachestate usagerec)], usage => [qw(util jsonc ctx args cachestate usagerec)]);
+our %SUB_LIBS = (cache => [qw(util jsonc ctx args cachestate usagerec)], usage => [qw(util jsonc ctx args cachestate usagerec)],
+                 # the record of a session's automatic work: a person's prompt waits for `auto interrupt`
+                 auto => [qw(util jsonc ctx args identity lock autorec)]);
 my $TEST = testgate::on();
 my %load = map { ($_ => 1) } @CORE;
 if ($IS_HOOK && defined $ARGV[0] && $HOOK_EVENT{ $ARGV[0] } && !($TEST && ($ENV{STORE_TEST_LAZY} || '') eq 'full')) {

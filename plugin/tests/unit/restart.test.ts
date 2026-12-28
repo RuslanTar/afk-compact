@@ -10,7 +10,7 @@ import { LAUNCH_ENV } from '../../hooks/lib/launch.gen'
 import { DRIFT_TTL_MS, EXIT_WINDOW_MS, RESPAWN_WATCH_MS, RESTART_GRACE_MS, parseVersion, vcmp } from '../../hooks/lib/restart'
 import type { PendingResume } from '../../hooks/lib/deps'
 import { ARMED_FILE, pendingRecord } from '../../hooks/lib/resume'
-import { SID_A, T0, WATCH, World, raiseCompact } from './harness.test'
+import { SID_A, T0, WATCH, World, bare, raiseCompact } from './harness.test'
 
 const LAUNCH = '/rt/x-501/L-0123456789abcdef'
 const JOB = '/jobs/job1'
@@ -453,7 +453,7 @@ test('AT-RS-08: still alive 5 s after exiting: both notes cancelled first, then 
   expect(states(w)).toEqual(['exiting', 'cancelled'])
   expect(w.rowsOf('refresh_failed')).toEqual([expect.objectContaining({ route: 'fg', why: 'exit-not-run', to: '2.1.312' })])
   expect(w.submits.length).toBe(1)
-  expect(w.storeGet(`cont:${SID_A}`)).toHaveLength(1)
+  expect(w.auto().sends.map(x => x.kind)).toEqual(['continue'])
 })
 
 test('AT-RS-08: an end that began stands the watchdog down', async ($, on) => {
@@ -516,7 +516,7 @@ test('AT-RS-12: after a restart the block arrives once, at prompt.context of the
   w.restartClaimReply = { claimed: true, why: null, route: 'fg', from: '2.1.311', to: '2.1.312', continue: true, at: 1 }
   await w.start($)
   await w.advance(2000)
-  expect(w.submits).toEqual([continueLine(w.name)])
+  expect(w.submits.map(bare)).toEqual([continueLine(w.name)])
   await w.turnStart($, w.submits[0])
   const ctx = await $.prompt.context({ blocks: [] })
   expect(ctx.blocks.filter(b => b.name === `${w.name}-resume`).length).toBe(1)
@@ -795,7 +795,7 @@ for (const person of [false, true]) {
     expect(w.uiLogs).toEqual([expect.stringContaining('this session restarted on Claude Code 2.1.312 (was 2.1.311); same session.')])
     if (person) await w.userTurn($, 'hello again')
     await w.advance(2000)
-    expect(w.submits).toEqual(person ? [] : [continueLine(w.name)])
+    expect(w.submits.map(bare)).toEqual(person ? [] : [continueLine(w.name)])
     expect(w.rowsOf('continue').filter(r => r.after === 'restart').length).toBe(person ? 0 : 1)
   })
 }

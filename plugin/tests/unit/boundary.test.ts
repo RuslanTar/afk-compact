@@ -4,10 +4,11 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { assemble, assembleIf, hasAsset } from '../../hooks/lib/assemble'
 import { assetText } from '../../hooks/lib/assets.gen'
+import { inHour } from '../../hooks/lib/record'
 import { claimTurn, newState, promptEntering, promptNotEntered, promptQueued, refuseOwnSubmit, rejectClass, storeWord, userFirst as isUserFirst } from '../../hooks/lib/deps'
 import { HALT_REASON_TEXT, maxCalls } from '../../hooks/lib/handoff-turn'
 import { continueLine } from '../../hooks/lib/cont'
-import { AGENT, SID_A, T0, WATCH, World, markerNonce, raiseCompact } from './harness.test'
+import { AGENT, SID_A, T0, WATCH, World, markerNonce, bare, raiseCompact } from './harness.test'
 
 /** The handoff-turn asset ships in this build (else last cycles degrade to no handoff turn). */
 const TURN = hasAsset('handoff-turn')
@@ -140,7 +141,7 @@ test('AT-B-05: two consecutive unshaped main verdicts: [halt] nudge with its rea
   await w.advance(1000)
   expect(w.uiLogs.filter(t => t.includes('automatic work is paused')).length).toBe(1)
   expect(w.toasts.filter(t => /halt|paused/.test(t))).toEqual([])
-  expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain('"active":true')
+  expect(w.auto().halt).not.toBeNull()
   w.tokens = 610000
   w.compacts = []
   const r = await w.tool($)
@@ -199,7 +200,7 @@ test('AF-C1: a person\'s prompt entering during the compaction, before the conti
   await w.settle()
   expect(w.submits.filter(isCont)).toEqual([])
   expect(w.rowsOf('continue').map(r => r.result)).toEqual(['skipped:user-first'])
-  expect(w.storeGet(`cont:${SID_A}`) ?? []).toEqual([])
+  expect(sent(w)).toEqual([])
   expect(w.claims.get(nonce)).toBeUndefined()
   await w.turnStart($, PERSON)
   const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
@@ -242,8 +243,7 @@ test('AF-C2: a person\'s prompt entering after the continue\'s claim: our prompt
   await w.settle()
   const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
   expect(w.rowsOf('continue').map(r => r.result)).toEqual(['skipped:user-first'])
-  expect(w.storeGet(`cont:${SID_A}`)).toBeUndefined()
-  expect(w.contClaims.map(c => c.void)).toEqual([true])
+  expect([sent(w), w.auto().op]).toEqual([[], null])
   expect(w.claims.get(nonce)).toBe('prompt.submit')
   await w.turnStart($, PERSON)
   const block = (await $.prompt.context({ blocks: [] })).blocks.find(b => b.name === `${w.name}-resume`)
@@ -251,7 +251,10 @@ test('AF-C2: a person\'s prompt entering after the continue\'s claim: our prompt
   expect(w.rowsOf('mod_outcome').find(r => r.nonce === nonce)?.resume).toBe('delivered:prompt.context')
 })
 
-const AUTO = { sid: SID_A, key: 'c-1', after: undefined, session: 0, person: 0 }
+/** When each automatic submit of the session went out. */
+const sent = (w: World): number[] => w.auto().sends.filter(x => x.kind !== 'handoff').map(x => x.at)
+
+const AUTO = { sid: SID_A, key: 'c-1', kind: 'continue' as const, after: undefined, session: 0, person: 0 }
 
 test('AF-C2: refuseOwnSubmit covers the continue: refused while a main turn runs or a prompt of another is entering', () => {
   const s = newState('l')
@@ -490,7 +493,7 @@ test('AT-B-08: halt, then a user-typed turn: halt cleared; the next nudge-driven
   w.summaryMode = 'ok'
   await nudgedTurn($, w)
   expect(w.rowsOf('halt').filter(r => r.active === false).length).toBe(1)
-  expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain('"active":false')
+  expect(w.auto().halt).toBeNull()
   expect(w.submits.length).toBe(1)
 })
 
@@ -518,7 +521,8 @@ test('AT-B-10: continue with the claim still free: fixed line + block, ≤9,800 
   await nudgedTurn($, w)
   expect(w.submits.length).toBe(1)
   const text = w.submits[0] ?? ''
-  expect(text.startsWith(`Note from the user's ${w.name} plugin: ${CONT}\n\nThe ${w.name} plugin adds this after compaction`)).toBe(true)
+  expect(text).toContain(`[c-${w.flag(w.callsOf('dispatch')[0], '--nonce')}]`)
+  expect(bare(text).startsWith(`Note from the user's ${w.name} plugin: ${CONT}\n\nThe ${w.name} plugin adds this after compaction`)).toBe(true)
   expect(text.length <= 9800).toBe(true)
   const nonce = w.flag(w.callsOf('dispatch')[0], '--nonce') ?? ''
   expect(w.claims.get(nonce)).toBe('prompt.submit')
@@ -636,7 +640,7 @@ test('AT-B-13: halt mode: a turn end at 450K skips (halt); a tool call at 610K g
   expect(w.compacts.length).toBe(4)
 })
 
-test('halt mode survives a reload (halt.json) until a user-typed turn clears it', async ($, on) => {
+test('halt mode of a version before the record (halt.json) becomes a pause, until a user-typed turn clears it', async ($, on) => {
   const w = new World().install(on)
   w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: 'thrash' }))
   await w.start($)
@@ -645,7 +649,7 @@ test('halt mode survives a reload (halt.json) until a user-typed turn clears it'
   await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: 't0', reason: 'answer' })
   expect(w.rowsOf('skip').map(r => r.why)).toEqual(['halt'])
   await w.userTurn($)
-  expect(w.rowsOf('halt').map(r => r.active)).toEqual([false])
+  expect(w.rowsOf('halt').map(r => r.active)).toEqual([true, false])
 })
 
 // Before 0.1.25 a complete summary read truncated when Claude Code added more lines after it than the
@@ -668,8 +672,8 @@ for (const c of HALTED) {
     w.files.set(`${WATCH}/${SID_A}/halt.json`, JSON.stringify({ active: true, reason: c.reason ?? '2-nonok', since: HALT_SINCE }))
     if (c.rows !== undefined) w.files.set(`${WATCH}/${SID_A}/compactions.jsonl`, c.rows + '{"ev":"compaction","cut')
     await w.start($)
-    expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual(c.lifted ? [['2-nonok', false]] : [])
-    expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain(`"active":${String(!c.lifted)}`)
+    expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([[c.reason ?? '2-nonok', !c.lifted]])
+    expect(w.auto().halt !== null).toBe(!c.lifted)
     w.tokens = 410000
     await w.userTurn($, 'Background task finished.', 'task-notification')
     await w.turnEnd($)
@@ -694,18 +698,18 @@ async function queuedTurn($: Engine, w: World, origin: { kind: string; name?: st
 test('AF-B1: halt on; a person\'s prompt queued while a turn runs starts its own turn after it: halt clears and the continue stamps reset', async ($, on) => {
   const w = new World().install(on)
   await queuedTurn($, w, { kind: 'composer' })
-  expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['2-nonok', false]])
-  expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain('"active":false')
-  expect(w.storeGet(`cont:${SID_A}`)).toEqual([])
+  expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['2-nonok', true], ['2-nonok', false]])
+  expect(w.auto().halt).toBeNull()
+  expect(inHour(w.auto(), w.clock.now())).toBe(0)
 })
 
 for (const origin of [{ kind: 'task-notification' }, { kind: 'plugin', name: 'other' }]) {
   test(`AF-B2: halt on; a ${origin.kind} prompt queued mid-turn that starts its own turn leaves halt on`, async ($, on) => {
     const w = new World().install(on)
     await queuedTurn($, w, origin)
-    expect(w.rowsOf('halt')).toEqual([])
-    expect(w.files.get(`${WATCH}/${SID_A}/halt.json`)).toContain('"active":true')
-    expect(w.storeGet(`cont:${SID_A}`)).toEqual([T0 - 1000, T0 - 500])
+    expect(w.rowsOf('halt').map(r => r.active)).toEqual([true])
+    expect(w.auto().halt).not.toBeNull()
+    expect(inHour(w.auto(), w.clock.now())).toBe(2)
   })
 }
 

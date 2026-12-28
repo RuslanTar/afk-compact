@@ -1,74 +1,92 @@
-// One kind of pause, and what the plugin's own continues keep. The hourly cap, two failed
-// summaries in a row and a loop without progress all start the same pause (halt mode, cont.ts): no
-// continue goes out while it lasts, and after failed summaries or a loop no plugin compaction runs.
-// It ends by itself after RESUME_WAITS_MS, longer each time, never before the hour has room, and at
-// most as many times in a rolling day as that list is long, whatever the reasons were. Then it
-// lasts until the person's next message.
+// What waits: a pause that ends by itself, and a continue whose moment met an open dialog, text in
+// the prompt box or a helper that did not answer. The hourly cap, two failed summaries in a row and
+// a loop without progress all start the same pause (halt mode, cont.ts): no continue goes out while
+// it lasts. It ends by itself 15 minutes, an hour and four hours later, never before the hour has
+// room, and three times in a rolling day at most, whatever the reasons were. Then it lasts until the
+// person's next message.
 //
-// What waits is one record in the store (`cont_due:<sid>`): a pause's resume, or a continue whose
-// moment met an open dialog or text in the prompt box. The load that holds it looks once a minute
-// (a computer's sleep stretches a longer timer), so a plugin reload or a supervisor move keeps it.
-// Sending goes through the claim and the gate (gate.ts); a person's message or their Esc ends it
-// for good.
+// The pause and what waits are in the session's record (record.ts), so a plugin reload, a new
+// process and a second one on the session all go by the same. One load holds the record's work; its
+// timer looks at it once a minute (a computer's sleep stretches a longer one), and so does any other
+// load's, which takes the work over once the holder's process is gone. A person's message, Esc or
+// `/clear` in any load ends what waits.
 import type { Deps, LoadState } from './deps'
-import type { Auto, ContAfter, Since } from './gate'
-import { ask, sends, sinceNow } from './gate'
-import { COMPACT_LINE_DELAY_MS } from './compact'
-import { clearHalt, contStamps, enterHalt, liftHalt, noResume, sendContinue } from './cont'
-import { log, stamp } from './log'
-import { randomHex } from './nonce'
+import type { Auto, ContAfter, Sending } from './gate'
+import { ask, settleSent, sinceNow, still } from './gate'
+import { notHeld, sendContinue, skipRow } from './cont'
+import type { Op, Open, Rec } from './record'
+import { emptyRec, look, sends, step } from './record'
 
 const MINUTE_MS = 60000
-const HOUR_MS = 60 * MINUTE_MS
-export const DAY_MS = 24 * HOUR_MS
-/**
- * The wait before each resume, by the resumes of the last day; the helper's claim holds the same
- * number (`continue-claim.pl` $RESUMES). 15 minutes outlasts a short API or model trouble, an hour
- * and four hours are for trouble that lasts.
- */
-export const RESUME_WAITS_MS: readonly number[] = [15 * MINUTE_MS, HOUR_MS, 4 * HOUR_MS]
 /** The timer's longest wait, and its next look while something holds the submit up. */
 export const PAUSE_TICK_MS = MINUTE_MS
-/** A new load drops a record this far past its time: a person has just opened an old session. */
-export const PAUSE_LATE_MS = HOUR_MS
+/** A load that does not hold the session's work asks for it once the work is this late (its holder may be gone). */
+const LATE_MS = 2 * MINUTE_MS
+/** How often what waits past its time is noted as still looked at: a new process keeps it (autorec.pm `adopt`). */
+const SEEN_MS = 10 * MINUTE_MS
+/** A main turn read back after a reload that shows no sign of life for this long has ended. */
+const RESTORED_MS = 60 * MINUTE_MS
 /** A continue's turn of at most this many tool calls did no work (resume-context.txt: ≤3 calls before real work). */
 export const CONT_IDLE_CALLS = 3
 
 export type AutoState = {
   /** The session id this state is about; undefined between a session's end and the next one's first event. */
   sid: string | undefined
-  /** Its read from disk and the store (`loadAuto`), once per session id. */
+  /** Its record is read and its work taken over (`loadAuto`); `loading` is that run. */
+  ready: boolean
   loading: Promise<void> | undefined
+  /** This load's copy of the record, and the generation its work now belongs to. */
+  rec: Rec
+  gen: number
+  /** The steps this load asked for, one after another; a person's act that could not be told yet. */
+  steps: Promise<unknown>
+  untold: { sid: string; args: Record<string, unknown> } | undefined
+  /** Submits whose time the record does not have yet. */
+  unsettled: Sending[]
   /** Bumped synchronously at every session end, and at every message or Esc of the person's (`Since`). */
   session: number
   person: number
   /** The agents of the session with a permission or question dialog open (`main`: the session itself), and each one's tool calls under way. */
   dialogs: Set<string>
   calls: Map<string, number>
+  /** What of it was read back after a reload and has shown no sign of life since: dialogs, and the main turn (when it was read back). */
+  restored: Set<string>
+  restoredTurn: number | undefined
+  /** What the record was last told is open here. */
+  told: string
   /** What the last main compaction's summary leaves to do (lane.ts `laneLeft`), until the next main turn starts. */
   lane: { finished: boolean; free: boolean } | undefined
   /** The last main turn that was not a handoff turn of the plugin's ended on a question to the user. */
   asks: boolean
   /** A handoff turn only noted a background result, and no turn has acted on it since. */
   noted: boolean
-  /** The continue now due, after the compaction or handoff turn that just ended. */
+  /** Main turns started since the record last counted them (the loop rule). */
+  turns: number
+  /** The continue now due, after the compaction that just ended. */
   next: Auto | undefined
-  /** The automatic submit in flight (`submitAuto`): our prompt.submit hook refuses it once the gate would. */
+  /** The operation this load is sending (`sendContinue`), and the automatic submit in flight (`submitAuto`). */
+  flight: string | undefined
   submitting: Auto | undefined
   /** The pending submit's turn is a continue's (`submitPending`). */
   sent: boolean
   /** The running main turn is one a continue opened, with its tool calls so far. */
   turn: { calls: number } | undefined
-  /** What waits in the store, as this load holds it, its timer, and the timer's generation. */
-  held: Held | undefined
+  /** A continue the record could not be told of (no helper answer): it is asked again from here. */
+  local: { a: Auto; due: number } | undefined
+  /** The timer, and its generation; nothing goes out before `notBefore` (a load that just took over). */
   wait: { cancel: () => void } | undefined
-  gen: number
+  tick: number
+  notBefore: number
+  /** When what waits was last noted as looked at. */
+  seenAt: number
 }
 
 export function newAuto(): AutoState {
   return {
-    sid: undefined, loading: undefined, session: 0, person: 0, dialogs: new Set(), calls: new Map(), lane: undefined, asks: false, noted: false,
-    next: undefined, submitting: undefined, sent: false, turn: undefined, held: undefined, wait: undefined, gen: 0,
+    sid: undefined, ready: false, loading: undefined, rec: emptyRec(), gen: 0, steps: Promise.resolve(), untold: undefined, unsettled: [],
+    session: 0, person: 0, dialogs: new Set(), calls: new Map(), restored: new Set(), restoredTurn: undefined, told: '', lane: undefined, asks: false,
+    noted: false, turns: 0, next: undefined, flight: undefined, submitting: undefined, sent: false, turn: undefined, local: undefined, wait: undefined,
+    tick: 0, notBefore: 0, seenAt: 0,
   }
 }
 
@@ -86,47 +104,66 @@ export function nothingLeft(s: LoadState): Left | undefined {
   return s.auto.asks && s.auto.lane?.free !== true ? 'asks-user' : undefined
 }
 
-// ---- the person and the session (synchronous: called before any await in a hook)
+// ---- the person and the session
 
-/** A person wrote or pressed Esc: nothing that was due before goes out any more. */
+/** Synchronous, before any await in a hook: nothing of this load that was due goes out any more. */
 export function personActs(s: LoadState): void {
   s.auto.person++
   s.auto.next = undefined
-  stopWait(s)
-}
-
-/** The session ended (`/clear` too): nothing of it reaches the next conversation. */
-export function sessionEnds(s: LoadState): void {
-  s.auto.session++
-  s.auto.sid = undefined
-  s.auto.next = undefined
-  stopWait(s)
-}
-
-/** Stops the timer; the record stays. */
-export function stopWait(s: LoadState): void {
-  s.auto.wait?.cancel()
-  s.auto.wait = undefined
-  s.auto.gen++
+  s.auto.local = undefined
 }
 
 /**
- * A person's message that opens no turn of its own. One typed into a running turn ends a pause, as
- * any other message; one a hook refused leaves the pause on, and as with Esc nothing resumes over them.
+ * The person wrote, or pressed Esc: the record's generation rises, so nothing that was due goes out
+ * from any load, and a pause has no resume. Their prompt waits for this one call.
  */
-export async function personWrote(d: Deps, refused: boolean): Promise<void> {
-  const sid = await d.sessionId()
-  await (refused ? escPressed(d, sid) : clearHalt(d, sid))
+export async function tellPerson(d: Deps, how: 'message' | 'esc'): Promise<void> {
+  const s = d.state
+  try {
+    const sid = await d.sessionId()
+    // A load that sends nothing by itself tells only a record that is there.
+    if (!sends(d) && (await look(d, sid)) === 'missing') return
+    await step(d, sid, 'interrupt', () => ({ how, own: s.headless ? 0 : 1 }))
+  } catch {
+    // no session id: there is no record to tell
+  }
+}
+
+/** The session ended (`/clear` too): nothing of it reaches the next conversation. Synchronous. */
+export function sessionEnds(s: LoadState): void {
+  s.auto.session++
+  s.auto.sid = undefined
+  s.auto.ready = false
+  s.auto.next = undefined
+  s.auto.local = undefined
+  stopWait(s)
+}
+
+/** Its record at any end but `other` (the next process goes on with the work then). */
+export async function tellEnd(d: Deps, sid: string, reason: string | undefined): Promise<void> {
+  if (reason === 'other' || (d.state.headless && reason !== 'clear')) return
+  await step(d, sid, 'interrupt', () => ({ how: reason === 'clear' ? 'clear' : 'exit' }))
+}
+
+export function stopWait(s: LoadState): void {
+  s.auto.wait?.cancel()
+  s.auto.wait = undefined
+  s.auto.tick++
 }
 
 /** An agent's question or permission dialog opened. */
 export function dialogOpened(d: Deps, agent: string): void {
-  d.state.auto.dialogs.add(agent)
+  const a = d.state.auto
+  a.restored.delete(agent)
+  a.dialogs.add(agent)
   noteOpen(d)
 }
 
-export function agentCallStarts(s: LoadState, agent: string): void {
-  s.auto.calls.set(agent, (s.auto.calls.get(agent) ?? 0) + 1)
+export function agentCallStarts(d: Deps, agent: string): void {
+  const a = d.state.auto
+  a.calls.set(agent, (a.calls.get(agent) ?? 0) + 1)
+  // It works again: the dialog read back after a reload is answered.
+  if (a.restored.delete(agent) && a.dialogs.delete(agent)) noteOpen(d)
 }
 
 /**
@@ -134,280 +171,251 @@ export function agentCallStarts(s: LoadState, agent: string): void {
  * not told, so its dialog counts as open until none of its calls is under way.
  */
 export function agentCallEnds(d: Deps, agent: string, all = false): void {
-  const { calls, dialogs } = d.state.auto
+  const { calls, dialogs, restored } = d.state.auto
   const left = all ? 0 : (calls.get(agent) ?? 1) - 1
   if (left > 0) return void calls.set(agent, left)
   calls.delete(agent)
+  restored.delete(agent)
   if (dialogs.delete(agent)) noteOpen(d)
 }
 
-// ---- the record
+// ---- what is open here, for the other loads and for a reload
 
-/** `due` null: it does not end by itself (the day's resumes are used up, or the person pressed Esc). */
-type Held = {
-  id: string
-  sid: string
-  load: string
-  due: number | null
-  /** A pause's resume; else a continue that waits for the prompt box or a dialog. */
-  pause: boolean
-  after: ContAfter | undefined
-  /** Why it would send nothing, as its load last read it (a new load has no summary). */
-  left: Left | undefined
-  /** What was open when it was written, and in which process: a reload in that process cannot see it. */
-  open: { pid: string; turn: boolean; dialogs: string[] }
-  since: Since
+export function openNow(s: LoadState): Open {
+  return { turn: s.mainTurnRunning ? 1 : 0, dialogs: [...s.auto.dialogs, ...(s.askOpen > 0 ? ['main'] : [])].sort() }
 }
 
-const heldKey = (sid: string): string => `cont_due:${sid}`
-const resumesKey = (sid: string): string => `cont_retry:${sid}`
-const evidenceKey = (sid: string): string => `cont_ev:${sid}`
-
-function pidOf(s: LoadState): string {
-  return s.ident?.pid == null ? '' : `${s.ident.pid} ${s.ident.pid_lstart ?? ''}`
+/** As `AutoState.told` keeps it: '' for nothing open. */
+function quietOr(open: Open): string {
+  return open.turn === 0 && open.dialogs.length === 0 ? '' : JSON.stringify(open)
 }
 
-function openNow(s: LoadState): Held['open'] {
-  return { pid: pidOf(s), turn: s.mainTurnRunning, dialogs: [...s.auto.dialogs, ...(s.askOpen > 0 ? ['main'] : [])] }
+/** A turn or a dialog opened or closed: the record knows while something waits in it. */
+export function noteOpen(d: Deps): void {
+  void tellOpen(d).catch(() => undefined)
 }
 
-async function readHeld(d: Deps, sid: string): Promise<Held | undefined> {
-  const o = (await d.storeGet(heldKey(sid))) as Partial<Record<keyof Held, unknown>> | null | undefined
-  if (typeof o !== 'object' || o === null || o.sid !== sid || typeof o.id !== 'string') return undefined
-  const open = (o.open ?? {}) as Partial<Held['open']>
-  return {
-    id: o.id, sid, load: String(o.load ?? ''), due: typeof o.due === 'number' ? o.due : null, pause: o.pause === true,
-    after: o.after === 'planned' || o.after === 'pause' || o.after === 'handoff' || o.after === 'restart' ? o.after : undefined,
-    left: o.left === 'finished' || o.left === 'asks-user' ? o.left : undefined,
-    open: { pid: String(open.pid ?? ''), turn: open.turn === true, dialogs: Array.isArray(open.dialogs) ? open.dialogs.map(String) : [] },
-    since: sinceNow(d.state),
+/** `left`: why what waits would send nothing, as this load reads it now (a new load has no summary). */
+export async function tellOpen(d: Deps, withLeft = false): Promise<void> {
+  const s = d.state
+  const { sid, rec } = s.auto
+  if (sid === undefined || s.headless) return
+  const open = openNow(s)
+  const now = quietOr(open)
+  const left = nothingLeft(s) ?? null
+  const mine = rec.op !== null && rec.owner?.load === s.loadId
+  const news = withLeft && mine && rec.op?.left !== left
+  // With nothing waiting it is not told, but what was told before is taken back.
+  if (!news && (now === s.auto.told || (now !== '' && rec.op === null))) return
+  s.auto.told = now
+  if ((await step(d, sid, 'open', () => ({ open, ...(news ? { left } : {}) }))) === undefined) s.auto.told = '?'
+}
+
+/** A main turn that is not one of ours starts: a continue that waited gives way, and the work in the record is this load's now. */
+export async function tellTurn(d: Deps, sid: string): Promise<void> {
+  const s = d.state
+  const open = openNow(s)
+  if (await step(d, sid, 'turn', () => ({ open }))) s.auto.told = quietOr(open)
+}
+
+/** What a reload read back is checked against what the engine says now. */
+async function checkRestored(d: Deps, now: number): Promise<void> {
+  const s = d.state
+  const a = s.auto
+  if (a.restored.size > 0) {
+    const alive = await d.agentsAlive()
+    for (const x of alive === undefined ? [] : [...a.restored]) {
+      if (alive?.includes(x) === true) continue
+      a.restored.delete(x)
+      a.dialogs.delete(x)
+    }
   }
+  if (a.restoredTurn !== undefined && ((await d.mainAtRest?.()) === true || now - a.restoredTurn > RESTORED_MS) && a.restoredTurn !== undefined) {
+    a.restoredTurn = undefined
+    s.mainTurnRunning = false
+    a.dialogs.delete('main')
+  }
+  await tellOpen(d)
 }
 
-/** Writes the record as this load's and starts its timer, `wait` from now at the earliest. */
-async function hold(d: Deps, rec: Held, now: number, wait = 0): Promise<void> {
+/** The running main turn showed a sign of life of its own: it is no guess of a reload any more. */
+export function mainAlive(s: LoadState): void {
+  s.auto.restoredTurn = undefined
+}
+
+// ---- the timer
+
+/** Looks again when what waits is due, at most a minute from now; no timer when nothing waits. */
+export async function arm(d: Deps): Promise<void> {
   const s = d.state
   stopWait(s)
-  const gen = s.auto.gen
-  s.auto.held = rec
-  const { since: _since, ...plain } = { ...rec, load: s.loadId, open: openNow(s) }
-  await d.storeSet(heldKey(rec.sid), plain)
-  if (s.auto.gen === gen) tick(d, rec, now, wait)
+  const a = s.auto
+  const n = a.tick
+  if (a.sid === undefined || !sends(d)) return
+  const due = a.rec.op !== null ? a.rec.op.due : a.local?.due
+  if (due === undefined && a.unsettled.length === 0) return
+  let ms = PAUSE_TICK_MS
+  try {
+    ms = Math.max(due ?? 0, a.notBefore) - (await d.now())
+  } catch {
+    // the clock could not be read: a minute
+  }
+  if (a.tick !== n) return
+  again(d, n, Math.min(Math.max(ms, 0), PAUSE_TICK_MS))
 }
 
-/** Nothing waits any more. */
-export async function dropHeld(d: Deps, sid: string): Promise<void> {
-  stopWait(d.state)
-  d.state.auto.held = undefined
-  if ((await d.storeGet(heldKey(sid))) !== undefined) await d.storeDelete(heldKey(sid))
-}
-
-/** A turn or a dialog opened or closed while something waits: the record says so, for a reload. */
-export function noteOpen(d: Deps): void {
-  const rec = d.state.auto.held
-  if (rec === undefined) return
-  const { since: _since, ...plain } = { ...rec, load: d.state.loadId, open: openNow(d.state) }
-  void d.storeSet(heldKey(rec.sid), plain).catch(() => undefined)
-}
-
-function tick(d: Deps, rec: Held, now: number, wait = 0): void {
-  if (rec.due === null) return
-  const due = rec.due
+function again(d: Deps, n: number, ms: number): void {
   const a = d.state.auto
-  stopWait(d.state)
-  const gen = a.gen
-  a.wait = d.after(Math.max(wait, Math.min(due - now, PAUSE_TICK_MS), 0), () => {
+  a.wait = d.after(ms, () => {
     a.wait = undefined
     d.state.inflight = (async () => {
-      const t = await d.now()
-      if (a.gen !== gen) return
-      if (t < due) tick(d, rec, t)
-      else await fire(d, rec, t, gen)
-    })().catch(() => {
-      // The clock or the store could not be read: the next minute looks again.
-      if (a.gen === gen && a.held === rec) tick(d, rec, due, PAUSE_TICK_MS)
-    })
+      let next = PAUSE_TICK_MS
+      try {
+        next = await onTick(d, n)
+      } catch {
+        // the clock, the session or the file could not be read: the next minute looks again
+      }
+      if (a.tick === n) again(d, n, next)
+    })()
   })
 }
 
+/** One look; gives the wait until the next one. It re-arms by itself (`arm`) when what waits changed. */
+async function onTick(d: Deps, n: number): Promise<number> {
+  const s = d.state
+  const a = s.auto
+  const sid = a.sid
+  if (sid === undefined || (await look(d, sid)) === 'failed' || a.tick !== n) return PAUSE_TICK_MS
+  if (a.flight !== undefined) return PAUSE_TICK_MS
+  await settleSent(d)
+  const now = await d.now()
+  if (a.tick !== n) return PAUSE_TICK_MS
+  const op = a.rec.op
+  if (op !== null && a.local?.a.key === op.id) a.local = undefined
+  if (op === null) {
+    if (a.local === undefined) {
+      if (a.unsettled.length === 0) stopWait(s)
+      return PAUSE_TICK_MS
+    }
+    if (now < a.local.due) return Math.min(a.local.due - now, PAUSE_TICK_MS)
+    await fire(d, a.local.a, undefined, now)
+    return PAUSE_TICK_MS
+  }
+  if (a.rec.owner?.load !== s.loadId) {
+    // Another load's: only when it is late may that load be gone.
+    if (now >= Math.max(op.due, op.seen) + LATE_MS) await adopt(d, sid, false)
+    return PAUSE_TICK_MS
+  }
+  if (op.state !== 'pending') {
+    // This load sends nothing now: an answer it did not hear left the place taken.
+    if (op.by?.load === s.loadId) await step(d, sid, 'unsent', () => ({ id: op.id, token: op.token ?? '', drop: 0 }))
+    return PAUSE_TICK_MS
+  }
+  const due = Math.max(op.due, a.notBefore)
+  if (now < due) return Math.min(due - now, PAUSE_TICK_MS)
+  await fire(d, autoOf(s, sid, op), op, now)
+  return PAUSE_TICK_MS
+}
+
+function autoOf(s: LoadState, sid: string, op: Op): Auto {
+  const after = op.after === 'planned' || op.after === 'pause' || op.after === 'handoff' || op.after === 'restart' ? (op.after as ContAfter) : undefined
+  return { ...sinceNow(s), sid, key: op.id, kind: op.kind, after }
+}
+
 /** What waits is due: it goes out, waits another minute, or is over. */
-async function fire(d: Deps, rec: Held, now: number, gen: number): Promise<void> {
+async function fire(d: Deps, a: Auto, op: Op | undefined, now: number): Promise<void> {
   const s = d.state
-  const { sid } = rec
-  const stored = await readHeld(d, sid)
-  if (s.auto.gen !== gen) return
-  // Another load holds it now, or it ended there.
-  if (stored?.load !== s.loadId || stored.id !== rec.id || stored.due === null || (rec.pause && !s.halt.active)) {
-    s.auto.held = undefined
-    return
-  }
-  const a: Auto = { ...rec.since, sid, key: rec.id, after: rec.after, ...(rec.pause ? { resume: true as const } : {}) }
-  const left = s.auto.lane !== undefined || s.auto.noted ? nothingLeft(s) : rec.left
+  await checkRestored(d, now)
+  if (!still(s, a)) return
+  const left = s.auto.lane !== undefined || s.auto.noted || op === undefined ? nothingLeft(s) : op.left === 'finished' || op.left === 'asks-user' ? op.left : undefined
   if (left !== undefined) {
-    if ((await ask(d, a)) === 'later') return s.auto.gen === gen ? tick(d, rec, now, PAUSE_TICK_MS) : undefined
-    if (s.auto.gen !== gen) return
-    await dropHeld(d, sid)
-    if (rec.pause) await liftHalt(d, sid)
-    return log(d, sid, 'skip', { why: left, ...(rec.after !== undefined ? { after: rec.after } : {}) })
+    if ((await ask(d, a)) === 'later') return seen(d, a, now)
+    if (!still(s, a)) return
+    s.auto.local = undefined
+    if (op !== undefined && (await step(d, a.sid, 'settle', () => ({ id: a.key })))?.r !== 'ok') return
+    return skipRow(d, a, left)
   }
-  const reason = reasonOf(s.halt.reason)
   const r = await sendContinue(d, a)
-  if (r.result === 'later') {
-    if (s.auto.gen === gen) tick(d, rec, now, PAUSE_TICK_MS)
-  } else if (r.result === 'cap' && s.auto.held === rec) await hold(d, { ...rec, due: r.due }, now)
-  else if (r.result === 'spent' && s.auto.held === rec) await hold(d, { ...rec, due: null }, now)
-  else if (r.result === 'submitted' || r.result === 'failed') {
-    await dropHeld(d, sid)
-    if (!rec.pause) return
-    await liftHalt(d, sid)
-    // Claude Code or another plugin's hook refused it: the next pause, with the next wait.
-    if (r.result === 'failed') await enterHalt(d, sid, reason)
-  } else if (r.result === 'taken' || (r.result === 'stop' && !rec.pause)) await dropHeld(d, sid)
-  // A pause's resume that the person's message stopped: that message's turn ends the pause (clearHalt).
+  if (r === 'later') await seen(d, a, now)
+  else if (s.auto.local?.a.key === a.key) s.auto.local = undefined
 }
 
-/** A continue that met a dialog or text in the prompt box: it goes out once both are gone. */
-export async function holdContinue(d: Deps, a: Auto): Promise<void> {
-  const now = await d.now()
-  const { session, person } = a
-  if (session !== d.state.auto.session || person !== d.state.auto.person) return
-  await hold(d, {
-    id: a.key, sid: a.sid, load: d.state.loadId, due: now, pause: false, after: a.after, left: undefined, open: openNow(d.state), since: { session, person },
-  }, now, PAUSE_TICK_MS)
-}
-
-// ---- the pause
-
-export type Reason = '2-nonok' | 'thrash' | 'cap'
-const reasonOf = (r: string | null): Reason => (r === 'cap' || r === 'thrash' ? r : '2-nonok')
-
-/** The resumes of the last day, oldest first (the store's view; the claims decide). */
-async function resumes(d: Deps, sid: string, now: number): Promise<number[]> {
-  const raw = await d.storeGet(resumesKey(sid))
-  return (Array.isArray(raw) ? raw : []).filter((t): t is number => typeof t === 'number' && now - t < DAY_MS).sort((x, y) => x - y)
-}
-
-export async function noteResume(d: Deps, sid: string, at: number): Promise<void> {
-  await d.storeSet(resumesKey(sid), [...(await resumes(d, sid, at)), at])
-}
-
-/** When the hourly cap has room again: now, or when enough of the oldest continues left the hour. */
-export async function capDue(d: Deps, sid: string, now: number): Promise<number> {
-  const stamps = (await contStamps(d, sid, now)).sort((x, y) => x - y)
-  const last = stamps[stamps.length - d.cfg.max_auto_continues_per_hour]
-  return last === undefined ? now : last + HOUR_MS
+/** It is still waited for: noted now and then, so a new process does not take it for an old session's. */
+async function seen(d: Deps, a: Auto, now: number): Promise<void> {
+  const s = d.state
+  if (now - s.auto.seenAt < SEEN_MS || s.auto.rec.op?.id !== a.key) return
+  s.auto.seenAt = now
+  await step(d, a.sid, 'seen', () => ({ id: a.key }))
 }
 
 /**
- * The paused session's record: made at the pause's start (`fresh`), and written again, with the
- * time it has, at every main turn end and compaction while it lasts. Gives that time, or undefined
- * when the pause does not end by itself: automatic submits are off, the plugin's triggers are off
- * for this window, the day's resumes are used up, or the person pressed Esc.
+ * A continue waits in the record, from `due` on. When the record cannot be told, this load keeps it
+ * by itself and asks again.
  */
-export async function armPause(d: Deps, sid: string, fresh = false): Promise<number | undefined> {
+export async function holdContinue(d: Deps, a: Auto, due?: number): Promise<void> {
   const s = d.state
-  stopWait(s)
-  if (!s.halt.active || s.auto.sid !== sid || !sends(d) || (s.eff?.disabled ?? null) !== null) return undefined
-  const since = sinceNow(s)
-  const gen = s.auto.gen
-  const now = await d.now()
-  const old = fresh ? undefined : await readHeld(d, sid)
-  let due: number | null
-  if (old?.pause === true) due = old.due
-  else {
-    const wait = RESUME_WAITS_MS[(await resumes(d, sid, now)).length]
-    due = wait === undefined ? null : Math.max(now + wait, await capDue(d, sid, now))
+  if (!still(s, a)) return
+  const at = due ?? (await d.now())
+  if (s.auto.rec.op?.id !== a.key) {
+    const r = await step(d, a.sid, 'pend', () => ({ id: a.key, kind: a.kind, after: a.after ?? null, gen: s.auto.gen, due: at, open: openNow(s) }))
+    if (!still(s, a)) return
+    if (r === undefined) s.auto.local = { a, due: at }
+    else if (r.r !== 'ok') return notHeld(d, a, r.r)
+    else s.auto.told = quietOr(openNow(s))
   }
-  if (s.auto.gen !== gen || !s.halt.active) return undefined
-  await hold(d, {
-    id: old?.pause === true ? old.id : 'p-' + randomHex(8), sid, load: s.loadId, due, pause: true, after: 'pause',
-    left: nothingLeft(s), open: openNow(s), since,
-  }, now)
-  return due ?? undefined
+  if (due === undefined) s.auto.notBefore = at + PAUSE_TICK_MS
+  await arm(d)
 }
 
-/** The person pressed Esc: a pause lasts until they write; a continue that waited is over. */
-export async function escPressed(d: Deps, sid: string): Promise<void> {
-  const rec = d.state.auto.held
-  if (rec === undefined) return
-  if (!rec.pause || !d.state.halt.active) return dropHeld(d, sid)
-  await hold(d, { ...rec, due: null }, 0)
-  await noResume(d, sid)
-}
+// ---- a new load, or a new process
 
-/** The plain words of the pause's one line. */
-const PAUSE_TEXT: Record<Reason, string> = {
-  cap: 'the hourly limit of automatic continues is reached',
-  '2-nonok': 'two summaries in a row failed',
-  thrash: 'compactions repeat without progress',
+/**
+ * Takes over what another load left waiting, at its time or a minute from now; `take`: from a load
+ * that still runs too (the person opened the session here). What was open in this process before a
+ * reload is open still, until the engine says otherwise.
+ */
+async function adopt(d: Deps, sid: string, take: boolean, more: Record<string, unknown> = {}): Promise<boolean> {
+  const s = d.state
+  const r = await step(d, sid, 'adopt', () => ({ take: take ? 1 : 0, ...more }))
+  if (r === undefined) return false
+  if (r.r !== 'ok' && r.r !== 'old') return true
+  const now = await d.now()
+  if (s.auto.sid !== sid) return true
+  s.auto.gen = r.rec.gen
+  s.auto.noted ||= r.rec.noted === 1
+  s.auto.notBefore = now + PAUSE_TICK_MS
+  s.auto.seenAt = now
+  if (r.open?.turn === 1 && !s.mainTurnRunning && s.turnSeq === 0) {
+    s.mainTurnRunning = true
+    s.auto.restoredTurn = now
+  }
+  for (const x of r.open?.dialogs ?? []) {
+    if (x === 'main' || s.auto.dialogs.has(x)) continue
+    s.auto.dialogs.add(x)
+    s.auto.restored.add(x)
+  }
+  if (r.rec.op !== null) s.auto.told = quietOr(openNow(s))
+  return true
 }
 
 /**
- * A pause starts (cont.ts enterHalt): its resume is armed, and the user gets one line that says why
- * and when the work goes on, or that it resumed as often as it may in a day. The line asks for
- * nothing. It waits as the compaction line does: logged inside a compaction's hook it would land
- * among the rows that compaction hides.
+ * The record of `sid`, read into this load, and its work taken over: once per session id. False when
+ * a read or the helper failed: nothing is known yet, and it is tried again (alive.ts `prepare`). A
+ * load that sends nothing by itself (headless, triggers off) leaves the work alone. `legacy`: halt
+ * mode and the hour's continues as versions up to 0.1.25 kept them, asked for when there is no
+ * record yet.
  */
-export async function startPause(d: Deps, sid: string, reason: Reason): Promise<number | undefined> {
-  const due = await armPause(d, sid, true)
-  if (!d.cfg.warn_ui || d.state.headless) return due
-  const now = await d.now()
-  let when = ''
-  if (due !== undefined) {
-    const at = await stamp(d, due, false)
-    const today = (await stamp(d, now, false)).slice(0, 10)
-    when = `; it resumes by itself about ${at.startsWith(today) ? '' : at.slice(0, 10) + ' '}${at.slice(11, 16)}`
-  } else if (d.state.auto.held?.due === null) when = `; it already resumed by itself ${RESUME_WAITS_MS.length} times in the last 24 hours`
-  d.after(COMPACT_LINE_DELAY_MS, () => d.uiLog(`${d.name}: automatic work is paused: ${PAUSE_TEXT[reason]}${when}.`))
-  return due
-}
-
-// ---- what a reload or the next process reads back
-
-/** The failures and refills counted so far, and a noted result: kept for a reload at every change. */
-export async function saveEvidence(d: Deps, sid: string): Promise<void> {
+export async function loadAuto(d: Deps, sid: string, legacy: () => Promise<Record<string, unknown> | undefined>): Promise<boolean> {
   const s = d.state
-  if (s.auto.sid !== sid) return
-  s.pluginCompactions = s.pluginCompactions.slice(-2)
-  const refills = s.pluginCompactions.map(c => ({ turns: s.turnSeq - c.turnSeq, refilled: c.refilled }))
-  if (s.consecutiveNonOk === 0 && refills.length === 0 && !s.auto.noted) {
-    if ((await d.storeGet(evidenceKey(sid))) !== undefined) await d.storeDelete(evidenceKey(sid))
-  } else await d.storeSet(evidenceKey(sid), { nonok: s.consecutiveNonOk, refills, noted: s.auto.noted })
-}
-
-export async function loadEvidence(d: Deps, sid: string): Promise<void> {
-  const s = d.state
-  const o = (await d.storeGet(evidenceKey(sid))) as { nonok?: unknown; refills?: unknown; noted?: unknown } | null | undefined
-  if (typeof o !== 'object' || o === null) return
-  if (typeof o.nonok === 'number') s.consecutiveNonOk = o.nonok
-  if (Array.isArray(o.refills)) {
-    s.pluginCompactions = (o.refills as { turns?: unknown; refilled?: unknown }[]).map(c => ({
-      turnSeq: s.turnSeq - (typeof c.turns === 'number' ? c.turns : 0), refilled: typeof c.refilled === 'boolean' ? c.refilled : null,
-    }))
+  const l = await look(d, sid)
+  if (l === 'failed') return false
+  s.auto.gen = s.auto.rec.gen
+  s.auto.noted = s.auto.rec.noted === 1
+  const old = l === 'missing' ? await legacy() : undefined
+  const { op, halt } = s.auto.rec
+  if (sends(d) && (old !== undefined || op !== null || halt !== null)) {
+    if (!(await adopt(d, sid, true, old !== undefined ? { import: old } : {}))) return false
   }
-  s.auto.noted = o.noted === true
-}
-
-export async function dropEvidence(d: Deps, sid: string): Promise<void> {
-  if ((await d.storeGet(evidenceKey(sid))) !== undefined) await d.storeDelete(evidenceKey(sid))
-}
-
-/**
- * Once per session id in this load, after halt mode is read (alive.ts prepare): what another load
- * left waiting is taken over, at its time or a minute from now, or dropped when its pause is over
- * or it is more than PAUSE_LATE_MS late. A load that sends nothing by itself (headless, triggers
- * off) leaves it alone.
- */
-export async function loadHeld(d: Deps, sid: string): Promise<void> {
-  const s = d.state
-  const rec = await readHeld(d, sid)
-  if (rec === undefined || !sends(d)) return
-  const now = await d.now()
-  if ((rec.pause && !s.halt.active) || (rec.due !== null && now - rec.due > PAUSE_LATE_MS)) return dropHeld(d, sid)
-  // A reload in the same process: the turn and the dialogs open then are still open.
-  if (rec.open.pid !== '' && rec.open.pid === pidOf(s)) {
-    if (rec.open.turn) s.mainTurnRunning = true
-    for (const x of rec.open.dialogs) s.auto.dialogs.add(x)
-  }
-  await hold(d, rec, now, rec.due !== null && rec.due <= now ? PAUSE_TICK_MS : 0)
+  await arm(d)
+  return true
 }

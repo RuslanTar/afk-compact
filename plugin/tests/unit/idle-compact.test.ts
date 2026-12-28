@@ -1956,7 +1956,7 @@ test('AT-IC-C45: no agents, halt for two bad summaries in the person\'s own turn
   await w.start($)
   // The person's prompt opens the idle episode; two unshaped summaries in their turn halt it.
   await w.userTurn($)
-  w.usedUp('2-nonok')
+  w.usedUp()
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
   await raiseCompact($, { trigger: 'auto' })
@@ -2002,7 +2002,7 @@ for (const mode of ['run', 'skip-spend', 'skip'] as const) {
     w.policy = NATIVE_ON
     await w.start($)
     await w.userTurn($)
-    w.usedUp('2-nonok')
+    w.usedUp()
     w.summaryMode = 'unshaped'
     await raiseCompact($, { trigger: 'auto' })
     await raiseCompact($, { trigger: 'auto' })
@@ -2031,7 +2031,7 @@ test('AT-IC-C45 (skip-spend): no agents, halt for two bad summaries, a spend lim
   w.policy = NATIVE_ON
   await w.start($)
   await w.userTurn($)
-  w.usedUp('2-nonok')
+  w.usedUp()
   w.summaryMode = 'unshaped'
   await raiseCompact($, { trigger: 'auto' })
   await raiseCompact($, { trigger: 'auto' })

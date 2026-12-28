@@ -638,8 +638,69 @@
    "now": "2026-10-21T14:31:00+03:00",
    "setup": [
     {
-     "write": "$WATCH/$SID/halt.json",
-     "text": "{\"active\":true,\"reason\":\"cap\",\"since\":\"2026-10-21T14:30:30+03:00\",\"resume_at\":\"2026-10-21T15:05:40+03:00\"}\n",
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 1,
+      "rev": 1,
+      "gen": 0,
+      "owner": null,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792584340000,
+       "seen": 1792584340000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null
+      },
+      "halt": {
+       "reason": "cap",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [
+       {
+        "id": "c-1",
+        "kind": "continue",
+        "at": 1792581600000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "d-1",
+        "kind": "digest",
+        "at": 1792579200000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "h-1",
+        "kind": "handoff",
+        "at": 1792581900000,
+        "day": 0,
+        "open": 0
+       },
+       {
+        "id": "c-0",
+        "kind": "continue",
+        "at": 1792578000000,
+        "day": 0,
+        "open": 0
+       }
+      ],
+      "floor": 0,
+      "open": {}
+     },
      "mode": "0600"
     }
    ],
@@ -651,7 +712,7 @@
    "expect": {
     "exit": 0,
     "stdout_has": [
-     "^halt: on \\(cap\\), resumes by itself about 15:05 · continues this hour: "
+     "^halt: on \\(cap\\), resumes by itself about 15:05 · continues this hour: 2 of "
     ]
    }
   },
@@ -660,8 +721,40 @@
    "now": "2026-10-21T14:31:00+03:00",
    "setup": [
     {
-     "write": "$WATCH/$SID/halt.json",
-     "text": "{\"active\":true,\"reason\":\"thrash\",\"since\":\"2026-10-21T14:30:30+03:00\",\"resume_at\":\"2026-10-22T09:12:00+03:00\"}\n",
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 1,
+      "rev": 1,
+      "gen": 0,
+      "owner": null,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792649520000,
+       "seen": 1792649520000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null
+      },
+      "halt": {
+       "reason": "thrash",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "open": {}
+     },
      "mode": "0600"
     }
    ],
@@ -682,8 +775,40 @@
    "now": "2026-10-21T14:31:00+03:00",
    "setup": [
     {
-     "write": "$WATCH/$SID/halt.json",
-     "text": "{\"active\":true,\"reason\":\"cap\",\"since\":\"2026-10-21T13:00:30+03:00\",\"resume_at\":\"2026-10-21T14:05:40+03:00\"}\n",
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 1,
+      "rev": 1,
+      "gen": 0,
+      "owner": null,
+      "op": {
+       "id": "p-0a0b0c0d",
+       "kind": "resume",
+       "after": "pause",
+       "gen": 0,
+       "state": "pending",
+       "due": 1792580740000,
+       "seen": 1792580740000,
+       "left": null,
+       "retry": 0,
+       "token": null,
+       "by": null,
+       "at": null
+      },
+      "halt": {
+       "reason": "cap",
+       "since": 0,
+       "spent": 0,
+       "held": 0,
+       "cycle": 0
+      },
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "open": {}
+     },
      "mode": "0600"
     }
    ],
@@ -704,8 +829,21 @@
    "now": "2026-10-21T14:31:00+03:00",
    "setup": [
     {
-     "write": "$WATCH/$SID/halt.json",
-     "text": "{\"active\":false,\"reason\":null,\"since\":\"2026-10-21T14:30:50+03:00\"}\n",
+     "write": "$WATCH/$SID/auto.json",
+     "json": {
+      "v": 1,
+      "rev": 1,
+      "gen": 0,
+      "owner": null,
+      "op": null,
+      "halt": null,
+      "nonok": 0,
+      "refills": [],
+      "noted": 0,
+      "sends": [],
+      "floor": 0,
+      "open": {}
+     },
      "mode": "0600"
     }
    ],

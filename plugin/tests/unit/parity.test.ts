@@ -11,15 +11,18 @@ import type { DetectContext } from '../../hooks/lib/detect'
 import { detectSummary, isOk } from '../../hooks/lib/detect'
 import type { Deps, RunResult } from '../../hooks/lib/deps'
 import { LAUNCHER_DIR, launcherPath, storeWord } from '../../hooks/lib/deps'
-import { checkpoint, claim, continueClaim, continueVoid, handoffState, handoffTurnOpen, handoffTurnSupersede, ident, logJobs, measure, parseHandoffState, parseSave, prevCopy } from '../../hooks/lib/helper'
+import { checkpoint, claim, handoffState, handoffTurnOpen, handoffTurnSupersede, ident, logJobs, measure, parseHandoffState, parseSave, prevCopy } from '../../hooks/lib/helper'
 import { parseMeasure } from '../../hooks/lib/shadow'
 import { BRAND } from './_gen/brand.gen'
 import * as CORPUS_GEN from './_gen/corpus.gen'
 import { CORPUS } from './_gen/corpus.gen'
 import { GOLDENS, GOLDEN_COUNT, GOLDEN_RUNTIME } from './_gen/goldens.gen'
-import { HELPER_REPLIES, REPLY_INPUTS, REPLY_NONCE, REPLY_SID } from './_gen/helper-replies.gen'
+import { AUTO_WALKS, HELPER_REPLIES, REPLY_INPUTS, REPLY_NONCE, REPLY_SID } from './_gen/helper-replies.gen'
 import type { RecordedReply } from './_gen/helper-replies.gen'
-import { World } from './harness.test'
+import type { Rec } from '../../hooks/lib/record'
+import { emptyRec } from '../../hooks/lib/record'
+import type { AutoArgs } from './harness.test'
+import { World, autoStep } from './harness.test'
 
 const NAME = 'x'.repeat(14)
 
@@ -256,12 +259,6 @@ describe('BT-05 recorded helper replies', () => {
     expect([trailer.verdict, trailer.kind, trailer.path]).toEqual(['ok-trailer', 'exists-trailer', saved.path])
     expect(await claim(depsFor(reply('claim-claimed')), REPLY_SID, REPLY_NONCE, 'prompt.context')).toBe('CLAIMED')
     expect(await claim(depsFor(reply('claim-taken')), REPLY_SID, REPLY_NONCE, 'prompt.submit')).toBe('TAKEN')
-    const cc = { key: 'c-' + REPLY_NONCE, owner: 'l0ad0001', max: 1, since: 0, now: 1792580712000, resume: false }
-    expect(await continueClaim(depsFor(reply('continue-claim-claimed')), REPLY_SID, cc)).toEqual({ result: 'CLAIMED' })
-    expect(await continueClaim(depsFor(reply('continue-claim-taken')), REPLY_SID, { ...cc, owner: 'l0ad0002' })).toEqual({ result: 'TAKEN' })
-    expect(await continueClaim(depsFor(reply('continue-claim-cap')), REPLY_SID, { ...cc, key: 'p-0a0b0c0d', resume: true })).toEqual({ result: 'CAP', due: 1792580712000 + 3600000 })
-    await continueVoid(depsFor(reply('continue-claim-void')), REPLY_SID, cc.key, cc.owner)
-    expect(reply('continue-claim-void').exitCode).toBe(0)
     const block = await measure(depsFor(reply('measure')), REPLY_SID)
     expect(typeof block === 'string' && block.length > 0 && block.length <= 3000).toBe(true)
     expect([reply('log').exitCode, join(reply('log').stdout), reply('log-paths').exitCode]).toEqual([0, '', 0])
@@ -305,6 +302,19 @@ describe('BT-05 recorded helper replies', () => {
     expect(parseMeasure(join(reply('trial-measure-absent').stdout))).toEqual({ state: 'absent', why: null })
     expect([reply('trial-save-absent').exitCode, JSON.parse(join(reply('trial-save-absent').stdout))]).toEqual([0, { why: 'absent', written: false }])
   })
+
+  for (const [w, steps] of AUTO_WALKS.entries()) {
+    test(`the fake helper keeps the record of automatic work by the real one's rules: walk ${w}, ${steps.length} steps`, () => {
+      const rec: Rec = emptyRec()
+      for (const [n, [verb, args, real]] of steps.entries()) {
+        const before = JSON.stringify(rec)
+        // The one process that runs is the recorded calls' own; the transcript holds nothing.
+        const reply = autoStep(rec, verb, { ...(JSON.parse(args) as AutoArgs), alive: x => x.pid === '1', found: () => false })
+        if (JSON.stringify(rec) !== before) rec.rev++
+        expect([n, verb, args, JSON.parse(JSON.stringify({ ...reply, rec }))]).toEqual([n, verb, args, JSON.parse(real)])
+      }
+    })
+  }
 
   test('the fake helper answers the same argv with the same exit code and form', () => {
     const w = new World()

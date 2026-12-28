@@ -1,880 +1,620 @@
 {
  "id": "AT-CC-01",
- "note": "continue-claim: one file per automatic submit, made exclusively under the next number, so processes on one session never send the same continue twice nor pass the hour's cap or the day's 3 resumes together",
+ "note": "auto: one record of a session's automatic work, changed one step at a time under a lock, so processes on one session never send over a person, never send the same submit twice nor pass the hour's cap or the day's resumes together (the rules step by step: the recorded walks of tools/helper-replies-gen)",
  "now": "2026-10-21T14:05:12+03:00",
+ "needs": [
+  "unix-pid1"
+ ],
  "steps": [
   {
-   "name": "8 loads, one continue: one sends it",
+   "name": "8 messages at once: each raises the generation, none is lost",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "interrupt",
     "--sid",
     "$SID",
-    "--key",
-    "c-1a2b3c4d",
-    "--owner",
-    "load0",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792580712000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
    ],
+   "expect": {
+    "exit": 0
+   },
    "parallel_inputs": [
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load0",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load1",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load2",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load3",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load4",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load5",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load6",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "interrupt",
       "--sid",
       "$SID",
-      "--key",
-      "c-1a2b3c4d",
-      "--owner",
-      "load7",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580712000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
      ]
     }
+   ]
+  },
+  {
+   "name": "the generation after them",
+   "argv": [
+    "auto",
+    "seen",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"x\"}"
    ],
    "expect": {
     "exit": 0,
-    "parallel_stdout_count": {
-     "CLAIMED\n": 1,
-     "TAKEN\n": 7
+    "json": {
+     "r": "stale",
+     "rec.gen": 8
     }
    }
   },
   {
-   "name": "asked again by another load",
+   "name": "work due before a message gets no place",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-1a2b3c4d",
-    "--owner",
-    "late",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792580713000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-old\",\"kind\":\"continue\",\"gen\":7}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "TAKEN\n"
+    "json": {
+     "r": "stale"
+    }
    }
   },
   {
-   "name": "8 loads, 8 continues, 5 places left in the hour: 5 are sent",
+   "name": "8 continues at once: one place",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-00000000",
-    "--owner",
-    "load0",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792580714000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000000\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8}"
    ],
+   "expect": {
+    "exit": 0
+   },
    "parallel_inputs": [
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000000",
-      "--owner",
-      "load0",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000000\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000001",
-      "--owner",
-      "load1",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000001\",\"id\":\"c-1\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000002",
-      "--owner",
-      "load2",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000002\",\"id\":\"c-2\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000003",
-      "--owner",
-      "load3",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000003\",\"id\":\"c-3\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000004",
-      "--owner",
-      "load4",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000004\",\"id\":\"c-4\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000005",
-      "--owner",
-      "load5",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000005\",\"id\":\"c-5\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000006",
-      "--owner",
-      "load6",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000006\",\"id\":\"c-6\",\"kind\":\"continue\",\"gen\":8}"
      ]
     },
     {
      "argv": [
-      "continue-claim",
-      "take",
+      "auto",
+      "reserve",
       "--sid",
       "$SID",
-      "--key",
-      "c-00000007",
-      "--owner",
-      "load7",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792580714000"
+      "--json",
+      "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"00000007\",\"id\":\"c-7\",\"kind\":\"continue\",\"gen\":8}"
      ]
     }
+   ]
+  },
+  {
+   "name": "while it is held, another gets none",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-late\",\"kind\":\"continue\",\"gen\":8}"
    ],
    "expect": {
     "exit": 0,
-    "parallel_stdout_count": {
-     "CLAIMED\n": 5,
-     "CAP 1792584312000\n": 3
+    "json": {
+     "r": "taken",
+     "rec.op.state": "reserved"
     }
    }
   },
   {
-   "name": "the hour has room again once its oldest is an hour old",
+   "name": "a message in another load, after the place was given and before the submit",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "interrupt",
     "--sid",
     "$SID",
-    "--key",
-    "c-room",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792584312000"
+    "--json",
+    "{\"load\":\"l3\",\"pid\":\"999999991\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"message\",\"own\":1}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
-   }
-  },
-  {
-   "name": "a person's message in a pause clears the hour",
-   "argv": [
-    "continue-claim",
-    "take",
-    "--sid",
-    "$SID",
-    "--key",
-    "c-person",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "1792584312000",
-    "--now-ms",
-    "1792584312001"
-   ],
-   "expect": {
-    "exit": 0,
-    "stdout": "CLAIMED\n"
-   }
-  },
-  {
-   "name": "two loads, two pauses each, with 3 resumes free in the day: never more than 3",
-   "argv": [
-    "continue-claim",
-    "take",
-    "--sid",
-    "$SID",
-    "--key",
-    "p-0",
-    "--owner",
-    "load0",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792591512000",
-    "--resume"
-   ],
-   "parallel_inputs": [
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-0",
-      "--owner",
-      "load0",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    },
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-1",
-      "--owner",
-      "load1",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    },
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-2",
-      "--owner",
-      "load2",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    },
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-3",
-      "--owner",
-      "load3",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    },
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-4",
-      "--owner",
-      "load4",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    },
-    {
-     "argv": [
-      "continue-claim",
-      "take",
-      "--sid",
-      "$SID",
-      "--key",
-      "p-5",
-      "--owner",
-      "load5",
-      "--max",
-      "6",
-      "--since-ms",
-      "0",
-      "--now-ms",
-      "1792591512000",
-      "--resume"
-     ]
-    }
-   ],
-   "expect": {
-    "exit": 0,
-    "parallel_stdout_count": {
-     "CLAIMED\n": 3,
-     "BUDGET\n": 3
+    "json": {
+     "r": "ok",
+     "rec.op": {
+      "null": true
+     },
+     "rec.gen": 9
     }
    }
   },
   {
-   "name": "a later pause the same day, after a person's message too",
+   "name": "the submit is refused",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "authorise",
     "--sid",
     "$SID",
-    "--key",
-    "p-later",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "1792652711999",
-    "--now-ms",
-    "1792652712000",
-    "--resume"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-0\",\"kind\":\"continue\",\"gen\":8,\"token\":\"00000000\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "BUDGET\n"
+    "json": {
+     "r": "stale"
+    }
    }
   },
   {
-   "name": "a continue after a compaction does not use the day's resumes",
+   "name": "one goes out: its place",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-after",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792652712000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"aaaaaaaa\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
+    "json": {
+     "r": "ok",
+     "token": "aaaaaaaa"
+    }
    }
   },
   {
-   "name": "a day after them a pause may resume again",
+   "name": "asked again by the same load: the later try replaces the first",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "p-day",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792677912000",
-    "--resume"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"bbbbbbbb\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
+    "json": {
+     "r": "ok",
+     "token": "bbbbbbbb"
+    }
    }
   },
   {
-   "name": "taken",
+   "name": "the first is refused",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "authorise",
     "--sid",
     "$SID",
-    "--key",
-    "c-void",
-    "--owner",
-    "a",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796712000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9,\"token\":\"aaaaaaaa\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
+    "json": {
+     "r": "stale"
+    }
    }
   },
   {
-   "name": "full",
+   "name": "the later one is allowed, once",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "authorise",
     "--sid",
     "$SID",
-    "--key",
-    "c-other",
-    "--owner",
-    "b",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796712001"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9,\"token\":\"bbbbbbbb\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CAP 1792800312000\n"
+    "json": {
+     "r": "ok"
+    }
    }
   },
   {
-   "name": "void is the holder's only",
+   "name": "not twice",
    "argv": [
-    "continue-claim",
-    "void",
+    "auto",
+    "authorise",
     "--sid",
     "$SID",
-    "--key",
-    "c-void",
-    "--owner",
-    "b"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9,\"token\":\"bbbbbbbb\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "ok\n"
+    "json": {
+     "r": "stale"
+    }
    }
   },
   {
-   "name": "still full",
+   "name": "it counts from the moment it went out, 40 minutes later",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "sent",
     "--sid",
     "$SID",
-    "--key",
-    "c-other",
-    "--owner",
-    "b",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796712002"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792583112000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"token\":\"bbbbbbbb\",\"at\":1792583112000}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CAP 1792800312000\n"
+    "json": {
+     "r": "ok",
+     "rec.op": {
+      "null": true
+     },
+     "rec.sends.0.at": 1792583112000
+    }
    }
   },
   {
-   "name": "the holder sent nothing",
+   "name": "never sent again",
    "argv": [
-    "continue-claim",
-    "void",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-void",
-    "--owner",
-    "a"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792583172000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"c-a\",\"kind\":\"continue\",\"gen\":9}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "ok\n"
+    "json": {
+     "r": "taken"
+    }
    }
   },
   {
-   "name": "room",
+   "name": "one an hour: the hour counts from the real send, and a full one starts the pause",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-other",
-    "--owner",
-    "b",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796712003"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792586112000,\"max\":1,\"rnd\":\"cccccccc\",\"id\":\"c-b\",\"kind\":\"continue\",\"gen\":9}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
+    "json": {
+     "r": "paused",
+     "halted": "cap",
+     "due": 1792587012000,
+     "rec.op.id": "p-cccccccc",
+     "rec.op.kind": "resume"
+    }
    }
   },
   {
-   "name": "the holder asks again (it did not hear the answer): its claim moves to now",
+   "name": "its one last cycle",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "cycle",
     "--sid",
     "$SID",
-    "--key",
-    "c-other",
-    "--owner",
-    "b",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796772000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792586112000,\"max\":6,\"rnd\":\"0a0b0c0d\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n"
+    "json": {
+     "r": "ok"
+    }
    }
   },
   {
-   "name": "and counts once, from then",
+   "name": "no second one",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "cycle",
     "--sid",
     "$SID",
-    "--key",
-    "c-third",
-    "--owner",
-    "b",
-    "--max",
-    "1",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796772001"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792586112000,\"max\":6,\"rnd\":\"0a0b0c0d\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CAP 1792800372000\n"
+    "json": {
+     "r": "used"
+    }
    }
   },
   {
-   "name": "0: none",
+   "name": "the resume is allowed",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "reserve",
     "--sid",
     "$SID",
-    "--key",
-    "c-zero",
-    "--owner",
-    "b",
-    "--max",
-    "0",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792829112000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792587012000,\"max\":6,\"rnd\":\"dddddddd\",\"id\":\"p-cccccccc\",\"kind\":\"resume\",\"gen\":9}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CAP 1792832712000\n"
+    "json": {
+     "r": "ok"
+    }
    }
   },
   {
-   "name": "old claims go, the newest number stays",
+   "name": "and on its way",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "authorise",
     "--sid",
     "$SID",
-    "--key",
-    "c-last",
-    "--owner",
-    "b",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1793156712000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792587012000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"p-cccccccc\",\"kind\":\"resume\",\"gen\":9,\"token\":\"dddddddd\"}"
    ],
    "expect": {
     "exit": 0,
-    "stdout": "CLAIMED\n",
-    "files": [
-     {
-      "path": "$WATCH/$SID/continue-claims/*",
-      "count": 1
+    "json": {
+     "r": "ok"
+    }
+   }
+  },
+  {
+   "name": "its process ended with no word: it counts as sent, and one more try follows inside the day's budget",
+   "argv": [
+    "auto",
+    "adopt",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l3\",\"pid\":\"999999991\",\"start\":\"\",\"now\":1792587072000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"take\":1}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "rec.op.state": "sending"
+    }
+   }
+  },
+  {
+   "name": "a file cut short counts as an hour and a day used up, but for one resume",
+   "setup": [
+    {
+     "write": "$WATCH/$SID/auto.json",
+     "text": "{\"v\":1,\"gen\":9,"
+    }
+   ],
+   "argv": [
+    "auto",
+    "evidence",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792587312000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"verdict\":0,\"turns\":0,\"gen\":1792587312}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "ok",
+     "rec.gen": 1792587312,
+     "rec.sends": {
+      "len": 100
      }
-    ]
+    }
    }
   },
   {
-   "name": "a key is a plain word",
+   "name": "two failed summaries then: the last wait of the day",
    "argv": [
-    "continue-claim",
-    "take",
+    "auto",
+    "evidence",
     "--sid",
     "$SID",
-    "--key",
-    "../x",
-    "--owner",
-    "a",
-    "--max",
-    "6",
-    "--since-ms",
-    "0",
-    "--now-ms",
-    "1792796712000"
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792587312000,\"max\":6,\"rnd\":\"eeeeeeee\",\"verdict\":0,\"turns\":0,\"gen\":1792587312}"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "r": "paused",
+     "due": 1792601712000
+    }
+   }
+  },
+  {
+   "name": "a verb of its own only",
+   "argv": [
+    "auto",
+    "drop",
+    "--sid",
+    "$SID",
+    "--json",
+    "{}"
    ],
    "expect": {
     "exit": 64,
     "stdout": ""
+   }
+  },
+  {
+   "name": "an id is a plain word",
+   "argv": [
+    "auto",
+    "reserve",
+    "--sid",
+    "$SID",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"id\":\"../x\",\"kind\":\"continue\",\"gen\":1}"
+   ],
+   "expect": {
+    "exit": 64,
+    "stdout": ""
+   }
+  },
+  {
+   "name": "--dir is taken as the mod gives it",
+   "argv": [
+    "auto",
+    "interrupt",
+    "--sid",
+    "$SID",
+    "--dir",
+    "$TMP/w",
+    "--json",
+    "{\"load\":\"l1\",\"pid\":\"1\",\"start\":\"\",\"now\":1792580712000,\"max\":6,\"rnd\":\"0a0b0c0d\",\"how\":\"esc\"}"
+   ],
+   "expect": {
+    "exit": 0,
+    "files": [
+     {
+      "path": "$TMP/w/$SID/auto.json",
+      "mode": "0600"
+     }
+    ]
    }
   }
  ]

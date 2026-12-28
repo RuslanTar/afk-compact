@@ -132,7 +132,8 @@ test('AT-LT-01 (a) thrash and unknown persisted reasons; (c) max 0; (d) none (la
   const fake = (halt: { active: boolean; reason: string | null }, max = 3, stamps: number[] = []) => {
     const state = newState('l')
     state.halt = halt
-    return { cfg: { ...DEFAULTS, max_auto_continues_per_hour: max }, state, now: async () => T0, storeGet: async () => stamps } as unknown as Deps
+    state.auto.rec.sends = stamps.map((at, i) => ({ id: `c-${i}`, kind: 'continue', at, day: 0, open: 0 }))
+    return { cfg: { ...DEFAULTS, max_auto_continues_per_hour: max }, state, now: async () => T0, paths: async () => undefined } as unknown as Deps
   }
   expect(await lastCycleOf(fake({ active: true, reason: 'thrash' }), SID_A)).toBe('thrash')
   expect(await lastCycleOf(fake({ active: true, reason: null }), SID_A)).toBe('2-nonok')
@@ -663,7 +664,7 @@ for (const opt of THRASH_VARIANTS) {
     const w = new World().install(on)
     await w.start($)
     await refillTwice($, w)
-    for (const [k, v] of Object.entries(opt.store)) w.storeSet(k, v)
+    if (opt.name === 'cap') w.setAuto({ sends: (CAPPED['cont:' + SID_A] ?? []).map((at, i) => ({ id: `old-${i}`, kind: 'continue', at, day: 0, open: 0 })) })
     await lastCycleTurn($, w)
     expect(w.rowsOf('nudge').slice(-1)[0]?.last_cycle).toBe(opt.name)
     expect(w.rowsOf('halt').map(r => [r.reason, r.active])).toEqual([['thrash', true]])
@@ -931,7 +932,7 @@ test('a user prompt that entered but has not started its turn at the last check:
   expect(w.compacts.length).toBe(0)
 })
 
-test('a user prompt that entered at the last check but is dropped on its way in: the delay runs again and the handoff turn follows', { options: CAP3 }, async ($, on) => {
+for (const kind of ['scheduled-trigger', 'composer']) test(`a ${kind} prompt that entered at the last check but is dropped on its way in: ${kind === 'composer' ? 'the person acted, so the handoff turn is over' : 'the delay runs again and the handoff turn follows'}`, { options: CAP3 }, async ($, on) => {
   const w = new World().install(on, CAPPED)
   await w.start($)
   await lastCycleTurn($, w)
@@ -951,7 +952,7 @@ test('a user prompt that entered at the last check but is dropped on its way in:
   w.dropIf = text => (text === USER ? 'refused by a guard' : undefined)
   w.atHelper = async (sub, args) => {
     if (held !== undefined || sub !== 'handoff-turn' || args[0] !== 'open') return
-    held = $.prompt.submit({ text: USER, origin: { kind: 'composer' } } as never)
+    held = $.prompt.submit({ text: USER, origin: { kind } } as never)
     await atBottom
   }
   await w.advance(2000)
@@ -961,6 +962,11 @@ test('a user prompt that entered at the last check but is dropped on its way in:
   await held
   await w.settle()
   await w.advance(2000)
+  if (kind === 'composer') {
+    await w.advance(60 * 60000)
+    expect([w.submits, w.compacts.length, w.rowsOf('handoff_skipped')[0]?.why]).toEqual([[USER], 0, 'user-turn'])
+    return
+  }
   expect(w.submits).toEqual([USER, ours])
   const ht = w.lastHt() ?? ''
   expect(ht).not.toBe(first)
@@ -1330,7 +1336,7 @@ test('claimTurn: the first turn is ours with no other prompt entering; beside on
 
 // The hourly stamp is written once per handoff turn, so a turn deferred for a prompt
 // that then never entered, and run again, still leaves the second hourly slot free.
-test('Our submit dropped for an entering user prompt, that prompt dropped too, the delay runs again: one hourly stamp, so the next last cycle still promises its handoff turn', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
+test('Our submit dropped for an entering prompt of a trigger, that prompt dropped too, the delay runs again: one hourly stamp, so the next last cycle still promises its handoff turn', { options: { max_auto_continues_per_hour: 0 } }, async ($, on) => {
   const w = new World().install(on)
   await w.start($)
   await lastCycleTurn($, w)
@@ -1350,7 +1356,7 @@ test('Our submit dropped for an entering user prompt, that prompt dropped too, t
       return
     }
     if (text !== ours || held !== undefined) return
-    held = $.prompt.submit({ text: USER, origin: { kind: 'composer' } } as never)
+    held = $.prompt.submit({ text: USER, origin: { kind: 'scheduled-trigger' } } as never)
     await atBottom
   }
   w.dropIf = text => (text === USER ? 'refused by a guard' : text === ours && dropOurs ? 'a user prompt came first' : undefined)

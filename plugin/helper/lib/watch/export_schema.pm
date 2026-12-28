@@ -166,7 +166,7 @@ our %SCHEMA = (
     resume_inject => { nonce => 'nonce', channel => [enum => @CHANNEL], bytes => 'int', nonok_note => 'bool', cut => 'int' },
     nudge => { tokens => 'num', turn_seq => 'int', askq_open => 'bool', halt => 'bool', active => 'bool', last_cycle => 'bool' },
     continue => { result => [pre => [qw(submitted)], [qw(skipped halt)]], continues_last_hour => 'int', halt => 'word',
-                  skipped => 'word', after => [enum => qw(restart planned pause handoff)] },
+                  skipped => 'word', after => [enum => qw(restart planned pause handoff)], op => 'word' },
     # headless loads: the rejection's class; Claude Code's own error text stays local
     compact_rejected => { nonce => 'nonce', attempt => 'int', error_class => [enum => qw(headless turn-running other)], error => 'drop' },
     # a headless load (`claude -p`, the Agent SDK, an app or editor built on it): no nudge in it;

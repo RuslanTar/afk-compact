@@ -349,6 +349,8 @@ export interface Deps {
   commandRun(command: string): Promise<{ text: string | undefined }>
   /** G8: the prompt box's draft (`$.prompt.read`), undefined when it cannot be read. */
   promptDraft(): Promise<string | undefined>
+  /** The main loop is at rest: the conversation's last message is an answer with no tool call. False also when that cannot be read. */
+  mainAtRest?(): Promise<boolean>
   /** G9, G3b: `$.session.surfaces()`, undefined when the call throws. */
   surfaces(): Promise<readonly string[] | undefined>
   /**
@@ -430,9 +432,7 @@ export type LoadState = {
   timer: { cancel: () => void } | undefined
   busy: boolean
   lastPluginCompactAt: number | undefined
-  /** Plugin compactions for the thrash rule: the main turn they ended, and whether refilled. */
-  pluginCompactions: { turnSeq: number; refilled: boolean | null }[]
-  consecutiveNonOk: number
+  /** Halt mode as the session's record has it (record.ts): a copy for reading. */
   halt: { active: boolean; reason: string | null }
   haltToasted: boolean
   /** The plugin's own continues and the pauses that end by themselves (pause.ts). */
@@ -826,8 +826,6 @@ export function newState(loadId: string): LoadState {
     timer: undefined,
     busy: false,
     lastPluginCompactAt: undefined,
-    pluginCompactions: [],
-    consecutiveNonOk: 0,
     halt: { active: false, reason: null },
     haltToasted: false,
     auto: newAuto(),
@@ -1186,6 +1184,14 @@ export function realDeps($: EngineInterface, options: PluginOptions, state: Load
         return typeof b.text === 'string' ? b.text : undefined
       } catch {
         return undefined
+      }
+    },
+    async mainAtRest() {
+      try {
+        const last = (await $.session.messages()).at(-1)
+        return last?.role === 'assistant' && last.toolUses.length === 0
+      } catch {
+        return false
       }
     },
     async surfaces() {

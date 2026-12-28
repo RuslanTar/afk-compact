@@ -12,8 +12,9 @@ import { countCall, limitText, onInterjection, onNoted, onStep } from './lib/han
 import { jobStart, recordJob } from './lib/jobs'
 import { randomHex } from './lib/nonce'
 import { noteDialog, personAnswered, personTyped, timeoutNote } from './lib/question'
-import { agentCallEnds, agentCallStarts, dialogOpened, personActs, personWrote, sessionEnds } from './lib/pause'
+import { agentCallEnds, agentCallStarts, dialogOpened, mainAlive, personActs, sessionEnds, tellPerson } from './lib/pause'
 import { ASK_TOOL, nudgeText, recordPaths, trackPaths } from './lib/nudge'
+import { clearHalt } from './lib/cont'
 import { cancelIdle, cancelIdleTimer, resumeIdle } from './lib/idle'
 import { cancelKeepWarmTimer, noteBackground, noteEndedTasks, resumeKeepWarm } from './lib/keepwarm'
 import { startsWork } from './lib/lane'
@@ -108,6 +109,7 @@ export const register: Register = (on, options) => {
   // after a fork-miss (keepwarm.ts).
   on('turn.step', async function* ($, e, next) {
     if (e.agentId === undefined) {
+      mainAlive(state)
       state.mainReqs++
       try {
         state.lastMainReqAt = await $.clock.now()
@@ -176,8 +178,14 @@ export const register: Register = (on, options) => {
   // by origin, are never counted, and a handoff-turn one is dropped if a user prompt came first.
   on('prompt.submit', async ($, e, next) => {
     const own = isOwnOrigin(e.origin, $.plugin.name)
-    // Before any await: whatever the plugin was about to send by itself gives way to the person.
-    if (!own && isHuman(e.origin.kind)) personActs(state)
+    // Before any await: whatever the plugin was about to send by itself gives way to the person, in
+    // this load at once; the session's record is told beside the steps below, and the prompt goes on
+    // once it knows, so that no other load sends anything over it either.
+    let told: Promise<void> | undefined
+    if (!own && isHuman(e.origin.kind)) {
+      personActs(state)
+      told = tellPerson(realDeps($, options, state), 'message')
+    }
     if (own && refuseOwnSubmit(state)) return { drop: 'a user prompt came first' }
     // 0.1.5: our own prompt does not carry a block another loop's prompt.context call passed
     // over (any other prompt does, below): the turn it opens or joins reads the context again.
@@ -219,6 +227,7 @@ export const register: Register = (on, options) => {
     const passed = own ? undefined : await passedBlockFor(realDeps($, options, state), kind, entering).catch(() => undefined)
     const extra = [note?.text, passed?.text, again?.text].filter((t): t is string => t !== undefined)
     if (extra.length > 0) e = { ...e, context: [...(e.context ?? []), ...extra] }
+    await told
     let r
     try {
       r = await next(e)
@@ -263,8 +272,12 @@ export const register: Register = (on, options) => {
       const d = realDeps($, options, state)
       await onNoted(d, await d.sessionId(), e.turnId)
     }
-    // A message typed into a running turn, or one that opened none, ends a pause too.
-    if (!own && isHuman(kind) && (e.turnId !== undefined || r.drop !== undefined)) await personWrote(realDeps($, options, state), r.drop !== undefined)
+    // A message typed into a running turn ends a pause too. One that a hook refused leaves the pause
+    // on, but nothing resumes over the person any more (`tellPerson`).
+    if (!own && isHuman(kind) && e.turnId !== undefined && r.drop === undefined) {
+      const d = realDeps($, options, state)
+      await clearHalt(d, await d.sessionId())
+    }
     if (e.turnId !== undefined && e.wait !== true && (e.origin.kind === 'composer' || e.origin.kind === 'bridge')) {
       const d = realDeps($, options, state)
       await onInterjection(d, await prepare(d), e.turnId)
@@ -276,7 +289,7 @@ export const register: Register = (on, options) => {
     if (e.agentId !== undefined) {
       // An agent's own dialog (its question, or the permission asked for this call) ends with the call.
       const agent = e.agentId
-      agentCallStarts(state, agent)
+      agentCallStarts(realDeps($, options, state), agent)
       if (String(e.tool) === ASK_TOOL) dialogOpened(realDeps($, options, state), agent)
       try {
         return await next(e)

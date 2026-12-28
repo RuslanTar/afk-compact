@@ -1,0 +1,191 @@
+// The one record of a session's automatic work, `<watch>/<sid>/auto.json`: the pause, the continue
+// that waits or goes out, what was sent, and the generation a person's message, Esc or /clear raises.
+// Every load and process on the session reads this file and changes it only through the helper's
+// `auto <verb>` (helper/lib/autorec.pm holds the rules), one step at a time under its lock. What a
+// load keeps of it (`LoadState.auto.rec`, `LoadState.halt`) is a copy for reading: taken from every
+// answer, and read again at a turn's start and end and at each look of the timer.
+import type { Deps, LoadState } from './deps'
+import { COMPACT_LINE_DELAY_MS } from './compact'
+import { call } from './helper'
+import { helperMissing, log, stamp } from './log'
+import { randomHex } from './nonce'
+import { arm, noteOpen } from './pause'
+
+export const HOUR_MS = 3600000
+
+/** A load, by the Claude Code process it runs in. */
+export type Who = { load: string; pid: string; start: string }
+/** What is open in a load: its main turn, and its question and permission dialogs. */
+export type Open = { turn: number; dialogs: string[] }
+export type Kind = 'continue' | 'digest' | 'resume'
+export type Reason = '2-nonok' | 'thrash' | 'cap'
+export type Op = {
+  id: string
+  kind: Kind
+  after: string | null
+  gen: number
+  state: 'pending' | 'reserved' | 'sending'
+  due: number
+  seen: number
+  left: string | null
+  retry: number
+  token: string | null
+  by: Who | null
+  at: number | null
+}
+export type Rec = {
+  v: number
+  rev: number
+  gen: number
+  owner: Who | null
+  op: Op | null
+  halt: { reason: Reason; since: number; spent: number; held: number; cycle: number } | null
+  nonok: number
+  refills: { turns: number; refilled: number | null }[]
+  noted: number
+  sends: { id: string; kind: Kind | 'handoff'; at: number; day: number; open: number; by?: Who }[]
+  floor: number
+  open: Record<string, { pid: string; start: string } & Open>
+}
+export type Verb = 'interrupt' | 'lift' | 'adopt' | 'turn' | 'open' | 'seen' | 'settle' | 'pend' | 'reserve' | 'authorise' | 'sent' | 'unsent' | 'pause' | 'cycle' | 'evidence'
+/** `r` says how the step went (autorec.pm `apply`); `rec` is the record after it. */
+export type Reply = { r: string; rec: Rec; token?: string; due?: number | null; open?: Open; halted?: Reason; lifted?: Reason }
+
+export function emptyRec(): Rec {
+  return { v: 1, rev: 0, gen: 0, owner: null, op: null, halt: null, nonok: 0, refills: [], noted: 0, sends: [], floor: 0, open: {} }
+}
+
+export function whoAmI(s: LoadState): Who {
+  return { load: s.loadId, pid: s.ident?.pid == null ? '' : String(s.ident.pid), start: s.ident?.pid_lstart ?? '' }
+}
+
+/** Automatic submits are on at all: not with `triggers` off, `max_auto_continues_per_hour` 0 or in a headless load. */
+export function sends(d: Deps): boolean {
+  return d.cfg.triggers && d.cfg.max_auto_continues_per_hour > 0 && !d.state.headless
+}
+
+/** The automatic submits that count toward the hour now (a rule of the helper's `room`, read-only). */
+export function inHour(rec: Rec, now: number): number {
+  return rec.sends.filter(x => x.kind !== 'handoff' && (x.open === 1 || (x.at > rec.floor && now - x.at < HOUR_MS))).length
+}
+
+function parse(text: string): Rec | undefined {
+  try {
+    const j = JSON.parse(text) as Partial<Rec> | null
+    return typeof j === 'object' && j !== null && typeof j.gen === 'number' && typeof j.rev === 'number' && Array.isArray(j.sends) ? { ...emptyRec(), ...j } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The record as this load's copy; an older one (a read that a step overtook) changes nothing. */
+function take(d: Deps, sid: string, rec: Rec): void {
+  const s = d.state
+  if (s.auto.sid !== sid || rec.rev < s.auto.rec.rev) return
+  s.auto.rec = rec
+  s.halt = { active: rec.halt !== null, reason: rec.halt?.reason ?? null }
+}
+
+/** `take`, and the timer when something else waits now. */
+async function took(d: Deps, sid: string, rec: Rec): Promise<void> {
+  const a = d.state.auto
+  const before = waits(a.rec)
+  take(d, sid, rec)
+  if (!a.ready || waits(a.rec) === before) return
+  await arm(d)
+  noteOpen(d)
+}
+
+/** Reads the record again: `missing` when there is none, `failed` when it is there and cannot be read. */
+export async function look(d: Deps, sid: string): Promise<'ok' | 'missing' | 'failed'> {
+  const p = await d.paths()
+  if (!p) return 'missing'
+  const path = `${p.watch}/${sid}/auto.json`
+  const text = await d.read(path)
+  if (text === undefined) return (await d.exists(path)) ? 'failed' : 'missing'
+  const rec = parse(text)
+  if (rec === undefined) return 'failed'
+  await took(d, sid, rec)
+  return 'ok'
+}
+
+/**
+ * One step on the record, after the ones this load asked for before. `args` is read when its turn
+ * comes. Undefined: the helper gave no answer; the step may have been made all the same, and each
+ * may be asked again. A person's act that could not be told goes first: nothing automatic is
+ * allowed before the record knows of it. What this load does after such an act belongs to the
+ * generation it began.
+ */
+export function step(d: Deps, sid: string, verb: Verb, args: () => Record<string, unknown> = () => ({})): Promise<Reply | undefined> {
+  const a = d.state.auto
+  const run = a.steps.then(async () => {
+    const act = async (x: { sid: string; args: Record<string, unknown> }): Promise<Reply | undefined> => {
+      const r = await ask(d, x.sid, 'interrupt', x.args)
+      a.untold = r === undefined ? x : undefined
+      if (r !== undefined && a.sid === x.sid) a.gen = r.rec.gen
+      return r
+    }
+    if (a.untold !== undefined && (await act(a.untold)) === undefined) return undefined
+    return verb === 'interrupt' ? act({ sid, args: args() }) : ask(d, sid, verb, args())
+  })
+  a.steps = run.catch(() => undefined)
+  return run
+}
+
+async function ask(d: Deps, sid: string, verb: Verb, args: Record<string, unknown>): Promise<Reply | undefined> {
+  const s = d.state
+  const p = await d.paths()
+  if (!p) return undefined
+  const now = await d.now()
+  const json = JSON.stringify({ ...whoAmI(s), now: Math.max(0, Math.round(now)), max: sends(d) ? d.cfg.max_auto_continues_per_hour : 0, rnd: randomHex(8), ...args })
+  const r = await call(d, ['auto', verb, '--sid', sid, '--dir', p.watch, '--json', json])
+  let reply: Reply | undefined
+  try {
+    const j = r.ok ? (JSON.parse(r.stdout.trim()) as Reply) : undefined
+    const rec = j === undefined ? undefined : parse(JSON.stringify(j.rec))
+    if (j !== undefined && typeof j.r === 'string' && rec !== undefined) reply = { ...j, rec }
+  } catch {
+    reply = undefined
+  }
+  if (reply === undefined) {
+    await helperMissing(d, sid, 'auto')
+    return undefined
+  }
+  if (s.auto.sid !== sid) return reply
+  await took(d, sid, reply.rec)
+  await pauseRows(d, sid, reply, now)
+  return reply
+}
+
+/** What waits, for whom and until when: the timer goes by it. */
+function waits(rec: Rec): string {
+  return rec.op === null ? '' : `${rec.op.id} ${rec.op.due} ${rec.owner?.load ?? ''}`
+}
+
+/** The plain words of a pause's one line. */
+const PAUSE_TEXT: Record<Reason, string> = {
+  cap: 'the hourly limit of automatic continues is reached',
+  '2-nonok': 'two summaries in a row failed',
+  thrash: 'compactions repeat without progress',
+}
+/**
+ * A step started, changed or ended the pause: its `halt` row, and one line for the user that says why
+ * and when the work goes on, or that it resumed as often as it may in a day. It asks for nothing. It
+ * waits as the compaction line does: logged inside a compaction's hook it would land among the rows
+ * that compaction hides.
+ */
+async function pauseRows(d: Deps, sid: string, r: Reply, now: number): Promise<void> {
+  if (r.halted === 'thrash') await log(d, sid, 'thrash', { compactions: 2 })
+  if (r.halted !== undefined) await log(d, sid, 'halt', { reason: r.halted, active: true })
+  if (r.lifted !== undefined) await log(d, sid, 'halt', { reason: r.lifted, active: false })
+  const spent = r.r === 'spent'
+  if ((r.r !== 'paused' && !spent) || r.rec.halt === null || !d.cfg.warn_ui || d.state.headless) return
+  let when = ''
+  if (typeof r.due === 'number') {
+    const at = await stamp(d, r.due, false)
+    const today = (await stamp(d, now, false)).slice(0, 10)
+    when = `; it resumes by itself about ${at.startsWith(today) ? '' : at.slice(0, 10) + ' '}${at.slice(11, 16)}`
+  } else if (r.rec.halt.spent === 1) when = '; it already resumed by itself 3 times in the last 24 hours'
+  const text = `${d.name}: automatic work is paused: ${PAUSE_TEXT[r.rec.halt.reason]}${when}.`
+  d.after(COMPACT_LINE_DELAY_MS, () => d.uiLog(text))
+}
